@@ -129,8 +129,11 @@ pub struct OutlineMark {
     pub line: u32,
     /// 2 when the outline's section or the station's own plan names it, 1 when only the text of its units does.
     pub strength: u8,
-    /// What the outline keeps for the end about it, at the last station.
+    /// What the outline keeps for the end about it, at the last station, or the turning point a reading rule names
+    /// at this one.
     pub key: Option<String>,
+    /// Whether the key is a turning point («La red no sale entera ni una vez») and not what is kept for the end.
+    pub turning: bool,
 }
 
 /// A station of the Recorrido (an episode), with everything that stands under it.

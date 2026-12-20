@@ -37,7 +37,7 @@ export class VoiceSettings {
     this.notice.set(null);
     try {
       const saved = await this.engine.exportVoiceSkill();
-      if (saved) this.notice.set(this.saved(saved.path));
+      if (saved) this.notice.set(this.saved(saved.paths.length > 1 ? saved.paths : [saved.path]));
     } catch (error) {
       this.notice.set(this.failure(error));
     } finally {
@@ -45,10 +45,13 @@ export class VoiceSettings {
     }
   }
 
-  private saved(path: string): string {
+  private saved(paths: string[]): string {
+    const path = paths[0] ?? '';
     const parts = path.split('/').filter(Boolean);
     const file = parts.pop() ?? path;
-    return fill(this.copy.voiceExported, { file, folder: parts.pop() ?? '/' });
+    const folder = parts.pop() ?? '/';
+    if (paths.length > 1) return fill(this.copy.voiceExportedMany, { count: String(paths.length), folder });
+    return fill(this.copy.voiceExported, { file, folder });
   }
 
   private failure(error: unknown): string {

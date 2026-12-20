@@ -7,7 +7,6 @@ use std::path::{Path, PathBuf};
 use vivarium_core::{RootHeader, Status};
 
 use super::{Engine, lock};
-use crate::agent::Duty;
 use crate::error::EngineError;
 use crate::index::{RootKnowledge, read_knowledge};
 use crate::payload::{CloseStatus, RootView};
@@ -15,6 +14,7 @@ use crate::roots::{
     self, ChatRootProposal, CloseRootProposal, NewRelation, RootFill, RootProposals,
     proposals::Record,
 };
+use crate::settings::Task;
 use crate::store::{Moment, Outcome};
 use crate::{ChatDecision, store, tree};
 
@@ -320,7 +320,7 @@ impl Engine {
         };
         let reply = self
             .claude
-            .fill_root(prompt, self.space_tuning(Duty::Chat))
+            .fill_root(prompt, self.space_tuning(Task::Chat))
             .await?;
         Ok(roots::clean_fill(&kind, reply))
     }

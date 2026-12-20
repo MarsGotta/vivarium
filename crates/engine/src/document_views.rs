@@ -12,6 +12,7 @@ use vivarium_core::{
 use crate::payload::{Block, Run};
 
 mod guide;
+mod history;
 mod tone;
 
 pub use guide::{
@@ -19,6 +20,7 @@ pub use guide::{
     GuideViewAction,
 };
 pub(crate) use guide::{guide, guide_parts};
+pub(crate) use history::decided_since;
 pub use tone::{ToneDialView, ToneHeadView, ToneListView, ToneRuleView, ToneView};
 pub(crate) use tone::{ToneFacts, tone};
 
@@ -166,6 +168,9 @@ pub struct ZeedDecisionView {
     pub body: Vec<Run>,
     /// Where it stands.
     pub state: ZeedDecisionState,
+    /// For a decision decided with no day in its marker: when the file's versions first have it decided, in seconds
+    /// since 1970 (the view says «14 nov, del historial»).
+    pub decided_in_history: Option<u32>,
 }
 
 /// Where the Semilla leads: the other documents and how many people the work has.
@@ -182,6 +187,20 @@ pub struct ViewLinks {
     pub people_label: Option<String>,
     /// That type's icon.
     pub people_icon: Option<String>,
+    /// The first of those roots, which the people chip opens.
+    pub people_root: Option<String>,
+    /// Whether the work's kit watches its decisions: when one changes, Vivarium looks in the work for what it replaced.
+    pub watches_decisions: bool,
+}
+
+/// The sign between the two people: how they stood in an earlier season.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ZeedSwapView {
+    /// The paragraph that says it.
+    pub block_id: String,
+    /// Its first sentence.
+    pub text: String,
 }
 
 /// The Semilla as its view draws it (DocSemilla).
@@ -202,6 +221,8 @@ pub struct ZeedView {
     pub people_heading: Option<String>,
     /// The people the work follows.
     pub people: Vec<ZeedPersonView>,
+    /// The sign between the two people, when the text says how they stood before.
+    pub swap: Option<ZeedSwapView>,
     /// The decisions, in the order of the text.
     pub decisions: Vec<ZeedDecisionView>,
     /// The marker «Añadir» starts a new decision with: «(decidido el <hoy>)».
@@ -319,7 +340,7 @@ pub(crate) fn declarations(config: &ts_rs::Config) -> Vec<String> {
         .collect()
 }
 
-fn shared_declarations(config: &ts_rs::Config) -> [String; 16] {
+fn shared_declarations(config: &ts_rs::Config) -> [String; 17] {
     [
         ViewDay::decl(config),
         ViewMark::decl(config),
@@ -332,6 +353,7 @@ fn shared_declarations(config: &ts_rs::Config) -> [String; 16] {
         ZeedDecisionState::decl(config),
         ZeedDecisionView::decl(config),
         ViewLinks::decl(config),
+        ZeedSwapView::decl(config),
         ZeedView::decl(config),
         DocumentView::decl(config),
         DocumentViewData::decl(config),
@@ -459,6 +481,12 @@ pub(crate) fn zeed(document: &Document, context: ViewContext<'_>) -> ZeedView {
         question: question(&parts, &id),
         people_heading: parts.people_heading.clone(),
         people: people(&parts, &id, context.threads),
+        swap: parts.swap.as_ref().and_then(|swap| {
+            Some(ZeedSwapView {
+                block_id: id(swap.index)?,
+                text: swap.text.clone(),
+            })
+        }),
         decisions: decisions(&parts, &id),
         new_decision: context
             .today
@@ -527,6 +555,7 @@ fn decisions(parts: &ZeedParts, id: &impl Fn(usize) -> Option<String>) -> Vec<Ze
                     DecisionState::Proposed => ZeedDecisionState::Proposed,
                     DecisionState::KeptForEnd => ZeedDecisionState::KeptForEnd,
                 },
+                decided_in_history: None,
             })
         })
         .collect()

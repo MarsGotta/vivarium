@@ -1,4 +1,5 @@
 mod agent;
+mod block_move;
 mod canon;
 mod chat;
 mod continuity;
@@ -19,11 +20,17 @@ pub use finder::{RevealTarget, SystemPane};
 pub use library::{FolderEntry, FolderEntryKind, FolderPreview, SpaceChoice};
 pub use links::{LinkAt, LinkRepairText};
 #[cfg(test)]
+mod archived_roots_tests;
+#[cfg(test)]
 mod bring_in_harness;
 mod links;
 #[cfg(test)]
 mod links_tests;
+mod map_pins;
+#[cfg(test)]
+mod map_pins_tests;
 mod maps;
+pub use map_pins::MapPin;
 mod media;
 mod part_cover;
 #[cfg(test)]
@@ -400,6 +407,8 @@ impl Open {
         // Keep the ids the editor holds: a fresh parse would renumber every block and the next save
         // or undo would name the wrong one.
         let document = self.document.resplice(source);
+        // The words of headings, lists, quotes and tables are fixed the way the editor writes them.
+        let document = vivarium_core::fix_rich(&document, &slips)?;
         let revision = store::hash(document.source().as_bytes());
         let review = placements
             .map(|placements| {
@@ -726,9 +735,16 @@ fn keep(
     files: &[SavedFile],
     expected: bool,
 ) -> Outcome {
-    let outcome = store::record(root, files, expected);
-    if outcome == Outcome::Failed {
-        lock(state).store.retry(files);
+    let (outcome, left_out) = store::record_batch(root, files, expected);
+    {
+        let mut state = lock(state);
+        if outcome == Outcome::Failed {
+            state.store.retry(files);
+        } else if left_out {
+            state.store.note_left_out(true);
+        } else if outcome.is_recorded() {
+            state.store.note_left_out(false);
+        }
     }
     if outcome.is_recorded() {
         let _ = events.send(EngineEvent::VersionsChanged);
@@ -778,6 +794,8 @@ struct WorkServer {
     queue: queue::Queue,
     /// The conversation the author deleted last, with its bytes, while she may still take it back.
     deleted_chat: Option<chat::DeletedChat>,
+    /// The blocks the author moved to another file last, with both files' bytes, while she may still take it back.
+    moved_blocks: Option<block_move::MovedBlocks>,
     chat: Option<chat::RunningChat>,
     draft: Option<drafts::RunningDraft>,
     /// Set while the AI fills a new root, which is a run of its own.
@@ -1149,7 +1167,7 @@ impl Engine {
         let mut state = lock(&self.state);
         // A model asked for by name is how a stopped review is carried on with another one.
         let resumed = matches!((model, &revision, &second_reading), (Some(_), None, None));
-        let model = self.model_in(state.root()?, run_task(revision.is_some(), copyedit), model)?;
+        let model = self.run_model(&state, &server, revision.is_some(), copyedit, model)?;
         let open = state
             .open
             .as_ref()
@@ -1736,6 +1754,16 @@ impl Engine {
         Ok(receipt)
     }
 
+    /// The author is typing: the pause that groups her saved text into a version counts from now.
+    /// The editor sends this lightly, a few times a minute at most, while she keeps typing.
+    pub fn still_typing(&self) {
+        lock(&self.state).store.typing();
+    }
+
+    fn left_out(&self) -> bool {
+        lock(&self.state).store.left_out()
+    }
+
     /// What the Versions tab lists for a branch: when its file last changed, and the versions that
     /// changed it, newest first. Nothing is written.
     ///
@@ -1763,6 +1791,7 @@ impl Engine {
                     automatic: version.automatic,
                 })
                 .collect(),
+            left_out: self.left_out(),
         })
     }
 
@@ -1799,6 +1828,7 @@ impl Engine {
                     automatic: version.automatic,
                 })
                 .collect(),
+            left_out: self.left_out(),
         })
     }
 
@@ -2473,7 +2503,10 @@ fn norm_passages(document: &Document) -> Vec<String> {
     const AROUND: usize = 24;
     let source = document.source();
     let mut seen = Vec::new();
-    for slip in vivarium_core::check(document) {
+    for slip in vivarium_core::check(document)
+        .into_iter()
+        .filter(|slip| !slip.rich)
+    {
         for piece in &slip.pieces {
             let start = (piece.source.start.saturating_sub(AROUND)..=piece.source.start)
                 .find(|at| source.is_char_boundary(*at));
@@ -2829,8 +2862,11 @@ fn unit(offset: usize) -> u32 {
 /// The source with every slip's pieces spliced in, last first, so each offset stays valid and every
 /// byte outside the slips keeps its value.
 fn splice_slips(source: &str, slips: &[CoreSlip]) -> String {
-    let mut pieces: Vec<&vivarium_core::Piece> =
-        slips.iter().flat_map(|slip| &slip.pieces).collect();
+    let mut pieces: Vec<&vivarium_core::Piece> = slips
+        .iter()
+        .filter(|slip| !slip.rich)
+        .flat_map(|slip| &slip.pieces)
+        .collect();
     pieces.sort_by_key(|piece| std::cmp::Reverse(piece.source.start));
     let mut out = source.to_owned();
     for piece in pieces {
@@ -3602,6 +3638,14 @@ mod tests {
             Ok(fs::read_to_string(self.part())?)
         }
 
+        /// The short name of the branch the space has checked out.
+        fn checked_out(&self) -> Result<String, Box<dyn std::error::Error>> {
+            Ok(self
+                .git(&["symbolic-ref", "--short", "HEAD"])?
+                .trim()
+                .to_owned())
+        }
+
         /// The names of the versions that changed the part, oldest first.
         fn history(&self) -> Result<Vec<String>, Box<dyn std::error::Error>> {
             let path = format!("work/{PART}");
@@ -4272,6 +4316,73 @@ mod tests {
         assert_retry_records_saved_bytes(&space)
     }
 
+    #[test]
+    fn versions_9_a_branch_switch_before_the_pause_records_on_the_branch_of_the_save() -> Tested {
+        let space = Space::open("switch-before-pause", true)?;
+        let on_main = space.checked_out()?;
+        space.type_in("Escrito en la rama de siempre.")?;
+        let saved = space.read()?;
+        space.git(&["switch", "-q", "-c", "otra"])?;
+        let other_tip = space.git(&["rev-parse", "otra"])?;
+
+        assert!(space.engine.version(Moment::Now).is_recorded());
+
+        let version = space.git(&["show", &format!("{on_main}:work/{PART}")])?;
+        assert_eq!(version, saved, "the bytes are on the branch of the save");
+        assert_untouched(&space, &other_tip, &saved)
+    }
+
+    /// The branch the author has checked out is where it was, and so is her text.
+    fn assert_untouched(space: &Space, tip: &str, saved: &str) -> Tested {
+        assert_eq!(space.git(&["rev-parse", "otra"])?, tip);
+        assert_eq!(space.checked_out()?, "otra");
+        assert_eq!(space.read()?, saved, "her work tree is as she left it");
+        Ok(())
+    }
+
+    #[test]
+    fn versions_10_saved_text_whose_branch_is_gone_is_left_out_and_versiones_says_so() -> Tested {
+        let space = Space::open("branch-gone", true)?;
+        let on_main = space
+            .git(&["symbolic-ref", "--short", "HEAD"])?
+            .trim()
+            .to_owned();
+        space.type_in("Escrito en una rama que se borra.")?;
+        space.git(&["switch", "-q", "-c", "otra"])?;
+        space.git(&["branch", "-q", "-D", &on_main])?;
+
+        assert_eq!(space.engine.version(Moment::Now), Outcome::Nothing);
+
+        assert!(space.engine.branch_versions("work", PART)?.left_out);
+        assert_eq!(
+            space.git(&["branch", "--list"])?.trim(),
+            "* otra",
+            "no branch came back"
+        );
+        // A version recorded since ends the note.
+        space.type_in("Ahora en la rama de ahora.")?;
+        assert!(space.engine.version(Moment::Now).is_recorded());
+        assert!(!space.engine.branch_versions("work", PART)?.left_out);
+        Ok(())
+    }
+
+    #[test]
+    fn versions_12_the_pause_counts_from_the_last_keystroke() -> Tested {
+        let space = Space::open("still-typing", true)?;
+        space.type_in("Guardado.")?;
+        {
+            let mut state = super::lock(&space.engine.state);
+            state.store.finish_pause();
+        }
+        // The pause since the save is over, but she has typed since: nothing is due.
+        space.engine.still_typing();
+        assert_eq!(space.engine.version(Moment::AfterPause), Outcome::Nothing);
+        assert_eq!(space.history()?, ["First"]);
+        // Closing records it at once all the same.
+        assert!(space.engine.version(Moment::Now).is_recorded());
+        Ok(())
+    }
+
     fn assert_retry_records_saved_bytes(space: &Space) -> Tested {
         assert_eq!(space.history()?, ["First"]);
         {
@@ -4296,7 +4407,11 @@ mod agent_models_tests;
 #[cfg(test)]
 mod agent_tests;
 #[cfg(test)]
+mod block_move_tests;
+#[cfg(test)]
 mod canon_tests;
+#[cfg(test)]
+mod comment_marks_tests;
 #[cfg(test)]
 mod continuity_tests;
 #[cfg(test)]

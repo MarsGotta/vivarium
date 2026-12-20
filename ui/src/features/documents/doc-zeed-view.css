@@ -340,3 +340,7 @@ vv-doc-zeed-view .leads-icon {
 vv-doc-zeed-view .leads a.vv-chip {
   text-decoration: none;
 }
+
+vv-doc-zeed-view .leads .watches {
+  margin-left: auto;
+}

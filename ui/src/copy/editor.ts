@@ -28,6 +28,12 @@ export const editorCopy = {
     removeColumn: 'Quitar columna',
     removeTable: 'Quitar tabla',
     // Said on hover over a block the editor shows as it is and does not edit; its bytes are kept.
+    // An HTML comment of the file is edited here as raw text, and saved just as it is typed.
+    commentField: {
+      title: 'Comentario del archivo. Púlsalo para editarlo como texto sin formato; se guarda tal cual lo escribes.',
+      label: 'Texto del comentario',
+      invalid: 'Un comentario empieza por «<!--», acaba en «-->» y no tiene líneas en blanco. Hasta entonces no se guarda.',
+    },
     locked: {
       html: 'Es HTML o un comentario del archivo. Se conserva tal cual; se cambia en el propio archivo.',
       definition: 'Es una definición del archivo, como una nota al pie. Se conserva tal cual.',

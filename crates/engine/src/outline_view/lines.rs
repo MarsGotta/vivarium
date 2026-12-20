@@ -1,11 +1,11 @@
 //! The lines under the Recorrido's stations: one per root of the kit's line types (threads and characters in a serial,
 //! motifs in a book of poems). A line appears at a station where the outline's section about it or its own plan names
 //! the root (a strong mark), or where only the text of its units does (a light one); what the outline keeps for the
-//! end about a root is a key at the last station.
+//! end about a root is a key at the last station, and a turning point a reading rule names is a key at its part's station.
 
 use std::collections::BTreeSet;
 
-use vivarium_core::{KeptLine, MentionNames, ViewBlock};
+use vivarium_core::{KeptLine, MentionNames, TurningLine, ViewBlock};
 
 use super::stations::Tree;
 use super::{OutlineLine, OutlineMark};
@@ -23,6 +23,7 @@ pub(super) struct LineSource<'a> {
     pub(super) blocks: &'a [ViewBlock],
     pub(super) section_of: &'a [Option<usize>],
     pub(super) kept: &'a [KeptLine],
+    pub(super) turns: &'a [TurningLine],
     pub(super) tree: &'a Tree,
     pub(super) stations: &'a [usize],
     pub(super) units: &'a [Vec<usize>],
@@ -40,6 +41,7 @@ pub(super) fn read(source: &LineSource<'_>) -> (Vec<OutlineLine>, Vec<Vec<Outlin
         .map(|(at, &station)| station_marks(source, &roots, at, station))
         .collect();
     keys(source, &roots, &mut marks);
+    turning_keys(source, &roots, &mut marks);
     let appears = |line: usize| {
         marks
             .iter()
@@ -155,6 +157,7 @@ fn station_marks(
                 line: u32::try_from(line).ok()?,
                 strength,
                 key: None,
+                turning: false,
             })
         })
         .collect()
@@ -183,9 +186,50 @@ fn keys(
                     line,
                     strength: 2,
                     key: Some(kept.text.clone()),
+                    turning: false,
                 }),
             }
         }
     }
     last.sort_by_key(|mark| mark.line);
+}
+
+/// A turning point a reading rule names: a key at the station of the part it names, for each line it is about. A cell
+/// that already has a key for what is kept for the end keeps it.
+fn turning_keys(
+    source: &LineSource<'_>,
+    roots: &[(String, String, String)],
+    marks: &mut [Vec<OutlineMark>],
+) {
+    for turn in source.turns {
+        let Some(at) = source.tree.station_of(turn.target, source.stations) else {
+            continue;
+        };
+        let Some(station) = marks.get_mut(at) else {
+            continue;
+        };
+        for root in &turn.roots {
+            let Some(line) = roots
+                .iter()
+                .position(|(id, _, _)| id == root)
+                .and_then(|line| u32::try_from(line).ok())
+            else {
+                continue;
+            };
+            match station.iter_mut().find(|mark| mark.line == line) {
+                Some(mark) if mark.key.is_none() => {
+                    mark.key = Some(turn.text.clone());
+                    mark.turning = true;
+                }
+                Some(_) => {}
+                None => station.push(OutlineMark {
+                    line,
+                    strength: 2,
+                    key: Some(turn.text.clone()),
+                    turning: true,
+                }),
+            }
+        }
+        station.sort_by_key(|mark| mark.line);
+    }
 }

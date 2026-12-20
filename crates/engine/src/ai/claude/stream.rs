@@ -1,7 +1,7 @@
 //! Only the protocol fields Vivarium needs. Model text is never shown or logged.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use serde_json::Value;
@@ -67,7 +67,7 @@ impl Stream {
         &mut self,
         mut report: impl FnMut(ReviewStage),
         close: bool,
-        reset: &AtomicU64,
+        (reset, calls): (&AtomicU64, &AtomicUsize),
     ) -> ReviewStage {
         let mut pending = HashMap::new();
         while let Some(event) = self.next().await {
@@ -80,6 +80,12 @@ impl Stream {
                 }
                 Some("assistant") if !register_tools(&event, &mut pending, &mut report, close) => {
                     return ReviewStage::McpUnavailable;
+                }
+                Some("assistant") => {
+                    let called = content(&event)
+                        .filter(|part| part["type"] == "tool_use")
+                        .count();
+                    calls.fetch_add(called, Ordering::AcqRel);
                 }
                 Some("user") if !tool_results(&event, &mut pending, close) => {
                     return ReviewStage::McpUnavailable;
@@ -136,6 +142,9 @@ fn may_be_refused(name: Option<&str>) -> bool {
             "mcp__vivarium__read_branch"
                 | "mcp__vivarium__list_skills"
                 | "mcp__vivarium__read_skill"
+                | "mcp__vivarium__read_memory"
+                | "mcp__vivarium__search_memory"
+                | "mcp__vivarium__search_conversations"
         )
     )
 }
@@ -301,6 +310,9 @@ const CONTEXT_READS: &[&str] = &[
     "read_skill",
     "query_graph",
     "read_paragraphs",
+    "read_memory",
+    "search_memory",
+    "search_conversations",
 ];
 
 /// The tools that propose a change for the author to decide, offered to a close and the runs like it.
@@ -456,6 +468,22 @@ mod tests {
             { "type": "tool_result", "tool_use_id": "t2", "is_error": true }] } });
         assert!(tool_results(&refused, &mut pending, false));
         assert!(pending.is_empty());
+    }
+
+    // agent-run-layer-5
+    #[test]
+    fn a_memory_read_the_server_refuses_is_no_failure_of_a_review() {
+        let mut pending = HashMap::new();
+        let call = json!({ "message": { "content": [
+            { "type": "tool_use", "id": "m1", "name": "mcp__vivarium__read_memory" },
+            { "type": "tool_use", "id": "m2", "name": "mcp__vivarium__search_memory" },
+            { "type": "tool_use", "id": "m3", "name": "mcp__vivarium__search_conversations" }] } });
+        assert!(register_tools(&call, &mut pending, &mut |_| {}, false));
+        let refused = json!({ "message": { "content": [
+            { "type": "tool_result", "tool_use_id": "m1", "is_error": true },
+            { "type": "tool_result", "tool_use_id": "m2", "is_error": true },
+            { "type": "tool_result", "tool_use_id": "m3", "is_error": true }] } });
+        assert!(tool_results(&refused, &mut pending, false));
     }
 
     #[test]

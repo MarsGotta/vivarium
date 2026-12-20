@@ -292,6 +292,32 @@ fn the_stations_say_their_state_and_their_days_in_the_order_of_the_story() -> Te
     Ok(())
 }
 
+// scenario: timeline-10
+#[test]
+fn a_station_without_its_own_when_line_reads_the_one_in_its_section_even_when_it_is_not_the_first_paragraph()
+-> Test {
+    let run = serial()?;
+    write(
+        &run,
+        "branches/ep3-la-fiesta/branch.md",
+        &branch("episode", 3, "draft", "title: \"La fiesta\"\n", "Guía."),
+    )?;
+    write(
+        &run,
+        "outline.md",
+        &format!(
+            "{OUTLINE}\n## Episodio 3 · La fiesta\n\nNora recuerda el 2 de septiembre de 1986.\n\n**Cuándo.** Sábado 11 de octubre de 1986.\n"
+        ),
+    )?;
+    let (outline, _) = outline_of(&run)?;
+    assert_eq!(
+        outline.stations[2].from.as_deref(),
+        Some("1986-10-11"),
+        "the «Cuándo.» line wins over the first date the section says"
+    );
+    Ok(())
+}
+
 #[test]
 fn the_groups_say_who_tells_them_and_the_eve_who_tells_it() -> Test {
     let (outline, _) = outline_of(&serial()?)?;
@@ -432,6 +458,56 @@ fn a_line_is_marked_where_it_appears_and_keyed_where_the_end_keeps_it() -> Test 
         .find_map(|mark| mark.key.clone());
     assert_eq!(key.as_deref(), Some("Que Iris lea Las cartas."));
     assert_eq!(outline.kept_label, "Se guarda para el final");
+    Ok(())
+}
+
+// scenario: outline-view-11
+#[test]
+fn a_reading_rule_that_names_a_turning_point_keys_the_station_of_the_part_it_names() -> Test {
+    let run = serial()?;
+    let rule =
+        "- **Las cartas.** Punto de giro en 1 (I): Nora no las encuentra. Se siguen buscando.";
+    write(
+        &run,
+        "outline.md",
+        &OUTLINE.replace(
+            "- **La subasta marca el reloj.**",
+            &format!("{rule}\n- **La subasta marca el reloj.**"),
+        ),
+    )?;
+    let (outline, _) = outline_of(&run)?;
+    let line = outline
+        .lines
+        .iter()
+        .position(|line| line.name == "Las cartas")
+        .ok_or("the line")?;
+    let keyed: Vec<_> = outline
+        .stations
+        .iter()
+        .enumerate()
+        .flat_map(|(at, station)| {
+            station
+                .marks
+                .iter()
+                .filter(|mark| mark.key.is_some())
+                .map(move |mark| (at, mark.line as usize, mark.key.clone(), mark.turning))
+        })
+        .collect();
+    assert!(
+        keyed.contains(&(
+            0,
+            line,
+            Some("Punto de giro en 1 (I): Nora no las encuentra".to_owned()),
+            true
+        )),
+        "the turning point is a key at the first station: {keyed:?}"
+    );
+    assert!(
+        keyed
+            .iter()
+            .any(|(at, _, key, turning)| *at == 2 && !turning && key.is_some()),
+        "what is kept for the end keeps its key and is no turning point: {keyed:?}"
+    );
     Ok(())
 }
 

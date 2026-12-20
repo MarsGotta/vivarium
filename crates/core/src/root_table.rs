@@ -120,14 +120,15 @@ pub struct TakenSheet {
 const SHEET_HEADINGS: [&str; 2] = ["ficha", "datos"];
 
 /// The key–value tables of the text, wherever they stand, taken out of it. A table is a sheet when its head is
-/// generic («| Campo | Dato |») or a heading such as «Ficha» titles it; `loose` takes also a table whose first head
-/// is generic («| Clave | En Nora |»), as a person's profile keeps them. A heading that names a sheet goes with it,
-/// and any other heading goes only when nothing is left under it. A text without one has none.
+/// generic («| Campo | Dato |») or a heading such as «Ficha» titles it. An analysis table («| Clave | En Nora |») is
+/// text, whatever the root: it stays where it is (the author's decision of 20 December 2026, one source for each
+/// fact). A heading that names a sheet goes with it, and any other heading goes only when nothing is left under it.
+/// A text without a sheet has none.
 #[must_use]
-pub fn take_sheet(body: &str, loose: bool) -> Option<TakenSheet> {
+pub fn take_sheet(body: &str) -> Option<TakenSheet> {
     let mut rest = body.to_owned();
     let mut pairs = Vec::new();
-    while let Some((found, next)) = take_one(&rest, loose) {
+    while let Some((found, next)) = take_one(&rest) {
         pairs.extend(found);
         rest = next;
     }
@@ -135,9 +136,9 @@ pub fn take_sheet(body: &str, loose: bool) -> Option<TakenSheet> {
 }
 
 /// The first sheet of the text and the text without it.
-fn take_one(body: &str, loose: bool) -> Option<(Vec<SheetPair>, String)> {
+fn take_one(body: &str) -> Option<(Vec<SheetPair>, String)> {
     let lines: Vec<&str> = body.split_inclusive('\n').collect();
-    let (start, end) = sheet_span(&lines, loose)?;
+    let (start, end) = sheet_span(&lines)?;
     let pairs: Vec<SheetPair> = lines[start..end]
         .iter()
         .skip(2)
@@ -191,16 +192,15 @@ fn generic_word(cell: &str) -> bool {
     HEADER_WORDS.contains(&word.as_str()) || word == "valor"
 }
 
-/// A head whose two cells are generic, or, when `loose`, one of them («| Clave | En Nora |», «| Punto | Ficha |»).
-fn generic_head(line: &str, loose: bool) -> bool {
+/// A head whose two cells are both generic («| Campo | Dato |»).
+fn generic_head(line: &str) -> bool {
     let cells = cells(line);
-    let generic = cells.iter().filter(|cell| generic_word(cell)).count();
-    cells.len() == 2 && (generic == 2 || loose && generic == 1)
+    cells.len() == 2 && cells.iter().all(|cell| generic_word(cell))
 }
 
 /// Where the sheet's table starts and ends, in lines: two columns, a head and its rule, and a generic head or
 /// a heading that names a sheet above it.
-fn sheet_span(lines: &[&str], loose: bool) -> Option<(usize, usize)> {
+fn sheet_span(lines: &[&str]) -> Option<(usize, usize)> {
     let mut at = 0;
     while at < lines.len() {
         let starts = lines[at].trim_start().starts_with('|')
@@ -216,7 +216,7 @@ fn sheet_span(lines: &[&str], loose: bool) -> Option<(usize, usize)> {
                 .count();
         let titled = heading_above(lines, at).is_some_and(|heading| names_a_sheet(lines[heading]));
         let two = cells(lines[at]).len() == 2 && end - at > 2 && is_rule(lines[at + 1]);
-        if two && (generic_head(lines[at], loose) || titled) {
+        if two && (generic_head(lines[at]) || titled) {
             return Some((at, end));
         }
         at = end;
@@ -288,7 +288,7 @@ mod tests {
     #[test]
     fn a_sheet_under_its_heading_is_taken_out_with_the_heading_it_leaves_empty() {
         let body = "Empieza la temporada.\n\n## Ficha\n\n| Campo | Dato |\n| --- | --- |\n| Edad y curso | 18 años |\n| Familia | Rica. Madre: [Ana](../a.md) |\n\n## Por dentro\n\nQuiere lo correcto.\n";
-        let taken = take_sheet(body, false);
+        let taken = take_sheet(body);
         let pairs = taken.as_ref().map(|taken| keys(&taken.pairs));
         assert_eq!(pairs, Some(vec!["Edad y curso", "Familia"]));
         let taken = taken.unwrap_or(TakenSheet {
@@ -305,36 +305,35 @@ mod tests {
     #[test]
     fn a_heading_that_names_the_sheet_goes_with_it_and_another_stays_while_it_holds_text() {
         let body = "## Ficha\n\n| Campo | Dato |\n| --- | --- |\n| Pelo | Rubio |\n\nSe viste para que nadie dude.\n";
-        let taken = take_sheet(body, false).map(|taken| taken.body);
+        let taken = take_sheet(body).map(|taken| taken.body);
         assert_eq!(taken.as_deref(), Some("Se viste para que nadie dude.\n"));
         let inner = "## Por dentro\n\nQuiere lo correcto.\n\n| Clave | En Nora |\n| --- | --- |\n| Lo que teme | El mar |\n\n**Por qué.** Calla.\n";
-        let taken = take_sheet(inner, true).map(|taken| taken.body);
-        assert_eq!(
-            taken.as_deref(),
-            Some("## Por dentro\n\nQuiere lo correcto.\n\n**Por qué.** Calla.\n")
-        );
+        // An analysis table is not a sheet: it stays in the text.
+        assert!(take_sheet(inner).is_none());
     }
 
     #[test]
-    fn a_profile_gives_every_key_value_table_and_keeps_no_table() {
+    fn a_second_analysis_table_stays_in_the_text_and_only_the_sheet_is_taken() {
         let body = "Llega.\n\n## Ficha\n\n| Campo | Dato |\n| --- | --- |\n| Edad | 18 |\n\n## Por dentro\n\n| Clave | En Nora |\n| --- | --- |\n| Lo que quiere | Volver |\n| Lo que teme | El mar |\n";
-        let taken = take_sheet(body, true);
+        let taken = take_sheet(body);
         let pairs = taken.as_ref().map(|taken| keys(&taken.pairs));
-        assert_eq!(pairs, Some(vec!["Edad", "Lo que quiere", "Lo que teme"]));
-        assert_eq!(taken.map(|taken| taken.body).as_deref(), Some("Llega.\n"));
+        assert_eq!(pairs, Some(vec!["Edad"]));
+        assert_eq!(
+            taken.map(|taken| taken.body).as_deref(),
+            Some(
+                "Llega.\n\n## Por dentro\n\n| Clave | En Nora |\n| --- | --- |\n| Lo que quiere | Volver |\n| Lo que teme | El mar |\n"
+            )
+        );
     }
 
     #[test]
     fn a_table_that_is_not_a_sheet_stays_where_it_is() {
         let analysis =
             "## Por dentro\n\n| Clave | En Nora |\n| --- | --- |\n| Lo que quiere | Volver |\n";
-        assert!(
-            take_sheet(analysis, false).is_none(),
-            "only a person's profile is read loosely"
-        );
+        assert!(take_sheet(analysis).is_none());
         let drawing = "| | Nora | Iris |\n| --- | --- | --- |\n| Siente | Miedo | Amor |\n";
-        assert!(take_sheet(drawing, true).is_none());
-        assert!(take_sheet("Solo prosa.\n", true).is_none());
+        assert!(take_sheet(drawing).is_none());
+        assert!(take_sheet("Solo prosa.\n").is_none());
     }
 
     #[test]

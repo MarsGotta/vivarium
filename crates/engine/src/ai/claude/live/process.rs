@@ -11,7 +11,8 @@ use tokio::io::AsyncWriteExt;
 use tokio::process::{Child, ChildStdin};
 
 use super::Launch;
-use crate::ai::claude::chat::{chat_command, system_prompt};
+use crate::ai::claude::PromptFile;
+use crate::ai::claude::chat::chat_command;
 use crate::ai::claude::{process, stream::Stream};
 
 /// How long an interrupted reply may take to say it stopped before the process is ended instead.
@@ -30,6 +31,8 @@ pub(super) struct Process {
     input: ChildStdin,
     pub(super) stream: Stream,
     _directory: TempDir,
+    /// The file of the fixed layer, removed with the process.
+    _layer: Option<PromptFile>,
     /// The turn this process last answered to its end.
     pub(super) covered: Option<String>,
     /// Which stable layer the process was started with.
@@ -61,14 +64,14 @@ impl Process {
             .prefix("vivarium-chat-")
             .tempdir_in("/private/tmp")?;
         let command = process::command(&launch.program, &launch.path);
-        let file = system
-            .map(|text| system_prompt(directory.path(), text))
+        let layer = system
+            .map(|text| PromptFile::create(launch.cache.as_deref(), directory.path(), text))
             .transpose()?;
         let mut command = live_command(
             command,
             directory.path(),
             (address, token),
-            (file.as_deref(), tuning),
+            (layer.as_ref().map(PromptFile::path), tuning),
         );
         let mut child = process::spawn(&mut command, &tokio_util::sync::CancellationToken::new())?;
         let (Some(input), Some(output)) = (child.stdin.take(), child.stdout.take()) else {
@@ -79,6 +82,7 @@ impl Process {
             input,
             stream: Stream::new(output),
             _directory: directory,
+            _layer: layer,
             covered: None,
             layer: super::fingerprint(system, tuning),
             settled: false,

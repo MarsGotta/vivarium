@@ -23,9 +23,22 @@ struct FileState {
 
 type Files = BTreeMap<PathBuf, FileState>;
 
+/// What a folder of the work was at a scan. Moving a folder away and putting it back changes nothing in
+/// the files inside it, but it changes the folder's own change time without changing what it holds.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct FolderState {
+    identity: (u64, u64),
+    changed: (i64, i64),
+    modified: (i64, i64),
+}
+
+type Folders = BTreeMap<PathBuf, FolderState>;
+
 #[derive(Default)]
 struct Expected {
     files: Option<Files>,
+    /// The folders as the last scan found them.
+    folders: Folders,
     changed_outside: bool,
 }
 
@@ -60,15 +73,17 @@ impl ReviewIntegrity {
         // Use the same lock as branch saves and review sidecar writes.
         let _files = review::lock_at(&self.root)?;
         let mut observed = BTreeMap::new();
+        let mut folders = Folders::new();
         let mut expected = lock(&self.expected);
         let cached = expected.files.as_ref().filter(|_| reuse_hashes);
-        self.scan(Path::new(""), &mut observed, cached, stop)?;
+        self.scan(Path::new(""), (&mut observed, &mut folders), cached, stop)?;
         if !self.root.is_current()
             || expected.changed_outside
             || expected
                 .files
                 .as_ref()
                 .is_some_and(|files| *files != observed)
+            || expected.files.is_some() && moved(&expected.folders, &folders)
         {
             expected.changed_outside = true;
             return Err(io::Error::other(
@@ -76,6 +91,7 @@ impl ReviewIntegrity {
             ));
         }
         expected.files = Some(observed);
+        expected.folders = folders;
         Ok(())
     }
 
@@ -94,7 +110,7 @@ impl ReviewIntegrity {
     fn scan(
         &self,
         folder: &Path,
-        files: &mut Files,
+        (files, folders): (&mut Files, &mut Folders),
         cached: Option<&Files>,
         stop: &CancellationToken,
     ) -> io::Result<()> {
@@ -105,13 +121,32 @@ impl ReviewIntegrity {
                 continue;
             }
             if directory {
-                self.scan(&path, files, cached, stop)?;
-            } else if let Some(state) =
-                self.file(&path, cached.and_then(|files| files.get(&path)), stop)?
-            {
-                files.insert(path, state);
+                self.note_folder(&path, folders)?;
+                self.scan(&path, (files, folders), cached, stop)?;
+            } else {
+                self.note_file(path, files, cached, stop)?;
             }
         }
+        Ok(())
+    }
+
+    fn note_file(
+        &self,
+        path: PathBuf,
+        files: &mut Files,
+        cached: Option<&Files>,
+        stop: &CancellationToken,
+    ) -> io::Result<()> {
+        let known = cached.and_then(|files| files.get(&path));
+        if let Some(state) = self.file(&path, known, stop)? {
+            files.insert(path, state);
+        }
+        Ok(())
+    }
+
+    fn note_folder(&self, path: &Path, folders: &mut Folders) -> io::Result<()> {
+        let meta = self.root.directory_metadata(path)?;
+        folders.insert(path.to_owned(), FolderState::new(&meta));
         Ok(())
     }
 
@@ -138,6 +173,17 @@ impl ReviewIntegrity {
             Err(error) => Err(error),
         }
     }
+}
+
+/// Whether a folder both scans saw is another one, or was moved and put back since the first: its change
+/// time moved on while what it holds did not (adding or removing an entry moves both).
+fn moved(before: &Folders, now: &Folders) -> bool {
+    before.iter().any(|(path, was)| {
+        now.get(path).is_some_and(|is| {
+            was.identity != is.identity
+                || (was.changed != is.changed && was.modified == is.modified)
+        })
+    })
 }
 
 fn hash_file(file: &mut std::fs::File, stop: &CancellationToken) -> io::Result<[u8; 32]> {
@@ -195,6 +241,16 @@ impl ReviewWrite {
             files.insert(self.path, state);
         } else {
             files.remove(&self.path);
+        }
+    }
+}
+
+impl FolderState {
+    fn new(meta: &Metadata) -> Self {
+        Self {
+            identity: (meta.dev(), meta.ino()),
+            changed: change_time(meta),
+            modified: (meta.mtime(), meta.mtime_nsec()),
         }
     }
 }
@@ -295,6 +351,62 @@ mod tests {
         assert!(check.check(&CancellationToken::new()).is_err());
         Ok(())
     }
+    // agent-run-layer-7
+    #[test]
+    fn review_5_a_folder_moved_away_and_put_back_between_two_scans_is_a_change() -> io::Result<()> {
+        let work = tempfile::tempdir()?;
+        let chapter = work.path().join("chapter");
+        std::fs::create_dir(&chapter)?;
+        std::fs::write(chapter.join("part.md"), b"Parte")?;
+        let mut store = Store::default();
+        let check = store.review_integrity(Directory::open(work.path())?);
+        let stop = CancellationToken::new();
+        check.check(&stop)?;
+        check.check_changes(&stop)?;
+        let aside = work.path().join("aside");
+        std::fs::rename(&chapter, &aside)?;
+        std::fs::rename(&aside, &chapter)?;
+        assert_eq!(std::fs::read(chapter.join("part.md"))?, b"Parte");
+        assert!(check.check_changes(&stop).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn review_5_a_folder_that_gains_and_loses_entries_between_scans_is_no_change() -> io::Result<()>
+    {
+        let work = tempfile::tempdir()?;
+        let chapter = work.path().join("chapter");
+        std::fs::create_dir(&chapter)?;
+        std::fs::write(chapter.join("part.md"), b"Parte")?;
+        let check = Store::default().review_integrity(Directory::open(work.path())?);
+        let stop = CancellationToken::new();
+        check.check(&stop)?;
+        // The system and the app leave and take away hidden files and caches all the time.
+        std::fs::write(chapter.join(".DS_Store"), b"x")?;
+        check.check_changes(&stop)?;
+        std::fs::remove_file(chapter.join(".DS_Store"))?;
+        check.check_changes(&stop)
+    }
+
+    #[test]
+    fn review_5_a_store_write_in_a_folder_between_scans_is_no_change() -> io::Result<()> {
+        let work = tempfile::tempdir()?;
+        let chapter = work.path().join("chapter");
+        std::fs::create_dir(&chapter)?;
+        std::fs::write(chapter.join("part.md"), b"Parte")?;
+        let mut store = Store::default();
+        let check = store.review_integrity(Directory::open(work.path())?);
+        let stop = CancellationToken::new();
+        check.check(&stop)?;
+        assert!(
+            store
+                .write(&chapter.join("part.md"), b"Otra", &hash(b"Parte"))
+                .is_ok()
+        );
+        check.check_changes(&stop)?;
+        check.check(&stop)
+    }
+
     #[test]
     fn discuss_1_allows_the_store_to_update_another_branchs_leaves() -> io::Result<()> {
         let work = tempfile::tempdir()?;

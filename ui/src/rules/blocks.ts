@@ -2,6 +2,7 @@
 // The editor never parses or serializes Markdown: it holds runs of text with bold and italic.
 import type { Block, BlockEdit, MediaBlockKind, RichBlock, Run } from '../engine/bindings';
 import { type NodeJson, RICH_TYPES, richBlockOf, richJson, richText, runsOf } from './rich';
+import { isSceneMarker } from './scenes';
 
 export type { MarkName, NodeJson } from './rich';
 export { runsOf } from './rich';
@@ -30,6 +31,16 @@ export function lockedBecause(text: string): LockedBecause {
   if (rows.length === 1 && first.startsWith('- ')) return 'dash';
   if (/^( {4}|\t)/.test(text)) return 'code';
   return 'other';
+}
+
+/**
+ * Whether a read-only block is a comment of the file that the author may edit as raw text: one HTML comment from its
+ * `<!--` to its closing `-->`, with nothing after it and no blank line inside, that is not a scene's marker. Anything
+ * else the editor shows as it is.
+ */
+export function isEditableComment(text: string): boolean {
+  return text.startsWith('<!--') && text.endsWith('-->') && text.indexOf('-->') === text.length - 3 && text.length >= 7
+    && !/\n[ \t]*\r?\n/.test(text) && !isSceneMarker(text);
 }
 
 function blockNode(block: Block): NodeJson {

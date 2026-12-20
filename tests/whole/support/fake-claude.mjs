@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as pause } from 'node:timers/promises';
 
@@ -256,7 +257,7 @@ async function review() {
 
 async function draft(call, prompt) {
   assert.ok(prompt.includes(config.BRANCH));
-  assert.ok(!args.includes('--append-system-prompt-file'), 'a draft carries no fixed layer');
+  writeFileSync(file('draft-system'), systemPrompt());
   assert.ok(args.includes('--strict-mcp-config'));
   assert.equal(option('--permission-mode'), 'dontAsk');
   const tools = await call('tools/list');
@@ -288,16 +289,26 @@ function chatText(text) {
   out({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text } } });
 }
 
-// The stable part of the turn's context goes to the system prompt, in a private file outside the author's space.
+// The fixed layer goes to the system prompt, in a private file of the app's cache folder, outside the author's space.
 function systemPrompt() {
   const path = option('--append-system-prompt-file');
-  assert.ok(path, 'the chat gets its fixed layer as a system prompt file');
-  assert.match(path, /^\/private\/tmp\/vivarium-chat-[^/]+\/system-prompt\.md$/, 'the file is in the run\'s own folder, outside the author space');
+  assert.ok(path, 'the run gets its fixed layer as a system prompt file');
+  assert.ok(path.startsWith(`${process.env.HOME}/Library/Caches/`), 'the file is in the app\'s cache, outside the author space');
+  assert.match(path, /\/agent-prompts\/prompt-[\w-]+\.md$/, 'one file for each run');
   assert.equal(statSync(path).mode & 0o777, 0o600, 'and only its owner reads it');
+  assert.equal(statSync(dirname(path)).mode & 0o777, 0o700, 'in a folder only its owner enters');
   const text = readFileSync(path, 'utf8');
   assert.match(text, /^These pages are put together by Vivarium for every turn\./);
   assert.ok(!args.some((arg) => arg.includes(text.slice(0, 40))), 'the fixed layer stays off argv');
   return text;
+}
+
+// A review or a close reads what the team keeps and only proposes: the three reads, and no proposal that writes memory.
+async function layered(call, name) {
+  writeFileSync(file(`${name}-system`), systemPrompt());
+  const names = (await call('tools/list')).tools.map((tool) => tool.name);
+  for (const read of ['read_memory', 'search_memory', 'search_conversations']) assert.ok(names.includes(read), read);
+  for (const write of ['propose_memory', 'propose_skill']) assert.ok(!names.includes(write), write);
 }
 
 async function chat(call, prompt) {
@@ -754,6 +765,7 @@ function reportingTools(call) {
 // engine must refuse, and proposes one change for each of the four places, in the author's voice.
 async function propagateTools(call) {
   const tool = reportingTools(call);
+  assert.ok(!args.includes('--append-system-prompt-file'), 'a propagation carries no fixed layer');
   const prompt = args.at(-1);
   assert.ok(prompt.includes('propose_change') && prompt.includes('Nora espera sola'));
   const decisions = await tool('read_decisions', {});
@@ -784,6 +796,7 @@ async function propagateTools(call) {
 
 async function closeTools(call) {
   const tool = reportingTools(call);
+  await layered(call, 'close');
   const root = 'roots/characters/iris.md';
   const third = config.review === 'close-third';
   const fact = third ? 'Iris vuelve al muelle.' : 'Se fija en el cordel del abrigo; lo deja estar.';
@@ -907,6 +920,7 @@ async function voiceTools(tool) {
 
 async function reviewTools(call) {
   const tool = reportingTools(call);
+  await layered(call, 'review');
   const branch = config.BRANCH;
   const read = await tool('read_branch', { branch: config.review === 'failed-tool' ? 'missing.md' : branch });
   if (config.review === 'failed-tool') {
@@ -976,6 +990,7 @@ async function reviewTools(call) {
 
 async function discussionTools(call) {
   const tool = reportingTools(call);
+  assert.ok(!args.includes('--append-system-prompt-file'), 'a discussion of one comment carries no fixed layer');
   const loaded = await tool('read_thread', {});
   assert.equal(loaded.isError, false);
   const context = JSON.parse(loaded.content[0].text);

@@ -18,6 +18,11 @@
               (repaired)="repaired()" (cancelled)="asking.set(null)" />
           }
         }
+        @if (check.archived; as proposal) {
+          @if (rowAsks(check)) {
+            <vv-archived-roots slot="secondary" [workId]="proposal.workId" [archived]="proposal.archived" (settled)="repaired()" />
+          }
+        }
         @if (check.choices && rowAsks(check)) {
           <span slot="end" class="choices">
             @for (choice of check.choices; track $index) {

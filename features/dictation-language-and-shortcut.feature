@@ -45,3 +45,11 @@ Feature: Choose the dictation language and shortcut
       When the author presses Space alone, ⌘ Space, or ⌥ ↑
       Then each is refused with its reason and nothing is kept
       And Esc leaves the choice with the shortcut as it was
+
+  Rule: The notice of an active dictation stands inside the text
+
+    @brief:round-11-settings @id:dictation-settings-6
+    Scenario: The notice is centred on the column the author writes in
+      Given a part is open and the dictation model is downloaded
+      When the author starts dictating into the text
+      Then the notice «Dictando en la parte» stands at the foot of the text column, centred on it, and not on the window

@@ -53,8 +53,14 @@ pub struct MentionParagraph {
     pub block_id: String,
     /// Its position in the branch.
     pub index: usize,
-    /// The text shown, without Markdown markers.
+    /// The text shown, without Markdown markers. A heading, list, quote or table gives its words
+    /// line by line, as the editor shows them.
     pub text: String,
+    /// Whether the block is a heading, list, quote or table. The engine reads it from the open
+    /// document; what the editor sends never says.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub rich: bool,
 }
 
 /// Changed prose layered over the open branch for the preview's live totals.
@@ -82,7 +88,7 @@ impl DraftBranch {
     pub(crate) fn new(draft: MentionDraft, document: &Document) -> Self {
         let mut paragraphs: BTreeMap<_, _> = paragraphs_of(document)
             .into_iter()
-            .chain(draft.changed)
+            .chain(told_rich(draft.changed, document))
             .map(|paragraph| (paragraph.block_id.clone(), paragraph))
             .collect();
         let mut fixed = document
@@ -103,6 +109,7 @@ impl DraftBranch {
                             index,
                             block_id: block.id.clone(),
                             text: text.to_owned(),
+                            rich: false,
                         });
                     }
                     return None;
@@ -209,6 +216,9 @@ struct Dismissal {
     quote_count: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     branch_quote_count: Option<usize>,
+    // Made on the words of a heading, list, quote or table: earlier entries were all made on paragraphs.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    rich: bool,
 }
 
 /// Keeps prior dismissal decisions attached to a moved branch.
@@ -283,8 +293,11 @@ impl Mentions {
             entries.sort();
             entries
         };
+        // The number changes whenever the way the index reads a block does, so that rows made the
+        // earlier way are read again: 6 is the one that marks the words of headings, lists, quotes
+        // and tables.
         let rules = serde_json::to_vec(&(
-            5,
+            6,
             sorted(names.entries()),
             sorted(names.former().entries()),
             &dismissals,
@@ -593,22 +606,49 @@ pub(crate) fn units(text: &str) -> u32 {
     u32::try_from(text.encode_utf16().count()).unwrap_or(u32::MAX)
 }
 
+/// The blocks whose words are marked: the paragraphs, and the headings, lists, quotes and tables, each
+/// as one text. Code and the blocks the editor cannot model hold no names.
 pub(crate) fn paragraphs_of(document: &Document) -> Vec<MentionParagraph> {
     document
         .blocks()
         .iter()
         .enumerate()
-        .filter(|(_, block)| block.kind == BlockKind::Paragraph)
-        .map(|(index, block)| MentionParagraph {
-            index,
-            block_id: block.id.clone(),
-            text: document
-                .runs_of(block)
-                .into_iter()
-                .map(|run| run.text)
-                .collect(),
+        .filter_map(|(index, block)| {
+            let (text, rich) = match block.kind {
+                BlockKind::Paragraph => (
+                    document
+                        .runs_of(block)
+                        .into_iter()
+                        .map(|run| run.text)
+                        .collect(),
+                    false,
+                ),
+                BlockKind::Rich => (document.rich_text_of(block)?, true),
+                BlockKind::Fixed { .. } => return None,
+            };
+            Some(MentionParagraph {
+                index,
+                block_id: block.id.clone(),
+                text,
+                rich,
+            })
         })
         .collect()
+}
+
+/// The blocks the editor sends as they are in its document, told which of them are headings, lists,
+/// quotes and tables by the document the engine holds.
+pub(crate) fn told_rich(
+    mut sent: Vec<MentionParagraph>,
+    document: &Document,
+) -> Vec<MentionParagraph> {
+    for paragraph in &mut sent {
+        paragraph.rich = document
+            .blocks()
+            .iter()
+            .any(|block| block.id == paragraph.block_id && block.kind == BlockKind::Rich);
+    }
+    sent
 }
 
 fn grouping_type(nodes: &[Node]) -> Option<&NodeType> {
@@ -628,11 +668,13 @@ pub(crate) fn fixed_paragraphs(document: &Document) -> Vec<MentionParagraph> {
         .blocks()
         .iter()
         .enumerate()
+        .filter(|(_, block)| matches!(block.kind, BlockKind::Fixed { .. }))
         .filter_map(|(index, block)| {
             Some(MentionParagraph {
                 index,
                 block_id: block.id.clone(),
                 text: document.fixed_prose_of(block)?.to_owned(),
+                rich: false,
             })
         })
         .collect()
@@ -678,8 +720,7 @@ impl<'a> Anchors<'a> {
         end: u32,
     ) -> Option<Dismissal> {
         let equal: Vec<_> = self
-            .saved
-            .iter()
+            .pool(paragraph.rich)
             .filter(|other| other.text == paragraph.text)
             .collect();
         let duplicate = (equal.len() > 1).then(|| {
@@ -699,7 +740,7 @@ impl<'a> Anchors<'a> {
             paragraph: store::hash(paragraph.text.as_bytes()),
             index: paragraph.index,
             quote_count: Some(paragraph.text.matches(&quote).count()),
-            branch_quote_count: Some(self.count_quotes(&quote)),
+            branch_quote_count: Some(self.count_quotes(paragraph.rich, &quote)),
             quote,
             prefix,
             suffix,
@@ -707,20 +748,26 @@ impl<'a> Anchors<'a> {
             end,
             repeated: None,
             duplicate,
+            rich: paragraph.rich,
         })
     }
 
-    fn count_quotes(&self, quote: &str) -> usize {
-        self.saved
-            .iter()
+    /// The saved blocks a block is told apart from: paragraphs among paragraphs, and headings, lists,
+    /// quotes and tables among themselves, so that a dismissal made before they were marked reads the
+    /// same as it did.
+    fn pool(&self, rich: bool) -> impl Iterator<Item = &MentionParagraph> {
+        self.saved.iter().filter(move |other| other.rich == rich)
+    }
+
+    fn count_quotes(&self, rich: bool, quote: &str) -> usize {
+        self.pool(rich)
             .map(|paragraph| paragraph.text.matches(quote).count())
             .sum()
     }
 
     fn saved_fingerprint(&self) -> String {
         let text = self
-            .saved
-            .iter()
+            .pool(false)
             .map(|paragraph| paragraph.text.as_str())
             .collect::<Vec<_>>()
             .join("\n\n");
@@ -730,6 +777,7 @@ impl<'a> Anchors<'a> {
     fn is_dismissed(&self, paragraph: &MentionParagraph, root: &str, start: u32, end: u32) -> bool {
         self.dismissals.iter().any(|entry| {
             self.moved_roots.get(&entry.root).unwrap_or(&entry.root) == root
+                && entry.rich == paragraph.rich
                 && self.placed_range(paragraph, entry) == Some((start, end))
         })
     }
@@ -743,8 +791,7 @@ impl<'a> Anchors<'a> {
         } else {
             let (ordinal, count) = entry.duplicate.unwrap_or((0, 1));
             let mut equal = self
-                .saved
-                .iter()
+                .pool(paragraph.rich)
                 .filter(|other| other.text == paragraph.text);
             let selected = equal.nth(ordinal);
             let same_place = selected.is_some_and(|other| other.block_id == paragraph.block_id)
@@ -766,8 +813,7 @@ impl<'a> Anchors<'a> {
         entry.duplicate.is_some()
             && entry.index == paragraph.index
             && self
-                .saved
-                .iter()
+                .pool(paragraph.rich)
                 .filter(|other| other.text == paragraph.text)
                 .count()
                 < count
@@ -783,7 +829,7 @@ impl<'a> Anchors<'a> {
         if entry.repeated.is_some() || entry.duplicate.is_some() || entry.index != paragraph.index {
             return None;
         }
-        let original_elsewhere = self.saved.iter().any(|other| {
+        let original_elsewhere = self.pool(paragraph.rich).any(|other| {
             other.block_id != paragraph.block_id
                 && store::hash(other.text.as_bytes()) == entry.paragraph
         });
@@ -793,7 +839,7 @@ impl<'a> Anchors<'a> {
         // If a paragraph disappeared outright, its former position can now hold another quote.
         if entry
             .branch_quote_count
-            .is_some_and(|count| self.count_quotes(&entry.quote) != count)
+            .is_some_and(|count| self.count_quotes(paragraph.rich, &entry.quote) != count)
         {
             return None;
         }
@@ -930,6 +976,94 @@ mod tests {
         let other = vec![summary("roots/a.md", "Ana"), summary("roots/b.md", "Berta")];
         let third = Mentions::read(folder.path(), Arc::new(RootNames::from_roots(other)))?;
         assert_ne!(first.fingerprint(), third.fingerprint());
+        Ok(())
+    }
+
+    const RICH: &str = "# El papel\n\nVi el papel al salir.\n\n- Iris guarda el papel\n- Theo no\n\n> Nora lee el papel\n\n| Quién | Qué |\n|---|---|\n| Iris | el papel |\n";
+
+    /// marks-in-rich-blocks: the name of a root is marked in a heading, a list item, a quote and a table
+    /// cell as it is in a paragraph, at the place the editor shows it.
+    #[test]
+    fn a_name_is_marked_in_headings_lists_quotes_and_tables()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let folder = tempfile::tempdir()?;
+        let doc = document(RICH);
+        let found = marks(folder.path(), &doc)?;
+        let at = |block: usize| -> Vec<(u32, u32)> {
+            found
+                .iter()
+                .filter(|mark| mark.block_id == doc.blocks()[block].id)
+                .map(|mark| (mark.start, mark.end))
+                .collect()
+        };
+        assert_eq!(at(0), [(0, 8)], "the heading");
+        assert_eq!(at(1), [(3, 11)], "the paragraph");
+        assert_eq!(
+            at(2),
+            [(12, 20)],
+            "the item, counted from the start of the list's text"
+        );
+        assert_eq!(at(3), [(9, 17)], "the quote");
+        assert_eq!(at(4), [(15, 23)], "the cell");
+        Ok(())
+    }
+
+    /// marks-in-rich-blocks: a root only a heading or a table cell names is still named by the part.
+    #[test]
+    fn a_root_named_only_in_a_heading_or_a_cell_counts_as_mentioned()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let folder = tempfile::tempdir()?;
+        let mentions = Mentions::read(folder.path(), names())?;
+        for text in [
+            "# El papel\n\nNada.\n",
+            "Nada.\n\n| A | B |\n|---|---|\n| 1 | el papel |\n",
+        ] {
+            let named = mentions.mentioned_in(BRANCH, &document(text));
+            assert!(named.contains(ROOT), "{text:?}: {named:?}");
+        }
+        Ok(())
+    }
+
+    /// marks-in-rich-blocks: a dismissal made before headings were marked still sets aside the paragraph it was
+    /// made on when a heading with the same words is written, and the heading is marked on its own.
+    #[test]
+    fn an_earlier_dismissal_is_not_moved_to_a_heading_with_the_same_words()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let folder = tempfile::tempdir()?;
+        let work = folder.path();
+        let before = document(&format!("{PARAGRAPH}\n\nEl viento cambió."));
+        let [first] = marks(work, &before)?.try_into().map_err(|_| stale())?;
+        dismiss(work, &mut Store::default(), &before, &first)?;
+        let after = document(&format!(
+            "# {PARAGRAPH}\n\n{PARAGRAPH}\n\nEl viento cambió."
+        ));
+        let shown = marks(work, &after)?;
+        assert_eq!(shown.len(), 1, "{shown:?}");
+        assert_eq!(
+            shown[0].block_id,
+            after.blocks()[0].id,
+            "the heading, not the paragraph"
+        );
+        Ok(())
+    }
+
+    /// marks-in-rich-blocks: a mention in a list is set aside like one in a paragraph, and the paragraph's
+    /// own dismissal does not turn into the list's.
+    #[test]
+    fn a_mention_in_a_list_can_be_dismissed_and_stays_dismissed()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let folder = tempfile::tempdir()?;
+        let work = folder.path();
+        let doc = document(RICH);
+        let list = doc.blocks()[2].id.clone();
+        let mark = marks(work, &doc)?
+            .into_iter()
+            .find(|mark| mark.block_id == list)
+            .ok_or("no mark in the list")?;
+        dismiss(work, &mut Store::default(), &doc, &mark)?;
+        let after = marks(work, &doc)?;
+        assert!(after.iter().all(|mark| mark.block_id != list), "{after:?}");
+        assert_eq!(after.len(), 4, "the others are still marked");
         Ok(())
     }
 

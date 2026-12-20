@@ -4,6 +4,7 @@ import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { type SaveResult, SaveScheduler, WINDOW_TIMERS } from '../rules/autosave';
 import { OutsideQueue } from '../rules/outside-queue';
+import { TypingSignal } from '../rules/typing-signal';
 import { ancestorsOf, placeToResume, visibleNodes } from '../rules/tree';
 import { NOW, versionName, versionRows, type VersionRow } from '../rules/versions';
 import { EditorBridge } from './editor-bridge';
@@ -56,6 +57,8 @@ export interface Versions {
   now: number;
   /** The list could not be read. */
   failed: boolean;
+  /** Some saved text is in no version: its branch was switched away from, or gone, before the pause. */
+  leftOut: boolean;
 }
 
 /** A version of the open branch, read in place of the editor. */
@@ -79,6 +82,8 @@ export class WorkStore {
   private readonly space = inject(SpaceStore);
   private readonly bridge = inject(EditorBridge);
   private readonly scheduler = new SaveScheduler(() => this.saveNow(), WINDOW_TIMERS);
+  /** Tells the engine she is still typing, lightly, so a version waits for her pause. */
+  private readonly typing = new TypingSignal(() => void this.engine.stillTyping().catch(() => undefined));
   private opens = 0;
   private workOpening = Promise.resolve();
   private reads = 0;
@@ -870,6 +875,7 @@ export class WorkStore {
     this.editSerial.update((count) => count + 1);
     this.refreshCommentPlacements();
     this.scheduler.edited();
+    this.typing.typed(Date.now());
   }
 
   /** Waits until no save is on its way, so what the editor holds unsaved is measured against the revision the file has now. */
@@ -1283,9 +1289,9 @@ export class WorkStore {
 
   /** The rows of a list that was read, or the same list saying it could not be read. */
   private worded(loaded: { list: VersionList; now: number } | null): Versions {
-    if (!loaded) return { rows: [], list: [], now: nowInSeconds(), failed: true };
+    if (!loaded) return { rows: [], list: [], now: nowInSeconds(), failed: true, leftOut: false };
     const { list, now } = loaded;
-    return { rows: versionRows(list.versions, list.modifiedAt, now), list: list.versions, now, failed: false };
+    return { rows: versionRows(list.versions, list.modifiedAt, now), list: list.versions, now, failed: false, leftOut: list.leftOut };
   }
 
   private async saveNow(): Promise<SaveResult> {

@@ -37,6 +37,21 @@ impl BlockKind {
     }
 }
 
+/// Words of a rich block to put in another's place: a line of its text, in UTF-16 code units.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RichReplacement {
+    /// The block.
+    pub block_id: String,
+    /// The line of the block's words, as `rich_lines_of` counts them.
+    pub line: usize,
+    /// First code unit of the words replaced.
+    pub start: usize,
+    /// One past the last code unit.
+    pub end: usize,
+    /// What goes there.
+    pub with: String,
+}
+
 /// One block of a branch's prose, with the identifier the editor and the engine use for it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Block {
@@ -303,6 +318,65 @@ impl Document {
         (block.kind == BlockKind::Rich)
             .then(|| rich::parse(self.text_of(block)))
             .flatten()
+    }
+
+    /// The words a rich block shows, one line for each heading, paragraph of an item or a quote and
+    /// cell of a table, in the order the editor shows them. Code has no line.
+    #[must_use]
+    pub fn rich_lines_of(&self, block: &Block) -> Option<Vec<String>> {
+        self.rich_of(block)
+            .map(|node| crate::rich_text::lines(&node))
+    }
+
+    /// The same words as one text, its lines joined by a line break: what mentions, norm rules and
+    /// comments mark. Nothing for a block with no words in it.
+    #[must_use]
+    pub fn rich_text_of(&self, block: &Block) -> Option<String> {
+        let lines = self.rich_lines_of(block)?;
+        let text = lines.join("\n");
+        (!text.is_empty()).then_some(text)
+    }
+
+    /// The document with words of rich blocks replaced, as the author's own edit in the editor would
+    /// write them: every block that is not named keeps its bytes, and a named one is written again in the
+    /// style the file gave it.
+    ///
+    /// # Errors
+    /// When a block is not a rich block, a line is not there, or the blocks cannot be written back.
+    pub fn replace_in_rich(&self, replacements: &[RichReplacement]) -> Result<Document, EditError> {
+        let mut edits = Vec::with_capacity(self.blocks.len());
+        for block in &self.blocks {
+            let mut mine: Vec<&RichReplacement> = replacements
+                .iter()
+                .filter(|replacement| replacement.block_id == block.id)
+                .collect();
+            if mine.is_empty() {
+                edits.push(self.unchanged_edit(block));
+                continue;
+            }
+            let unknown = || EditError::UnknownBlock(block.id.clone());
+            let mut node = self.rich_of(block).ok_or_else(unknown)?;
+            mine.sort_by_key(|replacement| {
+                std::cmp::Reverse((replacement.line, replacement.start))
+            });
+            let mut texts = crate::rich_text::texts_mut(&mut node);
+            for replacement in mine {
+                let text = texts.get_mut(replacement.line).ok_or_else(unknown)?;
+                if !crate::rich_text::replace(
+                    text,
+                    replacement.start,
+                    replacement.end,
+                    &replacement.with,
+                ) {
+                    return Err(unknown());
+                }
+            }
+            edits.push(Edit::Rich {
+                id: block.id.clone(),
+                node,
+            });
+        }
+        self.compose(&edits)
     }
 
     /// The edit that holds a block exactly as the file has it: what an editor that changed nothing sends.
@@ -1167,6 +1241,38 @@ mod tests {
             all
         });
         assert_eq!(made, Ok("Uno.\n".to_owned()));
+    }
+
+    /// Edits the HTML comment of `WITH_NOTE` to `text`, the way the editor's raw field sends it.
+    fn note_edited(source: &str, text: &str) -> Result<String, EditError> {
+        explicit(source, |doc| {
+            let mut all = unchanged(doc);
+            all[1] = Edit::Fixed {
+                id: doc.blocks()[1].id.clone(),
+                text: text.to_owned(),
+            };
+            all
+        })
+    }
+
+    #[test]
+    fn an_html_comment_the_author_edits_is_written_as_typed_and_every_other_byte_stays() {
+        // Owner decision of 2026-12-20: a comment of the file is edited as raw text and saved byte for byte.
+        let typed = "<!-- nota: revisar\n   la   marea  -->";
+        assert_eq!(
+            note_edited(WITH_NOTE, typed),
+            Ok(WITH_NOTE.replace("<!-- nota -->", typed))
+        );
+        // Unchanged text writes the file's own bytes, spacing and line endings included.
+        let crlf = "Uno.\r\n\r\n<!--  a\r\n  b  -->\r\n\r\nDos.\r\n";
+        assert_eq!(
+            note_edited(crlf, "<!--  a\r\n  b  -->"),
+            Ok(crlf.to_owned())
+        );
+        assert_eq!(
+            note_edited(crlf, "<!--  a\r\n  b c -->"),
+            Ok(crlf.replace("b  -->", "b c -->"))
+        );
     }
 
     #[test]

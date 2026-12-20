@@ -248,7 +248,7 @@ impl Engine {
         if groups.is_empty() {
             return Ok(());
         }
-        let model = self.model_for(Task::Light)?;
+        let model = self.model_for_work(Task::Light, &work)?;
         let audit = lock(&self.state).store.review_integrity(work.clone());
         let (send, _receive) = mpsc::channel();
         let proposed = Arc::new(AtomicBool::new(false));

@@ -4,12 +4,20 @@
 //! A slip is found in the block's source bytes and placed twice: on the source, so the fix is a
 //! splice that keeps every byte outside it, and on the text the editor shows (UTF-16 code units),
 //! so the underline and the editor's own fix land on the same stretch.
+//!
+//! The words of a heading, a list, a quote or a table are read where the editor shows them, one text
+//! at a time, since the bytes around them are Markdown structure and not prose. A fix of those words
+//! is made in the block as the editor would write it, and every byte of the block it does not change
+//! is kept.
 
 use std::ops::Range;
 
 use crate::blocks::fixed_is_prose;
-use crate::document::{Block, BlockKind, Document};
+use crate::document::{Block, BlockKind, Document, RichReplacement};
+use crate::error::EditError;
 use crate::lines::lines;
+use crate::offsets::{TextOffsets, utf16_len};
+use crate::rich_text;
 
 /// Which of the five norm slips a warning is about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,7 +38,8 @@ pub enum SlipKind {
 /// goes there instead.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Piece {
-    /// The bytes of the file the replacement takes the place of.
+    /// The bytes of the file the replacement takes the place of. Empty, at the start of the block,
+    /// for a slip in the words of a heading, list, quote or table: those are fixed on the shown text.
     pub source: Range<usize>,
     /// The same stretch in the block's shown text, in UTF-16 code units.
     pub plain: Range<usize>,
@@ -49,6 +58,9 @@ pub struct Slip {
     pub mark: Range<usize>,
     /// The replacements that fix it, in order.
     pub pieces: Vec<Piece>,
+    /// Whether the slip is in the words of a heading, list, quote or table, which are read line by
+    /// line and whose shown text is the lines joined by a line break.
+    pub rich: bool,
 }
 
 /// Every norm slip of a branch, in the order the blocks and lines hold them. The front matter is
@@ -72,7 +84,11 @@ fn block_slips(document: &Document, block: &Block) -> Vec<Slip> {
         BlockKind::Fixed { rule: false } | BlockKind::Rich => fixed_is_prose(source),
     };
     if !prose {
-        return Vec::new();
+        return if block.kind == BlockKind::Rich {
+            rich_slips(document, block)
+        } else {
+            Vec::new()
+        };
     }
     let map = PlainMap::of(document, block);
     let base = document.start_of(block);
@@ -80,6 +96,100 @@ fn block_slips(document: &Document, block: &Block) -> Vec<Slip> {
         .into_iter()
         .map(|raw| raw.into_slip(block.id.clone(), &map, base))
         .collect()
+}
+
+/// The slips in the words of a heading, a list, a quote or a table: each text is read on its own, the
+/// way a paragraph is, and a slip is placed on the block's shown text, its texts joined by a line break.
+/// Inline code is not prose.
+fn rich_slips(document: &Document, block: &Block) -> Vec<Slip> {
+    let Some(node) = document.rich_of(block) else {
+        return Vec::new();
+    };
+    let at = document.start_of(block);
+    let mut out = Vec::new();
+    let mut base = 0;
+    for text in rich_text::texts(&node) {
+        let shown = rich_text::shown(text);
+        let code = code_runs(text);
+        let map = TextOffsets::new(&shown);
+        let place =
+            |bytes: &Range<usize>| base + map.units_at(bytes.start)..base + map.units_at(bytes.end);
+        for raw in raw_slips(&shown)
+            .into_iter()
+            .filter(|raw| outside_code(&code, raw.mark.start))
+        {
+            out.push(Slip {
+                block_id: block.id.clone(),
+                kind: raw.kind,
+                mark: place(&raw.mark),
+                pieces: raw
+                    .pieces
+                    .iter()
+                    .map(|(range, replacement)| Piece {
+                        source: at..at,
+                        plain: place(range),
+                        replacement: replacement.clone(),
+                    })
+                    .collect(),
+                rich: true,
+            });
+        }
+        base += utf16_len(&shown) as usize + 1;
+    }
+    out
+}
+
+/// Where the inline code of a text lies in its shown words, in bytes.
+fn code_runs(text: &crate::rich::Text) -> Vec<Range<usize>> {
+    let mut at = 0;
+    let mut out = Vec::new();
+    for run in &text.runs {
+        if run.code {
+            out.push(at..at + run.text.len());
+        }
+        at += run.text.len();
+    }
+    out
+}
+
+/// The document with the fixes of the slips in the words of headings, lists, quotes and tables made,
+/// as the author's own edit in the editor would make them. Slips of any other block are left alone.
+///
+/// # Errors
+/// When a block cannot be written again so that it reads back as the fix made it.
+pub fn fix_rich(document: &Document, slips: &[Slip]) -> Result<Document, EditError> {
+    let mut replacements = Vec::new();
+    for slip in slips.iter().filter(|slip| slip.rich) {
+        let Some(block) = document
+            .blocks()
+            .iter()
+            .find(|block| block.id == slip.block_id)
+        else {
+            continue;
+        };
+        let lines = document.rich_lines_of(block).unwrap_or_default();
+        for piece in &slip.pieces {
+            let mut base = 0;
+            for (line, words) in lines.iter().enumerate() {
+                let length = utf16_len(words) as usize;
+                if piece.plain.start >= base && piece.plain.end <= base + length {
+                    replacements.push(RichReplacement {
+                        block_id: slip.block_id.clone(),
+                        line,
+                        start: piece.plain.start - base,
+                        end: piece.plain.end - base,
+                        with: piece.replacement.clone(),
+                    });
+                    break;
+                }
+                base += length + 1;
+            }
+        }
+    }
+    if replacements.is_empty() {
+        return Ok(document.clone());
+    }
+    document.replace_in_rich(&replacements)
 }
 
 /// A slip as found in a block's own bytes, before it is placed on the file and on the shown text.
@@ -105,6 +215,7 @@ impl RawSlip {
             kind: self.kind,
             mark: map.range(&self.mark),
             pieces,
+            rich: false,
         }
     }
 }
@@ -550,6 +661,68 @@ mod tests {
 
     const FRONT: &str = "---\ntype: Branch\ntitle: \"La marea\"  dos\n---\n\n";
 
+    const RICH: &str = "# El faro...\n\nLa luz.\n\n- Iris dijo  hola\n- Theo \"calla\"\n\n> -Nora sube...\n\n| Quién | Dónde |\n|---|---|\n| Iris | el  faro |\n\n- sal\n";
+
+    /// marks-in-rich-blocks: the slips in the words of a heading, a list, a quote and a table are found where
+    /// the editor shows them, on the lines of the block's shown text.
+    #[test]
+    fn the_words_of_headings_lists_quotes_and_tables_are_checked_where_they_are_shown() {
+        let doc = Document::parse(format!("{FRONT}{RICH}"));
+        let slips: Vec<_> = check(&doc).into_iter().filter(|slip| slip.rich).collect();
+        let found: Vec<_> = slips
+            .iter()
+            .map(|slip| {
+                let block = doc
+                    .blocks()
+                    .iter()
+                    .position(|b| b.id == slip.block_id)
+                    .unwrap_or(99);
+                (block, slip.kind, slip.mark.clone())
+            })
+            .collect();
+        assert_eq!(
+            found,
+            [
+                (0, SlipKind::Dots, 7..10),
+                (2, SlipKind::Space, 9..11),
+                (2, SlipKind::Quotes, 21..28),
+                (3, SlipKind::Dash, 0..1),
+                (3, SlipKind::Dots, 10..13),
+                (4, SlipKind::Space, 19..21),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_fix_in_a_list_a_quote_and_a_table_changes_only_those_words() -> Result<(), EditError> {
+        let source = format!("{FRONT}{RICH}");
+        let doc = Document::parse(source.clone());
+        let fixed = fix_rich(&doc, &check(&doc))?;
+        let want = source
+            .replace("# El faro...", "# El faro…")
+            .replace("dijo  hola", "dijo hola")
+            .replace("\"calla\"", "«calla»")
+            .replace("> -Nora sube...", "> —Nora sube…")
+            .replace("el  faro", "el faro");
+        assert_eq!(fixed.source(), want);
+        Ok(())
+    }
+
+    #[test]
+    fn a_list_item_that_may_be_speech_still_turns_into_a_dash_line() {
+        let source = format!("{FRONT}- ¿Piensas quedarte callada?\n");
+        let doc = Document::parse(source);
+        let slips = check(&doc);
+        assert_eq!(kinds(&slips), vec![SlipKind::Dash]);
+        assert!(!slips[0].rich);
+    }
+
+    #[test]
+    fn code_and_inline_code_are_not_checked() {
+        let doc = Document::parse(format!("{FRONT}# El `a...b` sale\n\n```\nx...\n```\n"));
+        assert!(check(&doc).is_empty());
+    }
+
     #[test]
     fn finds_two_dashes_and_a_pair_of_quotes() {
         let doc = Document::parse(format!(
@@ -701,18 +874,40 @@ mod tests {
         assert_eq!(fixed(&source, &check(&doc)), source);
     }
 
+    /// Row 35 of the backlog (marks-in-rich-blocks) replaces what these two checks once said, that a
+    /// heading, a quote and a list were left alone whole: their words are checked where they are shown.
     #[test]
-    fn a_heading_and_a_quote_keep_their_quotes() {
+    fn a_heading_and_a_quote_are_checked_in_their_words_and_keep_their_marks()
+    -> Result<(), EditError> {
         let source = format!("{FRONT}# Un \"título\"\n\n> Una \"cita\"  doble.\n");
         let doc = Document::parse(source.clone());
-        assert!(check(&doc).is_empty());
+        assert_eq!(
+            kinds(&check(&doc)),
+            vec![SlipKind::Quotes, SlipKind::Space, SlipKind::Quotes]
+        );
+        let fixed = fix_rich(&doc, &check(&doc))?;
+        assert_eq!(
+            fixed.source(),
+            format!("{FRONT}# Un «título»\n\n> Una «cita» doble.\n")
+        );
+        Ok(())
     }
 
     #[test]
-    fn a_run_of_list_items_keeps_its_quotes_and_spaces() {
+    fn a_run_of_list_items_is_checked_in_its_words_and_keeps_its_markers() -> Result<(), EditError>
+    {
         let source = format!("{FRONT}- una \"cita\"  doble\n- otra \"cita\"\n");
-        let doc = Document::parse(source.clone());
-        assert!(check(&doc).is_empty());
+        let doc = Document::parse(source);
+        assert_eq!(
+            kinds(&check(&doc)),
+            vec![SlipKind::Space, SlipKind::Quotes, SlipKind::Quotes]
+        );
+        let fixed = fix_rich(&doc, &check(&doc))?;
+        assert_eq!(
+            fixed.source(),
+            format!("{FRONT}- una «cita» doble\n- otra «cita»\n")
+        );
+        Ok(())
     }
 
     #[test]

@@ -16,7 +16,18 @@ interface Dragging {
   readonly pointer: number;
   readonly startX: number;
   readonly startY: number;
+  /** Option held on the press: the node is moved, not joined to another. */
+  readonly moves: boolean;
+  /** Where the node is from where the pointer took it, so that it does not jump to the pointer. */
+  readonly offset: { readonly x: number; readonly y: number };
   moved: boolean;
+}
+
+/** A node the author is moving or has put down, at the map's own coordinates. */
+export interface Moved {
+  readonly root: string;
+  readonly x: number;
+  readonly y: number;
 }
 
 @Component({
@@ -36,6 +47,8 @@ export class MapGraph {
   readonly drawing = input.required<MapLayout>();
   readonly selected = input<PlacedNode>();
   readonly general = input.required<boolean>();
+  /** Whether a node can be moved: «Todo» and «Un capítulo» draw by the links, «Alrededor de» by its rings. */
+  readonly movable = input(false);
   /** The line whose panel is open, by its key. */
   readonly chosenEdge = input<string | null>(null);
   readonly selectedRoot = output<string>();
@@ -49,6 +62,12 @@ export class MapGraph {
   readonly moreChosen = output<MoreChip['ring']>();
   /** A press on one node was dragged onto another: the author wants a line between them. */
   readonly linked = output<{ readonly from: string; readonly to: string }>();
+  /** A node is being moved with Option held: it follows the pointer. */
+  readonly moving = output<Moved>();
+  /** The node was put down where it is: it stays there. */
+  readonly placed = output<Moved>();
+  /** The move was cancelled: the node goes back where the links put it. */
+  readonly moveCancelled = output<void>();
   protected readonly menuCopy = es.maps.nodeMenu;
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -151,7 +170,9 @@ export class MapGraph {
 
   protected startDrag(event: PointerEvent, from: PlacedNode): void {
     if (event.button !== 0 || !event.isPrimary) return;
-    this.dragging = { from, pointer: event.pointerId, startX: event.clientX, startY: event.clientY, moved: false };
+    const at = this.point(event);
+    const moves = event.altKey && this.movable() && at !== null;
+    this.dragging = { from, pointer: event.pointerId, startX: event.clientX, startY: event.clientY, moves, offset: { x: from.x - (at?.x ?? from.x), y: from.y - (at?.y ?? from.y) }, moved: false };
   }
 
   protected moveDrag(event: PointerEvent): void {
@@ -160,7 +181,9 @@ export class MapGraph {
     if (!drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < DRAG_DISTANCE) return;
     drag.moved = true;
     const at = this.point(event);
-    if (at) this.pending.set({ from: drag.from, ...at });
+    if (!at) return;
+    if (drag.moves) this.moving.emit({ root: drag.from.node.root.id, x: Math.round(at.x + drag.offset.x), y: Math.round(at.y + drag.offset.y) });
+    else this.pending.set({ from: drag.from, ...at });
   }
 
   protected endDrag(event: PointerEvent): void {
@@ -172,12 +195,19 @@ export class MapGraph {
     this.swallowClick = true;
     // The click that ends a drag comes at once; one that never comes must not swallow the next real press.
     window.setTimeout(() => { this.swallowClick = false; }, SWALLOW_MS);
+    if (drag.moves) {
+      const at = this.point(event);
+      if (at) this.placed.emit({ root: drag.from.node.root.id, x: Math.round(at.x + drag.offset.x), y: Math.round(at.y + drag.offset.y) });
+      else this.moveCancelled.emit();
+      return;
+    }
     const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('.vv-node button');
     const to = target?.dataset['root'];
     if (to && to !== drag.from.node.root.id) this.linked.emit({ from: drag.from.node.root.id, to });
   }
 
   protected cancelDrag(): void {
+    if (this.dragging?.moves && this.dragging.moved) this.moveCancelled.emit();
     this.dragging = null;
     this.pending.set(null);
   }

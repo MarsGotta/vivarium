@@ -6,6 +6,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { Worker } from 'node:worker_threads';
 import { DRAFT, SECOND, openDraftRequest, requestDraft, withDrafts } from '../support/ai-drafts.mjs';
+import { assertFixedLayer, seedTeam } from '../support/agent-run-layer.mjs';
 import { waitForText } from '../support/claude-review.mjs';
 import { CHAPTER_5, PART_2 } from '../support/paths.mjs';
 import { DECISIONS, openComments } from '../support/review-comments.mjs';
@@ -53,6 +54,15 @@ test('drafts-1, drafts-2 · a draft starts in an empty branch and survives prose
     const plan = path.join(space, path.dirname(CHAPTER_5), 'branch.md');
     writeFileSync(plan, `${text(space, path.relative(space, plan))}\n\nEl plan lleva a Iris a la verja.\n`);
   } }));
+
+// agent-run-layer-4 (decided 20 December 2026): a draft gets the fixed layer the chat gets, and the same reads.
+test('agent-run-layer-4 · a draft is given her identity, her profile, her work and her memories, and its task stays in the message', () =>
+  withDrafts(async (browser, space, fake) => {
+    await requestDraft(browser);
+    assertFixedLayer(fake.read('draft-system'));
+    assert.match(fake.read('prompt'), /^Draft a short passage in Spanish/);
+    assert.doesNotMatch(fake.read('prompt'), /Somos el equipo de Marisa/, 'the layer is not in the message');
+  }, { prepare: seedTeam }));
 
 test('drafts-3 · accepting an edited draft inserts at the cursor and records paragraph authorship', () =>
   withDrafts(async (browser, space) => {

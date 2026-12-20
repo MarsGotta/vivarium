@@ -250,6 +250,14 @@ struct ViewsFile {
     zeed: ZeedViewFile,
     tone: ToneViewFile,
     guide: GuideViewFile,
+    outline: OutlineViewFile,
+}
+
+/// The words the Escaleta's own paragraphs are read with.
+#[derive(Clone, Default, Deserialize)]
+#[serde(default)]
+struct OutlineViewFile {
+    turning: Vec<String>,
 }
 
 /// The Tono's words: its dials, its examples, its two lists and the checks a «nunca» rule may name.
@@ -325,6 +333,7 @@ struct ZeedViewFile {
     answered: Vec<String>,
     wants: Vec<String>,
     fears: Vec<String>,
+    swap: Vec<String>,
 }
 
 /// The words the views of a kit's documents read, with the kit's months.
@@ -349,6 +358,10 @@ pub(crate) fn view_words(kit: &Kit) -> vivarium_core::ViewWords {
             answered: zeed.answered,
             wants: zeed.wants,
             fears: zeed.fears,
+            swap: zeed.swap,
+        },
+        outline: vivarium_core::OutlineWords {
+            turning: views.outline.turning,
         },
         tone: tone_words(views.tone),
         guide: guide_words(views.guide),
@@ -1199,6 +1212,24 @@ mod tests {
             let front = format!("---\nx-vivarium-kit: {value}\n---\n");
             assert!(matches_kit(&front, &kit), "{value}");
         }
+        Ok(())
+    }
+
+    #[test]
+    fn the_narrative_kit_has_the_group_and_motif_root_types_and_poetry_has_no_group()
+    -> Result<(), EngineError> {
+        let narrative = default_kit()?;
+        let find = |data: &KitData, id: &str| data.root_types.iter().any(|kind| kind.id == id);
+        assert!(find(&narrative, "Group") && find(&narrative, "Motif"));
+        let folders: Vec<_> = narrative
+            .root_types
+            .iter()
+            .filter(|kind| matches!(kind.id.as_str(), "Group" | "Motif"))
+            .map(|kind| (kind.label.as_str(), kind.folder.as_str()))
+            .collect();
+        assert_eq!(folders, [("Grupo", "groups"), ("Motivo", "motifs")]);
+        let poetry = kit_data("poetry").ok_or_else(|| EngineError::Invalid("poetry".to_owned()))?;
+        assert!(find(poetry, "Motif") && !find(poetry, "Group"));
         Ok(())
     }
 }

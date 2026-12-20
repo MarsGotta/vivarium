@@ -89,3 +89,10 @@ Feature: Reorder branches, write in focus mode, and prepare a draft
     Then the column is about seven tenths of the editor pane, never under 640 px nor over 880 px, and fills the pane on a small window
     And the header and the Preparar bar start and end with the text
     And «Estrecho» and «Ancho» keep a narrower and a wider column
+
+  @order-11
+  Scenario: Prepare finds the plan's item for the open part by the name the outline's reader recognises
+    Given an episode whose plan has an item «Parte (II).» for the second part of its chapter
+    When the author opens that part and unfolds the Preparar card
+    Then the plan block says the item's sentences, and a plan that names its parts no way the reader recognises falls back to its first paragraph that opens with no field
+

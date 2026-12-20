@@ -7,6 +7,7 @@
 //! The one rule that matters most is byte stability: a document is split into blocks that keep the
 //! bytes they had, and only a block the author changed is written again, and only where it changed.
 
+mod block_move;
 mod blocks;
 mod branch;
 mod bring_in;
@@ -53,6 +54,7 @@ mod relation;
 mod retired;
 mod retired_list;
 mod rich;
+mod rich_text;
 mod rich_write;
 mod root_header;
 mod root_table;
@@ -91,7 +93,8 @@ pub use continuity::{
 };
 pub use craft::{Craft, FLAT_BAND, FLAT_MIN_SENTENCES, FlatRun, craft_rules};
 pub use doc_view::{
-    BranchLine, KeptLine, OutlinePremise, OutlineRule, OutlineRules, OutlineText, outline_text,
+    BranchLine, KeptLine, OutlinePremise, OutlineRule, OutlineRules, OutlineText, OutlineWords,
+    TurningLine, ZeedSwap, decided_titles, outline_sections, outline_text, plan_item,
 };
 pub use doc_view::{
     DIAL_SCALE, Day, DecisionState, DialWords, GuideChecklist, GuideItem, GuideParts, GuideQuote,
@@ -102,7 +105,7 @@ pub use doc_view::{
     log_entries as practice_log_entries, never_rule, notes_of, practice_trace, set_dial,
     settle as settle_practice, table_entries, toggle_task, tone_parts, view_blocks, zeed_parts,
 };
-pub use document::{Block, BlockKind, Document, Edit};
+pub use document::{Block, BlockKind, Document, Edit, RichReplacement};
 pub use draft::insert_draft;
 pub use error::EditError;
 pub use frontmatter::{
@@ -134,7 +137,7 @@ pub use mentions::{
     Appearance, MentionNames, UnknownName, alias_in_name, fold as normalize_name, same_name,
     unknown_names,
 };
-pub use norm::{Piece, Slip, SlipKind, check};
+pub use norm::{Piece, Slip, SlipKind, check, fix_rich};
 pub use notebook::{with_list, with_text as with_entry_text};
 pub use numbering::{NumberingInput, numbers};
 pub use offsets::TextOffsets;

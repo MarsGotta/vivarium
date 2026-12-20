@@ -7,7 +7,8 @@ import { Selection, TextSelection, type Transaction } from '@tiptap/pm/state';
 import { es } from '../copy/es';
 import { type BlockRange, hasBreak, isPinned, placed, removeBlocks, slashBelow } from './block-ops';
 import { type Scope, blockScope, itemScope } from './item-ops';
-import { BLOCK_ID } from '../rules/blocks';
+import { BLOCK_ID, FIXED } from '../rules/blocks';
+import { isSceneMarker } from '../rules/scenes';
 import { BLOCKS_KEY, patchBlocks, selectedRange } from './block-state';
 import { HandleMenu, KINDS } from './block-handle-menu';
 import { type ConvertAction, convertTo } from './slash-menu';
@@ -24,6 +25,8 @@ export interface HandleHooks {
   hasScenes: () => boolean;
   /** Takes away the scene break with this id by joining its two scenes. */
   removeBreak: (blockId: string) => void;
+  /** A block dragged onto a row of the navigator: whether the part or document `to` takes it, and what is done when it is dropped there. */
+  across?: { accepts: (to: string) => boolean; move: (to: string, blockIds: string[]) => void };
 }
 
 /** How far the pointer must go before a press on the grip is a drag and not a click. */
@@ -72,6 +75,8 @@ interface Press {
   dragging: boolean;
   /** Where the block would land: the index of the block it goes before. */
   to: number | null;
+  /** The row of the navigator the pointer is over, when the blocks would go to that part or document. */
+  across: HTMLElement | null;
 }
 
 export class HandleView {
@@ -342,7 +347,7 @@ export class HandleView {
     event.preventDefault();
     const range = this.rangeOfPress();
     if (!range) return;
-    this.press = { x: event.clientX, y: event.clientY, range, dragging: false, to: null };
+    this.press = { x: event.clientX, y: event.clientY, range, dragging: false, to: null, across: null };
     window.addEventListener('pointermove', this.onMove);
     window.addEventListener('pointerup', this.onUp);
     window.addEventListener('pointercancel', this.onCancel);
@@ -364,9 +369,37 @@ export class HandleView {
       patchBlocks(this.view, { lifted: this.marked(press.range) });
       window.addEventListener('keydown', this.onEscape, true);
     }
-    press.to = this.dropAt(event.clientY, press.range);
+    this.over(event, press);
+    press.to = press.across ? null : this.dropAt(event.clientY, press.range);
     this.drawLine(press.to);
     this.autoScroll(event.clientY);
+  }
+
+  /** The row of the navigator under the pointer, when the blocks dragged may go to its part or document; it wears a mark while they would. */
+  private over(event: PointerEvent, press: Press): void {
+    const row = this.item === null ? this.rowAt(event, press.range) : null;
+    if (row === press.across) return;
+    press.across?.removeAttribute('data-block-drop');
+    press.across = row;
+    row?.setAttribute('data-block-drop', '');
+  }
+
+  private rowAt(event: PointerEvent, range: BlockRange): HTMLElement | null {
+    const accepts = this.hooks.across?.accepts;
+    if (!accepts || !this.draggable(range)) return null;
+    const row = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-takes-blocks]');
+    const id = row?.dataset['branch'];
+    return row && id && accepts(id) ? row : null;
+  }
+
+  /** Whether the blocks may leave the part: a scene break and the marker of the first scene stay in it. */
+  private draggable(range: BlockRange): boolean {
+    const { doc } = this.view.state;
+    for (let at = range.from; at <= range.to; at += 1) {
+      const node = doc.child(at);
+      if (isPinned(node, at) || (node.type.name === FIXED && (node.attrs['rule'] === true || isSceneMarker(String(node.attrs['text'] ?? ''))))) return false;
+    }
+    return true;
   }
 
   private readonly onEscape = (event: KeyboardEvent): void => {
@@ -433,7 +466,7 @@ export class HandleView {
     area.scrollTop += step;
     this.frame = requestAnimationFrame(() => {
       if (this.press?.dragging) {
-        this.press.to = this.dropAt(this.last.y, this.press.range);
+        this.press.to = this.press.across ? null : this.dropAt(this.last.y, this.press.range);
         this.drawLine(this.press.to);
         this.autoScroll(this.last.y);
       }
@@ -448,7 +481,16 @@ export class HandleView {
       this.prepareMenu();
       return;
     }
-    if (press.to !== null) this.drop(press.range, press.to);
+    if (press.across) this.dropAcross(press.across, press.range);
+    else if (press.to !== null) this.drop(press.range, press.to);
+  }
+
+  /** The blocks go to the part or document of the row they were dropped on: both files change in one step, or none. */
+  private dropAcross(row: HTMLElement, range: BlockRange): void {
+    row.removeAttribute('data-block-drop');
+    const to = row.dataset['branch'];
+    const ids = placed(this.view.state.doc).slice(range.from, range.to + 1).map(({ node }) => String(node.attrs[BLOCK_ID]));
+    if (to) this.hooks.across?.move(to, ids);
   }
 
   /** Puts the blocks where they were dropped and holds them selected, as Notion does; items and rows just move. */
@@ -477,6 +519,7 @@ export class HandleView {
     window.removeEventListener('pointerup', this.onMarqueeEnd);
     cancelAnimationFrame(this.frame);
     const dragged = this.press?.dragging === true;
+    this.press?.across?.removeAttribute('data-block-drop');
     this.press = null;
     this.line.hidden = true;
     this.host.classList.remove('vv-block-dragging');

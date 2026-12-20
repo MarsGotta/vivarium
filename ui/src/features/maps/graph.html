@@ -58,4 +58,5 @@
   <ki-menu-item value="relation">{{ menuCopy.relation }}</ki-menu-item>
   <ki-menu-item value="link">{{ menuCopy.link }}</ki-menu-item>
   <ki-menu-item value="knows">{{ menuCopy.knows }}</ki-menu-item>
+  <ki-menu-item value="move" disabled [hidden]="!movable()">{{ menuCopy.move }}</ki-menu-item>
 </ki-menu>

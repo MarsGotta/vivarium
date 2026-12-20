@@ -37,3 +37,25 @@ Feature: Browse and edit a work's roots
   Scenario: roots-7 Match the artboards
     Then the Roots tab, root card and new-root step match the artboards in light and dark
     And controls and sections for later changes stay out of the screen
+
+  # The author's decision of 20 December 2026: the narrative kit gains the root types Grupo and Motivo. Kits are data: poetry has its own Motivo and no Grupo.
+  Scenario: roots-8 The narrative kit has the root types Grupo and Motivo
+    Given a work of the narrative kit
+    When the author opens the new-root step and the navigator
+    Then the types «Grupo» and «Motivo» are offered like the others, each with its icon and its folder («groups/», «motifs/»)
+    And a work of the poetry kit has «Motivo» and no «Grupo»
+    And a root brought in with «vivarium.tipo: grupo» or «motivo» is a Group or a Motif root, with its text untouched
+
+  @assumed
+  Rule: Notes the bring-in kept in "archive/" whose type is one the work's kit has now (it lacked it when the folder was converted) are one proposal in Salud, and accepting brings them into the roots in one step; the wording and the place are assumed
+
+    Scenario: roots-9 The archive's notes become roots when the kit has their type
+      Given a work whose "archive/" holds notes with "type: Grupo" and "type: Motivo", and a root archived on purpose under "archive/roots/"
+      When the author opens Salud
+      Then one row says «2 notas del archivo son grupos o motivos. ¿Traerlas a Raíces?», and «Ver» lists their titles, each with its header as it would be saved, raw
+      When she presses «Traer a Raíces»
+      Then each note is in the kit's folder for its type («roots/groups/», «roots/motifs/»), every byte as it was except the value of «type», which becomes the kit's own name, in one version she can go back to from Versiones
+      And a note whose file name is taken in the roots stays in the archive and is said, and the rest moved
+      When the author presses «Ahora no» instead
+      Then the row goes and nothing moves, and it comes back only when the archive changes
+      And no path comes from a title, an absolute path, «..» or a link is never followed, and an archived root under "archive/roots/" is not offered

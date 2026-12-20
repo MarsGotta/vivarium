@@ -189,3 +189,55 @@ impl Engine {
         Ok(())
     }
 }
+
+impl Engine {
+    /// Brings the notes of the archive that the kit has a root type for into the work's roots, as the author saw them proposed
+    /// (`fingerprint`). Each goes to its type's folder with its bytes as they are, but its `type` named as the kit names it; a
+    /// note whose place is taken stays in the archive and is said. One journalled step through the store, and a version.
+    ///
+    /// # Errors
+    /// When the archive is not what the author saw, or the step cannot be made.
+    pub fn bring_archived_roots(
+        &self,
+        work_id: &str,
+        fingerprint: &str,
+    ) -> Result<crate::ArchivedReceipt, EngineError> {
+        let receipt = {
+            let mut state = lock(&self.state);
+            let work = state.work(work_id)?;
+            let _files = store::review::lock(&work)?;
+            let directory = Directory::open(&work)?;
+            crate::archived_roots::bring(
+                &mut state.store,
+                &directory,
+                self.root_types_for(&work),
+                fingerprint,
+            )?
+        };
+        self.version(super::Moment::Now);
+        let work = self.work(work_id)?;
+        self.refresh_mentions(&work, work_id);
+        Ok(receipt)
+    }
+
+    /// Hides the proposal to bring the archive's notes in, until the archive changes.
+    ///
+    /// # Errors
+    /// When the archive is not what the author saw, or the choice cannot be written.
+    pub fn decline_archived_roots(
+        &self,
+        work_id: &str,
+        fingerprint: &str,
+    ) -> Result<(), EngineError> {
+        let mut state = lock(&self.state);
+        let work = state.work(work_id)?;
+        let _files = store::review::lock(&work)?;
+        let directory = Directory::open(&work)?;
+        crate::archived_roots::decline(
+            &mut state.store,
+            &directory,
+            self.root_types_for(&work),
+            fingerprint,
+        )
+    }
+}

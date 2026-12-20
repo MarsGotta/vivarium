@@ -75,3 +75,15 @@ Feature: A part of the novel can carry a header image above its text
       Then its folder is where it was and the header image shows
       When the author deletes it and brings it back from «Borrados»
       Then its pictures stayed in their folder and the header image shows again
+
+  @assumed
+  Rule: A chapter or an episode, a branch that holds other branches, carries a header image like a part: in its own "branch.md" (x-vivarium-cover and x-vivarium-cover-alt) with the file beside it in "branch.assets/", set from its «⋯» or by a drop above its text, and its text is never touched
+
+    @brief:p11-roots @id:part-cover-8
+    Scenario: A chapter takes a header image, described and taken away
+      Given a chapter that holds parts is open and has no header image
+      When the author drops a picture above its text, describes it as «La plaza» and then takes it away
+      Then its front matter says "x-vivarium-cover" and "x-vivarium-cover-alt" and then neither, and the file is as it was
+      And the picture stays in "branch.assets/", the chapter's text is as it was, and a part's own «⋯» is unchanged
+      When the author opens «⋯» of the chapter
+      Then it offers «Añadir imagen de cabecera…» and nothing of the cycle of a part

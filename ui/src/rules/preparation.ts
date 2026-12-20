@@ -44,10 +44,12 @@ export function partNames(nodes: readonly BranchNode[], id: string | null | unde
 }
 
 /**
- * The plan in one or two sentences, without its marks: the item of the plan that names the open part when there is one,
+ * The plan in one or two sentences, without its marks: the item the engine found for the open part by the outline's own
+ * recognizer («Parte (II)», «18 (I)», however the plan writes it), else an item whose lead holds one of the part's names,
  * otherwise the plan's first paragraph that opens with no field («**Cuándo.** …»), and only then its first one.
  */
-export function planExcerpt(plan: string | null | undefined, names: readonly string[]): string {
+export function planExcerpt(plan: string | null | undefined, names: readonly string[], partItem: string | null | undefined = null): string {
+  if (partItem?.trim()) return firstSentences(markdownLine(partItem));
   const blocks = planBlocks(plan ?? '');
   const own = names.map((name) => blocks.find((block) => block.lead?.includes(name))).find(Boolean);
   const chosen = own ?? blocks.find((block) => block.lead === null) ?? blocks[0];

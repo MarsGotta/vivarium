@@ -25,6 +25,10 @@ pub(super) fn words() -> ViewWords {
             answered: list("se contesta|se responde"),
             wants: list("quiere"),
             fears: list("teme|le cuesta|le da miedo"),
+            swap: list("en la temporada"),
+        },
+        outline: OutlineWords {
+            turning: list("giro|punto de giro"),
         },
         tone: tone_words(),
         guide: GuideWords {
@@ -395,4 +399,50 @@ fn the_marker_decidir_writes_reads_back_as_decided_that_day() {
         decided_marker(&words(), today),
         "(decidido el 2 de enero de 2026)"
     );
+}
+
+#[test]
+fn a_paragraph_among_the_people_that_opens_with_a_season_and_a_number_is_the_sign_between_them() {
+    let source = "## Las dos\n\n**Nora.** La que guarda. Quiere que nadie lea las cartas.\n\nEn la temporada 1 era al revés. Iris guardaba y Nora leía.\n\n**Iris.** La que pregunta. Quiere leerlas.\n\nEn la temporada anterior hubo otra cosa.\n";
+    let (_, blocks) = read(source);
+    let parts = zeed_parts(&blocks, &words());
+    assert_eq!(
+        parts.swap.as_ref().map(|swap| swap.text.as_str()),
+        Some("En la temporada 1 era al revés")
+    );
+    assert_eq!(parts.swap.as_ref().map(|swap| swap.index), Some(2));
+    assert!(
+        !parts.notes.contains(&2),
+        "the sign is no note; a season with no number is one"
+    );
+    assert!(parts.notes.contains(&4));
+}
+
+#[test]
+fn a_season_paragraph_outside_the_people_section_is_no_sign() {
+    let source = "## Las dos\n\n**Nora.** La que guarda. Quiere que nadie lea las cartas.\n\n**Iris.** La que pregunta. Quiere leerlas.\n\n## Antes\n\nEn la temporada 1 era al revés.\n";
+    let (_, blocks) = read(source);
+    assert_eq!(zeed_parts(&blocks, &words()).swap, None);
+}
+
+#[test]
+fn the_decided_titles_are_those_of_the_decisions_the_text_marks_as_decided() {
+    let (_, blocks) = read(SEED);
+    assert_eq!(
+        decided_titles(&blocks, &words()),
+        [
+            "Las cartas son de Nora",
+            "Theo y el faro",
+            "El hilo de la marea"
+        ]
+    );
+}
+
+#[test]
+fn the_sign_needs_two_people_and_with_three_it_stays_a_note() {
+    let source = "## Las tres\n\n**Nora.** Quiere que nadie lea las cartas.\n\nEn la temporada 1 era al revés.\n\n**Iris.** Quiere leerlas.\n\n**Theo.** Quiere el faro.\n";
+    let (_, blocks) = read(source);
+    let parts = zeed_parts(&blocks, &words());
+    assert_eq!(parts.swap, None);
+    assert!(parts.notes.contains(&2));
 }

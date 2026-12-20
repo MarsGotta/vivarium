@@ -53,3 +53,16 @@ Feature: Review comments on a branch
     When the author opens the Comments tab in light and dark appearance
     Then the Comments tab, its cards and the highlighted text match the light and dark artboards
     And the regions keep their drawn sizes and only working controls are shown
+
+  @comments-9
+  Scenario: Keep a comment on words in a heading, a list item, a quote or a table cell
+    When the author selects words inside a heading, a list item, a quote or a table cell and keeps a note
+    Then the note is highlighted on those words and stays there when the part is reopened
+    And a comment saved before these blocks counted keeps standing on the same words, never on other ones
+
+  @comments-10
+  Scenario: A deleted twin never hands its comment to the other paragraph
+    Given a comment on one of two identical paragraphs
+    When the author deletes either of them outside Vivarium
+    Then the comment keeps its original quote in the detached section
+    And it is not placed on the paragraph that is left, even when the comment has no recorded place

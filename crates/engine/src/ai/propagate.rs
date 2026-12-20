@@ -9,7 +9,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::close::{Completion, PlanWriter, VoiceReader, VoiceWriter, Writer};
 use super::{Vivarium, claude, close, review};
-use crate::agent::Duty;
+use crate::settings::Task;
 use crate::{payload::ReviewStage, store};
 
 /// What a propagation needs: the decision, the places to look at and how to keep what is proposed.
@@ -64,7 +64,7 @@ pub(crate) fn start(
         }),
         readable,
     });
-    let tuning = agent.tuning(Duty::Close);
+    let tuning = agent.tuning(Task::Close);
     review::spawn("vivarium-propagate", stop, move |running, runtime| {
         let mut stage = match agent.claude() {
             Some(claude) => {
@@ -96,5 +96,15 @@ async fn run(
     else {
         return ReviewStage::McpUnavailable;
     };
-    review::audited_run(server, claude, prompt, &scope.stop, audit, &|_| {}, true).await
+    review::audited_run(
+        server,
+        claude,
+        None,
+        prompt,
+        &scope.stop,
+        audit,
+        &|_| {},
+        true,
+    )
+    .await
 }

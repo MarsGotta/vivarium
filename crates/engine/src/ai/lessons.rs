@@ -13,8 +13,9 @@ use serde::Deserialize;
 use tokio_util::sync::CancellationToken;
 
 use super::{Vivarium, claude, codex, review};
-use crate::agent::{Duty, Group};
+use crate::agent::Group;
 use crate::payload::{CodexStatus, ReviewStage};
+use crate::settings::Task;
 use crate::{error::EngineError, store};
 
 /// The longest rule, and the longest before or after, a proposal may hold, in characters.
@@ -145,16 +146,17 @@ async fn run(
         return ReviewStage::McpUnavailable;
     };
     if let Some(codex) = agent.codex() {
-        let tuning = agent.tuning(Duty::Light);
+        let tuning = agent.tuning(Task::Light);
         return with_codex(codex, server, (prompt, &tuning), scope, audit).await;
     }
     let Some(claude) = agent.claude() else {
         return ReviewStage::Error;
     };
-    let tuning = agent.tuning(Duty::Light);
+    let tuning = agent.tuning(Task::Light);
     review::audited_run(
         server,
         (claude, &tuning),
+        None,
         prompt,
         &scope.stop,
         audit,
@@ -164,7 +166,7 @@ async fn run(
     .await
 }
 
-/// The same run with Codex, with the flags of the light duty.
+/// The same run with Codex, with the flags of the light task.
 async fn with_codex(
     codex: &codex::Codex,
     server: super::Running,
@@ -179,7 +181,13 @@ async fn with_codex(
         CodexStatus::SignedOut | CodexStatus::Expired => return ReviewStage::SignedOut,
     }
     let stage = {
-        let run = codex.check(server.address, &server.token, prompt, tuning, &scope.stop);
+        let run = codex.check(
+            server.address,
+            &server.token,
+            prompt,
+            (tuning, None),
+            &scope.stop,
+        );
         tokio::pin!(run);
         tokio::select! {
             biased;

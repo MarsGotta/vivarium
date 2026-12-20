@@ -11,7 +11,7 @@ use super::{State, lock};
 use crate::Engine;
 use crate::document_views::{
     DocumentView, DocumentViewAction, DocumentViewData, DocumentViewReceipt, ViewContext,
-    ViewLinks, generic, guide, zeed,
+    ViewLinks, ZeedDecisionState, ZeedView, decided_since, generic, guide, zeed,
 };
 use crate::error::EngineError;
 use crate::payload::{DocumentKind, RootCatalogue};
@@ -53,14 +53,18 @@ impl Engine {
             words: &words,
             names: &names,
             threads: &threads,
-            links: links(&work, &catalogue),
+            links: links(&work, &catalogue, &kit),
             today: day_of(today),
         };
         let document = &source.document;
         let view = match kind {
-            DocumentKind::Zeed => DocumentView::Zeed {
-                zeed: Box::new(zeed(document, context)),
-            },
+            DocumentKind::Zeed => {
+                let mut view = zeed(document, context);
+                self.fill_history(&mut view, &source, &words);
+                DocumentView::Zeed {
+                    zeed: Box::new(view),
+                }
+            }
             DocumentKind::Tone => self.tone_document_view(&work, document, &context, &catalogue),
             DocumentKind::Outline => self
                 .outline_document_view(
@@ -200,6 +204,27 @@ impl Engine {
         })
     }
 
+    /// The day each decision that says no day of its own was first decided in the file's versions: one read of the
+    /// versions for each revision of the file, kept under `.vivarium/cache/`.
+    fn fill_history(&self, view: &mut ZeedView, source: &Source, words: &vivarium_core::ViewWords) {
+        let asked: Vec<String> = view
+            .decisions
+            .iter()
+            .filter(|card| matches!(card.state, ZeedDecisionState::Decided { on: None }))
+            .map(|card| card.title.clone())
+            .filter(|title| !title.is_empty())
+            .collect();
+        let Ok(root) = self.root() else {
+            return;
+        };
+        let days = decided_since(&root, &source.path, &source.revision, words, &asked);
+        for card in &mut view.decisions {
+            if matches!(card.state, ZeedDecisionState::Decided { on: None }) {
+                card.decided_in_history = days.get(&card.title).copied();
+            }
+        }
+    }
+
     /// When the file's last saved version was made, or, with none, when the file last changed.
     fn updated_at(&self, path: &Path) -> u32 {
         let saved = self
@@ -265,7 +290,7 @@ fn threads(work: &Path, kit: &vivarium_core::Kit) -> Vec<String> {
 }
 
 /// Where the Semilla leads: the Escaleta and the Tono when the work has them, and how many people it has.
-fn links(work: &Path, catalogue: &RootCatalogue) -> ViewLinks {
+fn links(work: &Path, catalogue: &RootCatalogue, kit: &vivarium_core::Kit) -> ViewLinks {
     let documents = tree::documents(work);
     let find = |kind: DocumentKind| {
         documents
@@ -290,6 +315,13 @@ fn links(work: &Path, catalogue: &RootCatalogue) -> ViewLinks {
         people: u32::try_from(count).unwrap_or(u32::MAX),
         people_label: people.first().map(|kind| kind.plural.clone()),
         people_icon: people.first().map(|kind| kind.icon.clone()),
+        people_root: catalogue
+            .roots
+            .iter()
+            .filter(|root| !root.malformed && !root.deprecated)
+            .find(|root| people.iter().any(|kind| kind.id == root.type_id))
+            .map(|root| root.id.clone()),
+        watches_decisions: kit::decisions(kit).is_some(),
     }
 }
 

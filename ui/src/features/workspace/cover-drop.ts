@@ -1,10 +1,10 @@
 import { Directive, ElementRef, effect, inject } from '@angular/core';
 import { WorkStore } from '../../state/work.store';
-import { applyCover } from './cover-actions';
+import { applyCover, carriesCover } from './cover-actions';
 
 /**
  * The area above a part's text takes a picture dropped on it as the part's header image. A drop on the text itself is the editor's
- * (which says why a part takes no media), and a document or a note has no header: this is only for the parts of the novel.
+ * (which says why a part takes no media), and a document or a note has no header: this is only for the parts, chapters and episodes of the work.
  */
 @Directive({ selector: '[vvCoverDrop]' })
 export class CoverDrop {
@@ -37,6 +37,6 @@ export class CoverDrop {
 
   private takes(event: Event): boolean {
     const inText = event.target instanceof HTMLElement && event.target.closest('.prose-host') !== null;
-    return !inText && this.store.current()?.publishable === true && !this.store.reading();
+    return !inText && carriesCover(this.store.current()) && !this.store.reading();
   }
 }

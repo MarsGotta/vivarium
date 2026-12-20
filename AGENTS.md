@@ -6,7 +6,7 @@ Everything in this repository is in English: code, documentation, commits, brief
 
 ## Where things are
 
-- `gdd/context/` holds the product specification (`v1-spec.md`), its 58 scenarios (`v1-scenarios.md`), the later decisions (`owner-decisions.md`) and the dated research behind the plan.
+- `gdd/context/` holds the product specification (`v1-spec.md`), its 60 scenarios (`v1-scenarios.md`), the later decisions (`owner-decisions.md`) and the dated research behind the plan.
 - `gdd/recipes/desktop-tauri.md` lists the tools, versions and gate commands for this stack.
 - `.agents/skills/` holds the project skills:
   - `vivarium-architecture`: where code goes, which way dependencies point, the single write path.

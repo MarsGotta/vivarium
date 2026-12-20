@@ -7,7 +7,7 @@ use serde::Deserialize;
 use tokio_util::sync::CancellationToken;
 
 use super::{Vivarium, claude, review};
-use crate::agent::Duty;
+use crate::settings::Task;
 use crate::{error::EngineError, payload::ReviewStage, store};
 
 #[derive(Deserialize, JsonSchema)]
@@ -168,10 +168,18 @@ pub(crate) fn start(
         readable: Vec::new(),
         function,
     });
-    let tuning = agent.tuning(Duty::Close);
+    let tuning = agent.tuning(Task::Close);
     review::spawn("vivarium-close", stop, move |running, runtime| {
+        // The close gets the fixed layer the chat gets, worked out before the run starts.
+        let layer = crate::agent::fixed_layer(vivarium.directory());
         let mut stage = match agent.claude() {
-            Some(claude) => runtime.block_on(run(vivarium, (claude, &tuning), &scope, &audit)),
+            Some(claude) => runtime.block_on(run(
+                vivarium,
+                (claude, &tuning),
+                layer.as_deref(),
+                &scope,
+                &audit,
+            )),
             None => ReviewStage::Error,
         };
         if stage == ReviewStage::Done && complete().is_err() {
@@ -185,6 +193,7 @@ pub(crate) fn start(
 async fn run(
     vivarium: Vivarium,
     claude: review::Tuned<'_>,
+    layer: Option<&str>,
     scope: &Arc<Scope>,
     audit: &Arc<store::ReviewIntegrity>,
 ) -> ReviewStage {
@@ -215,5 +224,15 @@ async fn run(
             ""
         },
     );
-    review::audited_run(server, claude, &prompt, &scope.stop, audit, &|_| {}, true).await
+    review::audited_run(
+        server,
+        claude,
+        layer,
+        &prompt,
+        &scope.stop,
+        audit,
+        &|_| {},
+        true,
+    )
+    .await
 }

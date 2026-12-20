@@ -432,6 +432,70 @@ revision: string,
  */
 cover: PartCoverView | null, }
 
+export interface MapPin {
+/**
+ * The root, by its id.
+ */
+root: string, x: number, y: number, }
+
+export interface ArchivedNote {
+/**
+ * Where it is now, in the work.
+ */
+id: string,
+/**
+ * What it is called: its title, else its file name.
+ */
+title: string,
+/**
+ * The kit's name for its type, as the author reads it («Grupo»).
+ */
+kind: string,
+/**
+ * Where it would go.
+ */
+to: string,
+/**
+ * The `type` it has now, when the root reader needs the kit's own name instead: the only byte that changes.
+ */
+renamedFrom: string | null,
+/**
+ * The kit's name that replaces it.
+ */
+renamedTo: string | null,
+/**
+ * The header as it would be saved, raw.
+ */
+preview: string,
+/**
+ * Whether a root with that file name is there already: the note stays in the archive.
+ */
+taken: boolean, }
+
+export interface ArchivedRoots { notes: ArchivedNote[],
+/**
+ * The kit's plural names of the types found, in order: «grupos», «motivos».
+ */
+kinds: string[],
+/**
+ * What the archive was when this was read; accepting or declining names it.
+ */
+fingerprint: string, }
+
+export type ArchivedRefusal = "taken" | "changed";
+
+export interface ArchivedReceipt {
+/**
+ * The roots made, by id.
+ */
+moved: string[],
+/**
+ * The notes left where they were, and why.
+ */
+refused: ArchivedRefused[], }
+
+export interface ArchivedRefused { id: string, title: string, reason: ArchivedRefusal, }
+
 export type CommentAuthor = "ai" | "author" | "vivarium";
 
 export type CommentLabel = "norma" | "oficio" | "voz" | "continuidad" | "gusto";
@@ -978,6 +1042,11 @@ export interface Preparation {
  */
 plan: string | null,
 /**
+ * The plan's item for the open part, without its name, when the plan names the part in a way the outline's
+ * reader recognises («18 (I)», «Parte (II)»).
+ */
+part_item: string | null,
+/**
  * The kit label for the plan.
  */
 plan_label: string,
@@ -1123,7 +1192,12 @@ modifiedAt: number,
 /**
  * The versions that changed the branch's file, newest first.
  */
-versions: VersionInfo[], }
+versions: VersionInfo[],
+/**
+ * Whether some text the author saved is in no version, because the branch it was saved on was
+ * switched away from, or gone, before the pause and could not take it without risk.
+ */
+leftOut: boolean, }
 
 export interface VersionText {
 /**
@@ -2081,9 +2155,13 @@ pending: VoicePending[], }
 
 export interface VoiceSkillReceipt {
 /**
- * The file written, as the system names it.
+ * The first file written, as the system names it.
  */
-path: string, }
+path: string,
+/**
+ * Every file written: one for each kind of writing that has a voice.
+ */
+paths: string[], }
 
 export interface TogetherReason {
 /**
@@ -2239,7 +2317,8 @@ blockId: string,
  */
 index: number,
 /**
- * The text shown, without Markdown markers.
+ * The text shown, without Markdown markers. A heading, list, quote or table gives its words
+ * line by line, as the editor shows them.
  */
 text: string, }
 
@@ -2431,7 +2510,7 @@ roots: string[],
 /**
  * The roots' ids (their paths in the work), one for each name.
  */
-rootIds: string[], } | { "kind": "connectionDown", service: Model, problem: ConnectionProblem, } | { "kind": "dictationModelPartial", received: number, total: number, } | { "kind": "ignoredType", id: string, } | { "kind": "indexStale", branches: number, } | { "kind": "linksNowhere",
+rootIds: string[], } | { "kind": "connectionDown", service: Model, problem: ConnectionProblem, } | { "kind": "dictationModelPartial", received: number, total: number, } | { "kind": "ignoredType", id: string, } | { "kind": "indexStale", branches: number, } | { "kind": "archivedRoots", archived: ArchivedRoots, } | { "kind": "linksNowhere",
 /**
  * What kind of place the file is: it says how the screen opens it.
  */
@@ -5037,7 +5116,12 @@ body: Run[],
 /**
  * Where it stands.
  */
-state: ZeedDecisionState, }
+state: ZeedDecisionState,
+/**
+ * For a decision decided with no day in its marker: when the file's versions first have it decided, in seconds
+ * since 1970 (the view says «14 nov, del historial»).
+ */
+decidedInHistory: number | null, }
 
 export interface ViewLinks {
 /**
@@ -5059,7 +5143,25 @@ peopleLabel: string | null,
 /**
  * That type's icon.
  */
-peopleIcon: string | null, }
+peopleIcon: string | null,
+/**
+ * The first of those roots, which the people chip opens.
+ */
+peopleRoot: string | null,
+/**
+ * Whether the work's kit watches its decisions: when one changes, Vivarium looks in the work for what it replaced.
+ */
+watchesDecisions: boolean, }
+
+export interface ZeedSwapView {
+/**
+ * The paragraph that says it.
+ */
+blockId: string,
+/**
+ * Its first sentence.
+ */
+text: string, }
 
 export interface ZeedView {
 /**
@@ -5090,6 +5192,10 @@ peopleHeading: string | null,
  * The people the work follows.
  */
 people: ZeedPersonView[],
+/**
+ * The sign between the two people, when the text says how they stood before.
+ */
+swap: ZeedSwapView | null,
 /**
  * The decisions, in the order of the text.
  */
@@ -5578,9 +5684,14 @@ line: number,
  */
 strength: number,
 /**
- * What the outline keeps for the end about it, at the last station.
+ * What the outline keeps for the end about it, at the last station, or the turning point a reading rule names
+ * at this one.
  */
-key: string | null, }
+key: string | null,
+/**
+ * Whether the key is a turning point («La red no sale entera ni una vez») and not what is kept for the end.
+ */
+turning: boolean, }
 
 export interface OutlineStation {
 /**
@@ -6062,8 +6173,6 @@ export type AgentDocument = "identity" | "author" | "work";
 
 export interface AgentDocumentView { document: AgentDocument, origin: Origin, text: string, hash: string | null, }
 
-export type Duty = "chat" | "draft" | "review" | "scene" | "close" | "migration" | "presence" | "light";
-
 export type Effort = "low" | "medium" | "high";
 
 export interface ModelRoute {
@@ -6076,7 +6185,7 @@ model: string | null,
  */
 effort: Effort | null, fallback: string[], }
 
-export interface DutyRoute { duty: Duty,
+export interface TaskRoute { task: Task,
 /**
  * What the space's own file says.
  */
@@ -6086,16 +6195,16 @@ chosen: ModelRoute,
  */
 default: ModelRoute,
 /**
- * Who runs the duty when the file names no model for it, with the connections of now.
+ * Who runs the task when the file names no model for it, with the connections of now.
  */
 byDefault: Model,
 /**
- * Who the author can choose to run it now: Claude, and Codex where it can do the duty and is
+ * Who the author can choose to run it now: Claude, and Codex where it can do the task and is
  * connected.
  */
 offers: Model[],
 /**
- * Whether the file asks for Codex where Codex cannot run the duty now: the runs go to Claude, and
+ * Whether the file asks for Codex where Codex cannot run the task now: the runs go to Claude, and
  * Settings shows Claude, until Codex is back.
  */
 away: boolean, }

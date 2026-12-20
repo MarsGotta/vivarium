@@ -91,7 +91,7 @@ impl Engine {
         branch: &str,
         audit: std::sync::Arc<store::ReviewIntegrity>,
     ) -> Result<mpsc::Receiver<ReviewStage>, EngineError> {
-        let model = self.model_for(Task::Close)?;
+        let model = self.model_for_work(Task::Close, &work)?;
         let agent = self.agent_for(model, &work);
         let write = self.close_writer(&work, branch.to_owned());
         let voice = self.close_voice_writer(&work, branch.to_owned());

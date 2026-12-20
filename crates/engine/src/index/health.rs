@@ -72,6 +72,10 @@ pub enum HealthFinding {
     IgnoredType { id: String },
     /// The cache of mentions and craft holds rows made from text that has changed since.
     IndexStale { branches: u32 },
+    /// Notes the bring-in kept in the archive are of a type the kit has now: they can become roots.
+    ArchivedRoots {
+        archived: crate::archived_roots::ArchivedRoots,
+    },
     /// A file of the work has links to a file or a heading that is not there.
     LinksNowhere {
         /// What kind of place the file is: it says how the screen opens it.
@@ -204,6 +208,10 @@ impl HealthIndex {
             crate::work_types::ignored(work.path())
                 .into_iter()
                 .map(|id| HealthFinding::IgnoredType { id }),
+        );
+        findings.extend(
+            crate::archived_roots::proposal(work, types)
+                .map(|archived| HealthFinding::ArchivedRoots { archived }),
         );
         let mut aliases = Aliases::new();
         for (id, root) in &self.0 {

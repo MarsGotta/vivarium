@@ -28,11 +28,11 @@ mod tray;
 pub use assemble::{AgentNotice, NoticeKind, Origin, Piece, PieceId, SentContext};
 pub use documents::{AgentDocument, AgentDocumentView};
 pub use memory::{AgentLayer, MemoryEntry, MemoryKind, MemoryStatus, MemoryView};
-pub use models::{Duty, DutyRoute, Effort, ModelRoute};
+pub use models::{Effort, ModelRoute, TaskRoute};
 pub use panel::AgentContext;
 pub use tray::{TrayDecision, TrayExample, TrayItem, TrayKind, TrayOffer, TrayOperation};
 
-pub(crate) use assemble::{Assembly, assemble, caps_of, where_piece};
+pub(crate) use assemble::{Assembly, assemble, caps_of, fixed_layer, where_piece};
 #[cfg(test)]
 pub(crate) use closing::Rejection;
 pub(crate) use closing::{Group, audit as audit_memories, rejections};
@@ -45,9 +45,9 @@ pub(crate) use events::{Events, TurnPiece, resolve as resolve_events};
 pub(crate) use layers::Layers;
 pub(crate) use memory::{entries, read_memory};
 pub(crate) use model_choice::{
-    adopt as adopt_models, choose as choose_model, routing, space_models, space_routes,
+    adopt as adopt_models, choose as choose_model, routing, space_models, space_routes, work_models,
 };
-pub(crate) use models::{Routing, provider as model_provider};
+pub(crate) use models::{RawModels, Routing, provider as model_provider};
 pub(crate) use records::{Decided, Entry, Verdict, close_records, decided, journal, journal_tells};
 pub(crate) use search::{conversation_hits, memory_hits};
 pub(crate) use stage::{Context, New, Provenance, Refusal, Target, elsewhere, stage};
@@ -80,9 +80,8 @@ pub(crate) fn declarations(cfg: &ts_rs::Config) -> Vec<String> {
         TrayDecision::decl(cfg),
         AgentDocument::decl(cfg),
         AgentDocumentView::decl(cfg),
-        Duty::decl(cfg),
         Effort::decl(cfg),
         ModelRoute::decl(cfg),
-        DutyRoute::decl(cfg),
+        TaskRoute::decl(cfg),
     ]
 }

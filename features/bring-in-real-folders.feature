@@ -247,12 +247,22 @@ Feature: Bringing in a folder as a real author keeps it
 
     @brief:bring-in-real-folders @id:real-28
     Scenario: «arco», «grupo» and «motivo» are the types the kit declares, and a reference when it declares none
+      # Corrected by the author's decision of 20 December 2026: the narrative kit gains Grupo and Motivo.
       Given files of the bible labelled «arco», «grupo» and «motivo» in a work of the narrative kit
       When the migration ends
-      Then the «arco» is an Arc root, the «grupo» and the «motivo» are references, and the proposal says that this kind of work has no such type
+      Then the «arco» is an Arc root, the «grupo» is a Group root and the «motivo» is a Motif root, each with its text untouched
+      And a kit that declares no such type brings the label in as a reference, and the proposal says that this kind of work has no such type
 
     @brief:bring-in-real-folders @id:real-29
     Scenario: «no_lo_saben» is the root's unknown-by field, which the knowledge ledger and the scene checks read
       Given a secret labelled with «lo_saben» and «no_lo_saben»
       When the migration ends
       Then the secret's known-by and unknown-by fields name those characters' roots
+
+    @brief:bring-in-real-folders @id:real-30
+    Scenario: A second analysis table inside a character's text stays in the text and fills no field of the root
+      # The author's decision of 20 December 2026: one source for each fact.
+      Given a character's profile with a «Ficha» data table and, further down, a table headed «Clave» and «En Lena»
+      When the migration ends
+      Then the «Ficha» rows fill the root's fields and the «Ficha» heading goes with its table
+      And the analysis table stays in the root's text byte for byte, and none of its rows («Lo que quiere») fills a field

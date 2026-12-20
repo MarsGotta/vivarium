@@ -196,3 +196,25 @@ export function richText(block: RichBlock): string {
       return block.text;
   }
 }
+
+/** The words a rich block shows as the engine reads them for names: one line for each text it holds (a heading, a paragraph of an item or a quote, a cell), code left out. */
+export function richWords(block: RichBlock): string {
+  return wordLines(block).join('\n');
+}
+
+function wordLines(block: RichBlock): string[] {
+  const words = (runs: readonly Run[]): string => runs.map((run) => run.text).join('');
+  switch (block.type) {
+    case 'paragraph':
+    case 'heading':
+      return [words(block.runs)];
+    case 'list':
+      return block.items.flatMap((item) => item.content.flatMap(wordLines));
+    case 'quote':
+      return block.content.flatMap(wordLines);
+    case 'table':
+      return [block.header, ...block.rows].flatMap((row) => row.map(words));
+    case 'code':
+      return [];
+  }
+}

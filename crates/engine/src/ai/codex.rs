@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use serde_json::Value;
-use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, Command};
 use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
@@ -119,13 +119,14 @@ impl Codex {
             .flatten()
     }
 
-    /// A check, with `tuning` flags (the model and the reasoning effort of its duty) added to the launch.
+    /// A check, with `tuning` flags (the model and the reasoning effort of its duty) added to the launch
+    /// and, when it has one, the fixed layer as its developer instructions.
     pub(in crate::ai) async fn check(
         &self,
         address: SocketAddr,
         token: &str,
         prompt: &str,
-        tuning: &[String],
+        (tuning, instructions): (&[String], Option<&str>),
         stop: &CancellationToken,
     ) -> ReviewStage {
         let Some(disable) = self.disabled_features(stop).await else {
@@ -149,8 +150,8 @@ impl Codex {
             super::server::PATH,
         );
         command.current_dir(directory.path()).env(TOKEN, token);
-        command.args(arguments(&mcp, prompt, &disable, (tuning, None)));
-        let stage = observe(command, stop).await;
+        command.args(arguments(&mcp, &disable, tuning));
+        let stage = observe(command, stdin_text(prompt, instructions), stop).await;
         if stage == ReviewStage::SignedOut {
             self.expired.store(true, Ordering::Release);
         }
@@ -196,8 +197,8 @@ impl Codex {
             super::server::PATH,
         );
         command.current_dir(directory.path()).env(TOKEN, token);
-        command.args(arguments(&mcp, prompt, &disable, (tuning, instructions)));
-        let Ok(mut child) = process::spawn(command.stdout(Stdio::piped()), stop) else {
+        command.args(arguments(&mcp, &disable, tuning));
+        let Some(mut child) = start(command, stdin_text(prompt, instructions), stop).await else {
             return ChatStage::Error;
         };
         let stage = tokio::select! {
@@ -389,13 +390,9 @@ const DEFENSIVE_KEYS: [&str; 3] = [
     "skills.bundled.enabled=false",
 ];
 
-/// The launch, with the model flags of the task's duty and the developer instructions when it has any.
-fn arguments(
-    mcp: &str,
-    prompt: &str,
-    disable: &[String],
-    (tuning, instructions): (&[String], Option<&str>),
-) -> Vec<String> {
+/// The launch, with the model flags of the task's duty. The prompt is read from stdin (`-`), so that
+/// nothing of the author's, neither her message nor the layer, is on the command line for `ps` to show.
+fn arguments(mcp: &str, disable: &[String], tuning: &[String]) -> Vec<String> {
     let mut arguments: Vec<String> = [
         "exec",
         "--ignore-user-config",
@@ -430,29 +427,55 @@ fn arguments(
         arguments.extend(["--disable".to_owned(), feature.clone()]);
     }
     arguments.extend(tuning.iter().cloned());
-    if let Some(text) = instructions {
-        arguments.extend(["-c".to_owned(), developer_instructions(text)]);
-    }
     arguments.extend([
         "-c".to_owned(),
         mcp.to_owned(),
         "--".to_owned(),
-        prompt.to_owned(),
+        "-".to_owned(),
     ]);
     arguments
 }
 
-/// The override that gives Codex the stable part of the turn's context as its developer
-/// instructions. The value is a TOML string, and a JSON string is one: its escapes are TOML's.
-fn developer_instructions(text: &str) -> String {
-    format!(
-        "developer_instructions={}",
-        serde_json::Value::String(text.to_owned())
-    )
+/// Where the fixed layer starts in what Codex is given on stdin, and where it ends.
+const MATERIAL_START: &str = "--- BEGIN THE AUTHOR'S MATERIAL ---";
+const MATERIAL_END: &str = "--- END THE AUTHOR'S MATERIAL ---";
+
+/// What Codex reads on stdin: the task, and the fixed layer in a fenced section after it. Codex has no
+/// file form of developer instructions, and the layer must not be on the command line.
+fn stdin_text(prompt: &str, layer: Option<&str>) -> String {
+    match layer {
+        Some(layer) => format!("{prompt}\n\n{MATERIAL_START}\n{layer}\n{MATERIAL_END}\n"),
+        None => prompt.to_owned(),
+    }
 }
 
-async fn observe(mut command: Command, stop: &CancellationToken) -> ReviewStage {
-    let Ok(mut child) = process::spawn(command.stdout(Stdio::piped()), stop) else {
+/// Starts the child with `stdin` given to it and its output piped; none when it cannot be started or fed.
+async fn start(mut command: Command, stdin: String, stop: &CancellationToken) -> Option<Child> {
+    let mut child =
+        process::spawn(command.stdin(Stdio::piped()).stdout(Stdio::piped()), stop).ok()?;
+    if feed(&mut child, stdin).is_err() {
+        process::terminate(&mut child).await;
+        return None;
+    }
+    Some(child)
+}
+
+/// Gives the child its stdin from a task of its own, so that a large layer never waits for the child
+/// to read it while the child waits for us to read its output.
+fn feed(child: &mut Child, text: String) -> io::Result<()> {
+    let mut input = child
+        .stdin
+        .take()
+        .ok_or_else(|| io::Error::other("the process has no stdin"))?;
+    tokio::spawn(async move {
+        let _ = input.write_all(text.as_bytes()).await;
+        let _ = input.shutdown().await;
+    });
+    Ok(())
+}
+
+async fn observe(command: Command, stdin: String, stop: &CancellationToken) -> ReviewStage {
+    let Some(mut child) = start(command, stdin, stop).await else {
         return ReviewStage::Error;
     };
     let stage = tokio::select! {
@@ -581,10 +604,10 @@ mcp_connection_sharing                   stable             true
     fn the_light_launch_sets_only_the_effort_and_keeps_every_isolation_flag() {
         let mcp = r#"mcp_servers={vivarium={url="http://127.0.0.1:1/mcp"}}"#;
         let disable = vec!["shell_tool".to_owned()];
-        let plain = arguments(mcp, "check", &disable, (&[], None));
+        let plain = arguments(mcp, &disable, &[]);
         let effort = r#"model_reasoning_effort="low""#;
         let tuning = ["-c".to_owned(), effort.to_owned()];
-        let light = arguments(mcp, "check", &disable, (&tuning, None));
+        let light = arguments(mcp, &disable, &tuning);
         assert!(
             !plain
                 .iter()
@@ -612,7 +635,7 @@ mcp_connection_sharing                   stable             true
         ] {
             assert!(light.iter().any(|arg| arg == kept), "{kept}");
         }
-        assert_eq!(light.last().map(String::as_str), Some("check"));
+        assert_eq!(light.last().map(String::as_str), Some("-"));
     }
 
     #[test]
@@ -623,7 +646,7 @@ mcp_connection_sharing                   stable             true
             ["shell_tool", "view_image", "memories", "chronicle"]
         );
         assert!(features_to_disable("nothing like a listing").is_none());
-        let arguments = arguments("mcp", "prompt", &disabled, (&[], None));
+        let arguments = arguments("mcp", &disabled, &[]);
         for feature in &disabled {
             let at = arguments
                 .iter()
@@ -644,33 +667,37 @@ mcp_connection_sharing                   stable             true
     }
 
     #[test]
-    fn the_stable_context_goes_to_codex_as_developer_instructions_and_nothing_else_moves() {
-        let text = "## The editorial team\nDice \"hola\" y \\ y ñ.\n";
-        let plain = arguments("mcp", "prompt", &[], (&[], None));
-        let given = arguments("mcp", "prompt", &[], (&[], Some(text)));
-        let at = given
-            .iter()
-            .position(|item| item.starts_with("developer_instructions="))
-            .unwrap_or(0);
-        assert_eq!(given[at - 1], "-c");
+    fn nothing_of_the_author_is_on_the_command_line_and_stdin_carries_the_task_and_the_layer() {
+        let layer = "## The editorial team\nDice \"hola\" y \\ y ñ.\n";
+        let task = "Discuss her question about Nora";
+        let argv = arguments("mcp", &[], &[]);
         assert_eq!(
-            given[at],
-            "developer_instructions=\"## The editorial team\\nDice \\\"hola\\\" y \\\\ y ñ.\\n\""
+            argv.last().map(String::as_str),
+            Some("-"),
+            "the prompt is read from stdin"
         );
-        let mut rest = given.clone();
-        rest.drain(at - 1..=at);
-        assert_eq!(rest, plain);
-        assert_eq!(
-            given.last().map(String::as_str),
-            Some("prompt"),
-            "the message stays last"
+        for item in &argv {
+            assert!(
+                !item.contains("editorial team") && !item.contains("Nora"),
+                "{item}"
+            );
+            assert!(!item.starts_with("developer_instructions="), "{item}");
+        }
+        let stdin = super::stdin_text(task, Some(layer));
+        assert!(stdin.starts_with(task), "the task comes first");
+        let fenced = format!(
+            "{}\n{layer}\n{}",
+            super::MATERIAL_START,
+            super::MATERIAL_END
         );
+        assert!(stdin.contains(&fenced), "the layer is in a fenced section");
+        assert_eq!(super::stdin_text(task, None), task);
     }
 
     #[test]
     fn memories_and_hooks_are_always_disabled_whatever_the_listing_says() {
         for disable in [vec![], vec!["memories".to_owned(), "shell_tool".to_owned()]] {
-            let arguments = arguments("mcp", "prompt", &disable, (&[], None));
+            let arguments = arguments("mcp", &disable, &[]);
             for feature in ["memories", "hooks"] {
                 let at: Vec<usize> = arguments
                     .iter()
@@ -690,13 +717,14 @@ mcp_connection_sharing                   stable             true
                     .iter()
                     .all(|item| item != "--dangerously-bypass-hook-trust")
             );
-            assert_eq!(arguments.last().map(String::as_str), Some("prompt"));
+            assert_eq!(arguments.last().map(String::as_str), Some("-"));
         }
     }
 
     /// The installed Codex knows each defensive key: it types them, so a string where a boolean is
     /// expected fails to load, while the real value is accepted next to both always-off features.
     #[test]
+    #[ignore = "runs the installed codex binary; run by hand with --ignored"]
     fn the_installed_codex_accepts_the_defensive_keys() -> Result<(), Box<dyn Error>> {
         let home = tempfile::tempdir()?;
         let run = |arguments: &[&str]| {
@@ -726,6 +754,7 @@ mcp_connection_sharing                   stable             true
 
     /// With the installed Codex, the run leaves enabled only the features in `KEPT`.
     #[test]
+    #[ignore = "runs the installed codex binary; run by hand with --ignored"]
     fn the_installed_codex_has_no_tool_feature_left_on() -> Result<(), Box<dyn Error>> {
         let home = tempfile::tempdir()?;
         let list = |disable: &[String]| {

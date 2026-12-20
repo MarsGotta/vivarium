@@ -402,6 +402,9 @@ pub struct MovedBranch {
 pub struct Preparation {
     /// The plan of the enclosing branch at the kit's planning level.
     pub plan: Option<String>,
+    /// The plan's item for the open part, without its name, when the plan names the part in a way the outline's
+    /// reader recognises («18 (I)», «Parte (II)»).
+    pub part_item: Option<String>,
     /// The kit label for the plan.
     pub plan_label: String,
     /// Roots found in the plan or the branch.
@@ -522,6 +525,9 @@ pub struct VersionList {
     pub modified_at: u32,
     /// The versions that changed the branch's file, newest first.
     pub versions: Vec<VersionInfo>,
+    /// Whether some text the author saved is in no version, because the branch it was saved on was
+    /// switched away from, or gone, before the pause and could not take it without risk.
+    pub left_out: bool,
 }
 
 /// A version of a branch, as blocks: what reading a version shows.
@@ -1716,8 +1722,10 @@ pub struct VoiceLog {
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct VoiceSkillReceipt {
-    /// The file written, as the system names it.
+    /// The first file written, as the system names it.
     pub path: String,
+    /// Every file written: one for each kind of writing that has a voice.
+    pub paths: Vec<String>,
 }
 
 /// The author's voice, shared across all their works.

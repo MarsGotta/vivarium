@@ -26,7 +26,8 @@ test('glued-1 · the paragraph above a task list, the text under a title, a quot
   const locked = blocks.filter((block) => block.fixed);
   assert.equal(locked.length, 1, 'only the comment is read-only');
   assert.match(locked[0].text, /^<!-- nota/);
-  assert.match(locked[0].title, /comentario/, 'it says on hover why it is not edited');
+  // Owner decision of 2026-12-20 (editor-blocks-10): a comment of the file is edited as raw text, and its hover says so.
+  assert.match(locked[0].title, /Comentario del archivo/, 'it says on hover that the comment is edited as text');
   const label = blocks.find((block) => block.text.startsWith('Rehecho esa noche'));
   assert.equal(label.tag, 'p', 'the paragraph is a paragraph, not raw text');
   assert.ok(!label.fixed);

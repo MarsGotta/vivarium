@@ -1,6 +1,6 @@
-// gdd:order-1, order-2, order-3, order-4, order-5, order-6, order-8
+// gdd:order-1, order-2, order-3, order-4, order-5, order-6, order-8, order-11
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
@@ -284,5 +284,17 @@ test('order-8 · the practice guide is read as formatted text with the same rend
     // R13 of the design review: «Practicar» is the guide's line under «Ahora», not the whole guide with its headings.
     assert.deepEqual(shown.headings, []);
     assert.deepEqual(shown.strong, ['diálogo']);
+  });
+});
+
+test('order-11 · Preparar says the plan\'s item for the open part, found by a name the outline\'s reader recognises', async () => {
+  const space = mentionSpace();
+  const episode = path.join(space, 'tidewater/branches/ep3-harvest-festival/branch.md');
+  writeFileSync(episode, `${readFileSync(episode, 'utf8').trimEnd()}\n\n- **Parte (I).** Iris llega tarde al muelle.\n- **Parte (II).** Nora esconde la señal en la barca. Nadie lo ve.\n`);
+  await withWork(space, async (browser) => {
+    await openMentionBranch(browser);
+    const bar = () => browser.execute(() => document.querySelector('vv-prepare-bar')?.innerText);
+    await eventually(bar, (value) => value?.includes('Nora esconde la señal en la barca'), { message: 'order-11: the folded card says the item of this part' });
+    assert.ok(!(await bar()).includes('Iris llega tarde'), 'order-11: it does not say the item of another part');
   });
 });

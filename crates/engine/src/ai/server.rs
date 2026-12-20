@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::Sender;
 
 use axum::Router;
@@ -21,7 +22,7 @@ use rmcp::{ErrorData as McpError, RoleServer, ServerHandler};
 use tokio_util::sync::CancellationToken;
 use vivarium_core::Kit;
 
-use super::{CommentWriter, Now, chat, review::Scope, skill_tools, story, tools};
+use super::{CommentWriter, Now, agent_tools, chat, review::Scope, skill_tools, story, tools};
 use crate::engine::EngineEvent;
 use crate::{store::Directory, tree};
 
@@ -50,6 +51,8 @@ pub(crate) struct Vivarium {
     pub(super) story: Option<Arc<story::Host>>,
     /// The run that proposes the marks a document's view recognises.
     pub(super) view_marks: Option<Arc<super::view_marks::Scope>>,
+    /// How many tool calls have reached this server since it started, whatever it answered.
+    pub(super) calls: Arc<AtomicUsize>,
 }
 
 impl Vivarium {
@@ -78,6 +81,7 @@ impl Vivarium {
             lessons: None,
             story: None,
             view_marks: None,
+            calls: Arc::default(),
         })
     }
 
@@ -314,10 +318,7 @@ impl Vivarium {
         // A refused read, other than the read of the branch under review, is told to the agent, which
         // goes on with what it has: it is no failure of the run (a bad root, another branch, a skill that
         // is not there). A refused proposal, or a refused read of the branch itself, still is.
-        let outside_read = !read_target
-            && (name.starts_with("read_")
-                || name.starts_with("list_")
-                || skill_tools::handles(name));
+        let outside_read = !read_target && is_read(name);
         let asked = reads_archive(name, &arguments);
         let result = tools::call(self, name, arguments);
         let archive = read_archive(asked, &result);
@@ -340,6 +341,14 @@ impl Vivarium {
             .any(|node| node.id == id)
             .then(|| work.path().join(id))
     }
+}
+
+/// Whether a tool only reads, so that a refusal of it is told to the agent and is no failure of the run.
+fn is_read(name: &str) -> bool {
+    name.starts_with("read_")
+        || name.starts_with("list_")
+        || skill_tools::handles(name)
+        || agent_tools::handles(name)
 }
 
 /// Whether a read asks for a file below an `archive` folder, where a bring-in keeps the originals.
@@ -421,6 +430,7 @@ impl ServerHandler for Vivarium {
         request: CallToolRequestParams,
         _context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, McpError> {
+        self.calls.fetch_add(1, Ordering::AcqRel);
         if let Some(scope) = &self.scope
             && !scope.allows_tools().await
         {

@@ -83,6 +83,44 @@ vv-root {
   font-size: 0.9em;
 }
 
+/* A comment of the file is edited in place as raw text: a plain field in its tinted box, no formatting. */
+.vv-prose div.vv-fixed[data-editable] {
+  cursor: text;
+}
+
+.vv-prose div.vv-fixed[data-editable]:hover,
+.vv-prose div.vv-fixed:has(.vv-fixed-field:focus) {
+  outline: 1px solid var(--vv-line-2);
+}
+
+.vv-prose div.vv-fixed:has(.vv-fixed-field:focus) {
+  outline-color: var(--vv-moss-line);
+}
+
+.vv-prose .vv-fixed-field {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--vv-ink);
+  font: inherit;
+  line-height: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  resize: none;
+  outline: none;
+  user-select: text;
+}
+
+.vv-prose .vv-fixed-invalid {
+  margin: 0.4em 0 0;
+  font-family: var(--vv-font-ui);
+  font-size: 0.85em;
+  color: var(--vv-ink-3);
+}
+
 .vv-prose hr.vv-rule {
   height: 0;
   border: 0;

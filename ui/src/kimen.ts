@@ -69,6 +69,7 @@ import '@kimen/elements/icons/circle-minus';
 import '@kimen/elements/icons/git-branch';
 import '@kimen/elements/icons/locate';
 import '@kimen/elements/icons/waypoints';
+import '@kimen/elements/icons/users';
 import '@kimen/elements/icons/calendar-check';
 import '@kimen/elements/icons/spool';
 import '@kimen/elements/icons/route';

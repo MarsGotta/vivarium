@@ -37,6 +37,7 @@
             </ki-list>
           }
         }
+        <p class="vv-meta issue left-out" [hidden]="!list()?.leftOut">{{ versions.leftOut }}</p>
         @if (store.deleted().length > 0) {
           <p class="vv-meta deleted-line">{{ versions.deleted }}<ki-button variant="ghost" size="xs" (click)="showDeleted()">{{ versions.deletedGo }}</ki-button></p>
         }

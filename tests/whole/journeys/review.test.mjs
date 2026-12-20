@@ -10,14 +10,16 @@ import { PART_2 } from '../support/paths.mjs';
 import { removeSpace, snapshot, text } from '../support/space.mjs';
 import { eventually, page, selectWordSteady, waitForLibrary } from '../support/ui.mjs';
 import { openConnectionsScreen } from '../support/settings.mjs';
+import { assertFixedLayer, seedTeam, waitingLayers } from '../support/agent-run-layer.mjs';
 
 async function withReview(options, run) {
   const space = makeReviewSpace();
+  options.prepare?.(space);
   const claude = fakeClaude(options);
   let app;
   try {
     app = await launchApp(space, { env: claude.env });
-    await run(app.browser, space, claude);
+    await run(app.browser, space, claude, app);
   } finally {
     await app?.close();
     claude.close();
@@ -119,6 +121,20 @@ test('review-4 to review-6 · a hostile work stays inert and comments arrive bef
   assert.match(text(space, journal[0]), /· review\n\n- Work: tidewater\n/);
   delete after[journal[0]];
   assert.deepEqual(after, before);
+}));
+
+// agent-run-layer-1, agent-run-layer-2 (decided 20 December 2026): a review gets the fixed layer the chat gets.
+test('agent-run-layer-1, agent-run-layer-2 · a review is given her identity, her profile, her work and her memories in a private file of the app cache, reads them and only proposes', () => withReview({ prepare: seedTeam }, async (browser, space, claude, app) => {
+  await openComments(browser);
+  await startReview(browser);
+  await waitForText(browser, 'Revisión terminada');
+  assertFixedLayer(claude.read('review-system'));
+  assert.deepEqual(waitingLayers(app.home), [], 'the file is gone when the run ends');
+  const written = Object.keys(files(space)).filter((name) => name.includes('.vivarium/agent/') && !name.includes('/journal/'));
+  assert.deepEqual(written.sort(), [
+    '.vivarium/agent/identity.md', '.vivarium/agent/memory.md', '.vivarium/agent/memory/cierre.md', '.vivarium/agent/author.md',
+    'tidewater/.vivarium/agent/memory.md', 'tidewater/.vivarium/agent/work.md',
+  ].sort(), 'the review writes nothing of her layer');
 }));
 
 test('review-7 · a disconnected init stops the child and retry starts a new review', () => withReview({ review: 'disconnected' }, async (browser, space, claude) => {

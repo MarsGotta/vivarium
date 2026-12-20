@@ -266,3 +266,70 @@ fn the_outputs_put_the_picture_at_the_top() -> Test {
     assert!(!html_of(&engine, folder.path(), &plain.revision)?.contains("<img"));
     Ok(())
 }
+
+const CHAPTER: &str = "branches/ep3-harvest-festival/ch-05-iris/branch.md";
+const EPISODE: &str = "branches/ep3-harvest-festival/branch.md";
+
+fn assert_cover(engine: &Engine, branch: &str, path: &str) -> Test {
+    let cover = engine.open_branch(WORK, branch)?.cover;
+    let cover = cover.as_ref().map(|c| (c.path.as_str(), c.alt.as_deref()));
+    assert_eq!(cover, Some((path, Some("La plaza"))));
+    Ok(())
+}
+
+/// The text under the front matter of a branch's file.
+fn text_of(source: &str) -> Option<&str> {
+    source.split("\n---\n").last()
+}
+
+/// The picture is copied in beside the branch, in `branch.assets/`, and the branch is opened with no header image.
+fn import_cover(
+    engine: &Engine,
+    work: &Path,
+    branch: &str,
+    folder: &str,
+) -> Result<String, Box<dyn Error>> {
+    assert!(
+        engine.open_branch(WORK, branch)?.cover.is_none(),
+        "{branch}"
+    );
+    let path = engine.import_part_cover(WORK, branch, "Cabecera.png", PNG)?;
+    assert_eq!(path, "branch.assets/cabecera.png");
+    assert_eq!(fs::read(work.join(folder).join(&path))?, PNG);
+    Ok(path)
+}
+
+/// Takes a header image through its whole life on one branch: set, described, read again and taken away.
+fn cover_round(engine: &Engine, work: &Path, branch: &str, folder: &str) -> Test {
+    let before = fs::read_to_string(work.join(branch))?;
+    let opened = engine.open_branch(WORK, branch)?;
+    assert!(
+        !opened.level.children.is_empty(),
+        "{branch} holds other branches"
+    );
+    let path = import_cover(engine, work, branch, folder)?;
+    let set = engine.set_part_cover(WORK, branch, Some(&path), &opened.revision)?;
+    let said = engine.describe_part_cover(WORK, branch, "La plaza", &set.revision)?;
+    assert_cover(engine, branch, &path)?;
+    let after = fs::read_to_string(work.join(branch))?;
+    assert!(after.contains("x-vivarium-cover: \"branch.assets/cabecera.png\""));
+    assert_eq!(text_of(&before), text_of(&after), "the text is as it was");
+    let gone = engine.set_part_cover(WORK, branch, None, &said.revision)?;
+    assert!(gone.cover.is_none());
+    assert_eq!(fs::read_to_string(work.join(branch))?, before);
+    Ok(())
+}
+
+/// Row `part-cover-for-chapters`: a branch that holds parts carries a header image like a part, in its own
+/// `branch.md` with its file beside it in `branch.assets/`, and its text is never touched.
+#[test]
+fn a_chapter_and_an_episode_take_a_header_image_in_their_branch_file() -> Test {
+    let (_space, engine, work) = tidewater()?;
+    cover_round(
+        &engine,
+        &work,
+        CHAPTER,
+        "branches/ep3-harvest-festival/ch-05-iris",
+    )?;
+    cover_round(&engine, &work, EPISODE, "branches/ep3-harvest-festival")
+}

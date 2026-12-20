@@ -94,11 +94,24 @@ pub(crate) fn put_from(
 
 /// The author's voice as a skill another program can use: front matter with its name and what it is
 /// for, the voice exactly as the author keeps it, and the log of how it grew as its last section.
-pub(crate) fn skill_text(author: &str, current: &str, log: Option<&str>) -> String {
+///
+/// With `kind` (the id and the name of a kind of writing) the skill is that kind's alone: its name and
+/// its use say which, so several voices can sit side by side in another program.
+pub(crate) fn skill_text(
+    author: &str,
+    kind: Option<(&str, &str)>,
+    current: &str,
+    log: Option<&str>,
+) -> String {
     let body = split(current).body.trim();
-    let name = format!("voz-{}", vivarium_core::slug(author));
+    let mut name = format!("voz-{}", vivarium_core::slug(author));
+    let mut of = author.to_owned();
+    if let Some((id, label)) = kind {
+        name = format!("{name}-{}", vivarium_core::slug(id));
+        of = format!("{author} ({label})");
+    }
     let description = format!(
-        "Úsala siempre que se escriba, reescriba, continúe o revise un texto de {author}, para que suene a la autora y para revisarlo sin quitarle la voz."
+        "Úsala siempre que se escriba, reescriba, continúe o revise un texto de {of}, para que suene a la autora y para revisarlo sin quitarle la voz."
     );
     let mut text = format!(
         "---\nname: {}\ndescription: {}\n---\n\n{body}\n",

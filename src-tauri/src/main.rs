@@ -58,6 +58,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut app = builder
         .setup(move |app| {
             author_folder::restore(app.handle())?;
+            // The fixed layer of a run waits in the app's cache, not in a shared temporary folder.
+            app.state::<Engine>()
+                .set_cache_dir(&app.path().app_cache_dir()?);
             forward(app.handle().clone(), inbox);
             app.manage(dictation::Dictation::new(&app.path().app_data_dir()?));
             let window = app

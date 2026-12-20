@@ -233,3 +233,11 @@
   bottom: auto;
   top: 0;
 }
+
+/* The row a block being dragged from the editor would go to: the whole row takes the moss wash. */
+.vv-row[data-block-drop] {
+  background: var(--vv-moss-tint);
+  outline: 2px solid var(--vv-moss-line);
+  outline-offset: -2px;
+  border-radius: 6px;
+}

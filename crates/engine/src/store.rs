@@ -57,8 +57,8 @@ pub(crate) use reorder::{Change, recover as recover_branch_move};
 #[cfg(test)]
 pub(crate) use root_move::stop_after_the_root;
 pub(crate) use versions::{
-    NAMED_PREFIX, Outcome, SavedFile, bytes_of, close_saved, is_snapshot, list, record,
-    record_close, record_named, record_snapshot, record_with, recover,
+    CheckedOut, NAMED_PREFIX, Outcome, SavedFile, bytes_of, close_saved, is_snapshot, list, record,
+    record_batch, record_close, record_named, record_snapshot, record_with, recover,
 };
 
 /// When the files that are waiting may be put into a version.
@@ -88,11 +88,15 @@ pub(crate) fn keeps(root: &Path) -> bool {
 
 #[derive(Default)]
 pub(crate) struct Store {
-    pending: BTreeMap<PathBuf, SavedFile>,
+    /// The saved bytes waiting for a version, by file and by the branch that was checked out when they
+    /// were saved: a branch switch before the pause keeps both texts.
+    pending: BTreeMap<(PathBuf, CheckedOut), SavedFile>,
     saved_at: Option<Instant>,
     expects_repository: bool,
     review_writes: Weak<ReviewIntegrity>,
     library_files: library::LibraryFiles,
+    /// Whether saved text was left out of the versions because its branch could not take it safely.
+    left_out: bool,
 }
 
 impl Store {
@@ -219,7 +223,7 @@ impl Store {
         if let Some(proof) = proof {
             proof.record(Some(&SavedFile::new(&path, bytes.to_vec())));
         }
-        self.pending.remove(&path);
+        self.forget(&path);
         Ok(())
     }
 
@@ -230,7 +234,7 @@ impl Store {
             create_dir(parent)?;
         }
         move_if_absent(CWD, from, to).map_err(io::Error::from)?;
-        self.pending.remove(from);
+        self.forget(from);
         Ok(())
     }
 
@@ -246,7 +250,7 @@ impl Store {
                     return put_back(CWD, path, &aside).and(Err(WriteError::Changed));
                 }
                 unlinkat(CWD, &aside, AtFlags::empty()).map_err(failed)?;
-                self.pending.remove(path);
+                self.forget(path);
                 Ok(())
             }
             Ok(_) => put_back(CWD, path, &aside).and(Err(WriteError::Changed)),
@@ -256,7 +260,7 @@ impl Store {
 
     pub(crate) fn versioned_paths(&mut self, work: &Path, paths: &[&Path]) {
         for path in paths {
-            self.pending.remove(&work.join(path));
+            self.forget(&work.join(path));
         }
     }
 
@@ -313,8 +317,35 @@ impl Store {
 
     fn remember(&mut self, file: SavedFile) {
         self.library_files.wrote(&file);
-        self.pending.insert(file.path.clone(), file);
+        let on = CheckedOut::of(&file.path);
+        let file = file.saved_on(on);
+        self.pending
+            .insert((file.path.clone(), file.checked_out().clone()), file);
         self.saved_at = Some(Instant::now());
+    }
+
+    /// Drops what waited for a version at `path`, whatever branch it was saved on.
+    fn forget(&mut self, path: &Path) {
+        self.pending.retain(|(waiting, _), _| waiting != path);
+    }
+
+    /// The author is typing: the pause that groups what she saved counts from now, not from her last save.
+    /// Nothing waiting means nothing to defer.
+    pub(crate) fn typing(&mut self) {
+        if !self.pending.is_empty() {
+            self.saved_at = Some(Instant::now());
+        }
+    }
+
+    /// Notes that a batch of saved text was left out of the versions, or that a version was recorded
+    /// since and the note is over.
+    pub(crate) fn note_left_out(&mut self, left_out: bool) {
+        self.left_out = left_out;
+    }
+
+    /// Whether some saved text is in no version because its branch could not take it safely.
+    pub(crate) fn left_out(&self) -> bool {
+        self.left_out
     }
 
     /// Takes the saved bytes so the next writes can proceed while git records this batch.
@@ -335,7 +366,7 @@ impl Store {
         self.expects_repository = true;
         for file in files {
             self.pending
-                .entry(file.path.clone())
+                .entry((file.path.clone(), file.checked_out().clone()))
                 .or_insert_with(|| file.clone());
         }
         self.saved_at.get_or_insert_with(Instant::now);

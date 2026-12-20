@@ -355,9 +355,11 @@ export interface MapDrawing {
   readonly centre: string | null;
   /** The room the map has at its usual size, in the graph's pixels: «Todo» packs its people to fit it when it can. */
   readonly room?: { readonly width: number; readonly height: number };
+  /** The nodes the author put in place, by root: «Todo» and «Un capítulo» draw them there; «Alrededor de» keeps its rings. */
+  readonly pins?: ReadonlyMap<string, { readonly x: number; readonly y: number }>;
 }
 
-export function mapLayout(view: MapView, filters: ReadonlyMap<string, boolean>, { mode, suggestions, centre, room }: MapDrawing): MapLayout {
+export function mapLayout(view: MapView, filters: ReadonlyMap<string, boolean>, { mode, suggestions, centre, room, pins }: MapDrawing): MapLayout {
   const { items, enabled } = shownItems(view, filters);
   const ids = new Set(items.map((item) => item.node.root.id));
   const lines = view.edges.filter((edge) => drawnEdge(edge, mode, suggestions, centre) && ids.has(edge.from) && ids.has(edge.to) && (!edge.typeId || enabled(edge.typeId)));
@@ -375,6 +377,7 @@ export function mapLayout(view: MapView, filters: ReadonlyMap<string, boolean>, 
   const captions = mode === 'chapter' && view.groupId !== null;
   placed.nodes = placed.nodes.map((node) => ({
     ...node,
+    ...(mode === 'around' ? {} : pins?.get(node.node.root.id)),
     display: node.person ? node.node.root.name : twoLines(node.node.root.name, FAR_CHARS).join(' '),
     caption: captions ? captionOf(node.node.facts) : [],
   }));

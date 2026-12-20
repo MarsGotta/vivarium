@@ -12,7 +12,7 @@ import { EditorState, type Transaction } from '@tiptap/pm/state';
 import { DocAttrStep } from '@tiptap/pm/transform';
 import { DecorationSet } from '@tiptap/pm/view';
 import type { Block, BlockEdit, DraftCursor, CommentCard, CommentEditState, CommentPlacement, CommentRange, MentionDraft, MentionParagraph, MentionRow, NormSlip, SpellingRange } from '../engine/bindings';
-import { textOffset, textPosition } from '../engine/offsets';
+import { textOffset } from '../engine/offsets';
 import { BLOCK_ID, FIXED, PARAGRAPH, type DocJson, docTexts, knownFixedOf, knownIdsOf, toDocJson, toEdits } from '../rules/blocks';
 import { joinDictation } from '../rules/dictation';
 import { tidyRanges } from '../rules/quote';
@@ -24,7 +24,9 @@ import { blockwise } from './blockwise';
 import { ENGINE_BLOCKS, FixedBlock, IdentifiedParagraph, KeepFixedBlocks, UniqueBlockIds } from './nodes';
 import { BlockKeys } from './block-keys';
 import { BlockHandles } from './block-handles';
+import type { HandleHooks } from './block-handle-view';
 import { richExtensions } from './rich-nodes';
+import { richWords } from '../rules/rich';
 import { MediaBlock } from './media-block';
 import { MediaFiles, pickMedia, sayQuietly } from './media-files';
 import { mediaUrl } from '../engine/media';
@@ -34,10 +36,11 @@ import { SlashMenu, type SlashOptions } from './slash-menu';
 import { TableTools } from './table-tools';
 import { LISTEN_KEY, ListenMarks, type ListenMarksState, type Sentence, hasListenText, sentencesOf } from './listen-marks';
 import { OUTLINE_KEY, OutlineMarks, type BlockLink, outlineDecorations, textBlocks, type TextBlock } from './outline-marks';
-import { MENTION_KEY, MentionMarks, type MentionGroup, mentionBlocks, mentionDecoration, mentionDecorations, mentionParagraphs, replaceMentions, undrawnBlocks } from './mention-marks';
+import { MENTION_KEY, MentionMarks, type MentionGroup, mentionBlocks, mentionDecoration, mentionDecorations, replaceMentions, undrawnBlocks } from './mention-marks';
 import { NORM_KEY, NormMarks, fixTransaction, normChange, normDecorations } from './norm-marks';
 import { closeHistory, undoDepth } from '@tiptap/pm/history';
-import { COMMENT_KEY, CommentMarks, mapAnchor, placementsOf, positionOf, rangesOf, readAnchors } from './comment-marks';
+import { COMMENT_KEY, CommentMarks, mapAnchor, placementsOf, positionOf, quoteIn, rangesOf, readAnchors } from './comment-marks';
+import { hasWords, positionOfOffset, wordsOf } from './block-text';
 
 import { UNKNOWN_NAME_KEY, UnknownNameMarks, unknownNameDecorations } from './unknown-name-marks';
 import { SPELLING_KEY, SpellingChanges, SpellingMarks, type PositionedParagraph, type SpellingTarget } from './spelling-marks';
@@ -74,7 +77,7 @@ export interface ProseEditorOptions {
    */
   media?: { workId: () => string | null; owner: () => string | null; allowed: () => boolean; add: (name: string, bytes: Uint8Array) => Promise<string> };
   /** The handle of each block, its «+» and its menu: on by default; `false` for a text that has none; `lockedWhy` says why the text cannot be moved now. */
-  blocks?: false | { lockedWhy?: () => string | null; escapeBusy?: () => boolean };
+  blocks?: false | { lockedWhy?: () => string | null; escapeBusy?: () => boolean; across?: HandleHooks['across'] };
   /** A document that keeps dated notes: a paragraph all in italics is drawn as a note, in the third ink. */
   notes?: boolean;
   /** Undoes or redoes a scene the editor's history knows nothing of; whether there was one. */
@@ -180,6 +183,7 @@ export class ProseEditor {
         escapeBusy: () => (options.blocks ? options.blocks.escapeBusy?.() ?? false : false),
         hasScenes: () => (options.hasScenes?.() ?? false) && options.removeScene !== undefined,
         removeBreak: (id) => options.removeScene?.(id),
+        across: options.blocks ? options.blocks.across : undefined,
         convertKinds: () => ((options.slash?.prose() ?? false) ? ['text', 'quote'] : ['text', 'h1', 'bullet', 'quote']),
       }),
       TableTools,
@@ -227,11 +231,7 @@ export class ProseEditor {
     mentionsChanged?.();
   }
 
-  mentionParagraphs(): MentionParagraph[] {
-    return mentionParagraphs(this.editor.state.doc);
-  }
-
-  /** The paragraphs and the lists, whose names the text marks. */
+  /** The paragraphs, headings, lists, quotes and tables, whose names the text marks. */
   mentionBlocks(): MentionParagraph[] {
     return mentionBlocks(this.editor.state.doc);
   }
@@ -239,7 +239,7 @@ export class ProseEditor {
   mentionDraft(branchId: string, revision: string): MentionDraft {
     const order: (string | null)[] = [];
     const changed: MentionParagraph[] = [];
-    for (const paragraph of this.mentionParagraphs()) {
+    for (const paragraph of this.mentionBlocks()) {
       while (order.length < paragraph.index) order.push(null);
       order.push(paragraph.blockId);
       if (this.mentionBase?.get(paragraph.blockId) !== paragraph.text) changed.push(paragraph);
@@ -256,12 +256,12 @@ export class ProseEditor {
         if (block instanceof HTMLElement) block.scrollIntoView({ block: 'nearest' });
         return;
       }
-      if (node.type.name !== PARAGRAPH) return;
-      const [start, end, whole] = mentionRange(row, node.textContent);
-      if (end > node.content.size) return;
+      if (!hasWords(node)) return;
+      const [start, end, whole] = mentionRange(row, wordsOf(node).text);
+      if (end > wordsOf(node).text.length) return;
       this.editor.commands.setTextSelection(whole
-        ? { from: textPosition(pos, start), to: textPosition(pos, end) }
-        : textPosition(pos, start));
+        ? { from: positionOfOffset(node, pos, start), to: positionOfOffset(node, pos, end) }
+        : positionOfOffset(node, pos, start));
       this.editor.view.focus();
       this.editor.view.dispatch(this.editor.state.tr.scrollIntoView());
     });
@@ -522,6 +522,7 @@ export class ProseEditor {
     this.mentionBase.clear();
     for (const block of blocks) {
       if (block.kind === 'paragraph' && block.id) this.mentionBase.set(block.id, block.runs.map((run) => run.text).join(''));
+      else if (block.kind === 'rich' && block.id) this.mentionBase.set(block.id, richWords(block.node));
     }
   }
 
@@ -625,7 +626,7 @@ export class ProseEditor {
     const ranges = rangesOf(doc, from, to);
     if (!ranges.length) return null;
     const point = this.editor.view.coordsAtPos(from);
-    return { ranges, quote: doc.textBetween(from, to, '\n\n'), top: point.top, left: point.left };
+    return { ranges, quote: quoteIn(doc, from, to), top: point.top, left: point.left };
   }
 
   /** The ranges a question to the chat quotes: without the stray edges the composer takes off its quote, so the highlight matches it. */
@@ -811,7 +812,7 @@ function blockOfEdit(edit: BlockEdit): Block | null {
 function textOfBlock(doc: ProseNode, blockId: string): string {
   let text = '';
   doc.forEach((node) => {
-    if (node.attrs[BLOCK_ID] === blockId) text = node.textContent;
+    if (node.attrs[BLOCK_ID] === blockId) text = hasWords(node) ? wordsOf(node).text : node.textContent;
   });
   return text;
 }

@@ -12,7 +12,7 @@ use crate::{
     EngineError, EngineEvent, MentionDraft, MentionMark, MentionParagraph, RelationScenes,
     RootMentions, TogetherMember,
     decisions::PlaceKind,
-    index::{DraftBranch, HealthIndex, Mentions, Relation},
+    index::{DraftBranch, HealthIndex, Mentions, Relation, told_rich},
     payload::RootType,
     roots::{self, RootNames},
     store::{self, index::Cache},
@@ -45,6 +45,7 @@ impl Engine {
             .clone()
             .filter(|work| work.id == work_id);
         let snapshot = work.as_ref().and_then(|work| work.snapshot());
+        let paragraphs = told_rich(paragraphs, &document);
         Ok(snapshot.map_or_else(Vec::new, |mentions| {
             mentions.marks(branch_id, &paragraphs, &document)
         }))

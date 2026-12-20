@@ -6,20 +6,20 @@
       <span class="vv-meta">{{ copy.perTaskHint }}</span>
     </div>
     @if (models.loaded()) {
-      @for (route of models.routes(); track route.duty) {
+      @for (route of models.routes(); track route.task) {
         <div class="task">
           <div class="about">
-            <span class="name">{{ tasks.duties[route.duty] }}</span>
-            <span class="vv-meta">{{ tasks.dutyHints[route.duty] }}</span>
+            <span class="name">{{ tasks.tasks[route.task] }}</span>
+            <span class="vv-meta">{{ tasks.taskHints[route.task] }}</span>
           </div>
-          <ki-select size="sm" [label]="modelLabel(route.duty)" [title]="modelLabel(route.duty)" [value]="modelOf(route)"
+          <ki-select size="sm" [label]="modelLabel(route.task)" [title]="modelLabel(route.task)" [value]="modelOf(route)"
             (change)="chooseModel(route, $event)">
             <ki-option [value]="byDefault">{{ defaultModel(route) }}</ki-option>
             @for (option of options(route); track option) {
               <ki-option [value]="option">{{ modelName(option) }}</ki-option>
             }
           </ki-select>
-          <ki-select size="sm" [label]="effortLabel(route.duty)" [title]="effortLabel(route.duty)" [value]="effortOf(route)"
+          <ki-select size="sm" [label]="effortLabel(route.task)" [title]="effortLabel(route.task)" [value]="effortOf(route)"
             (change)="chooseEffort(route, $event)">
             <ki-option [value]="byDefault">{{ defaultEffort(route) }}</ki-option>
             @for (option of efforts; track option) {

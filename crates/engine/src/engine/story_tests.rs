@@ -689,6 +689,53 @@ fn the_chronology_dates_parts_and_events_from_the_episodes_when_line_and_invents
     Ok(())
 }
 
+// scenario: timeline-10
+#[test]
+fn the_chronology_reads_a_when_line_under_a_heading_the_escaletas_recognizer_names_for_the_part()
+-> Test {
+    let run = started()?;
+    narrative(&run)?;
+    // «1 (II)» names the second part of the first chapter, whose label is «Parte (II)»: a heading that holds no label of it.
+    fs::write(
+        run.space.path().join(WORK).join("outline.md"),
+        "---\ntype: Outline\n---\n\n## Episodio 9: no es este\n\nNada.\n\n## 1 (II)\n\n**Cuándo.** El lunes 29 de noviembre de 2004.\n\nNora cuenta.\n",
+    )?;
+    run.open_work()?;
+    let timeline = run.engine.work_timeline(WORK, None, None)?;
+    assert_eq!(timeline.episodes.len(), 1);
+    assert_eq!(timeline.episodes[0].from, "2004-11-29");
+    let second = timeline
+        .parts
+        .iter()
+        .find(|part| part.id == PART_2)
+        .ok_or("the second part")?;
+    assert_eq!(
+        second.episode,
+        Some(0),
+        "the part takes the day its section gives"
+    );
+    Ok(())
+}
+
+// scenario: timeline-10
+#[test]
+fn the_chronology_still_reads_a_heading_that_only_holds_the_label_when_the_recognizer_names_nothing()
+-> Test {
+    let run = started()?;
+    narrative(&run)?;
+    fs::write(
+        run.space.path().join(WORK).join("outline.md"),
+        "---\ntype: Outline\n---\n\n## Lo de siempre: Parte (II)\n\n**Cuándo.** El martes 30 de noviembre de 2004.\n",
+    )?;
+    run.open_work()?;
+    let timeline = run.engine.work_timeline(WORK, None, None)?;
+    assert_eq!(
+        timeline.episodes.first().map(|day| day.from.as_str()),
+        Some("2004-11-30")
+    );
+    Ok(())
+}
+
 #[test]
 fn an_object_the_kit_tracks_runs_as_a_thread_from_the_part_that_plants_it() -> Test {
     let run = started()?;

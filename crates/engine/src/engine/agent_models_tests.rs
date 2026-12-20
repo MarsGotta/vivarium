@@ -5,8 +5,8 @@ use std::fs;
 use std::path::Path;
 
 use super::tool_server_tests::{Test, WORK, opened};
-use crate::agent::{Duty, Effort};
-use crate::settings::Model;
+use crate::agent::Effort;
+use crate::settings::{Model, Task};
 use crate::store::Directory;
 
 const FILE: &str = ".vivarium/agent/settings.json";
@@ -28,11 +28,11 @@ fn flags(words: &[&str]) -> Vec<String> {
 fn every_task_asks_for_the_flags_of_its_duty_from_the_layers_on_disk() -> Test {
     let run = opened()?;
     let work = Directory::open(&run.space.path().join(WORK))?;
-    let tuned = |model, duty| run.engine.agent_for(model, &work).tuning(duty);
+    let tuned = |model, task| run.engine.agent_for(model, &work).tuning(task);
     // Nothing set: the judging tasks ask for nothing and the light ones for the fast model at low effort.
-    for duty in [Duty::Chat, Duty::Review, Duty::Scene, Duty::Close] {
-        assert!(tuned(Model::Claude, duty).is_empty(), "{duty:?}");
-        assert!(tuned(Model::Codex, duty).is_empty(), "{duty:?}");
+    for task in [Task::Chat, Task::Review, Task::Consistency, Task::Close] {
+        assert!(tuned(Model::Claude, task).is_empty(), "{task:?}");
+        assert!(tuned(Model::Codex, task).is_empty(), "{task:?}");
     }
     let fast = [
         "--model",
@@ -42,10 +42,10 @@ fn every_task_asks_for_the_flags_of_its_duty_from_the_layers_on_disk() -> Test {
         "--effort",
         "low",
     ];
-    for duty in [Duty::Presence, Duty::Light] {
-        assert_eq!(tuned(Model::Claude, duty), flags(&fast), "{duty:?}");
+    for task in [Task::Presence, Task::Light] {
+        assert_eq!(tuned(Model::Claude, task), flags(&fast), "{task:?}");
         let codex = flags(&["-c", r#"model_reasoning_effort="low""#]);
-        assert_eq!(tuned(Model::Codex, duty), codex, "{duty:?}");
+        assert_eq!(tuned(Model::Codex, task), codex, "{task:?}");
     }
     put(
         run.space.path(),
@@ -59,19 +59,19 @@ fn every_task_asks_for_the_flags_of_its_duty_from_the_layers_on_disk() -> Test {
     )?;
     let chat = flags(&["--model", "opus", "--effort", "high"]);
     assert_eq!(
-        tuned(Model::Claude, Duty::Chat),
+        tuned(Model::Claude, Task::Chat),
         chat,
         "the work's effort over the space's model"
     );
     let review = flags(&["--model", "sonnet", "--effort", "medium"]);
-    assert_eq!(tuned(Model::Claude, Duty::Review), review);
+    assert_eq!(tuned(Model::Claude, Task::Review), review);
     assert_eq!(
-        tuned(Model::Claude, Duty::Close),
+        tuned(Model::Claude, Task::Close),
         flags(&["--effort", "high"])
     );
     // The default fallback is the model itself now, so it is left out.
     let light = flags(&["--model", "sonnet", "--effort", "low"]);
-    assert_eq!(tuned(Model::Claude, Duty::Light), light);
+    assert_eq!(tuned(Model::Claude, Task::Light), light);
     Ok(())
 }
 
@@ -87,7 +87,7 @@ fn a_settings_file_that_does_not_validate_leaves_every_task_on_its_defaults() ->
     let chat = run
         .engine
         .agent_for(Model::Claude, &work)
-        .tuning(Duty::Chat);
+        .tuning(Task::Chat);
     assert!(chat.is_empty());
     Ok(())
 }
@@ -97,12 +97,12 @@ fn the_authors_choice_is_kept_in_the_spaces_file_and_read_back() -> Test {
     let run = opened()?;
     assert_eq!(run.engine.agent_models(false)?.len(), 8);
     let rows = run.engine.choose_agent_model(
-        Duty::Presence,
+        Task::Presence,
         Some("sonnet".to_owned()),
         Some(Effort::Medium),
         false,
     )?;
-    let presence = rows.iter().find(|row| row.duty == Duty::Presence);
+    let presence = rows.iter().find(|row| row.task == Task::Presence);
     assert_eq!(
         presence.and_then(|row| row.chosen.model.as_deref()),
         Some("sonnet")
@@ -118,7 +118,7 @@ fn the_authors_choice_is_kept_in_the_spaces_file_and_read_back() -> Test {
     );
     let refused =
         run.engine
-            .choose_agent_model(Duty::Chat, Some("not a model".to_owned()), None, false);
+            .choose_agent_model(Task::Chat, Some("not a model".to_owned()), None, false);
     assert!(refused.is_err());
     Ok(())
 }
@@ -132,9 +132,9 @@ fn a_choice_in_settings_keeps_the_order_of_the_keys_of_her_file() -> Test {
         r#"{"version":1,"models":{"scene":"opus","review":"sonnet","chat":{"model":"opus","effort":"high"}}}"#,
     )?;
     run.engine
-        .choose_agent_model(Duty::Review, Some("haiku".to_owned()), None, false)?;
+        .choose_agent_model(Task::Review, Some("haiku".to_owned()), None, false)?;
     run.engine.choose_agent_model(
-        Duty::Close,
+        Task::Close,
         Some("sonnet".to_owned()),
         Some(Effort::Low),
         false,
@@ -158,7 +158,7 @@ fn who_runs_each_task_is_the_one_the_author_set_in_the_same_file() -> Test {
     let run = opened()?;
     assert_eq!(run.engine.model_for(Task::Chat)?, Model::Claude);
     run.engine
-        .choose_agent_model(Duty::Chat, Some("codex".to_owned()), None, true)?;
+        .choose_agent_model(Task::Chat, Some("codex".to_owned()), None, true)?;
     assert_eq!(run.engine.model_for(Task::Chat)?, Model::Codex);
     assert_eq!(
         run.engine.model_for(Task::Draft)?,
@@ -168,7 +168,7 @@ fn who_runs_each_task_is_the_one_the_author_set_in_the_same_file() -> Test {
     let kept = fs::read_to_string(run.space.path().join(FILE))?;
     assert!(kept.contains(r#""model": "codex""#), "{kept}");
     let rows = run.engine.agent_models(true)?;
-    let chat = rows.iter().find(|row| row.duty == Duty::Chat);
+    let chat = rows.iter().find(|row| row.task == Task::Chat);
     assert_eq!(
         chat.and_then(|row| row.chosen.model.as_deref()),
         Some("codex")
@@ -181,7 +181,7 @@ fn the_background_passes_run_where_their_row_says_with_its_effort() -> Test {
     use crate::settings::Task;
     let run = opened()?;
     run.engine.choose_agent_model(
-        Duty::Light,
+        Task::Light,
         Some("codex".to_owned()),
         Some(Effort::Medium),
         true,
@@ -190,9 +190,9 @@ fn the_background_passes_run_where_their_row_says_with_its_effort() -> Test {
     assert_eq!(run.engine.model_for(Task::Presence)?, Model::Claude);
     let work = Directory::open(&run.space.path().join(WORK))?;
     let codex = run.engine.agent_for(Model::Codex, &work);
-    assert!(codex.tuning(Duty::Chat).is_empty());
+    assert!(codex.tuning(Task::Chat).is_empty());
     assert_eq!(
-        codex.tuning(Duty::Light),
+        codex.tuning(Task::Light),
         flags(&["-c", r#"model_reasoning_effort="medium""#]),
         "the word is no model: only the effort goes"
     );
@@ -202,31 +202,31 @@ fn the_background_passes_run_where_their_row_says_with_its_effort() -> Test {
 #[test]
 fn codex_is_refused_for_a_task_it_cannot_do_or_while_it_is_away() -> Test {
     let run = opened()?;
-    for (duty, connected) in [
-        (Duty::Close, true),
-        (Duty::Migration, true),
-        (Duty::Review, false),
+    for (task, connected) in [
+        (Task::Close, true),
+        (Task::Migration, true),
+        (Task::Review, false),
     ] {
         let refused =
             run.engine
-                .choose_agent_model(duty, Some("codex".to_owned()), None, connected);
-        assert!(refused.is_err(), "{duty:?}");
+                .choose_agent_model(task, Some("codex".to_owned()), None, connected);
+        assert!(refused.is_err(), "{task:?}");
         let named = run
             .engine
-            .choose_agent_model(duty, Some("gpt-5".to_owned()), None, connected);
-        assert!(named.is_err(), "{duty:?}");
+            .choose_agent_model(task, Some("gpt-5".to_owned()), None, connected);
+        assert!(named.is_err(), "{task:?}");
     }
     assert!(!run.space.path().join(FILE).exists());
     // A Codex chosen while it was there stays while it is away, and its effort can still change.
     run.engine
-        .choose_agent_model(Duty::Review, Some("codex".to_owned()), None, true)?;
+        .choose_agent_model(Task::Review, Some("codex".to_owned()), None, true)?;
     let rows = run.engine.choose_agent_model(
-        Duty::Review,
+        Task::Review,
         Some("codex".to_owned()),
         Some(Effort::High),
         false,
     )?;
-    let review = rows.iter().find(|row| row.duty == Duty::Review);
+    let review = rows.iter().find(|row| row.task == Task::Review);
     assert_eq!(review.map(|row| row.away), Some(true));
     assert_eq!(review.and_then(|row| row.chosen.effort), Some(Effort::High));
     Ok(())
@@ -247,12 +247,12 @@ fn the_models_chosen_before_move_to_the_agent_settings_once_and_keep_running_the
         "read where it was"
     );
     let rows = run.engine.agent_models(true)?;
-    let review = rows.iter().find(|row| row.duty == Duty::Review);
+    let review = rows.iter().find(|row| row.task == Task::Review);
     assert_eq!(
         review.and_then(|row| row.chosen.model.as_deref()),
         Some("codex")
     );
-    let scene = rows.iter().find(|row| row.duty == Duty::Scene);
+    let scene = rows.iter().find(|row| row.task == Task::Consistency);
     assert_eq!(
         scene.and_then(|row| row.chosen.model.as_deref()),
         Some("claude")
@@ -261,5 +261,62 @@ fn the_models_chosen_before_move_to_the_agent_settings_once_and_keep_running_the
     assert!(!left.contains("models"), "{left}");
     assert_eq!(run.engine.model_for(Task::Review)?, Model::Codex);
     assert_eq!(run.engine.model_for(Task::Consistency)?, Model::Claude);
+    Ok(())
+}
+
+#[test]
+fn a_works_own_settings_move_a_task_between_claude_and_codex_over_the_spaces() -> Test {
+    let run = opened()?;
+    let work = Directory::open(&run.space.path().join(WORK))?;
+    // The space sends the chat to Codex; the work does not say.
+    run.engine
+        .choose_agent_model(Task::Chat, Some("codex".to_owned()), None, true)?;
+    assert_eq!(run.engine.model_for_work(Task::Chat, &work)?, Model::Codex);
+    // The work sends it back to Claude, and sends the review to Codex; the space is not touched.
+    put(
+        run.space.path(),
+        &format!("{WORK}/.vivarium/agent/settings.json"),
+        r#"{"version":1,"models":{"chat":"claude","review":"codex"}}"#,
+    )?;
+    assert_eq!(run.engine.model_for_work(Task::Chat, &work)?, Model::Claude);
+    assert_eq!(
+        run.engine.model_for_work(Task::Review, &work)?,
+        Model::Codex
+    );
+    assert_eq!(
+        run.engine.model_for(Task::Chat)?,
+        Model::Codex,
+        "the space alone still says Codex"
+    );
+    assert_eq!(run.engine.model_for(Task::Review)?, Model::Claude);
+    Ok(())
+}
+
+#[test]
+fn a_task_codex_cannot_do_stays_with_claude_whatever_the_work_says() -> Test {
+    let run = opened()?;
+    let work = Directory::open(&run.space.path().join(WORK))?;
+    put(
+        run.space.path(),
+        &format!("{WORK}/.vivarium/agent/settings.json"),
+        r#"{"version":1,"models":{"close":"codex"}}"#,
+    )?;
+    assert_eq!(
+        run.engine.model_for_work(Task::Close, &work)?,
+        Model::Claude
+    );
+    Ok(())
+}
+
+#[test]
+fn the_eight_tasks_are_one_list_and_consistency_keeps_its_name_in_the_file() -> Test {
+    assert_eq!(Task::ALL.len(), 8);
+    assert_eq!(Task::Consistency.file_key(), "scene");
+    let run = opened()?;
+    run.engine
+        .choose_agent_model(Task::Consistency, Some("haiku".to_owned()), None, true)?;
+    let kept = fs::read_to_string(run.space.path().join(FILE))?;
+    assert!(kept.contains(r#""scene""#), "{kept}");
+    assert!(!kept.contains("consistency"), "{kept}");
     Ok(())
 }

@@ -6,8 +6,8 @@ import type { Node as ProseNode } from '@tiptap/pm/model';
 import { type EditorState, Plugin, PluginKey, type Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { NormPiece, NormSlip } from '../engine/bindings';
-import { textPosition } from '../engine/offsets';
 import { BLOCK_ID, FIXED } from '../rules/blocks';
+import { hasWords, positionOfOffset, wordsOf } from './block-text';
 
 /** The mark ranges a read-only block's underlines cover, carried on its node decoration. */
 export interface FixedMarks {
@@ -69,7 +69,7 @@ export function normDecorations(doc: ProseNode, slips: readonly NormSlip[], curr
     const block = blocks.get(slip.blockId);
     if (!block) continue;
     if (block.node.type.name === FIXED) addFixedMark(fixed, slip, at === current);
-    else decos.push(...inlineMark(block.pos, slip, at === current));
+    else if (hasWords(block.node)) decos.push(...inlineMark(block, slip, at === current));
   }
   for (const [id, marks] of fixed) {
     const block = blocks.get(id);
@@ -86,10 +86,10 @@ function addFixedMark(fixed: Map<string, FixedMarks>, slip: NormSlip, current: b
   fixed.set(slip.blockId, ranges);
 }
 
-/** The underline of a slip in prose; the one «Uno a uno» is on draws apart. */
-function inlineMark(pos: number, slip: NormSlip, current: boolean): Decoration[] {
-  const from = textPosition(pos, slip.markStart);
-  const to = textPosition(pos, slip.markEnd);
+/** The underline of a slip in prose, a heading, a list, a quote or a table; the one «Uno a uno» is on draws apart. */
+function inlineMark({ node, pos }: Located, slip: NormSlip, current: boolean): Decoration[] {
+  const from = positionOfOffset(node, pos, slip.markStart);
+  const to = positionOfOffset(node, pos, slip.markEnd);
   return to > from ? [Decoration.inline(from, to, { class: current ? 'vv-norm vv-leaf vv-leaf-on vv-norm-current' : 'vv-norm vv-leaf' })] : [];
 }
 
@@ -121,9 +121,9 @@ function collectFix(slips: readonly NormSlip[], blocks: Map<string, Located>): {
     if (!block) continue;
     if (block.node.type.name === FIXED) {
       fixed.set(slip.blockId, [...(fixed.get(slip.blockId) ?? []), ...slip.pieces]);
-    } else {
+    } else if (hasWords(block.node)) {
       for (const piece of slip.pieces) {
-        ops.push({ from: textPosition(block.pos, piece.start), to: textPosition(block.pos, piece.end), text: piece.replacement });
+        ops.push({ from: positionOfOffset(block.node, block.pos, piece.start), to: positionOfOffset(block.node, block.pos, piece.end), text: piece.replacement });
       }
     }
   }
@@ -163,7 +163,7 @@ function applyPieces(text: string, pieces: readonly NormPiece[]): string {
 export function normChange(doc: ProseNode, slip: NormSlip): { before: string; after: string } | null {
   const block = blocksById(doc).get(slip.blockId);
   if (!block) return null;
-  const text = block.node.type.name === FIXED ? String(block.node.attrs['text'] ?? '') : block.node.textContent;
+  const text = block.node.type.name === FIXED ? String(block.node.attrs['text'] ?? '') : wordsOf(block.node).text;
   const starts = [slip.markStart, ...slip.pieces.map((piece) => piece.start)];
   const ends = [slip.markEnd, ...slip.pieces.map((piece) => piece.end)];
   const from = Math.min(...starts);

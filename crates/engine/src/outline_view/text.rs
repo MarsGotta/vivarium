@@ -61,7 +61,7 @@ impl Reading {
         let mut stations = tree.stations(input.config);
         let sections: Vec<Vec<&str>> = stations
             .iter()
-            .map(|&station| section_text(&blocks, &text, station))
+            .map(|&station| section_text(document, &blocks, &text, station))
             .collect();
         let mut spans = station_days(&tree, &stations, &sections, &input.words.months);
         if input.config.axis == OutlineAxis::StoryDate && spans.iter().all(Option::is_some) {
@@ -97,15 +97,22 @@ fn known(tree: &Tree) -> Vec<OutlineNode> {
         .collect()
 }
 
-/// The paragraphs of the outline's section about a station, in order: what its days are read from.
-fn section_text<'a>(blocks: &'a [ViewBlock], text: &OutlineText, station: usize) -> Vec<&'a str> {
+/// The paragraphs of the outline's section about a station, in order, as the author wrote them (the bold of «**Cuándo.**»
+/// is what marks that line): what its days are read from.
+fn section_text<'a>(
+    document: &'a Document,
+    blocks: &[ViewBlock],
+    text: &OutlineText,
+    station: usize,
+) -> Vec<&'a str> {
     blocks
         .iter()
         .zip(&text.section_of)
         .filter(|(block, section)| {
             **section == Some(station) && block.shape == vivarium_core::Shape::Paragraph
         })
-        .map(|(block, _)| block.text.as_str())
+        .filter_map(|(block, _)| document.blocks().get(block.index))
+        .map(|block| document.text_of(block))
         .collect()
 }
 
@@ -133,6 +140,7 @@ pub(crate) fn read(
         blocks: &reading.blocks,
         section_of: &reading.text.section_of,
         kept: &reading.text.kept,
+        turns: &reading.text.turns,
         tree: &reading.tree,
         stations: &reading.stations,
         units: &units,

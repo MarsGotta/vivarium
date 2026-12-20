@@ -27,14 +27,16 @@ pub use guide::{
     guide_parts, log_entries, practice_trace, settle, table_entries, toggle_task,
 };
 pub use outline::{
-    BranchLine, KeptLine, OutlinePremise, OutlineRule, OutlineRules, OutlineText, outline_text,
+    BranchLine, KeptLine, OutlinePremise, OutlineRule, OutlineRules, OutlineText, TurningLine,
+    outline_sections, outline_text, plan_item,
 };
 pub use tone::{
     DIAL_SCALE, NeverRule, ToneDial, ToneHead, ToneList, ToneParts, dial_value, dials_end,
     is_example, never_rule, set_dial, tone_parts,
 };
 pub use zeed::{
-    DecisionState, Saying, ZeedDecision, ZeedParts, ZeedPerson, ZeedQuestion, zeed_parts,
+    DecisionState, Saying, ZeedDecision, ZeedParts, ZeedPerson, ZeedQuestion, ZeedSwap,
+    decided_titles, zeed_parts,
 };
 
 use std::collections::BTreeSet;
@@ -69,6 +71,16 @@ pub struct ViewWords {
     pub tone: ToneWords,
     /// What the practice guide's own paragraphs open with.
     pub guide: GuideWords,
+    /// What the Escaleta's own paragraphs say.
+    pub outline: OutlineWords,
+}
+
+/// The words of the Escaleta's own paragraphs.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct OutlineWords {
+    /// A reading rule that names a turning point of a line holds one of these («giro», «punto de giro»); the part
+    /// it names, with the line, gets a key in the Recorrido.
+    pub turning: Vec<String>,
 }
 
 /// The words of the Tono's own paragraphs (DocTono).
@@ -135,6 +147,9 @@ pub struct ZeedWords {
     pub wants: Vec<String>,
     /// A sentence that says what someone fears opens with one («Teme», «Le cuesta»).
     pub fears: Vec<String>,
+    /// A paragraph among the people that says how they stood in an earlier season opens with one followed by a number
+    /// («En la temporada 1 era al revés»): it is the sign between the two people.
+    pub swap: Vec<String>,
 }
 
 /// A day as the text writes it: the year only when it says one.

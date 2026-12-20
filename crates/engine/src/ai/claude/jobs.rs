@@ -5,11 +5,12 @@ use std::sync::{Arc, Condvar, Mutex};
 use tokio_util::sync::CancellationToken;
 
 use super::Claude;
-use crate::agent::{Duty, Routing};
+use crate::agent::Routing;
 use crate::ai::codex::Codex;
 use crate::engine::lock;
 use crate::payload::{ClaudeStatus, CodexStatus};
 use crate::settings::Model;
+use crate::settings::Task;
 
 #[derive(Default)]
 pub(crate) struct Jobs {
@@ -122,6 +123,11 @@ impl Jobs {
         }
     }
 
+    /// Tells the runs where the app keeps its cache, for the files their fixed layer waits in.
+    pub(crate) fn use_cache(&self, folder: std::path::PathBuf) {
+        self.claude.use_cache(folder);
+    }
+
     pub(crate) fn stopping(&self) -> bool {
         self.stop.is_cancelled()
     }
@@ -196,16 +202,16 @@ impl Agent {
         self
     }
 
-    /// The flags a task of this duty launches its model with: the model, the effort and the fallback
+    /// The flags a task of this task launches its model with: the model, the effort and the fallback
     /// the settings ask for. Every launch asks here.
-    pub(crate) fn tuning(&self, duty: Duty) -> Vec<String> {
-        self.tuning_for(duty, self.model)
+    pub(crate) fn tuning(&self, task: Task) -> Vec<String> {
+        self.tuning_for(task, self.model)
     }
 
     /// The same flags for a run that goes to the other model than the one chosen, as a check does when
     /// the one chosen is not there.
-    pub(crate) fn tuning_for(&self, duty: Duty, model: Model) -> Vec<String> {
-        self.routing.arguments(duty, model)
+    pub(crate) fn tuning_for(&self, task: Task, model: Model) -> Vec<String> {
+        self.routing.arguments(task, model)
     }
 
     pub(crate) fn jobs(&self) -> &Jobs {

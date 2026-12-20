@@ -24,6 +24,8 @@ pub struct ZeedParts {
     pub people: Vec<ZeedPerson>,
     /// The heading the people stand under, when they stand under one.
     pub people_heading: Option<String>,
+    /// The sign between two people: how they stood in an earlier season.
+    pub swap: Option<ZeedSwap>,
     /// The decisions, in the order the text has them.
     pub decisions: Vec<ZeedDecision>,
     /// The blocks that are none of these, by index, in order.
@@ -56,6 +58,15 @@ pub struct ZeedPerson {
     pub wants: Option<Saying>,
     /// What they fear, or what is hard for them.
     pub fears: Option<Saying>,
+}
+
+/// How the people stood in an earlier season («En la temporada 1 era al revés»).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ZeedSwap {
+    /// The paragraph that says it.
+    pub index: usize,
+    /// Its first sentence, without its final point.
+    pub text: String,
 }
 
 /// A sentence that opens with a word of the kit («Quiere», «Le cuesta»): the word as written, and what follows.
@@ -120,10 +131,60 @@ pub fn zeed_parts(blocks: &[ViewBlock], words: &ViewWords) -> ZeedParts {
         .people
         .first()
         .and_then(|person| heading_of(blocks, person.index));
+    parts.swap = swap(blocks, zeed, &parts.people, &used);
+    used.extend(parts.swap.iter().map(|swap| swap.index));
     parts.decisions = decisions(blocks, words, &used);
     used.extend(parts.decisions.iter().map(|decision| decision.index));
     parts.notes = super::notes_of(blocks, &used);
     parts
+}
+
+/// The titles of the decisions the text marks as decided: what the file's versions are asked about.
+#[must_use]
+pub fn decided_titles(blocks: &[ViewBlock], words: &ViewWords) -> Vec<String> {
+    zeed_parts(blocks, words)
+        .decisions
+        .into_iter()
+        .filter(|decision| matches!(decision.state, DecisionState::Decided { .. }))
+        .map(|decision| decision.title)
+        .filter(|title| !title.is_empty())
+        .collect()
+}
+
+/// «En la temporada 1 era al revés.»: a paragraph in the people's section that opens with a word of the kit and a
+/// number. It is the sign drawn between the two people.
+fn swap(
+    blocks: &[ViewBlock],
+    zeed: &ZeedWords,
+    people: &[ZeedPerson],
+    used: &BTreeSet<usize>,
+) -> Option<ZeedSwap> {
+    // The sign stands between two people: with more or fewer, what it says is left as the author's note.
+    let [first, _] = people else {
+        return None;
+    };
+    let section = blocks.get(first.index)?.section;
+    blocks
+        .iter()
+        .filter(|block| {
+            block.shape == Shape::Paragraph
+                && !used.contains(&block.index)
+                && block.lead.is_none()
+                && block.mark.is_none()
+                && block.section == section
+        })
+        .find_map(|block| {
+            let text = block.text.trim();
+            let at = opens_with(text, &zeed.swap)?;
+            let cut = text.char_indices().nth(at).map_or(text.len(), |(at, _)| at);
+            text[cut..]
+                .trim_start()
+                .starts_with(|ch: char| ch.is_ascii_digit())
+                .then(|| ZeedSwap {
+                    index: block.index,
+                    text: first_sentence(text).trim_end_matches('.').to_owned(),
+                })
+        })
 }
 
 fn plain(runs: &[Run]) -> String {

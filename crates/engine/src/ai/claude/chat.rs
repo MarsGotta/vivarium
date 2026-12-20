@@ -1,8 +1,6 @@
 //! Chat uses the same restricted process as review and sends the conversation over stdin.
 
-use std::io::{self, Write};
-use std::os::unix::fs::OpenOptionsExt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::{net::SocketAddr, process::Stdio};
 
 use serde_json::Value;
@@ -13,7 +11,7 @@ use tokio::{
 use tokio_util::sync::CancellationToken;
 
 use super::stream::Init;
-use super::{Claude, agent_command, process, stream};
+use super::{Claude, PromptFile, agent_command, process, stream};
 use crate::ai::chat::ChatStage;
 use crate::payload::{ClaudeStatus, ReviewStage};
 
@@ -52,16 +50,17 @@ impl Claude {
         let Ok(command) = self.command(stop).await else {
             return ChatStage::Error;
         };
-        let system = match system.map(|text| system_prompt(directory.path(), text)) {
-            Some(Ok(file)) => Some(file),
-            Some(Err(_)) => return ChatStage::Error,
-            None => None,
-        };
+        let system =
+            match system.map(|text| PromptFile::create(self.cache(), directory.path(), text)) {
+                Some(Ok(file)) => Some(file),
+                Some(Err(_)) => return ChatStage::Error,
+                None => None,
+            };
         let mut command = chat_command(
             command,
             directory.path(),
             (address, token),
-            (system.as_deref(), tuning),
+            (system.as_ref().map(PromptFile::path), tuning),
         );
         command.stdin(Stdio::piped()).stdout(Stdio::piped());
         let Ok(mut child) = process::spawn(&mut command, stop) else {
@@ -94,16 +93,6 @@ pub(super) fn chat_command(
     }
     command.arg("--include-partial-messages");
     command
-}
-
-/// The stable part of the turn's context, in a file of the run's private folder (outside the author's
-/// space, and gone with the run), where Claude Code reads it as the end of its system prompt.
-pub(super) fn system_prompt(directory: &Path, text: &str) -> io::Result<PathBuf> {
-    let file = directory.join("system-prompt.md");
-    let mut open = std::fs::OpenOptions::new();
-    open.write(true).create_new(true).mode(0o600);
-    open.open(&file)?.write_all(text.as_bytes())?;
-    Ok(file)
 }
 
 async fn exchange(

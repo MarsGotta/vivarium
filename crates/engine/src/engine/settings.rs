@@ -10,7 +10,7 @@ use crate::settings::{
     self, DictationSettings, LayoutSettings, Model, ModelSettings, Task, TextSettings,
 };
 use crate::space::{self, Launch};
-use crate::store::Store;
+use crate::store::{Directory, Store};
 
 /// Moves the model choices the space kept before the agent's settings did, once. When the agent's
 /// settings do not validate they stay where they are, and the runs go on reading them there: Settings
@@ -53,13 +53,25 @@ impl Engine {
         task: Task,
         requested: Option<Model>,
     ) -> Result<Model, EngineError> {
+        self.model_in_work(root, None, task, requested)
+    }
+
+    /// The same for a run in `work`: what the work's own settings name for the task goes over what
+    /// the space's do.
+    pub(crate) fn model_in_work(
+        &self,
+        root: &Path,
+        work: Option<&Directory>,
+        task: Task,
+        requested: Option<Model>,
+    ) -> Result<Model, EngineError> {
         if let Some(model) = requested {
             if model == Model::Codex && !task.runs_on_codex() {
                 return Err(EngineError::Invalid("Codex cannot do this task".to_owned()));
             }
             return Ok(model);
         }
-        let chosen = settings::models(root, &[Model::Claude, Model::Codex])?;
+        let chosen = settings::models_in(root, work, &[Model::Claude, Model::Codex])?;
         Ok(chosen
             .iter()
             .find(|choice| choice.task == task)
@@ -73,6 +85,34 @@ impl Engine {
     pub(crate) fn model_for(&self, task: Task) -> Result<Model, EngineError> {
         let state = lock(&self.state);
         self.model_in(state.root()?, task, None)
+    }
+
+    /// The model of an editorial run (`revised`, `copyedit`) in the work the server has open, or in the
+    /// space when none is.
+    pub(super) fn run_model(
+        &self,
+        state: &super::State,
+        server: &super::WorkServer,
+        revised: bool,
+        copyedit: bool,
+        requested: Option<Model>,
+    ) -> Result<Model, EngineError> {
+        let own = server.vivarium.as_ref().map(|open| open.directory());
+        let task = super::run_task(revised, copyedit);
+        self.model_in_work(state.root()?, own, task, requested)
+    }
+
+    /// The model that does `task` in `work`, whose own settings may move it between Claude and Codex.
+    ///
+    /// # Errors
+    /// When the app was not launched on a space.
+    pub(crate) fn model_for_work(
+        &self,
+        task: Task,
+        work: &Directory,
+    ) -> Result<Model, EngineError> {
+        let state = lock(&self.state);
+        self.model_in_work(state.root()?, Some(work), task, None)
     }
 
     /// Reads how the text looks, or changes it through the store. A change is announced to every

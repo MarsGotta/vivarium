@@ -62,6 +62,11 @@ impl Directory {
         Ok(parent)
     }
 
+    /// What the file system says of a real directory below this one, never following a link.
+    pub(crate) fn directory_metadata(&self, path: &Path) -> io::Result<fs::Metadata> {
+        self.descend(path, false)?.metadata()
+    }
+
     /// Lists the regular files and real directories below one opened directory.
     pub(crate) fn entries(&self, path: &Path) -> io::Result<Vec<(OsString, bool)>> {
         let folder = self.descend(path, false)?;

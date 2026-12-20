@@ -13,7 +13,7 @@ import { ConsistencyStore } from '../../state/consistency.store';
 import { ReviewStore } from '../../state/review.store';
 import { ShellActions } from '../../state/shell-actions';
 import { WorkStore } from '../../state/work.store';
-import { chooseCover } from './cover-actions';
+import { carriesCover, chooseCover } from './cover-actions';
 import { documentOf } from './navigator-places';
 import { Toast } from './toast';
 
@@ -78,6 +78,8 @@ export class CycleActions {
     const view = this.store.current();
     return view?.publishable ? view : null;
   });
+  /** Whether the open branch is a chapter or an episode, which has the «⋯» only for its header image. */
+  protected readonly holder = computed(() => this.branch() === null && carriesCover(this.store.current()));
   /** Whether "Marcar como publicada" is shown: the branch is publishable and is not already published. */
   protected readonly showMarkPublished = computed(() => {
     const view = this.branch();
@@ -107,6 +109,8 @@ export class CycleActions {
   protected readonly moreItems = computed<readonly MoreItem[]>(() => {
     const items: MoreItem[] = [];
     const add = (value: string, label: string, shortcut?: string): void => void items.push({ value, label, shortcut });
+    // A chapter or an episode has no cycle of its own: its «⋯» offers only its header image.
+    if (!this.branch()) return this.holderItems();
     const state = this.stateLabel();
     if (state) add('state', state);
     if (!this.closingCycle()) add('close', this.closeCopy.action);
@@ -114,16 +118,28 @@ export class CycleActions {
     if (!this.published()) add('copy', this.copy.copy, this.copy.shortcut);
     const cover = this.coverLabel();
     if (cover) add('cover', cover);
-    const versions = this.store.keepsVersions();
-    const outline = this.outline() !== null;
-    if (versions || outline) add('divider', '');
-    if (versions) add('versions', this.copy.versions);
-    if (outline) add('outline', this.copy.outline);
-    return items;
+    return [...items, ...this.placeItems()];
   });
+
+  /** What the «⋯» of a chapter or an episode offers: its header image. */
+  private holderItems(): MoreItem[] {
+    const label = this.coverLabel();
+    return label ? [{ value: 'cover', label, shortcut: undefined }] : [];
+  }
+
+  /** The last group of the «⋯»: where the part's versions and the work's Escaleta are, after a divider. */
+  private placeItems(): MoreItem[] {
+    const [versions, outline] = [this.store.keepsVersions(), this.outline() !== null];
+    return [
+      ...(versions || outline ? [{ value: 'divider', label: '', shortcut: undefined }] : []),
+      ...(versions ? [{ value: 'versions', label: this.copy.versions, shortcut: undefined }] : []),
+      ...(outline ? [{ value: 'outline', label: this.copy.outline, shortcut: undefined }] : []),
+    ];
+  }
+
   /** What «⋯» offers for the part's header image: to add one or to change it; nothing while a version is read. */
   private readonly coverLabel = computed(() => {
-    if (!this.branch() || this.store.reading()) return null;
+    if (!carriesCover(this.store.current()) || this.store.reading()) return null;
     return this.store.cover() ? es.cover.menuChange : es.cover.menuAdd;
   });
   protected readonly notice = signal<Notice | null>(null);

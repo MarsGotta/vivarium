@@ -202,7 +202,9 @@ test('agent-layer-1, agent-layer-8 · Codex gets the same stable layer as develo
     const args = codex.args();
     for (const feature of ['memories', 'hooks']) assert.equal(args[args.indexOf(feature) - 1], '--disable', feature);
     assert.ok(args.includes('skills.bundled.enabled=false'));
-    assert.equal(args.filter((arg) => arg.startsWith('developer_instructions=')).length, 1);
+    assert.equal(args.filter((arg) => arg.startsWith('developer_instructions=')).length, 0, 'the layer is not on the command line');
+    assert.equal(args.at(-1), '-', 'nor is her message: both are read from stdin');
+    assert.ok(args.every((arg) => !arg.includes('Somos el equipo de Marisa')));
   }));
 
 for (const [review, why] of [['chat-foreign-tool', 'a tool that is not Vivarium\'s'], ['chat-foreign-server', 'another MCP server'], ['chat-plugin', 'a plugin']]) {

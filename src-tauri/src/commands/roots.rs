@@ -4,8 +4,9 @@ use super::{Reply, blocking};
 use crate::shell;
 use tauri::State;
 use vivarium_engine::{
-    Engine, LinkAt, MapEdgeDetail, MapView, NewRelation, RootCatalogue, RootContext, RootEdits,
-    RootFill, RootKnowledge, RootMediaEdit, RootProposals, RootView, Timeline,
+    ArchivedReceipt, Engine, LinkAt, MapEdgeDetail, MapPin, MapView, NewRelation, RootCatalogue,
+    RootContext, RootEdits, RootFill, RootKnowledge, RootMediaEdit, RootProposals, RootView,
+    Timeline,
 };
 
 area! {
@@ -19,6 +20,11 @@ area! {
     reorder_roots,
     move_root_to_group,
     work_map,
+    map_pins,
+    bring_archived_roots,
+    decline_archived_roots,
+    pin_map_node,
+    clear_map_pins,
     work_timeline,
     arrange_event,
     branch_mentions,
@@ -164,6 +170,56 @@ async fn work_map(
 ) -> Reply<MapView> {
     blocking(&engine, move |engine| {
         engine.work_map(&work_id, group.as_deref(), current.as_deref())
+    })
+    .await
+}
+
+#[tauri::command]
+async fn map_pins(engine: State<'_, Engine>, work_id: String) -> Reply<Vec<MapPin>> {
+    blocking(&engine, move |engine| engine.map_pins(&work_id)).await
+}
+
+#[tauri::command]
+async fn pin_map_node(
+    engine: State<'_, Engine>,
+    work_id: String,
+    root_id: String,
+    x: f64,
+    y: f64,
+) -> Reply<Vec<MapPin>> {
+    blocking(&engine, move |engine| {
+        engine.pin_map_node(&work_id, &root_id, x, y)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn clear_map_pins(engine: State<'_, Engine>, work_id: String) -> Reply<()> {
+    blocking(&engine, move |engine| engine.clear_map_pins(&work_id)).await
+}
+
+/// Brings the archive's notes of a type the kit has into the roots, as the author saw them proposed.
+#[tauri::command]
+async fn bring_archived_roots(
+    engine: State<'_, Engine>,
+    work_id: String,
+    fingerprint: String,
+) -> Reply<ArchivedReceipt> {
+    blocking(&engine, move |engine| {
+        engine.bring_archived_roots(&work_id, &fingerprint)
+    })
+    .await
+}
+
+/// Hides that proposal until the archive changes.
+#[tauri::command]
+async fn decline_archived_roots(
+    engine: State<'_, Engine>,
+    work_id: String,
+    fingerprint: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.decline_archived_roots(&work_id, &fingerprint)
     })
     .await
 }

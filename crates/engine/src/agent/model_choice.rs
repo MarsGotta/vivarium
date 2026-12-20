@@ -9,10 +9,11 @@ use serde_json::{Map, Value};
 
 use super::layers::{FOLDER, Layers};
 use super::memory::AgentLayer;
-use super::models::{Duty, DutyRoute, Effort, RawModels, Routing, duty_routes, word};
+use super::models::{Effort, RawModels, Routing, TaskRoute, task_routes, word};
 use super::settings::{self, Settings};
 use crate::error::EngineError;
 use crate::settings::Model;
+use crate::settings::Task;
 use crate::store::{self, Directory, Store};
 
 /// The settings one layer holds, or nothing when it has none or it is not used.
@@ -39,9 +40,16 @@ pub(crate) fn space_models(layers: &Layers) -> RawModels {
         .unwrap_or_default()
 }
 
+/// The `models` block of the work's own file: nothing when it has none or it is not used.
+pub(crate) fn work_models(layers: &Layers) -> RawModels {
+    layer_settings(layers, AgentLayer::Work)
+        .map(|settings| settings.models().clone())
+        .unwrap_or_default()
+}
+
 /// What Settings shows: the space's own choices over the defaults, task by task, with who may run each.
-pub(crate) fn space_routes(layers: &Layers, codex_connected: bool) -> Vec<DutyRoute> {
-    duty_routes(&space_models(layers), codex_connected)
+pub(crate) fn space_routes(layers: &Layers, codex_connected: bool) -> Vec<TaskRoute> {
+    task_routes(&space_models(layers), codex_connected)
 }
 
 fn invalid(why: &str) -> EngineError {
@@ -75,15 +83,15 @@ fn models_of(data: &mut Map<String, Value>) -> Result<&mut Map<String, Value>, E
         .ok_or_else(|| invalid("the models of the settings are not valid"))
 }
 
-/// The route of one duty in the file's data with the model and the effort the author picked. A choice of
+/// The route of one task in the file's data with the model and the effort the author picked. A choice of
 /// nothing takes the key away, so the default speaks; the fallback she wrote by hand stays.
 fn set_route(
     data: &mut Map<String, Value>,
-    duty: Duty,
+    task: Task,
     (model, effort): (Option<&str>, Option<Effort>),
 ) -> Result<(), EngineError> {
     let models = models_of(data)?;
-    let mut route = match models.remove(duty.key()) {
+    let mut route = match models.remove(task.file_key()) {
         Some(Value::Object(route)) => route,
         Some(Value::String(name)) => Map::from_iter([("model".to_owned(), Value::String(name))]),
         _ => Map::new(),
@@ -100,7 +108,7 @@ fn set_route(
         );
     }
     if !route.is_empty() {
-        models.insert(duty.key().to_owned(), Value::Object(route));
+        models.insert(task.file_key().to_owned(), Value::Object(route));
     }
     if models.is_empty() {
         data.remove("models");
@@ -108,14 +116,14 @@ fn set_route(
     Ok(())
 }
 
-/// The route of one duty with a model named where it names none: a route that already names one keeps it,
+/// The route of one task with a model named where it names none: a route that already names one keeps it,
 /// and its effort and fallback stay.
-fn name_model(data: &mut Map<String, Value>, duty: Duty, name: &str) -> Result<(), EngineError> {
+fn name_model(data: &mut Map<String, Value>, task: Task, name: &str) -> Result<(), EngineError> {
     let models = models_of(data)?;
-    match models.get_mut(duty.key()) {
+    match models.get_mut(task.file_key()) {
         None => {
             let route = Map::from_iter([("model".to_owned(), Value::from(name))]);
-            models.insert(duty.key().to_owned(), Value::Object(route));
+            models.insert(task.file_key().to_owned(), Value::Object(route));
         }
         Some(Value::Object(route)) => {
             route.entry("model").or_insert(Value::from(name));
@@ -176,14 +184,14 @@ fn change_space_file(
     keep(store, (directory, &relative), held, &text)
 }
 
-/// Keeps the author's choice of model and effort for a duty in the space's `settings.json`.
+/// Keeps the author's choice of model and effort for a task in the space's `settings.json`.
 pub(crate) fn choose(
     store: &mut Store,
     layers: &Layers,
-    duty: Duty,
+    task: Task,
     choice: (Option<&str>, Option<Effort>),
 ) -> Result<(), EngineError> {
-    change_space_file(store, layers, |data| set_route(data, duty, choice))
+    change_space_file(store, layers, |data| set_route(data, task, choice))
 }
 
 /// Puts into the space's `settings.json` who ran each task before it kept the models, where it names no
@@ -191,7 +199,7 @@ pub(crate) fn choose(
 pub(crate) fn adopt(
     store: &mut Store,
     layers: &Layers,
-    before: &[(Duty, Model)],
+    before: &[(Task, Model)],
 ) -> Result<(), EngineError> {
     if before.is_empty() {
         return Ok(());
@@ -199,7 +207,7 @@ pub(crate) fn adopt(
     change_space_file(store, layers, |data| {
         before
             .iter()
-            .try_for_each(|(duty, model)| name_model(data, *duty, word(*model)))
+            .try_for_each(|(task, model)| name_model(data, *task, word(*model)))
     })
 }
 
@@ -220,8 +228,8 @@ mod tests {
         std::fs::write(dir.join(FOLDER).join("settings.json"), text)
     }
 
-    fn route_of(routing: &Routing, duty: Duty) -> ModelRoute {
-        routing.route(duty).clone()
+    fn route_of(routing: &Routing, task: Task) -> ModelRoute {
+        routing.route(task).clone()
     }
 
     #[test]
@@ -239,15 +247,15 @@ mod tests {
         )?;
         let layers = Layers::open(&store::Directory::open(&work)?)?;
         let routing = routing(&layers);
-        let chat = route_of(&routing, Duty::Chat);
+        let chat = route_of(&routing, Task::Chat);
         assert_eq!(chat.model.as_deref(), Some("opus"));
         assert_eq!(chat.effort, Some(Effort::High));
         assert_eq!(
-            route_of(&routing, Duty::Close).model.as_deref(),
+            route_of(&routing, Task::Close).model.as_deref(),
             Some("sonnet")
         );
         assert_eq!(
-            route_of(&routing, Duty::Presence).model.as_deref(),
+            route_of(&routing, Task::Presence).model.as_deref(),
             Some("haiku")
         );
         Ok(())
@@ -273,18 +281,18 @@ mod tests {
         choose(
             &mut store,
             &layers,
-            Duty::Close,
+            Task::Close,
             (Some("opus"), Some(Effort::High)),
         )?;
         let saved = std::fs::read_to_string(space.path().join(FOLDER).join("settings.json"))?;
         assert!(saved.contains(r#""close""#) && saved.contains(r#""version": 1"#));
         let rows = space_routes(&layers, false);
-        let close = rows.iter().find(|row| row.duty == Duty::Close);
+        let close = rows.iter().find(|row| row.task == Task::Close);
         assert_eq!(
             close.map(|row| row.chosen.model.as_deref()),
             Some(Some("opus"))
         );
-        choose(&mut store, &layers, Duty::Close, (None, None))?;
+        choose(&mut store, &layers, Task::Close, (None, None))?;
         let saved = std::fs::read_to_string(space.path().join(FOLDER).join("settings.json"))?;
         assert!(!saved.contains("models"), "{saved}");
         Ok(())
@@ -299,7 +307,7 @@ mod tests {
         )?;
         let mut store = Store::default();
         let layers = Layers::space_only(space.path())?;
-        choose(&mut store, &layers, Duty::Light, (Some("sonnet"), None))?;
+        choose(&mut store, &layers, Task::Light, (Some("sonnet"), None))?;
         let saved = std::fs::read_to_string(space.path().join(FOLDER).join("settings.json"))?;
         assert!(
             saved.contains(r#""author": 900"#) && saved.contains(r#""opus""#),
@@ -320,14 +328,14 @@ mod tests {
             file(space.path(), text)?;
             let layers = Layers::space_only(space.path())?;
             let mut store = Store::default();
-            assert!(choose(&mut store, &layers, Duty::Chat, (Some("opus"), None)).is_err());
+            assert!(choose(&mut store, &layers, Task::Chat, (Some("opus"), None)).is_err());
             let kept = std::fs::read_to_string(space.path().join(FOLDER).join("settings.json"))?;
             assert_eq!(kept, text);
         }
         let space = space()?;
         let layers = Layers::space_only(space.path())?;
         let mut store = Store::default();
-        assert!(choose(&mut store, &layers, Duty::Chat, (Some("--model"), None)).is_err());
+        assert!(choose(&mut store, &layers, Task::Chat, (Some("--model"), None)).is_err());
         assert!(!space.path().join(FOLDER).join("settings.json").exists());
         Ok(())
     }

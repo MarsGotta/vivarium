@@ -18,6 +18,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { OutlineStructureView } from '../outline';
+import { BlockMoveStore } from '../../state/block-move.store';
 import { DocumentPlace, viewDrawsHead } from '../documents';
 import { OutlineViewsStore } from '../../state/outline-views.store';
 import { type DocumentMode, DocumentViewsStore, modeKey } from '../../state/document-views.store';
@@ -113,6 +114,7 @@ export class EditorPane {
   private readonly spellingMenu = viewChild(SpellingMenu);
   protected readonly drafts = inject(DraftStore);
   protected readonly scenes = inject(SceneStore);
+  private readonly moves = inject(BlockMoveStore);
   private readonly draftOutlet = viewChild.required('draftOutlet', { read: ViewContainerRef });
   private draftCard: ComponentRef<DraftCard> | null = null;
   private readonly proseRevision = signal(0);
@@ -137,6 +139,8 @@ export class EditorPane {
   protected readonly navigatorCopy = es.navigator;
   protected readonly voiceCopy = es.voice;
   protected readonly voiceNotice = signal<string | null>(null);
+  /** The word the notice offers, when it can be taken back: «Deshacer» after blocks went to another part. */
+  protected readonly noticeAction = signal<string | null>(null);
   private noticeTimer: ReturnType<typeof setTimeout> | undefined;
   protected readonly chat = inject(ChatStore);
   private readonly selection = signal<{ top: number; left: number; comment: boolean; listen: boolean } | null>(null);
@@ -322,6 +326,7 @@ export class EditorPane {
       if (this.editorReady()) this.prose?.showChatSelection(ranges);
     });
     this.followDirection();
+    this.followListening();
     this.followDraft();
     this.trackSpelling();
     this.followMentions();
@@ -329,6 +334,34 @@ export class EditorPane {
     this.followPreparation();
     this.followMentionDestination();
     this.destroy.onDestroy(() => this.stop());
+  }
+
+  /**
+   * While the text is read aloud the pane's text scrolls inside the player's box; when the reading ends or is stopped the pane
+   * itself scrolls again. The block at the top of the player's box is kept at the same height in the pane, so that the text
+   * stays where the reading was and does not go back to the top of the part.
+   */
+  private followListening(): void {
+    let was = false;
+    effect(() => {
+      const now = this.listening();
+      const left = was && !now;
+      was = now;
+      if (left) untracked(() => this.keepReadingPlace());
+    });
+  }
+
+  private keepReadingPlace(): void {
+    const scroller = this.scroller().nativeElement;
+    const pane = this.pane().nativeElement;
+    const top = scroller.getBoundingClientRect().top;
+    const anchor = Array.from(pane.querySelectorAll<HTMLElement>('.ProseMirror > *')).find((block) => block.getBoundingClientRect().bottom > top + 1);
+    if (!anchor) return;
+    const offset = anchor.getBoundingClientRect().top - top;
+    afterNextRender(() => {
+      const shown = pane.getBoundingClientRect().top;
+      pane.scrollTop += anchor.getBoundingClientRect().top - shown - offset;
+    }, { injector: this.injector });
   }
 
   private followDraft(): void {
@@ -466,7 +499,29 @@ export class EditorPane {
       lockedWhy: () => (this.store.locked() ? es.blocks.protectedLine : null),
       // Esc leaves focus mode or closes the mention card: it selects no block then.
       escapeBusy: () => this.focusedMode() || this.mentions.target() !== null,
+      // A block dragged onto another part or document of the navigator: the engine writes both files in one step or none.
+      across: {
+        accepts: (to) => to !== this.view()?.id && !this.store.locked() && !this.listening() && !this.focusedMode(),
+        move: (to, ids) => void this.moveBlocks(to, ids),
+      },
     };
+  }
+
+  private async moveBlocks(to: string, ids: string[]): Promise<void> {
+    const copy = es.blocks;
+    const result = await this.moves.move(to, ids);
+    const name = this.store.work()?.nodes.find((node) => node.id === to)?.label ?? to;
+    if (result === 'moved') {
+      this.notify(fill(ids.length > 1 ? copy.movedMany : copy.movedOne, { name }), copy.undo);
+      return;
+    }
+    this.notify(result === 'locked' ? fill(copy.moveLocked, { name }) : result === 'stale' ? copy.moveStale : copy.moveFailed);
+  }
+
+  /** «Deshacer» on the notice: the blocks go back to their part, and both files are as they were. */
+  protected async undoMove(): Promise<void> {
+    this.notify(es.blocks.moveUndone);
+    if (!(await this.moves.undo())) this.notify(es.blocks.moveFailed);
   }
 
   private start(): void {
@@ -633,6 +688,7 @@ export class EditorPane {
       message = this.voiceCopy.markFailed;
     }
     this.voiceNotice.set(message);
+    this.noticeAction.set(null);
     clearTimeout(this.noticeTimer);
     this.noticeTimer = setTimeout(() => this.voiceNotice.set(null), 5000);
   }
@@ -653,10 +709,14 @@ export class EditorPane {
     void this.scenes.start(block);
   }
 
-  private notify(message: string): void {
+  private notify(message: string, action: string | null = null): void {
     this.voiceNotice.set(message);
+    this.noticeAction.set(action);
     clearTimeout(this.noticeTimer);
-    this.noticeTimer = setTimeout(() => this.voiceNotice.set(null), 5000);
+    this.noticeTimer = setTimeout(() => {
+      this.voiceNotice.set(null);
+      this.noticeAction.set(null);
+    }, action ? 8000 : 5000);
   }
 
   protected startListen(selectionOnly: boolean): void {

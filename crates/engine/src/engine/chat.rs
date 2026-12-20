@@ -73,8 +73,8 @@ impl Engine {
                 "another editorial run is active".to_owned(),
             ));
         }
-        let default = self.model_for(Task::Chat)?;
         let tools = server.tools(&work_id)?.clone();
+        let default = self.model_for_work(Task::Chat, tools.directory())?;
         let (ChatRequest::Send { panel, .. } | ChatRequest::Retry { panel, .. }) = &request;
         let panel = panel.clone();
         self.claude.close_chats_except(Some(&work_id));

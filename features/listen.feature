@@ -40,3 +40,9 @@ Feature: Listen to a part or selection with macOS voices
     When the author listens in the light and dark appearances
     Then the headphones button, player and sentence highlight match the artboards
     And the visible regions keep their drawn dimensions and contain only working controls
+
+  @listen-7
+  Scenario: The text stays where the reading was
+    Given a long part is being read, far from its start
+    When the reading ends or the author stops it
+    Then the part shows the place the reading reached, in the pane the author writes in, and not its beginning

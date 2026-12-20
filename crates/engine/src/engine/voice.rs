@@ -161,37 +161,51 @@ impl Engine {
     pub fn export_voice_skill(&self, target: &Path) -> Result<VoiceSkillReceipt, EngineError> {
         let state = lock(&self.state);
         let root = state.root()?.to_path_buf();
-        let space = store::Directory::open(&root)?;
-        if voice::blocked(&root) {
-            return Err(EngineError::NotFound("the voice".to_owned()));
-        }
-        let (current, log) = self
-            .voice_kinds_of(&root)
-            .into_iter()
-            .find_map(|kind| voice::skill_sources(&space, &kind.id).transpose())
-            .transpose()?
-            .ok_or_else(|| EngineError::NotFound("the voice".to_owned()))?;
+        let voices = self.voices_to_export(&root)?;
         let author =
             crate::space::display_name(&root).unwrap_or_else(|| crate::space::folder_name(&root));
-        let text = voice::skill_text(&author, &current, log.as_deref());
-        let parent = target
-            .parent()
-            .filter(|parent| !parent.as_os_str().is_empty());
-        let inside = parent
-            .and_then(|parent| std::fs::canonicalize(parent).ok())
-            .is_none_or(|parent| parent.starts_with(&root));
-        if inside || target.file_name().is_none() {
+        let several = voices.len() > 1;
+        if !saved_outside(&root, target) {
             return Err(EngineError::Invalid(
                 "the skill is saved outside the space".to_owned(),
             ));
         }
-        state
-            .store
-            .write_output(target, text.as_bytes())
-            .map_err(super::refused)?;
+        let mut paths = Vec::new();
+        for (kind, current, log) in &voices {
+            let (path, text) = skill_file(
+                &author,
+                target,
+                several.then_some(*kind),
+                current,
+                log.as_deref(),
+            );
+            state
+                .store
+                .write_output(&path, text.as_bytes())
+                .map_err(super::refused)?;
+            paths.push(path.display().to_string());
+        }
         Ok(VoiceSkillReceipt {
-            path: target.display().to_string(),
+            path: paths.first().cloned().unwrap_or_default(),
+            paths,
         })
+    }
+
+    /// The kinds of writing that have a voice to export, each with what it says today and the log.
+    fn voices_to_export(&self, root: &Path) -> Result<Vec<ExportedVoice<'_>>, EngineError> {
+        let space = store::Directory::open(root)?;
+        let mut voices = Vec::new();
+        if !voice::blocked(root) {
+            for kind in self.voice_kinds_of(root) {
+                if let Some((current, log)) = voice::skill_sources(&space, &kind.id)? {
+                    voices.push((kind, current, log));
+                }
+            }
+        }
+        if voices.is_empty() {
+            return Err(EngineError::NotFound("the voice".to_owned()));
+        }
+        Ok(voices)
     }
 
     /// Turns "Polish my voice" on or off.
@@ -482,3 +496,43 @@ fn check_proposal(known: &VoiceView, toward: VoiceToward, text: &str) -> Result<
     }
     Ok(())
 }
+
+/// Where one voice's skill goes and what it says. One voice goes where she chose. Several go side by
+/// side there, one file for each kind of writing that has a voice, named after the chosen file and the kind.
+fn skill_file(
+    author: &str,
+    target: &Path,
+    several: Option<&crate::kit::VoiceKind>,
+    current: &str,
+    log: Option<&str>,
+) -> (std::path::PathBuf, String) {
+    let Some(kind) = several else {
+        return (
+            target.to_path_buf(),
+            voice::skill_text(author, None, current, log),
+        );
+    };
+    let stem = target
+        .file_stem()
+        .map_or_else(String::new, |stem| stem.to_string_lossy().into_owned());
+    let extension = target
+        .extension()
+        .map_or_else(|| "md".to_owned(), |ext| ext.to_string_lossy().into_owned());
+    let text = voice::skill_text(author, Some((&kind.id, &kind.name)), current, log);
+    (
+        target.with_file_name(format!("{stem}-{}.{extension}", kind.id)),
+        text,
+    )
+}
+
+/// Whether `target` names a file in a folder that exists and is not inside the space.
+fn saved_outside(root: &Path, target: &Path) -> bool {
+    let parent = target
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .and_then(|parent| std::fs::canonicalize(parent).ok());
+    parent.is_some_and(|parent| !parent.starts_with(root)) && target.file_name().is_some()
+}
+
+/// A kind of writing, what its voice says today and the log.
+type ExportedVoice<'a> = (&'a crate::kit::VoiceKind, String, Option<String>);

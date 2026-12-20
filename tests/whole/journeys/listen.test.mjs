@@ -320,6 +320,41 @@ test('listen-edges · starting on a selection far down the part leaves the selec
   assert.ok(Math.abs(after - before) <= 2, `the selected paragraph moved from ${before} to ${after} when the reading started`);
 });
 
+test('listen-7 · when the reading is stopped far down a long part, the text stays where the reading was', async (t) => {
+  const paragraphs = Array.from({ length: 60 }, (_, index) => `Párrafo ${index + 1}. Iris cuenta las barcas del puerto una por una y no se equivoca.`);
+  const { browser } = await inPart(t, {}, { body: `${paragraphs.join('\n\n')}\n`, first: paragraphs[0] });
+  await startListening(browser);
+  await waitForHighlight(browser, 'Párrafo 1.');
+  await page(browser, 'click', 'Pausar', 'editor');
+  // The player's own box scrolls while the text is read: take the reading far down it, and read from there.
+  await browser.execute(() => {
+    const box = document.querySelector('.listen-scroll');
+    const block = [...document.querySelectorAll('.vv-prose > p')].find((node) => node.textContent.startsWith('Párrafo 40.'));
+    box.scrollTop += block.getBoundingClientRect().top - box.getBoundingClientRect().top - 200;
+  });
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  await browser.execute(() => {
+    const block = [...document.querySelectorAll('.vv-prose > p')].find((node) => node.textContent.startsWith('Párrafo 40.'));
+    const range = document.createRange();
+    range.setStart(block.firstChild, 2);
+    range.setEnd(block.firstChild, 3);
+    const { x, y } = range.getBoundingClientRect();
+    block.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: x, clientY: y }));
+  });
+  await waitForHighlight(browser, 'Párrafo 40.');
+  await stop(browser);
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  const place = await browser.execute(() => {
+    const pane = document.querySelector('main.pane');
+    const block = [...document.querySelectorAll('.vv-prose > p')].find((node) => node.textContent.startsWith('Párrafo 40.'));
+    const view = pane.getBoundingClientRect();
+    const box = block.getBoundingClientRect();
+    return { top: Math.round(box.top - view.top), bottom: Math.round(box.bottom - view.top), height: Math.round(view.height), scrolled: pane.scrollTop };
+  });
+  assert.ok(place.scrolled > 0, `the pane did not go back to the top: ${JSON.stringify(place)}`);
+  assert.ok(place.bottom > 0 && place.top < place.height, `the paragraph read last is in view: ${JSON.stringify(place)}`);
+});
+
 test('listen-4 · voice and speed survive reopening the space and preserve other settings', async (t) => {
   const space = makeListenSpace();
   t.after(() => removeSpace(space));

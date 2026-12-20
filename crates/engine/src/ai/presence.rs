@@ -9,8 +9,8 @@ use serde::Deserialize;
 use tokio_util::sync::CancellationToken;
 
 use super::{Vivarium, claude, codex, review};
-use crate::agent::Duty;
 use crate::payload::{CodexStatus, ReviewStage};
+use crate::settings::Task;
 use crate::{error::EngineError, store};
 
 /// What `propose_presence` takes: one character in one scene, and the words of the scene that show it.
@@ -92,16 +92,17 @@ async fn run(
         return ReviewStage::McpUnavailable;
     };
     if let Some(codex) = agent.codex() {
-        let tuning = agent.tuning(Duty::Presence);
+        let tuning = agent.tuning(Task::Presence);
         return with_codex(codex, server, (prompt, &tuning), scope, audit).await;
     }
     let Some(claude) = agent.claude() else {
         return ReviewStage::Error;
     };
-    let tuning = agent.tuning(Duty::Presence);
+    let tuning = agent.tuning(Task::Presence);
     review::audited_run(
         server,
         (claude, &tuning),
+        None,
         prompt,
         &scope.stop,
         audit,
@@ -111,7 +112,7 @@ async fn run(
     .await
 }
 
-/// The same run with Codex, with the flags of its duty.
+/// The same run with Codex, with the flags of its task.
 async fn with_codex(
     codex: &codex::Codex,
     server: super::Running,
@@ -126,7 +127,13 @@ async fn with_codex(
         CodexStatus::SignedOut | CodexStatus::Expired => return ReviewStage::SignedOut,
     }
     let stage = {
-        let run = codex.check(server.address, &server.token, prompt, tuning, &scope.stop);
+        let run = codex.check(
+            server.address,
+            &server.token,
+            prompt,
+            (tuning, None),
+            &scope.stop,
+        );
         tokio::pin!(run);
         tokio::select! {
             biased;

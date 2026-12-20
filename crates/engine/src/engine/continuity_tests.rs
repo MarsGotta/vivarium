@@ -363,6 +363,38 @@ fn a_space_without_a_voice_has_no_skill_to_write() -> Test {
     Ok(())
 }
 
+#[test]
+fn a_space_with_several_voices_writes_one_skill_file_for_each() -> Test {
+    let run = told()?;
+    write_voice(&run)?;
+    fs::write(
+        run.space.path().join("voice/current/poetry.md"),
+        "---\ntype: Voice\nx-vivarium-voice: current\n---\n\n# La voz en verso\n\nVersos cortos.\n",
+    )?;
+    let out = tempfile::tempdir()?;
+    let receipt = run
+        .engine
+        .export_voice_skill(&out.path().join("SKILL.md"))?;
+    assert_eq!(receipt.paths.len(), 2, "{:?}", receipt.paths);
+    let narrative = fs::read_to_string(out.path().join("SKILL-narrative.md"))?;
+    let poetry = fs::read_to_string(out.path().join("SKILL-poetry.md"))?;
+    assert!(
+        narrative.contains("Nora narra en frases largas."),
+        "{narrative}"
+    );
+    assert!(!narrative.contains("Versos cortos."));
+    assert!(poetry.contains("Versos cortos."), "{poetry}");
+    assert!(!poetry.contains("Nora narra"));
+    // Each says which kind it is, so two skills never share a name.
+    assert!(narrative.contains("-narrative\""), "{narrative}");
+    assert!(poetry.contains("-poetry\""), "{poetry}");
+    assert!(
+        !out.path().join("SKILL.md").exists(),
+        "with several voices the chosen name is only the base"
+    );
+    Ok(())
+}
+
 fn write_voice(run: &super::tool_server_tests::Run) -> Test {
     let voice = run.space.path().join("voice");
     fs::create_dir_all(voice.join("current"))?;
