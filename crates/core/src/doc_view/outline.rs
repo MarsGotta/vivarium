@@ -26,6 +26,8 @@ pub struct OutlineText {
     pub lines: Vec<BranchLine>,
     /// What the text keeps for the end, sentence by sentence.
     pub kept: Vec<KeptLine>,
+    /// The turning points the reading rules name, in the order of the text.
+    pub turns: Vec<TurningLine>,
     /// The blocks that are none of these, by index, in order.
     pub notes: Vec<usize>,
 }
@@ -89,6 +91,20 @@ pub struct KeptLine {
     pub roots: Vec<String>,
 }
 
+/// A sentence of a reading rule that names a turning point of a line, at a part of the work: «**La marea.** Punto de giro
+/// en 8 (II): la red no sale entera ni una vez.»
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TurningLine {
+    /// The block the rule is in.
+    pub index: usize,
+    /// The branch the sentence names, by its place in `nodes`.
+    pub target: usize,
+    /// The roots the line is about: those the rule's lead names, or else those the sentence names.
+    pub roots: Vec<String>,
+    /// The sentence, without its final point.
+    pub text: String,
+}
+
 /// A paragraph of the text as the outline reads it: a whole paragraph block, or the first paragraph of a list item.
 struct Piece {
     index: usize,
@@ -110,6 +126,7 @@ pub fn outline_text(
     let section_of = sections(blocks, nodes);
     let mut used = BTreeSet::new();
     let rules = rules_of(document, blocks, words, rules, &mut used);
+    let turns = turns_of(rules.as_ref(), words, names, nodes);
     let premise = premise(blocks).inspect(|premise| {
         used.insert(premise.index);
     });
@@ -135,8 +152,16 @@ pub fn outline_text(
         section_of,
         lines,
         kept,
+        turns,
         notes: super::notes_of(blocks, &used),
     }
+}
+
+/// The branch each block's section stands for, for the outline's text alone: what the Cronología and the plan's items
+/// read the outline with. A block outside every section has none.
+#[must_use]
+pub fn outline_sections(blocks: &[ViewBlock], nodes: &[OutlineNode]) -> Vec<Option<usize>> {
+    sections(blocks, nodes)
 }
 
 /// The branch each block's section stands for: a heading that names a branch opens its section, and the next heading
@@ -150,13 +175,26 @@ fn sections(blocks: &[ViewBlock], nodes: &[OutlineNode]) -> Vec<Option<usize>> {
                 if current.is_some_and(|(open, _)| level <= open) {
                     current = None;
                 }
-                if let Some(target) = named_at_start(&block.text, nodes) {
+                if let Some(target) = named_by_heading(&block.text, nodes) {
                     current = Some((level, target));
                 }
             }
             current.map(|(_, target)| target)
         })
         .collect()
+}
+
+/// The branch a heading is about: the one it names at its start, or else the only one it names anywhere («Escaleta del
+/// episodio 4: la carta perdida»). A heading that names two branches is about neither.
+fn named_by_heading(text: &str, nodes: &[OutlineNode]) -> Option<usize> {
+    named_at_start(text, nodes).or_else(|| {
+        let links = outline_links(text, nodes);
+        let first = links.first()?.target;
+        links
+            .iter()
+            .all(|link| link.target == first)
+            .then_some(first)
+    })
 }
 
 /// The branch a text names at its very start.
@@ -349,6 +387,134 @@ fn first_sentence(runs: &[Run]) -> Vec<Run> {
     }
     kept.retain(|run| !run.text.is_empty());
     kept
+}
+
+/// The turning points the reading rules name: a sentence of a rule that holds a word of the kit («giro») and names a
+/// part of the work.
+fn turns_of(
+    rules: Option<&OutlineRules>,
+    words: &ViewWords,
+    names: &MentionNames,
+    nodes: &[OutlineNode],
+) -> Vec<TurningLine> {
+    let keys: Vec<String> = words
+        .outline
+        .turning
+        .iter()
+        .map(|key| fold(key))
+        .filter(|key| !key.is_empty())
+        .collect();
+    let said = |text: &str| keys.iter().any(|key| fold(text).contains(key.as_str()));
+    let mut turns = Vec::new();
+    for rule in rules.map_or(&[][..], |rules| rules.items.as_slice()) {
+        let body: String = rule.body.iter().map(|run| run.text.as_str()).collect();
+        let text = match &rule.lead {
+            Some(lead) if said(lead) => format!("{lead}. {body}"),
+            _ => body,
+        };
+        let lead_roots = rule
+            .lead
+            .as_deref()
+            .map(|lead| forms::mentions(lead, names))
+            .unwrap_or_default();
+        let mut at = 0;
+        while at < text.len() {
+            let end = sentence_end(&text, at);
+            let sentence = text[at..end].trim();
+            at = end;
+            if let Some(turn) = turn_of(sentence, said(sentence), &lead_roots, names, nodes) {
+                turns.push(TurningLine {
+                    index: rule.index,
+                    ..turn
+                });
+            }
+        }
+    }
+    turns
+}
+
+/// A sentence that says a turning point at a part of the work, for the roots of its rule's lead or, with none, the ones
+/// it names itself.
+fn turn_of(
+    sentence: &str,
+    turning: bool,
+    lead_roots: &[String],
+    names: &MentionNames,
+    nodes: &[OutlineNode],
+) -> Option<TurningLine> {
+    if !turning {
+        return None;
+    }
+    let target = outline_links(sentence, nodes).first()?.target;
+    let roots = if lead_roots.is_empty() {
+        forms::mentions(sentence, names)
+    } else {
+        lead_roots.to_vec()
+    };
+    (!roots.is_empty()).then(|| TurningLine {
+        index: 0,
+        target,
+        roots,
+        text: sentence.trim_end_matches('.').to_owned(),
+    })
+}
+
+/// The item of a plan that opens with the name of the part `open`, as the outline's reader recognises it («18 (I)»,
+/// «Parte (II)», «Capítulo 18, parte I»…), without its name: its text, with no marks. `holder` is the branch the plan
+/// belongs to: a part named only by its own number («Parte (II)») is looked for inside it first.
+#[must_use]
+pub fn plan_item(
+    document: &Document,
+    words: &ViewWords,
+    nodes: &[OutlineNode],
+    holder: Option<usize>,
+    open: usize,
+) -> Option<String> {
+    let blocks = super::view_blocks(document, words, &MentionNames::default());
+    let in_plan = |nodes: &[OutlineNode], target: usize| -> Option<String> {
+        blocks.iter().find_map(|block| {
+            pieces(document, block, words)
+                .into_iter()
+                .find_map(|piece| {
+                    let lead = piece.lead.as_deref()?;
+                    let named = named_at_start(lead, nodes)?;
+                    let text: String = piece.body.iter().map(|run| run.text.as_str()).collect();
+                    (named == target && !text.trim().is_empty()).then(|| text.trim().to_owned())
+                })
+        })
+    };
+    if let Some(holder) = holder {
+        let inside: Vec<usize> = (0..nodes.len())
+            .filter(|&at| at == holder || descends(nodes, at, holder))
+            .collect();
+        if let Some(target) = inside.iter().position(|&at| at == open) {
+            let scoped: Vec<OutlineNode> = inside
+                .iter()
+                .map(|&at| OutlineNode {
+                    parent: nodes[at]
+                        .parent
+                        .and_then(|parent| inside.iter().position(|&kept| kept == parent)),
+                    ..nodes[at].clone()
+                })
+                .collect();
+            if let Some(found) = in_plan(&scoped, target) {
+                return Some(found);
+            }
+        }
+    }
+    in_plan(nodes, open)
+}
+
+/// Whether `index` sits anywhere inside `ancestor`.
+fn descends(nodes: &[OutlineNode], index: usize, ancestor: usize) -> bool {
+    let mut at = nodes[index].parent;
+    while let Some(parent) = at {
+        if parent == ancestor {
+            return true;
+        }
+        at = nodes[parent].parent;
+    }
+    false
 }
 
 #[cfg(test)]

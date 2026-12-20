@@ -7,7 +7,7 @@ import type { EditorState, Transaction } from '@tiptap/pm/state';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import type { Decoration, NodeView } from '@tiptap/pm/view';
 import { es } from '../copy/es';
-import { BLOCK_ID, FIXED, lockedBecause } from '../rules/blocks';
+import { BLOCK_ID, FIXED, isEditableComment, lockedBecause } from '../rules/blocks';
 import { newBlockId } from '../rules/ids';
 import { isSceneMarker } from '../rules/scenes';
 import type { FixedCommentMark } from './comment-marks';
@@ -47,7 +47,18 @@ export const FixedBlock = Node.create<{ open: ((blockId: string, anchor: HTMLEle
   },
   addNodeView() {
     const open = this.options.open;
-    return ({ node, decorations, getPos, editor }) => new FixedBlockView(node, decorations, { open, number: () => sceneNumber(editor.state.doc, getPos()) });
+    return ({ node, decorations, getPos, editor }) => new FixedBlockView(node, decorations, {
+      open,
+      number: () => sceneNumber(editor.state.doc, getPos()),
+      comment: {
+        editable: () => editor.isEditable,
+        commit: (text) => {
+          const position = getPos();
+          if (position !== undefined) editor.view.dispatch(editor.state.tr.setNodeAttribute(position, 'text', text));
+        },
+        leave: () => editor.view.focus(),
+      },
+    });
   },
 });
 
@@ -64,6 +75,17 @@ function sceneNumber(doc: ProseNode, position: number | undefined): number {
 interface SceneHooks {
   open: ((blockId: string, anchor: HTMLElement) => void) | null;
   number: () => number;
+  comment: CommentHooks;
+}
+
+/** What a comment of the file, edited as raw text in its block, asks of the editor. */
+interface CommentHooks {
+  /** Whether the text can be changed now: it cannot while it is protected. */
+  editable: () => boolean;
+  /** Saves the text as the author typed it, as an edit of the block. */
+  commit: (text: string) => void;
+  /** Gives the focus back to the text. */
+  leave: () => void;
 }
 
 /**
@@ -76,6 +98,12 @@ class FixedBlockView implements NodeView {
   private node: ProseNode;
   private readonly hooks: SceneHooks;
   private readonly tab: HTMLButtonElement | null;
+  /** The plain text field of a comment of the file while the author edits it; its text is the block's. */
+  private field: HTMLTextAreaElement | null = null;
+  /** What the block held when the field opened or when it was last valid: the text it goes back to when what is typed is not a comment. */
+  private kept = '';
+  /** The marks the block wore when it was last drawn, drawn again when the field closes. */
+  private marked: readonly Decoration[] = [];
 
   constructor(node: ProseNode, decorations: readonly Decoration[], hooks: SceneHooks) {
     this.node = node;
@@ -84,13 +112,82 @@ class FixedBlockView implements NodeView {
     this.dom = document.createElement(scene ? 'div' : node.attrs['rule'] === true ? 'hr' : 'div');
     this.tab = scene ? this.makeTab() : null;
     this.render(node, decorations);
+    this.dom.addEventListener('mousedown', this.onPress);
+    this.dom.addEventListener('keydown', this.onKey);
   }
 
   update(node: ProseNode, decorations: readonly Decoration[]): boolean {
     if (node.type !== this.node.type || isScene(node) !== isScene(this.node) || (node.attrs['rule'] === true) !== (this.node.attrs['rule'] === true)) return false;
     this.node = node;
+    // The field holds what the author is typing: the block is drawn again once she leaves it.
+    if (this.field) return true;
     this.render(node, decorations);
     return true;
+  }
+
+  /** Whether the block is a comment of the file that the author may edit here, as raw text. */
+  private editable(): boolean {
+    return !this.tab && this.node.attrs['rule'] !== true && isEditableComment(String(this.node.attrs['text'] ?? '')) && this.hooks.comment.editable();
+  }
+
+  private readonly onPress = (event: MouseEvent): void => {
+    if (this.field || event.button !== 0 || !this.editable()) return;
+    event.preventDefault();
+    this.edit();
+  };
+
+  private readonly onKey = (event: KeyboardEvent): void => {
+    if (this.field || event.target !== this.dom || event.key !== 'Enter' || !this.editable()) return;
+    event.preventDefault();
+    this.edit();
+  };
+
+  /** Opens the plain text field: no formatting, the bytes of the comment as they are. */
+  private edit(): void {
+    const original = String(this.node.attrs['text'] ?? '');
+    const crlf = original.includes('\r\n');
+    const field = document.createElement('textarea');
+    field.className = 'vv-fixed-field';
+    field.value = original.replace(/\r\n/g, '\n');
+    field.rows = Math.max(1, field.value.split('\n').length);
+    field.spellcheck = false;
+    field.setAttribute('aria-label', es.formatting.commentField.label);
+    this.kept = original;
+    const warning = document.createElement('p');
+    warning.className = 'vv-fixed-invalid';
+    warning.textContent = es.formatting.commentField.invalid;
+    warning.hidden = true;
+    field.addEventListener('input', () => {
+      const typed = crlf ? field.value.replace(/\n/g, '\r\n') : field.value;
+      field.rows = Math.max(1, field.value.split('\n').length);
+      const valid = isEditableComment(typed);
+      warning.hidden = valid;
+      field.setAttribute('aria-invalid', String(!valid));
+      if (valid && typed !== this.kept) {
+        this.kept = typed;
+        this.hooks.comment.commit(typed);
+      }
+    });
+    field.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      field.blur();
+      this.hooks.comment.leave();
+    });
+    // What is not a comment is never saved: leaving the field puts back the last text that was one.
+    field.addEventListener('blur', () => this.close(field));
+    this.field = field;
+    this.dom.textContent = '';
+    this.dom.append(field, warning);
+    this.dom.removeAttribute('tabindex');
+    field.focus();
+  }
+
+  private close(field: HTMLTextAreaElement): void {
+    if (this.field !== field) return;
+    this.field = null;
+    this.render(this.node, this.marked);
   }
 
   private makeTab(): HTMLButtonElement {
@@ -111,8 +208,13 @@ class FixedBlockView implements NodeView {
       return;
     }
     this.dom.className = 'vv-fixed';
+    this.marked = decorations;
     const text = String(node.attrs['text'] ?? '');
-    this.dom.title = es.formatting.locked[lockedBecause(text)];
+    const editable = this.editable();
+    this.dom.title = editable ? es.formatting.commentField.title : es.formatting.locked[lockedBecause(text)];
+    this.dom.toggleAttribute('data-editable', editable);
+    if (editable) this.dom.tabIndex = 0;
+    else this.dom.removeAttribute('tabindex');
     this.dom.textContent = '';
     const marks = markedRanges(decorations);
     const edges = [...new Set([0, text.length, ...marks.flatMap(({ from, to }) => [from, to])])].sort((a, b) => a - b);
@@ -152,7 +254,10 @@ class FixedBlockView implements NodeView {
 
   /** The tab takes its own clicks; the editor never sees them. */
   stopEvent(event: Event): boolean {
-    return event.target instanceof HTMLElement && event.target.closest('.vv-scene-tab') !== null;
+    if (event.target instanceof HTMLElement && event.target.closest('.vv-scene-tab') !== null) return true;
+    // The field of a comment takes its own events; so does the block that opens it.
+    if (this.field && event.target instanceof globalThis.Node && this.dom.contains(event.target)) return true;
+    return this.editable() && (event.type === 'mousedown' || (event.type === 'keydown' && event.target === this.dom));
   }
 
   ignoreMutation(): boolean {

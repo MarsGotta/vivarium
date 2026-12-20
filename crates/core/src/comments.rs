@@ -61,9 +61,13 @@ impl Quote {
 struct Paragraph<'a> {
     block: &'a Block,
     range: Range<usize>,
+    /// Whether the block is a heading, list, quote or table: its words are marked, but a proposal
+    /// is never written into it.
+    rich: bool,
 }
 
-/// The editable prose of a branch, with paragraph breaks between its blocks.
+/// The editable prose of a branch, with paragraph breaks between its blocks. The words of a heading,
+/// a list, a quote or a table are in it too, one line for each text the block shows.
 pub struct CommentProse<'a> {
     document: &'a Document,
     text: String,
@@ -71,24 +75,42 @@ pub struct CommentProse<'a> {
 }
 
 impl<'a> CommentProse<'a> {
-    /// Projects the branch as shown in the editor. A barrier stands for each fixed block.
+    /// Projects the branch as shown in the editor. A barrier stands for each fixed block, and for a
+    /// rich block that holds no words.
     #[must_use]
     pub fn new(document: &'a Document) -> Self {
+        Self::build(document, true)
+    }
+
+    /// The projection as it was before the words of rich blocks were part of it: a barrier stood for
+    /// each of them. Ranges saved against it are carried to the present one with [`Self::from_legacy`].
+    fn build(document: &'a Document, rich: bool) -> Self {
         let mut text = String::new();
         let mut paragraphs = Vec::new();
         for (index, block) in document.blocks().iter().enumerate() {
             if index > 0 {
                 text.push_str("\n\n");
             }
-            if block.kind != BlockKind::Paragraph {
+            let shown = match block.kind {
+                BlockKind::Paragraph => Some((false, None)),
+                BlockKind::Rich if rich => document
+                    .rich_text_of(block)
+                    .map(|words| (true, Some(words))),
+                _ => None,
+            };
+            let Some((is_rich, words)) = shown else {
                 text.push('\0');
                 continue;
-            }
+            };
             let start = text.len();
-            text.extend(document.plain_map_of(block).into_iter().map(|(ch, _)| ch));
+            match words {
+                Some(words) => text.push_str(&words),
+                None => text.extend(document.plain_map_of(block).into_iter().map(|(ch, _)| ch)),
+            }
             paragraphs.push(Paragraph {
                 block,
                 range: start..text.len(),
+                rich: is_rich,
             });
         }
         Self {
@@ -96,6 +118,27 @@ impl<'a> CommentProse<'a> {
             text,
             paragraphs,
         }
+    }
+
+    /// Where a range counted in the earlier projection, which left rich blocks out, lies in this one.
+    #[must_use]
+    pub fn from_legacy(&self, range: Range<usize>) -> Option<Range<usize>> {
+        if !self.has_rich() {
+            return Some(range);
+        }
+        let before = Self::build(self.document, false);
+        self.range(&before.spans(range))
+    }
+
+    /// Whether the words of a heading, list, quote or table are in the projection.
+    #[must_use]
+    pub fn has_rich(&self) -> bool {
+        self.paragraphs.iter().any(|paragraph| paragraph.rich)
+    }
+
+    /// The paragraphs, which a proposal may be written into.
+    fn plain(&self) -> impl Iterator<Item = &Paragraph<'a>> {
+        self.paragraphs.iter().filter(|paragraph| !paragraph.rich)
     }
 
     /// Finds the unique best occurrence. A surviving repeat with the wrong context is not a match.
@@ -108,6 +151,52 @@ impl<'a> CommentProse<'a> {
     #[must_use]
     pub fn resolve_tracked(&self, anchor: &Quote) -> Option<Range<usize>> {
         self.resolve_with(anchor, true)
+    }
+
+    /// The one occurrence whose words on both sides are still those the anchor was made with, in the
+    /// text the editor shows or in the saved Markdown. An anchor with no record of where it was never
+    /// follows a repeat whose other side changed: with identical paragraphs, the side that still agrees
+    /// belongs to either of them, so a deleted twin must not hand its comment to the one that is left.
+    #[must_use]
+    pub fn resolve_whole(&self, anchor: &Quote) -> Option<Range<usize>> {
+        let width = anchor.quote.chars().next()?.len_utf8();
+        if anchor.quote.contains('\0') {
+            return None;
+        }
+        let mut cursor = 0;
+        let mut found = None;
+        while let Some(at) = self.text[cursor..].find(&anchor.quote) {
+            let start = cursor + at;
+            let range = start..start + anchor.quote.len();
+            cursor = start + width;
+            if self.whole_context(range.clone(), anchor) {
+                if found.is_some() {
+                    return None;
+                }
+                found = Some(range);
+            }
+        }
+        found
+    }
+
+    fn whole_context(&self, range: Range<usize>, anchor: &Quote) -> bool {
+        let before = &self.text[..range.start];
+        let after = &self.text[range.end..];
+        let raw = self
+            .source_edge(range.start, false)
+            .zip(self.source_edge(range.end, true))
+            .map(|(from, to)| {
+                let body = self.document.body_start;
+                let source = &self.document.source()[body..];
+                (&source[..from - body], &source[to - body..])
+            });
+        let side_before = anchor.prefix.is_empty()
+            || before.ends_with(&anchor.prefix)
+            || raw.is_some_and(|(raw, _)| raw.ends_with(&anchor.prefix));
+        let side_after = anchor.suffix.is_empty()
+            || after.starts_with(&anchor.suffix)
+            || raw.is_some_and(|(_, raw)| raw.starts_with(&anchor.suffix));
+        side_before && side_after
     }
 
     fn resolve_with(&self, anchor: &Quote, tracked: bool) -> Option<Range<usize>> {
@@ -248,7 +337,14 @@ impl<'a> CommentProse<'a> {
                     .get(scope.clone())?
                     .find(quote)
                     .map(|start| scope.start + start..scope.start + start + quote.len())
+                    .filter(|found| !self.in_rich(found))
             })
+    }
+
+    fn in_rich(&self, range: &Range<usize>) -> bool {
+        self.paragraphs.iter().any(|paragraph| {
+            paragraph.rich && paragraph.range.start < range.end && range.start < paragraph.range.end
+        })
     }
 
     fn project_range(&self, source: Range<usize>) -> Option<Range<usize>> {
@@ -259,7 +355,7 @@ impl<'a> CommentProse<'a> {
 
     fn project_edge(&self, offset: usize, end: bool) -> Option<usize> {
         let at = offset.checked_sub(usize::from(end))?;
-        let paragraph = self.paragraphs.iter().find(|paragraph| {
+        let paragraph = self.plain().find(|paragraph| {
             let from = self.document.start_of(paragraph.block);
             (from..from + self.document.text_of(paragraph.block).len()).contains(&at)
         })?;
@@ -346,8 +442,7 @@ impl<'a> CommentProse<'a> {
 
     fn source_edge(&self, offset: usize, end: bool) -> Option<usize> {
         let paragraph = self
-            .paragraphs
-            .iter()
+            .plain()
             .find(|p| p.range.contains(&offset) || offset == p.range.end)?;
         let mut index = self.text[paragraph.range.start..offset].chars().count();
         if end {
@@ -416,6 +511,110 @@ fn replacement_source(proposal: &str, source: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const RICH: &str = "# La marea\n\nLa marea sube.\n\n- Iris sube\n- Theo baja la marea\n\n> Nora calla\n\n| Quién | Dónde |\n|---|---|\n| Iris | el faro |\n";
+
+    type Checked = Result<(), String>;
+
+    fn span(doc: &Document, block: usize, start: u32, end: u32) -> Result<CommentSpan, String> {
+        let block_id = doc.blocks().get(block).ok_or("no such block")?.id.clone();
+        Ok(CommentSpan {
+            block_id,
+            start,
+            end,
+        })
+    }
+
+    #[test]
+    fn the_words_of_headings_lists_quotes_and_tables_are_prose_a_comment_can_stand_on() -> Checked {
+        let doc = Document::parse(RICH.to_owned());
+        let prose = CommentProse::new(&doc);
+        for (quote, block, start, end) in [
+            ("marea", 0, 3, 8),
+            ("Iris sube", 2, 0, 9),
+            ("baja la marea", 2, 15, 28),
+            ("Nora", 3, 0, 4),
+            ("faro", 4, 20, 24),
+        ] {
+            let span = span(&doc, block, start, end)?;
+            let range = prose.range(std::slice::from_ref(&span)).ok_or(quote)?;
+            assert_eq!(
+                prose.quote(range.clone()).map(|q| q.quote).as_deref(),
+                Some(quote)
+            );
+            assert_eq!(prose.spans(range), vec![span]);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn a_range_that_crosses_two_lines_of_a_list_keeps_the_line_break() -> Checked {
+        let doc = Document::parse(RICH.to_owned());
+        let prose = CommentProse::new(&doc);
+        let range = prose
+            .range(&[span(&doc, 2, 5, 15)?])
+            .ok_or("no range in the list")?;
+        assert_eq!(
+            prose.quote(range).map(|q| q.quote).as_deref(),
+            Some("sube\nTheo ")
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn a_proposal_is_never_written_into_a_rich_block() -> Checked {
+        let doc = Document::parse(RICH.to_owned());
+        let prose = CommentProse::new(&doc);
+        let at = prose
+            .text
+            .find("Theo baja la marea")
+            .ok_or("the list is in the prose")?
+            + 13;
+        assert!(prose.splice(at..at + 5, "niebla").is_none());
+        // A question about the words is another matter: they can be read and quoted.
+        assert!(prose.passage(at..at + 5).is_some());
+        // The same words in a paragraph are found as before, and a quote found only in a heading is not.
+        assert!(prose.proposal_range("Nora calla").is_none());
+        assert!(prose.proposal_range("La marea sube").is_some());
+        Ok(())
+    }
+
+    #[test]
+    fn a_range_counted_before_rich_words_joined_the_prose_is_carried_to_where_it_lies_now()
+    -> Checked {
+        let doc = Document::parse(RICH.to_owned());
+        let now = CommentProse::new(&doc);
+        let before = CommentProse::build(&doc, false);
+        let found = before
+            .proposal_range("La marea sube")
+            .ok_or("not in the paragraph")?;
+        let moved = now.from_legacy(found.clone()).ok_or("not carried over")?;
+        assert_ne!(found, moved);
+        assert_eq!(
+            now.quote(moved).map(|q| q.quote).as_deref(),
+            Some("La marea sube")
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn an_anchor_with_no_record_needs_the_words_on_both_sides() {
+        let doc = Document::parse("La marea subía.\n\nLa marea subía.\n\nDespués.".to_owned());
+        let prose = CommentProse::new(&doc);
+        let both = Quote {
+            quote: "marea".to_owned(),
+            prefix: "La marea subía.\n\nLa ".to_owned(),
+            suffix: " subía.\n\nDespués.".to_owned(),
+        };
+        assert!(prose.resolve_whole(&both).is_some());
+        let left = Document::parse("La marea subía.\n\nDespués.".to_owned());
+        let prose = CommentProse::new(&left);
+        assert!(prose.resolve_whole(&both).is_none());
+        assert!(
+            prose.resolve(&both).is_some(),
+            "one side is enough to look, never to trust"
+        );
+    }
 
     #[test]
     fn a_proposal_prefers_an_exact_markdown_occurrence() {

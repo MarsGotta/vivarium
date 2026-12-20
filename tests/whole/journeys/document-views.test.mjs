@@ -10,14 +10,21 @@
 // gdd:docview-5 — A paragraph the Vista does not recognise stays as the author wrote it, under «Notas».
 // gdd:docview-7 — The Guía de práctica opens from the space menu in its Vista, its text out of sight until «Texto».
 //
+// gdd:docview-8 — A decision whose marker says no day shows the day the marker first appeared in the file's versions («3 oct,
+// del historial»).
+// gdd:docview-9 — A paragraph among the two people that opens «En la temporada 1» is the sign between them; the people chip
+// opens the first of the people; and the line about decisions that change stands at the foot.
+//
 // Each test prepares a work whose Semilla is written in the shapes the Vista recognises (invented text), starts the debug
 // build on 19 December 2026, opens the Semilla from the lateral and reads the Vista and the file.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { removeSpace, text } from '../support/space.mjs';
 import { chooseFromSpaceMenu, eventually, openWork, page, type } from '../support/ui.mjs';
-import { launchAt } from '../support/resume.mjs';
+import { commitAt, launchAt } from '../support/resume.mjs';
 import { DECISION, NOTE, PROPOSAL, PROPOSAL_DECIDED, SEED, ZEED_FILE, inView, seededSpace } from '../support/document-views.mjs';
 
 const NOW = new Date(2026, 11, 19, 10, 0, 0);
@@ -56,7 +63,7 @@ test('docview-1 · the Semilla opens in its Vista with its season, title, questi
     assert.deepEqual(
       view.cards.map((card) => [card.kind, card.title, card.foot]),
       [
-        ['decided', 'Solo lo que dicen las cartas', 'Decidido'],
+        ['decided', 'Solo lo que dicen las cartas', 'Decidido · 3 oct, del historial'],
         ['decided', 'El faro marca el reloj', 'Decidido · 3 oct'],
         ['end', 'Se guarda para el final', 'Decidido · la IA no lo adelanta'],
         ['decided', 'La duda de Iris', 'Decidido · 9 oct'],
@@ -66,6 +73,8 @@ test('docview-1 · the Semilla opens in its Vista with its season, title, questi
     assert.equal(view.cards[2].body, 'Que Iris Calloway queme las cartas delante de Nora.');
     assert.ok(view.sections.includes('Lo que has decidido 4 decididas · 1 propuesta'), `docview-1: the sections read ${JSON.stringify(view.sections)}`);
     assert.deepEqual(view.leads, ['Escaleta', 'Tono', '2 personajes']);
+    assert.equal(view.swap, '', 'docview-1: a Semilla that says nothing of an earlier season draws no words between the two');
+    assert.equal(view.watches, 'Si una decisión cambia, Vivarium busca en la obra lo que la contradice');
     // P5: a document of the work shows no reading time, no point of view and no Preparar card, and the panel opens closed.
     // «Preparar para la vista» (P19) may stand above «Notas»: the card a part shows is what must not.
     assert.ok(!/min de lectura|Punto de vista/.test(view.mainWords), 'docview-1: the Semilla shows a part\'s reading time or point of view');
@@ -212,6 +221,30 @@ test('docview-7 · the practice guide opens in its Vista from the space menu, it
     assert.equal((await inView(browser, 'read')).proseShown, false, 'docview-7: the guide\'s text shows in the editor under its Vista');
     await page(browser, 'click', 'Texto', null);
     await eventually(() => inView(browser, 'read'), (read) => read.proseShown && read.view === null, { message: 'docview-7: the guide\'s text after «Texto»' });
+  } finally {
+    await app.close();
+    removeSpace(space);
+  }
+});
+
+test('docview-8 and docview-9 · a decision with no day says the day of the versions, the sign between the people says how they stood, and the people chip opens the people', async () => {
+  const withSign = SEED.replace('**Iris Calloway.** La que pregunta', 'En la temporada 1 era al revés. Iris guardaba y Nora leía.\n\n**Iris Calloway.** La que pregunta');
+  const space = seededSpace();
+  writeFileSync(path.join(space, ZEED_FILE), withSign);
+  commitAt(space, 'El signo entre las dos', new Date(2026, 9, 5, 10, 0, 0));
+  const app = await launchAt(space, NOW);
+  try {
+    const { browser } = app;
+    await openWork(browser);
+    await openDocument(browser, 'Semilla');
+    const view = await vistaOf(browser, 'docview-8: the Semilla in its Vista');
+    assert.equal(view.cards[0].foot, 'Decidido · 3 oct, del historial', 'docview-8: the day of the first version that has the decision decided');
+    assert.equal(view.swap, 'En la temporada 1 era al revés', `docview-8: the sign between the two reads "${view.swap}"`);
+    assert.ok(!view.notes.some((note) => note.includes('En la temporada 1')), 'docview-8: the sign is a note as well');
+    await page(browser, 'click', '2 personajes', 'editor');
+    await eventually(() => page(browser, 'editor'), (shown) => shown.exists && !shown.text.includes('Solo lo que dicen las cartas'), { message: 'docview-8: the people chip opens a root' });
+    const { view: after } = await eventually(async () => ({ view: await inView(browser, 'read') }), ({ view: now }) => now.view !== 'vv-doc-zeed-view', { message: 'docview-8: the Semilla is left' });
+    assert.notEqual(after.view, 'vv-doc-zeed-view');
   } finally {
     await app.close();
     removeSpace(space);

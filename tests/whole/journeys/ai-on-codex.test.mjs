@@ -80,5 +80,7 @@ test('codexai-3 · a draft stopped at Claude\'s limit is written by Codex this t
     await waitForText(browser, 'Iris dejó el farol, dijo Codex.', 'editor');
     await waitForText(browser, 'Borrador de Codex', 'editor');
     assert.ok(codex.prompt().startsWith('Draft a short passage'), 'Codex got the draft prompt');
+    // agent-run-layer-4: the draft Codex writes gets the same fixed layer the chat gets, as its developer instructions.
+    assert.match(codex.instructions(), /^These pages are put together by Vivarium for every turn\./);
     assert.deepEqual(written(space), before, 'the draft is not in the branch file until the author accepts it');
   }));

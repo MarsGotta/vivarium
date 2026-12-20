@@ -3,12 +3,12 @@
 
 use super::{Engine, lock};
 use crate::agent::{
-    self, AgentContext, AgentDocument, AgentDocumentView, AgentLayer, Duty, DutyRoute, Effort,
-    Layers, MemoryView,
+    self, AgentContext, AgentDocument, AgentDocumentView, AgentLayer, Effort, Layers, MemoryView,
+    TaskRoute,
 };
 use crate::ai::{chat, claude::Agent};
 use crate::error::EngineError;
-use crate::settings::Model;
+use crate::settings::{Model, Task};
 use crate::store::{self, Directory};
 
 impl Engine {
@@ -106,7 +106,7 @@ impl Engine {
     ///
     /// # Errors
     /// If no author space is open.
-    pub fn agent_models(&self, codex_connected: bool) -> Result<Vec<DutyRoute>, EngineError> {
+    pub fn agent_models(&self, codex_connected: bool) -> Result<Vec<TaskRoute>, EngineError> {
         let root = self.adopted_root()?;
         let layers = Layers::space_only(&root)?;
         Ok(agent::space_routes(&layers, codex_connected))
@@ -121,17 +121,17 @@ impl Engine {
     /// Codex cannot do the task now.
     pub fn choose_agent_model(
         &self,
-        duty: Duty,
+        task: Task,
         model: Option<String>,
         effort: Option<Effort>,
         codex_connected: bool,
-    ) -> Result<Vec<DutyRoute>, EngineError> {
+    ) -> Result<Vec<TaskRoute>, EngineError> {
         let root = self.adopted_root()?;
         let layers = Layers::space_only(&root)?;
         // A Codex already kept stays while it is away: the author may still change the effort.
-        let kept = agent::space_models(&layers).named(duty) == model;
+        let kept = agent::space_models(&layers).named(task) == model;
         let codex = model.as_deref().map(agent::model_provider) == Some(Model::Codex);
-        if codex && !kept && !(duty.task().runs_on_codex() && codex_connected) {
+        if codex && !kept && !(task.runs_on_codex() && codex_connected) {
             return Err(EngineError::Invalid(
                 "Codex cannot do this task now".to_owned(),
             ));
@@ -139,7 +139,7 @@ impl Engine {
         {
             let mut state = lock(&self.state);
             let _files = store::review::lock_at(layers.lock_directory())?;
-            agent::choose_model(&mut state.store, &layers, duty, (model.as_deref(), effort))?;
+            agent::choose_model(&mut state.store, &layers, task, (model.as_deref(), effort))?;
         }
         Ok(agent::space_routes(&layers, codex_connected))
     }
@@ -152,18 +152,26 @@ impl Engine {
         Ok(root)
     }
 
+    /// Tells the engine where the app keeps its cache. The fixed layer of a run waits there, in a file only
+    /// the author can read, and goes when the run ends; what a run cut short left behind goes now. Without
+    /// a cache folder the layer waits in the run's own private folder, as it did.
+    pub fn set_cache_dir(&self, folder: &std::path::Path) {
+        crate::ai::claude::clear_stale(folder, std::time::Duration::from_secs(60 * 60));
+        self.claude.use_cache(folder.to_owned());
+    }
+
     /// The Claude Code or Codex that does a run in `work`, with the models its layers ask for.
     pub(crate) fn agent_for(&self, model: Model, work: &Directory) -> Agent {
         let routing = Layers::open(work).map(|layers| agent::routing(&layers));
         Agent::new(self.claude.clone(), model).routed(routing.unwrap_or_default())
     }
 
-    /// The flags of a duty for a run with no work and no model of its own: Claude Code's, from the space.
-    pub(crate) fn space_tuning(&self, duty: Duty) -> Vec<String> {
+    /// The flags of a task for a run with no work and no model of its own: Claude Code's, from the space.
+    pub(crate) fn space_tuning(&self, task: Task) -> Vec<String> {
         let root = lock(&self.state).root().map(std::path::Path::to_path_buf);
         root.map_or_else(
             |_| Vec::new(),
-            |root| self.agent_in_space(Model::Claude, &root).tuning(duty),
+            |root| self.agent_in_space(Model::Claude, &root).tuning(task),
         )
     }
 

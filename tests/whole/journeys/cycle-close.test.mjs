@@ -8,10 +8,11 @@ import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { waitForText } from '../support/claude-review.mjs';
 import { accept, action, authorFiles, CLOSE_FILE, closeWords, confirmed, FACT, finish, later, pending, PUBLISH_LINE, publish, ready, reopen, ROOT_FILE, SECTION, UNAVAILABLE, waitForExit, withClose } from '../support/cycle-close.mjs';
+import { assertFixedLayer, seedTeam, waitingLayers } from '../support/agent-run-layer.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { checkFromMenu, decisionLines, DECISIONS, markedBytes, openDialogFromTitleBar, pressConfirm, WORK } from '../support/publish.mjs';
 import { CLOSE_PART_2, OLDER_TEXT, PART_1, TEXT, WHERE, whereWeAreFile } from '../support/resume.mjs';
-import { bytes, git, splitBranch, text } from '../support/space.mjs';
+import { bytes, git, snapshot, splitBranch, text } from '../support/space.mjs';
 import { closeWork, eventually, expandAll, openBranch, openWork, page, typeAtEnd } from '../support/ui.mjs';
 
 const latest = (space) => git(space, 'rev-parse', 'HEAD');
@@ -99,6 +100,19 @@ test('close-25, close-27 · publish works signed out and retry uses the recorded
   await waitForText(browser, 'Parte (II) publicada hoy');
   assert.deepEqual(statuses(space), ['pending', 'pending']);
   assert.deepEqual(authorFiles(space), published);
+}));
+
+// agent-run-layer-3 (decided 20 December 2026): the close of a part gets the fixed layer the chat gets.
+test('agent-run-layer-3 · the close of a part is given her identity, her profile, her work and her memories, and only proposes', () => withClose({ prepare: seedTeam }, async ({ app, browser, space, claude }) => {
+  const layer = (names) => Object.fromEntries(Object.entries(snapshot(space)).filter(([name]) => name.includes('.vivarium/agent/') && !name.includes('/journal/') && names.test(name)));
+  const kept = layer(/\.md$/);
+  assert.ok((await openDialogFromTitleBar(browser)).includes(PUBLISH_LINE));
+  await pressConfirm(browser);
+  await closeWords(browser);
+  await eventually(() => claude.saw('first-proposal'), Boolean, { message: 'the first MCP receipt' });
+  assertFixedLayer(claude.read('close-system'));
+  await eventually(() => waitingLayers(app.home), (left) => left.length === 0, { message: 'the layer file is gone when the run ends' });
+  assert.deepEqual(layer(/\.md$/), kept, 'the close writes none of her files of the layer');
 }));
 
 test('close-3, close-16 · accepting the fact splices its section and survives a restart exactly once', () => withClose({}, async ({ browser, space, claude, restart }) => {

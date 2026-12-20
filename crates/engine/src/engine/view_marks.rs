@@ -40,6 +40,14 @@ struct Target {
 }
 
 impl Engine {
+    /// The model that marks a document: the work's own choice for its documents, the space's for the guide.
+    fn model_for_view(&self, target: &Target) -> Result<crate::Model, EngineError> {
+        match &target.work {
+            Some(_) => self.model_for_work(Task::Migration, &target.home),
+            None => self.model_for(Task::Migration),
+        }
+    }
+
     /// Where `document` is. Only the work's four documents and the space's practice guide are.
     fn view_target(&self, document: &ViewDocument) -> Result<Target, EngineError> {
         match document {
@@ -174,7 +182,7 @@ impl Engine {
         }
         let target = self.view_target(document)?;
         source_of(&target.home, &target.file)?;
-        let model = self.model_for(Task::Migration)?;
+        let model = self.model_for_view(&target)?;
         let agent = match &target.work {
             Some(_) => self.agent_for(model, &target.home),
             None => self.agent_in_space(model, target.home.path()),

@@ -25,7 +25,7 @@ export class PreparePanel {
   protected readonly plans = this.work.plans;
   protected readonly wholePlan = signal(false);
   private readonly catalogue = computed(() => this.work.roots.catalogue.hasValue() ? this.work.roots.catalogue.value() : undefined);
-  protected readonly excerpt = computed(() => planExcerpt(this.context()?.plan, partNames(this.work.work()?.nodes ?? [], this.work.current()?.id)));
+  protected readonly excerpt = computed(() => planExcerpt(this.context()?.plan, partNames(this.work.work()?.nodes ?? [], this.work.current()?.id), this.context()?.part_item));
   private readonly people = computed(() => castOf(this.context()?.roots ?? [], this.catalogue()));
   protected readonly cast = computed(() => this.people().map((root) => this.line(root)));
   /** Who comes out, as one line: «Anya, Elise y Lisbeth». What is known of each is a click away. */

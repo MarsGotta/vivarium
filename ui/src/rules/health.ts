@@ -40,6 +40,15 @@ function brokenLinks(name: string, links: number): string {
   return fill(links > 1 ? copy.plain.brokenLinks : copy.plain.brokenLink, { name, count: String(links) });
 }
 
+/** «3 notas del archivo son grupos o motivos. ¿Traerlas a Raíces?»: only the notes that can move are counted. */
+function archivedLine(archived: Finding<'archivedRoots'>['archived']): string {
+  const movable = archived.notes.filter((note) => !note.taken);
+  const [first] = movable;
+  if (movable.length === 1 && first) return fill(copy.plain.archivedRootsOne, { kind: first.kind });
+  const kinds = archived.kinds.length > 1 ? `${archived.kinds.slice(0, -1).join(', ')}${copy.archived.or}${archived.kinds.at(-1)}` : archived.kinds.join('');
+  return fill(copy.plain.archivedRoots, { count: String(movable.length), kinds });
+}
+
 type Finding<K extends HealthFinding['kind']> = Extract<HealthFinding, { kind: K }>;
 
 /** How each kind of finding is said: `work` is the tree it is about, `links` how many files a root's broken links point to. */
@@ -52,6 +61,7 @@ const SAY: { readonly [K in HealthFinding['kind']]: (finding: Finding<K>, work: 
   ignoredType: (finding) => fill(copy.plain.ignoredType, { id: finding.id }),
   linksNowhere: (finding) =>
     fill(finding.links > 1 ? copy.plain.linksNowhere : copy.plain.linkNowhere, { title: placeTitle(finding), count: String(finding.links) }),
+  archivedRoots: (finding) => archivedLine(finding.archived),
   indexStale: (_finding, work) => fill(copy.plain.indexStale, { work }),
   connectionDown: (finding) => `${connectionTitle(finding)}.`,
   dictationModelPartial: () => `${copy.rows.dictationPartial}.`,

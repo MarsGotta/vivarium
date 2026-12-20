@@ -33,7 +33,7 @@
     <ki-button variant="primary" size="sm" class="cycle-mark" [disabled]="true">{{ normCopy.mark }}</ki-button>
   }
 </div>
-@if (branch() && shown()) {
+@if ((branch() || holder()) && shown()) {
   <div class="cycle-options">
     <ki-icon-button id="cycle-more" variant="quaternary" size="sm" [label]="copy.more">
       <ki-icon name="ellipsis" />

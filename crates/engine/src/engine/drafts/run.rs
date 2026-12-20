@@ -58,12 +58,12 @@ impl Engine {
                 "another editorial run is active".to_owned(),
             ));
         }
-        let model = match action.model() {
-            Some(model) => model,
-            None => self.model_for(crate::settings::Task::Draft)?,
-        };
         let tools = server.tools(work_id)?.clone();
         let work = tools.directory().clone();
+        let model = match action.model() {
+            Some(model) => model,
+            None => self.model_for_work(crate::settings::Task::Draft, &work)?,
+        };
         let agent = self.agent_for(model, &work);
         let (writer, view, audit, prompt) =
             self.prepare_draft(work_id, branch, work, action, model)?;

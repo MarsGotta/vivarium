@@ -18,7 +18,7 @@ use vivarium_core::{BlockShape, Document, STATUS_MARKERS, has_view_marks, shape_
 
 use super::tools::{answer, parse, read_tool, refused, schema};
 use super::{Vivarium, claude, review};
-use crate::agent::Duty;
+use crate::settings::Task;
 use crate::{error::EngineError, payload::ReviewStage, store};
 
 pub(super) const READ: &str = "read_paragraphs";
@@ -138,7 +138,7 @@ pub(crate) fn start(
         write,
         tally,
     });
-    let tuning = agent.tuning(Duty::Migration);
+    let tuning = agent.tuning(Task::Migration);
     review::spawn("vivarium-view-marks", stop, move |running, runtime| {
         let stage = match agent.claude() {
             Some(claude) => {
@@ -170,6 +170,7 @@ async fn run(
     review::audited_run(
         server,
         claude,
+        None,
         &match &scope.ask {
             Ask::Marks => prompt(name),
             Ask::Example {

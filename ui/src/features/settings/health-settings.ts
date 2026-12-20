@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, output, signal, untracked } from '@angular/core';
 import { KiButton, KiList, KiListItem, KiStatus } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import type { ClaudeStatus, CodexStatus, HealthFinding, LinkFile } from '../../engine/bindings';
+import type { ArchivedRoots, ClaudeStatus, CodexStatus, HealthFinding, LinkFile } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
-import { LinkRepair } from '../metrics';
+import { ArchivedRootsProposal, LinkRepair } from '../metrics';
 import { type HealthItem, healthItems } from '../../rules/health';
 import { DictationStore } from '../../state/dictation.store';
 import { HealthStore } from '../../state/health.store';
@@ -23,6 +23,8 @@ interface Check {
   choices?: Action[];
   /** A broken link the author can point at another root: the row asks which, shows the exact text, then repairs it. */
   repair?: { workId: string; rootId: string; target: string };
+  /** The archive's notes the kit has a type for: the row opens the proposal to bring them in as roots. */
+  archived?: { workId: string; archived: ArchivedRoots };
   /** A group's rows, which unfold under it; and whether this row is one of them. */
   members?: Check[];
   member?: boolean;
@@ -43,7 +45,7 @@ interface Trees {
 @Component({
   selector: 'vv-health-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiList, KiListItem, KiStatus, LinkRepair],
+  imports: [KiButton, KiList, KiListItem, KiStatus, LinkRepair, ArchivedRootsProposal],
   templateUrl: './health-settings.html',
   styleUrl: './health-settings.css',
 })
@@ -163,6 +165,10 @@ export class HealthSettings {
           { label: fill(this.rows.aliasKeepHere, { root: finding.root }), run: () => this.fix(() => this.engine.keepAlias(workId, finding.alias)) },
           { label: fill(this.rows.aliasDrop, { root: finding.root }), run: () => this.fix(() => this.engine.dropAlias(workId, finding.alias)) },
         ];
+        break;
+      case 'archivedRoots':
+        row.action = { label: this.health_.show, run: () => this.asking.update((key) => (key === row.key ? null : row.key)) };
+        row.archived = { workId, archived: finding.archived };
         break;
       case 'missingFile':
         row.action = { label: this.health_.recover, run: () => this.fix(() => this.engine.recoverFile(workId, finding.path)) };

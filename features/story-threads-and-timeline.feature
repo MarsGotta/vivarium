@@ -58,3 +58,12 @@ Feature: Open threads and the story's timeline
     And it names the three ways to fill it: dates on scenes from the scene popover, events with «Cuándo», and dates written in the text
     And the action «Abrir las escenas de la parte actual» opens the current part
     And the author's files are byte-identical
+
+  Scenario: timeline-10 An episode's «Cuándo.» is read where the Escaleta names it
+    Given the outline has a section under a heading that names a part the way the Escaleta reads it («1 (II)»), with a «Cuándo.» line
+    And a branch with no «Cuándo.» of its own
+    When the author looks at the timeline
+    Then the part takes the days of that line
+    And a heading that only holds the part's label is still read when no heading names it the way the Escaleta does
+    And the Escaleta's own station reads a «Cuándo.» line that is not the first paragraph of its section
+

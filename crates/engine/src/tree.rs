@@ -766,6 +766,20 @@ fn after_published(nodes: &[Node], kit: &Kit) -> Option<usize> {
     })
 }
 
+/// What the outline's reader needs of each branch to recognise it in words.
+pub(crate) fn outline_known(nodes: &[Node]) -> Vec<vivarium_core::OutlineNode> {
+    nodes
+        .iter()
+        .map(|node| vivarium_core::OutlineNode {
+            noun: node.level.noun.clone(),
+            number: node.number,
+            by_siblings: node.level.numbering.mode == vivarium_core::NumberingMode::Siblings,
+            title: node.title.clone(),
+            parent: node.parent,
+        })
+        .collect()
+}
+
 /// The plan of the branch at `index`: itself or the nearest branch around it whose type holds a plan.
 pub(crate) fn plan_of(nodes: &[Node], index: usize) -> Option<usize> {
     std::iter::successors(Some(index), |&at| nodes[at].parent)

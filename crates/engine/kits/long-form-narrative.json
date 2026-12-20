@@ -478,6 +478,63 @@
       ]
     },
     {
+      "id": "Group",
+      "mapStyle": "dashed",
+      "label": "Grupo",
+      "plural": "Grupos",
+      "icon": "users",
+      "folder": "groups",
+      "proseHint": "Escribe lo que importa de este grupo…",
+      "fields": [
+        {
+          "key": "x-vivarium-members",
+          "label": "Quiénes son",
+          "hint": "Los personajes que lo forman. Enlázalos"
+        },
+        {
+          "key": "x-vivarium-binds",
+          "label": "Qué los une",
+          "hint": "Lo que comparten o lo que los junta"
+        },
+        {
+          "key": "sources",
+          "label": "Fuente",
+          "hint": "De dónde sale este dato",
+          "structured": true,
+          "columns": ["resource"]
+        }
+      ]
+    },
+    {
+      "id": "Motif",
+      "mapStyle": "dashed",
+      "tracksReturn": true,
+      "label": "Motivo",
+      "plural": "Motivos",
+      "icon": "waypoints",
+      "folder": "motifs",
+      "proseHint": "Escribe lo que importa de este motivo…",
+      "fields": [
+        {
+          "key": "x-vivarium-meaning",
+          "label": "Qué carga",
+          "hint": "De qué habla cada vez que vuelve"
+        },
+        {
+          "key": "x-vivarium-returns",
+          "label": "Dónde vuelve",
+          "hint": "Las escenas o partes donde aparece. Enlázalas"
+        },
+        {
+          "key": "sources",
+          "label": "Fuente",
+          "hint": "De dónde sale este dato",
+          "structured": true,
+          "columns": ["resource"]
+        }
+      ]
+    },
+    {
       "id": "Event",
       "mapHidden": true,
       "label": "Evento",
@@ -587,13 +644,17 @@
     "by": ["por"],
     "on": ["el"],
     "of": "de",
+    "outline": {
+      "turning": ["punto de giro", "giro", "se tuerce", "cambia de rumbo"]
+    },
     "zeed": {
       "title": ["título"],
       "premise": ["premisa", "la obra en una frase"],
       "question": ["pregunta"],
       "answered": ["se contesta", "se responde"],
       "wants": ["quiere", "quieren"],
-      "fears": ["teme", "temen", "le cuesta", "les cuesta", "le da miedo"]
+      "fears": ["teme", "temen", "le cuesta", "les cuesta", "le da miedo"],
+      "swap": ["en la temporada"]
     },
     "tone": {
       "dials": [
@@ -662,7 +723,9 @@
       { "words": ["relación", "relacion"], "root": "Relationship" },
       { "words": ["arco"], "root": "Arc" },
       { "words": ["secreto"], "root": "Secret" },
-      { "words": ["serie", "motivo", "grupo", "referencia"], "root": "Reference" }
+      { "words": ["grupo"], "root": "Group" },
+      { "words": ["motivo"], "root": "Motif" },
+      { "words": ["serie", "referencia"], "root": "Reference" }
     ],
     "voiceWords": ["voz", "voice"],
     "practiceGuideWords": ["guia-narrativa", "guía narrativa", "narrative-guide"],
@@ -704,6 +767,8 @@
       { "type": "Secret", "folder": "secrets" },
       { "type": "Event", "folder": "events" },
       { "type": "Arc", "folder": "arcs" },
+      { "type": "Group", "folder": "groups" },
+      { "type": "Motif", "folder": "motifs" },
       { "type": "Reference", "folder": "references" },
       { "type": "Decision", "folder": "decisions" }
     ]

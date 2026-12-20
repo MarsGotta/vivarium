@@ -3,10 +3,10 @@ import { es } from '../../copy/es';
 import { fileNameOf, mediaUrl } from '../../engine/media';
 import { WorkStore } from '../../state/work.store';
 import { sayQuietly } from '../../editor/media-files';
-import { chooseCover } from './cover-actions';
+import { carriesCover, chooseCover } from './cover-actions';
 
 /**
- * The header image of a part, above its text and its title: calm, as wide as the text column allows, in its own shape with a height that
+ * The header image of a part, a chapter or an episode, above its text and its title: calm, as wide as the text column allows, in its own shape with a height that
  * never pushes the text far down. «Cambiar imagen», «Describir» and «Quitar» appear when the pointer or the keyboard is on it. It is no part
  * of the text: the part's prose stays prose only.
  */
@@ -54,8 +54,8 @@ export class PartCover {
   private readonly store = inject(WorkStore);
   protected readonly copy = es.cover;
   protected readonly cover = this.store.cover;
-  /** The header image, only on a part of the novel: a document or a note has none. */
-  protected readonly shown = computed(() => (this.store.current()?.publishable === true ? this.cover() : null));
+  /** The header image, only on a part, a chapter or an episode: a document or a note has none. */
+  protected readonly shown = computed(() => (carriesCover(this.store.current()) ? this.cover() : null));
   protected readonly describing = signal(false);
   /** The address that did not load: the file is not there. */
   protected readonly failed = signal<string | null>(null);

@@ -110,7 +110,7 @@ export class ZeedPerson {
 @Component({
   selector: 'vv-zeed-people',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, InPlace, ZeedPerson],
+  imports: [KiButton, KiIcon, DaysPipe, InPlace, ZeedPerson],
   template: `
     <div class="ds-sec">
       <h2 class="vv-doc-h2">{{ zeed().peopleHeading ?? copy.people }}</h2>
@@ -122,7 +122,11 @@ export class ZeedPerson {
       <div class="ds-duo" [class.pair]="pair()">
         @for (person of zeed().people; track person.blockId; let first = $first) {
           @if (pair() && !first) {
-            <div class="ds-swap" aria-hidden="true"><span class="ic"><ki-icon name="arrow-left-right" /></span></div>
+            @if (zeed().swap; as swap) {
+              <div class="ds-swap" [vvInPlace]="swap.blockId"><span class="ic" aria-hidden="true"><ki-icon name="arrow-left-right" /></span>{{ swap.text | vvDays }}</div>
+            } @else {
+              <div class="ds-swap" aria-hidden="true"><span class="ic"><ki-icon name="arrow-left-right" /></span></div>
+            }
           }
           <vv-zeed-person [person]="person" />
         }
@@ -155,7 +159,14 @@ export class ZeedPeople extends Adds {
         <a class="vv-chip" href="" (click)="go($event, tone)"><ki-icon name="audio-lines" aria-hidden="true" />{{ copy.tone }}</a>
       }
       @if (people(); as people) {
-        <span class="vv-chip"><ki-icon [name]="zeed().links.peopleIcon ?? 'user'" aria-hidden="true" />{{ people }}</span>
+        @if (zeed().links.peopleRoot; as root) {
+          <a class="vv-chip" href="" (click)="goRoot($event, root)"><ki-icon [name]="zeed().links.peopleIcon ?? 'user'" aria-hidden="true" />{{ people }}</a>
+        } @else {
+          <span class="vv-chip"><ki-icon [name]="zeed().links.peopleIcon ?? 'user'" aria-hidden="true" />{{ people }}</span>
+        }
+      }
+      @if (watches()) {
+        <span class="watches">{{ copy.watches }}</span>
       }
     </p>
   `,
@@ -171,6 +182,15 @@ export class ZeedLeads {
     const links = this.zeed().links;
     return links.peopleLabel ? fill(this.copy.people_count, { n: String(links.people), label: links.peopleLabel.toLocaleLowerCase('es') }) : null;
   });
+
+  /** The line about watched decisions, when the kit watches them and the Semilla has something decided. */
+  protected readonly watches = computed(() => this.zeed().links.watchesDecisions && this.zeed().decisions.some((card) => card.state.kind !== 'proposed'));
+
+  /** The people chip opens the first of the people in the editor's place for roots, where the others are one click away. */
+  protected goRoot(event: Event, rootId: string): void {
+    event.preventDefault();
+    void this.work.openMentionRoot(rootId);
+  }
 
   protected go(event: Event, documentId: string): void {
     event.preventDefault();

@@ -41,3 +41,9 @@ Feature: Find roots mentioned in a branch
 
   Scenario: mentions-7 Match the artboards
     Then the underline, the hover preview and the Mentions section match the artboards in light and dark
+
+  Scenario: mentions-8 A name is underlined and counted wherever the author wrote it
+    Given a branch with the root "La nota" named in a paragraph, a heading, a list item, a quote and a table cell
+    When the author opens the branch
+    Then each of the five occurrences is underlined where it is written, and the root counts all five
+    And dismissing the one in the list item stops only that one, and the prose is byte-identical

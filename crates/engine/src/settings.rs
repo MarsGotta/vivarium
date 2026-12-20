@@ -10,10 +10,12 @@ use serde_json::{Map, Value};
 use ts_rs::TS;
 
 use crate::EngineError;
-use crate::agent::{self, Duty, Layers};
-use crate::store::{self, Store};
+use crate::agent::RawModels;
+use crate::agent::{self, Layers};
+use crate::store::{self, Directory, Store};
 
-/// The work an AI model is asked to do.
+/// The work an AI model is asked to do: the one list of tasks, for who runs a task (Claude or Codex)
+/// and for the model and the effort it asks for.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum Task {
@@ -48,6 +50,24 @@ impl Task {
     #[must_use]
     pub const fn runs_on_codex(self) -> bool {
         !matches!(self, Task::Close | Task::Migration)
+    }
+
+    /// The key of the task in the `models` block of the agent's `settings.json`. «Consistency» keeps
+    /// the name `scene` it has always had there, so a file written before the two lists became one
+    /// reads the same.
+    pub(crate) fn file_key(self) -> &'static str {
+        match self {
+            Task::Consistency => "scene",
+            other => other.key(),
+        }
+    }
+
+    /// The place of the task in `ALL`.
+    pub(crate) fn index(self) -> usize {
+        Self::ALL
+            .iter()
+            .position(|task| *task == self)
+            .unwrap_or_default()
     }
 
     /// The key the task had in `.vivarium/space.json`, where the choices were kept before.
@@ -115,14 +135,28 @@ fn stored(data: &Map<String, Value>, task: Task) -> Option<Model> {
 /// The model of every task in the space: the one the agent's settings name for it, or the one chosen
 /// before they kept it, or the default.
 pub(crate) fn models(root: &Path, connected: &[Model]) -> Result<Vec<TaskModel>, EngineError> {
+    models_in(root, None, connected)
+}
+
+/// The same for a run in `work`: a model its own settings name for a task, Claude's or Codex's, goes
+/// over the one the space's settings name, and the space's holds for a task the work names none for.
+pub(crate) fn models_in(
+    root: &Path,
+    work: Option<&Directory>,
+    connected: &[Model],
+) -> Result<Vec<TaskModel>, EngineError> {
     let codex_connected = connected.contains(&Model::Codex);
     let (_lock, file) = store::review::space_settings(root)?;
     let before = file.decode::<Map<String, Value>>()?.unwrap_or_default();
     let space = agent::space_models(&Layers::space_only(root)?);
+    let own = match work {
+        Some(work) => agent::work_models(&Layers::open(work)?),
+        None => RawModels::default(),
+    };
     Ok(Task::ALL
         .into_iter()
         .map(|task| {
-            let named = space.provider(Duty::of(task));
+            let named = own.provider(task).or_else(|| space.provider(task));
             TaskModel {
                 task,
                 model: resolve(
@@ -152,9 +186,9 @@ pub(crate) fn adopt_old_models(root: &Path, store: &mut Store) -> Result<(), Eng
     if !data.contains_key("models") {
         return Ok(());
     }
-    let before: Vec<(Duty, Model)> = Task::ALL
+    let before: Vec<(Task, Model)> = Task::ALL
         .into_iter()
-        .filter_map(|task| stored(&data, task).map(|model| (Duty::of(task), model)))
+        .filter_map(|task| stored(&data, task).map(|model| (task, model)))
         .collect();
     agent::adopt_models(store, &Layers::space_only(root)?, &before)?;
     data.remove("models");

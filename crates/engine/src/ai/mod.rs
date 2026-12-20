@@ -26,6 +26,7 @@ pub(crate) use tools::on_reading_again;
 use std::net::{SocketAddr, TcpListener};
 use std::path::Path;
 use std::sync::Arc;
+use std::sync::atomic::AtomicUsize;
 use std::thread::{self, JoinHandle};
 
 use tokio_util::sync::CancellationToken;
@@ -53,6 +54,8 @@ pub(crate) struct Running {
     thread: Option<JoinHandle<()>>,
     pub(crate) address: SocketAddr,
     pub(crate) token: Arc<str>,
+    /// How many tool calls reached the server: what the run said it called must all be in it.
+    pub(crate) calls: Arc<AtomicUsize>,
 }
 
 impl Drop for Running {
@@ -68,7 +71,9 @@ pub(crate) use server::Vivarium;
 pub(crate) use story::Host as StoryHost;
 
 /// Starts the server on a free loopback port with a fresh, in-memory bearer token.
-pub(crate) fn start(server: Vivarium) -> Option<Running> {
+pub(crate) fn start(mut server: Vivarium) -> Option<Running> {
+    let calls = Arc::new(AtomicUsize::new(0));
+    server.calls = calls.clone();
     let (listener, address) = bind()?;
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -99,6 +104,7 @@ pub(crate) fn start(server: Vivarium) -> Option<Running> {
         thread: Some(thread),
         address,
         token,
+        calls,
     })
 }
 

@@ -31,9 +31,9 @@ impl Engine {
                 "a discussion cannot start on this branch".to_owned(),
             ));
         }
-        let model = self.model_for(Task::Review)?;
         let vivarium = server.vivarium.clone().ok_or(EngineError::StaleComment)?;
         let directory = vivarium.directory().clone();
+        let model = self.model_for_work(Task::Review, &directory)?;
         let mut state = lock(&self.state);
         let (comment, body_revision) =
             state.begin_discussion(&directory, &work_id, &branch_id, request, &(self.now)())?;

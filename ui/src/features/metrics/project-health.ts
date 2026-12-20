@@ -9,12 +9,13 @@ import { HealthStore } from '../../state/health.store';
 import { MetricsStore } from '../../state/metrics.store';
 import { WorkStore } from '../../state/work.store';
 import { Engine } from '../../engine/engine.service';
+import { ArchivedRootsProposal } from './archived-roots';
 import { LinkRepair } from './link-repair';
 
 @Component({
   selector: 'vv-project-health',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, LinkRepair],
+  imports: [KiButton, LinkRepair, ArchivedRootsProposal],
   templateUrl: './project-health.html',
   styleUrl: './project-health.css',
 })
@@ -55,7 +56,7 @@ export class ProjectHealth {
     const finding = item.finding;
     const labels: Partial<Record<HealthFinding['kind'], string>> = {
       brokenLink: copy.repair, repeatedAlias: copy.choose, aliasInName: copy.choose, connectionDown: copy.reconnect,
-      dictationModelPartial: copy.download, indexStale: copy.rebuild, linksNowhere: copy.open, missingFile: copy.recover,
+      dictationModelPartial: copy.download, indexStale: copy.rebuild, linksNowhere: copy.open, missingFile: copy.recover, archivedRoots: copy.show,
     };
     if (finding.kind === 'linksNowhere' && !finding.opens) return copy.reveal;
     // A broken link the author can edit is repaired here; one she cannot (a table, a heading) only opens its root.
@@ -65,12 +66,25 @@ export class ProjectHealth {
 
   /** Whether an item's button opens something under it: a group, or the choices of an alias. */
   protected expands(item: HealthItem): boolean {
-    return Boolean(item.members) || item.finding.kind === 'repeatedAlias' || item.finding.kind === 'aliasInName' || this.repairs(item);
+    return Boolean(item.members) || item.finding.kind === 'repeatedAlias' || item.finding.kind === 'aliasInName' || item.finding.kind === 'archivedRoots' || this.repairs(item);
   }
 
   /** Whether the item's «Arreglar» asks which root the link should lead to. */
   protected repairs(item: HealthItem): boolean {
     return item.finding.kind === 'brokenLink' && Boolean(item.repairable?.length);
+  }
+
+  /** The proposal to bring the archive's notes in as roots, when its row is open. */
+  protected archivedOf(item: HealthItem): { workId: string; archived: Extract<HealthFinding, { kind: 'archivedRoots' }>['archived'] } | null {
+    const workId = this.work.work()?.id;
+    const finding = item.finding;
+    return workId && finding.kind === 'archivedRoots' && this.asking() === item.key ? { workId, archived: finding.archived } : null;
+  }
+
+  /** The proposal was brought in or declined: health is read again and the row goes. */
+  protected archivedSettled(): void {
+    this.asking.set(null);
+    this.store.health.reload();
   }
 
   /** The workId and the link to repair, when the item's repair is open. */
@@ -133,6 +147,7 @@ export class ProjectHealth {
         return this.connections.open();
       case 'repeatedAlias':
       case 'aliasInName':
+      case 'archivedRoots':
         return this.asking.set(this.asking() === row.key ? null : row.key);
       default:
         return void this.fix(finding);

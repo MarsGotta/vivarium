@@ -86,3 +86,13 @@
   gap: 6px;
   margin-left: auto;
 }
+
+/* «Reordenar» sits at the right, before the suggestions: it shows only once a node has been put in place. */
+.reorder {
+  flex: none;
+  margin-left: auto;
+}
+
+.reorder + .suggestions {
+  margin-left: 0;
+}

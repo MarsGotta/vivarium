@@ -7,8 +7,52 @@ use super::timeline::{Timeline, TimelineEpisode};
 use crate::store::Directory;
 use crate::tree::Node;
 
-/// The «Cuándo.» of a branch: the one in its own text, or else the one the outline says under a heading that names it.
-fn when_of(directory: &Directory, outline: &str, node: &Node) -> Option<String> {
+/// The outline as the timeline reads it: its text, and its blocks with the branch each one's section is about, as the
+/// Escaleta's view recognises it.
+struct Outline {
+    text: String,
+    document: vivarium_core::Document,
+    blocks: Vec<vivarium_core::ViewBlock>,
+    sections: Vec<Option<usize>>,
+}
+
+impl Outline {
+    fn read(text: String, nodes: &[Node]) -> Self {
+        let document = vivarium_core::Document::parse(text.clone());
+        let blocks = vivarium_core::view_blocks(
+            &document,
+            &vivarium_core::ViewWords::default(),
+            &vivarium_core::MentionNames::default(),
+        );
+        let sections = vivarium_core::outline_sections(&blocks, &crate::tree::outline_known(nodes));
+        Self {
+            text,
+            document,
+            blocks,
+            sections,
+        }
+    }
+
+    /// The «Cuándo.» in the outline's section about the branch at `at`: the section a heading that names it opens
+    /// («Episodio 4», «8 (II)», «Lo que pasa en el episodio 4: …»).
+    fn when_in_section(&self, at: usize) -> Option<String> {
+        self.blocks
+            .iter()
+            .zip(&self.sections)
+            .filter(|(block, section)| {
+                **section == Some(at) && block.shape == vivarium_core::Shape::Paragraph
+            })
+            .filter_map(|(block, _)| self.document.blocks().get(block.index))
+            .find_map(|block| vivarium_core::when_line(self.document.text_of(block)))
+            .map(str::to_owned)
+    }
+}
+
+/// The «Cuándo.» of a branch: the one in its own text, or else the one the outline says in the section its headings
+/// name it for, or, when the outline's headings are no recognised name of it, under the first heading that holds its
+/// label.
+fn when_of(directory: &Directory, outline: &Outline, nodes: &[Node], at: usize) -> Option<String> {
+    let node = &nodes[at];
     let own = directory
         .read(Path::new(&node.id))
         .ok()
@@ -16,7 +60,8 @@ fn when_of(directory: &Directory, outline: &str, node: &Node) -> Option<String> 
         .and_then(|text| {
             vivarium_core::when_line(vivarium_core::split(&text).body).map(str::to_owned)
         });
-    own.or_else(|| outline_when(outline, &node.label))
+    own.or_else(|| outline.when_in_section(at))
+        .or_else(|| outline_when(&outline.text, &node.label))
 }
 
 /// The «Cuándo.» under the first heading of the outline that holds the label.
@@ -59,7 +104,7 @@ impl Dated {
 /// The episode that dates a part: its own branch or the nearest one above it that says a «Cuándo.», added to `dated` once.
 fn episode_of(
     directory: &Directory,
-    outline: &str,
+    outline: &Outline,
     nodes: &[Node],
     start: usize,
     months: &[String],
@@ -70,7 +115,7 @@ fn episode_of(
         if let Some(found) = dated.episodes.iter().position(|(node, _)| *node == at) {
             return Some(found);
         }
-        let days = when_of(directory, outline, &nodes[at])
+        let days = when_of(directory, outline, nodes, at)
             .map(|said| vivarium_core::story_days(&said, months, dated.last_day()))
             .unwrap_or_default();
         if let Some(from) = days.first() {
@@ -96,11 +141,14 @@ pub(super) fn date(
     nodes: &[Node],
     months: &[String],
 ) {
-    let outline = directory
-        .read(Path::new("outline.md"))
-        .ok()
-        .and_then(|bytes| String::from_utf8(bytes).ok())
-        .unwrap_or_default();
+    let outline = Outline::read(
+        directory
+            .read(Path::new("outline.md"))
+            .ok()
+            .and_then(|bytes| String::from_utf8(bytes).ok())
+            .unwrap_or_default(),
+        nodes,
+    );
     let mut dated = Dated {
         episodes: Vec::new(),
     };

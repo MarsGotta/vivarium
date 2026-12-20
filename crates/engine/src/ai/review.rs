@@ -16,7 +16,6 @@ use tokio_util::sync::CancellationToken;
 
 use super::claude::ResetAt;
 use super::{Vivarium, claude};
-use crate::agent::Duty;
 use crate::comments::CommentRange;
 use crate::engine::EngineEvent;
 use crate::kit::ReviewCriterion;
@@ -24,6 +23,7 @@ use crate::payload::{
     ClaudeStatus, CodexStatus, ConsistencyProvider, ReviewProgress, ReviewStage, SameModelReason,
 };
 use crate::settings::Model;
+use crate::settings::Task;
 use crate::store::ReviewIntegrity;
 
 const DEADLINE: Duration = Duration::from_secs(900);
@@ -116,7 +116,10 @@ pub(crate) fn start(
 ) -> io::Result<AgentRun> {
     let stop = CancellationToken::new();
     spawn("vivarium-review", stop.clone(), move |running, runtime| {
+        // Worked out on the run's own thread, before it starts, so a long work never holds the author up.
+        let layer = crate::agent::fixed_layer(server.directory());
         let session = Session {
+            layer,
             server,
             agent,
             events,
@@ -185,6 +188,8 @@ impl Route {
 }
 
 struct Session {
+    /// The fixed layer every run of the team gets: identity, the author, the work and the memories.
+    layer: Option<String>,
     server: Vivarium,
     agent: claude::Agent,
     events: Sender<EngineEvent>,
@@ -361,23 +366,31 @@ impl Session {
 
     async fn request(&self, scope: &Scope, server: &super::Running, route: Route) -> ReviewStage {
         let prompt = scope.prompt();
-        let duty = if self.target.consistency {
-            Duty::Scene
+        let task = if self.target.consistency {
+            Task::Consistency
         } else {
-            Duty::Review
+            Task::Review
         };
+        // A discussion of one comment sees only its thread: it gets no layer, and no memory tools.
+        let layer = self.layer.as_deref().filter(|_| scope.discussion.is_none());
         if route.provider == Some(ConsistencyProvider::Codex) {
             scope.ready();
             self.report(scope, ReviewStage::ReadingBranch, route);
-            let tuning = self.agent.tuning_for(duty, Model::Codex);
+            let tuning = self.agent.tuning_for(task, Model::Codex);
             return self
                 .agent
                 .jobs()
                 .codex
-                .check(server.address, &server.token, &prompt, &tuning, &scope.stop)
+                .check(
+                    server.address,
+                    &server.token,
+                    &prompt,
+                    (&tuning, layer),
+                    &scope.stop,
+                )
                 .await;
         }
-        let tuning = self.agent.tuning_for(duty, Model::Claude);
+        let tuning = self.agent.tuning_for(task, Model::Claude);
         self.agent
             .jobs()
             .claude
@@ -395,7 +408,7 @@ impl Session {
                 // (the model often tries to read the branch) must not end the run.
                 scope.discussion.is_some(),
                 &self.reset,
-                &tuning,
+                (&tuning, layer),
             )
             .await
     }
@@ -423,14 +436,16 @@ impl Session {
     }
 }
 
-/// Claude Code and the flags of the duty it is asked for.
+/// Claude Code and the flags of the task it is asked for.
 pub(super) type Tuned<'a> = (&'a claude::Claude, &'a [String]);
 
-/// A run of Claude Code watched by the audit, with the flags of its duty added to the launch.
+/// A run of Claude Code watched by the audit, with the flags of its task added to the launch and the
+/// fixed layer, when it has one, as the end of its system prompt.
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn audited_run(
     server: super::Running,
     (claude, tuning): Tuned<'_>,
+    system: Option<&str>,
     prompt: &str,
     stop: &CancellationToken,
     audit: &Arc<ReviewIntegrity>,
@@ -439,7 +454,15 @@ pub(super) async fn audited_run(
 ) -> ReviewStage {
     let stage = {
         let reset = ResetAt::default();
-        let run = claude.run_editorial(&server, prompt, stop, report, close, &reset, tuning);
+        let run = claude.run_editorial(
+            &server,
+            prompt,
+            stop,
+            report,
+            close,
+            &reset,
+            (tuning, system),
+        );
         tokio::pin!(run);
         tokio::select! {
             biased;

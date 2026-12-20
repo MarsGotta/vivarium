@@ -327,7 +327,7 @@ impl Engine {
             return Ok(None);
         }
         let work = vivarium.directory().clone();
-        let model = self.model_for(Task::Presence)?;
+        let model = self.model_for_work(Task::Presence, &work)?;
         let audit = lock(&self.state).store.review_integrity(work.clone());
         let focus = match scope {
             PresenceScope::Relation { .. } => {

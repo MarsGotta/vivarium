@@ -75,3 +75,26 @@ Feature: The work's documents as views (P19)
         | appearance | board                     |
         | light      | DocSemilla.dc.html        |
         | dark       | OscuroDocSemilla.dc.html  |
+
+  @assumed
+  Rule: A decision whose marker says no day shows the day the marker first appeared in the file's versions, «3 oct, del historial». It is read from the versions once for each revision of the file and kept under .vivarium/cache, which can be made again; with no version that settles it, the card says only «Decidido»
+
+    @brief:document-views @id:docview-8
+    Scenario: A decision with no day says the day of the versions
+      Given the Semilla's decision «Solo lo que dicen las cartas» is marked «(decidido)», with no day, in a version of 3 October
+      When the author opens the Semilla in its Vista
+      Then that card reads «Decidido · 3 oct, del historial»
+      And a decision whose marker says its day keeps that day, and a proposal says none
+
+  @assumed
+  Rule: Between the two people of the Semilla stands a paragraph that opens «En la temporada» and a number («En la temporada 1 era al revés»), drawn as the sign between them; the people chip opens the first of the people; and «Si una decisión cambia, Vivarium busca en la obra lo que la contradice» is said at the foot when the work's kit watches its decisions and one is decided
+
+    @brief:document-views @id:docview-9
+    Scenario: The sign between the two people, the people chip and the line about decisions
+      Given the Semilla has a paragraph «En la temporada 1 era al revés.» between its two people
+      When the author opens the Semilla in its Vista
+      Then the sign between the two people reads «En la temporada 1 era al revés», and the paragraph is no note
+      And «Si una decisión cambia, Vivarium busca en la obra lo que la contradice» stands at the foot of the Vista
+      When the author presses the chip «2 personajes»
+      Then the first of the people opens
+

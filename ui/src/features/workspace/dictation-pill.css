@@ -2,12 +2,13 @@
   display: contents;
 }
 
-/* The notice the design draws for dictation in the text: a round pill over the page, in the middle. */
+/* The notice the design draws for dictation in the text: a round pill at the foot of the text, in the middle
+   of the column it is written in. */
 .pill {
-  position: fixed;
+  position: absolute;
   z-index: 6;
   left: 50%;
-  bottom: 52px;
+  bottom: 16px;
   transform: translateX(-50%);
   display: inline-flex;
   align-items: center;

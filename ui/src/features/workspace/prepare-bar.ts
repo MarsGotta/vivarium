@@ -63,7 +63,7 @@ export class PrepareBar {
   /** What the plan asks of this part, in its first sentence. */
   private planPart(): string {
     const names = partNames(this.work.work()?.nodes ?? [], this.work.current()?.id);
-    return planClause(firstSentences(planExcerpt(this.context()?.plan, names), 1), PLAN_ROOM);
+    return planClause(firstSentences(planExcerpt(this.context()?.plan, names, this.context()?.part_item), 1), PLAN_ROOM);
   }
 
   /** «Salen Anya, Elise y Lisbeth», by the names they are called. */

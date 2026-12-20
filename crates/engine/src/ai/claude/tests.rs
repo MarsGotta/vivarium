@@ -153,9 +153,23 @@ async fn each_run_keeps_its_own_usage_limit_reset() {
     };
     let (limited, quiet) = (ResetAt::default(), ResetAt::default());
     let stop = CancellationToken::new();
-    let stage = observe(run(format!("'{limit}'")), &stop, |_| {}, false, &limited.0).await;
+    let stage = observe(
+        run(format!("'{limit}'")),
+        &stop,
+        |_| {},
+        false,
+        (&limited.0, &AtomicUsize::new(0)),
+    )
+    .await;
     assert_eq!(stage, ReviewStage::UsageLimit);
-    let stage = observe(run(String::new()), &stop, |_| {}, false, &quiet.0).await;
+    let stage = observe(
+        run(String::new()),
+        &stop,
+        |_| {},
+        false,
+        (&quiet.0, &AtomicUsize::new(0)),
+    )
+    .await;
     assert_ne!(stage, ReviewStage::UsageLimit);
     assert_eq!(limited.get(), Some(1_900_000_000));
     assert_eq!(quiet.get(), None);
@@ -169,7 +183,7 @@ fn launched_with(tuning: &[String]) -> Vec<String> {
         SocketAddr::from(([127, 0, 0, 1], 32123)),
         "fixture-token",
         "check prompt",
-        tuning,
+        (tuning, None),
     )
     .as_std()
     .get_args()
@@ -183,10 +197,12 @@ fn flag(args: &[String], name: &str) -> Option<String> {
         .and_then(|at| args.get(at + 1).cloned())
 }
 
-/// The flags the presence check asks for: what the app's routing gives that duty.
+/// The flags the presence check asks for: what the app's routing gives that task.
 fn fast_flags() -> Vec<String> {
-    crate::agent::Routing::default()
-        .arguments(crate::agent::Duty::Presence, crate::settings::Model::Claude)
+    crate::agent::Routing::default().arguments(
+        crate::settings::Task::Presence,
+        crate::settings::Model::Claude,
+    )
 }
 
 // The presence check runs on the fast model: haiku, sonnet when haiku is busy, and low effort.
@@ -340,4 +356,67 @@ fn the_plugins_built_into_claude_code_are_let_by_and_no_other_plugin_is() {
 
 fn isolated(init: &serde_json::Value) -> bool {
     matches!(stream::verdict(init.clone()), stream::Init::Ready(_))
+}
+
+/// agent-review-and-close-layer: a review or a close carries the fixed layer as a file, before the prompt.
+#[test]
+fn a_review_with_a_fixed_layer_asks_for_its_file_after_the_restrictions_and_before_the_prompt() {
+    let file = std::path::Path::new("/private/tmp/review-fixture/system-prompt.md");
+    let command = review_command_with(
+        process::command("/fixture/bin/claude", std::ffi::OsStr::new("/fixture/bin")),
+        std::path::Path::new("/private/tmp/review-fixture"),
+        SocketAddr::from(([127, 0, 0, 1], 32123)),
+        "fixture-token",
+        "review prompt",
+        (&[], Some(file)),
+    );
+    let args: Vec<_> = command
+        .as_std()
+        .get_args()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+    let tail = &args[args.len() - 4..];
+    assert_eq!(
+        tail,
+        [
+            "--append-system-prompt-file",
+            "/private/tmp/review-fixture/system-prompt.md",
+            "--",
+            "review prompt"
+        ]
+    );
+    assert!(!args.iter().any(|arg| arg == "--add-dir" || arg == "--bare"));
+}
+
+fn running(calls: usize) -> crate::ai::Running {
+    crate::ai::Running {
+        stop: CancellationToken::new(),
+        thread: None,
+        address: SocketAddr::from(([127, 0, 0, 1], 32123)),
+        token: "t".into(),
+        calls: std::sync::Arc::new(AtomicUsize::new(calls)),
+    }
+}
+
+// claude-review-hardening: a session to the tools lost after the last call that got through.
+// agent-run-layer-6
+#[test]
+fn a_run_that_says_it_is_done_but_made_a_call_that_never_reached_vivarium_is_not_finished() {
+    assert_eq!(
+        reached(ReviewStage::Done, 3, &running(2)),
+        ReviewStage::McpUnavailable
+    );
+    assert_eq!(
+        reached(ReviewStage::Done, 3, &running(3)),
+        ReviewStage::Done
+    );
+    assert_eq!(
+        reached(ReviewStage::Done, 0, &running(0)),
+        ReviewStage::Done
+    );
+    // A run that ended some other way keeps how it ended.
+    assert_eq!(
+        reached(ReviewStage::UsageLimit, 3, &running(2)),
+        ReviewStage::UsageLimit
+    );
 }

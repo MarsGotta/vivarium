@@ -25,6 +25,7 @@ area! {
     peek_branch,
     branch_comments,
     save_branch,
+    still_typing,
     comment_action,
     add_options,
     add_branch,
@@ -152,6 +153,16 @@ async fn save_branch(
 ) -> Reply<SaveReceipt> {
     blocking(&engine, move |engine| {
         engine.save_branch(&work_id, &branch_id, blocks, &base, keep_mine, review)
+    })
+    .await
+}
+
+/// The author is typing: the pause before her saved text becomes a version counts from now.
+#[tauri::command]
+async fn still_typing(engine: State<'_, Engine>) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.still_typing();
+        Ok(())
     })
     .await
 }

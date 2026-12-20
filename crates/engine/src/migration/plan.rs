@@ -2652,15 +2652,20 @@ mod tests {
         );
         assert_eq!(
             label_root("motivo", narrative),
-            (None, Some("Motivo".to_owned()))
+            (Some("Motif".to_owned()), None)
         );
         assert_eq!(
             label_root("grupo", narrative),
-            (None, Some("Grupo".to_owned()))
+            (Some("Group".to_owned()), None)
         );
         assert_eq!(
             label_root("Motivo", poetry),
             (Some("Motif".to_owned()), None)
+        );
+        // A kit that declares no group says so, and the root comes in as a reference.
+        assert_eq!(
+            label_root("grupo", poetry),
+            (None, Some("Grupo".to_owned()))
         );
         assert_eq!(label_root("personaje", poetry), (None, None));
     }

@@ -237,21 +237,24 @@ fn the_retired_list_says_what_each_entry_is_and_who_it_is_about() -> Test {
 }
 
 #[test]
-fn arco_is_the_kits_arc_and_grupo_and_motivo_fall_back_to_a_reference_when_the_kit_has_no_such_type()
+fn arco_grupo_and_motivo_are_the_kits_types_and_fall_back_to_a_reference_when_a_kit_has_none()
 -> Test {
     let files = novel()?;
     let arc = text(&files, "noria/roots/arcs/la-deuda-se-paga.md")?;
     assert!(arc.contains("type: Arc\n") && arc.contains("Lena pasa de esconder a confesar."));
-    // The narrative kit declares neither a group nor a motif: both come in as references.
-    for name in ["las-gaviotas", "la-sal"] {
-        let reference = text(&files, &format!("noria/roots/references/{name}.md"))?;
-        assert!(reference.contains("type: Reference\n"), "{name}");
-    }
+    // The narrative kit declares a group and a motif (the author's decision of 20 December 2026):
+    // they come in as those, with their text untouched.
+    let group = text(&files, "noria/roots/groups/las-gaviotas.md")?;
+    assert!(group.contains("type: Group\n"), "{group}");
+    let motif = text(&files, "noria/roots/motifs/la-sal.md")?;
+    assert!(motif.contains("type: Motif\n"), "{motif}");
+    assert!(motif.contains("Vuelve en cada escena."), "{motif}");
     Ok(())
 }
 
 #[test]
-fn the_proposal_says_when_a_label_came_in_as_a_reference_for_want_of_a_type() -> Test {
+fn the_proposal_says_what_a_label_became_and_when_it_came_in_as_a_reference_for_want_of_a_type()
+-> Test {
     let (_dir, space, engine) = started("labelled-space")?;
     {
         let mut state = super::lock(&engine.state);
@@ -269,14 +272,8 @@ fn the_proposal_says_when_a_label_came_in_as_a_reference_for_want_of_a_type() ->
             .find(|field| field.kind == crate::migration::ItemFieldKind::Note)
             .map(|field| field.value.clone())
     };
-    assert_eq!(
-        note("La sal").as_deref(),
-        Some("Una referencia: este tipo de obra no tiene «Motivo»")
-    );
-    assert_eq!(
-        note("Las gaviotas").as_deref(),
-        Some("Una referencia: este tipo de obra no tiene «Grupo»")
-    );
+    assert_eq!(note("La sal").as_deref(), Some("Raíz · Motivo"));
+    assert_eq!(note("Las gaviotas").as_deref(), Some("Raíz · Grupo"));
     assert_eq!(note("La deuda se paga").as_deref(), Some("Raíz · Arco"));
     Ok(())
 }

@@ -5,6 +5,7 @@
 
 mod agent;
 mod ai;
+mod archived_roots;
 mod bindings;
 mod canon;
 mod comments;
@@ -64,15 +65,18 @@ mod voice;
 mod work_types;
 
 pub use agent::{
-    AgentContext, AgentDocument, AgentDocumentView, AgentLayer, AgentNotice, Duty, DutyRoute,
-    Effort, MemoryEntry, MemoryKind, MemoryStatus, MemoryView, ModelRoute, NoticeKind, Origin,
-    Piece, PieceId, SentContext, TrayDecision, TrayItem, TrayKind, TrayOffer, TrayOperation,
+    AgentContext, AgentDocument, AgentDocumentView, AgentLayer, AgentNotice, Effort, MemoryEntry,
+    MemoryKind, MemoryStatus, MemoryView, ModelRoute, NoticeKind, Origin, Piece, PieceId,
+    SentContext, TaskRoute, TrayDecision, TrayItem, TrayKind, TrayOffer, TrayOperation,
 };
 pub use ai::chat::{
     ChatAction, ChatBranch, ChatDecision, ChatPending, ChatProposal, ChatRequest, ChatStage,
     ChatTurn, ChatUpdate, Conversation, UndoScope,
 };
 pub use ai::draft::DraftNote;
+pub use archived_roots::{
+    ArchivedNote, ArchivedReceipt, ArchivedRefusal, ArchivedRefused, ArchivedRoots,
+};
 pub use bindings::bindings;
 pub use canon::{
     CanonDocument, CanonDocumentView, CanonHit, CanonImport, CanonLineView, CanonProposal,
@@ -90,6 +94,7 @@ pub use dictation::{
     DictationEvent, DictationFailure, DictationModel, DownloadEnd, ModelFile, ModelManifest,
     Opened, Transport, delete_model, download_model, model_files, model_status, verify_model,
 };
+pub use engine::MapPin;
 pub use engine::UnknownNameCard;
 pub use engine::WhereWeAreView;
 pub use engine::{

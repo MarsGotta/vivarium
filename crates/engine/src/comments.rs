@@ -417,6 +417,10 @@ struct Context {
     // An outside edit cannot distinguish placements that already shared this context.
     #[serde(default)]
     unique: bool,
+    // The range counts the words of headings, lists, quotes and tables, which earlier files left out:
+    // a range without this was counted in the prose before them and is carried over when it is read.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    rich: bool,
 }
 
 /// A null context is a permanent detachment. Imported comments retain their original
@@ -869,7 +873,12 @@ impl Review {
             Some(Some(context))
                 if context.revision == body || context.revision == self.revision =>
             {
-                quote_matches(prose, &context.range, comment).then(|| context.range.clone())
+                let range = if context.rich {
+                    context.range.clone()
+                } else {
+                    prose.from_legacy(context.range.clone())?
+                };
+                quote_matches(prose, &range, comment).then_some(range)
             }
             Some(Some(context)) if context.unique => prose.resolve_tracked(&Quote {
                 quote: comment.quote.clone(),
@@ -877,7 +886,7 @@ impl Review {
                 suffix: context.suffix.clone(),
             }),
             Some(_) => None,
-            None => prose.resolve(&comment.original_anchor()),
+            None => prose.resolve_whole(&comment.original_anchor()),
         }
     }
 
@@ -1282,6 +1291,7 @@ fn context_at(
         revision: revision.to_owned(),
         range,
         unique,
+        rich: prose.has_rich(),
     })
 }
 

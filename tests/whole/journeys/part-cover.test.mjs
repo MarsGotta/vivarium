@@ -1,4 +1,4 @@
-// gdd:part-cover-1 part-cover-2 part-cover-3 part-cover-4 part-cover-5
+// gdd:part-cover-1 part-cover-2 part-cover-3 part-cover-4 part-cover-5 part-cover-8
 // Round 7: a part of the novel can carry a header image above its text. The text stays prose only: the picture is a field of the part's front
 // matter and a file beside the part, it is set by dropping a picture above the text or from «⋯», it takes a description, it can be taken
 // away, it is allowed on a published part because it does not touch the text, the publish step says it is uploaded in Wattpad by hand,
@@ -10,10 +10,10 @@ import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
 import { pngBase64 } from '../support/media.mjs';
 import { clipboard, saveClipboard } from '../support/pasteboard.mjs';
-import { PART_2 } from '../support/paths.mjs';
+import { CHAPTER_5, PART_2 } from '../support/paths.mjs';
 import { markedBytes, makePublishSpace, openDialogFromTitleBar, openPart2, waitForDialog } from '../support/publish.mjs';
 import { removeSpace, splitBranch } from '../support/space.mjs';
-import { eventually, page } from '../support/ui.mjs';
+import { eventually, expandAll, openBranch, openWork, page } from '../support/ui.mjs';
 
 const PNG = pngBase64();
 const ASSETS = path.join(path.dirname(PART_2), 'part-2.assets');
@@ -171,3 +171,38 @@ test('part-cover-5 · only a picture above the text: a sound, a HEIC or a file o
     assert.equal(existsSync(path.join(space, ASSETS)) && readdirSync(path.join(space, ASSETS)).length > 0, false);
     assert.equal(await banner(browser), null);
   }));
+
+const CHAPTER = `${CHAPTER_5}/branch.md`;
+const CHAPTER_ASSETS = path.join(CHAPTER_5, 'branch.assets');
+
+test('part-cover-8 · a chapter takes a header image in its branch file, described and taken away, and its «⋯» offers only that', async () => {
+  const space = makePublishSpace();
+  const app = await launchApp(space, { env: { VIVARIUM_DEBUG_NOW: `${DATE}T12:00:00Z` } });
+  try {
+    const { browser } = app;
+    await openWork(browser);
+    await expandAll(browser);
+    await openBranch(browser, 'Capítulo 5');
+    const original = readFileSync(path.join(space, CHAPTER), 'utf8');
+    assert.equal(await banner(browser), null, 'no banner before');
+    await dropAbove(browser, 'Plaza.PNG', 'image/png');
+    const shown = await eventually(() => banner(browser), (state) => state?.loaded === true, { message: 'the header image over the chapter' });
+    assert.deepEqual(shown.acts, ['Cambiar imagen', 'Describir', 'Quitar']);
+    const set = await eventually(() => readFileSync(path.join(space, CHAPTER), 'utf8'), (now) => now.includes('x-vivarium-cover'), { message: 'the chapter naming its picture' });
+    assert.match(set, /x-vivarium-cover: "branch\.assets\/plaza\.png"/);
+    assert.equal(proseOf(set), proseOf(original), 'the text is as it was, byte for byte');
+    assert.ok(existsSync(path.join(space, CHAPTER_ASSETS, 'plaza.png')));
+    // The chapter has no cycle: its «⋯» holds the picture and nothing of a part.
+    await page(browser, 'click', MENU, 'titleBar');
+    const items = await eventually(() => browser.execute(() => [...document.querySelectorAll('#cycle-more ~ ki-menu ki-menu-item')].map((item) => item.textContent.trim())), (now) => now.length > 0, { message: 'the chapter menu' });
+    assert.deepEqual(items, ['Cambiar imagen de cabecera…']);
+    await browser.execute(() => document.querySelector('#cycle-more ~ ki-menu').open = false);
+    await browser.execute(() => [...document.querySelectorAll('.vv-part-cover .acts button')].find((b) => b.textContent.trim() === 'Quitar').click());
+    await eventually(() => banner(browser), (state) => state === null, { message: 'the banner gone' });
+    assert.equal(await eventually(() => readFileSync(path.join(space, CHAPTER), 'utf8'), (now) => !now.includes('x-vivarium-cover'), { message: 'the fields cleared' }), original);
+    assert.ok(existsSync(path.join(space, CHAPTER_ASSETS, 'plaza.png')), 'the file stays in its folder');
+  } finally {
+    await app.close();
+    removeSpace(space);
+  }
+});

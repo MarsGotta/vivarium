@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import { KiBadge, KiButton, KiIcon } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { ZeedDecisionView, ZeedView } from '../../engine/bindings';
-import { decisionCount, plainOf, viewDay, zeedParagraph } from '../../rules/document-views';
+import { decisionCount, plainOf, savedDay, viewDay, zeedParagraph } from '../../rules/document-views';
 import { DocumentViewsStore } from '../../state/document-views.store';
 import { type NewParagraph, PARAGRAPH_HOST } from '../../state/paragraph-host';
 import { DaysPipe, DocRuns } from './doc-prose';
@@ -121,9 +121,14 @@ export class ZeedCard {
   readonly documentId = input.required<string>();
   readonly card = input.required<ZeedDecisionView>();
   protected readonly copy = es.docViews;
+  private readonly zeedCopy = es.zeedView;
+  /** The day the marker says, or, when it says none, the day the file's versions first had the decision: «14 nov, del historial». */
   protected readonly day = computed(() => {
-    const state = this.card().state;
-    return state.kind === 'decided' && state.on ? viewDay(state.on, new Date().getFullYear()) : null;
+    const card = this.card();
+    const state = card.state;
+    if (state.kind !== 'decided') return null;
+    if (state.on) return viewDay(state.on, new Date().getFullYear());
+    return card.decidedInHistory === null ? null : `${savedDay(card.decidedInHistory, Date.now() / 1000)}, ${this.zeedCopy.fromHistory}`;
   });
 }
 

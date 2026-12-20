@@ -1,4 +1,4 @@
-// gdd:outline-view-1 outline-view-2 outline-view-3 outline-view-4 outline-view-5 outline-view-6 outline-view-7 outline-view-8 outline-view-9 outline-view-10
+// gdd:outline-view-1 outline-view-2 outline-view-3 outline-view-4 outline-view-5 outline-view-6 outline-view-7 outline-view-8 outline-view-9 outline-view-10 outline-view-11
 // The Escaleta as a view (P19, DocEscaleta, DocEscaletaTablero and DocEscaletaEspecies): the Recorrido draws the work's
 // stations with what stands under each, the Tablero a column per station whose parts move through the tree's own move after
 // Vivarium says whether the move breaks the story's chronology, and the kit (or the author, in Ajustes) names the outline.
@@ -264,4 +264,19 @@ test('outline-view-10 · a double click on a card edits its paragraph of the out
     await inOutline(browser, 'dblclick', eve);
     await eventually(() => page(browser, 'editor'), (editor) => editor.exists && editor.title === 'Víspera', { message: 'outline-view-10: the eve opens in the editor' });
   });
+});
+
+test('outline-view-11 · a reading rule that names a turning point of a thread at a part keys that thread at its station, said as written', async () => {
+  const space = serialSpace();
+  const file = path.join(space, OUTLINE);
+  writeFileSync(file, readFileSync(file, 'utf8').replace('- **La subasta marca el reloj.**', '- **La subasta.** Punto de giro en 3 (I): nadie puja ya.\n- **La subasta marca el reloj.**'));
+  commitAt(space, 'Un giro en la escaleta', new Date(2026, 11, 18, 21, 0, 0));
+  await withOutline(async (browser) => {
+    const view = await openOutline(browser);
+    assert.deepEqual(view.lines.find((line) => line.name === 'La subasta').marks, ['', 'key', '2', ''], 'outline-view-11: the key at the station of part 3 (I)');
+    assert.deepEqual(view.lines.find((line) => line.name === 'Iris').marks, ['2', '2', '2', 'key'], 'outline-view-11: what is kept for the end keeps its key');
+    const tip = await browser.execute(() => [...document.querySelectorAll('.de-line[data-line] .de-key, .de-line .de-key')].map((key) => key.getAttribute('aria-label')));
+    assert.ok(tip.includes('Momento clave: Punto de giro en 3 (I): nadie puja ya'), `outline-view-11: the turning point is said as written, not as kept for the end: ${JSON.stringify(tip)}`);
+    assert.ok(tip.includes('Momento clave: Se guarda para el final: Que Iris lea Las cartas.'), `outline-view-11: ${JSON.stringify(tip)}`);
+  }, space);
 });

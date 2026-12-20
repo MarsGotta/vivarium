@@ -287,6 +287,7 @@ impl Engine {
             crate::kit::plan_label(&nodes[plan].level)
         });
         let plan = plan_prose(&directory, &nodes, at);
+        let part_item = part_item(plan.as_deref(), &kit, &nodes, at);
         let practice = read_prose(
             &store::Directory::open(&space)?,
             Path::new(&config.practice_guide),
@@ -308,6 +309,7 @@ impl Engine {
         );
         let preparation = Preparation {
             plan,
+            part_item,
             plan_label,
             roots,
             practice,
@@ -331,6 +333,22 @@ impl Engine {
             .ok_or_else(|| EngineError::NotFound(branch_id.to_owned()))?;
         Ok((state.root()?.to_owned(), work, open.document.clone()))
     }
+}
+
+/// The plan's item for the part at `at`, found by the name the outline's reader recognises.
+fn part_item(
+    plan: Option<&str>,
+    kit: &vivarium_core::Kit,
+    nodes: &[tree::Node],
+    at: usize,
+) -> Option<String> {
+    vivarium_core::plan_item(
+        &Document::parse(plan?.to_owned()),
+        &crate::kit::view_words(kit),
+        &tree::outline_known(nodes),
+        tree::plan_of(nodes, at),
+        at,
+    )
 }
 
 fn is_blank(preparation: &Preparation) -> bool {

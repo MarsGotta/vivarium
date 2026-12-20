@@ -12,7 +12,7 @@ use super::{
     ChatAnchor, ChatBranch, ChatProposal, ChatStage, ChatTurn, ChatUpdate, Conversation, LivePlan,
     orient,
 };
-use crate::agent::{self, AgentLayer, Assembly, Duty, Layers, SentContext, Stored};
+use crate::agent::{self, AgentLayer, Assembly, Layers, SentContext, Stored};
 use crate::ai::{
     self, Vivarium,
     claude::{Agent, ChatOutput, LiveTurn},
@@ -21,6 +21,7 @@ use crate::ai::{
 };
 use crate::engine::{EngineEvent, lock};
 use crate::payload::{ReviewSelection, ReviewStage, RootType};
+use crate::settings::Task;
 use crate::store::ReviewIntegrity;
 
 pub(crate) struct ProseProposal {
@@ -345,7 +346,7 @@ pub(crate) fn start(
                 prompt: &message,
                 system: system.as_deref(),
                 live: plan.as_ref(),
-                duty: Duty::Chat,
+                task: Task::Chat,
             };
             let stage = runtime.block_on(run(server, &agent, &scope, &ask, || {
                 publish(&events, &work_id, update(&conversation, &lock(&scope.live)));
@@ -366,7 +367,7 @@ struct Ask<'a> {
     /// The conversation's live Claude process, for a chat; drafts and Codex run turn by turn.
     live: Option<&'a LivePlan>,
     /// Whose model and effort the run asks for: the chat's, or the draft's.
-    duty: Duty,
+    task: Task,
 }
 
 pub(crate) fn start_draft(
@@ -382,12 +383,14 @@ pub(crate) fn start_draft(
         "vivarium-draft",
         scope.stop.clone(),
         move |running, runtime| {
+            // A draft gets the fixed layer the chat gets, worked out before the run starts.
+            let layer = crate::agent::fixed_layer(server.directory());
             let ask = Ask {
                 audit: &audit,
                 prompt: &prompt,
-                system: None,
+                system: layer.as_deref(),
                 live: None,
-                duty: Duty::Draft,
+                task: Task::Draft,
             };
             let mut stage = runtime.block_on(run(server, &agent, &scope, &ask, || {}));
             let proposal = if stage == ChatStage::Done {
@@ -548,7 +551,7 @@ async fn answer(
     ask: &Ask<'_>,
     lost: &CancellationToken,
 ) -> ChatStage {
-    let tuning = agent.tuning(ask.duty);
+    let tuning = agent.tuning(ask.task);
     if let (Some(claude), Some(plan)) = (agent.claude(), ask.live) {
         let turn = LiveTurn {
             work: &plan.work,
@@ -605,7 +608,7 @@ async fn run_agent(
     (address, token): (std::net::SocketAddr, &str),
 ) -> ChatStage {
     let Ask { prompt, system, .. } = *ask;
-    let tuning = agent.tuning(ask.duty);
+    let tuning = agent.tuning(ask.task);
     if let Some(claude) = agent.claude() {
         claude
             .chat(

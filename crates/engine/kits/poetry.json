@@ -379,13 +379,17 @@
   "by": ["por"],
   "on": ["el"],
   "of": "de",
+  "outline": {
+    "turning": ["punto de giro", "giro", "se tuerce", "cambia de rumbo"]
+  },
   "zeed": {
    "title": ["título"],
    "premise": ["premisa", "la obra en una frase"],
    "question": ["pregunta"],
    "answered": ["se contesta", "se responde"],
    "wants": ["quiere", "quieren"],
-   "fears": ["teme", "temen", "le cuesta", "les cuesta", "le da miedo"]
+   "fears": ["teme", "temen", "le cuesta", "les cuesta", "le da miedo"],
+    "swap": ["en la temporada"]
   }
  },
  "bringIn": {

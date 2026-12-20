@@ -10,7 +10,7 @@ import { MapControls } from './controls';
 import { MapAlone } from './alone';
 import { MapDetail } from './detail';
 import { MapLegend } from './legend';
-import { MapGraph } from './graph';
+import { MapGraph, type Moved } from './graph';
 import { MapEdgePanel, type SuggestionEnds } from './edge-panel';
 import { MapKnowledge } from './knowledge';
 import { MapLink, type NewLink } from './link';
@@ -121,6 +121,19 @@ export class WorkMap {
   });
   private readonly revision = signal(0);
   private readonly listening = this.listenForChanges();
+  /** The nodes the author put in place, by root; the file is her own choice and the engine keeps it. */
+  private readonly saved = resource({
+    params: () => ({ work: this.workId() }),
+    loader: ({ params }) => this.engine.mapPins(params.work).catch(() => []),
+  });
+  protected readonly pins = linkedSignal<ReadonlyMap<string, { x: number; y: number }>>(() => new Map((this.saved.hasValue() ? this.saved.value() : []).map((pin) => [pin.root, { x: pin.x, y: pin.y }] as const)));
+  /** The node being moved right now, drawn where the pointer holds it before it is kept. */
+  protected readonly moved = signal<Moved | null>(null);
+  /** The pins the map is drawn with: the kept ones, and the node being moved over them. */
+  private readonly drawnPins = computed(() => {
+    const moving = this.moved();
+    return moving ? new Map(this.pins()).set(moving.root, { x: moving.x, y: moving.y }) : this.pins();
+  });
   private drag: { pointer: number; x: number; y: number } | null = null;
 
   protected readonly copy = es.maps;
@@ -158,7 +171,7 @@ export class WorkMap {
     const view = this.view();
     if (view?.groupId !== this.group() || this.graph.error()) return null;
     const centre = this.mode() === 'around' ? this.centreId() : null;
-    return mapLayout(view, this.filters(), { mode: this.mode(), suggestions: this.suggestions(), centre, room: this.room() });
+    return mapLayout(view, this.filters(), { mode: this.mode(), suggestions: this.suggestions(), centre, room: this.room(), pins: this.drawnPins() });
   });
   /** What the graph draws: the layout, and the links of the root pointed at that the view leaves out, while its card is open. */
   protected readonly drawn = computed(() => {
@@ -259,6 +272,25 @@ export class WorkMap {
     this.moreRing.set(null);
     this.selection.set(id);
     this.around(id);
+  }
+
+  protected moveNode(at: Moved): void {
+    this.moved.set(at);
+  }
+
+  /** The node was put down: it stays there, as the author's own choice. A failed write leaves it where the links put it. */
+  protected putNode(at: Moved): void {
+    this.moved.set(null);
+    const before = this.pins();
+    this.pins.set(new Map(before).set(at.root, { x: at.x, y: at.y }));
+    void this.engine.pinMapNode(this.workId(), at.root, at.x, at.y).catch(() => this.pins.set(before));
+  }
+
+  /** «Reordenar»: the links place every node again. */
+  protected clearPins(): void {
+    const before = this.pins();
+    this.pins.set(new Map());
+    void this.engine.clearMapPins(this.workId()).catch(() => this.pins.set(before));
   }
 
   protected showMore(ring: MoreChip['ring']): void {

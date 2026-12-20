@@ -30,6 +30,9 @@ export class MapControls {
   readonly suggestions = input.required<boolean>();
   /** The types the drawing holds a root of: a chip whose type has none drawn is not shown as active (fix pass T16). */
   readonly drawn = input<ReadonlySet<string>>(new Set());
+  /** Whether the author has put some node in place: «Reordenar» lets the links place them all again. */
+  readonly pinned = input(false);
+  readonly reorder = output<void>();
   readonly modeChosen = output<MapMode>();
   readonly centreChosen = output<string>();
   readonly scope = output<string>();

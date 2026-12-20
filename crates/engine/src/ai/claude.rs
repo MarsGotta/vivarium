@@ -6,6 +6,7 @@ mod jobs;
 mod live;
 mod new_tree;
 pub(super) mod process;
+mod prompt;
 mod stream;
 #[cfg(test)]
 mod tests;
@@ -13,6 +14,8 @@ mod tests;
 pub(super) use chat::ChatOutput;
 pub(crate) use jobs::{Agent, Jobs};
 pub(super) use live::LiveTurn;
+pub(super) use prompt::PromptFile;
+pub(crate) use prompt::clear_stale;
 
 use std::ffi::OsString;
 use std::io;
@@ -20,7 +23,8 @@ use std::net::SocketAddr;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{ExitStatus, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use serde::Deserialize;
@@ -39,6 +43,8 @@ const LOGIN_TIMEOUT: Duration = Duration::from_secs(300);
 #[derive(Default)]
 pub(crate) struct Claude {
     path: Mutex<Option<OsString>>,
+    /// The app's cache folder, where the files of a run's fixed layer wait; none where there is none.
+    cache: OnceLock<PathBuf>,
     pub(in crate::ai) sessions: live::Sessions,
 }
 
@@ -54,6 +60,15 @@ impl ResetAt {
 }
 
 impl Claude {
+    /// Tells where the app keeps its cache. Only the first folder given counts.
+    pub(crate) fn use_cache(&self, folder: PathBuf) {
+        let _ = self.cache.set(folder);
+    }
+
+    pub(super) fn cache(&self) -> Option<&Path> {
+        self.cache.get().map(PathBuf::as_path)
+    }
+
     async fn command(&self, stop: &CancellationToken) -> io::Result<Command> {
         let launch = self.launch(stop).await?;
         Ok(process::command(launch.program, &launch.path))
@@ -69,14 +84,14 @@ impl Claude {
         if let Some(path) = cached.as_deref()
             && let Some(program) = executable(path, "claude")
         {
-            return Ok(live::Launch::new(program, path));
+            return Ok(live::Launch::new(program, path).caching(self.cache()));
         }
         *cached = None;
         let path = process::login_path(stop, SHELL_TIMEOUT)
             .await
             .map_err(io::Error::other)?;
         let program = executable(&path, "claude").ok_or(io::ErrorKind::NotFound)?;
-        let launch = live::Launch::new(program, &path);
+        let launch = live::Launch::new(program, &path).caching(self.cache());
         *cached = Some(path);
         Ok(launch)
     }
@@ -123,7 +138,8 @@ impl Claude {
         }
     }
 
-    /// A run with `tuning` flags (the model, the effort and the fallback of its duty) added to the launch.
+    /// A run with `tuning` flags (the model, the effort and the fallback of its duty) added to the launch,
+    /// and `system`, the fixed layer, as the end of its system prompt when it has one.
     #[allow(clippy::too_many_arguments)]
     pub(super) async fn run_editorial(
         &self,
@@ -133,7 +149,7 @@ impl Claude {
         report: impl FnMut(ReviewStage),
         close: bool,
         reset: &ResetAt,
-        tuning: &[String],
+        (tuning, system): (&[String], Option<&str>),
     ) -> ReviewStage {
         match self.status(stop).await {
             ClaudeStatus::Connected { .. } => {}
@@ -151,21 +167,41 @@ impl Claude {
         let Ok(command) = self.command(stop).await else {
             return ReviewStage::Error;
         };
-        observe(
+        let layer = match system
+            .map(|text| PromptFile::create(self.cache(), directory.path(), text))
+            .transpose()
+        {
+            Ok(layer) => layer,
+            Err(_) => return ReviewStage::Error,
+        };
+        let seen = AtomicUsize::new(0);
+        let stage = observe(
             review_command_with(
                 command,
                 directory.path(),
                 server.address,
                 &server.token,
                 prompt,
-                tuning,
+                (tuning, layer.as_ref().map(PromptFile::path)),
             ),
             stop,
             report,
             close,
-            &reset.0,
+            (&reset.0, &seen),
         )
-        .await
+        .await;
+        reached(stage, seen.load(Ordering::Acquire), server)
+    }
+}
+
+/// A run that says it is done has had every tool call it made reach Vivarium. A call that never did
+/// (the session to the tools was lost after the last one that did) is no finished run: what it would
+/// have proposed never arrived, and the author is told the tools could not be reached.
+fn reached(stage: ReviewStage, called: usize, server: &super::Running) -> ReviewStage {
+    if stage == ReviewStage::Done && called > server.calls.load(Ordering::Acquire) {
+        ReviewStage::McpUnavailable
+    } else {
+        stage
     }
 }
 
@@ -235,7 +271,7 @@ fn review_command(
     token: &str,
     prompt: &str,
 ) -> Command {
-    review_command_with(command, directory, address, token, prompt, &[])
+    review_command_with(command, directory, address, token, prompt, (&[], None))
 }
 
 fn review_command_with(
@@ -244,10 +280,13 @@ fn review_command_with(
     address: SocketAddr,
     token: &str,
     prompt: &str,
-    tuning: &[String],
+    (tuning, system): (&[String], Option<&Path>),
 ) -> Command {
     let mut command = agent_command(command, directory, address, token);
     command.args(tuning);
+    if let Some(file) = system {
+        command.arg("--append-system-prompt-file").arg(file);
+    }
     command.args(["--", prompt]);
     command
 }
@@ -314,7 +353,7 @@ async fn observe(
     stop: &CancellationToken,
     report: impl FnMut(ReviewStage),
     close: bool,
-    reset: &AtomicU64,
+    counts: (&AtomicU64, &AtomicUsize),
 ) -> ReviewStage {
     #[cfg(debug_assertions)]
     if std::env::var_os("VIVARIUM_CLAUDE_DEBUG").is_some() {
@@ -333,7 +372,7 @@ async fn observe(
     let stage = tokio::select! {
         biased;
         () = stop.cancelled() => ReviewStage::Cancelled,
-        stage = read_review(&mut child, report, close, reset) => stage,
+        stage = read_review(&mut child, report, close, counts) => stage,
     };
     if stage != ReviewStage::Done {
         process::terminate(&mut child).await;
@@ -345,7 +384,7 @@ async fn read_review(
     child: &mut Child,
     mut report: impl FnMut(ReviewStage),
     close: bool,
-    reset: &AtomicU64,
+    counts: (&AtomicU64, &AtomicUsize),
 ) -> ReviewStage {
     let Some(stdout) = child.stdout.take() else {
         return ReviewStage::Error;
@@ -355,7 +394,7 @@ async fn read_review(
         return ReviewStage::McpUnavailable;
     }
     report(ReviewStage::ReadingBranch);
-    let result = stream.finish(report, close, reset).await;
+    let result = stream.finish(report, close, counts).await;
     if result == ReviewStage::Done && !child.wait().await.is_ok_and(|status| status.success()) {
         return ReviewStage::Error;
     }

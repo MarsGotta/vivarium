@@ -159,3 +159,17 @@ Feature: Every block of the editor has a handle, as in Notion: drag it, open its
       Given a list of three items is selected whole
       When the author chooses «Texto» in the grip's menu
       Then each item is a paragraph
+
+  Rule: A block dragged from the editor onto another part or document of the navigator goes to the end of that file in one step: both files change or neither does, each over the bytes it was read with, and the move can be undone; round 11
+
+    @brief:block-handles @id:block-handles-20
+    Scenario: A block goes to another part and comes back
+      Given part 2 is open with its handle showing on its second block
+      When the author drags the grip onto the row of the chapter in the navigator, drops it, and presses «Deshacer»
+      Then the row wore its mark while the pointer was over it, no drop line was drawn in the text, the block reached the end of the chapter's file with its bytes and left part 2, and «Deshacer» left both files as they were
+
+    @brief:block-handles @id:block-handles-21
+    Scenario: A part with protected text takes no block
+      Given part 2 is open with its handle showing on its second block
+      When the author drops the block on the row of the published part
+      Then the author is told the text is protected and neither file changes

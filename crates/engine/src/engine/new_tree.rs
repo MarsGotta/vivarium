@@ -6,7 +6,7 @@ use vivarium_core::quote;
 
 use super::{Engine, EngineEvent, lock};
 use crate::{
-    Duty, EngineError, RootType, SpaceStatus,
+    EngineError, RootType, SpaceStatus, Task,
     store::{self, Outcome},
 };
 
@@ -187,7 +187,7 @@ impl Engine {
         let prompt = tree_prompt(&draft, &question, &kit.root_types)?;
         let mut reply = self
             .claude
-            .discuss_tree(prompt, self.space_tuning(Duty::Chat))
+            .discuss_tree(prompt, self.space_tuning(Task::Chat))
             .await?;
         reply
             .roots

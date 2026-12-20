@@ -1,5 +1,5 @@
 use super::*;
-use crate::doc_view::{ViewWords, ZeedWords, view_blocks};
+use crate::doc_view::{OutlineWords, ViewWords, ZeedWords, view_blocks};
 use crate::document::Document;
 use crate::mentions::MentionNames;
 
@@ -210,5 +210,109 @@ fn what_the_views_do_not_draw_stays_a_note_with_the_heading_it_was_written_under
             "3 (I). Nada todavía.",
         ],
         "the title goes with the premise; a list whose items do not all name a branch stays whole, and a paragraph that names none stays"
+    );
+}
+
+fn turning_words() -> ViewWords {
+    ViewWords {
+        outline: OutlineWords {
+            turning: vec!["giro".to_owned(), "punto de giro".to_owned()],
+        },
+        ..words()
+    }
+}
+
+fn read_with(source: &str, words: &ViewWords) -> (Vec<ViewBlock>, OutlineText) {
+    let document = Document::parse(source.to_owned());
+    let blocks = view_blocks(&document, words, &names());
+    let text = outline_text(
+        &document,
+        &blocks,
+        words,
+        &names(),
+        &tree(),
+        &["cómo leerla".to_owned()],
+    );
+    (blocks, text)
+}
+
+#[test]
+fn a_reading_rule_that_names_a_turning_point_at_a_part_keys_that_part_for_its_line() {
+    let source = "# Escaleta\n\n## Cómo leerla\n\n- **La subasta.** Punto de giro en 2 (I): nadie puja ya. Cada episodio la acerca.\n- **Iris.** Llega a las cartas en 1 (II).\n- Giro en 1 (I): Nora no dice nada, pero no nombra a nadie más.\n";
+    let (_, text) = read_with(source, &turning_words());
+    let turns: Vec<_> = text
+        .turns
+        .iter()
+        .map(|turn| (turn.target, turn.roots.clone(), turn.text.clone()))
+        .collect();
+    assert_eq!(
+        turns,
+        [
+            (
+                8,
+                vec!["subasta".to_owned()],
+                "Punto de giro en 2 (I): nadie puja ya".to_owned()
+            ),
+            (
+                3,
+                vec!["nora".to_owned()],
+                "Giro en 1 (I): Nora no dice nada, pero no nombra a nadie más".to_owned()
+            ),
+        ],
+        "a rule with no turning word, and one that names no part, key nothing"
+    );
+}
+
+#[test]
+fn with_no_turning_word_in_the_kit_no_rule_keys_anything() {
+    let source = "# Escaleta\n\n## Cómo leerla\n\n- **La subasta.** Punto de giro en 2 (I): nadie puja ya.\n";
+    let (_, text) = read_with(source, &words());
+    assert!(text.turns.is_empty());
+}
+
+#[test]
+fn a_heading_that_holds_the_label_of_one_branch_opens_its_section() {
+    let source = "# Escaleta\n\n## Lo que pasa en el episodio 2: la subasta\n\nCuando.\n\n## Episodio 1 y episodio 2\n\nNada.\n\n## Cómo leerla\n\nNada.\n";
+    let (blocks, text) = read_with(source, &words());
+    let section = |words: &str| {
+        blocks
+            .iter()
+            .position(|block| block.text.starts_with(words))
+            .and_then(|at| text.section_of[at])
+    };
+    assert_eq!(section("Lo que pasa"), Some(5));
+    assert_eq!(section("Cuando"), Some(5));
+    assert_eq!(
+        section("Episodio 1 y"),
+        Some(0),
+        "a heading that starts with a branch is that branch's, as before"
+    );
+    assert_eq!(section("Cómo leerla"), None);
+}
+
+#[test]
+fn the_plan_item_of_a_part_is_found_by_the_name_the_recognizer_reads() {
+    let plan = "Un plan.\n\n**Cuándo.** El 3 de octubre.\n\n- **Parte (I).** Nora vuelve sin las cartas. Nadie la espera.\n- **Capítulo 1, parte II.** No es una forma reconocida.\n\n**1 (II).** Iris la ve desde el faro.\n";
+    let document = Document::parse(plan.to_owned());
+    let item = |holder, open| plan_item(&document, &words(), &tree(), holder, open);
+    assert_eq!(
+        item(Some(2), 3).as_deref(),
+        Some("Nora vuelve sin las cartas. Nadie la espera."),
+        "«Parte (I)» names the part inside the chapter that holds the plan"
+    );
+    assert_eq!(
+        item(Some(2), 4).as_deref(),
+        Some("Iris la ve desde el faro."),
+        "«1 (II)» names the second part"
+    );
+    assert_eq!(
+        item(Some(2), 8),
+        None,
+        "a part of another chapter has no item"
+    );
+    assert_eq!(
+        item(None, 3),
+        None,
+        "«Parte (I)» alone names two parts, so without the plan's chapter it names none"
     );
 }

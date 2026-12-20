@@ -55,8 +55,8 @@ import type {
   AgentDocument,
   AgentDocumentView,
   AgentLayer,
-  Duty,
-  DutyRoute,
+  Task,
+  TaskRoute,
   Effort,
   MemoryView,
   BlockEdit,
@@ -108,6 +108,8 @@ import type {
   Migration,
   MigrationOffer,
   MigrationProblem,
+  ArchivedReceipt,
+  MapPin,
   MapView,
   Timeline,
   Calendar,
@@ -337,9 +339,9 @@ export const client = {
   agentMemory: (workId: string | null, layer: AgentLayer, slug: string) => call<MemoryView>('agent_memory', { workId, layer, slug }),
   deleteAgentMemory: (workId: string | null, layer: AgentLayer, slug: string) => call<void>('delete_agent_memory', { workId, layer, slug }),
   /** The model and the effort of each kind of task in the author space, with the defaults. */
-  agentModels: () => call<DutyRoute[]>('agent_models'),
-  chooseAgentModel: (duty: Duty, model: string | null, effort: Effort | null) =>
-    call<DutyRoute[]>('choose_agent_model', { duty, model, effort }),
+  agentModels: () => call<TaskRoute[]>('agent_models'),
+  chooseAgentModel: (task: Task, model: string | null, effort: Effort | null) =>
+    call<TaskRoute[]>('choose_agent_model', { task, model, effort }),
   /** What waits in the review tray «Por revisar». */
   tray: (workId: string | null) => call<TrayItem[]>('tray', { workId }),
   decideTray: (workId: string | null, id: string, decision: TrayDecision) => call<TrayItem[]>('decide_tray', { workId, id, decision }),
@@ -407,6 +409,13 @@ export const client = {
   /** The relationships a root belongs to, from their own files: no map is built. */
   rootRelations: (workId: string, rootId: string) => call<RootRelation[]>('root_relations', { workId, rootId }),
   workMap: (workId: string, group: string | null, current: string | null) => call<MapView>('work_map', { workId, group, current }),
+  // The nodes the author moved on the map (kept in `.vivarium/map-pins.json`), and «Reordenar», which clears them.
+  mapPins: (workId: string) => call<MapPin[]>('map_pins', { workId }),
+  pinMapNode: (workId: string, rootId: string, x: number, y: number) => call<MapPin[]>('pin_map_node', { workId, rootId, x, y }),
+  // Notes the bring-in kept in the archive whose type the kit has now: brought in as roots, or the proposal declined.
+  bringArchivedRoots: (workId: string, fingerprint: string) => call<ArchivedReceipt>('bring_archived_roots', { workId, fingerprint }),
+  declineArchivedRoots: (workId: string, fingerprint: string) => call<void>('decline_archived_roots', { workId, fingerprint }),
+  clearMapPins: (workId: string) => call<void>('clear_map_pins', { workId }),
   // What one line of the map is made of, and how many scenes its two ends share.
   mapEdge: (workId: string, first: string, second: string) => call<MapEdgeDetail>('map_edge', { workId, first, second }),
   // A labelled link is kept in the front matter of the root it starts from.
@@ -571,6 +580,7 @@ export const client = {
   addBranch: (workId: string, parentId: string | null, level: string | null) => call<AddedBranch>('add_branch', { workId, parentId, level }),
   // When the open branch's file last changed, and the versions that changed it, newest first.
   rootVersions: (workId: string, rootId: string) => call<VersionList>('root_versions', { workId, rootId }),
+  stillTyping: () => call<void>('still_typing', {}),
   branchVersions: (workId: string, branchId: string) => call<VersionList>('branch_versions', { workId, branchId }),
   // A version of the open branch as blocks, to be read without editing.
   versionText: (workId: string, branchId: string, versionId: string) => call<VersionText>('version_text', { workId, branchId, versionId }),
@@ -665,6 +675,9 @@ export const client = {
   /** The scenes of every part of the work, and the kinds of scene its kit names. */
   workScenes: (workId: string) => call<SceneList>('work_scenes', { workId }),
   /** Gives scenes an id, starts a scene, joins two, or writes what the author says about one; the branch is read again after. */
+  moveBlocks: (workId: string, move: { from: string; to: string; blockIds: string[]; base: string }) =>
+    call<void>('move_blocks', { workId, ...move }),
+  undoBlockMove: (workId: string, from: string, to: string) => call<void>('undo_block_move', { workId, from, to }),
   sceneAction: (workId: string, branchId: string, base: string, action: SceneAction) =>
     call<SceneReceipt>('scene_action', { workId, branchId, base, action }),
   /** What a check of who is present would read, before it starts. Nothing is asked of the AI. */

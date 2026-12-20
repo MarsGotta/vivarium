@@ -21,9 +21,11 @@
       } @else {
         <vv-editor-pane [focusedMode]="focused()" (focusRequested)="enterFocus()" />
       }
+      <vv-dictation-pill />
     </div>
     <!-- The views take the same place, the centre column: whatever they hold, the lateral and the panel keep their widths. -->
     <div class="views" [hidden]="!viewOpen()">
+    <vv-dictation-pill />
     <vv-author-page [framed]="true" />
     @if (metrics.view()) {
       <vv-metrics-pane />
@@ -51,7 +53,6 @@
   @if (focused()) {
     <div class="focus-bottom"><ki-kbd size="sm" [keys]="focusCopy.escape" /> {{ focusCopy.back }}</div>
   }
-  <vv-dictation-pill />
 </div>
 @if (cycleClose(); as target) {
   <vv-cycle-close [workId]="target.workId" [work]="title()" [branch]="target.branch" [justPublished]="target.justPublished" [run]="runClose"

@@ -737,11 +737,13 @@ const SHEET_PROFILE: &str = "# Lena Vidal\n\nLlegó con la marea.\n\n## Ficha\n\
 
 /// The owner's decision of 13 December («Los campos de una raíz viven solo en su ficha»; «llenar la ficha de las
 /// raíces y quitar la tabla que la repite dentro del texto»): a data table in a profile goes to the card's fields,
-/// the rows no field of the kit answers to are her own fields, and no table stays in the text. Fix pass S17: a
-/// person's «Por dentro» table («Clave | En Lena») goes the same way, and the «Ficha» heading goes with its table. Fix
-/// pass T19: a row fills a kit field only under the kit's own name; «Rol» and «Lo que quiere» keep the author's words.
+/// the rows no field of the kit answers to are her own fields, and the «Ficha» heading goes with its table. Her
+/// decision of 20 December 2026 corrects fix pass S17: a person's second «Por dentro» table («Clave | En Lena») is an
+/// analysis, so it stays in the text and fills no field. Fix pass T19: a row fills a kit field only under the kit's
+/// own name; «Rol» keeps the author's words.
 #[test]
-fn a_profile_with_a_data_table_fills_its_card_and_keeps_no_table_in_the_text() -> Test {
+fn a_profile_with_a_data_table_fills_its_card_and_keeps_a_second_analysis_table_in_the_text() -> Test
+{
     let files = converted(&[("noria/biblia/01-lena-vidal.md", SHEET_PROFILE)])?;
     let lena = text(&files, "noria/roots/characters/lena-vidal.md")?;
     assert!(
@@ -750,13 +752,19 @@ fn a_profile_with_a_data_table_fills_its_card_and_keeps_no_table_in_the_text() -
             &[
                 "x-vivarium-age: \"18 años, último curso\"",
                 "x-vivarium-fields:\n  - label: \"Rol\"\n    value: \"Quien busca\"\n  - label: \"Barca\"\n    value: \"La [Gaviota]",
-                "  - label: \"Lo que quiere\"\n    value: \"Volver a casa\"",
-                "  - label: \"Lo que teme\"\n    value: \"El mar\"",
-                "Llegó con la marea.\n\nViste de azul.\n\n## Por dentro\n\nQuiere volver.\n",
+                "Llegó con la marea.\n\nViste de azul.\n\n## Por dentro\n\nQuiere volver.\n\n| Clave | En Lena |\n| --- | --- |\n| Lo que quiere | Volver a casa |\n| Lo que teme | El mar |\n",
             ]
         ),
         "{lena}"
     );
-    assert!(!lena.contains('|') && !lena.contains("## Ficha"), "{lena}");
+    assert!(
+        !lena.contains("## Ficha") && !lena.contains("Campo"),
+        "{lena}"
+    );
+    // The analysis fills no field: its rows are not the card's.
+    assert!(
+        !lena.contains("label: \"Lo que quiere\"") && !lena.contains("x-vivarium-desire"),
+        "{lena}"
+    );
     Ok(())
 }

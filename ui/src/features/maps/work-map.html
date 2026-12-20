@@ -1,7 +1,7 @@
 <main class="map-page" [attr.aria-label]="mapLabel()">
 @if (view(); as data) {
   <vv-map-controls [view]="data" [mode]="mode()" [centre]="centre()" [roots]="roots()" [groupOption]="groupOption()" [filters]="filters()"
-    [suggestions]="suggestions()" [drawn]="drawnTypes()"
+    [suggestions]="suggestions()" [drawn]="drawnTypes()" [pinned]="pins().size > 0" (reorder)="clearPins()"
     (modeChosen)="chooseMode($event)" (centreChosen)="showOnly($event)" (scope)="chooseScope($event)" (typeToggled)="toggle($event)"
     (suggestionsToggled)="suggestions.set(!suggestions())" />
 }
@@ -10,7 +10,8 @@
   (lostpointercapture)="stopPan()">
   @if (drawn(); as drawing) {
     <div class="graph" [style.transform]="transform()">
-      <vv-map-graph [drawing]="drawing" [general]="general()" [selected]="selected()" [chosenEdge]="edgeKeyOf(chosenEdge())"
+      <vv-map-graph [drawing]="drawing" [general]="general()" [movable]="mode() !== 'around'"
+        (moving)="moveNode($event)" (placed)="putNode($event)" (moveCancelled)="moved.set(null)" [selected]="selected()" [chosenEdge]="edgeKeyOf(chosenEdge())"
         (selectedRoot)="select($event)" (openRoot)="openRoot.emit($event)" (showOnly)="showOnly($event)"
         (relate)="relate($event)" (linkFrom)="startLink($event)" (knows)="showKnowledge($event)"
         (edgeChosen)="chooseEdge($event)" (linked)="startLink($event.from, $event.to)" (moreChosen)="showMore($event)" />

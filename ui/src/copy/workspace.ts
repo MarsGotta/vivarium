@@ -329,6 +329,8 @@ export const workspaceCopy = {
     deletedGo: 'Ver Borrados',
     // The states the canvas does not draw. Proposed with the versions change; the person may rewrite them.
     unreadableList: 'No se pudieron leer las versiones.',
+    // Said when text saved on a branch the author switched away from could not be recorded on it without risk.
+    leftOut: 'Una parte de lo que escribiste en otra rama no está en ninguna versión. Tu texto sigue en su archivo.',
     unreadable: 'No se pudo leer esta versión.',
     notRestored: 'No se pudo recuperar esta versión.',
     // The months as the list writes them: «4 dic», «14 nov».

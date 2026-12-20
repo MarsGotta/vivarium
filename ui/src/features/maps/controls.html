@@ -38,6 +38,9 @@
       }
     </div>
   }
+  @if (pinned() && mode() !== 'around') {
+    <button type="button" class="vv-chip reorder" [attr.title]="copy.reorderTip" (click)="reorder.emit()">{{ copy.reorder }}</button>
+  }
   <span class="suggestions">
     <ki-switch size="sm" [checked]="suggestions()" [attr.aria-label]="copy.suggestions" (change)="suggestionsToggled.emit()"></ki-switch>
     <span class="vv-meta">{{ copy.suggestionsShort }}</span>

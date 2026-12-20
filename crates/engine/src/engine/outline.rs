@@ -7,8 +7,7 @@ use std::path::Path;
 use serde::Serialize;
 use ts_rs::TS;
 use vivarium_core::{
-    Kit, NumberingMode, OutlineNode, Status, outline_links, person_links, plan_excerpt, split,
-    word_count,
+    Kit, OutlineNode, Status, outline_links, person_links, plan_excerpt, split, word_count,
 };
 
 use super::Engine;
@@ -305,16 +304,7 @@ fn section(
 
 /// What the outline's reader needs of each branch.
 pub(crate) fn known(nodes: &[Node]) -> Vec<OutlineNode> {
-    nodes
-        .iter()
-        .map(|node| OutlineNode {
-            noun: node.level.noun.clone(),
-            number: node.number,
-            by_siblings: node.level.numbering.mode == NumberingMode::Siblings,
-            title: node.title.clone(),
-            parent: node.parent,
-        })
-        .collect()
+    tree::outline_known(nodes)
 }
 
 fn day_of(node: &Node, kit: &Kit) -> Option<String> {

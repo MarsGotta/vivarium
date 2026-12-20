@@ -53,6 +53,8 @@
 .centre,
 .views {
   grid-area: centre;
+  /* Holds the dictation notice, which stands inside the text, as the design draws it. */
+  position: relative;
   display: flex;
   min-width: 0;
   min-height: 0;

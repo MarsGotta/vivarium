@@ -90,6 +90,15 @@ test('dictate-2 · the button and the shortcut dictate into the editor at the ca
   await page(browser, 'click', BUTTON, 'statusBar');
   await eventually(() => page(browser, 'find', PILL), listed);
   assert.equal((await page(browser, 'find', STOP_BUTTON, 'statusBar')).length, 1);
+  // dictation-settings-6: the notice stands inside the text column, centred on it, not on the window.
+  const placed = await browser.execute(() => {
+    const pill = [...document.querySelectorAll('.vv-pop[role="status"]')].find((item) => item.textContent.includes('Dictando en'));
+    const column = pill.closest('.centre').getBoundingClientRect();
+    const box = pill.getBoundingClientRect();
+    return { centre: Math.round(box.left + box.width / 2), column: Math.round(column.left + column.width / 2), inside: box.top >= column.top && box.bottom <= column.bottom };
+  });
+  assert.ok(Math.abs(placed.centre - placed.column) <= 1, `the notice is centred on the text column: ${JSON.stringify(placed)}`);
+  assert.equal(placed.inside, true, 'the notice is inside the text column');
   await page(browser, 'click', STOP_BUTTON, 'statusBar');
   await eventually(() => page(browser, 'editor'), (editor) => editor.blocks.at(-1).text === `${LAST_BLOCK} ${WORDS}`, { message: 'the dictated words in the editor' });
   await eventually(() => page(browser, 'find', PILL), (hits) => hits.length === 0);

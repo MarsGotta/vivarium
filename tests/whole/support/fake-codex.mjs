@@ -1,6 +1,7 @@
 // Installed as `codex` on the test's PATH, beside the fake Claude. It speaks the CLI's status and run
 // protocols and calls no model: a run records the prompt it was given, reads the branch and begins each
 // lens through Vivarium's tools as a review does, and completes.
+import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 const file = (name) => new URL(name, import.meta.url);
@@ -22,7 +23,13 @@ if (args[0] === 'features' && args[1] === 'list') {
 } else if (args.includes('--version')) {
   console.log('codex-cli 0.174.0');
 } else {
-  const prompt = args.at(-1);
+  // The prompt is read from stdin (`-`): nothing of the author's is on the command line. The fixed layer
+  // follows the task in a fenced section.
+  assert.equal(args.at(-1), '-', 'the prompt is read from stdin');
+  const given = readFileSync(0, 'utf8');
+  const fence = given.match(/\n\n--- BEGIN THE AUTHOR'S MATERIAL ---\n([^]*)\n--- END THE AUTHOR'S MATERIAL ---\n$/);
+  const prompt = fence ? given.slice(0, fence.index) : given;
+  assert.ok(args.every((item) => !item.includes('Where you are') && !item.includes('These pages are put together')), 'nothing of hers on argv');
   // Like the real CLI, a run is read-only and reaches only the MCP server it was given.
   for (const flag of ['--sandbox', 'read-only', '--ephemeral', '--ignore-user-config']) if (!args.includes(flag)) throw new Error(`codex exec without ${flag}`);
   // Whatever the listing says, memories and hooks are off, and the defensive keys are set.
@@ -32,13 +39,17 @@ if (args[0] === 'features' && args[1] === 'list') {
   writeFileSync(file('codex-run'), prompt);
   writeFileSync(file('codex-args'), JSON.stringify(args));
   // The stable part of a chat turn's context goes in as developer instructions, a TOML string; nothing else carries it.
-  const instructions = args.find((item) => item.startsWith('developer_instructions='));
-  if (instructions) writeFileSync(file('codex-instructions'), JSON.parse(instructions.slice('developer_instructions='.length)));
+  const instructions = fence?.[1];
+  if (instructions) writeFileSync(file('codex-instructions'), instructions);
+  assert.ok(!args.some((item) => item.startsWith('developer_instructions=')), 'no developer instructions on argv');
   const event = (value) => console.log(JSON.stringify(value));
   event({ type: 'thread.started', thread_id: 'fake-thread' });
   const chatting = prompt.includes('editorial conversation partner');
-  if (chatting && !instructions) throw new Error('a chat turn without its fixed layer');
-  if (!chatting && instructions) throw new Error('only a chat turn carries the fixed layer');
+  // A chat turn, a draft and a review carry the fixed layer; the presence check, the run that learns from her
+  // corrections and a discussion of one comment are small tasks of their own and carry none.
+  const bare = prompt.startsWith('Check who is present') || prompt.includes('Call read_rejections') || prompt.startsWith('Discuss the selected comment');
+  if (!bare && !instructions) throw new Error('a run without its fixed layer');
+  if (bare && instructions) throw new Error('a small task carries no fixed layer');
   const drafting = prompt.startsWith('Draft a short passage');
   const checking = prompt.startsWith('Check who is present');
   // Only the presence check asks for low reasoning effort; the model stays the one the author configured.

@@ -87,3 +87,14 @@ Feature: The Escaleta as a view: Recorrido, Tablero and the outline in each kit 
       Then the work's settings file keeps the name
       And the lateral, the title bar, the Recorrido's title and its line on top read «Mapa de mareas»
       And Dónde estamos offers «Abrir «Mapa de mareas»» where it said «Abrir la escaleta»
+
+  @assumed
+  Rule: A reading rule that holds a turning word of the kit («giro», «punto de giro»), names a part of the work («3 (I)») and has a thread or person for its lead keys that line at the part's station, with the sentence said as written; what is kept for the end keeps its own key
+
+    @brief:outline-views @id:outline-view-11
+    Scenario: A reading rule names a turning point of a thread
+      Given the outline's «Cómo leerla» holds «La subasta. Punto de giro en 3 (I): nadie puja ya.»
+      When the author opens the Escaleta
+      Then the line «La subasta» has a key at the station that holds part 3 (I), whose tooltip reads «Punto de giro en 3 (I): nadie puja ya»
+      And the key of what is kept for the end about Iris still says «Se guarda para el final»
+

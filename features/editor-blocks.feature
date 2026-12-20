@@ -72,3 +72,23 @@ Feature: The editor edits every block it can model, with live preview and a slas
       Given part 2 holds a heading, a paragraph, lists, a quote, a table, fenced code, a "* * *" break, an HTML block, a footnote and an underlined heading
       When the author types a letter and deletes it, and waits 4 seconds
       Then the file is byte for byte as it was
+
+  Rule: A comment of the file (an HTML comment, from "<!--" to "-->") is edited as raw text in its block, a plain field with no formatting, and is saved byte for byte; owner decision of 2026-12-20
+
+    @brief:editor-blocks @id:editor-blocks-10
+    Scenario: The comment is edited as typed and saved as typed
+      Given part 2 holds the comment "<!-- nota suelta del archivo -->" between two paragraphs
+      When the author presses the comment, adds " y  más" before its closing "-->", and leaves the field with Esc
+      Then the file holds "<!-- nota suelta del archivo y  más -->", every other byte is as it was, and the part still shows its blocks
+
+    @brief:editor-blocks @id:editor-blocks-11
+    Scenario: What stops being one comment is never saved
+      Given the comment of part 2 is open as a field
+      When the author deletes its closing "-->"
+      Then the field says it is not a comment, the file is as it was, and leaving the field puts back the last comment text
+
+    @brief:editor-blocks @id:editor-blocks-12
+    Scenario: A footnote definition, an underlined heading and the marker of a scene stay read-only
+      Given part 2 holds a footnote definition, an underlined heading and a scene marker
+      When the author presses each of them
+      Then none opens a field and the file is as it was

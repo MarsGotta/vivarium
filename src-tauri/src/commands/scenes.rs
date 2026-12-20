@@ -21,6 +21,8 @@ area! {
     accept_presence,
     dismiss_presence,
     set_scene_presence,
+    move_blocks,
+    undo_block_move,
 }
 
 #[tauri::command]
@@ -174,6 +176,36 @@ async fn set_scene_presence(
 ) -> Reply<()> {
     blocking(&engine, move |engine| {
         engine.set_scene_presence(&work_id, &branch_id, scene, &root, said)
+    })
+    .await
+}
+
+/// Moves blocks of the open part to the end of another part or document, both files in one step.
+#[tauri::command]
+async fn move_blocks(
+    engine: State<'_, Engine>,
+    work_id: String,
+    from: String,
+    to: String,
+    block_ids: Vec<String>,
+    base: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.move_blocks(&work_id, &from, &to, &block_ids, &base)
+    })
+    .await
+}
+
+/// Takes back the move made last, while both files still hold what it wrote.
+#[tauri::command]
+async fn undo_block_move(
+    engine: State<'_, Engine>,
+    work_id: String,
+    from: String,
+    to: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.undo_block_move(&work_id, &from, &to)
     })
     .await
 }

@@ -452,12 +452,11 @@ fn kind_type(kit: &str, kind: &str) -> Option<&'static crate::payload::RootType>
 
 /// The front matter a data sheet in a root's text gives it, and the text without the sheet: a row a field of
 /// the kit answers to goes to that field (unless the plan already gave it), and the rest are the author's own
-/// fields, each with her words for it. No table of data stays in the text; a person's profile gives also the
-/// tables a generic word heads («| Clave | En Nora |»).
+/// fields, each with her words for it. No data sheet stays in the text, but an analysis table («| Clave | En Nora |»)
+/// is text and stays (the author's decision of 20 December 2026: one source for each fact).
 fn sheet_front(kit: &str, kind: &str, planned: &[String], prose: &str) -> (Vec<String>, String) {
     let root_type = kind_type(kit, kind);
-    let person = root_type.is_some_and(|root_type| root_type.relation_member);
-    let Some(taken) = vivarium_core::take_sheet(prose, person) else {
+    let Some(taken) = vivarium_core::take_sheet(prose) else {
         return (Vec::new(), prose.to_owned());
     };
     let fields = root_type.map_or(&[][..], |root_type| root_type.fields.as_slice());

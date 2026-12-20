@@ -160,6 +160,7 @@ fn review_tools() -> Option<Vec<Tool>> {
     let mut tools = Vec::from(context_tools()?);
     tools.extend(story::context_tools()?);
     tools.extend(skill_tools::definitions()?);
+    tools.extend(agent_tools::definitions()?);
     tools.push(
         Tool::new(
             BEGIN_LENS,
@@ -315,7 +316,11 @@ pub(super) fn for_close() -> Option<Vec<Tool>> {
 /// The tools of a propagation: everything a run reads, and one proposal tool for one place.
 pub(super) fn for_propagation() -> Option<Vec<Tool>> {
     let mut tools = all(true)?;
-    tools.retain(|tool| !matches!(tool.name.as_ref(), PROPOSE_COMMENT | BEGIN_LENS));
+    // A propagation gets no fixed layer, so none of the reads that layer speaks of.
+    tools.retain(|tool| {
+        !matches!(tool.name.as_ref(), PROPOSE_COMMENT | BEGIN_LENS)
+            && !agent_tools::handles(tool.name.as_ref())
+    });
     tools.push(Tool::new(
         "propose_change",
         "Proposes the change that tells the new version in one place that still tells the replaced one. Path is the place's id; the quote is the exact saved sentence that tells a retired phrase, and the replacement tells the new version without any retired phrase. One proposal for each sentence; the author decides each.",
@@ -1216,6 +1221,9 @@ mod tests {
                 "read_setups",
                 skill_tools::LIST_SKILLS,
                 skill_tools::READ_SKILL,
+                agent_tools::READ_MEMORY,
+                agent_tools::SEARCH_MEMORY,
+                agent_tools::SEARCH_CONVERSATIONS,
                 BEGIN_LENS,
                 PROPOSE_COMMENT
             ]
@@ -1226,6 +1234,55 @@ mod tests {
                     .as_ref()
                     .and_then(|notes| notes.read_only_hint),
                 Some(true)
+            );
+        }
+    }
+
+    /// agent-run-layer-2: the runs that get the fixed layer get the reads it speaks of, and only reads.
+    #[test]
+    fn a_review_and_a_close_read_what_the_team_keeps_and_neither_writes_it() {
+        let reads = [
+            agent_tools::READ_MEMORY,
+            agent_tools::SEARCH_MEMORY,
+            agent_tools::SEARCH_CONVERSATIONS,
+        ];
+        for (run, list) in [("review", all(true)), ("close", for_close())] {
+            let tools = list.unwrap_or_default();
+            for read in reads {
+                let found = tools.iter().find(|tool| tool.name == read);
+                assert_eq!(
+                    found
+                        .and_then(|tool| tool.annotations.as_ref())
+                        .and_then(|notes| notes.read_only_hint),
+                    Some(true),
+                    "{run}: {read} only reads"
+                );
+            }
+            for write in [
+                memory_tools::PROPOSE_MEMORY,
+                memory_tools::PROPOSE_SKILL,
+                memory_tools::READ_AUTHOR_NOTES,
+            ] {
+                assert!(
+                    !tools.iter().any(|tool| tool.name == write),
+                    "{run} does not offer {write}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_propagation_and_a_discussion_get_no_fixed_layer_and_so_no_reads_of_it() {
+        for (run, list) in [
+            ("propagation", for_propagation()),
+            ("discussion", discussion_tools()),
+        ] {
+            assert!(
+                !list
+                    .unwrap_or_default()
+                    .iter()
+                    .any(|tool| agent_tools::handles(&tool.name)),
+                "{run}"
             );
         }
     }

@@ -3,8 +3,8 @@ import type { Node as ProseNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { CommentCard, CommentPlacement, CommentRange } from '../engine/bindings';
-import { textOffset, textPosition } from '../engine/offsets';
 import { BLOCK_ID, FIXED } from '../rules/blocks';
+import { hasWords, offsetOfPosition, positionOfOffset, wordsOf } from './block-text';
 
 export interface Anchor {
   id: string;
@@ -78,8 +78,26 @@ export function mapAnchor(anchor: Anchor, tr: Transaction): Anchor {
   return { ...anchor, range };
 }
 
-function quoteIn(doc: ProseNode, from: number, to: number): string {
-  return doc.textBetween(from, to, '\n\n', '\0');
+/** What a range of the document says in the words the engine keeps a comment's quote in: blocks apart by a blank line, the texts of a list, a quote or a table by a line break, and a barrier for what is not prose. */
+export function quoteIn(doc: ProseNode, from: number, to: number): string {
+  const parts: string[] = [];
+  doc.forEach((node, pos) => {
+    if (pos + node.nodeSize <= from || pos >= to) return;
+    if (!hasWords(node)) {
+      parts.push('\0');
+      return;
+    }
+    const span = clip(node, pos, from, to);
+    if (span) parts.push(wordsOf(node).text.slice(span.start, span.end));
+  });
+  return parts.join('\n\n');
+}
+
+/** The part of a block's words a range of the document covers, when it covers any. */
+function clip(node: ProseNode, pos: number, from: number, to: number): { start: number; end: number } | null {
+  const start = offsetOfPosition(node, pos, from, 'start');
+  const end = offsetOfPosition(node, pos, to, 'end');
+  return start < end ? { start, end } : null;
 }
 
 export function readAnchors(doc: ProseNode, cards: readonly CommentCard[]): Anchor[] {
@@ -120,10 +138,11 @@ function drawAnchor({ id, range, fixed }: Anchor, active: string | null): Decora
   return Decoration.inline(range.from, range.to, { class: className, 'data-comment-id': id });
 }
 
+/** Where an offset of a block's words stands in the document: a paragraph or heading's own text, or a list, quote or table's texts one after the other. */
 export function positionOf(doc: ProseNode, id: string, units: number): number | null {
   let position: number | null = null;
   doc.forEach((node, pos) => {
-    if (node.isTextblock && node.attrs[BLOCK_ID] === id && units <= node.content.size) position = textPosition(pos, units);
+    if (hasWords(node) && node.attrs[BLOCK_ID] === id && units <= wordsOf(node).text.length) position = positionOfOffset(node, pos, units);
   });
   return position;
 }
@@ -133,10 +152,9 @@ export function rangesOf(doc: ProseNode, from: number, to: number): CommentRange
   const ranges: CommentRange[] = [];
   doc.forEach((node, pos) => {
     const blockId = node.attrs[BLOCK_ID] as string | null;
-    if (!node.isTextblock || !blockId) return;
-    const start = Math.max(0, textOffset(pos, from));
-    const end = Math.min(node.content.size, textOffset(pos, to));
-    if (start < end) ranges.push({ blockId, start, end });
+    if (!hasWords(node) || !blockId) return;
+    const span = clip(node, pos, from, to);
+    if (span) ranges.push({ blockId, ...span });
   });
   return ranges;
 }

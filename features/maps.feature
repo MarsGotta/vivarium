@@ -27,3 +27,15 @@ Feature: Map the roots of a work
 
   Scenario: maps-6 Match the map artboards
     Then the general and chapter maps match their light and dark artboards
+
+  @assumed
+  Rule: A node moved on the map stays where the author put it, as her own choice kept under ".vivarium/", and «Reordenar» lets the links place every node again
+
+    Scenario: maps-11 Move a node and have it stay
+      Given the general map is open
+      When the author holds Option and drags a node somewhere else (the node menu says so), and then reopens the map
+      Then the node is drawn where she put it, and every other node is where the links put it
+      And ".vivarium/map-pins.json" holds the point under the root's id and the root's own file is byte-identical
+      When the author presses «Reordenar»
+      Then every node is where the links put it and the file holds no point
+      And a plain drag of a node onto another still asks for the words of a line, and «Alrededor de» keeps its rings

@@ -48,6 +48,8 @@ export const documentsCopy = {
     outline: 'Escaleta',
     tone: 'Tono',
     people_count: '{n} {label}',
+    fromHistory: 'del historial',
+    watches: 'Si una decisión cambia, Vivarium busca en la obra lo que la contradice',
     addPremise: 'Añadir la obra en una frase',
     addQuestion: 'Añadir la pregunta',
     addPerson: 'Añadir protagonista',

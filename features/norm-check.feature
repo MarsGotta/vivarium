@@ -130,3 +130,13 @@ Feature: Checking a part against the Spanish norm
       When the author presses "Comprobar" with part 2 open
       Then the check panel and the title bar's "Comprobar" match "design/canvas/Comprobar.dc.html" in light and "design/canvas/OscuroComprobar.dc.html" in dark in layout, spacing, sizes, type, colors, icons and copy, with the panel's heading "Comprobar antes de publicar", its first step "Sin IA" marked "hecho", and in it "Norma: 2 guiones en vez de raya, 1 comillas rectas" with "Arreglar los 3"
       And the check panel shows none of the spelling line, the names that look like roots, the "Oficio de esta parte" card, the "Consistencia" and "Corrección" steps, or, at its end, the counts, "Nada bloquea: tú decides cuándo está lista." and "Marcar como publicada…", because later changes bring them
+
+  Rule: The norm reads the words of headings, list items, quotes and table cells where the editor shows them (the backlog row marks-in-rich-blocks)
+
+    @brief:norm-check @id:norm-15
+    Scenario: A slip inside a heading, a list item, a quote or a table cell is marked and fixed in place
+      Given a part with a heading "El faro...", a list item "Iris dijo  hola", a quote "-Nora sube..." and a table cell "el  faro"
+      When the author presses "Comprobar"
+      Then each of those words is underlined in the text where it is written, and no Markdown marker is underlined
+      When the author presses "Arreglar"
+      Then only those words change, the heading, the list, the quote and the table keep their markers and layout, and one Command-Z brings back the text before the fix

@@ -24,6 +24,7 @@
               role="treeitem"
               tabindex="-1"
               [attr.data-branch]="row.id"
+              [attr.data-takes-blocks]="row.headless ? null : ''"
               [style.padding-left.px]="indent(row)"
               [attr.aria-expanded]="row.container ? isOpen(row) : null"
               [attr.aria-selected]="isCurrent(row)"

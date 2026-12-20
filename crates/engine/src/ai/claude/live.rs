@@ -13,7 +13,7 @@ mod tests;
 
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::Duration;
@@ -35,6 +35,8 @@ const IDLE: Duration = Duration::from_secs(15 * 60);
 pub(in crate::ai) struct Launch {
     pub(super) program: PathBuf,
     pub(super) path: OsString,
+    /// The app's cache folder, where the file of a process's fixed layer waits.
+    pub(super) cache: Option<PathBuf>,
 }
 
 impl Launch {
@@ -42,7 +44,13 @@ impl Launch {
         Self {
             program,
             path: path.to_owned(),
+            cache: None,
         }
+    }
+
+    pub(super) fn caching(mut self, cache: Option<&Path>) -> Self {
+        self.cache = cache.map(Path::to_owned);
+        self
     }
 }
 

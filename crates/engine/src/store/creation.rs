@@ -147,7 +147,7 @@ impl Store {
 
     pub(crate) fn finish_creation(&mut self, files: &[SavedFile]) {
         for file in files {
-            self.pending.remove(&file.path);
+            self.forget(&file.path);
         }
     }
 }

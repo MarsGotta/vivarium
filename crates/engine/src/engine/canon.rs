@@ -136,6 +136,7 @@ impl Engine {
                     automatic: version.automatic,
                 })
                 .collect(),
+            left_out: self.left_out(),
         })
     }
 
@@ -242,7 +243,7 @@ impl Engine {
         if !canon::exists(&work, document) {
             return Err(EngineError::NotFound(document.to_owned()));
         }
-        let model = self.model_for(Task::Migration)?;
+        let model = self.model_for_work(Task::Migration, &work)?;
         let audit = lock(&self.state).store.review_integrity(work.clone());
         let write = self.attribution_writer(&work, document);
         let (send, receive) = mpsc::channel();

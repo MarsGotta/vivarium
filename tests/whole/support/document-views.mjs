@@ -132,6 +132,8 @@ export function viewHelpers() {
           foot: text(c.querySelector('footer')),
         })) : [],
         leads: zeed ? [...zeed.querySelectorAll('.leads .vv-chip')].filter(shown).map(text) : [],
+        swap: zeed ? text([...zeed.querySelectorAll('.ds-swap')].find(shown) || null) : null,
+        watches: zeed ? text([...zeed.querySelectorAll('.leads .watches')].find(shown) || null) : null,
         notes: root ? [...root.querySelectorAll('vv-doc-notes .note')].filter(shown).map(text) : [],
         editing: [...document.querySelectorAll('.vv-in-place-editor [contenteditable="true"]')].filter(shown).map(text),
         asking: root ? text([...root.querySelectorAll('[role="alertdialog"]')].find(shown) || null) : null,

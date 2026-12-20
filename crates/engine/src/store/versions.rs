@@ -3,6 +3,8 @@
 //! Versions use a private index built from one parent and the store's saved bytes. Git never runs
 //! the author's filters. The real index is refreshed only for entries that still match the parent.
 
+#[cfg(test)]
+mod branch_tests;
 mod chosen;
 mod named;
 mod snapshot;
@@ -173,6 +175,58 @@ pub(crate) struct SavedFile {
     pub(crate) path: PathBuf,
     bytes: Vec<u8>,
     mode: &'static str,
+    /// What was checked out when the bytes were saved.
+    on: CheckedOut,
+}
+
+/// What the repository had checked out when some bytes were saved.
+#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum CheckedOut {
+    /// Nobody looked: the bytes go where HEAD is when they are recorded.
+    #[default]
+    Unknown,
+    /// A detached HEAD.
+    Detached,
+    /// The branch, as its full ref name.
+    Branch(String),
+}
+
+impl CheckedOut {
+    /// What the repository of the space has checked out now, read from its HEAD file without running git.
+    /// Unknown when there is no repository at the space or its HEAD says nothing readable.
+    pub(crate) fn of(file: &Path) -> Self {
+        let Some(head) = file
+            .ancestors()
+            .skip(1)
+            .map(|dir| dir.join(".git"))
+            .find(|git| git.is_dir())
+            .and_then(|git| fs::read(git.join("HEAD")).ok())
+        else {
+            return Self::Unknown;
+        };
+        let head = String::from_utf8_lossy(&head);
+        let head = head.trim();
+        match head.strip_prefix("ref:").map(str::trim) {
+            // A repository of another ref format says nothing readable here.
+            Some(reference) if reference.ends_with("/.invalid") => Self::Unknown,
+            Some(reference) if reference.starts_with("refs/heads/") => {
+                Self::Branch(reference.to_owned())
+            }
+            Some(_) => Self::Unknown,
+            None if head.len() >= 40 && head.chars().all(|c| c.is_ascii_hexdigit()) => {
+                Self::Detached
+            }
+            None => Self::Unknown,
+        }
+    }
+
+    fn is_here(&self, head: &Head) -> bool {
+        match self {
+            Self::Unknown => true,
+            Self::Detached => head.branch.is_none(),
+            Self::Branch(branch) => head.branch.as_deref() == Some(branch),
+        }
+    }
 }
 
 impl SavedFile {
@@ -185,6 +239,7 @@ impl SavedFile {
             path: path.to_owned(),
             bytes: Vec::new(),
             mode: "0",
+            on: CheckedOut::Unknown,
         }
     }
 
@@ -193,12 +248,30 @@ impl SavedFile {
             path: path.to_path_buf(),
             bytes,
             mode: if executable(path) { "100755" } else { "100644" },
+            on: CheckedOut::Unknown,
         }
+    }
+
+    /// The same bytes, saved while `on` was checked out.
+    pub(crate) fn saved_on(mut self, on: CheckedOut) -> Self {
+        self.on = on;
+        self
+    }
+
+    pub(crate) fn checked_out(&self) -> &CheckedOut {
+        &self.on
     }
 }
 
 /// Records one automatic version from the store's saved bytes.
 pub(crate) fn record(root: &Path, files: &[SavedFile], expected: bool) -> Outcome {
+    record_batch(root, files, expected).0
+}
+
+/// Records the saved bytes, each on the branch that was checked out when it was saved, and says whether
+/// some could not be recorded on theirs without risk (the branch is gone, or another work tree has it
+/// checked out) and were left out of the versions.
+pub(crate) fn record_batch(root: &Path, files: &[SavedFile], expected: bool) -> (Outcome, bool) {
     let settings_path = root.join(super::review::SPACE_SETTINGS);
     // Both instances must see the latest saved settings while deciding whether to publish a
     // queued snapshot. Formatting does not supersede a save. The lock stays held through HEAD's advance.
@@ -209,7 +282,7 @@ pub(crate) fn record(root: &Path, files: &[SavedFile], expected: bool) -> Outcom
         .transpose()
     {
         Ok(settings) => settings,
-        Err(_) => return Outcome::Failed,
+        Err(_) => return (Outcome::Failed, false),
     };
     let git = Git::new(root);
     let files: Vec<_> = files
@@ -225,21 +298,132 @@ pub(crate) fn record(root: &Path, files: &[SavedFile], expected: bool) -> Outcom
         })
         .collect();
     if files.is_empty() {
-        return Outcome::Nothing;
+        return (Outcome::Nothing, false);
     }
     if !git.keeps() {
-        return if expected || git.unavailable() {
+        let outcome = if expected || git.unavailable() {
             Outcome::Failed
         } else {
             Outcome::Nothing
         };
+        return (outcome, false);
     }
-    let Some(lock) = IndexLock::new(&git) else {
+    let Some(seen) = Head::read(&git) else {
+        return (Outcome::Failed, false);
+    };
+    let (here, away): (Vec<_>, Vec<_>) = files
+        .into_iter()
+        .partition(|(_, file)| file.on.is_here(&seen));
+    let outcome = record_here(&git, &seen, &here);
+    record_away_groups(&git, outcome, away)
+}
+
+/// Records what was saved on other branches than the one checked out, each group on its own branch, and
+/// joins what became of them with `outcome`, that of the files of the branch checked out.
+fn record_away_groups(
+    git: &Git,
+    mut outcome: Outcome,
+    away: Vec<(String, &SavedFile)>,
+) -> (Outcome, bool) {
+    let mut left_out = false;
+    let mut by_branch: BTreeMap<&CheckedOut, Vec<(String, &SavedFile)>> = BTreeMap::new();
+    for (path, file) in away {
+        by_branch.entry(&file.on).or_default().push((path, file));
+    }
+    for (on, files) in by_branch {
+        outcome = match (outcome, record_away(git, on, &files)) {
+            (Outcome::Failed, _) | (_, Away::Failed) => Outcome::Failed,
+            (Outcome::Nothing, Away::Recorded(id)) => Outcome::Recorded(id),
+            (kept, Away::LeftOut) => {
+                left_out = true;
+                kept
+            }
+            (kept, _) => kept,
+        };
+    }
+    (outcome, left_out)
+}
+
+/// The saved files that belong to the branch checked out now.
+fn record_here(git: &Git, seen: &Head, files: &[(String, &SavedFile)]) -> Outcome {
+    if files.is_empty() {
+        return Outcome::Nothing;
+    }
+    let Some(lock) = IndexLock::new(git) else {
         return Outcome::Failed;
     };
-    prepare(&git, &files, None)
-        .map(|version| version.map_or(Outcome::Nothing, |version| version.finish(&git, lock)))
+    prepare(git, files, None)
+        // The author may have switched branch since the files were sorted: they wait for another pause.
+        .map(|version| version.filter(|version| version.head.branch == seen.branch))
+        .map(|version| version.map_or(Outcome::Nothing, |version| version.finish(git, lock)))
         .unwrap_or(Outcome::Failed)
+}
+
+/// What became of bytes saved on a branch that is not the one checked out now.
+enum Away {
+    Recorded(String),
+    Nothing,
+    Failed,
+    /// They cannot be recorded on their branch without risk, and are recorded nowhere.
+    LeftOut,
+}
+
+/// Records bytes saved on `on` by writing the tree and the commit straight to that branch's ref, without
+/// checking it out: the branch the author has checked out, her index and her work tree are never touched.
+/// Whoever else drives the repository meanwhile wins: the ref moves only from the commit the version was
+/// built on.
+fn record_away(git: &Git, on: &CheckedOut, files: &[(String, &SavedFile)]) -> Away {
+    let CheckedOut::Branch(branch) = on else {
+        // Saved on a detached HEAD that is not detached now: no branch to put it on.
+        return Away::LeftOut;
+    };
+    let parent = match away_parent(git, branch) {
+        Ok(parent) => parent,
+        Err(away) => return away,
+    };
+    let Some(scratch) = Scratch::new(git) else {
+        return Away::Failed;
+    };
+    let index = scratch.index();
+    let Some(changes) = stage_saved(git, &index, Some(&parent), files) else {
+        return Away::Failed;
+    };
+    if changes.is_empty() {
+        return Away::Nothing;
+    }
+    let version = tree_of(git, &index)
+        .and_then(|tree| commit(git, &tree, Some(&parent), AUTOMATIC, None, None));
+    let Some(version) = version else {
+        return Away::Failed;
+    };
+    let moved = git.advance(branch, &version, &parent, || {
+        git.idle()
+            && Head::read(git).is_some_and(|head| head.branch.as_deref() != Some(branch.as_str()))
+    });
+    moved.map_or(Away::Failed, |()| Away::Recorded(version))
+}
+
+/// The commit `branch` is at, when it is safe to record on it without checking it out: nothing of the
+/// author's is half done, no other work tree of the repository has the branch checked out under its own
+/// index, and the branch is still there.
+fn away_parent(git: &Git, branch: &str) -> Result<String, Away> {
+    if !git.idle() {
+        return Err(Away::Failed);
+    }
+    let linked =
+        fs::read_dir(git.dir().join("worktrees")).is_ok_and(|mut dir| dir.next().is_some());
+    if linked {
+        return Err(Away::LeftOut);
+    }
+    git.read(&["rev-parse", "--verify", "--quiet", branch], &[])
+        .map(text)
+        .ok_or_else(|| {
+            if git.missing_ref(branch) {
+                Away::LeftOut
+            } else {
+                Away::Failed
+            }
+        })
 }
 
 /// Checkpoints the current bytes and publishes the recovery before replacing the manuscript.
@@ -260,6 +444,7 @@ pub(crate) fn recover(
         bytes: selected,
         path: current.path.clone(),
         mode: current.mode,
+        on: CheckedOut::Unknown,
     };
     if !publish_recovery(&git, path, &restored, &current.bytes) {
         return Err(version_refused());

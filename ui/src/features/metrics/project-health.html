@@ -17,6 +17,9 @@
               }
             </span>
           }
+          @if (archivedOf(row.item); as proposal) {
+            <vv-archived-roots [workId]="proposal.workId" [archived]="proposal.archived" (settled)="archivedSettled()" />
+          }
           @if (repairing(row.item); as repair) {
             <vv-link-repair [workId]="repair.workId" [rootId]="repair.rootId" [target]="repair.target"
               (repaired)="repaired()" (cancelled)="asking.set(null)" />

@@ -7,6 +7,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 const file = (name) => new URL(name, import.meta.url);
 const cli = path.basename(process.argv[1]);
 const args = process.argv.slice(2);
+// Codex reads its prompt from stdin; the task comes first and the fixed layer after it, fenced.
+const prompt = cli === 'codex' && args.at(-1) === '-' ? readFileSync(0, 'utf8').split('\n\n--- BEGIN THE AUTHOR\'S MATERIAL ---')[0] : args.at(-1);
 const config = JSON.parse(readFileSync(file('consistency.json')));
 const log = (event) => console.log(JSON.stringify(event));
 const run = args.includes('exec') || args[0] === '-p';
@@ -85,9 +87,9 @@ async function check() {
   const tools = await mcp('tools/list');
   assert.deepEqual(tools.tools.map(({ name }) => name).sort(),
     ['begin_lens', 'list_branches', 'list_roots', 'list_scenes', 'list_skills', 'propose_comment', 'query_graph', 'read_branch', 'read_canon', 'read_character_functions', 'read_craft_metrics',
-      'read_decisions', 'read_knowledge', 'read_notebook', 'read_preferences', 'read_root', 'read_scene', 'read_scene_checks', 'read_setups', 'read_skill', 'read_story_state', 'read_style', 'read_task_context', 'read_timeline', 'read_voice', 'read_where_we_are', 'read_work_document', 'search_canon']);
+      'read_decisions', 'read_knowledge', 'read_memory', 'read_notebook', 'read_preferences', 'read_root', 'read_scene', 'read_scene_checks', 'read_setups', 'read_skill', 'read_story_state', 'read_style', 'read_task_context', 'read_timeline', 'read_voice', 'read_where_we_are', 'read_work_document', 'search_canon', 'search_conversations', 'search_memory']);
   if (config.failure === 'hold') await untilReleased();
-  const branch = args.at(-1).match(/branch id "([^"]+)"/)[1];
+  const branch = prompt.match(/branch id "([^"]+)"/)[1];
   let uses = 0;
   // Claude reports each tool call in its stream, as the real CLI does; a tool the engine has no stage for cuts the run.
   const call = async (name, arguments_ = {}, { refused = false } = {}) => {
@@ -99,8 +101,8 @@ async function check() {
     return reply.content[0].text;
   };
   // The check's copy-editing pass: only the norm lens, with the passages the fixed rules report left alone.
-  if (args.at(-1).includes('Review these lenses in order: norm.')) {
-    writeFileSync(file(`${cli}-copyedit`), args.at(-1));
+  if (prompt.includes('Review these lenses in order: norm.')) {
+    writeFileSync(file(`${cli}-copyedit`), prompt);
     await call('read_branch', { branch });
     await call('begin_lens', { lens: 'norm' });
     await call('propose_comment', { branch, quote: 'culpa suya', label: 'norma', rationale: 'Mejor una coma antes de «que era».' });
@@ -109,13 +111,13 @@ async function check() {
     return;
   }
   // The check asks the engine who knows what, instead of comparing the roots' lines itself.
-  assert.match(args.at(-1), /read_story_state/);
-  assert.match(args.at(-1), /read_knowledge with this branch/);
-  assert.match(args.at(-1), /read_timeline/);
-  assert.match(args.at(-1), /search_canon/);
+  assert.match(prompt, /read_story_state/);
+  assert.match(prompt, /read_knowledge with this branch/);
+  assert.match(prompt, /read_timeline/);
+  assert.match(prompt, /search_canon/);
   // ...and what the scenes' times and the roots' lines already warn about, so it proposes only the indirect cases (scene-ledger-7).
-  assert.match(args.at(-1), /read_scene_checks with this branch/);
-  assert.match(args.at(-1), /read_knowledge with a scene id/);
+  assert.match(prompt, /read_scene_checks with this branch/);
+  assert.match(prompt, /read_knowledge with a scene id/);
   const state = JSON.parse(await call('read_story_state'));
   const knowledge = JSON.parse(await call('read_knowledge', { branch }));
   const timeline = JSON.parse(await call('read_timeline'));

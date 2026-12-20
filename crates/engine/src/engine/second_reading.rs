@@ -77,7 +77,7 @@ impl Engine {
         let enabled = self.second_reading_setting(None)?;
         let (work, revision) = self.reading_target(work_id, branch_id)?;
         let writer = super::drafts::accepted_writer(&work, branch_id);
-        let review = self.model_for(Task::Review)?;
+        let review = self.model_for_work(Task::Review, &work)?;
         let reader = choose_reader(writer, connected, review);
         let log = read_log(&work);
         Ok(SecondReadingState {
@@ -104,7 +104,7 @@ impl Engine {
     ) -> Result<SecondReadingState, EngineError> {
         let (work, revision) = self.reading_target(work_id, branch_id)?;
         let writer = super::drafts::accepted_writer(&work, branch_id);
-        let review = self.model_for(Task::Review)?;
+        let review = self.model_for_work(Task::Review, &work)?;
         let Some((reader, same_model)) = choose_reader(writer, connected, review) else {
             self.record_reading(
                 &work,

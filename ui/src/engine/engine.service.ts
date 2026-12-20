@@ -107,6 +107,11 @@ export class Engine {
   readonly whereWeAreView = client.whereWeAreView;
   readonly closeWork = client.closeWork;
   readonly workMap = client.workMap;
+  readonly mapPins = client.mapPins;
+  readonly bringArchivedRoots = client.bringArchivedRoots;
+  readonly declineArchivedRoots = client.declineArchivedRoots;
+  readonly pinMapNode = client.pinMapNode;
+  readonly clearMapPins = client.clearMapPins;
   readonly mapEdge = client.mapEdge;
   readonly addLink = client.addLink;
   readonly changeLink = client.changeLink;
@@ -198,6 +203,7 @@ export class Engine {
   readonly createSpaceDocument = client.createSpaceDocument;
   readonly branchPreparation = client.branchPreparation;
   readonly addBranch = client.addBranch;
+  readonly stillTyping = client.stillTyping;
   readonly branchVersions = client.branchVersions;
   readonly rootVersions = client.rootVersions;
   readonly versionText = client.versionText;
@@ -257,6 +263,8 @@ export class Engine {
   readonly storyFunctions = client.storyFunctions;
   readonly storySetups = client.storySetups;
   readonly sceneAction = client.sceneAction;
+  readonly moveBlocks = client.moveBlocks;
+  readonly undoBlockMove = client.undoBlockMove;
   readonly sceneVersionText = client.sceneVersionText;
   readonly setBranchState = client.setBranchState;
   readonly unlockBranch = client.unlockBranch;

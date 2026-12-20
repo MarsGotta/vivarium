@@ -5,8 +5,8 @@ use tauri::State;
 use vivarium_engine::{
     AgentContext, AgentDocument, AgentDocumentView, AgentLayer, ChatAction, ChatRequest,
     ClaudeStatus, CloseDecision, CodexStatus, Conversation, CycleClose, DiscussionRequest,
-    DraftAction, DraftState, Duty, DutyRoute, Effort, Engine, EngineError, MemoryView, Model,
-    ReviewSelection, ReviewStage, SecondReadingSkip, SecondReadingState, SecondReadingTrigger,
+    DraftAction, DraftState, Effort, Engine, EngineError, MemoryView, Model, ReviewSelection,
+    ReviewStage, SecondReadingSkip, SecondReadingState, SecondReadingTrigger, Task, TaskRoute,
     TrayDecision, TrayItem, UndoScope,
 };
 
@@ -448,7 +448,7 @@ async fn delete_agent_memory(
 
 /// The model and the effort of each kind of task in the author space, with the defaults.
 #[tauri::command]
-async fn agent_models(engine: State<'_, Engine>) -> Reply<Vec<DutyRoute>> {
+async fn agent_models(engine: State<'_, Engine>) -> Reply<Vec<TaskRoute>> {
     let (_, codex) = connections(&engine).await;
     blocking(&engine, move |engine| engine.agent_models(codex)).await
 }
@@ -457,13 +457,13 @@ async fn agent_models(engine: State<'_, Engine>) -> Reply<Vec<DutyRoute>> {
 #[tauri::command]
 async fn choose_agent_model(
     engine: State<'_, Engine>,
-    duty: Duty,
+    task: Task,
     model: Option<String>,
     effort: Option<Effort>,
-) -> Reply<Vec<DutyRoute>> {
+) -> Reply<Vec<TaskRoute>> {
     let (_, codex) = connections(&engine).await;
     blocking(&engine, move |engine| {
-        engine.choose_agent_model(duty, model, effort, codex)
+        engine.choose_agent_model(task, model, effort, codex)
     })
     .await
 }

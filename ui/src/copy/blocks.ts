@@ -18,5 +18,13 @@ export const blocksCopy = {
     // Said where the handle would be, while the text is protected.
     protectedLine: 'El texto está protegido: desbloquéalo para mover o cambiar bloques.',
     selected: 'Bloque seleccionado',
+    // Said after a block is dragged from the editor onto another part or document of the navigator.
+    movedOne: 'Bloque movido a «{name}»',
+    movedMany: 'Bloques movidos a «{name}»',
+    moveUndone: 'Bloques de vuelta en su sitio',
+    moveLocked: 'El texto de «{name}» está protegido: desbloquéalo para mover bloques ahí. No se ha movido nada.',
+    moveStale: 'Un archivo cambió fuera de Vivarium. No se ha movido nada.',
+    moveFailed: 'No se ha podido mover el bloque. No ha cambiado ningún archivo.',
+    undo: 'Deshacer',
   },
 } as const;

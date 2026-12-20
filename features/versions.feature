@@ -95,3 +95,38 @@ Feature: Versions of a branch
       Given a fresh copy of the space, with part 2 open in the editor, whose git configuration and author have no identity
       When the author types "Las gaviotas seguían a las barcas." at the end of its last paragraph, it is saved, and the author types nothing for 5 minutes
       Then the new version's author and committer are "Vivarium <vivarium@localhost>"
+
+  @assumed
+  Rule: Saved text is recorded on the branch that was checked out when it was saved, even if the branch switched before the pause, without ever moving the author's checked-out branch or touching her index or work tree; when that cannot be done safely nothing is recorded and Versiones says so calmly
+
+    @brief:versions @id:versions-9
+    Scenario: A branch switch between a save and the pause records the saved bytes on the branch of the save
+      Given part 2 is open in the editor and the space keeps versions on the branch "main"
+      When the author types "Las gaviotas seguían a las barcas." at the end of its last paragraph, and it is saved
+      And the author, or another program, switches the space to a new branch "otra" before the pause ends
+      And the author types nothing for 5 minutes
+      Then the engine records one version holding "part-2.md" exactly as it was saved on the branch "main"
+      And the branch "otra" is still checked out, still at the commit it was at, and her index and work tree are as she left them
+      And the screen shows no hash, no branch of the repository and no word "commit"
+
+    @brief:versions @id:versions-10
+    Scenario: What cannot be recorded on its own branch without risk is recorded nowhere and Versiones says so
+      Given part 2 is open in the editor and the author saved text on the branch "main"
+      When "main" is deleted, or is checked out in another work tree of the repository, or the text was saved on a detached head and a branch is checked out now, before the pause ends
+      Then no version is recorded for that text, no branch is created or moved, and the text stays in its file
+      And the Versions tab shows "Una parte de lo que escribiste en otra rama no está en ninguna versión. Tu texto sigue en su archivo."
+      When a version is recorded afterwards
+      Then that line is gone
+
+    @brief:versions @id:versions-11
+    Scenario: A program that commits to the same branch while a version is recorded loses nothing
+      Given part 2 is open in the editor and the author saved text on the branch "main"
+      When another program commits to "main" while the engine records the version, with the branch checked out or not
+      Then every commit of the other program is in the history of "main" and the saved text is in a version
+
+    @brief:versions @id:versions-12
+    Scenario: The pause counts from the last keystroke, not from the last save
+      Given part 2 is open in the editor, the author saved text and 5 minutes have gone by since that save
+      When the author types again before the next save, so that the editor tells the engine she is still typing
+      Then no version is recorded until 5 minutes after her last keystroke
+      And closing the work or quitting the app records what was saved at once

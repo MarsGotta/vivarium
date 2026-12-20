@@ -90,7 +90,7 @@ export class DraftCard {
     const workId = this.work.work()?.id;
     const branchId = this.work.current()?.id;
     if (!workId || !branchId || !this.editor) return;
-    const marks = await this.engine.branchMentions(workId, branchId, this.editor.mentionParagraphs()).catch(() => []);
+    const marks = await this.engine.branchMentions(workId, branchId, this.editor.mentionBlocks()).catch(() => []);
     if (!this.destroy.destroyed && request === this.mentionRequest) this.editor.showMentions(groupMentions(marks));
   }
 
