@@ -240,14 +240,14 @@ importers:
         specifier: 5.3.1
         version: 5.3.1
       '@kimen/angular':
-        specifier: 0.10.0
-        version: 0.10.0(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(@angular/forms@22.3.2(@angular/common@22.3.2(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(@angular/platform-browser@22.3.2(@angular/common@22.3.2(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2)))(rxjs@7.8.2))(rxjs@7.8.2)
+        specifier: 0.14.0
+        version: 0.14.0(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(@angular/forms@22.3.2(@angular/common@22.3.2(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(@angular/platform-browser@22.3.2(@angular/common@22.3.2(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2)))(rxjs@7.8.2))(rxjs@7.8.2)
       '@kimen/elements':
-        specifier: 0.10.0
-        version: 0.10.0
+        specifier: 0.14.0
+        version: 0.14.0
       '@kimen/tokens':
-        specifier: 0.10.0
-        version: 0.10.0
+        specifier: 0.14.0
+        version: 0.14.0
       '@tauri-apps/api':
         specifier: 2.13.0
         version: 2.13.0
@@ -996,18 +996,18 @@ packages:
     peerDependencies:
       tslib: '2'
 
-  '@kimen/angular@0.10.0':
-    resolution: {integrity: sha512-8p2KhrWAQ32rDVo6Ps68mOAizAVZBmgxYe1DeocgnvM7oa/JZd1prJqkHgq1JPkvUoRJe0SgDSkRRTD/L96ewg==}
+  '@kimen/angular@0.14.0':
+    resolution: {integrity: sha512-LenBkbSFNiVX0ca1e3Vts6q7OSBYyAc3qJ6e8g4bpZ8OhhfLr+t53HxpbAPsPj2jPPFldrcl1sQAmlRU7VQGog==}
     peerDependencies:
       '@angular/core': ^22.0.0
       '@angular/forms': ^22.0.0
       rxjs: ^7.8.0
 
-  '@kimen/elements@0.10.0':
-    resolution: {integrity: sha512-Bl3R2MtpLLoyCILZv3NVMDpsCqLLrFkQE2jb/Qwj2n4TxsgdtOBRncBRgHii1Gco/x8NQp6bJHctaSkPMCCEgA==}
+  '@kimen/elements@0.14.0':
+    resolution: {integrity: sha512-np/QnXP3FpoNKEiPrPYePE/Xuh1T4e19AJkwEYzROY2VYS2oho3SBoW6G5z+c8vtRedvnzM1yfTO5C2me7yC+A==}
 
-  '@kimen/tokens@0.10.0':
-    resolution: {integrity: sha512-qzHp22xmPyLlyfnr5HYwoseToAYHIMRoI1IhwSkaQW79OYSTWs2hRDxrbTJN3VeqpOMIZwHvWHSDLHWTVhepzw==}
+  '@kimen/tokens@0.14.0':
+    resolution: {integrity: sha512-bOcEQMKTIupqjtYtQx07mxeF9Riqo4DzEl8DNDETg0/q/3CQjtLH8qfvRxUNQnbMrLBBbkEBFVlZ22sm3wiqvw==}
     hasBin: true
 
   '@listr2/prompt-adapter-inquirer@4.3.4':
@@ -3691,17 +3691,17 @@ snapshots:
       '@jsonjoy.com/codegen': 17.67.0(tslib@2.9.1)
       tslib: 2.9.1
 
-  '@kimen/angular@0.10.0(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(@angular/forms@22.3.2(@angular/common@22.3.2(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(@angular/platform-browser@22.3.2(@angular/common@22.3.2(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2)))(rxjs@7.8.2))(rxjs@7.8.2)':
+  '@kimen/angular@0.14.0(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(@angular/forms@22.3.2(@angular/common@22.3.2(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(@angular/platform-browser@22.3.2(@angular/common@22.3.2(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2)))(rxjs@7.8.2))(rxjs@7.8.2)':
     dependencies:
       '@angular/core': 22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2)
       '@angular/forms': 22.3.2(@angular/common@22.3.2(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(@angular/platform-browser@22.3.2(@angular/common@22.3.2(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2)))(rxjs@7.8.2)
-      '@kimen/elements': 0.10.0
+      '@kimen/elements': 0.14.0
       rxjs: 7.8.2
       tslib: 2.9.1
 
-  '@kimen/elements@0.10.0': {}
+  '@kimen/elements@0.14.0': {}
 
-  '@kimen/tokens@0.10.0':
+  '@kimen/tokens@0.14.0':
     dependencies:
       '@csstools/css-tokenizer': 4.0.3
       style-dictionary: 5.8.0

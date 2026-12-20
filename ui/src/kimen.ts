@@ -1,3 +1,5 @@
+// Kimen's own words (close, copy and collapse buttons, field messages) follow the page's lang="es" once the Spanish pack is registered.
+import '@kimen/elements/locales/es';
 // The glyphs the interface draws: each one is registered by its own import, before an icon mounts.
 import '@kimen/elements/icons/check';
 import '@kimen/elements/icons/brain';
