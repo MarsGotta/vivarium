@@ -853,3 +853,6 @@
 .vv-st[data-st="bor"] { background: linear-gradient(90deg, var(--vv-ink-3) 50%, transparent 50%); }
 .vv-doc-h2 { margin: 0; font-size: 13px; line-height: 20px; font-weight: 600; color: var(--vv-ink); display: flex; align-items: center; gap: 8px; }
 .vv-doc-h2 .vv-meta { font-weight: 400; }
+/* Kimen 0.14 draws small fields at body-1 (13 px); the boards draw them at caption-2 (12 px), as Kimen 0.10 did. Every
+   element that re-derives the theme gets it back; Ajustes keeps its own 13 px above. */
+:root, [data-ki-theme] { --ki-input-sm-font-size: var(--ki-typography-size-caption-2); }
