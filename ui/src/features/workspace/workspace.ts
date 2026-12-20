@@ -318,9 +318,9 @@ export class Workspace {
     const current = this.store.current();
     const kind = this.store.work()?.documents.find((document) => document.id === current?.id)?.kind;
     const trail = (current?.trail ?? []).filter((level): level is string => Boolean(level));
-    // Semilla and Tono live in Raíces (PropDocumento: «Mírame otra vez / Raíces / Semilla»).
+    // Semilla and Tono live in Raíces (PropDocumento: «Mareas / Raíces / Semilla»).
     if (kind === 'zeed' || kind === 'tone') return [es.roots.tab, ...trail];
-    // The Escaleta heads Ramas (PropModelo): «Mírame otra vez / Ramas / Escaleta» (S42).
+    // The Escaleta heads Ramas (PropModelo): «Mareas / Ramas / Escaleta» (S42).
     if (kind === 'outline') return [es.navigator.tab, ...trail];
     return kind === 'whereWeAre' ? [es.notebook.name, ...trail] : trail;
   }

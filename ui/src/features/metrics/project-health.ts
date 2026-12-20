@@ -189,7 +189,7 @@ export class ProjectHealth {
     this.store.health.reload();
   }
 
-  /** «Dejarlo en Anya Butler»: the root that keeps the alias. */
+  /** «Dejarlo en Aida Barnes»: the root that keeps the alias. */
   protected keep(root: string): string {
     return fill(this.copy.rows.aliasKeep, { root });
   }

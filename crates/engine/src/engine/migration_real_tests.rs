@@ -1318,7 +1318,7 @@ fn vivariums_keys_come_first_and_the_sources_other_keys_follow() -> Test {
     Ok(())
 }
 
-const SHORT_LIST: &str = "- frase: la llave del faro\n  motivo: \"Teo ya no guarda la llave del faro, que ahora tiene Ines desde el principio de la segunda temporada (Rio, 11 de diciembre de 2026).\"\n- frase: el cerrojo del faro\n  motivo: \"Teo ya no guarda la llave del faro, que ahora tiene Ines desde el principio de la segunda temporada (Rio, 12 de diciembre de 2026).\"\n- frase: el farol azul\n  motivo: \"El farol azul se apaga (11 de diciembre de 2026).\"\n- frase: la verja cerrada\n  motivo: La verja nunca estuvo cerrada\n";
+const SHORT_LIST: &str = "- frase: la llave del faro\n  motivo: \"Teo ya no guarda la llave del faro, que ahora tiene Ines desde el principio de la segunda temporada (Ria, 11 de diciembre de 2026).\"\n- frase: el cerrojo del faro\n  motivo: \"Teo ya no guarda la llave del faro, que ahora tiene Ines desde el principio de la segunda temporada (Ria, 12 de diciembre de 2026).\"\n- frase: el farol azul\n  motivo: \"El farol azul se apaga (11 de diciembre de 2026).\"\n- frase: la verja cerrada\n  motivo: La verja nunca estuvo cerrada\n";
 
 fn short_list_files() -> Result<std::collections::BTreeMap<String, Vec<u8>>, Box<dyn Error>> {
     let (_dir, space, engine) = started()?;

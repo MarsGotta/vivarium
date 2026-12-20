@@ -219,7 +219,7 @@ test('real-11, real-12, real-13, real-14, real-15 · after the bring-in the libr
       (texts) => texts.some((text) => text.includes('Sigues en')),
       { message: 'the footer of the work saying where to follow' },
     );
-    // The card says it in short, as PropBiblioteca does («Sigues en 8 · Anya (III)»); the whole place is its tooltip.
+    // The card says it in short, as PropBiblioteca does («Sigues en 8 · Aida (III)»); the whole place is its tooltip.
     assert.ok(footer.some((text) => text.includes('Sigues en 4 · Teo (I) | 2 · La tormenta › 4 · Teo › Parte (I)')), footer.join(' || '));
     await openWork(second.browser, TITLE);
     const rows = await expandAll(second.browser);

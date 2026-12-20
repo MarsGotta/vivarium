@@ -37,7 +37,7 @@ export class TimelineDays {
     });
   }
 
-  /** «2 · Santa Cecilia» when the band holds it, else «2»; the whole name stays in the band's title. */
+  /** «2 · Santa Clarisa» when the band holds it, else «2»; the whole name stays in the band's title. */
   protected bandText(label: string, width: number): string {
     return bandLabel(label, (width / 100) * this.axisWidth());
   }

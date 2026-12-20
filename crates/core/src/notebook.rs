@@ -84,7 +84,7 @@ pub fn with_text(source: &str, text: &str) -> String {
 mod tests {
     use super::*;
 
-    const FRONT: &str = "---\ntype: Decision\ntitle: \"Sin cámara\"\nx-vivarium-retired-phrases:\n  - \"luz roja\"\n  - \"graba\"\nx-vivarium-state: decidida\nx-other: keep\n---\n";
+    const FRONT: &str = "---\ntype: Decision\ntitle: \"Sin faro\"\nx-vivarium-retired-phrases:\n  - \"luz verde\"\n  - \"sigue\"\nx-vivarium-state: decidida\nx-other: keep\n---\n";
 
     fn list(front: &str) -> Vec<String> {
         RootHeader::read(front)
@@ -130,7 +130,7 @@ mod tests {
 
     #[test]
     fn the_same_list_is_the_same_bytes() -> Result<(), &'static str> {
-        let same = ["luz roja".to_owned(), "graba".to_owned()];
+        let same = ["luz verde".to_owned(), "sigue".to_owned()];
         assert_eq!(
             with_list(FRONT, "x-vivarium-retired-phrases", &same).as_deref(),
             Some(FRONT)

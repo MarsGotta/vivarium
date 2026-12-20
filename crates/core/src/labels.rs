@@ -77,7 +77,7 @@ fn one(node: &Yaml<'_>) -> Option<String> {
     (!text.is_empty()).then_some(text)
 }
 
-/// A value that is a list or a single word, as a list. `Anya, Elise` in one string is two names.
+/// A value that is a list or a single word, as a list. `Aida, Edith` in one string is two names.
 fn many(node: &Yaml<'_>) -> Vec<String> {
     match node {
         Yaml::Sequence(items) => items.iter().filter_map(one).collect(),
@@ -346,7 +346,7 @@ pub fn rows_of(text: &str, from: usize, to: usize) -> Vec<Row> {
     lines.iter().filter_map(|line| bullet(line)).collect()
 }
 
-/// The two names of a title such as «Anya y Elise» or «Maddie Delaney y Leo Anderson»: exactly one
+/// The two names of a title such as «Aida y Edith» or «Mollie Donovan y Lev Atkinson»: exactly one
 /// « y » between two non-empty names, and no comma.
 #[must_use]
 pub fn split_pair(title: &str) -> Option<(String, String)> {
@@ -369,28 +369,28 @@ mod tests {
 
     #[test]
     fn a_vivarium_block_gives_its_labels() {
-        let text = "---\ntitle: X\nvivarium:\n  tipo: Relación\n  entre: [Anya Butler, Elise Zakaria]\n  alias: [Anya, Butler]\n---\n\nTexto.\n";
+        let text = "---\ntitle: X\nvivarium:\n  tipo: Relación\n  entre: [Aida Barnes, Edith Zapater]\n  alias: [Aida, Barnes]\n---\n\nTexto.\n";
         let labels = read_labels(text);
         assert_eq!(labels.kind.as_deref(), Some("relación"));
-        assert_eq!(labels.between, ["Anya Butler", "Elise Zakaria"]);
-        assert_eq!(labels.aliases, ["Anya", "Butler"]);
+        assert_eq!(labels.between, ["Aida Barnes", "Edith Zapater"]);
+        assert_eq!(labels.aliases, ["Aida", "Barnes"]);
     }
 
     #[test]
     fn the_links_a_file_declares_are_read_as_they_are_written() {
-        let text = "---\nvivarium:\n  vinculos: [\"Elise Zakaria: vive aquí, y vuelve\", \"Anya Butler: la visita\"]\n---\n";
+        let text = "---\nvivarium:\n  vinculos: [\"Edith Zapater: vive aquí, y vuelve\", \"Aida Barnes: la visita\"]\n---\n";
         assert_eq!(
             read_labels(text).bonds,
             [
-                "Elise Zakaria: vive aquí, y vuelve",
-                "Anya Butler: la visita"
+                "Edith Zapater: vive aquí, y vuelve",
+                "Aida Barnes: la visita"
             ]
         );
     }
 
     #[test]
     fn the_labels_a_kit_knows_as_links_make_one_link_for_each_name() {
-        let text = "---\nvivarium:\n  Visitantes: [Anya, Elise]\n  dueño: Leo\n  otra: nada\n  vinculos: [\"Grace: vive aquí\"]\n---\n";
+        let text = "---\nvivarium:\n  Visitantes: [Aida, Edith]\n  dueño: Lev\n  otra: nada\n  vinculos: [\"Greta: vive aquí\"]\n---\n";
         let known = [
             LinkLabel {
                 keys: vec!["visitantes".to_owned()],
@@ -404,26 +404,26 @@ mod tests {
         assert_eq!(
             read_labels(text).bonds_with(&known),
             [
-                "Grace: vive aquí",
-                "Anya: visita",
-                "Elise: visita",
-                "Leo: dueño o dueña"
+                "Greta: vive aquí",
+                "Aida: visita",
+                "Edith: visita",
+                "Lev: dueño o dueña"
             ]
         );
     }
 
     #[test]
     fn a_secret_says_who_knows_it_and_who_does_not() {
-        let text = "---\nvivarium:\n  tipo: secreto\n  lo_saben:\n    - Anya\n    - Elise\n  no_lo_saben: Lisbeth, Grace\n---\n";
+        let text = "---\nvivarium:\n  tipo: secreto\n  lo_saben:\n    - Aida\n    - Edith\n  no_lo_saben: Lucinda, Greta\n---\n";
         let labels = read_labels(text);
-        assert_eq!(labels.know, ["Anya", "Elise"]);
-        assert_eq!(labels.not_know, ["Lisbeth", "Grace"]);
+        assert_eq!(labels.know, ["Aida", "Edith"]);
+        assert_eq!(labels.not_know, ["Lucinda", "Greta"]);
     }
 
     #[test]
     fn a_flow_block_and_a_work_label_are_read() {
-        let labels = read_labels("---\nvivarium: { obra: \"Te vi aparecer\" }\n---\nTexto\n");
-        assert_eq!(labels.work.as_deref(), Some("Te vi aparecer"));
+        let labels = read_labels("---\nvivarium: { obra: \"La orilla\" }\n---\nTexto\n");
+        assert_eq!(labels.work.as_deref(), Some("La orilla"));
         let index = read_labels(
             "---\nvivarium:\n  obra: \"Cuentos\"\n  tipo_de_obra: Texto breve     # poemario\n---\n",
         );
@@ -432,8 +432,8 @@ mod tests {
 
     #[test]
     fn the_space_can_say_its_own_name() {
-        let labels = read_labels("---\nvivarium: { espacio: \"Rio Lento\" }\n---\n");
-        assert_eq!(labels.space.as_deref(), Some("Rio Lento"));
+        let labels = read_labels("---\nvivarium: { espacio: \"Ria Lenta\" }\n---\n");
+        assert_eq!(labels.space.as_deref(), Some("Ria Lenta"));
     }
 
     #[test]
@@ -450,14 +450,14 @@ mod tests {
 
     #[test]
     fn a_comment_under_a_heading_marks_its_section() {
-        let text = "# Reparto\n\n## Los adultos\n<!-- vivarium: personajes -->\n\n| Nombre | Rol |\n| --- | --- |\n| Padre Franklin | Cura |\n\n## Pareja\n\n<!-- vivarium: relación entre=Steven Maxwell, Tyler Flores -->\nTexto\n\n## Otra\n\nTexto sin marca. <!-- vivarium: ignorar -->\n";
+        let text = "# Reparto\n\n## Los adultos\n<!-- vivarium: personajes -->\n\n| Nombre | Rol |\n| --- | --- |\n| Padre Fletcher | Cura |\n\n## Pareja\n\n<!-- vivarium: relación entre=Stuart Maxwell, Trent Flores -->\nTexto\n\n## Otra\n\nTexto sin marca. <!-- vivarium: ignorar -->\n";
         let found = sections(text, 2);
         assert_eq!(section_marker(text, &found[0]), Some(Marker::Characters));
         assert_eq!(
             section_marker(text, &found[1]),
             Some(Marker::Relation(vec![
-                "Steven Maxwell".to_owned(),
-                "Tyler Flores".to_owned()
+                "Stuart Maxwell".to_owned(),
+                "Trent Flores".to_owned()
             ]))
         );
         assert_eq!(section_marker(text, &found[2]), None);
@@ -480,26 +480,26 @@ mod tests {
 
     #[test]
     fn the_point_of_view_is_a_marker_with_its_name() -> Result<(), Box<dyn std::error::Error>> {
-        let text = "### Capítulo 4\n<!-- vivarium: punto de vista = Grace -->\nTexto\n";
+        let text = "### Capítulo 4\n<!-- vivarium: punto de vista = Greta -->\nTexto\n";
         let found = sections(text, 3);
         assert_eq!(
             section_marker(text, &found[0]),
-            Some(Marker::PointOfView("Grace".to_owned()))
+            Some(Marker::PointOfView("Greta".to_owned()))
         );
         let (_, span) = marker_after(text, found[0].body.0, found[0].body.1).ok_or("a marker")?;
         assert_eq!(
             &text[span.0..span.1],
-            "<!-- vivarium: punto de vista = Grace -->"
+            "<!-- vivarium: punto de vista = Greta -->"
         );
         Ok(())
     }
 
     #[test]
     fn a_table_gives_a_row_for_each_name_with_its_columns() {
-        let text = "\n| Nombre | Rol | Edad |\n| --- | --- | --- |\n| **Padre Franklin** | Cura | 50 |\n| Catherine |  | 41 |\n\nfin\n";
+        let text = "\n| Nombre | Rol | Edad |\n| --- | --- | --- |\n| **Padre Fletcher** | Cura | 50 |\n| Charlotte |  | 41 |\n\nfin\n";
         let rows = rows_of(text, 0, text.len());
         assert_eq!(rows.len(), 2);
-        assert_eq!(rows[0].name, "Padre Franklin");
+        assert_eq!(rows[0].name, "Padre Fletcher");
         assert_eq!(
             rows[0].fields,
             [
@@ -512,25 +512,25 @@ mod tests {
 
     #[test]
     fn bullets_give_a_row_each() {
-        let text = "\n- **Bailey**: capitana de las Lions\n- Brit — la nueva\n- Solo un nombre\n";
+        let text = "\n- **Brooke**: patrona de las Larks\n- Bess — la nueva\n- Solo un nombre\n";
         let rows = rows_of(text, 0, text.len());
         let named: Vec<&str> = rows.iter().map(|row| row.name.as_str()).collect();
-        assert_eq!(named, ["Bailey", "Brit", "Solo un nombre"]);
-        assert_eq!(rows[0].fields[0].1, "capitana de las Lions");
+        assert_eq!(named, ["Brooke", "Bess", "Solo un nombre"]);
+        assert_eq!(rows[0].fields[0].1, "patrona de las Larks");
     }
 
     #[test]
     fn a_pair_is_two_names_joined_by_y() {
         assert_eq!(
-            split_pair("Maddie Delaney y Leo Anderson"),
-            Some(("Maddie Delaney".to_owned(), "Leo Anderson".to_owned()))
+            split_pair("Mollie Donovan y Lev Atkinson"),
+            Some(("Mollie Donovan".to_owned(), "Lev Atkinson".to_owned()))
         );
         assert_eq!(
-            split_pair("Steven y Tyler"),
-            Some(("Steven".to_owned(), "Tyler".to_owned()))
+            split_pair("Stuart y Trent"),
+            Some(("Stuart".to_owned(), "Trent".to_owned()))
         );
-        assert_eq!(split_pair("Steven, Tyler y Grace"), None);
+        assert_eq!(split_pair("Stuart, Trent y Greta"), None);
         assert_eq!(split_pair("A y B y C"), None);
-        assert_eq!(split_pair("Anya"), None);
+        assert_eq!(split_pair("Aida"), None);
     }
 }

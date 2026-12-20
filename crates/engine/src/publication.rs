@@ -62,7 +62,7 @@ pub struct CalendarEntry {
     pub branch_id: String,
     /// Its label with its chapter, such as «Capítulo 5 · Parte (II)».
     pub label: String,
-    /// The same place on one short line, as a day of the month shows it: «5 · Elise (II)», «Víspera · Katie».
+    /// The same place on one short line, as a day of the month shows it: «5 · Edith (II)», «Víspera · Kelly».
     pub short: String,
     /// Its state: approved, scheduled or published.
     pub status: BranchStatus,

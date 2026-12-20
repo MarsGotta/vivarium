@@ -63,7 +63,7 @@ export function opensInWindow(place: Pick<RetiredPlace, 'id' | 'kind'>, work: Wo
   return place.kind === 'branch';
 }
 
-/** A note kept beside the branches, by the branch whose folder holds it: «las notas de 6 · Tercer Adviento». */
+/** A note kept beside the branches, by the branch whose folder holds it: «las notas de 6 · Tercera Marea». */
 function notesName(place: Pick<RetiredPlace, 'id' | 'short'>, nodes: readonly BranchNode[]): string {
   const folder = place.id.slice(0, place.id.lastIndexOf('/'));
   const holder = nodes.find((node) => node.id === `${folder}/branch.md`);

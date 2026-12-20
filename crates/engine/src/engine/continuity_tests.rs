@@ -515,20 +515,20 @@ fn alias_in_name(
     }))
 }
 
-/// A told work where the house «Casa de los Anderson» has the alias «Anderson», a word of «Catherine Anderson».
-fn anderson() -> Result<super::tool_server_tests::Run, Box<dyn std::error::Error>> {
-    // The kit says who is a person: the house is not one, Catherine is.
+/// A told work where the house «Casa de los Atkinson» has the alias «Atkinson», a word of «Charlotte Atkinson».
+fn atkinson() -> Result<super::tool_server_tests::Run, Box<dyn std::error::Error>> {
+    // The kit says who is a person: the house is not one, Charlotte is.
     let run = super::tool_server_tests::started()?;
     let index =
         "---\nokf_version: \"0.3\"\ntitle: Tidewater\nx-vivarium-kit: long-form-narrative\n---\n";
     write(&run, "index.md", index)?;
     let house =
-        "---\ntype: Place\ntitle: Casa de los Anderson\nx-vivarium-alias:\n  - Anderson\n---\n";
+        "---\ntype: Place\ntitle: Casa de los Atkinson\nx-vivarium-alias:\n  - Atkinson\n---\n";
     write(&run, "roots/places/casa.md", house)?;
     write(
         &run,
-        "roots/characters/catherine.md",
-        "---\ntype: Character\ntitle: Catherine Anderson\n---\n",
+        "roots/characters/charlotte.md",
+        "---\ntype: Character\ntitle: Charlotte Atkinson\n---\n",
     )?;
     run.open_work()?;
     Ok(run)
@@ -536,27 +536,27 @@ fn anderson() -> Result<super::tool_server_tests::Run, Box<dyn std::error::Error
 
 #[test]
 fn an_alias_that_is_part_of_other_names_is_said_and_kept_where_it_is() -> Test {
-    let run = anderson()?;
+    let run = atkinson()?;
     let said = (
-        "Anderson".to_owned(),
-        "Casa de los Anderson".to_owned(),
-        vec!["Catherine Anderson".to_owned()],
+        "Atkinson".to_owned(),
+        "Casa de los Atkinson".to_owned(),
+        vec!["Charlotte Atkinson".to_owned()],
     );
     assert_eq!(alias_in_name(&run)?, Some(said));
-    run.engine.keep_alias(WORK, "Anderson")?;
+    run.engine.keep_alias(WORK, "Atkinson")?;
     assert_eq!(alias_in_name(&run)?, None, "kept, it is said no more");
     let house = fs::read_to_string(run.space.path().join(WORK).join("roots/places/casa.md"))?;
-    assert!(house.contains("- Anderson\n"), "keeping touches no root");
+    assert!(house.contains("- Atkinson\n"), "keeping touches no root");
     Ok(())
 }
 
 #[test]
 fn an_alias_that_is_part_of_other_names_counts_no_mentions_until_the_author_keeps_it() -> Test {
-    let run = anderson()?;
+    let run = atkinson()?;
     write(
         &run,
         super::tool_server_tests::PART_1.trim_start_matches("tidewater/"),
-        "---\ntype: Branch\nx-vivarium-level: part\nstatus: draft\nx-vivarium-order: 1\n---\n\nLa señora Anderson sigue ingresada.\n",
+        "---\ntype: Branch\nx-vivarium-level: part\nstatus: draft\nx-vivarium-order: 1\n---\n\nLa señora Atkinson sigue ingresada.\n",
     )?;
     let house = "roots/places/casa.md";
     let counted =
@@ -570,18 +570,18 @@ fn an_alias_that_is_part_of_other_names_counts_no_mentions_until_the_author_keep
         .iter()
         .find(|root| root.id == house)
         .ok_or("the house")?;
-    assert_eq!(root.uncounted_aliases, ["Anderson"], "the page can say why");
-    run.engine.keep_alias(WORK, "Anderson")?;
+    assert_eq!(root.uncounted_aliases, ["Atkinson"], "the page can say why");
+    run.engine.keep_alias(WORK, "Atkinson")?;
     assert_eq!(counted(&run)?, 1, "kept, it counts as it did");
     Ok(())
 }
 
 #[test]
 fn an_alias_that_is_part_of_other_names_can_be_dropped_from_its_root() -> Test {
-    let run = anderson()?;
-    run.engine.drop_alias(WORK, "Anderson")?;
+    let run = atkinson()?;
+    run.engine.drop_alias(WORK, "Atkinson")?;
     let house = fs::read_to_string(run.space.path().join(WORK).join("roots/places/casa.md"))?;
-    assert!(!house.contains("Anderson\n---"), "dropped from the house");
+    assert!(!house.contains("Atkinson\n---"), "dropped from the house");
     assert_eq!(alias_in_name(&run)?, None);
     Ok(())
 }

@@ -86,7 +86,7 @@ test('real-17, real-18, real-19, real-20 · the plan lists every work with its k
     assert.deepEqual(works.map(({ name, kit, included }) => [name, kit, included]), [
       ['Noria', 'Narrativa larga', true],
       ['Apunte suelto', 'Elige una clase', false],
-      ['Te vi aparecer', 'Elige una clase', false],
+      ['La orilla', 'Elige una clase', false],
       ['Una carta sin sobre', 'Texto breve', true],
       ['Cuentos del puerto', 'Texto breve', true],
       ['Poemas', 'Poemario', true],
@@ -97,14 +97,14 @@ test('real-17, real-18, real-19, real-20 · the plan lists every work with its k
     assert.match(await screenText(browser), /El chat puede leer estas guías donde están: escritura\/guia-narrativa\.md, origen\.md/);
     assert.deepEqual(snapshot(space), before, 'the plan wrote something');
     // real-19: the two copies of one text, and the loose one left out while they are the same.
-    assert.match(await screenText(browser), /obras\/Te vi aparecer\.md obras\/prosa-poetica\/te-vi-aparecer\.md El texto es el mismo\./);
+    assert.match(await screenText(browser), /obras\/La orilla\.md obras\/prosa-poetica\/la-orilla\.md El texto es el mismo\./);
     // real-18: a work nothing names asks for its kit, and the plan cannot be confirmed until it is chosen.
     assert.equal(await confirmDisabled(browser), false);
     assert.equal(await toggle(browser, 'Traer Apunte suelto'), true);
     await eventually(() => confirmDisabled(browser), (disabled) => disabled === true, { message: 'the plan waiting for a kit' });
     await choose(browser, 'Clase de escrito de Apunte suelto', 'Texto breve');
     await eventually(() => confirmDisabled(browser), (disabled) => disabled === false, { message: 'the plan ready' });
-    await commit(browser, 'Nombre del espacio', 'Rio Lento');
+    await commit(browser, 'Nombre del espacio', 'Ria Lenta');
     await commit(browser, 'Nombre de Poemas', 'Poemas del mar');
     await eventually(() => planned(browser), (rows) => rows.some((row) => row.name === 'Poemas del mar'), { message: 'the new name of the poems' });
     // real-20: confirming names the space and makes a work of each folder of texts; the novel goes on.
@@ -119,7 +119,7 @@ test('real-17, real-18, real-19, real-20 · the plan lists every work with its k
     }, Boolean, { message: 'the last folder of texts converted', timeout: 30_000 });
     await eventually(() => snapshot(space), (now) => ['poemas', 'cuentos', 'prosa-poetica', 'una-carta', 'apunte-suelto'].every((id) => now[`${id}/archive/index.md`]),
       { message: 'every work of texts converted', timeout: 30_000 });
-    assert.match(read(space, 'vivarium.yml'), /\nname: "Rio Lento"\n/);
+    assert.match(read(space, 'vivarium.yml'), /\nname: "Ria Lenta"\n/);
     assert.match(read(space, 'poemas', 'index.md'), /title: "Poemas del mar"[\s\S]*x-vivarium-kit: poetry/);
     assert.match(read(space, 'cuentos', 'index.md'), /title: "Cuentos del puerto"[\s\S]*x-vivarium-kit: short-prose/);
     assert.match(read(space, 'poemas', 'branches', 'marea.md'), /x-vivarium-level: poema[\s\S]*La sal en los dedos,\nel nombre en la espuma\.\n$/);
@@ -131,13 +131,13 @@ test('real-17, real-18, real-19, real-20 · the plan lists every work with its k
     // The README of `obras/` describes works that are not there any more: it is archived in the space's own archive.
     assert.equal(after['obras/README.md'], undefined, 'the README is not left where the works were');
     assert.ok(after['archive/obras/README.md'] === before['obras/README.md'], 'the README is in the archive');
-    assert.ok(after['obras/Te vi aparecer.md'], 'the copy left out stays where it was');
+    assert.ok(after['obras/La orilla.md'], 'the copy left out stays where it was');
     assert.ok(!after['obras/poemas/marea.md'], 'the poem moved to the archive of its work');
     // The novel is still to be proposed: nothing of it was made.
     assert.ok(!Object.keys(after).some((name) => name.startsWith('noria/roots/')));
     // The library names the space as the author named it, and lists the new works.
     await press(browser, 'Atrás');
-    await waitForText(browser, 'Rio Lento', 'library');
+    await waitForText(browser, 'Ria Lenta', 'library');
     await waitForText(browser, 'Poemas del mar', 'library');
   } finally {
     await app.close();

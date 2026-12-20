@@ -46,7 +46,7 @@ export class MapPicker {
     }
     return sections;
   });
-  /** The chosen scope by its own name («18 · Anya»), the whole work's name while it is shown; the trail stays in its title. */
+  /** The chosen scope by its own name («18 · Aida»), the whole work's name while it is shown; the trail stays in its title. */
   protected readonly trigger = computed(() => (this.whole() && this.general() ? this.whole() : this.current()?.label) ?? '');
 
   constructor() {

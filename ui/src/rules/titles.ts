@@ -11,7 +11,7 @@ export function sameTitle(heading: string | null, title: string): boolean {
 
 /**
  * Whether a document's first heading repeats the title its template already shows: the same words («Escaleta»), or the title
- * followed by more («Tono de «Mírame otra vez»» under «Tono»).
+ * followed by more («Tono de «Mareas»» under «Tono»).
  */
 export function repeatsTitle(heading: string | null, title: string): boolean {
   return heading !== null && key(title) !== '' && (key(heading) === key(title) || key(heading).startsWith(`${key(title)} `));

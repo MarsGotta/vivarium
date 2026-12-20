@@ -151,7 +151,7 @@ test('mentions-4 and mentions-5 · live typing adds the latest occurrence and it
   });
   assert.equal(text(space, file), source, 'the preview reports on the draft before autosave');
   assert.deepEqual(preview.totals, [`${before.rows.length + 1} menciones`, 'Aparece en 3 capítulos']);
-  // The part is named as everywhere else, by its short name in the tree («18 · Anya (III)»), never «Ep. 9 · Cap. 18 · (III)».
+  // The part is named as everywhere else, by its short name in the tree («18 · Aida (III)»), never «Ep. 9 · Cap. 18 · (III)».
   assert.match(preview.latest, /\(III\).*Nora volvió\./s);
   assert.doesNotMatch(preview.latest, /Ep\. |Cap\. /);
   await useMark(browser, 'Nora', 'click');

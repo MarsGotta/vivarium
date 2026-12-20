@@ -512,7 +512,7 @@ fn summary(text: &str) -> String {
 }
 
 /// Whether a line of a guide says what it is about: not a heading, a rule, a table row or a byline such as
-/// «14 de noviembre de 2026 · Mars», which is a date and an owner and no summary.
+/// «14 de noviembre de 2026 · Olga», which is a date and an owner and no summary.
 fn is_prose_line(line: &str) -> bool {
     let byline = line.contains(" · ") && line.chars().count() <= 60;
     !line.is_empty() && !byline && !line.starts_with(['#', '|', '>']) && !line.starts_with("---")

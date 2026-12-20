@@ -7,7 +7,7 @@
 //!
 //! ```text
 //! x-vivarium-moves:
-//!   - "Elise > El baile: pide otra pareja y lo consigue"
+//!   - "Edith > El baile: pide otra pareja y lo consigue"
 //!   - "Marta: acompaña a Iris al muelle"
 //! ```
 //!
@@ -263,8 +263,8 @@ mod tests {
     #[test]
     fn a_line_reads_who_arc_and_what() {
         assert_eq!(
-            Move::parse("Elise > El baile: pide otra pareja"),
-            Some(moved("Elise", Some("El baile"), "pide otra pareja"))
+            Move::parse("Edith > El baile: pide otra pareja"),
+            Some(moved("Edith", Some("El baile"), "pide otra pareja"))
         );
         assert_eq!(
             Move::parse("Marta: ayuda"),
@@ -279,7 +279,7 @@ mod tests {
     fn writing_moves_changes_only_their_key_and_reads_back() -> Result<(), &'static str> {
         let source = "---\ntype: Part\ntitle: Dos\n---\n\nTexto.\n";
         let list = vec![
-            moved("Elise", Some("El baile"), "pide \"otra\" pareja"),
+            moved("Edith", Some("El baile"), "pide \"otra\" pareja"),
             moved("Marta", None, "acompaña"),
         ];
         let written = with_moves(source, &list).ok_or("does not write")?;

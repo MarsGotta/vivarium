@@ -49,7 +49,7 @@ fn out(order: u32, day: &str, planned: Option<&str>, count: usize) -> String {
 }
 
 /// Three episodes: the first out (9 and 10 December); the second with three parts out (11 and 13), today's
-/// part being written and tomorrow's approved; the third, «Epifanía», with one part planned for the 17th.
+/// part being written and tomorrow's approved; the third, «Pleamar», with one part planned for the 17th.
 fn serial() -> Vec<(String, String)> {
     let mut files = vec![
         (
@@ -64,7 +64,7 @@ fn serial() -> Vec<(String, String)> {
         ("ep1/ch-01/part-2.md", out(2, "2026-12-10", None, 2_500)),
         (
             "ep3/branch.md",
-            holder("episode", 3, "title: Epifanía\n", ""),
+            holder("episode", 3, "title: Pleamar\n", ""),
         ),
         ("ep3/ch-03/branch.md", holder("chapter", 1, "", "")),
         ("ep3/ch-03/part-1.md", draft(1, "2026-12-17", "")),
@@ -324,7 +324,7 @@ fn the_week_counts_parts_and_days_and_the_pace_gives_the_last_episodes_day() -> 
     let forecast = shown.forecast.ok_or("no forecast")?;
     assert_eq!(
         (forecast.name.as_str(), forecast.day.date.as_str()),
-        ("Epifanía", "2026-12-19")
+        ("Pleamar", "2026-12-19")
     );
     Ok(())
 }

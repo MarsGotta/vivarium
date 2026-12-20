@@ -101,11 +101,11 @@ fn an_archive_already_in_the_folder_does_not_stop_the_conversion_and_nothing_is_
 #[test]
 fn a_name_in_decomposed_form_is_not_left_behind() -> Test {
     let (_dir, space, engine) = started()?;
-    let name = "biblia/10-mi\u{301}rame.md";
+    let name = "biblia/10-ma\u{301}scaras.md";
     plant(
         &space,
         &format!("faro/{name}"),
-        "# Mírame\n\nUna ficha.\n".as_bytes(),
+        "# Máscaras\n\nUna ficha.\n".as_bytes(),
     )?;
     let view = engine.migration(FOLDER)?;
     assert_eq!(view.inventory.bible, 9 + 6 + 1);
@@ -114,7 +114,7 @@ fn a_name_in_decomposed_form_is_not_left_behind() -> Test {
     assert!(
         after
             .keys()
-            .any(|path| path.starts_with("faro/archive/biblia/10-mi"))
+            .any(|path| path.starts_with("faro/archive/biblia/10-ma"))
     );
     assert!(!after.keys().any(|path| path.starts_with("faro/biblia/10-")));
     Ok(())

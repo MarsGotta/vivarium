@@ -112,7 +112,7 @@ pub struct OutlinePerson {
 }
 
 impl Engine {
-    /// The names of the people a table cell of the outline lists, such as «Maddie y Leo»: each stands for a
+    /// The names of the people a table cell of the outline lists, such as «Mollie y Lev»: each stands for a
     /// character of the work by its name or an alias, and is only drawn as a link, never written.
     ///
     /// # Errors

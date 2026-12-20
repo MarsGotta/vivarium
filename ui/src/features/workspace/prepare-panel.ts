@@ -28,7 +28,7 @@ export class PreparePanel {
   protected readonly excerpt = computed(() => planExcerpt(this.context()?.plan, partNames(this.work.work()?.nodes ?? [], this.work.current()?.id), this.context()?.part_item));
   private readonly people = computed(() => castOf(this.context()?.roots ?? [], this.catalogue()));
   protected readonly cast = computed(() => this.people().map((root) => this.line(root)));
-  /** Who comes out, as one line: «Anya, Elise y Lisbeth». What is known of each is a click away. */
+  /** Who comes out, as one line: «Aida, Edith y Lucinda». What is known of each is a click away. */
   protected readonly names = computed(() => namesList(this.people().map((root) => shortName(root.name, this.catalogue()))));
   protected readonly detailed = computed(() => this.cast().some((root) => root.detail));
   protected readonly castDetail = signal(false);

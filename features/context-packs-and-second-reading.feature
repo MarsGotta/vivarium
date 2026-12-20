@@ -1,6 +1,6 @@
 Feature: One context pack per task, and an independent second reading before a part is approved
 
-  # Pieces 9 and 10 of the plan of 2026-12-12 (what «Mírame otra vez» taught us). The orchestrator choices below are
+  # Pieces 9 and 10 of the plan of 2026-12-12 (what «Mareas» taught us). The orchestrator choices below are
   # marked @assumed and cite the owner decision of 2026-12-12: "build all phases tonight".
 
   Background:

@@ -127,15 +127,15 @@ mod tests {
 
     fn resolve(name: &str) -> Option<usize> {
         match name.to_lowercase().as_str() {
-            "lisbeth anderson" | "lisbeth" => Some(0),
-            "grace" => Some(1),
+            "lucinda atkinson" | "lucinda" => Some(0),
+            "greta" => Some(1),
             _ => None,
         }
     }
 
     #[test]
     fn rows_and_subsections_about_a_character_go_to_it_and_the_rest_stays() {
-        let text = "Intro.\n\n| Personaje | En lo publicado |\n| --- | --- |\n| Lisbeth | Llama a casa |\n| Grace | Despierta |\n| Las Lions | Ensayan |\n\n### Del pasado\n\n#### Lisbeth Anderson en escena\n\nHabla poco.\n\n#### Las Lions\n\nTodas.\n";
+        let text = "Intro.\n\n| Personaje | En lo publicado |\n| --- | --- |\n| Lucinda | Llama a casa |\n| Greta | Despierta |\n| Las Larks | Ensayan |\n\n### Del pasado\n\n#### Lucinda Atkinson en escena\n\nHabla poco.\n\n#### Las Larks\n\nTodas.\n";
         let out = split(text, &resolve);
         assert_eq!(
             out.parts,
@@ -145,13 +145,13 @@ mod tests {
                 (1, "**En lo publicado.** Despierta".to_owned()),
             ]
         );
-        assert!(out.rest.contains("Las Lions | Ensayan") && out.rest.contains("#### Las Lions"));
-        assert!(!out.rest.contains("Habla poco") && !out.rest.contains("Lisbeth"));
+        assert!(out.rest.contains("Las Larks | Ensayan") && out.rest.contains("#### Las Larks"));
+        assert!(!out.rest.contains("Habla poco") && !out.rest.contains("Lucinda"));
     }
 
     #[test]
     fn a_table_with_every_row_taken_goes_whole() {
-        let text = "| Personaje | Dice |\n| --- | --- |\n| Grace | Hola |\n";
+        let text = "| Personaje | Dice |\n| --- | --- |\n| Greta | Hola |\n";
         let out = split(text, &resolve);
         assert_eq!(out.parts.len(), 1);
         assert!(out.rest.trim().is_empty());

@@ -156,7 +156,7 @@ export function rangeText(layout: DayLayout, words: { range: string; loose: stri
   return `${text} · ${(loose === 1 ? words.looseOne : words.loose).replace('{count}', String(loose))}`;
 }
 
-/** A part as the marker and the telling name it: its chapter and its numeral, «8 · Anya (III)», or its own label. */
+/** A part as the marker and the telling name it: its chapter and its numeral, «8 · Aida (III)», or its own label. */
 export function partName(part: Pick<TimelinePart, 'label' | 'groupLabel'>): string {
   const numeral = /\(([IVXLCDM]+|\d+)\)\s*$/u.exec(part.label);
   if (!part.groupLabel) return part.label;
@@ -281,7 +281,7 @@ export function dayLayout(view: Timeline, words: { planted: string; closes: stri
   };
 }
 
-/** Where the open part stands on the axis, and the words of its pill: «8 · Anya (III) · lunes 29 nov». */
+/** Where the open part stands on the axis, and the words of its pill: «8 · Aida (III) · lunes 29 nov». */
 export function partMarker(layout: DayLayout, view: Timeline, current: string | null): { readonly left: number; readonly text: string } | null {
   const dot = layout.parts.find((part) => part.id === current);
   const part = view.parts.find((item) => item.id === current);

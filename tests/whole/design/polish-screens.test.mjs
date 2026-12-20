@@ -28,7 +28,7 @@ async function within(space, run, { appearance = 'light', width = 1440 } = {}) {
 
 test('polish-1 · «Dónde estamos» draws its bold and italic words, and no mark of Markdown shows', () => {
   const space = makeSpace();
-  writeFileSync(path.join(space, WHERE), whereWeAreFile('**Publicado.** El capítulo 5 está *entero*, con la víspera de _Maddie_.\n\nSigue la parte (II): **no la sueltes**.'));
+  writeFileSync(path.join(space, WHERE), whereWeAreFile('**Publicado.** El capítulo 5 está *entero*, con la víspera de _Mollie_.\n\nSigue la parte (II): **no la sueltes**.'));
   commitAt(space, 'Where we are', new Date(2026, 11, 9, 20, 0, 0));
   return within(space, async (browser) => {
     await openWork(browser);
@@ -43,7 +43,7 @@ test('polish-1 · «Dónde estamos» draws its bold and italic words, and no mar
       };
     }), Boolean, { message: 'the section with the text' });
     assert.deepEqual(shown.strong, ['Publicado.', 'no la sueltes']);
-    assert.deepEqual(shown.em, ['entero', 'Maddie']);
+    assert.deepEqual(shown.em, ['entero', 'Mollie']);
     assert.ok(Number(shown.weight) >= 600, `bold is bold: ${shown.weight}`);
     assert.doesNotMatch(shown.text, /[*_]/, `no Markdown mark is left: ${shown.text}`);
   });

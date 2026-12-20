@@ -156,7 +156,7 @@ export class MapEdgePanel {
     ];
   }
 
-  /** The last part where the two are together, as the tree names it, and whether it is published: «8 · Anya (III), borrador». */
+  /** The last part where the two are together, as the tree names it, and whether it is published: «8 · Aida (III), borrador». */
   private lastScene(together: RelationScenes): string | null {
     const last = [...together.parts].reverse().find((part) => part.scenes.some((scene) => !scene.setAside));
     if (!last) return null;

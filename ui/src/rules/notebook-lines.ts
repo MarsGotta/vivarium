@@ -147,7 +147,7 @@ function splitClauses(sentence: string): string[] {
   return clauses.filter(Boolean);
 }
 
-/** A sentence without its asides between brackets: «(borrador sin leer por Rio)» goes, «(II)» stays. */
+/** A sentence without its asides between brackets: «(borrador sin leer por Ria)» goes, «(II)» stays. */
 function withoutAsides(sentence: string): string {
   return sentence
     .replace(/\s*\([^()]*\s[^()]*\)/g, '')

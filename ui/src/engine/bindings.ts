@@ -161,7 +161,7 @@ openedAt: number | null, }
 
 export interface Followed {
 /**
- * The branch on one short line: «8 · Anya (III)», «Una incómoda verdad».
+ * The branch on one short line: «8 · Aida (III)», «Una incómoda verdad».
  */
 short: string,
 /**
@@ -225,7 +225,7 @@ level: TypeInfo,
  */
 label: string,
 /**
- * How a line names it in short, «8 · Anya (III)», «Víspera · Katie»: a numbered branch with no title of its own
+ * How a line names it in short, «8 · Aida (III)», «Víspera · Kelly»: a numbered branch with no title of its own
  * goes with the label of the branch it sits in.
  */
 short: string,
@@ -2233,7 +2233,7 @@ branchId: string,
  */
 location: string,
 /**
- * How a line names it in short, as the page's other lists do: «8 · Anya (III)», «Víspera · Katie».
+ * How a line names it in short, as the page's other lists do: «8 · Aida (III)», «Víspera · Kelly».
  */
 short: string,
 /**
@@ -3076,7 +3076,7 @@ kind: PlaceKind,
  */
 name: string,
 /**
- * The same on one short line: «8 · Anya (I)» for a part, its name for anything else.
+ * The same on one short line: «8 · Aida (I)» for a part, its name for anything else.
  */
 short: string,
 /**
@@ -4100,7 +4100,7 @@ branchId: string,
  */
 label: string,
 /**
- * The same place on one short line, as a day of the month shows it: «5 · Elise (II)», «Víspera · Katie».
+ * The same place on one short line, as a day of the month shows it: «5 · Edith (II)», «Víspera · Kelly».
  */
 short: string,
 /**

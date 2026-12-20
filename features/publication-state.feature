@@ -1,6 +1,6 @@
 Feature: One publication state for every part, a calendar derived from it, and text that stays locked once approved
 
-  # Piece 2 of the plan of 2026-12-12 (what «Mírame otra vez» taught us). The orchestrator choices below are marked
+  # Piece 2 of the plan of 2026-12-12 (what «Mareas» taught us). The orchestrator choices below are marked
   # @assumed and cite the owner decision of 2026-12-12: "build all phases tonight".
 
   Background:

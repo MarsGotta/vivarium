@@ -74,13 +74,13 @@ fn published_episode() -> Vec<(&'static str, String)> {
             ),
         ),
         (
-            "ep1/eve-leo.md",
+            "ep1/eve-lev.md",
             file(
                 "part",
                 0,
                 "stable",
-                &format!("x-vivarium-label: \"Víspera · Leo\"\n{day}"),
-                "Leo mira.",
+                &format!("x-vivarium-label: \"Víspera · Lev\"\n{day}"),
+                "Lev mira.",
             ),
         ),
         ("ep1/ch-1/branch.md", file("chapter", 1, "stable", "", "")),
@@ -96,21 +96,21 @@ fn drafted_episode() -> Vec<(&'static str, String)> {
     vec![
         (
             "ep2/branch.md",
-            file("episode", 2, "draft", "title: \"Santa Cecilia\"\n", plan),
+            file("episode", 2, "draft", "title: \"Santa Clarisa\"\n", plan),
         ),
         (
-            "ep2/eve-lisbeth.md",
+            "ep2/eve-lucinda.md",
             file(
                 "part",
                 0,
                 "draft",
-                "x-vivarium-label: \"Víspera · Lisbeth\"\n",
-                "Lisbeth espera.",
+                "x-vivarium-label: \"Víspera · Lucinda\"\n",
+                "Lucinda espera.",
             ),
         ),
         (
             "ep2/ch-2/branch.md",
-            file("chapter", 1, "draft", "title: \"Elise\"\n", ""),
+            file("chapter", 1, "draft", "title: \"Edith\"\n", ""),
         ),
         (
             "ep2/ch-2/part-1.md",
@@ -132,10 +132,10 @@ fn the_sections_are_the_branches_that_hold_a_plan_with_the_units_below_as_rows()
         .iter()
         .map(|section| section.label.as_str())
         .collect();
-    assert_eq!(titles, ["Episodio 1", "2 · Santa Cecilia"]);
+    assert_eq!(titles, ["Episodio 1", "2 · Santa Clarisa"]);
     let second = &structure.sections[1];
     assert_eq!(second.number_text.as_deref(), Some("2"));
-    assert_eq!(second.title.as_deref(), Some("Santa Cecilia"));
+    assert_eq!(second.title.as_deref(), Some("Santa Clarisa"));
     let rows: Vec<(&str, u32)> = second
         .rows
         .iter()
@@ -144,8 +144,8 @@ fn the_sections_are_the_branches_that_hold_a_plan_with_the_units_below_as_rows()
     assert_eq!(
         rows,
         [
-            ("Víspera · Lisbeth", 0),
-            ("2 · Elise", 0),
+            ("Víspera · Lucinda", 0),
+            ("2 · Edith", 0),
             ("Parte (I)", 1),
             ("Parte (II)", 1)
         ]
@@ -298,7 +298,7 @@ fn references_in_the_outline_name_the_branches_and_a_wrong_number_names_none() -
     let (engine, _root) = space("references", &serial())?;
     let texts = vec![
         "En el capítulo 1 y el episodio 2, no en el capítulo 9.".to_owned(),
-        "Dice «Santa Cecilia».".to_owned(),
+        "Dice «Santa Clarisa».".to_owned(),
         String::new(),
     ];
     let found = engine.outline_references("work", &texts)?;
@@ -328,12 +328,12 @@ fn the_people_a_table_cell_lists_are_the_known_characters_by_name_or_alias() -> 
     )?;
     for (path, text) in [
         (
-            "roots/characters/anya-butler.md",
-            "---\ntype: Character\ntitle: Anya Butler\nx-vivarium-alias:\n  - Maddie\n---\n",
+            "roots/characters/aida-barnes.md",
+            "---\ntype: Character\ntitle: Aida Barnes\nx-vivarium-alias:\n  - Mollie\n---\n",
         ),
         (
-            "roots/characters/leo-anderson.md",
-            "---\ntype: Character\ntitle: Leo Anderson\n---\n",
+            "roots/characters/lev-atkinson.md",
+            "---\ntype: Character\ntitle: Lev Atkinson\n---\n",
         ),
         (
             "roots/places/casa.md",
@@ -347,7 +347,7 @@ fn the_people_a_table_cell_lists_are_the_known_characters_by_name_or_alias() -> 
     let found = engine.outline_people(
         "work",
         &[
-            "Maddie y Leo".to_owned(),
+            "Mollie y Lev".to_owned(),
             "Casa".to_owned(),
             "Nadie".to_owned(),
         ],
@@ -359,8 +359,8 @@ fn the_people_a_table_cell_lists_are_the_known_characters_by_name_or_alias() -> 
     assert_eq!(
         first,
         [
-            ("roots/characters/anya-butler.md", 0, 6),
-            ("roots/characters/leo-anderson.md", 9, 12)
+            ("roots/characters/aida-barnes.md", 0, 6),
+            ("roots/characters/lev-atkinson.md", 9, 12)
         ]
     );
     assert!(found[1].is_empty(), "a place is not a person");

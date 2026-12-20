@@ -135,7 +135,7 @@ fn kind_of(relative: &Path, bytes: &[u8]) -> Option<DeletedKind> {
 }
 
 /// The name with where it was: the chapter and the episode it sat in, as the tree names them now,
-/// such as «8 · Anya › Parte (IV)». A branch whose container is gone keeps its name alone.
+/// such as «8 · Aida › Parte (IV)». A branch whose container is gone keeps its name alone.
 fn in_place(nodes: &[tree::Node], relative: &Path, name: &str) -> String {
     let parent = relative
         .parent()

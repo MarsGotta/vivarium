@@ -522,41 +522,41 @@ x-vivarium-known-by:
         let index = index_of(&[
             (
                 "roots/places/casa.md",
-                "---\ntype: Place\ntitle: Casa de los Anderson\nx-vivarium-alias: [Anderson]\n---\n",
+                "---\ntype: Place\ntitle: Casa de los Atkinson\nx-vivarium-alias: [Atkinson]\n---\n",
             ),
             (
-                "roots/characters/lisbeth.md",
-                "---\ntype: Character\ntitle: Lisbeth Anderson\n---\n",
+                "roots/characters/lucinda.md",
+                "---\ntype: Character\ntitle: Lucinda Atkinson\n---\n",
             ),
             (
                 "roots/relationships/familia.md",
-                "---\ntype: Relationship\ntitle: Los Anderson y Nora\n---\n",
+                "---\ntype: Relationship\ntitle: Los Atkinson y Nora\n---\n",
             ),
             (
-                "roots/characters/anya.md",
-                "---\ntype: Character\ntitle: Anya Butler\nx-vivarium-alias: [Anya]\n---\n",
+                "roots/characters/aida.md",
+                "---\ntype: Character\ntitle: Aida Barnes\nx-vivarium-alias: [Aida]\n---\n",
             ),
             (
                 "roots/arcs/secreto.md",
-                "---\ntype: Secret\ntitle: El secreto de Anya\n---\n",
+                "---\ntype: Secret\ntitle: El secreto de Aida\n---\n",
             ),
             (
-                "roots/characters/elise.md",
-                "---\ntype: Character\ntitle: Elise Zakaria\nx-vivarium-alias: [Elise]\n---\n",
+                "roots/characters/edith.md",
+                "---\ntype: Character\ntitle: Edith Zapater\nx-vivarium-alias: [Edith]\n---\n",
             ),
             (
                 "roots/characters/madre.md",
-                "---\ntype: Character\ntitle: Madre de Elise\n---\n",
+                "---\ntype: Character\ntitle: Madre de Edith\n---\n",
             ),
             (
                 "roots/places/coche.md",
-                "---\ntype: Place\ntitle: Coche de Elise\n---\n",
+                "---\ntype: Place\ntitle: Coche de Edith\n---\n",
             ),
         ])?;
-        let anderson = ("Anderson".to_owned(), vec!["Lisbeth Anderson".to_owned()]);
-        assert_eq!(clashes(&index, &[]), [anderson]);
+        let atkinson = ("Atkinson".to_owned(), vec!["Lucinda Atkinson".to_owned()]);
+        assert_eq!(clashes(&index, &[]), [atkinson]);
         assert!(
-            clashes(&index, &["anderson".to_owned()]).is_empty(),
+            clashes(&index, &["atkinson".to_owned()]).is_empty(),
             "kept, it is said no more"
         );
         Ok(())

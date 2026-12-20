@@ -93,7 +93,7 @@ export function placesOf(nodes: readonly BranchNode[], branchIds: readonly strin
 export function mentionTally(nodes: readonly BranchNode[], branchIds: readonly string[], plan: PlanWords): MentionTally {
   const found = appearances(chapterStrip(nodes, new Set(branchIds)));
   const hit = new Set(branchIds);
-  // The last part that names it, by its full name as everywhere («18 · Anya (III)»).
+  // The last part that names it, by its full name as everywhere («18 · Aida (III)»).
   const last = nodes.filter((node) => hit.has(node.id)).at(-1);
   return { count: branchIds.length, chapters: found.chapters, places: placesOf(nodes, [...hit], plan), last: last?.short ?? found.last };
 }
@@ -201,7 +201,7 @@ export function knownBy(rows: readonly LedgerRow[], name: string): Known[] {
   });
 }
 
-/** Who knows a thing, said compactly: the people who know it from the same point together, by first name, «Anya, Grace y Leo, desde siempre». */
+/** Who knows a thing, said compactly: the people who know it from the same point together, by first name, «Aida, Greta y Lev, desde siempre». */
 export function knowersLine(knows: readonly { readonly name: string; readonly since: string | null }[], words: { readonly since: string; readonly always: string; readonly and: string }): string {
   const first = (name: string): string => name.trim().split(/\s+/)[0] ?? name;
   const firsts = knows.map((who) => first(who.name));

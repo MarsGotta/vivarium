@@ -67,7 +67,7 @@ export function planClause(sentence: string, room: number): string {
   return clause.replace(/[.;:]$/, '');
 }
 
-/** A list of names in Spanish: «Anya, Elise y Lisbeth»; past `limit` names, «Anya, Elise, Grace y 7 más». */
+/** A list of names in Spanish: «Aida, Edith y Lucinda»; past `limit` names, «Aida, Edith, Greta y 7 más». */
 export function namesList(names: readonly string[], limit = Infinity): string {
   if (names.length > limit) return `${names.slice(0, limit).join(', ')} y ${names.length - limit} más`;
   return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} y ${names.at(-1)}`;
@@ -84,7 +84,7 @@ export function castOf(roots: readonly PreparationRoot[], catalogue: RootCatalog
   return mentioned.length ? mentioned : eligible.filter((root) => root.planned);
 }
 
-/** The name a root is called by in a line: its first word when that word is one of its aliases («Anya» for Anya Butler), else its name. */
+/** The name a root is called by in a line: its first word when that word is one of its aliases («Aida» for Aida Barnes), else its name. */
 export function shortName(name: string, catalogue: RootCatalogue | undefined): string {
   const first = name.split(/\s+/)[0] ?? name;
   const root = catalogue?.roots.find((candidate) => candidate.name === name);

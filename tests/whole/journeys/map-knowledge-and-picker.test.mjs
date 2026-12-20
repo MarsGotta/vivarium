@@ -48,7 +48,7 @@ test('picker-1, picker-2 and picker-3 · chapters sit under their episode, draft
   await openMap(browser);
   await openChapterMap(browser);
   await selectChapter(browser, 'Capítulo 5');
-  // The chip names the chapter by its own label, its place in the tree in its title (PropMapa «18 · Anya»).
+  // The chip names the chapter by its own label, its place in the tree in its title (PropMapa «18 · Aida»).
   assert.equal(await browser.execute(() => document.querySelector('vv-map-picker button').textContent.trim()), 'Capítulo 5');
   assert.equal(await browser.execute(() => document.querySelector('vv-map-picker button').getAttribute('title')), 'Episodio 3 · Capítulo 5');
   await browser.execute(() => document.querySelector('vv-map-picker button').click());

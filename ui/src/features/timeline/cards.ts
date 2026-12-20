@@ -80,7 +80,7 @@ export class TimelineCards {
     return sections.find((section) => section.rows.some((row) => row.id === id))?.plan ?? '';
   }
 
-  /** «Domingo 28 de noviembre: la mañana en casa de Elise… Antes va 8 (III).» */
+  /** «Domingo 28 de noviembre: la mañana en casa de Edith… Antes va 8 (III).» */
   protected readonly dayText = computed(() => {
     const view = this.view();
     const part = view.parts.find((item) => item.id === this.current());
@@ -93,7 +93,7 @@ export class TimelineCards {
     const then = before.day ? fill(this.copy.days.beforeOn, { part: before.name, day: before.day }) : fill(this.copy.days.before, { part: before.name });
     return `${said} ${then}`;
   });
-  /** «Pañuelo de Elise lleva 6 capítulos sin volver. Decide dónde se cumple o ciérralo.» */
+  /** «Pañuelo de Edith lleva 6 capítulos sin volver. Decide dónde se cumple o ciérralo.» */
   protected readonly waitingText = computed(() => {
     const thread = mostAway(this.view());
     const level = this.view().groupLevel;

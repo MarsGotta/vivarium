@@ -48,7 +48,7 @@ mod tests {
     #[test]
     fn a_heading_names_its_scene() {
         assert_eq!(
-            scene_title("\n## El coche delante de casa\n\nAnya esperaba.").as_deref(),
+            scene_title("\n## El coche delante de casa\n\nAida esperaba.").as_deref(),
             Some("El coche delante de casa")
         );
     }

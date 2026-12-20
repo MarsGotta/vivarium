@@ -49,8 +49,8 @@ impl MentionNames {
         Self(entries)
     }
 
-    /// All whole names, with shared aliases: where a name stands inside a longer name of the paragraph («Anderson» inside
-    /// «Catherine Anderson», «Butler» inside «Casa de los Butler»), the longer one wins and the shorter does not count.
+    /// All whole names, with shared aliases: where a name stands inside a longer name of the paragraph («Atkinson» inside
+    /// «Charlotte Atkinson», «Barnes» inside «Casa de los Barnes»), the longer one wins and the shorter does not count.
     pub fn appearances<'a>(&'a self, paragraph: &'a str) -> Vec<Appearance<'a>> {
         outermost(self.every_appearance(paragraph))
     }
@@ -251,7 +251,7 @@ pub fn fold(text: &str) -> String {
 }
 
 /// Whether an alias (in its folded form) is a whole word, or a run of whole words, of a root's name:
-/// «Anderson» in «Catherine Anderson», never in «Andersons» nor «Casa de los Anderson-Pérez».
+/// «Atkinson» in «Charlotte Atkinson», never in «Atkinsons» nor «Casa de los Atkinson-Pérez».
 #[must_use]
 pub fn alias_in_name(alias: &str, name: &str) -> bool {
     let words = |text: &str| -> Vec<String> {
@@ -285,12 +285,12 @@ mod tests {
 
     #[test]
     fn an_alias_is_in_a_name_only_as_whole_words() {
-        assert!(super::alias_in_name("anderson", "Catherine Anderson"));
-        assert!(super::alias_in_name("anderson", "Lisbeth  Anderson"));
+        assert!(super::alias_in_name("atkinson", "Charlotte Atkinson"));
+        assert!(super::alias_in_name("atkinson", "Lucinda  Atkinson"));
         assert!(super::alias_in_name("la casa", "La Casa del faro"));
-        assert!(!super::alias_in_name("anderson", "Los Andersons"));
-        assert!(!super::alias_in_name("ander", "Catherine Anderson"));
-        assert!(!super::alias_in_name("", "Catherine Anderson"));
+        assert!(!super::alias_in_name("atkinson", "Los Atkinsons"));
+        assert!(!super::alias_in_name("atkin", "Charlotte Atkinson"));
+        assert!(!super::alias_in_name("", "Charlotte Atkinson"));
         assert!(super::alias_in_name("zoë", "Zoe Ëlling Zoë"));
     }
     use super::*;

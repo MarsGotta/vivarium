@@ -20,12 +20,12 @@ fn tree() -> Vec<OutlineNode> {
     };
     let mut chapter = 0;
     for (episode, title, eve) in [
-        (1, "La noche del baile", "Leo"),
-        (2, "Santa Cecilia", "Lisbeth"),
+        (1, "La noche del baile", "Lev"),
+        (2, "Santa Clarisa", "Lucinda"),
     ] {
         let ep = add("episodio", Some(episode), false, Some(title), None);
         add("víspera", None, false, Some(eve), Some(ep));
-        for who in ["Elise", "Anya"] {
+        for who in ["Edith", "Aida"] {
             chapter += 1;
             let ch = add("capítulo", Some(chapter), false, Some(who), Some(ep));
             add("parte", Some(1), true, None, Some(ch));
@@ -119,31 +119,31 @@ fn a_number_and_a_part_that_do_not_exist_are_left_plain() {
 
 #[test]
 fn a_title_between_quotes_names_its_branch_and_only_the_title_is_linked() {
-    let found = links("Se oye en «Santa Cecilia» antes de la víspera.");
-    assert_eq!(found, vec![("Santa Cecilia".to_owned(), EPISODE_2)]);
+    let found = links("Se oye en «Santa Clarisa» antes de la víspera.");
+    assert_eq!(found, vec![("Santa Clarisa".to_owned(), EPISODE_2)]);
 }
 
 #[test]
 fn a_title_of_two_words_stands_alone_and_one_word_does_not() {
     assert_eq!(one("Vuelve a la noche del baile?"), None);
     assert_eq!(one("Vuelve a La noche del baile."), Some(EPISODE_1));
-    assert!(links("Elise lo dice y Leo calla.").is_empty());
-    assert_eq!(one("Dice «Leo» y se va."), Some(1));
-    assert_eq!(one("Dice «Elise» y se va."), None);
+    assert!(links("Edith lo dice y Lev calla.").is_empty());
+    assert_eq!(one("Dice «Lev» y se va."), Some(1));
+    assert_eq!(one("Dice «Edith» y se va."), None);
 }
 
 #[test]
 fn a_title_that_two_branches_share_is_left_plain() {
     let mut nodes = tree();
-    nodes[CHAPTER_1].title = Some("Santa Cecilia".to_owned());
-    assert!(outline_links("Va a «Santa Cecilia».", &nodes).is_empty());
+    nodes[CHAPTER_1].title = Some("Santa Clarisa".to_owned());
+    assert!(outline_links("Va a «Santa Clarisa».", &nodes).is_empty());
 }
 
 #[test]
 fn a_reference_goes_on_over_the_title_that_follows_it() {
     assert_eq!(
-        links("Episodio 2 · Santa Cecilia"),
-        vec![("Episodio 2 · Santa Cecilia".to_owned(), EPISODE_2)]
+        links("Episodio 2 · Santa Clarisa"),
+        vec![("Episodio 2 · Santa Clarisa".to_owned(), EPISODE_2)]
     );
     assert_eq!(
         links("Episodio 2 · Otra cosa"),
@@ -168,7 +168,7 @@ fn offsets_count_utf16_code_units() {
 
 #[test]
 fn links_never_overlap_and_come_in_order() {
-    let text = "Capítulo 3 (II), episodio 1 y «Santa Cecilia», luego 4 (I y II).";
+    let text = "Capítulo 3 (II), episodio 1 y «Santa Clarisa», luego 4 (I y II).";
     let found = outline_links(text, &tree());
     assert_eq!(found.len(), 4);
     assert!(found.windows(2).all(|pair| pair[0].end <= pair[1].start));
@@ -182,14 +182,14 @@ const OUTLINE: &str = "# Escaleta
 
 ## Cómo leerla
 
-- **La confianza de Iris.** En el capítulo 3 se atreve a creerle antes de hablar con Theo.
+- **La confianza de Iris.** En el capítulo 3 decide fiarse de ella antes de hablar con Theo.
 - **Cada capítulo se corta** justo después de lo que cambia algo entre ellas.
 
 | Episodio | Víspera | Capítulo de Iris | Capítulo de Nora |
 | --- | --- | --- | --- |
-| 1 | Va dentro del capítulo 1 (Leo) | 1 · La noche del baile · Iris | 2 · La noche del baile · Nora |
+| 1 | Va dentro del capítulo 1 (Lev) | 1 · La noche del baile · Iris | 2 · La noche del baile · Nora |
 
-## Episodio 2 · Santa Cecilia
+## Episodio 2 · Santa Clarisa
 
 - **3 (I).** Nora lo dice. **3 (II).** Iris calla; mira la parte (II) del capítulo 4.
 - Mira el capítulo 4, el capítulo 5 y el episodio 7.
@@ -206,7 +206,7 @@ fn an_outline_in_the_authors_shape_links_what_the_tree_has_and_leaves_the_rest()
             "capítulo 1",
             "La noche del baile",
             "La noche del baile",
-            "Episodio 2 · Santa Cecilia",
+            "Episodio 2 · Santa Clarisa",
             "3 (I)",
             "3 (II)",
             "parte (II) del capítulo 4",
@@ -256,10 +256,10 @@ fn the_authors_real_outline_resolves_what_it_can() {
 
 #[test]
 fn the_plan_excerpt_starts_under_the_heading_that_names_a_plan() {
-    let body = "**Cuándo.** La primera semana.\n\n## Plan del episodio\n\nSale de la [Escaleta](../x.md#a). Es **planificación**.\n\n### Qué mueve\n\n- **Víspera.** Katie cambia de lado.\n";
+    let body = "**Cuándo.** La primera semana.\n\n## Plan del episodio\n\nSale de la [Escaleta](../x.md#a). Es **planificación**.\n\n### Qué mueve\n\n- **Víspera.** Kelly cambia de lado.\n";
     assert_eq!(
         plan_excerpt(body).as_deref(),
-        Some("Sale de la Escaleta. Es planificación. Víspera. Katie cambia de lado.")
+        Some("Sale de la Escaleta. Es planificación. Víspera. Kelly cambia de lado.")
     );
 }
 

@@ -215,7 +215,7 @@ pub struct WorkSummary {
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct Followed {
-    /// The branch on one short line: «8 · Anya (III)», «Una incómoda verdad».
+    /// The branch on one short line: «8 · Aida (III)», «Una incómoda verdad».
     pub short: String,
     /// The title the author gave it, when it has one.
     pub title: Option<String>,
@@ -289,7 +289,7 @@ pub struct BranchNode {
     pub level: TypeInfo,
     /// Its label, such as «Parte (II)».
     pub label: String,
-    /// How a line names it in short, «8 · Anya (III)», «Víspera · Katie»: a numbered branch with no title of its own
+    /// How a line names it in short, «8 · Aida (III)», «Víspera · Kelly»: a numbered branch with no title of its own
     /// goes with the label of the branch it sits in.
     pub short: String,
     /// What the row says about it.

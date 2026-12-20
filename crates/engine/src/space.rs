@@ -86,7 +86,7 @@ pub(crate) fn folder_name(path: &Path) -> String {
     )
 }
 
-/// The name the author gave the space in `vivarium.yml` (`name: Rio Lento`), when she gave one.
+/// The name the author gave the space in `vivarium.yml` (`name: Ria Lenta`), when she gave one.
 pub(crate) fn display_name(root: &Path) -> Option<String> {
     let source = fs::read_to_string(root.join("vivarium.yml")).ok()?;
     name_in(&source)
@@ -470,15 +470,15 @@ mod tests {
     #[test]
     fn the_name_of_a_space_is_read_and_written_in_its_marker() {
         assert_eq!(
-            super::name_in("vivarium: 1\nname: \"Rio Lento\"\n").as_deref(),
-            Some("Rio Lento")
+            super::name_in("vivarium: 1\nname: \"Ria Lenta\"\n").as_deref(),
+            Some("Ria Lenta")
         );
         assert_eq!(super::name_in("vivarium: 1\n"), None);
         assert_eq!(super::name_in(""), None);
-        assert_eq!(super::with_name("", "Rio Lento"), "name: \"Rio Lento\"\n");
+        assert_eq!(super::with_name("", "Ria Lenta"), "name: \"Ria Lenta\"\n");
         assert_eq!(
-            super::with_name("vivarium: 1\nkind: author-space\n", "Rio \"B\""),
-            "vivarium: 1\nkind: author-space\nname: \"Rio \\\"B\\\"\"\n"
+            super::with_name("vivarium: 1\nkind: author-space\n", "Ria \"B\""),
+            "vivarium: 1\nkind: author-space\nname: \"Ria \\\"B\\\"\"\n"
         );
         let renamed = super::with_name("vivarium: 1\nname: Viejo\nkind: x\n", "Nuevo");
         assert_eq!(renamed, "vivarium: 1\nname: \"Nuevo\"\nkind: x\n");
@@ -548,17 +548,17 @@ mod tests {
         Ok(())
     }
 
-    /// A chapter named «Anya» with one part, and an eve with a label of its own, in the shipped narrative kit.
+    /// A chapter named «Aida» with one part, and an eve with a label of its own, in the shipped narrative kit.
     fn chapter_and_eve() -> Result<(tempfile::TempDir, PathBuf), Box<dyn std::error::Error>> {
         let (space, work) = space_with(&[(
-            "eve-katie.md",
-            "---\ntype: Branch\nx-vivarium-level: eve\nx-vivarium-label: \"Víspera · Katie\"\nstatus: stable\nx-vivarium-order: 1\n---\n\nKatie.\n".to_owned(),
+            "eve-kelly.md",
+            "---\ntype: Branch\nx-vivarium-level: eve\nx-vivarium-label: \"Víspera · Kelly\"\nstatus: stable\nx-vivarium-order: 1\n---\n\nKelly.\n".to_owned(),
         )])?;
         let chapter = work.join("branches/ch-08");
         fs::create_dir_all(&chapter)?;
         fs::write(
             chapter.join("branch.md"),
-            "---\ntype: Branch\nx-vivarium-level: chapter\nx-vivarium-name: Anya\nx-vivarium-order: 2\n---\n",
+            "---\ntype: Branch\nx-vivarium-level: chapter\nx-vivarium-name: Aida\nx-vivarium-order: 2\n---\n",
         )?;
         fs::write(chapter.join("part-1.md"), branch("part", "draft", None))?;
         Ok((space, work))
@@ -599,8 +599,8 @@ mod tests {
             tree::short_label(&nodes, part),
             format!("{} (I)", nodes[chapter].label)
         );
-        let eve = at("Víspera · Katie").ok_or("the eve")?;
-        assert_eq!(tree::short_label(&nodes, eve), "Víspera · Katie");
+        let eve = at("Víspera · Kelly").ok_or("the eve")?;
+        assert_eq!(tree::short_label(&nodes, eve), "Víspera · Kelly");
         let (_, followed) = resumed(&work, &nodes, &kit).ok_or("no branch was followed")?;
         assert_eq!(followed.short, format!("{} (I)", nodes[chapter].label));
         assert_eq!(followed.numbered.as_deref(), Some("parte (I)"));

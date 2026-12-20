@@ -1019,9 +1019,9 @@ mod tests {
 
     #[test]
     fn a_trait_is_given_to_each_root_its_sentence_names() {
-        let names = MentionNames::new([("elise", "Elise"), ("marc", "Marc")]);
+        let names = MentionNames::new([("edith", "Edith"), ("marc", "Marc")]);
         let part = doc(
-            "Elise no podía dormir esa noche. Marc, con insomnio, miraba el techo. Nadie más lo notó.\n",
+            "Edith no podía dormir esa noche. Marc, con insomnio, miraba el techo. Nadie más lo notó.\n",
         );
         let spec = [TraitSpec {
             name: "insomnio".into(),
@@ -1029,7 +1029,7 @@ mod tests {
         }];
         let hits = trait_hits(&part, &spec, &names);
         let roots: Vec<_> = hits.iter().map(|hit| hit.root.as_str()).collect();
-        assert_eq!(roots, ["elise", "marc"]);
+        assert_eq!(roots, ["edith", "marc"]);
         assert!(hits[1].quote.contains("techo"));
     }
 }

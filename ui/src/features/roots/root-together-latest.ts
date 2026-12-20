@@ -14,8 +14,8 @@ export interface LatestScene {
 }
 
 /**
- * «Últimas escenas juntas» (PropRelacion): one row for each of the latest scenes, with the part in short («8 · Anya (III)»), the
- * scene by its title and who is in it in plain words («narra Anya, se hablan»), and a draft with its badge. A quiet button at the
+ * «Últimas escenas juntas» (PropRelacion): one row for each of the latest scenes, with the part in short («8 · Aida (III)»), the
+ * scene by its title and who is in it in plain words («narra Aida, se hablan»), and a draft with its badge. A quiet button at the
  * end of a row opens the scene's detail, where who is in it is corrected.
  */
 @Component({

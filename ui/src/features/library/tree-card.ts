@@ -25,7 +25,7 @@ export class TreeCard {
   protected readonly copy = es.library;
   /** The form's label and how many branches the tree has on the large card; how many alone in the grid (PropBiblioteca). */
   protected readonly meta = computed(() => [this.featured() ? this.work().formName : null, this.work().outline].filter(Boolean).join(' · '));
-  /** «Sigues en 8 · Anya (III)», or «Sigues en «Cachorro»». */
+  /** «Sigues en 8 · Aida (III)», or «Sigues en «Cachorro»». */
   protected readonly following = computed(() => {
     const followed = this.work().followed;
     return followed ? followingLine(followed) : null;

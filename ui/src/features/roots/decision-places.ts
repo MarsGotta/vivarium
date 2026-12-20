@@ -39,7 +39,7 @@ export class DecisionPlaces {
   protected label(place: RetiredPlace): string {
     const own = this.named()?.(place);
     const name = own || (place.kind === 'document' ? (this.copy.document as Record<string, string>)[place.id] ?? place.name : place.name);
-    // The title of a card begins with a capital («Las notas de Tercer Adviento (6)»); in a sentence the same name stays as it is.
+    // The title of a card begins with a capital («Las notas de Tercera Marea (6)»); in a sentence the same name stays as it is.
     return name.charAt(0).toLocaleUpperCase('es') + name.slice(1);
   }
 

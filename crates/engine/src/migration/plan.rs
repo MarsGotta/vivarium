@@ -218,7 +218,7 @@ pub(crate) enum Said {
     Label,
     /// A rule that reads the names: a pair of known characters is a relationship.
     Guess,
-    /// A name that lists known characters («Maddie y Leo», «Claire, Katie y Blair»): it is never a person.
+    /// A name that lists known characters («Mollie y Lev», «Celine, Kelly y Bella»): it is never a person.
     Listed,
 }
 
@@ -2532,12 +2532,12 @@ mod tests {
 
     fn known() -> Vec<Vec<String>> {
         vec![
-            vec!["anya butler".to_owned(), "anya".to_owned()],
-            vec!["elise zakaria".to_owned()],
-            vec!["steven maxwell".to_owned()],
-            vec!["tyler flores".to_owned()],
-            vec!["leo anderson".to_owned()],
-            vec!["leo vidal".to_owned()],
+            vec!["aida barnes".to_owned(), "aida".to_owned()],
+            vec!["edith zapater".to_owned()],
+            vec!["stuart maxwell".to_owned()],
+            vec!["trent flores".to_owned()],
+            vec!["lev atkinson".to_owned()],
+            vec!["lev vidal".to_owned()],
         ]
     }
 
@@ -2545,39 +2545,39 @@ mod tests {
     fn a_list_of_known_characters_is_a_pair_or_a_group_and_never_one_person() {
         let known = known();
         assert!(matches!(
-            listed_characters("Steven y Tyler", &known),
-            Some(Listed::Pair(first, second)) if first == "Steven" && second == "Tyler"
+            listed_characters("Stuart y Trent", &known),
+            Some(Listed::Pair(first, second)) if first == "Stuart" && second == "Trent"
         ));
         assert!(matches!(
-            listed_characters("Anya e Elise", &known),
+            listed_characters("Aida e Edith", &known),
             Some(Listed::Pair(..))
         ));
         assert!(matches!(
-            listed_characters("Steven, Tyler y Anya", &known),
+            listed_characters("Stuart, Trent y Aida", &known),
             Some(Listed::Group)
         ));
         // Some of the names are nobody the folder knows: still a group of the ones it knows.
         assert!(matches!(
-            listed_characters("Anya, Elise, Blair y Olivia", &known),
+            listed_characters("Aida, Edith, Bella y Odette", &known),
             Some(Listed::Group)
         ));
         // One character, one name, a name that means two, and a name no character answers to.
-        assert!(listed_characters("Anya y Anya Butler", &known).is_none());
+        assert!(listed_characters("Aida y Aida Barnes", &known).is_none());
         assert!(listed_characters("El pueblo", &known).is_none());
-        assert!(listed_characters("Leo y Anya", &known).is_none());
-        assert!(listed_characters("Elise", &known).is_none());
+        assert!(listed_characters("Lev y Aida", &known).is_none());
+        assert!(listed_characters("Edith", &known).is_none());
     }
 
     #[test]
     fn a_name_stands_for_a_character_by_its_whole_name_or_by_its_first_name_alone() {
         let known = known();
-        assert_eq!(one_character("Elise Zakaria", &known), Some(1));
-        assert_eq!(one_character("Elise", &known), Some(1));
-        assert_eq!(one_character("anya", &known), Some(0));
-        // Two characters are called Leo: the first name alone says nobody.
-        assert_eq!(one_character("Leo", &known), None);
-        assert_eq!(one_character("Leo Anderson", &known), Some(4));
-        assert_eq!(one_character("Grace", &known), None);
+        assert_eq!(one_character("Edith Zapater", &known), Some(1));
+        assert_eq!(one_character("Edith", &known), Some(1));
+        assert_eq!(one_character("aida", &known), Some(0));
+        // Two characters are called Lev: the first name alone says nobody.
+        assert_eq!(one_character("Lev", &known), None);
+        assert_eq!(one_character("Lev Atkinson", &known), Some(4));
+        assert_eq!(one_character("Greta", &known), None);
     }
 
     fn item(title: &str) -> BibleItem {
@@ -2604,19 +2604,19 @@ mod tests {
     fn a_pair_of_known_characters_is_a_relationship_and_nothing_else_is() {
         let known = known();
         let record = Record::default();
-        let mut pair = item("Steven Maxwell y Tyler Flores");
+        let mut pair = item("Stuart Maxwell y Trent Flores");
         guess_pair(&mut pair, &record, &known);
         assert_eq!(pair.kind, BibleKind::Relationship);
-        assert_eq!(pair.between, ["Steven Maxwell", "Tyler Flores"]);
+        assert_eq!(pair.between, ["Stuart Maxwell", "Trent Flores"]);
         assert_eq!(pair.said, Said::Guess);
-        let mut short = item("Steven y Tyler");
+        let mut short = item("Stuart y Trent");
         guess_pair(&mut short, &record, &known);
         assert_eq!(short.kind, BibleKind::Relationship);
         // Someone the folder does not know, two people called alike, or the same person twice.
         for title in [
-            "Anya y su madre",
-            "Leo y Anya",
-            "Anya y Anya Butler",
+            "Aida y su madre",
+            "Lev y Aida",
+            "Aida y Aida Barnes",
             "Los adultos",
         ] {
             let mut other = item(title);
@@ -2628,11 +2628,11 @@ mod tests {
     #[test]
     fn a_label_and_the_authors_choice_win_over_the_guess() {
         let known = known();
-        let mut labelled = item("Steven y Tyler");
+        let mut labelled = item("Stuart y Trent");
         labelled.said = Said::Label;
         guess_pair(&mut labelled, &Record::default(), &known);
         assert_eq!(labelled.kind, BibleKind::Character);
-        let mut chosen = item("Steven y Tyler");
+        let mut chosen = item("Stuart y Trent");
         let mut record = Record::default();
         record.set_kind(&chosen.id, BibleKind::Character);
         guess_pair(&mut chosen, &record, &known);

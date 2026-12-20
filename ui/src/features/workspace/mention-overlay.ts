@@ -21,7 +21,7 @@ export class MentionOverlay {
   protected readonly previewLabel = computed(() => fill(this.copy.preview, { name: this.preview()?.name ?? '' }));
   protected readonly preview = computed(() => this.mentions.candidates()[0]?.root);
   protected readonly latest = computed(() => this.mentions.report()?.rows[0]);
-  /** The part named as everywhere else («18 · Anya (III)»), by its short name in the tree. */
+  /** The part named as everywhere else («18 · Aida (III)»), by its short name in the tree. */
   private readonly where = computed(() => {
     const row = this.latest();
     return row ? (this.work.work()?.nodes.find((node) => node.id === row.branchId)?.short ?? row.location) : '';

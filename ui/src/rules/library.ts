@@ -53,7 +53,7 @@ export function cardState(text: string): string {
   return `${flat.slice(0, cut).replace(/[\s,;:.]+$/, '')}…`;
 }
 
-/** «Sigues en 8 · Anya (III)», or «Sigues en «Una incómoda verdad»» for a branch known by its own title. */
+/** «Sigues en 8 · Aida (III)», or «Sigues en «Una incómoda verdad»» for a branch known by its own title. */
 export function followingLine(followed: Followed): string {
   const copy = es.library;
   return followed.title && !followed.numbered

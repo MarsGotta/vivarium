@@ -77,7 +77,7 @@ export class BranchDialog {
   });
 
   /**
-   * Deleting names the branch with the one that holds it, «¿Eliminar 8 · Anya › Parte (IV)?», from every entry point (V10 of
+   * Deleting names the branch with the one that holds it, «¿Eliminar 8 · Aida › Parte (IV)?», from every entry point (V10 of
    * the verification review); archiving the branch open in the editor says «¿Archivar la parte (IV)?», as PropEstados draws it.
    */
   private removalTitle(kind: 'archive' | 'delete', node: BranchNode): string {

@@ -76,7 +76,7 @@ export class RootMentions {
     return names.join(', ');
   }
 
-  /** Where a mention is, in short («18 · Anya (III)», «Víspera · Melanie»), so the place never wraps. */
+  /** Where a mention is, in short («18 · Aida (III)», «Víspera · Miranda»), so the place never wraps. */
   protected where(row: MentionRow): string {
     return this.shortOf().get(row.branchId) ?? row.location;
   }

@@ -106,7 +106,7 @@ export class OutlineLinks {
     if (signature === this.shown) return;
     try {
       const texts = blocks.map((block) => block.text);
-      // The names of people are read in the cells of tables only: a list such as «Maddie y Leo» stands in a row.
+      // The names of people are read in the cells of tables only: a list such as «Mollie y Lev» stands in a row.
       const [found, people] = await Promise.all([
         this.engine.outlineReferences(work, texts),
         this.engine.outlinePeople(work, blocks.map((block) => (block.cell ? block.text : ''))),

@@ -31,7 +31,7 @@ pub fn with_archived(source: &str, day: Option<&str>) -> Option<String> {
 }
 
 /// The key that holds the character who tells a chapter or a part: its point of view, as the root's
-/// path from the work's folder («/roots/characters/elise.md»). A part without one takes its chapter's.
+/// path from the work's folder («/roots/characters/edith.md»). A part without one takes its chapter's.
 pub const POINT_OF_VIEW: &str = "x-vivarium-point-of-view";
 
 /// The point of view a branch's own front matter names, as the path it was written with.
@@ -465,12 +465,12 @@ mod point_of_view_tests {
 
     #[test]
     fn the_point_of_view_is_written_read_and_taken_back() {
-        let source = "---\ntype: Branch\ntitle: Elise\n---\n\nProse.\n";
+        let source = "---\ntype: Branch\ntitle: Edith\n---\n\nProse.\n";
         let set =
-            with_point_of_view(source, Some("/roots/characters/elise.md")).unwrap_or_default();
+            with_point_of_view(source, Some("/roots/characters/edith.md")).unwrap_or_default();
         assert_eq!(
             point_of_view(&set).as_deref(),
-            Some("/roots/characters/elise.md")
+            Some("/roots/characters/edith.md")
         );
         assert!(set.ends_with("---\n\nProse.\n"), "{set}");
         let cleared = with_point_of_view(&set, None).unwrap_or_default();

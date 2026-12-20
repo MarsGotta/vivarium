@@ -1352,8 +1352,8 @@ impl Planner<'_> {
     }
 
     /// The character planned so far that these names are: one whose name is one of them, or else the only
-    /// one that has a name of two words or more whose words are, in order, the words of another («Samuel Franklin» and «Padre
-    /// Samuel Franklin», «la hermana Imelda» and «Hermana Imelda»).
+    /// one that has a name of two words or more whose words are, in order, the words of another («Simeon Fletcher» and «Padre
+    /// Simeon Fletcher», «la hermana Isolda» and «Hermana Isolda»).
     fn same_character(&self, names: &[String]) -> Option<usize> {
         let names: Vec<String> = names.iter().map(|name| name.to_lowercase()).collect();
         if let Some(at) = self
@@ -1471,7 +1471,7 @@ impl Planner<'_> {
     }
 
     /// The chapter's point of view: the character the author named under its heading, or else the one its
-    /// title ends in («Cap. 7 · Elise») when the name cannot mean anyone else.
+    /// title ends in («Cap. 7 · Edith») when the name cannot mean anyone else.
     fn with_narrator(&self, branch: &plan::Branch, text: String) -> String {
         let root = match &branch.narrator {
             Some(who) => self.character_named(who),
@@ -3378,7 +3378,7 @@ mod practice_tests {
     fn the_guide_brought_in_practises_what_its_log_says_comes_next_with_its_day()
     -> Result<(), crate::error::EngineError> {
         let kit = crate::kit::default_kit()?.kit;
-        let guide = "# Guía\n\n## Dónde estás\n\nA 26 de noviembre, cuatro capítulos.\n\n## Bitácora de práctica\n\n| Parte | Qué salió | Qué sigue |\n| --- | --- | --- |\n| 6 · Anya (II) | 11 de diciembre: frenó. | En el capítulo 7, dejar que el gesto diga el tono. |\n";
+        let guide = "# Guía\n\n## Dónde estás\n\nA 26 de noviembre, cuatro capítulos.\n\n## Bitácora de práctica\n\n| Parte | Qué salió | Qué sigue |\n| --- | --- | --- |\n| 6 · Aida (II) | 11 de diciembre: frenó. | En el capítulo 7, dejar que el gesto diga el tono. |\n";
         assert_eq!(
             practice_now_text(guide, &kit.bring_in).as_deref(),
             Some(

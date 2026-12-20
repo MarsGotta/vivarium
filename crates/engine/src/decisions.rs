@@ -83,7 +83,7 @@ pub struct RetiredPlace {
     pub kind: PlaceKind,
     /// The name the author knows it by; for a branch, where it sits.
     pub name: String,
-    /// The same on one short line: «8 · Anya (I)» for a part, its name for anything else.
+    /// The same on one short line: «8 · Aida (I)» for a part, its name for anything else.
     pub short: String,
     /// Whether it is published text: it changes only when the author accepts a change.
     pub published: bool,
