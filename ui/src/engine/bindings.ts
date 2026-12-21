@@ -3629,6 +3629,62 @@ lastClose: ViewMoment | null, todayPart: TodayPart | null, season: Season | null
  */
 notes: Block[], }
 
+export interface PairingConfirm {
+/**
+ * The name the phone gave itself.
+ */
+name: string,
+/**
+ * The six digits the phone shows too.
+ */
+code: string, }
+
+export interface PairedDevice {
+/**
+ * The name the phone gave itself.
+ */
+name: string,
+/**
+ * The SHA-256 fingerprint of its certificate.
+ */
+fingerprint: string,
+/**
+ * When it was paired, in seconds since 1970.
+ */
+pairedAt: number, }
+
+export interface PairingOffer {
+/**
+ * The text the QR code holds.
+ */
+payload: string,
+/**
+ * When the token stops working, in seconds since 1970.
+ */
+expiresAt: number, }
+
+export interface HubView {
+/**
+ * The Mac's name, as a phone is told.
+ */
+name: string,
+/**
+ * The paired phones.
+ */
+devices: PairedDevice[],
+/**
+ * The pairing window, while one is open.
+ */
+offer: PairingOffer | null,
+/**
+ * A phone that presented a valid token and waits for the author's answer.
+ */
+confirm: PairingConfirm | null,
+/**
+ * Whether the Mac accepts connections now.
+ */
+listening: boolean, }
+
 export type MigrationStage = "ready" | "proposal" | "applying" | "interrupted" | "done";
 
 export interface MigrationOffer {

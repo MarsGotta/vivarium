@@ -108,6 +108,8 @@ import '@kimen/elements/icons/calendar-days';
 import '@kimen/elements/icons/chevrons-up-down';
 import '@kimen/elements/icons/clipboard-copy';
 import '@kimen/elements/icons/arrow-down';
+import '@kimen/elements/icons/smartphone';
+import '@kimen/elements/icons/tablet-smartphone';
 import { defineCustomElement as defineCodeBlock } from '@kimen/elements/ki-code-block';
 import { defineCustomElement as defineDivider } from '@kimen/elements/ki-divider';
 import { defineCustomElement as defineIcon } from '@kimen/elements/ki-icon';

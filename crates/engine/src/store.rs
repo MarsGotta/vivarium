@@ -20,6 +20,7 @@ pub(crate) mod index;
 mod integrity;
 mod library;
 mod reorder;
+mod side;
 mod versions;
 
 mod decisions;
@@ -48,6 +49,7 @@ use sha2::{Digest, Sha256};
 
 pub(crate) use decisions::{Action, Decision, DraftAuthorship};
 pub(crate) use directory::Directory;
+pub(crate) use git::Merge;
 pub(crate) use history::{
     Authorship, BEFORE_BRING_IN, BROUGHT_IN, GONE_BACK, Removed, authorship, before_removal,
     last_close, last_saved, removed_under,
@@ -56,10 +58,95 @@ pub(crate) use integrity::ReviewIntegrity;
 pub(crate) use reorder::{Change, recover as recover_branch_move};
 #[cfg(test)]
 pub(crate) use root_move::stop_after_the_root;
-pub(crate) use versions::{
-    CheckedOut, NAMED_PREFIX, Outcome, SavedFile, bytes_of, close_saved, is_snapshot, list, record,
-    record_batch, record_close, record_named, record_snapshot, record_with, recover,
+pub(crate) use side::use_files_side;
+pub(crate) use versions::files::{
+    Base as PhoneBase, Held, Unsent, ai_queue, base as phone_base, held, keep_mac_text, mac_text,
+    mark_sent, set_ai_queue, set_base as set_phone_base, set_held, unsent,
 };
+pub(crate) use versions::phone::{Bytes, Intake, Taken, head_commit, record_intake, text_at};
+
+/// Merges two texts that both changed `base`, line by line, as `git merge-file` does.
+pub(crate) fn merge_texts(root: &Path, ours: &[u8], base: &[u8], theirs: &[u8]) -> Option<Merge> {
+    git::Git::new(root).merge_file(ours, base, theirs)
+}
+pub(crate) use versions::{
+    CheckedOut, NAMED_PREFIX, Outcome, SavedFile, is_snapshot, record_snapshot, recover,
+};
+
+/// The versions that changed `file`, newest first, from the history the space uses.
+pub(crate) fn list(root: &Path, file: &Path) -> Option<Vec<versions::Version>> {
+    side::side(root).list(root, file)
+}
+
+/// What a version holds of `file`.
+pub(crate) fn bytes_of(root: &Path, id: &str, file: &Path) -> Option<Vec<u8>> {
+    side::side(root).bytes_of(root, id, file)
+}
+
+/// Records the saved bytes that waited, in the history the space uses.
+pub(crate) fn record_batch(root: &Path, files: &[SavedFile], expected: bool) -> (Outcome, bool) {
+    side::side(root).record_batch(root, files, expected)
+}
+
+/// Like `record_batch`, without saying whether some were left out.
+pub(crate) fn record(root: &Path, files: &[SavedFile], expected: bool) -> Outcome {
+    record_batch(root, files, expected).0
+}
+
+/// Records `branch` of `work` (or `bytes`) as a version called `subject`.
+pub(crate) fn record_with(
+    root: &Path,
+    work: &Directory,
+    branch: &Path,
+    subject: &str,
+    date: &str,
+    bytes: Option<Vec<u8>>,
+) -> Option<String> {
+    side::side(root).record_with(root, work, branch, subject, date, bytes)
+}
+
+/// Records `branch` as a version the author named.
+pub(crate) fn record_named(
+    root: &Path,
+    work: &Directory,
+    branch: &Path,
+    name: &str,
+    date: &str,
+) -> Option<String> {
+    record_with(
+        root,
+        work,
+        branch,
+        &format!("{NAMED_PREFIX}{name}"),
+        date,
+        None,
+    )
+}
+
+/// Records the close of a part.
+pub(crate) fn record_close(
+    root: &Path,
+    work: &Directory,
+    subject: &str,
+    branch: &str,
+    id: &str,
+    date: &str,
+    paths: &[&Path],
+) -> Option<bool> {
+    let close = side::Close {
+        subject,
+        branch,
+        id,
+        date,
+        paths,
+    };
+    side::side(root).record_close(root, work, &close)
+}
+
+/// Whether the close with this id was recorded.
+pub(crate) fn close_saved(root: &Path, id: &str) -> bool {
+    side::side(root).close_saved(root, id)
+}
 
 /// When the files that are waiting may be put into a version.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -83,7 +170,7 @@ pub(crate) fn tracked_files(root: &Path, scope: &[&str]) -> Option<Vec<String>> 
 
 /// The write path for an open space and the saved bytes waiting for its next version.
 pub(crate) fn keeps(root: &Path) -> bool {
-    git::Git::new(root).keeps()
+    side::side(root).keeps(root)
 }
 
 #[derive(Default)]
@@ -97,6 +184,8 @@ pub(crate) struct Store {
     library_files: library::LibraryFiles,
     /// Whether saved text was left out of the versions because its branch could not take it safely.
     left_out: bool,
+    /// When the editor last said the author was typing, saved or not.
+    typed_at: Option<Instant>,
 }
 
 impl Store {
@@ -104,7 +193,7 @@ impl Store {
     pub(crate) fn keeps_versions(&mut self, root: &Path) -> bool {
         let git = git::Git::new(root);
         self.expects_repository |= git.keeps() || git.unavailable();
-        git.keeps()
+        keeps(root)
     }
 
     pub(crate) fn write(
@@ -332,9 +421,15 @@ impl Store {
     /// The author is typing: the pause that groups what she saved counts from now, not from her last save.
     /// Nothing waiting means nothing to defer.
     pub(crate) fn typing(&mut self) {
+        self.typed_at = Some(Instant::now());
         if !self.pending.is_empty() {
             self.saved_at = Some(Instant::now());
         }
+    }
+
+    /// Whether the editor said the author was typing within `lately`: what she typed may not be saved yet.
+    pub(crate) fn typed_within(&self, lately: std::time::Duration) -> bool {
+        self.typed_at.is_some_and(|at| at.elapsed() < lately)
     }
 
     /// Notes that a batch of saved text was left out of the versions, or that a version was recorded

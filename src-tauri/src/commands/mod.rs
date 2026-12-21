@@ -50,6 +50,7 @@ mod agents;
 mod canon;
 mod decisions;
 mod documents;
+mod hub;
 mod language;
 mod library;
 mod media;
@@ -68,6 +69,7 @@ fn is_first(name: &str) -> bool {
         || canon::NAMES.contains(&name)
         || decisions::NAMES.contains(&name)
         || documents::NAMES.contains(&name)
+        || hub::NAMES.contains(&name)
         || language::NAMES.contains(&name)
         || library::NAMES.contains(&name)
         || media::NAMES.contains(&name)
@@ -79,6 +81,7 @@ fn first_areas() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
     let canon = canon::handler();
     let decisions = decisions::handler();
     let documents = documents::handler();
+    let hub = hub::handler();
     let language = language::handler();
     let library = library::handler();
     let media = media::handler();
@@ -92,6 +95,8 @@ fn first_areas() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
             decisions(invoke)
         } else if documents::NAMES.contains(&name) {
             documents(invoke)
+        } else if hub::NAMES.contains(&name) {
+            hub(invoke)
         } else if language::NAMES.contains(&name) {
             language(invoke)
         } else if library::NAMES.contains(&name) {

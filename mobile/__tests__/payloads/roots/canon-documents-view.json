@@ -1,0 +1,177 @@
+{
+  "t1e5.md": {
+    "document": {
+      "attributed": 4,
+      "id": "t1e5.md",
+      "lines": 4,
+      "proposed": 0,
+      "scenes": 1,
+      "source": null,
+      "title": "T1E5"
+    },
+    "lines": [
+      {
+        "addressee": null,
+        "id": "l0001",
+        "proposal": null,
+        "scene": 0,
+        "speaker": "NORA",
+        "text": "Te dejé la llave en el muelle."
+      },
+      {
+        "addressee": "NORA",
+        "id": "l0002",
+        "proposal": null,
+        "scene": 0,
+        "speaker": "IRIS",
+        "text": "¿Qué llave? Yo no he visto ninguna."
+      },
+      {
+        "addressee": null,
+        "id": "l0003",
+        "proposal": null,
+        "scene": 0,
+        "speaker": "NORA",
+        "text": "La de la barca, la que cuelga del farol."
+      },
+      {
+        "addressee": null,
+        "id": "l0004",
+        "proposal": null,
+        "scene": 0,
+        "speaker": "IRIS",
+        "text": "Entonces la tiene el mar."
+      }
+    ],
+    "scenes": [
+      {
+        "episode": null,
+        "id": "s001",
+        "level": 2,
+        "title": "Episodio 5"
+      }
+    ]
+  },
+  "t1e6.md": {
+    "document": {
+      "attributed": 6,
+      "id": "t1e6.md",
+      "lines": 7,
+      "proposed": 0,
+      "scenes": 1,
+      "source": null,
+      "title": "T1E6"
+    },
+    "lines": [
+      {
+        "addressee": null,
+        "id": "l0001",
+        "proposal": null,
+        "scene": 0,
+        "speaker": "IRIS",
+        "text": "¿Te vas a quedar ahí toda la noche?"
+      },
+      {
+        "addressee": null,
+        "id": "l0002",
+        "proposal": null,
+        "scene": 0,
+        "speaker": "NORA",
+        "text": "Solo hasta que se vaya el autobús."
+      },
+      {
+        "addressee": null,
+        "id": "l0003",
+        "proposal": null,
+        "scene": 0,
+        "speaker": "IRIS",
+        "text": "Siempre dices eso y nunca se va."
+      },
+      {
+        "addressee": null,
+        "id": "l0004",
+        "proposal": null,
+        "scene": 0,
+        "speaker": "NORA",
+        "text": "No hace falta."
+      },
+      {
+        "addressee": null,
+        "id": "l0005",
+        "proposal": null,
+        "scene": 0,
+        "speaker": null,
+        "text": "Vale. Pues entonces me quedo contigo."
+      },
+      {
+        "addressee": null,
+        "id": "l0006",
+        "proposal": null,
+        "scene": 0,
+        "speaker": "IRIS",
+        "text": "Ya lo sé."
+      },
+      {
+        "addressee": null,
+        "id": "l0007",
+        "proposal": null,
+        "scene": 0,
+        "speaker": "NORA",
+        "text": "¿Y si no se va?"
+      }
+    ],
+    "scenes": [
+      {
+        "episode": null,
+        "id": "s001",
+        "level": 2,
+        "title": "Episodio 6"
+      }
+    ]
+  },
+  "t1e7.md": {
+    "document": {
+      "attributed": 1,
+      "id": "t1e7.md",
+      "lines": 3,
+      "proposed": 0,
+      "scenes": 1,
+      "source": null,
+      "title": "T1E7"
+    },
+    "lines": [
+      {
+        "addressee": null,
+        "id": "l0001",
+        "proposal": null,
+        "scene": 0,
+        "speaker": null,
+        "text": "Nadie dice nada hasta que se apaga el faro."
+      },
+      {
+        "addressee": null,
+        "id": "l0002",
+        "proposal": null,
+        "scene": 0,
+        "speaker": null,
+        "text": "El pregón llega hasta la plaza."
+      },
+      {
+        "addressee": null,
+        "id": "l0003",
+        "proposal": null,
+        "scene": 0,
+        "speaker": "IRIS",
+        "text": "Léelo tú."
+      }
+    ],
+    "scenes": [
+      {
+        "episode": null,
+        "id": "s001",
+        "level": 2,
+        "title": "Episodio 7"
+      }
+    ]
+  }
+}

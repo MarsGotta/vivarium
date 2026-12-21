@@ -16,6 +16,7 @@
     @let dictation = dictationRow();
     <ng-container *ngTemplateOutlet="row; context: { icon: 'mic', name: dictationCopy.name, via: dictation.size, row: dictation }" />
   </div>
+  <vv-devices-settings />
   <span class="vv-meta">{{ copy.credentials }}</span>
   <div><ki-button variant="quaternary" size="xs" (click)="openScreen()">{{ copy.connectionsScreen }}</ki-button></div>
 </div>

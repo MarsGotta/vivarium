@@ -19,6 +19,7 @@ pub use drafts::{DraftAction, DraftCursor, DraftState, DraftUpdate, DraftVersion
 pub use finder::{RevealTarget, SystemPane};
 pub use library::{FolderEntry, FolderEntryKind, FolderPreview, SpaceChoice};
 pub use links::{LinkAt, LinkRepairText};
+pub use phone_ai::{Flushed, FlushedOne, Queued, QueuedKind};
 #[cfg(test)]
 mod archived_roots_tests;
 #[cfg(test)]
@@ -60,6 +61,15 @@ mod migration_tests;
 mod named_version;
 mod new_tree;
 mod notebook;
+mod phone_ai;
+mod phone_sync;
+#[cfg(test)]
+mod phone_sync_tests;
+#[cfg(test)]
+mod phone_tests;
+pub use phone_sync::{
+    ConflictView, SyncChoice, SyncError, SyncProgress, SyncReport, SyncStage, SyncState,
+};
 #[cfg(test)]
 mod space_plan_tests;
 pub(crate) mod thumbnail;
@@ -80,6 +90,8 @@ mod publication;
 #[cfg(test)]
 mod publication_tests;
 mod queue;
+mod read_only;
+pub use read_only::DocumentListing;
 #[cfg(test)]
 mod relation_scenes_tests;
 mod root_actions;
@@ -777,6 +789,10 @@ pub struct Engine {
     claude: Arc<ai::claude::Jobs>,
     /// The folders whose conversion is running in this process.
     migrating: Arc<Mutex<std::collections::BTreeSet<String>>>,
+    /// Whether this engine runs on the phone: the space keeps its versions as files and no process is started.
+    phone: bool,
+    /// The runs the Mac follows for phones, and the queue of the phone's own requests.
+    phone_ai: Arc<phone_ai::PhoneAi>,
 }
 
 #[derive(Default)]
@@ -859,9 +875,57 @@ impl Engine {
             now,
             claude: Arc::default(),
             migrating: Arc::default(),
+            phone: false,
+            phone_ai: Arc::default(),
         };
         engine.watch_quiet_chats();
         Ok(engine)
+    }
+
+    /// Starts the engine for the phone and tablet: it saves as the desktop does, but the version history is kept as files in the
+    /// space (a snapshot and its manifest) and no process is ever started for it.
+    ///
+    /// # Errors
+    /// When the kit data is unreadable or a watcher thread cannot start.
+    pub fn start_on_phone(
+        events: Sender<EngineEvent>,
+        now: impl Fn() -> String + Send + Sync + 'static,
+    ) -> Result<Engine, EngineError> {
+        Ok(Engine {
+            phone: true,
+            ..Engine::start(events, now)?
+        })
+    }
+
+    /// What the phone remembers of the Mac it last met: that Mac's commit and the hash of each file it came with, by path inside
+    /// the space. The phone's own changes are the files whose hash differs.
+    ///
+    /// # Errors
+    /// When the app was not launched on a space.
+    pub fn phone_base(
+        &self,
+    ) -> Result<(String, std::collections::BTreeMap<String, String>), EngineError> {
+        let base = store::phone_base(&self.root()?);
+        Ok((base.commit, base.files))
+    }
+
+    /// Remembers what the Mac sent: its commit and the hash of each file.
+    ///
+    /// # Errors
+    /// When the app was not launched on a space or the base cannot be written.
+    pub fn set_phone_base(
+        &self,
+        commit: &str,
+        files: std::collections::BTreeMap<String, String>,
+    ) -> Result<(), EngineError> {
+        store::set_phone_base(
+            &self.root()?,
+            &store::PhoneBase {
+                commit: commit.to_owned(),
+                files,
+            },
+        )
+        .map_err(|error| EngineError::SaveFailed(error.to_string()))
     }
 
     /// Points the engine at the folder the app was launched on. Nothing is written to it.
@@ -872,6 +936,11 @@ impl Engine {
         let mut state = lock(&self.state);
         *lock(&self.mention_work) = None;
         state.launch = space::launch(folder);
+        if self.phone
+            && let Ok(root) = state.launch.space()
+        {
+            store::use_files_side(root);
+        }
         state.library = library::Library::default();
         state.open = None;
         state.open_root = None;
@@ -1687,6 +1756,32 @@ impl Engine {
             revision,
             reading_minutes: reading_minutes(&open.document),
         })
+    }
+
+    /// How many words the open branch's prose holds, as saved: the front matter does not count.
+    ///
+    /// # Errors
+    /// When the branch is not the open one.
+    pub fn part_words(&self, work_id: &str, branch_id: &str) -> Result<u32, EngineError> {
+        let state = lock(&self.state);
+        let open = state
+            .open
+            .as_ref()
+            .filter(|open| open.work_id == work_id && open.branch_id == branch_id)
+            .ok_or_else(|| EngineError::Invalid("the branch is not the open one".to_owned()))?;
+        Ok(vivarium_core::word_count(open.document.body()))
+    }
+
+    /// How many words the saved text of a branch holds, read from its file without making it the open one: what tells a part that
+    /// is written from one that is still to be written.
+    ///
+    /// # Errors
+    /// When the work or the branch is not there.
+    pub fn saved_words(&self, work_id: &str, branch_id: &str) -> Result<u32, EngineError> {
+        let markdown = self.document_markdown(work_id, branch_id)?;
+        Ok(vivarium_core::word_count(
+            vivarium_core::split(&markdown).body,
+        ))
     }
 
     /// A branch keeps prose only: edits that hold a picture, sound or film are refused for a branch of the tree.
@@ -2791,6 +2886,28 @@ fn block_view(document: &Document, block: &CoreBlock) -> Block {
             rule: kind == BlockKind::Fixed { rule: true },
         },
     }
+}
+
+/// The blocks of one Markdown text, as the editor is shown them (`open_branch` sends the same for a branch's file). Nothing is
+/// read or written: this is the pure half of opening a part, for a place that holds the text itself (the phone).
+#[must_use]
+pub fn markdown_blocks(source: String, verse: bool) -> Vec<Block> {
+    blocks_of(&Document::parse_as(source, verse))
+}
+
+/// The Markdown text after the editor's `edits`, composed as the engine's save composes it: every block the author left
+/// alone keeps its bytes, and only a changed paragraph is spliced. Nothing is read or written.
+///
+/// # Errors
+/// When an edit names a block the text does not have, or the edits leave out a block the editor cannot model.
+pub fn compose_markdown(
+    source: String,
+    verse: bool,
+    edits: Vec<BlockEdit>,
+) -> Result<String, EngineError> {
+    let document = Document::parse_as(source, verse);
+    let composed = document.compose(&edits.into_iter().map(edit).collect::<Vec<_>>())?;
+    Ok(composed.source().to_owned())
 }
 
 pub(crate) fn edit(edit: BlockEdit) -> Edit {

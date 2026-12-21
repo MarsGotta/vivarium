@@ -20,18 +20,6 @@ pub(super) fn marker(path: &str) -> String {
     format!("Vivarium-Named: {}", hash(path.as_bytes()))
 }
 
-/// Records the saved bytes of `branch` as a version called `name`. None when the space keeps no
-/// versions, git is busy or refuses, or the work changed while it was made.
-pub(crate) fn record_named(
-    root: &Path,
-    work: &Directory,
-    branch: &Path,
-    name: &str,
-    date: &str,
-) -> Option<String> {
-    record_with(root, work, branch, &format!("{PREFIX}{name}"), date, None)
-}
-
 /// Records `bytes` as the branch's file in a version called `subject`, or the file as it is saved
 /// when there are none. It does not write the file: it keeps what the file does not hold, such as
 /// the text another program replaced, or the text the author had typed and not saved.

@@ -43,6 +43,14 @@ pub(crate) struct Writing<'a> {
     pub(crate) date: Option<&'a str>,
 }
 
+/// What merging two changed texts gave.
+pub(crate) enum Merge {
+    /// Both changes fit together: the text with both.
+    Clean(Vec<u8>),
+    /// Some passage was changed by both: the text with diff3 markers.
+    Conflicted(Vec<u8>),
+}
+
 /// Git, pointed at one author space.
 pub(crate) struct Git {
     root: PathBuf,
@@ -53,7 +61,12 @@ impl Git {
     pub(crate) fn new(root: &Path) -> Self {
         Git {
             root: root.to_path_buf(),
-            local: local_repository(&root.join(".git")),
+            // An iOS app cannot start a process: there git never keeps anything, and the phone's versions are files.
+            local: if cfg!(target_os = "ios") {
+                Ok(false)
+            } else {
+                local_repository(&root.join(".git"))
+            },
         }
     }
 
@@ -163,6 +176,43 @@ impl Git {
         }
         let mut command = self.command(args, paths, writing);
         output(&mut command, writing.input)
+    }
+
+    /// Merges two texts that both changed `base`, as `git merge-file` does: line by line, and a passage both changed differently is
+    /// a conflict. A conflict comes back with git's diff3 markers (`<<<<<<< mac`, `||||||| base`, `=======`, `>>>>>>> phone`).
+    /// None when git could not merge at all.
+    pub(crate) fn merge_file(&self, ours: &[u8], base: &[u8], theirs: &[u8]) -> Option<Merge> {
+        let folder = tempfile::tempdir_in(self.dir()).ok()?;
+        let names = ["ours", "base", "theirs"];
+        for (name, bytes) in names.iter().zip([ours, base, theirs]) {
+            fs::write(folder.path().join(name), bytes).ok()?;
+        }
+        let mut command = self.command(
+            &[
+                "merge-file",
+                "-p",
+                "--diff3",
+                "-L",
+                "mac",
+                "-L",
+                "base",
+                "-L",
+                "phone",
+                "ours",
+                "base",
+                "theirs",
+            ],
+            &[],
+            Writing::default(),
+        );
+        // The files are named relative to the temporary folder, which is where git is run.
+        command.current_dir(folder.path());
+        let finished = command.output().ok()?;
+        match finished.status.code()? {
+            0 => Some(Merge::Clean(finished.stdout)),
+            1..=127 => Some(Merge::Conflicted(finished.stdout)),
+            _ => None,
+        }
     }
 
     /// Locks the destination before confirming the checked-out ref still matches. An OID match

@@ -25,6 +25,33 @@ use crate::settings::Task;
 use crate::store::{self, Directory, Moment, review::Sidecar};
 use crate::{random, tree};
 
+/// What follows a conversation's updates while its reply is written.
+pub(super) type ChatTap = std::sync::Arc<dyn Fn(&Conversation) + Send + Sync>;
+
+/// The channel a run publishes on: the app's own, or, when somebody follows the run, one that shows each chat update to `tap`
+/// before it goes on to the app's.
+fn tapped(events: &Sender<EngineEvent>, tap: Option<ChatTap>) -> Sender<EngineEvent> {
+    let Some(tap) = tap else {
+        return events.clone();
+    };
+    let (sender, receiver) = std::sync::mpsc::channel::<EngineEvent>();
+    let onward = events.clone();
+    let spawned = std::thread::Builder::new()
+        .name("vivarium-chat-tap".to_owned())
+        .spawn(move || {
+            for event in receiver {
+                if let EngineEvent::ChatUpdated(update) = &event {
+                    tap(&update.conversation);
+                }
+                let _ = onward.send(event);
+            }
+        });
+    if spawned.is_err() {
+        return events.clone();
+    }
+    sender
+}
+
 /// A conversation the author deleted, kept in memory while she may take it back.
 pub(super) struct DeletedChat {
     work: String,
@@ -65,6 +92,20 @@ impl Engine {
     /// # Errors
     /// If another run is still active, the branch has changed, or the question cannot be saved.
     pub fn start_chat(&self, work_id: String, request: ChatRequest) -> Result<String, EngineError> {
+        self.start_chat_with(work_id, request, None)
+    }
+
+    /// Starts a chat reply as `start_chat` does, and lets `tap` see every update of the conversation as the engine publishes it:
+    /// the way a phone's run is followed from the hub. Every event still goes where it went.
+    ///
+    /// # Errors
+    /// As `start_chat`.
+    pub(super) fn start_chat_with(
+        &self,
+        work_id: String,
+        request: ChatRequest,
+        tap: Option<ChatTap>,
+    ) -> Result<String, EngineError> {
         let mut server = lock(&self.server);
         // Her question comes first: a run that only proposes a preference waits for the reply.
         server.yield_lessons();
@@ -96,7 +137,7 @@ impl Engine {
         let worker = chat::start(
             tools,
             agent,
-            self.events.clone(),
+            tapped(&self.events, tap),
             conversation,
             chat::Turn {
                 audit,

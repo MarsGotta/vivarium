@@ -1,0 +1,171 @@
+// The desktop's editor in a WebView (`editor-web/`, bundled into `src/generated/editor-html.ts`), behind a typed message channel.
+// This component knows nothing of Markdown: blocks go in and block edits come out, the engine's own payloads.
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react';
+import { WebView, type WebViewMessageEvent } from 'react-native-webview';
+
+import type { Answer, FromEditor, Question, Scheme, SpellingTarget, ToEditor } from '../../editor-web/protocol';
+import type { CommentEditState } from '@engine/bindings';
+import { EDITOR_HTML } from '../generated/editor-html';
+import type { Block, BlockEdit } from '../model/blocks';
+import { parseFromEditor, scriptFor } from './bridge';
+
+export interface EditorHandle {
+  /** Sends one message once the page is ready. */
+  send(message: ToEditor): void;
+  /** Shows these blocks in place of the text; resolves when the page has taken them. */
+  load(blocks: readonly Block[], verse?: boolean): Promise<void>;
+  /** The blocks as the editor holds them now, and where the comments sit in them. */
+  edits(): Promise<{ edits: BlockEdit[]; typed: number; review: CommentEditState }>;
+  /** Asks the page about what it holds (the selection, the blocks to look for names in, where a fix would land). */
+  ask<K extends Question['kind']>(question: Extract<Question, { kind: K }>): Promise<Extract<Answer, { kind: K }>>;
+}
+
+interface Props {
+  readonly blocks: readonly Block[] | null;
+  readonly verse?: boolean;
+  readonly scheme: Scheme;
+  readonly backgroundColor: string;
+  readonly onLoaded?: (blocks: number) => void;
+  /** Whether the text can be typed in: a locked part is read, not edited. */
+  readonly editable?: boolean;
+  /** The author changed the text (at every change, before she pauses). */
+  readonly onEdit?: (typed: number) => void;
+  /** The author changed the text and paused: the blocks, as the desktop sends them to its save. */
+  readonly onEdits?: (edits: BlockEdit[], typed: number) => void;
+  readonly onFocus?: (focused: boolean) => void;
+  /** The author pressed the leaf of a comment. */
+  readonly onLeaf?: (id: string) => void;
+  /** The text moved, or was loaded (`whole`): the spelling marks may be out of date. */
+  readonly onSpellEdited?: (whole: boolean) => void;
+  /** The author pressed a marked word. */
+  readonly onSpellMenu?: (target: SpellingTarget) => void;
+  readonly onError?: (message: string) => void;
+  readonly testID?: string;
+}
+
+export const EditorView = forwardRef<EditorHandle, Props>(function EditorView(props, ref) {
+  const { blocks, verse = false, scheme, backgroundColor, onLoaded, onEdit, onEdits, onFocus, onLeaf, onSpellEdited, onSpellMenu, onError, editable = true, testID } = props;
+  const web = useRef<WebView<object>>(null);
+  const ready = useRef(false);
+  const queue = useRef<ToEditor[]>([]);
+  const requests = useRef(new Map<number, (reply: { edits: BlockEdit[]; typed: number; review: CommentEditState }) => void>());
+  const questions = useRef(new Map<number, (answer: Answer) => void>());
+  const counter = useRef(0);
+  const loads = useRef<(() => void)[]>([]);
+  const latest = useRef({ blocks, verse, scheme });
+  latest.current = { blocks, verse, scheme };
+
+  const send = useCallback((message: ToEditor) => {
+    if (!ready.current) queue.current.push(message);
+    else web.current?.injectJavaScript(scriptFor(message));
+  }, []);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      send,
+      load: (next, nextVerse = false) =>
+        new Promise<void>((resolve) => {
+          loads.current.push(resolve);
+          send({ type: 'load', blocks: [...next], verse: nextVerse });
+        }),
+      edits: () =>
+        new Promise((resolve) => {
+          counter.current += 1;
+          requests.current.set(counter.current, resolve);
+          send({ type: 'request', request: counter.current });
+        }),
+      ask: (question) =>
+        new Promise((resolve) => {
+          counter.current += 1;
+          questions.current.set(counter.current, resolve as (answer: Answer) => void);
+          send({ type: 'ask', request: counter.current, question });
+        }),
+    }),
+    [send],
+  );
+
+  useEffect(() => send({ type: 'scheme', scheme }), [scheme, send]);
+  useEffect(() => send({ type: 'editable', editable }), [editable, send]);
+  useEffect(() => {
+    if (blocks) send({ type: 'load', blocks: [...blocks], verse });
+  }, [blocks, verse, send]);
+
+  const onMessage = useCallback(
+    (event: WebViewMessageEvent) => {
+      const message: FromEditor | null = parseFromEditor(event.nativeEvent.data);
+      if (!message) return;
+      switch (message.type) {
+        case 'ready': {
+          ready.current = true;
+          // What was asked before the page was there goes now, in order; the scheme first so the first paint is right.
+          const first: ToEditor[] = [{ type: 'scheme', scheme: latest.current.scheme }];
+          if (latest.current.blocks) first.push({ type: 'load', blocks: [...latest.current.blocks], verse: latest.current.verse });
+          const rest = queue.current.filter((m) => m.type !== 'scheme' && m.type !== 'load');
+          queue.current = [];
+          for (const m of [...first, ...rest]) web.current?.injectJavaScript(scriptFor(m));
+          break;
+        }
+        case 'loaded':
+          loads.current.shift()?.();
+          onLoaded?.(message.blocks);
+          break;
+        case 'edits': {
+          if (message.request === null) onEdits?.(message.edits, message.typed);
+          else {
+            requests.current.get(message.request)?.({ edits: message.edits, typed: message.typed, review: message.review });
+            requests.current.delete(message.request);
+          }
+          break;
+        }
+        case 'focus':
+          onFocus?.(message.focused);
+          break;
+        case 'answer':
+          questions.current.get(message.request)?.(message.answer);
+          questions.current.delete(message.request);
+          break;
+        case 'leaf':
+          onLeaf?.(message.id);
+          break;
+        case 'spellEdited':
+          onSpellEdited?.(message.whole);
+          break;
+        case 'spellMenu':
+          onSpellMenu?.(message.target);
+          break;
+        case 'error':
+          onError?.(message.message);
+          break;
+        case 'edit':
+          onEdit?.(message.typed);
+          break;
+      }
+    },
+    [onEdit, onEdits, onFocus, onLeaf, onSpellEdited, onSpellMenu, onError, onLoaded],
+  );
+
+  return (
+    <WebView<object>
+      ref={web}
+      testID={testID}
+      source={{ html: EDITOR_HTML }}
+      originWhitelist={['about:*']}
+      onMessage={onMessage}
+      // iOS ends a WebView's web process when memory runs short: the page comes back empty, so it is loaded again.
+      onContentProcessDidTerminate={() => {
+        ready.current = false;
+        web.current?.reload();
+      }}
+      hideKeyboardAccessoryView
+      keyboardDisplayRequiresUserAction={false}
+      automaticallyAdjustContentInsets={false}
+      contentInsetAdjustmentBehavior="never"
+      dataDetectorTypes="none"
+      bounces={false}
+      overScrollMode="never"
+      style={{ flex: 1, backgroundColor }}
+      containerStyle={{ backgroundColor }}
+    />
+  );
+});

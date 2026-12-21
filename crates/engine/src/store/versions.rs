@@ -6,9 +6,11 @@
 #[cfg(test)]
 mod branch_tests;
 mod chosen;
+pub(super) mod files;
 mod named;
+pub(super) mod phone;
 mod snapshot;
-pub(crate) use chosen::{PREFIX as NAMED_PREFIX, record_named, record_with};
+pub(crate) use chosen::{PREFIX as NAMED_PREFIX, record_with};
 pub(crate) use named::{close_saved, record_close};
 pub(crate) use snapshot::{is_snapshot, record_snapshot};
 
@@ -1091,6 +1093,8 @@ fn own_path(relative: &[u8]) -> bool {
         Some(first) => {
             first.starts_with(b"index.sqlite")
                 || *first == b"tmp"
+                // The phone's own folder is its device state; the Mac never records it.
+                || *first == b"phone"
                 || *first == b"migration"
                 || *first == b"comment-decisions"
                 || first.ends_with(b".lock")

@@ -1,0 +1,636 @@
+{
+  "roots/characters/iris.md": {
+    "groups": 5,
+    "noun": "capítulo",
+    "plural": "capítulos",
+    "rows": [
+      {
+        "branchId": "branches/ep4-the-storm/ch-07-iris/branch.md",
+        "end": 4,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 7",
+        "paragraph": 0,
+        "revision": "75e2478bfb8cbb4a968f331116bd9f8bf641f45c3e1ae461bbbd8cab473cc20b",
+        "sentence": "Iris lee.",
+        "start": 0
+      },
+      {
+        "branchId": "branches/ep3-harvest-festival/ch-05-iris/part-3.md",
+        "end": 4,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 3 · Cap. 5 · (I)",
+        "paragraph": 1,
+        "revision": "12723511c5c318efd2d79bc524aafe1d51f2c3a704f9cfe21f529e7d7ecadf12",
+        "sentence": "Iris guardó la última carta en el bolsillo del chaquetón.",
+        "start": 0
+      },
+      {
+        "branchId": "branches/ep3-harvest-festival/ch-05-iris/branch.md",
+        "end": 4,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 3 · Cap. 5",
+        "paragraph": 0,
+        "revision": "b05a79653bee5de3c0bc129c097b4c152325c2046d97ff377b74f6dc5613f7fb",
+        "sentence": "Iris acompaña a Nora hasta el muelle.",
+        "start": 0
+      },
+      {
+        "branchId": "branches/ep3-harvest-festival/branch.md",
+        "end": 60,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 3",
+        "paragraph": 1,
+        "revision": "67a0c25af6d4e51c521971f27cdde1a537aa4f938188e0dabe0a6f5391b9683e",
+        "sentence": "Iris vuelve a casa de Nora después de dos años sin hablarse.",
+        "start": 56
+      },
+      {
+        "branchId": "branches/ep2-the-crier/ch-04-iris/part-1.md",
+        "end": 48,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 2 · Cap. 4 · (I)",
+        "paragraph": 0,
+        "revision": "7d45293625d9431032e08ae60ed5661b005bd9824ee92c91e036f02fab0f20b0",
+        "sentence": "Iris pensó en Nora y en El faro apagado.",
+        "start": 44
+      },
+      {
+        "branchId": "branches/ep2-the-crier/ch-04-iris/part-1.md",
+        "end": 4,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 2 · Cap. 4 · (I)",
+        "paragraph": 0,
+        "revision": "7d45293625d9431032e08ae60ed5661b005bd9824ee92c91e036f02fab0f20b0",
+        "sentence": "Iris escondió el fajo detrás de la lámpara.",
+        "start": 0
+      },
+      {
+        "branchId": "branches/ep2-the-crier/ch-04-iris/branch.md",
+        "end": 4,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 2 · Cap. 4",
+        "paragraph": 0,
+        "revision": "aaf8aaaf809c9fad043cca32b446187de4e36efbf8102d36b303b60f2d10e23f",
+        "sentence": "Iris en el faro.",
+        "start": 0
+      },
+      {
+        "branchId": "branches/ep1-first-tide/ch-02-iris/part-1.md",
+        "end": 76,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 1 · Cap. 2 · (I)",
+        "paragraph": 0,
+        "revision": "aa1bc4b2cb0619657e5e839e896b10e88c8d164f5584b212bafd9aa2939b6186",
+        "sentence": "Nora levantó la maleta y Iris apartó la vista.",
+        "start": 72
+      },
+      {
+        "branchId": "branches/ep1-first-tide/ch-02-iris/part-1.md",
+        "end": 4,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 1 · Cap. 2 · (I)",
+        "paragraph": 0,
+        "revision": "aa1bc4b2cb0619657e5e839e896b10e88c8d164f5584b212bafd9aa2939b6186",
+        "sentence": "Iris vio llegar a Nora desde lo alto del faro.",
+        "start": 0
+      },
+      {
+        "branchId": "branches/ep1-first-tide/ch-02-iris/branch.md",
+        "end": 4,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 1 · Cap. 2",
+        "paragraph": 0,
+        "revision": "776ee835c8f465791bc994d4b4a21ace6af45741909508b57c9da196ac8db8b6",
+        "sentence": "Iris mira desde el faro.",
+        "start": 0
+      },
+      {
+        "branchId": "branches/ep1-first-tide/ch-01-nora/part-2.md",
+        "end": 63,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 1 · Cap. 1 · (II)",
+        "paragraph": 0,
+        "revision": "23e5d58bd3825df6702f5d6804cf518fb5db5b555c2a0e9dd9cc6842701a9859",
+        "sentence": "Iris la vio desde El faro y no bajó.",
+        "start": 59
+      }
+    ],
+    "ungrouped": true
+  },
+  "roots/characters/marta.md": {
+    "groups": 2,
+    "noun": "capítulo",
+    "plural": "capítulos",
+    "rows": [
+      {
+        "branchId": "branches/ep2-the-crier/ch-03-nora/part-1.md",
+        "end": 48,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 2 · Cap. 3 · (I)",
+        "paragraph": 0,
+        "revision": "70d275877b10f52aba675dc157b83eb2ba8b7d75f165d20e8ff828b331612558",
+        "sentence": "Marta la miró desde el muelle y Nora pensó en las cartas.",
+        "start": 43
+      },
+      {
+        "branchId": "branches/ep1-first-tide/ch-01-nora/part-1.md",
+        "end": 91,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 1 · Cap. 1 · (I)",
+        "paragraph": 0,
+        "revision": "b3ca5872d7b3e2125dbac770d61df911551edb9182edad396e5ea16a4594ea32",
+        "sentence": "En El puerto las barcas ya volvían y Marta barría el muelle.",
+        "start": 86
+      },
+      {
+        "branchId": "branches/ep1-first-tide/eve-marta.md",
+        "end": 5,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 1 · Víspera",
+        "paragraph": 0,
+        "revision": "7718612a6aa8827db70a1759e843824a8ecd78c3f8b3f47eab04f81946531c07",
+        "sentence": "Marta barría el muelle antes de que llegara nadie.",
+        "start": 0
+      }
+    ],
+    "ungrouped": true
+  },
+  "roots/characters/nora.md": {
+    "groups": 6,
+    "noun": "capítulo",
+    "plural": "capítulos",
+    "rows": [
+      {
+        "branchId": "branches/ep3-harvest-festival/ch-06-nora/branch.md",
+        "end": 4,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 3 · Cap. 6",
+        "paragraph": 0,
+        "revision": "6594a98158dda87f01551f46b63b804c3a5ce5c03b1a9ce0cf28b7e60d57ac2c",
+        "sentence": "Nora en la subasta.",
+        "start": 0
+      },
+      {
+        "branchId": "branches/ep3-harvest-festival/ch-05-iris/branch.md",
+        "end": 20,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 3 · Cap. 5",
+        "paragraph": 0,
+        "revision": "b05a79653bee5de3c0bc129c097b4c152325c2046d97ff377b74f6dc5613f7fb",
+        "sentence": "Iris acompaña a Nora hasta el muelle.",
+        "start": 16
+      },
+      {
+        "branchId": "branches/ep2-the-crier/ch-04-iris/part-1.md",
+        "end": 62,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 2 · Cap. 4 · (I)",
+        "paragraph": 0,
+        "revision": "7d45293625d9431032e08ae60ed5661b005bd9824ee92c91e036f02fab0f20b0",
+        "sentence": "Iris pensó en Nora y en El faro apagado.",
+        "start": 58
+      },
+      {
+        "branchId": "branches/ep2-the-crier/ch-03-nora/part-1.md",
+        "end": 79,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 2 · Cap. 3 · (I)",
+        "paragraph": 0,
+        "revision": "70d275877b10f52aba675dc157b83eb2ba8b7d75f165d20e8ff828b331612558",
+        "sentence": "Marta la miró desde el muelle y Nora pensó en las cartas.",
+        "start": 75
+      },
+      {
+        "branchId": "branches/ep2-the-crier/ch-03-nora/part-1.md",
+        "end": 4,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 2 · Cap. 3 · (I)",
+        "paragraph": 0,
+        "revision": "70d275877b10f52aba675dc157b83eb2ba8b7d75f165d20e8ff828b331612558",
+        "sentence": "Nora oyó hablar de la subasta en la plaza.",
+        "start": 0
+      },
+      {
+        "branchId": "branches/ep2-the-crier/ch-03-nora/branch.md",
+        "end": 4,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 2 · Cap. 3",
+        "paragraph": 0,
+        "revision": "fd1fcf42dd8eb673735686e6bd5bcf09999d7622b0bfe32a893d77c9de8421be",
+        "sentence": "Nora en la plaza.",
+        "start": 0
+      },
+      {
+        "branchId": "branches/ep1-first-tide/ch-02-iris/part-1.md",
+        "end": 51,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 1 · Cap. 2 · (I)",
+        "paragraph": 0,
+        "revision": "aa1bc4b2cb0619657e5e839e896b10e88c8d164f5584b212bafd9aa2939b6186",
+        "sentence": "Nora levantó la maleta y Iris apartó la vista.",
+        "start": 47
+      },
+      {
+        "branchId": "branches/ep1-first-tide/ch-02-iris/part-1.md",
+        "end": 22,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 1 · Cap. 2 · (I)",
+        "paragraph": 0,
+        "revision": "aa1bc4b2cb0619657e5e839e896b10e88c8d164f5584b212bafd9aa2939b6186",
+        "sentence": "Iris vio llegar a Nora desde lo alto del faro.",
+        "start": 18
+      },
+      {
+        "branchId": "branches/ep1-first-tide/ch-01-nora/part-2.md",
+        "end": 29,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 1 · Cap. 1 · (II)",
+        "paragraph": 0,
+        "revision": "23e5d58bd3825df6702f5d6804cf518fb5db5b555c2a0e9dd9cc6842701a9859",
+        "sentence": "Nora se sentó a esperar la marea.",
+        "start": 25
+      },
+      {
+        "branchId": "branches/ep1-first-tide/ch-01-nora/part-1.md",
+        "end": 37,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 1 · Cap. 1 · (I)",
+        "paragraph": 0,
+        "revision": "b3ca5872d7b3e2125dbac770d61df911551edb9182edad396e5ea16a4594ea32",
+        "sentence": "La maleta pesaba menos de lo que Nora recordaba.",
+        "start": 33
+      },
+      {
+        "branchId": "branches/ep1-first-tide/ch-01-nora/branch.md",
+        "end": 4,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 1 · Cap. 1",
+        "paragraph": 0,
+        "revision": "f60b40d74ba12e042b6d218573fe0951e9eaee2682a6157c9056fc9ce87553ab",
+        "sentence": "Nora baja del autobús.",
+        "start": 0
+      },
+      {
+        "branchId": "branches/ep1-first-tide/branch.md",
+        "end": 4,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 1",
+        "paragraph": 1,
+        "revision": "64aad8ebe25709ca209fa69c5464aaac2cb02d8a6c08a7898d69fae33b7a41e5",
+        "sentence": "Nora llega al puerto con la maleta y sin las cartas.",
+        "start": 0
+      }
+    ],
+    "ungrouped": true
+  },
+  "roots/characters/tomas.md": {
+    "groups": 0,
+    "noun": "capítulo",
+    "plural": "capítulos",
+    "rows": [
+      {
+        "branchId": "branches/ep2-the-crier/eve-tomas.md",
+        "end": 5,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 2 · Víspera",
+        "paragraph": 0,
+        "revision": "a9700da958db183096549b67c56dd51d632a24a0a8e8d5abcb71b66e77a7c9af",
+        "sentence": "Tomás leyó el pregón con la voz de siempre.",
+        "start": 0
+      }
+    ],
+    "ungrouped": true
+  },
+  "roots/events/la-fiesta-de-la-cosecha.md": {
+    "groups": 0,
+    "noun": "capítulo",
+    "plural": "capítulos",
+    "rows": [
+      {
+        "branchId": "branches/ep3-harvest-festival/branch.md",
+        "end": 41,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 3",
+        "paragraph": 1,
+        "revision": "67a0c25af6d4e51c521971f27cdde1a537aa4f938188e0dabe0a6f5391b9683e",
+        "sentence": "El pueblo prepara la fiesta de la cosecha en el puerto.",
+        "start": 18
+      }
+    ],
+    "ungrouped": true
+  },
+  "roots/events/la-llegada.md": {
+    "groups": 0,
+    "noun": "capítulo",
+    "plural": "capítulos",
+    "rows": [],
+    "ungrouped": false
+  },
+  "roots/objects/la-maleta.md": {
+    "groups": 2,
+    "noun": "capítulo",
+    "plural": "capítulos",
+    "rows": [
+      {
+        "branchId": "branches/ep1-first-tide/ch-02-iris/part-1.md",
+        "end": 69,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 1 · Cap. 2 · (I)",
+        "paragraph": 0,
+        "revision": "aa1bc4b2cb0619657e5e839e896b10e88c8d164f5584b212bafd9aa2939b6186",
+        "sentence": "Nora levantó la maleta y Iris apartó la vista.",
+        "start": 60
+      },
+      {
+        "branchId": "branches/ep1-first-tide/ch-01-nora/part-1.md",
+        "end": 9,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 1 · Cap. 1 · (I)",
+        "paragraph": 0,
+        "revision": "b3ca5872d7b3e2125dbac770d61df911551edb9182edad396e5ea16a4594ea32",
+        "sentence": "La maleta pesaba menos de lo que Nora recordaba.",
+        "start": 0
+      },
+      {
+        "branchId": "branches/ep1-first-tide/branch.md",
+        "end": 34,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 1",
+        "paragraph": 1,
+        "revision": "64aad8ebe25709ca209fa69c5464aaac2cb02d8a6c08a7898d69fae33b7a41e5",
+        "sentence": "Nora llega al puerto con la maleta y sin las cartas.",
+        "start": 25
+      }
+    ],
+    "ungrouped": true
+  },
+  "roots/places/casa-de-nora.md": {
+    "groups": 1,
+    "noun": "capítulo",
+    "plural": "capítulos",
+    "rows": [
+      {
+        "branchId": "branches/ep3-harvest-festival/ch-05-iris/part-3.md",
+        "end": 119,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 3 · Cap. 5 · (I)",
+        "paragraph": 1,
+        "revision": "12723511c5c318efd2d79bc524aafe1d51f2c3a704f9cfe21f529e7d7ecadf12",
+        "sentence": "Nora e Iris cruzaron El puerto sin hablar, hacia Casa de Nora.",
+        "start": 107
+      },
+      {
+        "branchId": "branches/ep3-harvest-festival/branch.md",
+        "end": 82,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 3",
+        "paragraph": 1,
+        "revision": "67a0c25af6d4e51c521971f27cdde1a537aa4f938188e0dabe0a6f5391b9683e",
+        "sentence": "Iris vuelve a casa de Nora después de dos años sin hablarse.",
+        "start": 70
+      }
+    ],
+    "ungrouped": true
+  },
+  "roots/places/el-faro.md": {
+    "groups": 3,
+    "noun": "capítulo",
+    "plural": "capítulos",
+    "rows": [
+      {
+        "branchId": "branches/ep2-the-crier/ch-04-iris/part-1.md",
+        "end": 75,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 2 · Cap. 4 · (I)",
+        "paragraph": 0,
+        "revision": "7d45293625d9431032e08ae60ed5661b005bd9824ee92c91e036f02fab0f20b0",
+        "sentence": "Iris pensó en Nora y en El faro apagado.",
+        "start": 68
+      },
+      {
+        "branchId": "branches/ep2-the-crier/ch-04-iris/branch.md",
+        "end": 15,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 2 · Cap. 4",
+        "paragraph": 0,
+        "revision": "aaf8aaaf809c9fad043cca32b446187de4e36efbf8102d36b303b60f2d10e23f",
+        "sentence": "Iris en el faro.",
+        "start": 8
+      },
+      {
+        "branchId": "branches/ep1-first-tide/ch-02-iris/branch.md",
+        "end": 23,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 1 · Cap. 2",
+        "paragraph": 0,
+        "revision": "776ee835c8f465791bc994d4b4a21ace6af45741909508b57c9da196ac8db8b6",
+        "sentence": "Iris mira desde el faro.",
+        "start": 16
+      },
+      {
+        "branchId": "branches/ep1-first-tide/ch-01-nora/part-2.md",
+        "end": 84,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 1 · Cap. 1 · (II)",
+        "paragraph": 0,
+        "revision": "23e5d58bd3825df6702f5d6804cf518fb5db5b555c2a0e9dd9cc6842701a9859",
+        "sentence": "Iris la vio desde El faro y no bajó.",
+        "start": 77
+      }
+    ],
+    "ungrouped": false
+  },
+  "roots/places/el-puerto.md": {
+    "groups": 2,
+    "noun": "capítulo",
+    "plural": "capítulos",
+    "rows": [
+      {
+        "branchId": "branches/ep4-the-storm/branch.md",
+        "end": 26,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4",
+        "paragraph": 1,
+        "revision": "0e3fa54d0d2e3dc98bb64fd28a86e7b3919ffae06f20e1133ab9b0221d6650d4",
+        "sentence": "El temporal deja el puerto a oscuras.",
+        "start": 17
+      },
+      {
+        "branchId": "branches/ep3-harvest-festival/ch-05-iris/part-3.md",
+        "end": 88,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 3 · Cap. 5 · (I)",
+        "paragraph": 1,
+        "revision": "12723511c5c318efd2d79bc524aafe1d51f2c3a704f9cfe21f529e7d7ecadf12",
+        "sentence": "Nora e Iris cruzaron El puerto sin hablar, hacia Casa de Nora.",
+        "start": 79
+      },
+      {
+        "branchId": "branches/ep3-harvest-festival/branch.md",
+        "end": 54,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 3",
+        "paragraph": 1,
+        "revision": "67a0c25af6d4e51c521971f27cdde1a537aa4f938188e0dabe0a6f5391b9683e",
+        "sentence": "El pueblo prepara la fiesta de la cosecha en el puerto.",
+        "start": 45
+      },
+      {
+        "branchId": "branches/ep1-first-tide/ch-01-nora/part-1.md",
+        "end": 61,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 1 · Cap. 1 · (I)",
+        "paragraph": 0,
+        "revision": "b3ca5872d7b3e2125dbac770d61df911551edb9182edad396e5ea16a4594ea32",
+        "sentence": "En El puerto las barcas ya volvían y Marta barría el muelle.",
+        "start": 52
+      }
+    ],
+    "ungrouped": true
+  },
+  "roots/relationships/nora-e-iris.md": {
+    "groups": 1,
+    "noun": "capítulo",
+    "plural": "capítulos",
+    "rows": [
+      {
+        "branchId": "branches/ep3-harvest-festival/ch-05-iris/part-3.md",
+        "end": 69,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 3 · Cap. 5 · (I)",
+        "paragraph": 1,
+        "revision": "12723511c5c318efd2d79bc524aafe1d51f2c3a704f9cfe21f529e7d7ecadf12",
+        "sentence": "Nora e Iris cruzaron El puerto sin hablar, hacia Casa de Nora.",
+        "start": 58
+      }
+    ],
+    "ungrouped": false
+  },
+  "roots/relationships/nora-y-marta.md": {
+    "groups": 0,
+    "noun": "capítulo",
+    "plural": "capítulos",
+    "rows": [],
+    "ungrouped": false
+  },
+  "roots/secrets/quien-escribio-las-cartas.md": {
+    "groups": 0,
+    "noun": "capítulo",
+    "plural": "capítulos",
+    "rows": [],
+    "ungrouped": false
+  },
+  "roots/threads/la-subasta.md": {
+    "groups": 2,
+    "noun": "capítulo",
+    "plural": "capítulos",
+    "rows": [
+      {
+        "branchId": "branches/ep3-harvest-festival/ch-06-nora/branch.md",
+        "end": 18,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 3 · Cap. 6",
+        "paragraph": 0,
+        "revision": "6594a98158dda87f01551f46b63b804c3a5ce5c03b1a9ce0cf28b7e60d57ac2c",
+        "sentence": "Nora en la subasta.",
+        "start": 8
+      },
+      {
+        "branchId": "branches/ep2-the-crier/ch-03-nora/part-1.md",
+        "end": 29,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 2 · Cap. 3 · (I)",
+        "paragraph": 0,
+        "revision": "70d275877b10f52aba675dc157b83eb2ba8b7d75f165d20e8ff828b331612558",
+        "sentence": "Nora oyó hablar de la subasta en la plaza.",
+        "start": 19
+      }
+    ],
+    "ungrouped": false
+  },
+  "roots/threads/las-cartas.md": {
+    "groups": 2,
+    "noun": "capítulo",
+    "plural": "capítulos",
+    "rows": [
+      {
+        "branchId": "branches/ep3-harvest-festival/ch-05-iris/branch.md",
+        "end": 74,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 3 · Cap. 5",
+        "paragraph": 0,
+        "revision": "b05a79653bee5de3c0bc129c097b4c152325c2046d97ff377b74f6dc5613f7fb",
+        "sentence": "Ninguna de las dos nombra las cartas.",
+        "start": 64
+      },
+      {
+        "branchId": "branches/ep2-the-crier/ch-03-nora/part-1.md",
+        "end": 99,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 2 · Cap. 3 · (I)",
+        "paragraph": 0,
+        "revision": "70d275877b10f52aba675dc157b83eb2ba8b7d75f165d20e8ff828b331612558",
+        "sentence": "Marta la miró desde el muelle y Nora pensó en las cartas.",
+        "start": 89
+      },
+      {
+        "branchId": "branches/ep1-first-tide/branch.md",
+        "end": 51,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 1",
+        "paragraph": 1,
+        "revision": "64aad8ebe25709ca209fa69c5464aaac2cb02d8a6c08a7898d69fae33b7a41e5",
+        "sentence": "Nora llega al puerto con la maleta y sin las cartas.",
+        "start": 41
+      }
+    ],
+    "ungrouped": true
+  }
+}

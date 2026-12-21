@@ -102,7 +102,7 @@ impl Cache {
     }
 
     /// The branches whose cached rows were made from text the file no longer has. A fingerprint ends
-    /// with the hash of the branch it was made from, so freshness is that hash against the file's now.
+    /// holds the hash of the branch it was made from (its second part), so freshness is that hash against the file's now.
     pub(crate) fn stale_branches(&self, work: &Directory) -> Vec<String> {
         let mut stale = Vec::new();
         for table in ["appearance_cache", "craft_cache"] {
@@ -118,7 +118,8 @@ impl Cache {
                 continue;
             };
             for (branch, fingerprint) in rows.flatten() {
-                let revision = fingerprint.rsplit(':').next().unwrap_or_default();
+                // `rules:revision`, and for the craft rows `rules:revision:tracked-words`: the revision is always the second part.
+                let revision = fingerprint.split(':').nth(1).unwrap_or_default();
                 let current = work.read(Path::new(&branch)).ok().map(|bytes| hash(&bytes));
                 if current.as_deref() != Some(revision) && !stale.contains(&branch) {
                     stale.push(branch);
@@ -332,6 +333,38 @@ mod tests {
         );
         let status = git(&space, &["status", "--porcelain", "--untracked-files=all"])?;
         assert_eq!(status, "?? .gitignore\n");
+        Ok(())
+    }
+
+    /// A branch whose rows were made from the file as it is now is not stale, whether the row is an appearance row
+    /// (`rules:revision`) or a craft row (`rules:revision:tracked-words`); one made from other text is.
+    #[test]
+    fn a_row_is_stale_only_when_its_branch_text_changed() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let temp = tempfile::tempdir()?;
+        let (space, work) = versioned_space(temp.path())?;
+        fs::create_dir_all(work.join("branches"))?;
+        fs::write(work.join("branches/part.md"), "Un texto.\n")?;
+        let directory = Directory::open(&work)?;
+        let revision = hash(b"Un texto.\n");
+        let cache = Cache::open_checked(&space, &directory)?;
+        cache.replace("branches/part.md", &format!("rules:{revision}"), &[]);
+        cache.replace_craft(
+            "branches/part.md",
+            &format!("rules:{revision}:words"),
+            &IndexedCraft {
+                minutes: 1,
+                rhythm: Vec::new(),
+                dialogue: 0,
+                repeats: Vec::new(),
+                flat: Vec::new(),
+                crutch: Vec::new(),
+            },
+        );
+        assert!(cache.stale_branches(&directory).is_empty());
+
+        fs::write(work.join("branches/part.md"), "Otro texto.\n")?;
+        assert_eq!(cache.stale_branches(&directory), ["branches/part.md"]);
         Ok(())
     }
 

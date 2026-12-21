@@ -127,6 +127,20 @@ impl Engine {
         Ok(opened)
     }
 
+    /// Reads a document of the space as the file holds it now, without making it the open one: what a file that changed outside
+    /// Vivarium says while the author's own version is still waiting. Nothing is written.
+    ///
+    /// # Errors
+    /// When the app was not launched on a space, the kit names no such document, or it cannot be read.
+    pub fn peek_space_document(
+        &self,
+        document: SpaceDocument,
+    ) -> Result<SpaceDocumentView, EngineError> {
+        let state = lock(&self.state);
+        let space = Directory::open(state.root()?)?;
+        view(&space, &config(&self.kit)?, document)
+    }
+
     /// Saves what the editor holds for the open document of the space, composed over the blocks it was read as, so that every
     /// byte the author did not touch stays. The file is written only over the bytes it was read from, unless `keep_mine`
     /// says the author chose theirs over what another program wrote.

@@ -149,6 +149,18 @@ gates:
     fails_on: ["ℹ tests 0"]
     timeout: 120
 
+  # Added with the phone and tablet app (product owner, 2026-12-21: «sí, añade la puerta del móvil»). No other gate
+  # looks at mobile/ or crates/mobile: the form gate runs clippy on the host, where the iOS-only code is not
+  # compiled, and nothing else runs the bridge tests, tsc or Jest of the app.
+  - id: mobile
+    type: machine
+    on: touch
+    scope: piece
+    why: "norm:gdd/context/mobile-plan.md"
+    looks_at: [mobile, crates/mobile, crates/engine, crates/core, ui/src/editor, ui/src/rules, ui/src/engine/bindings.ts, fixtures/mobile-space, fixtures/round-trip-corpus, pnpm-lock.yaml, pnpm-workspace.yaml, Cargo.lock, gdd/checks/mobile.sh]
+    command: "sh gdd/checks/mobile.sh"
+    timeout: 1800
+
   # Both floor gates arrive with the first change that ships product code.
   # The proposed commands are in gdd/recipes/desktop-tauri.md.
   # - id: form

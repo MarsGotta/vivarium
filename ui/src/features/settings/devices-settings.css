@@ -1,0 +1,56 @@
+/* The rows of the paired devices, drawn like the lines of the connections above them (panel.css). */
+:host {
+  display: block;
+}
+
+.device {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid rgba(var(--vv-ink-rgb), 0.09);
+}
+
+.device-label {
+  flex: 1 1 auto;
+}
+
+.device-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--vv-ink-2);
+}
+
+.device ki-button {
+  flex: none;
+}
+
+.none {
+  margin: 0;
+  padding: 10px 0;
+  border-top: 1px solid rgba(var(--vv-ink-rgb), 0.09);
+}
+
+.pairing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 0 8px;
+  font-size: var(--vv-text-ui);
+  line-height: 20px;
+}
+
+.pairing-code {
+  margin: 0;
+  font-family: var(--vv-font-mono);
+  font-size: 32px;
+  line-height: 40px;
+  letter-spacing: 0.12em;
+}
+
+.pairing-text {
+  margin: 0;
+  max-width: 320px;
+  text-align: center;
+}

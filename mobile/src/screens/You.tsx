@@ -1,0 +1,52 @@
+// Tú: the author's menu as a tab. On the iPad the same menu is the foot of the sidebar.
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+
+import { useSpace } from '../lib/space-context';
+import { treesCount, you } from '../model/copy';
+import { Avatar } from '../shell/wide';
+import { LargeTitle, NavBar, PhoneBody, PhoneScreen } from '../shell/phone';
+import { Foot, Group, Row, Sec } from '../ui/kit';
+import { HealthSheet, useHealth } from './Health';
+
+export function You() {
+  const { reading, current } = useSpace();
+  const author = reading?.author ?? '';
+  // `?health=1` opens the sheet of Salud at once: the screenshots' way to it.
+  const { health: opened } = useLocalSearchParams<{ health?: string }>();
+  const [health, setHealth] = useState(opened === '1');
+  const healthRead = useHealth();
+  const { rows, meta } = healthRead;
+  return (
+    <PhoneScreen testID="you">
+      <NavBar />
+      <LargeTitle>{you.title}</LargeTitle>
+      <PhoneBody>
+        <Group>
+          <Row leading={<Avatar name={author} large />} title={author} detail={current ? `Escribiendo «${current.title}»` : undefined} />
+        </Group>
+        <Group style={{ marginTop: 20 }}>
+          <Row
+            icon="library"
+            title="Biblioteca"
+            meta={reading ? treesCount(reading.works.length) : undefined}
+            onPress={() => router.push('/biblioteca')}
+            testID="open-library"
+          />
+        </Group>
+        <Sec>{you.writing}</Sec>
+        <Group>
+          <Row icon="feather" title={you.voice} onPress={() => router.push('/voz')} testID="open-voice" />
+          <Row icon="target" title={you.guide} onPress={() => router.push({ pathname: '/documento', params: { doc: 'guide' } })} testID="open-guide" />
+        </Group>
+        <Sec>{you.app}</Sec>
+        <Group>
+          <Row icon="heart-pulse" title={you.health} meta={meta} warn={(rows?.length ?? 0) > 0} onPress={() => setHealth(true)} testID="open-health" />
+          <Row icon="settings" title={you.settings} onPress={() => router.push('/ajustes')} testID="open-settings" />
+        </Group>
+        <Foot>{you.lives}</Foot>
+      </PhoneBody>
+      <HealthSheet visible={health} onClose={() => setHealth(false)} health={healthRead} />
+    </PhoneScreen>
+  );
+}

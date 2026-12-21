@@ -1,0 +1,129 @@
+{
+  "paragraphs": 5,
+  "checkMs": 503,
+  "check": {
+    "context": "1e585218ee5ff05b6a3c05efdd6d1b599e24f178d75a31e6284eeb0f97dd9e89",
+    "enabled": true,
+    "results": [
+      {
+        "id": "b1",
+        "ranges": [
+          {
+            "start": 113,
+            "end": 116,
+            "word": "Ris"
+          }
+        ]
+      },
+      {
+        "id": "b2",
+        "ranges": []
+      },
+      {
+        "id": "b3",
+        "ranges": []
+      },
+      {
+        "id": "b4",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 4,
+            "word": "Ris"
+          }
+        ]
+      },
+      {
+        "id": "b5",
+        "ranges": [
+          {
+            "start": 20,
+            "end": 28,
+            "word": "tristesa"
+          },
+          {
+            "start": 46,
+            "end": 52,
+            "word": "queria"
+          },
+          {
+            "start": 66,
+            "end": 74,
+            "word": "tormneta"
+          }
+        ]
+      }
+    ]
+  },
+  "marked": [
+    "Ris",
+    "Ris",
+    "tristesa",
+    "queria",
+    "tormneta"
+  ],
+  "rangesHoldTheirWords": true,
+  "suggestions": {
+    "Ris": {
+      "kind": "done",
+      "value": [
+        "Ros",
+        "Res",
+        "Ras"
+      ]
+    },
+    "tristesa": {
+      "kind": "done",
+      "value": [
+        "tristeza",
+        "tristes"
+      ]
+    },
+    "queria": {
+      "kind": "done",
+      "value": [
+        "quería",
+        "querida"
+      ]
+    },
+    "tormneta": {
+      "kind": "done",
+      "value": [
+        "tormenta"
+      ]
+    }
+  },
+  "suggestionsForAWordThatIsRight": {
+    "kind": "done",
+    "value": [
+      "mueble",
+      "fuelle",
+      "melle"
+    ]
+  },
+  "addToDictionary": {
+    "added": "done",
+    "markedAfter": [
+      "tristesa",
+      "queria",
+      "tormneta"
+    ],
+    "contextChanged": true
+  },
+  "ignoreInWork": {
+    "ignored": "done",
+    "markedAfter": [
+      "tristesa",
+      "queria",
+      "tormneta"
+    ]
+  },
+  "markedAgain": [
+    "Ris",
+    "Ris",
+    "tristesa",
+    "queria",
+    "tormneta"
+  ],
+  "targets": []
+}

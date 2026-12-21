@@ -50,7 +50,8 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
     }
     const states = await renderer.render(prefix + 'EstadosEditor');
     const health = await states.page.evaluate(measureHealth);
-    const { browser } = await metricsFixture(t, { appearance });
+    // The health popover opens only when something asks to be put right, so the space carries a few real problems.
+    const { browser } = await metricsFixture(t, { appearance, problems: true });
     await sizeViewport(browser, 1440, 900);
     await openMetrics(browser);
     await eventually(() => browser.execute(() => !!document.querySelector('main [role=row]:nth-child(2)')), Boolean);

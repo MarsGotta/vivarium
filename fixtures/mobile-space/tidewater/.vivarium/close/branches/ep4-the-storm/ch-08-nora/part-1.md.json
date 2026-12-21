@@ -1,0 +1,64 @@
+{
+  "id": "1e5fcd14-4333-4bf4-b8cb-a632577b0d57",
+  "proposals": [
+    {
+      "id": "ab0e8bb8-d96f-4264-a291-b83a44ac3bed",
+      "target": "roots/characters/marta.md",
+      "title": "Marta",
+      "rootType": "Personaje",
+      "section": null,
+      "quote": "Marta barre el muelle cada mañana",
+      "replacement": "Marta barrió el muelle cada mañana hasta el día dos",
+      "edited": null,
+      "status": "pending",
+      "voice": null,
+      "kind": "root",
+      "note": null
+    },
+    {
+      "id": "6af1ac3a-4953-4b33-96d3-8fc06b6eb53b",
+      "target": "roots/places/el-faro.md",
+      "title": "El faro",
+      "rootType": "Lugar",
+      "section": null,
+      "quote": "Desde su lámpara se ve todo el puerto.",
+      "replacement": "Desde su lámpara se ve todo el puerto, hasta el espigón donde Tomás espera.",
+      "edited": null,
+      "status": "pending",
+      "voice": null,
+      "kind": "root",
+      "note": null
+    },
+    {
+      "id": "d9907d7b-24b7-4815-9e16-d814fb15a337",
+      "target": "practice/practice-log.md",
+      "title": null,
+      "rootType": null,
+      "section": "Bitácora de práctica",
+      "quote": "",
+      "replacement": "Subtexto trabajado en esta parte: el gesto dice lo que Nora calla.",
+      "edited": null,
+      "status": "pending",
+      "voice": null,
+      "kind": "practice",
+      "note": null
+    }
+  ],
+  "prepared": true,
+  "targets": {
+    "6af1ac3a-4953-4b33-96d3-8fc06b6eb53b": {
+      "Root": {
+        "section_hash": "f67fef5f5cdd24acd6f5d161c470a8ff1f1aa165062709ce2570bfe1b87d857f",
+        "ordinal": 0,
+        "offset": 1
+      }
+    },
+    "ab0e8bb8-d96f-4264-a291-b83a44ac3bed": {
+      "Root": {
+        "section_hash": "fa5574bd8f752a511c80d4f38f3d760280e83f9d8e2e5edfa3373f4361b17ae7",
+        "ordinal": 0,
+        "offset": 1
+      }
+    }
+  }
+}

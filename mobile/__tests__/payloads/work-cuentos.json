@@ -1,0 +1,124 @@
+{
+  "id": "cuentos-de-casa",
+  "title": "Cuentos de casa",
+  "kitName": "Texto breve",
+  "types": [
+    {
+      "id": "seccion",
+      "label": "Sección",
+      "noun": "sección",
+      "plural": "secciones",
+      "gender": "feminine",
+      "numbering": "none",
+      "numerals": "arabic",
+      "publishable": false,
+      "holdsPlan": false,
+      "spansDays": false,
+      "groups": true,
+      "hasScenes": false,
+      "verse": false,
+      "children": [
+        "texto",
+        "texto-en-lineas"
+      ]
+    },
+    {
+      "id": "texto",
+      "label": "Texto",
+      "noun": "texto",
+      "plural": "textos",
+      "gender": "masculine",
+      "numbering": "none",
+      "numerals": "arabic",
+      "publishable": true,
+      "holdsPlan": false,
+      "spansDays": false,
+      "groups": false,
+      "hasScenes": true,
+      "verse": false,
+      "children": []
+    },
+    {
+      "id": "texto-en-lineas",
+      "label": "Texto en líneas",
+      "noun": "texto en líneas",
+      "plural": "textos en líneas",
+      "gender": "masculine",
+      "numbering": "none",
+      "numerals": "arabic",
+      "publishable": true,
+      "holdsPlan": false,
+      "spansDays": false,
+      "groups": false,
+      "hasScenes": true,
+      "verse": true,
+      "children": []
+    }
+  ],
+  "reviewLenses": [
+    {
+      "id": "craft",
+      "label": "Oficio",
+      "atCheck": false,
+      "consistency": false
+    },
+    {
+      "id": "voice",
+      "label": "Voz",
+      "atCheck": false,
+      "consistency": false
+    },
+    {
+      "id": "continuity",
+      "label": "Continuidad",
+      "atCheck": false,
+      "consistency": true
+    },
+    {
+      "id": "norm",
+      "label": "Corrección",
+      "atCheck": true,
+      "consistency": false
+    }
+  ],
+  "storyTime": false,
+  "nodes": [
+    {
+      "id": "branches/la-llave.md",
+      "parentId": null,
+      "depth": 0,
+      "level": {
+        "id": "texto",
+        "label": "Texto",
+        "noun": "texto",
+        "plural": "textos",
+        "gender": "masculine",
+        "numbering": "none",
+        "numerals": "arabic",
+        "publishable": true,
+        "holdsPlan": false,
+        "spansDays": false,
+        "groups": false,
+        "hasScenes": true,
+        "verse": false,
+        "children": []
+      },
+      "label": "La llave",
+      "short": "La llave",
+      "status": "draft",
+      "container": false,
+      "movable": true,
+      "planned": null,
+      "name": null,
+      "title": "La llave",
+      "numberText": null,
+      "typed": true,
+      "publishable": true,
+      "headless": false,
+      "folder": false
+    }
+  ],
+  "archived": [],
+  "documents": [],
+  "keepsVersions": false
+}

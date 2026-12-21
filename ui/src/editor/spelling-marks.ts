@@ -38,10 +38,12 @@ export interface SpellingTarget {
 
 export const SpellingMarks = Extension.create<{
   open: (target: SpellingTarget) => void;
+  /** A touch screen has no right click: pressing a marked word opens the menu as well. The desktop leaves it off. */
+  tap?: boolean;
 }>({
   name: 'spellingMarks',
   addProseMirrorPlugins() {
-    const { open } = this.options;
+    const { open, tap } = this.options;
     return [
       new Plugin({
         key: SPELLING_KEY,
@@ -51,7 +53,10 @@ export const SpellingMarks = Extension.create<{
         },
         props: {
           decorations: (state) => SPELLING_KEY.getState(state)?.decorations,
-          handleDOMEvents: { contextmenu: (view, event) => openFromMark(view, event, open) },
+          handleDOMEvents: {
+            contextmenu: (view, event) => openFromMark(view, event, open),
+            ...(tap ? { click: (view: EditorView, event: MouseEvent) => openFromMark(view, event, open) } : {}),
+          },
           handleKeyDown: (view, event) => openAtCaret(view, event, open),
         },
       }),
@@ -120,6 +125,18 @@ function drawMarks(doc: ProseNode, old: Marks, draw: Draw, mentions: DecorationS
     }
   }
   return { decorations: old.decorations.remove(remove).add(doc, add), count: old.count + add.length - remove.length };
+}
+
+/** Every mark the check draws now, in the order of the text, with where each one sits: what a list of the misspellings needs. */
+export function spellingTargets(view: EditorView): SpellingTarget[] {
+  const marks = SPELLING_KEY.getState(view.state)?.decorations.find() ?? [];
+  return marks
+    .flatMap(({ from, to, spec }) => (typeof spec['word'] === 'string' ? [{ from, to, word: spec['word'] }] : []))
+    .sort((a, b) => a.from - b.from)
+    .map(({ from, to, word }) => {
+      const { left, bottom } = view.coordsAtPos(from);
+      return { word, left, top: bottom, from, to };
+    });
 }
 
 /** Whether a node holds text the author writes: a paragraph or a heading, at the top of the document or inside a list item, a quote or a table cell. Code is not prose. */

@@ -1,0 +1,213 @@
+import type { DocumentViewData, WhereWeAreView, WorkView } from '@engine/bindings';
+
+import { dayAt, pinClock } from '../src/model/clock';
+import { dialValueAt, guideModel, noteText, outlineModel, parseView, practiceName, toneModel, whereModel, zeedModel } from '../src/model/docs';
+import { ramasModel } from '../src/model/ramas';
+import { unitOf } from '../src/model/library';
+import { documentRoute, rootsList } from '../src/model/roots-list';
+import rootsCatalogue from './payloads/roots/roots.json';
+import guideJson from './payloads/doc-guide.json';
+import outlineJson from './payloads/doc-outline-tidewater.json';
+import toneJson from './payloads/doc-tone-tidewater.json';
+import zeedJson from './payloads/doc-zeed-tidewater.json';
+import whereJson from './payloads/where-docs.json';
+import treeJson from './payloads/work-docs.json';
+
+// The payloads are what the bridge returns for `fixtures/mobile-space`, as the engine's own commands do on the Mac.
+const read = (json: unknown): DocumentViewData => parseView(JSON.stringify(json));
+const tree = JSON.parse(JSON.stringify(treeJson)) as WorkView;
+const where = JSON.parse(JSON.stringify(whereJson)) as WhereWeAreView;
+
+// Tuesday 15 December 2026 at 09:41 in Madrid, the day the boards draw.
+const NOW = Date.UTC(2026, 11, 15, 8, 41) / 1000;
+const SAVED = Date.UTC(2026, 9, 3, 12, 0) / 1000;
+
+describe('the Semilla', () => {
+  const data = read(zeedJson);
+  if (data.view.kind !== 'zeed') throw new Error('not a Semilla');
+  const model = zeedModel(data.view.zeed, SAVED, NOW);
+
+  it('says the work in one sentence, with the roots it names, and the question', () => {
+    expect(model.eyebrow).toBe('Temporada 2');
+    expect(model.title).toBe('Tidewater');
+    expect(model.premise.filter((segment) => segment.root).map((segment) => segment.text)).toEqual(['Nora', 'Iris']);
+    expect(model.question).toBe('¿Leerá Iris las cartas de Nora?');
+    expect(model.updated).toBe('Actualizada el 3 oct · la IA la lee antes de proponer nada');
+  });
+
+  it('draws the two people with what each wants and fears', () => {
+    expect(model.people.map((person) => person.name)).toEqual(['Nora', 'Iris']);
+    expect(model.people[0]?.role).toBe('la que guarda');
+    expect(model.people[0]?.line).toBe('Quiere que nadie lea las cartas. Le cuesta mentir a Iris sin que se le note.');
+    expect(model.swap).toBe('En la temporada 1 era al revés');
+  });
+
+  it('counts what was decided and keeps what is kept for the end as a card of its own', () => {
+    expect(model.decisionsCount).toBe('5 decididas · 1 propuesta');
+    expect(model.decisions.map((card) => card.kind)).toEqual(['decided', 'decided', 'keptForEnd', 'decided', 'decided', 'proposed']);
+    const kept = model.decisions.find((card) => card.kind === 'keptForEnd');
+    expect(kept?.foot).toBe('la IA no lo adelanta');
+    expect(model.decisions[0]).toMatchObject({ title: 'Solo lo que ellas leen', foot: '3 oct' });
+    expect(model.decisions.at(-1)?.kind).toBe('proposed');
+  });
+
+  it('leaves what it does not recognise under «Notas», as she wrote it', () => {
+    expect(model.notes.map((note) => noteText(note).text)).toContain('Una nota que la vista no reconoce: el faro no se enciende en todo el episodio 4.');
+  });
+});
+
+describe('the Tono', () => {
+  const data = read(toneJson);
+  if (data.view.kind !== 'tone') throw new Error('not a Tono');
+  const model = toneModel(data.view.tone, 'Tidewater', 'Lía Montero', SAVED, NOW);
+
+  it('names the three layers, the first being this work', () => {
+    expect(model.layers.map((layer) => layer.title)).toEqual(['Esta obra', 'Tu voz', 'El oficio']);
+    expect(model.layers[1]?.line).toBe('La de Lía en cualquier historia');
+  });
+
+  it('puts each dial where the text says, on its scale', () => {
+    expect(model.dials.map((dial) => [dial.name, dial.value, dial.percent])).toEqual([
+      ['Distancia', 2, 20],
+      ['Lo dicho y lo callado', 8, 80],
+      ['Ritmo', 6, 60],
+      ['Humor', 3, 30],
+    ]);
+    expect(model.dials[0]?.text).toBe('Pegada a quien mira. Nunca sabe más que el personaje.');
+  });
+
+  it('gives the value a touch makes: the nearest step of the scale, never outside it', () => {
+    expect(dialValueAt(0, 200, 10)).toBe(0);
+    expect(dialValueAt(100, 200, 10)).toBe(5);
+    expect(dialValueAt(139, 200, 10)).toBe(7);
+    expect(dialValueAt(-40, 200, 10)).toBe(0);
+    expect(dialValueAt(400, 200, 10)).toBe(10);
+  });
+
+  it('says how each head narrates, with its example in quotes, and what Comprobar finds of each «nunca»', () => {
+    expect(model.heads.map((head) => head.name)).toEqual(['Iris', 'Nora', 'Tomás', 'Marta']);
+    expect(model.heads[1]?.example).toBe('«Abrió. Cerró. Volvió a abrir.»');
+    expect(model.never?.map((rule) => rule.found)).toEqual(['0', null, '0']);
+    expect(model.yes?.map((rule) => rule.found)).toEqual([null, null, null]);
+  });
+});
+
+describe('the Guía de práctica', () => {
+  const data = read(guideJson);
+  if (data.view.kind !== 'guide') throw new Error('not a guide');
+  const model = guideModel(data.view.guide, 'Lía Montero', SAVED, NOW);
+
+  it('says what she practises now, with the examples and how many of the last parts name it', () => {
+    expect(model.space).toBe('Lía Montero · para todas tus obras');
+    expect(model.main).toMatchObject({ eyebrow: 'Ahora practicas · desde el 5 oct', title: 'Subtexto en el diálogo', not: '—Estoy molesta porque llegaste tarde.' });
+    expect(model.main?.worked).toBe('Lo trabajaste en 6 de las últimas 9 partes');
+    expect(model.also[0]?.workedShort).toBe('3 de 9');
+  });
+
+  it('lists the checks with their state and what is already hers with its months', () => {
+    expect(model.checklist?.items.map((item) => item.checked)).toEqual([true, false, false, false]);
+    expect(model.settled.map((item) => [item.title, item.range])).toEqual([
+      ['Una sola cabeza por parte', 'oct – nov'],
+      ['Fechas y horas que no se contradicen', 'sep – oct'],
+    ]);
+    expect(model.quote?.who).toBe('Una lectora, sobre 4 (I) · 7 oct');
+  });
+});
+
+describe('the Escaleta', () => {
+  const data = read(outlineJson);
+  if (data.view.kind !== 'outline' || !data.view.outline) throw new Error('not an Escaleta');
+  const outline = data.view.outline;
+  const model = outlineModel(outline);
+
+  it('counts what the work holds and how much is published', () => {
+    expect(model.name).toBe('Escaleta');
+    expect(model.stats.map((stat) => [stat.n, stat.label])).toEqual([
+      ['4', 'episodios'],
+      ['8', 'capítulos'],
+      ['13', 'partes'],
+    ]);
+    expect(model.publishedStat).toEqual({ n: '7/13', label: 'partes publicadas' });
+  });
+
+  it('draws a line of stops, full where published and ringed where she is writing', () => {
+    expect(model.stops.map((stop) => [stop.number, stop.shape, stop.here])).toEqual([
+      ['1', 'pub', false],
+      ['2', 'pub', false],
+      ['3', 'bor', false],
+      ['4', 'bor', true],
+    ]);
+    const here = model.stops[3];
+    expect(here?.name).toBe('El temporal');
+    expect(here?.units.map((unit) => unit.code)).toEqual(['7 (I)', '7 (II)', '8 (I)']);
+    expect(here?.units.filter((unit) => unit.current)).toHaveLength(1);
+    expect(model.stops[0]?.eve).toBe('Marta');
+    expect(model.eveLabel).toBe('Víspera');
+  });
+
+  it('gives each chapter a chip in the colour of who tells it', () => {
+    expect(model.stops[3]?.caps).toEqual([
+      { text: '7 · I', tone: 1 },
+      { text: '8 · N', tone: 0 },
+    ]);
+  });
+});
+
+describe('Dónde estamos', () => {
+  pinClock('2026-12-15T09:41:00+01:00');
+  const model = whereModel(where, unitOf(tree) ?? undefined, 'Tidewater', (place) => place.short);
+  afterAll(() => pinClock(null));
+
+  it('names the day and the part that is next, with its words against the usual length', () => {
+    expect(model.heading).toBe('Martes 15 de diciembre');
+    expect(model.headingShort).toBe('Martes 15');
+    expect(model.today?.title).toBe('5 (I) · Iris');
+    expect(model.today?.prepare).toBe('Preparar la parte');
+  });
+
+  it('draws the week of the plan on the author’s clock and says the buffer calmly', () => {
+    expect(model.plan?.days.find((day) => day.state === 'hoy')?.day).toBe(15);
+    expect(model.plan?.buffer).toBe('Sin colchón: vas al día');
+    expect(model.plan?.bufferShort).toBe('sin colchón');
+    expect(dayAt(NOW, 3600)).toBe('2026-12-15');
+  });
+
+  it('lists what is pending, each with what it is about, and the note she left', () => {
+    expect(model.pending.decisions).toMatchObject({ count: 1, title: 'Decisiones por llevar al texto' });
+    expect(model.pending.threads).toMatchObject({ count: 3, title: 'Hilos que se abrieron' });
+    expect(model.pending.practice?.short).toBe('Subtexto');
+    expect(model.note).toEqual({ text: 'Falta decidir si Marta ya sabe lo de las cartas.', when: '· tu nota al cerrar ayer' });
+  });
+
+  it('takes the first word of what she practises for the row of the iPhone', () => {
+    expect(practiceName('**Subtexto en el diálogo (desde el 5 de octubre).** Que no digan.')).toBe('Subtexto');
+  });
+});
+
+describe('Ramas', () => {
+  const summary = { id: 'tidewater', title: 'Tidewater', outline: 'Escaleta', followed: null, whereWeAre: null } as never;
+
+  it('lists the Semilla and the Tono under the Escaleta when the work has them', () => {
+    const model = ramasModel(tree, summary, null, new Set());
+    expect(model.outline?.name).toBe('Escaleta');
+    expect(model.documents.map((document) => [document.kind, document.name])).toEqual([
+      ['zeed', 'Semilla'],
+      ['tone', 'Tono'],
+    ]);
+  });
+});
+
+describe('the work’s documents from Raíces', () => {
+  it('lists the Semilla and the Tono under «La obra», each knowing which document it is', () => {
+    const list = rootsList(JSON.parse(JSON.stringify(rootsCatalogue)), tree, []);
+    expect(list.docs.map((row) => [row.name, row.kind])).toEqual([
+      ['Semilla', 'zeed'],
+      ['Tono', 'tone'],
+    ]);
+  });
+
+  it('opens each one with Raíces as the way back', () => {
+    expect(documentRoute('tidewater', 'zeed')).toEqual({ pathname: '/documento', params: { doc: 'zeed', work: 'tidewater', from: 'raices' } });
+    expect(documentRoute('tidewater', 'tone').params.from).toBe('raices');
+  });
+});

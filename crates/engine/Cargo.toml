@@ -35,6 +35,17 @@ tempfile = "3"
 # Small pictures for the lists and the map: the files are decoded and scaled once, and the result is kept in the cache.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 
+# The hub's channel: TLS 1.3 with the `ring` provider only (it builds for the phone too, where aws-lc would need CMake),
+# and self-signed device certificates made with rcgen. Pairing pins fingerprints, so no certificate authority is involved.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring"] }
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring"] }
+
+# The Mac's side of the hub finds its own addresses and announces itself with Bonjour; the phone does neither in Rust.
+[target.'cfg(target_os = "macos")'.dependencies]
+mdns-sd = "0.23"
+if-addrs = "0.15"
+
 [features]
 e2e-webdriver = []
 
