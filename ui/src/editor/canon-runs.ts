@@ -1,5 +1,5 @@
-// A root's text may hold a run of links to the scenes of the canon («**Escenas de la temporada 1.** [T1E01 · …](…) · [T1E02 · …](…)…»).
-// Its page shows the run as one line that opens Canon, «Escenas de la temporada 1 · 5 en Canon», never as a wall of links. Display
+// A root's text may hold a run of links to the scenes of the canon («**Escenas del episodio 1.** [T1E01 · …](…) · [T1E02 · …](…)…»).
+// Its page shows the run as one line that opens Canon, «Escenas del episodio 1 · 5 en Canon», never as a wall of links. Display
 // only: the paragraph stays in the document as the author wrote it, and nothing of the line is saved.
 import { Extension } from '@tiptap/core';
 import type { Node as ProseNode } from '@tiptap/pm/model';

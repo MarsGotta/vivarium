@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>iPad · P3 Nuevo árbol</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<link rel="stylesheet" href="vivarium-movil.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}
+.vm-msg{max-width:82%;padding:10px 14px;border-radius:18px;font-size:16px;line-height:22px;margin-bottom:8px}
+.vm-msg[data-me]{margin-left:auto;background:var(--vv-moss);color:var(--vv-on-accent);border-bottom-right-radius:6px}
+.vm-msg:not([data-me]){background:var(--vv-raised);box-shadow:0 0 0 1px var(--vv-line);border-bottom-left-radius:6px}
+.vm-pick{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 12px}
+.vm-pick button{min-height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--vv-line-2);background:var(--vv-raised);font:500 15px var(--vv-font-ui);color:var(--vv-ink)}
+.vm-pick button[aria-pressed="true"]{background:var(--vv-moss-tint);border-color:var(--vv-moss-line);color:var(--vv-moss-ink)}
+.vm-input{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;padding:0 6px 0 16px;border-radius:22px;background:var(--vv-raised);box-shadow:0 0 0 1px var(--vv-line-2);font-size:16px;color:var(--vv-ink-3);box-sizing:border-box}
+.vm-input span{flex:1}
+</style>
+</helmet>
+<div class="vt"><div class="vt-status"><span>9:41&nbsp;&nbsp;mar 15 dic</span><span><ki-icon name="wifi"></ki-icon>100 %<ki-icon name="battery-full"></ki-icon></span></div><div class="vt-main"><section class="vt-detail" data-bg="grupo"><div class="vt-bar"><button type="button" class="vm-txtb" style="font-weight:400">Cancelar</button><span class="vm-sp"></span><span class="vt-t">Nuevo árbol</span><span class="vm-sp"></span><span style="width:80px"></span></div><div class="vt-body"><div style="display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px;height:100%">
+<div style="display:flex;flex-direction:column;max-width:600px"><div class="vm-msg">¿Qué quieres escribir? Cuéntamelo como se lo contarías a alguien en un café.</div>
+<div class="vm-msg" data-me>Una farera jubilada se niega a dejar el faro cuando lo automatizan; su nieta acaba quedándose.</div>
+<div class="vm-msg">Me gusta. ¿Qué especie es? Decide cómo se ordena la obra y cómo se revisa.</div>
+<div class="vm-pick"><button type="button">Novela</button><button type="button" aria-pressed="true">Serie por entregas</button><button type="button">Cuentos</button><button type="button">Poemario</button><button type="button">Ensayo</button><button type="button">Guion</button></div>
+<div class="vm-msg">Entonces empezaría con una Semilla, una Escaleta de episodios y dos raíces: la abuela y la nieta. ¿Lo creo?</div><div style="margin-top:auto"><div class="vm-input"><span>Escribe o dicta…</span><button type="button" class="vm-ib" aria-label="Dictar"><ki-icon name="mic"></ki-icon></button></div></div></div>
+<aside><p class="vm-sec">Lo que va saliendo</p><div class="vm-group"><a href="#" class="vm-row" data-ic><ki-icon name="trees"></ki-icon><span style="min-width:0">Las noches largas<small>Título provisional</small></span></a><a href="#" class="vm-row" data-ic><ki-icon name="shapes"></ki-icon><span style="min-width:0">Serie por entregas<small>Especie</small></span></a><a href="#" class="vm-row" data-ic><ki-icon name="sprout"></ki-icon><span style="min-width:0">Semilla<small>Una farera se niega a dejar el faro…</small></span></a><a href="#" class="vm-row" data-ic><ki-icon name="users"></ki-icon><span style="min-width:0">La abuela y la nieta<small>2 raíces</small></span></a></div>
+<button type="button" class="vm-btn vm-wide" style="margin-top:16px">Crear el árbol</button></aside></div></div></section></div><span class="vt-home" aria-hidden="true"></span></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1180,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

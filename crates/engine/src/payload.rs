@@ -215,7 +215,7 @@ pub struct WorkSummary {
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct Followed {
-    /// The branch on one short line: «8 · Aida (III)», «Una incómoda verdad».
+    /// The branch on one short line: «8 · Aida (III)», «Un largo invierno».
     pub short: String,
     /// The title the author gave it, when it has one.
     pub title: Option<String>,

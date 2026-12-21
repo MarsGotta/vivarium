@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>iPhone · P15 Salud del proyecto</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<link rel="stylesheet" href="vivarium-movil.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}
+.vm-dec{padding:12px 16px;position:relative}
+.vm-dec+.vm-dec::before{content:"";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--vv-line)}
+.vm-dec header{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--vv-ink-3)}
+.vm-dec p{margin:4px 0 0;font-family:var(--vv-font-prose);font-size:16px;line-height:23px}
+.vm-dec footer{display:flex;gap:8px;align-items:center;margin-top:6px;font-size:13px;color:var(--vv-ink-3)}
+.vm-dot{width:8px;height:8px;border-radius:4px;background:var(--vv-moss);display:inline-block}
+.vm-dot[data-k="pend"]{background:transparent;box-shadow:inset 0 0 0 2px var(--vv-hilo-2)}
+.vm-bars{display:flex;flex-direction:column;gap:10px;padding:14px 16px}
+.vm-bar1{display:grid;grid-template-columns:90px 1fr 34px;gap:10px;align-items:center;font-size:14px}
+.vm-bar1 i{display:block;height:10px;border-radius:5px;background:var(--vv-moss-3)}
+.vm-bar1 span:last-child{text-align:right;color:var(--vv-ink-3);font-variant-numeric:tabular-nums}
+.vm-ritmo{display:flex;align-items:end;gap:3px;height:60px;padding:12px 16px 4px}
+.vm-ritmo i{flex:1;border-radius:2px;background:var(--vv-hilo-3)}
+.vm-ritmo i[data-flat]{background:var(--vv-hilo-2)}
+.vm-q{font-family:var(--vv-font-prose);font-size:16px;line-height:24px;color:var(--vv-ink-soft);margin:0}
+.vm-sw{width:51px;height:31px;border-radius:16px;background:var(--vv-moss);position:relative;flex:none}
+.vm-sw::after{content:"";position:absolute;top:2px;right:2px;width:27px;height:27px;border-radius:14px;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2)}
+.vm-sw[data-off]{background:var(--vv-sunk)}.vm-sw[data-off]::after{right:auto;left:2px}
+.vm-cal{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center}
+.vm-cal b{font-size:20px;font-weight:500;text-align:center;font-variant-numeric:tabular-nums}
+.vm-cal b small{display:block;font-size:11px;font-weight:600;color:var(--vv-ink-3);text-transform:uppercase}
+</style>
+</helmet>
+<div class="vm" data-bg="grupo">
+<div class="vm-status"><span>9:41</span><span><ki-icon name="signal"></ki-icon><ki-icon name="wifi"></ki-icon><ki-icon name="battery-full"></ki-icon></span></div>
+<div class="vm-nav"><a href="#" class="vm-back"><ki-icon name="chevron-left"></ki-icon>Tú</a><span class="vm-nav-t">Ajustes</span><div class="vm-nav-a"></div></div>
+<div class="vm-body"><p class="vm-sec" style="margin-top:0">Conexiones</p><div class="vm-group"><a href="#" class="vm-row"><span style="min-width:0">Claude<small>lia@…</small></span><span class="vm-r">Conectada<ki-icon name="chevron-right"></ki-icon></span></a><a href="#" class="vm-row"><span>Codex</span><span class="vm-r">Sin conectar<ki-icon name="chevron-right"></ki-icon></span></a></div><p class="vm-sec">La IA</p><div class="vm-group"><a href="#" class="vm-row"><span>Qué modelo hace cada tarea</span><span class="vm-r"><ki-icon name="chevron-right"></ki-icon></span></a><div class="vm-row"><span>Pulir mi voz</span><span class="vm-sw" style="margin-left:auto"></span></div></div><p class="vm-sec">Escribir</p><div class="vm-group"><a href="#" class="vm-row"><span>Dictado</span><span class="vm-r">Del sistema<ki-icon name="chevron-right"></ki-icon></span></a><a href="#" class="vm-row"><span style="min-width:0">Ortografía y norma<small>Diccionario propio, reglas de norma</small></span><span class="vm-r"><ki-icon name="chevron-right"></ki-icon></span></a><a href="#" class="vm-row"><span>Apariencia</span><span class="vm-r">Como el sistema<ki-icon name="chevron-right"></ki-icon></span></a><a href="#" class="vm-row"><span>Letra y tamaño</span><span class="vm-r">Literata · 18<ki-icon name="chevron-right"></ki-icon></span></a></div><p class="vm-sec">Archivos</p><div class="vm-group"><a href="#" class="vm-row"><span>Carpeta del espacio de autoría</span><span class="vm-r">iCloud Drive<ki-icon name="chevron-right"></ki-icon></span></a></div></div>
+<div class="vm-scrim"></div><div class="vm-sheet" data-bg="grupo" style="top:470px"><span class="vm-grab"></span><div class="vm-sheet-h"><span></span><span class="vm-nav-t">Salud · 1 aviso</span><button type="button" class="vm-ib" aria-label="Cerrar"><ki-icon name="x"></ki-icon></button></div><div style="padding:0 16px"><p class="vm-foot" style="margin:0 4px 10px">Solo aparece cuando algo pide arreglo. No mira redes/ ni marca/.</p><div class="vm-group"><div class="vm-row"><span style="width:8px;height:8px;border-radius:4px;background:var(--vv-warn);flex:none"></span><span>Dos raíces usan el alias «el muelle»<small>La campana y Casa de Nora</small></span></div><div style="padding:0 16px 12px 36px;display:flex;gap:8px"><button type="button" class="vm-btn" data-s="s">Elegir de quién es</button></div></div></div></div>
+<span class="vm-home" aria-hidden="true"></span></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":393,"height":852}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

@@ -96,7 +96,7 @@ fn a_map_in_spanish_says_where_every_original_is_now_and_goes_when_the_last_conv
     Ok(())
 }
 
-const RELATIONS: &str = "# Relaciones\n\n## Cómo usarla\n\nLéelo antes de escribir.\n\n## Lena y Marta\n\nUn par de nivel dos.\n\n## Las parejas\n\n### Lena y Saúl\n\nHermanos.\n\n### Los del puerto y los demás\n\nUn grupo que nadie conoce.\n\n## Cuando se juntan más de dos\n\n| Trío | Qué pasa |\n| --- | --- |\n| Lena, Marta y Saúl | La barca |\n";
+const RELATIONS: &str = "# Relaciones\n\n## Cómo usarla\n\nLéelo antes de escribir.\n\n## Lena y Marta\n\nUn par de nivel dos.\n\n## Las parejas\n\n### Lena y Saúl\n\nHermanos.\n\n### Los del puerto y los demás\n\nUn grupo que nadie conoce.\n\n## Cuando se reúnen tres\n\n| Trío | Qué pasa |\n| --- | --- |\n| Lena, Marta y Saúl | La barca |\n";
 
 #[test]
 fn no_section_of_the_file_of_relationships_is_lost_but_the_ones_about_the_document() -> Test {
@@ -111,13 +111,7 @@ fn no_section_of_the_file_of_relationships_is_lost_but_the_ones_about_the_docume
         )?
         .contains("Un grupo que nadie conoce.")
     );
-    assert!(
-        text(
-            &files,
-            "noria/roots/references/cuando-se-juntan-mas-de-dos.md"
-        )?
-        .contains("La barca")
-    );
+    assert!(text(&files, "noria/roots/references/cuando-se-reunen-tres.md")?.contains("La barca"));
     let all: String = files
         .iter()
         .filter(|(path, _)| path.starts_with("noria/roots/"))

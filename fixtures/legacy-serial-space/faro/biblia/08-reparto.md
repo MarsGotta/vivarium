@@ -19,6 +19,6 @@ Pescadores. Discuten por la cuota y se reconcilian por la tarde.
 
 Una docena de nombres que aparecen y desaparecen con la marea.
 
-## Lo que ha hecho cada uno en la temporada 2
+## Lo que ha hecho cada uno en la regata de otoño
 
 Aún sin decidir.

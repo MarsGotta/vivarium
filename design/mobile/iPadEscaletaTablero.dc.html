@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>iPad · P19 Escaleta: tablero</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<link rel="stylesheet" href="vivarium-movil.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}
+.dt-main{flex:999 1 560px;min-width:0;height:820px;overflow:hidden;background:var(--vv-panel)}
+.dt-top{display:flex;align-items:center;gap:10px;padding:18px 24px 14px;background:var(--vv-paper);border-bottom:1px solid var(--vv-line)}
+.dt-board{display:flex;gap:12px;padding:16px 24px;align-items:flex-start;width:max-content}
+.dt-col{width:252px;flex:none;display:flex;flex-direction:column;gap:8px}
+.dt-colh{display:flex;align-items:baseline;gap:8px;padding:0 4px 4px}
+.dt-colh b{font-size:13px;font-weight:600}
+.dt-colh span{font-size:11px;color:var(--vv-ink-3);font-variant-numeric:tabular-nums}
+.dt-colh .dt-n{width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;background:var(--vv-sunk);color:var(--vv-ink-2);flex:none;align-self:center}
+.dt-colh .dt-n[data-st="pub"]{background:var(--vv-moss);color:var(--vv-on-accent)}
+.dt-colh .dt-n[data-st="bor"]{background:var(--vv-moss-tint);color:var(--vv-moss-ink)}
+.dt-cap{font-size:11px;font-weight:600;color:var(--vv-ink-3);padding:6px 4px 0;display:flex;align-items:center;gap:6px}
+.dt-card{display:block;padding:10px 12px;background:var(--vv-raised);border:1px solid var(--vv-line);border-left:3px solid var(--vv-hilo-1);border-radius:8px;text-decoration:none;color:inherit}
+.dt-card[data-h="2"]{border-left-color:var(--vv-hilo-2)}
+.dt-card[data-h="3"]{border-left-color:var(--vv-hilo-3)}
+.dt-card h3{margin:0;font-size:12px;line-height:16px;font-weight:600;display:flex;align-items:center;gap:6px}
+.dt-card h3 .vv-st{margin-left:auto}
+.dt-card p{margin:4px 0 0;font-family:var(--vv-font-prose);font-size:13px;line-height:19px;color:var(--vv-ink-2)}
+.dt-card .dt-who{display:flex;gap:4px;margin-top:8px;align-items:center}
+.dt-card .vv-ini{width:20px;height:20px;font-size:9px}
+.dt-card[data-st="no"]{background:transparent;border-style:dashed;border-left-style:solid}
+.dt-card[data-cur]{box-shadow:0 0 0 3px var(--vv-moss-tint);border-color:var(--vv-moss-line)}
+.dt-card[data-drag]{transform:rotate(-1.5deg) translate(6px,-4px);box-shadow:var(--vv-shadow-pop)}
+.dt-drop{height:36px;border-radius:8px;border:1.5px dashed var(--vv-moss-line);background:var(--vv-moss-wash)}
+.dt-add{display:flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:8px;font-size:12px;color:var(--vv-ink-3)}
+.vt-body main{height:auto !important;overflow:visible !important}.vt-body main>div{padding-top:8px !important}
+</style>
+</helmet>
+<div class="vt"><div class="vt-status"><span>9:41&nbsp;&nbsp;mar 15 dic</span><span><ki-icon name="wifi"></ki-icon>100 %<ki-icon name="battery-full"></ki-icon></span></div><div class="vt-main"><section class="vt-detail" data-bg="papel"><div class="vt-bar"><button type="button" class="vm-ib" aria-label="Mostrar lateral"><ki-icon name="panel-left"></ki-icon></button><span class="vt-t">Escaleta</span><span class="vm-sp"></span><div class="vm-seg" style="width:300px"><button type="button" aria-pressed="false">Recorrido</button><button type="button" aria-pressed="true">Tablero</button><button type="button" aria-pressed="false">Texto</button></div><button type="button" class="vm-ib" aria-label="Preguntar a la IA"><ki-icon name="sparkles"></ki-icon></button><button type="button" class="vm-ib" aria-label="Más"><ki-icon name="ellipsis"></ki-icon></button></div><div class="vt-body" data-flush><main class="dt-main">
+      <div class="dt-top">
+        <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 22px; line-height: 28px; font-weight: 500;">Escaleta</h1>
+        <span class="vv-meta">Arrastra una parte para cambiarla de sitio. Vivarium avisa si rompe la cronología.</span>
+        <span style="margin-left: auto; display: flex; gap: 6px; align-items: center;">
+          <span class="vv-meta">Color por</span>
+          <div class="vv-seg" role="group" aria-label="Color de las tarjetas" style="width: 200px;"><button type="button" aria-pressed="true">Punto de vista</button><button type="button" aria-pressed="false">Hilo</button></div>
+          <button type="button" class="vv-chip"><ki-icon name="eye-off"></ki-icon>Ocultar publicadas</button>
+        </span>
+      </div>
+      <div style="overflow: hidden;">
+        <div class="dt-board">
+<section class="dt-col" aria-label="Episodio 1"><div class="dt-colh"><span class="dt-n" data-st="pub">1</span><b>La primera marea</b><span>3 oct · 3 partes</span></div>
+<a href="#" class="dt-card" data-h="3" data-st="pub"><h3>Víspera · Theo<span class="vv-st" data-st="pub"></span></h3><p>Theo llega al puerto sin saber a quién busca.</p><div class="dt-who"><span class="vv-ini">TH</span></div></a>
+<div class="dt-cap"><span class="vv-pov" data-h="1">1 · Iris</span></div>
+<a href="#" class="dt-card" data-h="1" data-st="pub"><h3>Parte (I)<span class="vv-st" data-st="pub"></span></h3><p>Iris ve a Nora entrar y decide irse antes de la última barca.</p><div class="dt-who"><span class="vv-ini">IC</span><span class="vv-ini">NV</span></div></a>
+<div class="dt-cap"><span class="vv-pov" data-h="2">2 · Nora</span></div>
+<a href="#" class="dt-card" data-h="2" data-st="pub"><h3>Parte (I)<span class="vv-st" data-st="pub"></span></h3><p>Nora la sigue hasta el muelle y no se atreve a llamarla.</p><div class="dt-who"><span class="vv-ini">NV</span><span class="vv-ini">IC</span></div></a>
+<div class="dt-add"><ki-icon name="plus" style="width: 14px; height: 14px;"></ki-icon>Añadir parte</div></section>
+<section class="dt-col" aria-label="Episodio 2"><div class="dt-colh"><span class="dt-n" data-st="pub">2</span><b>El faro apagado</b><span>5 oct · 4 partes</span></div>
+<a href="#" class="dt-card" data-h="3" data-st="pub"><h3>Víspera · Vera<span class="vv-st" data-st="pub"></span></h3><p>En casa de Vera nadie nombra lo que pasó en el puerto.</p><div class="dt-who"><span class="vv-ini">VE</span></div></a>
+<div class="dt-cap"><span class="vv-pov" data-h="1">3 · Iris</span></div>
+<a href="#" class="dt-card" data-h="1" data-st="pub"><h3>Parte (I)<span class="vv-st" data-st="pub"></span></h3><p>Clara le pide ayuda con las redes de la cofradía.</p><div class="dt-who"><span class="vv-ini">IC</span><span class="vv-ini">CL</span></div></a>
+<a href="#" class="dt-card" data-h="1" data-st="pub"><h3>Parte (II)<span class="vv-st" data-st="pub"></span></h3><p>Iris y Nora reparan la red juntas por obligación.</p><div class="dt-who"><span class="vv-ini">IC</span><span class="vv-ini">NV</span></div></a>
+<div class="dt-cap"><span class="vv-pov" data-h="2">4 · Nora</span></div>
+<a href="#" class="dt-card" data-h="2" data-st="pub"><h3>Parte (I)<span class="vv-st" data-st="pub"></span></h3><p>Nora le cuenta a Vera solo la mitad.</p><div class="dt-who"><span class="vv-ini">NV</span><span class="vv-ini">VE</span></div></a>
+<div class="dt-add"><ki-icon name="plus" style="width: 14px; height: 14px;"></ki-icon>Añadir parte</div></section>
+<section class="dt-col" aria-label="Episodio 3"><div class="dt-colh"><span class="dt-n" data-st="pub">3</span><b>La fiesta del puerto</b><span>8 oct · 5 partes</span></div>
+<a href="#" class="dt-card" data-h="3" data-st="pub"><h3>Víspera · Ada<span class="vv-st" data-st="pub"></span></h3><p>Ada cuenta la fiesta del puerto desde la cocina.</p><div class="dt-who"><span class="vv-ini">AD</span></div></a>
+<div class="dt-cap"><span class="vv-pov" data-h="1">5 · Iris</span></div>
+<a href="#" class="dt-card" data-h="1" data-st="pub"><h3>Parte (I)<span class="vv-st" data-st="pub"></span></h3><p>Iris llega tarde a la fiesta a propósito.</p><div class="dt-who"><span class="vv-ini">IC</span></div></a>
+<a href="#" class="dt-card" data-h="1" data-st="pub"><h3>Parte (II)<span class="vv-st" data-st="pub"></span></h3><p>La sobremesa la deja a solas con Nora.</p><div class="dt-who"><span class="vv-ini">IC</span><span class="vv-ini">NV</span></div></a>
+<div class="dt-cap"><span class="vv-pov" data-h="2">6 · Nora</span></div>
+<a href="#" class="dt-card" data-h="2" data-st="pub"><h3>Parte (I)<span class="vv-st" data-st="pub"></span></h3><p>Nora pide perdón por algo que no es lo que importa.</p><div class="dt-who"><span class="vv-ini">NV</span><span class="vv-ini">IC</span></div></a>
+<a href="#" class="dt-card" data-h="2" data-st="pub"><h3>Parte (II)<span class="vv-st" data-st="pub"></span></h3><p>Clara las ve juntas desde la ventana.</p><div class="dt-who"><span class="vv-ini">NV</span><span class="vv-ini">CL</span></div></a>
+<div class="dt-add"><ki-icon name="plus" style="width: 14px; height: 14px;"></ki-icon>Añadir parte</div></section>
+<section class="dt-col" aria-label="Episodio 4"><div class="dt-colh"><span class="dt-n" data-st="bor">4</span><b>La carta perdida</b><span>11 oct · 7 partes</span></div>
+<a href="#" class="dt-card" data-h="3" data-st="pub"><h3>Víspera · Lucía<span class="vv-st" data-st="pub"></span></h3><p>Lucía abre el episodio con su voz y trae su propio hilo.</p><div class="dt-who"><span class="vv-ini">LU</span></div></a>
+<div class="dt-cap"><span class="vv-pov" data-h="1">7 · Iris</span></div>
+<a href="#" class="dt-card" data-h="1" data-st="pub"><h3>Parte (I)<span class="vv-st" data-st="pub"></span></h3><p>Vuelve al muelle decidida a no mirar a Nora ni una vez.</p><div class="dt-who"><span class="vv-ini">IC</span><span class="vv-ini">NV</span></div></a>
+<a href="#" class="dt-card" data-h="1" data-st="pub"><h3>Parte (II)<span class="vv-st" data-st="pub"></span></h3><p>Se queda dormida hablando con Nora por teléfono.</p><div class="dt-who"><span class="vv-ini">IC</span><span class="vv-ini">NV</span></div></a>
+<div class="dt-cap"><span class="vv-pov" data-h="2">8 · Nora</span></div>
+<a href="#" class="dt-card" data-h="2" data-st="pub"><h3>Parte (I)<span class="vv-st" data-st="pub"></span></h3><p>Oye por primera vez lo que el puerto cuenta de Clara.</p><div class="dt-who"><span class="vv-ini">NV</span><span class="vv-ini">CL</span></div></a>
+<a href="#" class="dt-card" data-h="2" data-st="pub"><h3>Parte (II)<span class="vv-st" data-st="pub"></span></h3><p>Theo y Nora, en el espigón del puerto.</p><div class="dt-who"><span class="vv-ini">NV</span><span class="vv-ini">TH</span></div></a>
+<a href="#" class="dt-card" data-h="2" data-st="bor" data-cur><h3>Parte (III)<span class="vv-st" data-st="bor"></span></h3><p>La subida al faro se tuerce antes de llegar arriba.</p><div class="dt-who"><span class="vv-ini">NV</span><span class="vv-ini">IN</span></div></a>
+<a href="#" class="dt-card" data-h="2" data-st="bor"><h3>Parte (IV)<span class="vv-st" data-st="bor"></span></h3><p>Parte nueva. Decidida el 12 de diciembre.</p><div class="dt-who"><span class="vv-ini">NV</span></div></a>
+<div class="dt-add"><ki-icon name="plus" style="width: 14px; height: 14px;"></ki-icon>Añadir parte</div></section>
+<section class="dt-col" aria-label="Episodio 5"><div class="dt-colh"><span class="dt-n" data-st="no">5</span><b>El naufragio</b><span>21 oct · 4 partes</span></div>
+<a href="#" class="dt-card" data-h="3" data-st="no"><h3>Víspera · Simón<span class="vv-st" data-st="no"></span></h3><p>Simón, desde fuera del puerto.</p><div class="dt-who"><span class="vv-ini">SI</span></div></a>
+<div class="dt-cap"><span class="vv-pov" data-h="1">9 · Iris</span></div>
+<a href="#" class="dt-card" data-h="1" data-st="no"><h3>Parte (I)<span class="vv-st" data-st="no"></span></h3><p>Iris cree a Nora antes de hablar con Simón.</p><div class="dt-who"><span class="vv-ini">IC</span><span class="vv-ini">SI</span></div></a>
+<a href="#" class="dt-card" data-h="1" data-st="no"><h3>Parte (II)<span class="vv-st" data-st="no"></span></h3><p>Por escribir.</p></a>
+<div class="dt-cap"><span class="vv-pov" data-h="2">10 · Nora</span></div>
+<a href="#" class="dt-card" data-h="2" data-st="no"><h3>Parte (I)<span class="vv-st" data-st="no"></span></h3><p>Lo que Theo le confesó sobre Clara, en la barca.</p><div class="dt-who"><span class="vv-ini">NV</span><span class="vv-ini">TH</span></div></a>
+<div class="dt-add"><ki-icon name="plus" style="width: 14px; height: 14px;"></ki-icon>Añadir parte</div></section>
+        </div>
+      </div>
+    </main></div></section></div><span class="vt-home" aria-hidden="true"></span></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1180,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

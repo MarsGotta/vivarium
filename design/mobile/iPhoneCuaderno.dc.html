@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>iPhone · Cuaderno</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<link rel="stylesheet" href="vivarium-movil.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}
+.vm-dec{padding:12px 16px;position:relative}
+.vm-dec+.vm-dec::before{content:"";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--vv-line)}
+.vm-dec header{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--vv-ink-3)}
+.vm-dec p{margin:4px 0 0;font-family:var(--vv-font-prose);font-size:16px;line-height:23px}
+.vm-dec footer{display:flex;gap:8px;align-items:center;margin-top:6px;font-size:13px;color:var(--vv-ink-3)}
+.vm-dot{width:8px;height:8px;border-radius:4px;background:var(--vv-moss);display:inline-block}
+.vm-dot[data-k="pend"]{background:transparent;box-shadow:inset 0 0 0 2px var(--vv-hilo-2)}
+.vm-bars{display:flex;flex-direction:column;gap:10px;padding:14px 16px}
+.vm-bar1{display:grid;grid-template-columns:90px 1fr 34px;gap:10px;align-items:center;font-size:14px}
+.vm-bar1 i{display:block;height:10px;border-radius:5px;background:var(--vv-moss-3)}
+.vm-bar1 span:last-child{text-align:right;color:var(--vv-ink-3);font-variant-numeric:tabular-nums}
+.vm-ritmo{display:flex;align-items:end;gap:3px;height:60px;padding:12px 16px 4px}
+.vm-ritmo i{flex:1;border-radius:2px;background:var(--vv-hilo-3)}
+.vm-ritmo i[data-flat]{background:var(--vv-hilo-2)}
+.vm-q{font-family:var(--vv-font-prose);font-size:16px;line-height:24px;color:var(--vv-ink-soft);margin:0}
+.vm-sw{width:51px;height:31px;border-radius:16px;background:var(--vv-moss);position:relative;flex:none}
+.vm-sw::after{content:"";position:absolute;top:2px;right:2px;width:27px;height:27px;border-radius:14px;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2)}
+.vm-sw[data-off]{background:var(--vv-sunk)}.vm-sw[data-off]::after{right:auto;left:2px}
+.vm-cal{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center}
+.vm-cal b{font-size:20px;font-weight:500;text-align:center;font-variant-numeric:tabular-nums}
+.vm-cal b small{display:block;font-size:11px;font-weight:600;color:var(--vv-ink-3);text-transform:uppercase}
+</style>
+</helmet>
+<div class="vm" data-bg="grupo">
+<div class="vm-status"><span>9:41</span><span><ki-icon name="signal"></ki-icon><ki-icon name="wifi"></ki-icon><ki-icon name="battery-full"></ki-icon></span></div>
+<div class="vm-nav"><span></span><span class="vm-nav-t"></span><div class="vm-nav-a"></div></div>
+<h1 class="vm-large">Cuaderno</h1>
+<div class="vm-body"><a href="#" class="vm-card" style="display:block;text-decoration:none;color:inherit;background:var(--vv-moss-wash);box-shadow:0 0 0 1px rgba(var(--vv-moss-rgb),.16)"><span class="vv-eyebrow" style="color:var(--vv-moss)">Dónde estamos · hoy</span><h3 style="font-family:var(--vv-font-prose);font-size:20px;font-weight:500;margin-top:4px">Toca 8 (III) · Nora</h3><p style="font-size:14px">Una parte al día hasta el 27 · vas al día, sin colchón</p></a><p class="vm-sec">Memoria de la obra</p><div class="vm-group"><a href="#" class="vm-row" data-ic><ki-icon name="flag"></ki-icon><span>Decisiones</span><span class="vm-r">44<ki-icon name="chevron-right"></ki-icon></span></a><a href="#" class="vm-row" data-ic><ki-icon name="history"></ki-icon><span>Revisiones</span><span class="vm-r"><ki-icon name="chevron-right"></ki-icon></span></a></div><p class="vm-sec">Seguimiento</p><div class="vm-group"><a href="#" class="vm-row" data-ic><ki-icon name="calendar-days"></ki-icon><span>Entregas</span><span class="vm-r"><ki-icon name="chevron-right"></ki-icon></span></a><a href="#" class="vm-row" data-ic><ki-icon name="chart-column"></ki-icon><span>Métricas</span><span class="vm-r"><ki-icon name="chevron-right"></ki-icon></span></a></div></div>
+<nav class="vm-tabs" aria-label="Secciones"><a href="#" class="vm-tab"><ki-icon name="git-branch"></ki-icon>Ramas</a><a href="#" class="vm-tab"><ki-icon name="network"></ki-icon>Raíces</a><a href="#" class="vm-tab" aria-current="page"><ki-icon name="notebook-pen"></ki-icon>Cuaderno</a><a href="#" class="vm-tab"><ki-icon name="circle-user-round"></ki-icon>Tú</a></nav>
+
+<span class="vm-home" aria-hidden="true"></span></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":393,"height":852}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

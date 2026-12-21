@@ -365,7 +365,7 @@ vv-root {
 
 /* fix pass: write */
 
-/* Headings in the text are Literata's display cut at 500, as PropDocumento draws «Temporada 2: lo que has decidido»: a
+/* Headings in the text are Literata's display cut at 500, as PropDocumento draws «Temporada 2: lo que queda fijado»: a
    document's own headings sit clearly below the 32-point title of its template (the first at 24, the next at 22). */
 .vv-prose h1,
 .vv-prose h2 {

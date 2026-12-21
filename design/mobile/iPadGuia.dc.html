@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>iPad · P19 Guía de práctica</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<link rel="stylesheet" href="vivarium-movil.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}
+.dg-main{flex:999 1 560px;min-width:0;height:820px;overflow:hidden;background:var(--vv-paper)}
+.dg-wrap{max-width:1040px;margin:0 auto;padding:22px 32px 0}
+.dg-now{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;margin-top:14px}
+.dg-focus{padding:20px 22px;border-radius:14px;background:var(--vv-moss-wash);border:1px solid rgba(var(--vv-moss-rgb),0.14);display:flex;flex-direction:column;gap:8px}
+.dg-focus h2{margin:0;font-family:var(--vv-font-prose);font-size:26px;line-height:32px;font-weight:500}
+.dg-focus>p{margin:0;font-family:var(--vv-font-prose);font-size:16px;line-height:24px;color:var(--vv-ink-soft)}
+.dg-ex{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.dg-ex div{padding:10px 12px;border-radius:8px;background:var(--vv-raised);font-family:var(--vv-font-prose);font-size:14px;line-height:21px;color:var(--vv-ink-soft)}
+.dg-ex span{display:flex;align-items:center;gap:5px;font-family:var(--vv-font-ui);font-size:11px;font-weight:600;color:var(--vv-ink-3);margin-bottom:4px}
+.dg-ex span ki-icon{width:12px;height:12px}
+.dg-trace{display:flex;align-items:center;gap:10px;margin-top:auto;padding-top:10px;font-size:12px;color:var(--vv-ink-2)}
+.dg-sq{display:flex;gap:3px}
+.dg-sq i{width:14px;height:14px;border-radius:3px;background:var(--vv-raised);box-shadow:inset 0 0 0 1.5px var(--vv-moss-3)}
+.dg-sq i[data-on]{background:var(--vv-moss);box-shadow:none}
+.dg-side{display:flex;flex-direction:column;gap:12px}
+.dg-box{padding:16px 18px;background:var(--vv-raised);border:1px solid var(--vv-line);border-radius:12px}
+.dg-second h3{margin:4px 0 0;font-family:var(--vv-font-prose);font-size:18px;line-height:24px;font-weight:500}
+.dg-second p{margin:4px 0 0;font-size:13px;line-height:19px;color:var(--vv-ink-2)}
+.dg-quote{padding:14px 18px;border-radius:12px;background:var(--vv-leaf)}
+.dg-quote .dg-q{margin:0;font-family:var(--vv-font-prose);font-size:17px;line-height:25px;color:var(--vv-ink)}
+.dg-quote span{display:block;margin-top:6px;font-size:12px;color:var(--vv-ink-2)}
+.dg-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
+.dg-check{list-style:none;margin:8px 0 0;padding:0}
+.dg-check li{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--vv-line);font-size:13px;line-height:19px;color:var(--vv-ink)}
+.dg-check li:first-child{border-top:0}
+.dg-check input{margin:3px 0 0;accent-color:var(--vv-moss)}
+.dg-check small{display:block;font-size:12px;color:var(--vv-ink-3)}
+.dg-hist{list-style:none;margin:8px 0 0;padding:0;position:relative}
+.dg-hist::before{content:"";position:absolute;left:5px;top:8px;bottom:8px;width:2px;background:var(--vv-line)}
+.dg-hist li{position:relative;display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:10px;align-items:start;padding:6px 0;font-size:13px;line-height:19px}
+.dg-hist li>i{position:relative;z-index:1;width:12px;height:12px;margin-top:4px;border-radius:50%;box-sizing:border-box;border:2px solid var(--vv-moss);background:var(--vv-raised)}
+.dg-hist li>i[data-done]{background:var(--vv-moss)}
+.dg-hist small{display:block;font-size:12px;color:var(--vv-ink-3)}
+.dg-hist .vv-meta{white-space:nowrap}
+.vt-body main{height:auto !important;overflow:visible !important}.vt-body main>div{padding-top:8px !important}
+</style>
+</helmet>
+<div class="vt"><div class="vt-status"><span>9:41&nbsp;&nbsp;mar 15 dic</span><span><ki-icon name="wifi"></ki-icon>100 %<ki-icon name="battery-full"></ki-icon></span></div><div class="vt-main"><section class="vt-detail" data-bg="papel"><div class="vt-bar"><button type="button" class="vm-ib" aria-label="Mostrar lateral"><ki-icon name="panel-left"></ki-icon></button><span class="vt-t">Guía de práctica</span><span class="vm-sp"></span><div class="vm-seg" style="width:180px"><button type="button" aria-pressed="true">Vista</button><button type="button" aria-pressed="false">Texto</button></div><button type="button" class="vm-ib" aria-label="Preguntar a la IA"><ki-icon name="sparkles"></ki-icon></button><button type="button" class="vm-ib" aria-label="Más"><ki-icon name="ellipsis"></ki-icon></button></div><div class="vt-body" data-flush><main class="dg-main">
+      <div class="dg-wrap">
+        <p class="vv-meta" style="margin: 0; display: flex; align-items: center; gap: 6px;"><ki-icon name="target" style="width: 14px; height: 14px; color: var(--vv-moss);"></ki-icon>Lía Montero · para todas tus obras<span style="margin-left: auto;">Vivarium te lo recuerda al preparar una parte y lo mira al comprobar</span></p>
+        <h1 style="margin: 2px 0 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Guía de práctica</h1>
+
+        <div class="dg-now">
+          <section class="dg-focus" aria-label="Lo que practicas ahora">
+            <span class="vv-eyebrow" style="color: var(--vv-moss);">Ahora practicas · desde el 5 oct</span>
+            <h2>Subtexto en el diálogo</h2>
+            <p>Que no digan lo que sienten. Que se note en lo que esquivan, en lo que contestan a otra cosa.</p>
+            <div class="dg-ex">
+              <div><span><ki-icon name="x"></ki-icon>Así no</span>—Estoy molesta porque llegaste tarde.</div>
+              <div><span style="color: var(--vv-moss);"><ki-icon name="check"></ki-icon>Así sí</span>—¿Qué tal la pesca? —Larga. Como siempre.</div>
+            </div>
+            <div class="dg-trace">
+              <div class="dg-sq" aria-label="Lo trabajaste en 6 de las últimas 9 partes"><i data-on></i><i data-on></i><i></i><i data-on></i><i data-on></i><i></i><i data-on></i><i></i><i data-on></i></div>
+              <span>Lo trabajaste en 6 de las últimas 9 partes</span>
+              <span style="margin-left: auto;"><ki-button variant="quaternary" size="xs">Dar por asentado</ki-button></span>
+            </div>
+          </section>
+          <div class="dg-side">
+            <section class="dg-box dg-second" aria-label="También practicas">
+              <span class="vv-eyebrow">También · desde el 14 oct</span>
+              <h3>Cerrar antes</h3>
+              <p>Cortar la parte justo después de lo que cambia, antes de sus consecuencias.</p>
+              <div class="dg-trace" style="padding-top: 8px;"><div class="dg-sq"><i></i><i></i><i data-on></i><i></i><i data-on></i><i></i><i></i><i data-on></i><i></i></div><span>3 de 9</span></div>
+            </section>
+            <figure class="dg-quote" style="margin: 0;" aria-label="Lo que dijo una lectora">
+              <p class="dg-q">«Se lee como si el puerto existiera.»</p>
+              <span>Una lectora, sobre 4 (I) · 7 oct · <a href="#">Añadir lo que te dicen</a></span>
+            </figure>
+          </div>
+        </div>
+
+        <div class="dg-cols">
+          <section class="dg-box" aria-label="Antes de publicar">
+            <h2 class="vv-doc-h2">Antes de publicar, mírate esto <span class="vv-meta">sale en Revisar</span></h2>
+            <ul class="dg-check">
+              <li><input type="checkbox" checked aria-label="Hecho"><div>¿Algún diálogo dice lo que ya muestra la escena?<small>Comprobar lo marca en amarillo</small></div></li>
+              <li><input type="checkbox" aria-label="Hecho"><div>¿La parte acaba en lo que cambia o sigue después?</div></li>
+              <li><input type="checkbox" aria-label="Hecho"><div>¿Hay una sola cabeza de principio a fin?</div></li>
+              <li><input type="checkbox" aria-label="Hecho"><div>Léela en voz alta una vez<small>Escuchar la lee por ti</small></div></li>
+            </ul>
+          </section>
+          <section class="dg-box" aria-label="Lo que ya tienes">
+            <h2 class="vv-doc-h2">Lo que ya tienes <span class="vv-meta">lo que practicaste y se quedó</span></h2>
+            <ol class="dg-hist">
+              <li><i></i><div>Subtexto en el diálogo<small>En curso</small></div><span class="vv-meta">desde 5 oct</span></li>
+              <li><i data-done></i><div>Una sola cabeza por parte<small>Asentado: sin avisos en las últimas 12 partes</small></div><span class="vv-meta">oct – nov</span></li>
+              <li><i data-done></i><div>Fechas y horas que no se contradicen<small>Asentado: ahora lo mira la Cronología</small></div><span class="vv-meta">sep – oct</span></li>
+              <li><i data-done></i><div>Menos adverbios en -mente<small>Asentado</small></div><span class="vv-meta">ago – sep</span></li>
+            </ol>
+          </section>
+        </div>
+      </div>
+    </main></div></section></div><span class="vt-home" aria-hidden="true"></span></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1180,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

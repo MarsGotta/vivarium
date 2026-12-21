@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>iPhone · P19 Semilla</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<link rel="stylesheet" href="vivarium-movil.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}
+.vm-doc-h{display:flex;align-items:center;gap:6px;margin:0 4px 4px;font-size:13px;color:var(--vv-ink-3)}
+.vm-doc-h ki-icon{width:14px;height:14px;color:var(--vv-moss)}
+.vm-h1{margin:0 4px 8px;font-family:var(--vv-font-prose);font-size:30px;line-height:36px;font-weight:500}
+.vm-stops{position:relative;margin-left:6px}
+.vm-stop{position:relative;display:grid;grid-template-columns:28px 1fr;gap:10px;padding-bottom:14px}
+.vm-stop::before{content:"";position:absolute;left:13px;top:24px;bottom:-2px;width:2px;background:var(--vv-line-2)}
+.vm-stop[data-on]::before{background:var(--vv-moss)}
+.vm-stop:last-child::before{display:none}
+.vm-dotn{position:relative;z-index:1;width:28px;height:28px;border-radius:14px;box-sizing:border-box;border:2px solid var(--vv-line-2);background:var(--vv-paper);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:var(--vv-ink-3)}
+.vm-dotn[data-st="pub"]{background:var(--vv-moss);border-color:var(--vv-moss);color:var(--vv-on-accent)}
+.vm-dotn[data-st="bor"]{background:var(--vv-moss-tint);border-color:var(--vv-moss);color:var(--vv-moss-ink);box-shadow:0 0 0 4px rgba(var(--vv-moss-rgb),.16)}
+.vm-stop h3{margin:3px 0 0;font-size:16px;line-height:21px;font-weight:600;display:flex;align-items:baseline;gap:8px}
+.vm-stop h3 span{font-size:13px;font-weight:400;color:var(--vv-ink-3)}
+.vm-stop .vm-ln{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:5px;font-size:12px;color:var(--vv-ink-3)}
+.vm-cap{display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:4px;font-size:11px;font-weight:500;background:var(--vv-hilo-1-bg);color:var(--vv-hilo-1)}
+.vm-cap[data-h="2"]{background:var(--vv-hilo-2-bg);color:var(--vv-hilo-2)}
+.vm-sqs{display:inline-flex;gap:2px;margin-left:auto}
+.vm-sqs i{width:8px;height:8px;border-radius:2px;box-sizing:border-box;border:1.5px solid var(--vv-ink-4)}
+.vm-sqs i[data-st="pub"]{background:var(--vv-ink-3);border-color:var(--vv-ink-3)}
+.vm-sqs i[data-st="bor"]{border-color:var(--vv-ink-3);background:linear-gradient(90deg,var(--vv-ink-3) 50%,transparent 50%)}
+.vm-hil{display:inline-flex;gap:3px}
+.vm-hil i{width:7px;height:7px;border-radius:4px;background:var(--vv-ink-4)}
+.vm-hil i[data-c]{background:var(--vv-moss)}
+.vm-here{margin-top:8px;border-radius:12px;background:var(--vv-raised);box-shadow:0 0 0 1px var(--vv-moss-line),0 0 0 4px var(--vv-moss-tint);overflow:hidden}
+.vm-here .vm-row{font-size:15px;min-height:40px;padding:8px 12px}
+.vm-here .vm-row+.vm-row::before{left:12px}
+.vm-stat{display:flex;gap:18px;margin:0 4px 14px;font-size:13px;color:var(--vv-ink-3)}
+.vm-stat b{display:block;font-family:var(--vv-font-prose);font-size:22px;line-height:26px;font-weight:500;color:var(--vv-ink)}
+.vm-col{display:flex;gap:10px;overflow:hidden;margin:0 -16px;padding:0 16px}
+.vm-colc{width:300px;flex:none;display:flex;flex-direction:column;gap:8px}
+.vm-colc header{display:flex;align-items:baseline;gap:8px;font-size:15px;font-weight:600;padding:0 2px}
+.vm-colc header span{font-size:13px;font-weight:400;color:var(--vv-ink-3)}
+.vm-tc{display:block;padding:10px 12px;background:var(--vv-raised);border-radius:10px;border-left:3px solid var(--vv-hilo-1);box-shadow:0 0 0 1px var(--vv-line);text-decoration:none;color:inherit}
+.vm-tc[data-h="2"]{border-left-color:var(--vv-hilo-2)}.vm-tc[data-h="3"]{border-left-color:var(--vv-hilo-3)}
+.vm-tc b{display:flex;align-items:center;font-size:14px;font-weight:600}
+.vm-tc b .vv-st{margin-left:auto}
+.vm-tc p{margin:3px 0 0;font-family:var(--vv-font-prose);font-size:14px;line-height:20px;color:var(--vv-ink-2)}
+.vm-tc[data-st="no"]{background:transparent;box-shadow:inset 0 0 0 1.5px var(--vv-line-2)}
+.vm-tc[data-cur]{box-shadow:0 0 0 1px var(--vv-moss-line),0 0 0 4px var(--vv-moss-tint)}
+.vm-pager{display:flex;justify-content:center;gap:6px;margin-top:10px}
+.vm-pager i{width:7px;height:7px;border-radius:4px;background:var(--vv-line-2)}
+.vm-pager i[data-on]{background:var(--vv-ink-2)}
+.vm-hero{border-radius:14px;padding:16px 18px;background:var(--vv-moss-wash);box-shadow:0 0 0 1px rgba(var(--vv-moss-rgb),.14)}
+.vm-hero h2{margin:4px 0 0;font-family:var(--vv-font-prose);font-size:28px;line-height:34px;font-weight:500;font-style:italic}
+.vm-hero p{margin:6px 0 0;font-family:var(--vv-font-prose);font-size:16px;line-height:24px;color:var(--vv-ink-soft)}
+.vm-q{margin-top:12px;padding:12px 14px;border-radius:10px;background:var(--vv-raised)}
+.vm-q b{display:block;font-family:var(--vv-font-prose);font-size:18px;line-height:24px;font-weight:500;margin-top:2px}
+.vm-pj{display:flex;gap:12px;padding:12px 14px;border-radius:12px;background:var(--vv-raised);box-shadow:0 0 0 1px var(--vv-line);border-top:3px solid var(--vv-hilo-2)}
+.vm-pj[data-h="1"]{border-top-color:var(--vv-hilo-1)}
+.vm-pj .vv-ini{background:var(--vv-hilo-2-bg);color:var(--vv-hilo-2);flex:none}
+.vm-pj[data-h="1"] .vv-ini{background:var(--vv-hilo-1-bg);color:var(--vv-hilo-1)}
+.vm-pj b{font-size:15px}.vm-pj b span{font-weight:400;color:var(--vv-ink-3);font-size:13px}
+.vm-pj p{margin:3px 0 0;font-size:14px;line-height:19px;color:var(--vv-ink-2)}
+.vm-ok{display:inline-flex;align-items:center;gap:4px;color:var(--vv-moss);font-weight:500;font-size:12px}
+.vm-ok ki-icon{width:12px;height:12px}
+.vm-dial{padding:12px 16px;position:relative}
+.vm-dial+.vm-dial::before{content:"";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--vv-line)}
+.vm-dial b{font-size:15px;font-weight:600}
+.vm-trk{position:relative;height:6px;margin:12px 0 6px;border-radius:3px;background:var(--vv-sunk)}
+.vm-trk s{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--vv-moss-3)}
+.vm-trk i{position:absolute;top:50%;width:22px;height:22px;border-radius:11px;transform:translate(-50%,-50%);background:var(--vv-raised);box-shadow:0 0 0 2px var(--vv-moss),0 1px 3px rgba(var(--vv-shadow-rgb),.2)}
+.vm-ends{display:flex;justify-content:space-between;font-size:12px;color:var(--vv-ink-3)}
+.vm-heads{display:flex;gap:8px;overflow:hidden;margin:0 -16px;padding:0 16px}
+.vm-head{width:250px;flex:none;padding:12px 14px;border-radius:12px;background:var(--vv-raised);box-shadow:0 0 0 1px var(--vv-line);border-top:3px solid var(--vv-hilo-1)}
+.vm-head[data-h="2"]{border-top-color:var(--vv-hilo-2)}.vm-head[data-h="3"]{border-top-color:var(--vv-hilo-3)}
+.vm-head b{font-size:15px}
+.vm-head p{margin:4px 0 0;font-size:14px;line-height:19px;color:var(--vv-ink-2)}
+.vm-head em{display:block;margin-top:8px;padding:8px 10px;border-radius:6px;background:var(--vv-panel);font-family:var(--vv-font-prose);font-style:normal;font-size:14px;line-height:20px;color:var(--vv-ink-soft)}
+.vm-week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:10px 12px}
+.vm-week span{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;border-radius:8px;font-size:13px;font-weight:500;font-variant-numeric:tabular-nums}
+.vm-week span small{font-size:10px;font-weight:400;color:var(--vv-ink-4)}
+.vm-week span i{width:10px;height:10px;border-radius:5px;box-sizing:border-box;border:1.5px solid var(--vv-ink-4)}
+.vm-week span[data-st="pub"] i{background:var(--vv-moss);border-color:var(--vv-moss)}
+.vm-week span[data-st="skip"] i{border-style:dashed}
+.vm-week span[data-st="hoy"]{background:var(--vv-moss-tint);color:var(--vv-moss-ink)}
+.vm-week span[data-st="hoy"] i{border:2px solid var(--vv-moss)}
+.vm-ex{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.vm-ex div{padding:8px 10px;border-radius:8px;background:var(--vv-raised);font-family:var(--vv-font-prose);font-size:14px;line-height:20px;color:var(--vv-ink-soft)}
+.vm-ex small{display:block;font-family:var(--vv-font-ui);font-size:11px;font-weight:600;color:var(--vv-ink-3);margin-bottom:2px}
+.vm-sq9{display:flex;gap:3px}
+.vm-sq9 i{width:14px;height:14px;border-radius:3px;background:var(--vv-raised);box-shadow:inset 0 0 0 1.5px var(--vv-moss-3)}
+.vm-sq9 i[data-on]{background:var(--vv-moss);box-shadow:none}
+.vm-chk{width:24px;height:24px;flex:none;border-radius:6px;box-sizing:border-box;border:2px solid var(--vv-line-2)}
+.vm-chk[data-on]{background:var(--vv-moss);border-color:var(--vv-moss)}
+</style>
+</helmet>
+<div class="vm" data-bg="grupo">
+<div class="vm-status"><span>9:41</span><span><ki-icon name="signal"></ki-icon><ki-icon name="wifi"></ki-icon><ki-icon name="battery-full"></ki-icon></span></div>
+<div class="vm-nav"><a href="#" class="vm-back"><ki-icon name="chevron-left"></ki-icon>Raíces</a><span class="vm-nav-t"></span><div class="vm-nav-a"><div class="vm-seg" style="width:140px"><button type="button" aria-pressed="true">Vista</button><button type="button" aria-pressed="false">Texto</button></div></div></div>
+<div class="vm-body"><p class="vm-doc-h"><ki-icon name="sprout"></ki-icon>La obra · Semilla</p><div class="vm-hero"><span class="vv-eyebrow" style="color:var(--vv-moss)">Temporada 2</span><h2>Tidewater</h2><p>Las cosas han cambiado de lado: ahora es Nora la que guarda, e Iris la que se propone no leerlas.</p><div class="vm-q"><span class="vv-eyebrow">La pregunta</span><b>¿Leerá Iris las cartas de Nora?</b></div></div><p class="vm-sec">Las dos</p><div style="display:flex;flex-direction:column;gap:8px"><div class="vm-pj" data-h="2"><span class="vv-ini" data-size="lg">NV</span><div><b>Nora <span>la que guarda</span></b><p>Quiere que nadie lea las cartas. Le cuesta mentir a Iris sin que se le note.</p></div></div><div class="vm-pj" data-h="1"><span class="vv-ini" data-size="lg">IC</span><div><b>Iris <span>la que pregunta</span></b><p>Quiere leerlas. Teme lo que digan de su padre.</p></div></div></div><p class="vm-sec">Lo que has decidido<span class="vm-more">5 · 1 propuesta</span></p><div class="vm-group"><div class="vm-row"><span>Solo lo que ellas leen<small><span class="vm-ok"><ki-icon name="check"></ki-icon>Decidido</span> · 3 oct</small></span></div><div class="vm-row"><span>Cada una tiene su gente<small><span class="vm-ok"><ki-icon name="check"></ki-icon>Decidido</span> · 3 oct</small></span></div><div class="vm-row"><span>La duda de Iris<small><span class="vm-ok"><ki-icon name="check"></ki-icon>Decidido</span> · 9 oct</small></span></div><div class="vm-row" style="background:var(--vv-leaf)"><ki-icon name="lock" style="width:18px;height:18px;color:var(--vv-ink-2)"></ki-icon><span>Se guarda para el final<small>La IA no lo adelanta</small></span></div></div></div>
+
+<span class="vm-home" aria-hidden="true"></span></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":393,"height":852}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

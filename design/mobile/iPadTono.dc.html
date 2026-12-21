@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>iPad · P19 Tono</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<link rel="stylesheet" href="vivarium-movil.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}
+.dn-main{flex:999 1 560px;min-width:0;height:820px;overflow:hidden;background:var(--vv-paper)}
+.dn-wrap{max-width:1040px;margin:0 auto;padding:22px 32px 0}
+.dn-top{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;margin-top:14px}
+.dn-box{padding:16px 18px;background:var(--vv-raised);border:1px solid var(--vv-line);border-radius:12px}
+.dn-layers{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+.dn-layer{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;background:var(--vv-panel);font-size:13px;line-height:18px}
+.dn-layer b{display:block;font-weight:600}
+.dn-layer span{font-size:11px;color:var(--vv-ink-3)}
+.dn-layer ki-icon{width:16px;height:16px;color:var(--vv-ink-3);flex:none}
+.dn-layer[data-cur]{background:var(--vv-moss-tint);box-shadow:inset 0 0 0 1px rgba(var(--vv-moss-rgb),0.3)}
+.dn-layer[data-cur] ki-icon,.dn-layer[data-cur] b{color:var(--vv-moss-ink)}
+.dn-layer[data-cur]{margin:0 0 0 0}
+.dn-dials{display:grid;grid-template-columns:1fr 1fr;gap:16px 28px;margin-top:12px}
+.dn-dial h3{margin:0;font-size:13px;line-height:18px;font-weight:600}
+.dn-track{position:relative;height:6px;margin:12px 0 6px;border-radius:3px;background:var(--vv-sunk)}
+.dn-track i{position:absolute;top:50%;width:16px;height:16px;border-radius:50%;transform:translate(-50%,-50%);background:var(--vv-raised);box-shadow:0 0 0 2px var(--vv-moss),0 1px 3px rgba(var(--vv-shadow-rgb),0.2)}
+.dn-track s{position:absolute;top:0;bottom:0;border-radius:3px;background:var(--vv-moss-3);text-decoration:none}
+.dn-ends{display:flex;justify-content:space-between;font-size:11px;color:var(--vv-ink-3)}
+.dn-dial p{margin:4px 0 0;font-size:12px;line-height:17px;color:var(--vv-ink-2)}
+.dn-sec{display:flex;align-items:center;gap:10px;margin:20px 0 10px}
+.dn-heads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.dn-head{display:flex;flex-direction:column;gap:8px;padding:14px;background:var(--vv-raised);border:1px solid var(--vv-line);border-radius:12px;border-top:3px solid var(--vv-hilo-1)}
+.dn-head[data-h="2"]{border-top-color:var(--vv-hilo-2)}.dn-head[data-h="3"]{border-top-color:var(--vv-hilo-3)}.dn-head[data-h="4"]{border-top-color:var(--vv-hilo-4)}
+.dn-head h3{margin:0;font-size:14px;line-height:19px;font-weight:600;display:flex;align-items:center;gap:8px}
+.dn-head .vv-ini{width:24px;height:24px;font-size:10px;background:var(--vv-hilo-1-bg);color:var(--vv-hilo-1)}
+.dn-head[data-h="2"] .vv-ini{background:var(--vv-hilo-2-bg);color:var(--vv-hilo-2)}
+.dn-head[data-h="3"] .vv-ini{background:var(--vv-hilo-3-bg);color:var(--vv-hilo-3)}
+.dn-head[data-h="4"] .vv-ini{background:var(--vv-hilo-4-bg);color:var(--vv-hilo-4)}
+.dn-head ul{margin:0;padding:0;list-style:none;font-size:12px;line-height:17px;color:var(--vv-ink-2);display:flex;flex-direction:column;gap:4px}
+.dn-head li{display:flex;gap:6px}
+.dn-head li ki-icon{width:12px;height:12px;flex:none;margin-top:3px;color:var(--vv-ink-3)}
+.dn-ej{margin:auto 0 0;padding:8px 10px;border-radius:6px;background:var(--vv-panel);font-family:var(--vv-font-prose);font-size:13px;line-height:19px;color:var(--vv-ink-soft)}
+.dn-yn{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dn-list{padding:12px 16px;border-radius:12px;background:var(--vv-panel)}
+.dn-list h3{margin:0 0 6px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px}
+.dn-list h3 ki-icon{width:14px;height:14px}
+.dn-list ul{margin:0;padding:0;list-style:none;font-size:13px;line-height:20px;color:var(--vv-ink-2)}
+.dn-list li{padding:3px 0;display:flex;gap:8px}
+.dn-list li span{margin-left:auto;font-size:11px;color:var(--vv-ink-3);white-space:nowrap}
+.vt-body main{height:auto !important;overflow:visible !important}.vt-body main>div{padding-top:8px !important}
+</style>
+</helmet>
+<div class="vt"><div class="vt-status"><span>9:41&nbsp;&nbsp;mar 15 dic</span><span><ki-icon name="wifi"></ki-icon>100 %<ki-icon name="battery-full"></ki-icon></span></div><div class="vt-main"><section class="vt-detail" data-bg="papel"><div class="vt-bar"><button type="button" class="vm-ib" aria-label="Mostrar lateral"><ki-icon name="panel-left"></ki-icon></button><span class="vt-t">Tono</span><span class="vm-sp"></span><div class="vm-seg" style="width:180px"><button type="button" aria-pressed="true">Vista</button><button type="button" aria-pressed="false">Texto</button></div><button type="button" class="vm-ib" aria-label="Preguntar a la IA"><ki-icon name="sparkles"></ki-icon></button><button type="button" class="vm-ib" aria-label="Más"><ki-icon name="ellipsis"></ki-icon></button></div><div class="vt-body" data-flush><main class="dn-main">
+      <div class="dn-wrap">
+        <p class="vv-meta" style="margin: 0; display: flex; align-items: center; gap: 6px;"><ki-icon name="audio-lines" style="width: 14px; height: 14px; color: var(--vv-moss);"></ki-icon>La obra · Tono<ki-tooltip label="Tono (Tone) · Cómo suena esta obra. Lo leen la IA al proponer y Comprobar al revisar." placement="bottom"><ki-icon-button variant="quaternary" size="xs" label="Qué es el Tono"><ki-icon name="circle-help"></ki-icon></ki-icon-button></ki-tooltip><span style="margin-left: auto;">Actualizado el 4 oct</span></p>
+        <h1 style="margin: 2px 0 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Cómo suena <i>Tidewater</i></h1>
+
+        <div class="dn-top">
+          <section class="dn-box" aria-label="Las tres capas">
+            <h2 class="vv-doc-h2">Tres capas <span class="vv-meta">si chocan, manda la de arriba</span></h2>
+            <div class="dn-layers">
+              <div class="dn-layer" data-cur><ki-icon name="sprout"></ki-icon><div><b>Esta obra</b><span>Lo que ves en esta página</span></div></div>
+              <a href="#" class="dn-layer" style="text-decoration: none; color: inherit;"><ki-icon name="feather"></ki-icon><div><b>Tu voz</b><span>La de Lía en cualquier historia</span></div><ki-icon name="chevron-right" style="margin-left: auto;"></ki-icon></a>
+              <a href="#" class="dn-layer" style="text-decoration: none; color: inherit;"><ki-icon name="book-marked"></ki-icon><div><b>El oficio</b><span>Reglas que valen para todo</span></div><ki-icon name="chevron-right" style="margin-left: auto;"></ki-icon></a>
+            </div>
+          </section>
+          <section class="dn-box" aria-label="El tono en cuatro diales">
+            <h2 class="vv-doc-h2">El tono en cuatro diales <span class="vv-meta">arrastra para cambiarlo · la IA lo usa al proponer</span></h2>
+            <div class="dn-dials">
+              <div class="dn-dial"><h3>Distancia</h3><div class="dn-track"><s style="left: 0; width: 18%;"></s><i style="left: 18%;"></i></div><div class="dn-ends"><span>Dentro de la cabeza</span><span>Desde fuera</span></div><p>Pegada a quien mira. Nunca sabe más que el personaje.</p></div>
+              <div class="dn-dial"><h3>Lo dicho y lo callado</h3><div class="dn-track"><s style="left: 0; width: 76%;"></s><i style="left: 76%;"></i></div><div class="dn-ends"><span>Lo dicen</span><span>Lo callan</span></div><p>El conflicto va en lo que esquivan, no en lo que se dicen.</p></div>
+              <div class="dn-dial"><h3>Ritmo</h3><div class="dn-track"><s style="left: 0; width: 58%;"></s><i style="left: 58%;"></i></div><div class="dn-ends"><span>Pausado</span><span>Rápido</span></div><p>Se acelera en las peleas y se para en los silencios.</p></div>
+              <div class="dn-dial"><h3>Humor</h3><div class="dn-track"><s style="left: 0; width: 26%;"></s><i style="left: 26%;"></i></div><div class="dn-ends"><span>Nada</span><span>Mucho</span></div><p>Seco, casi siempre de Nora, y nunca en el clímax.</p></div>
+            </div>
+          </section>
+        </div>
+
+        <div class="dn-sec"><h2 class="vv-doc-h2">Cómo narra cada cabeza <span class="vv-meta">cuánto se sabe y cuánto se intuye depende de quién cuenta</span></h2><span style="margin-left: auto;"><ki-button variant="quaternary" size="xs">Ver las 6</ki-button></span></div>
+        <div class="dn-heads">
+          <article class="dn-head" data-h="1">
+            <h3><span class="vv-ini">IC</span>Iris</h3>
+            <ul><li><ki-icon name="check"></ki-icon>Lo anota todo; la narración duda con ella.</li><li><ki-icon name="check"></ki-icon>Frases largas cuando se justifica.</li></ul>
+            <p class="dn-ej">Lo había leído dos veces. Eso no lo hacía cierto.</p>
+          </article>
+          <article class="dn-head" data-h="2">
+            <h3><span class="vv-ini">NV</span>Nora</h3>
+            <ul><li><ki-icon name="check"></ki-icon>Va directa. Frases cortas cuando tiene miedo.</li><li><ki-icon name="check"></ki-icon>El humor le sirve para no contestar.</li></ul>
+            <p class="dn-ej">Abrió. Cerró. Volvió a abrir.</p>
+          </article>
+          <article class="dn-head" data-h="3">
+            <h3><span class="vv-ini">TH</span>Theo</h3>
+            <ul><li><ki-icon name="check"></ki-icon>El hecho queda firme: sube al faro.</li><li><ki-icon name="check"></ki-icon>La distorsión va fuera de él: oye el agua.</li></ul>
+            <p class="dn-ej">Subió los peldaños del faro. Arriba, alguien silbaba.</p>
+          </article>
+          <article class="dn-head" data-h="4">
+            <h3><span class="vv-ini">VE</span>Vera</h3>
+            <ul><li><ki-icon name="check"></ki-icon>Lo que importa es lo que no cuenta. Habla poco.</li><li><ki-icon name="check"></ki-icon>Si miente, cambia de tema y luego cede.</li></ul>
+            <p class="dn-ej">—¿Y eso qué más da? Bueno. Algo sí.</p>
+          </article>
+        </div>
+
+        <div class="dn-sec"><h2 class="vv-doc-h2">Sí y nunca <span class="vv-meta">Comprobar avisa cuando el texto se sale</span></h2></div>
+        <div class="dn-yn">
+          <div class="dn-list"><h3 style="color: var(--vv-moss);"><ki-icon name="circle-check"></ki-icon>Sí</h3><ul><li>Detalles concretos del puerto y de la pesca</li><li>Cortar justo después de lo que cambia</li><li>Diálogo que esquiva la pregunta</li></ul></div>
+          <div class="dn-list"><h3><ki-icon name="circle-minus"></ki-icon>Nunca</h3><ul><li>Explicar lo que siente después de mostrarlo<span>12 avisos</span></li><li>Escenas de secundarios a solas<span>0</span></li><li>Cambiar de cabeza dentro de una parte<span>1 aviso</span></li></ul></div>
+        </div>
+      </div>
+    </main></div></section></div><span class="vt-home" aria-hidden="true"></span></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1180,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

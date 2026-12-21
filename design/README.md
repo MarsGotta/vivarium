@@ -15,6 +15,16 @@
 - **The Kimen bundle the canvas used.** It is a private snapshot whose npm version is unknown. Build against `@kimen/elements` and `@kimen/tokens` 0.10.0.
 - **The canvas runtime** (`support.js` and the design tool's scripts). These files are a precise reference to read. Rendering them for visual comparison is set up with the first change that adds a visual gate.
 
+## The phone and tablet design
+
+`design/mobile/` holds the iPhone and iPad version of the design, on its own canvas page («10 · Versión móvil»). It is a de-identified copy in the same way as `design/canvas/`: the layout, markup, inline styles, tokens, icons and interface copy are identical to the original, and only the sample content changed. The story is the same fictional *Tidewater* (Nora, Iris, Theo and the secret of the letters, with the same invented episode titles and dates as the desktop copy), and the author is the same invented author as on the desktop.
+
+- **One artboard per file,** in the canvas's own format (`*.dc.html`), 63 in all. `canvas.json` lists each one with its title, position and size, and holds the page's notes.
+- **Naming.** `iPhone*` boards are phone screens, 393×852. `iPad*` boards are tablet screens, 1180×820. `Oscuro*` boards (`OscuroiPhone*`, `OscuroiPad*`) import their light screen and wrap it in the dark root, as the desktop ones do. Screens are numbered in their titles (P1 to P19) after the desktop pages they mirror; a few extra boards (the tree list, the roots list, the notebook home, the «Tú» tab) have no number.
+- **`MovilModelo.dc.html`** (1440×920) explains where each desktop piece lives on the phone and on the tablet: the sidebar, the action bar, the chat and comments panel, the sheets, the cycle close, the author's menu, the health dot and the documents of the work.
+- **`vivarium.css`** here is the stylesheet the phone and tablet boards were drawn with. It is an earlier snapshot than `design/canvas/vivarium.css`, which is the reference wherever the two differ (for example `--vv-ink-3`). The phone-specific stylesheet the boards link as `vivarium-movil.css` is not in this copy.
+- **The same rules apply as for the desktop design.** The built interface matches the drawing in layout, spacing, sizes, typography, colors, icons, copy and states, and a drawing that looks wrong or ambiguous is asked about, not improved.
+
 ## How to use it
 
 Before building or reviewing a screen, open its artboard and `vivarium.css`, and reproduce sizes, spacing, colors and type exactly. If a drawing seems wrong or ambiguous, ask instead of improving it.

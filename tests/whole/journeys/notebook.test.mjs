@@ -122,7 +122,7 @@ test('notebook-date-1 · the date of an entry is said «dom 13 dic» and chosen 
 }));
 
 test('notebook-6 · a closed entry shows a whole short title, no source path, no repeated title and no placeholder for a missing day', () => inNotebook(async ({ browser, space }) => {
-  const reason = 'Los interludios pasan a ser partes numeradas: ahora es 12 (IV), contada por Aida (Ria, 13 de diciembre de 2026).';
+  const reason = 'Las vísperas pasan a ser capítulos numerados: ahora es 12 (IV), contada por Aida (Ria, 13 de diciembre de 2026).';
   const folder = path.join(space, WORK, 'notebook', 'decisions');
   mkdirSync(folder, { recursive: true });
   const old = reason.slice(0, 80);
@@ -133,15 +133,15 @@ test('notebook-6 · a closed entry shows a whole short title, no source path, no
   writeFileSync(path.join(folder, 'new-whole.md'), entry('Edith ya no pide cambiar de barca', 'x-vivarium-origin: "fanfic/.continuidad/retirado.yml"\n', ''));
   const cards = async () => browser.execute(() => Object.fromEntries([...document.querySelectorAll('vv-notebook-entry')].map((card) => [card.querySelector('.entry-title')?.value ?? card.querySelector('.entry-title')?.textContent?.trim(), card.innerText.replace(/\s+/g, ' ').trim()])));
   await openNotebook(browser);
-  const shown = await eventually(cards, (found) => Object.keys(found).some((title) => title.startsWith('Los interludios')) && 'Edith ya no pide cambiar de barca' in found, { message: 'the two entries' });
+  const shown = await eventually(cards, (found) => Object.keys(found).some((title) => title.startsWith('Las vísperas')) && 'Edith ya no pide cambiar de barca' in found, { message: 'the two entries' });
   // The design reviews of December (R42, S9; PropCuaderno): a title an older bring-in cut is the first clause of the text,
   // whole, and the description goes on from there without saying the title again or starting with an ellipsis.
-  const tidied = Object.keys(shown).find((title) => title.startsWith('Los interludios'));
-  assert.equal(tidied, 'Los interludios pasan a ser partes numeradas', 'a title cut mid-word becomes the first clause of its text');
+  const tidied = Object.keys(shown).find((title) => title.startsWith('Las vísperas'));
+  assert.equal(tidied, 'Las vísperas pasan a ser capítulos numerados', 'a title cut mid-word becomes the first clause of its text');
   assert.ok(!shown[tidied].includes('retirado.yml') && !shown[tidied].includes('Traída'), shown[tidied]);
   assert.match(shown[tidied], /13 dic/, 'the day is short and in Spanish');
   assert.ok(shown[tidied].includes('Ahora es 12 (IV), contada por Aida'), `the description goes on where the title stops: ${shown[tidied]}`);
-  assert.equal(shown[tidied].split('Los interludios pasan a ser partes numeradas').length, 2, `the title is not said twice: ${shown[tidied]}`);
+  assert.equal(shown[tidied].split('Las vísperas pasan a ser capítulos numerados').length, 2, `the title is not said twice: ${shown[tidied]}`);
   assert.ok(!/(^|\s)…/.test(shown[tidied]), `no line starts with an ellipsis: ${shown[tidied]}`);
   const fresh = shown['Edith ya no pide cambiar de barca'];
   assert.ok(!fresh.includes('retirado.yml'), fresh);

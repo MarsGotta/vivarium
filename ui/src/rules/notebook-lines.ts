@@ -40,8 +40,8 @@ export function withoutYear(text: string): string {
 
 /**
  * A short title taken from a text, and what follows it. The title is the first sentence (up to «.», «:» or «;» outside
- * brackets and quotes) without its asides between brackets, its clauses that only say when («retocada el 14 de
- * diciembre en el repaso general») and the years of its days, and when that runs long, its first clauses. The clauses
+ * brackets and quotes) without its asides between brackets, its clauses that only say when («retocada el 9 de
+ * diciembre en la última lectura») and the years of its days, and when that runs long, its first clauses. The clauses
  * left out of a long title open what follows it; the dated asides are left to the entry itself.
  */
 export function titleFromText(text: string): TitledText {

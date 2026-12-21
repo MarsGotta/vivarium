@@ -14,7 +14,7 @@ Feature: A work's tree has no fixed levels: each branch has a type she picks, a 
     Scenario: The navigator shows titles, with the number before them where the type numbers
       Given a chapter that holds a title, a chapter with none and an eve with a label of its own
       When she opens the work
-      Then the first shows "7 · La noche del baile", the second "Capítulo 8" and the eve its own label, with no number
+      Then the first shows "7 · La primera marea", the second "Capítulo 8" and the eve its own label, with no number
       And no file of the work changes
 
     @brief:types-titles-and-numbers @id:types-titles-and-numbers-2

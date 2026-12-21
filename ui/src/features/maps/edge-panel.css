@@ -30,7 +30,7 @@
   margin-top: -10px;
 }
 
-/* The second end is joined to the first by a short moss line (PropMapa «AB — EZ»). */
+/* The second end is joined to the first by a short moss line (PropMapa «NV — IC»). */
 .ends .vv-ini + .vv-ini::before {
   content: '';
   position: absolute;
