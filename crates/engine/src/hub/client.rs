@@ -15,6 +15,7 @@ use super::offer::PairingPayload;
 use super::tls;
 use super::wire::{self, MAX_FRAME, PROTOCOL, Request, Response, SYNC_FRAME};
 use crate::mac_ai::{AiCall, AiReply};
+use crate::mac_bring_in::{BringInCall, BringInReply};
 use crate::sync::{Call, Reply};
 
 /// How long one address gets to answer before the next is tried.
@@ -121,7 +122,10 @@ async fn ask(
     request: &Request,
     patience: Duration,
 ) -> Result<Response, ClientError> {
-    let limit = if matches!(request, Request::Sync { .. } | Request::Ai { .. }) {
+    let limit = if matches!(
+        request,
+        Request::Sync { .. } | Request::Ai { .. } | Request::BringIn { .. }
+    ) {
         SYNC_FRAME
     } else {
         MAX_FRAME
@@ -190,6 +194,10 @@ const SYNC_ANSWER: Duration = Duration::from_secs(300);
 const AI_ANSWER: Duration = Duration::from_secs(30);
 /// How long a `Watch` is given: the Mac holds it for a few seconds before it says nothing changed.
 const WATCH_ANSWER: Duration = Duration::from_secs(20);
+/// How long the Mac gets to answer a step of bringing a folder in: applying saves the version from before first.
+const BRING_IN_ANSWER: Duration = Duration::from_secs(120);
+/// How long a turn of a new tree's conversation is given: the Mac answers once Claude has, which may take two minutes.
+const TREE_ANSWER: Duration = Duration::from_secs(150);
 
 /// An open conversation with a paired Mac, for the steps of a sync, which go one after the other on the same connection.
 pub struct Session {
@@ -239,16 +247,37 @@ impl Session {
     /// # Errors
     /// When the connection breaks, or the Mac does not know the request.
     pub async fn ai(&mut self, call: AiCall) -> Result<AiReply, ClientError> {
-        let patience = if matches!(call, AiCall::Watch { .. }) {
-            WATCH_ANSWER
-        } else {
-            AI_ANSWER
+        let patience = match call {
+            AiCall::Watch { .. } => WATCH_ANSWER,
+            AiCall::DiscussTree { .. } => TREE_ANSWER,
+            _ => AI_ANSWER,
         };
         let answer = ask(&mut self.stream, &Request::Ai { call }, patience).await;
         let first = !self.spoke;
         self.spoke = true;
         match answer {
             Ok(Response::Ai { reply }) => Ok(reply),
+            Ok(_) | Err(ClientError::Protocol) => Err(ClientError::Protocol),
+            Err(_) if first => Err(ClientError::NotPaired),
+            Err(_) => Err(ClientError::Dropped),
+        }
+    }
+
+    /// Asks the Mac one step of bringing a folder in.
+    ///
+    /// # Errors
+    /// When the connection breaks, or the Mac does not know the request.
+    pub async fn bring_in(&mut self, call: BringInCall) -> Result<BringInReply, ClientError> {
+        let answer = ask(
+            &mut self.stream,
+            &Request::BringIn { call },
+            BRING_IN_ANSWER,
+        )
+        .await;
+        let first = !self.spoke;
+        self.spoke = true;
+        match answer {
+            Ok(Response::BringIn { reply }) => Ok(reply),
             Ok(_) | Err(ClientError::Protocol) => Err(ClientError::Protocol),
             Err(_) if first => Err(ClientError::NotPaired),
             Err(_) => Err(ClientError::Dropped),

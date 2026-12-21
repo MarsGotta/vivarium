@@ -2,14 +2,15 @@
 // Rust channel. The camera is asked for only here, and nothing it sees is kept.
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useRef, useState } from 'react';
-import { Modal, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Text, View } from 'react-native';
 
 import { useHub } from '../lib/hub-context';
 import { hub as words } from '../model/copy';
 import type { PairProblem } from '../model/link';
 import { usePalette, withAlpha } from '../theme/palette';
 import { Btn } from '../ui/kit';
+import { AppModal } from '../ui/modal';
+import { useInsets } from '../ui/insets';
 
 type Step = { readonly kind: 'scan' } | { readonly kind: 'working'; readonly code?: string } | { readonly kind: 'failed'; readonly problem: PairProblem };
 
@@ -33,7 +34,7 @@ export function Waiting({ code }: { code?: string }) {
 
 export function PairingSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const p = usePalette();
-  const insets = useSafeAreaInsets();
+  const insets = useInsets();
   const { pair } = useHub();
   const [permission, askPermission] = useCameraPermissions();
   const [step, setStep] = useState<Step>({ kind: 'scan' });
@@ -64,7 +65,7 @@ export function PairingSheet({ visible, onClose }: { visible: boolean; onClose: 
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
+    <AppModal visible={visible} transparent animationType="slide" onRequestClose={close}>
       <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: withAlpha(p.shadowRgb, 0.28) }}>
         <View
           testID="pairing-sheet"
@@ -106,6 +107,6 @@ export function PairingSheet({ visible, onClose }: { visible: boolean; onClose: 
           <Btn wide variant="quiet" label={step.kind === 'failed' ? words.close : words.cancel} onPress={close} style={{ marginTop: 8 }} testID="pairing-close" />
         </View>
       </View>
-    </Modal>
+    </AppModal>
   );
 }

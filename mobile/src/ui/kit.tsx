@@ -3,11 +3,14 @@
 import { Children, cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 
-import { PROSE_FONT, PROSE_FONT_MEDIUM } from '../theme/vivarium-theme';
+import { PROSE_FONT, PROSE_FONT_ITALIC, PROSE_FONT_MEDIUM, PROSE_FONT_MEDIUM_ITALIC } from '../theme/vivarium-theme';
 import { usePalette, withAlpha } from '../theme/palette';
 import { Icon } from './Icon';
 
 export const prose = (medium = true): TextStyle => ({ fontFamily: medium ? PROSE_FONT_MEDIUM : PROSE_FONT });
+
+/** Literata in italic, at the weight `prose` would give. */
+export const proseItalic = (medium = true): TextStyle => ({ fontFamily: medium ? PROSE_FONT_MEDIUM_ITALIC : PROSE_FONT_ITALIC });
 
 /** `.vm-sec`: the small capitals above a group; `more` is the quiet action at its end, which acts when `onMore` is given. */
 export function Sec({ children, more, onMore, first, testID }: { children: ReactNode; more?: string; onMore?: () => void; first?: boolean; testID?: string }) {

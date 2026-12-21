@@ -3,7 +3,7 @@
 // runs and every decision belong to the Mac's engine; this file only turns what it answers into what the screens draw. Pure, so
 // Jest runs it without the phone.
 import { es, fill } from '@ui/copy/es';
-import type { ChatProposal, ChatStage, ChatTurn, Conversation, DraftState } from '@engine/bindings';
+import type { CanonDocumentView, ChatProposal, ChatStage, ChatTurn, Conversation, DraftState, ReviewStage } from '@engine/bindings';
 
 import { ai } from './copy';
 import type { LinkState, MacFacts } from './link';
@@ -16,6 +16,8 @@ export type AiReply =
   | { readonly type: 'conversation'; readonly conversation: Conversation }
   | { readonly type: 'stopped' }
   | { readonly type: 'draft'; readonly state: DraftState }
+  | { readonly type: 'polish'; readonly polish: boolean }
+  | { readonly type: 'attribution'; readonly version: number; readonly running: boolean; readonly stage: ReviewStage | null; readonly view: CanonDocumentView }
   | { readonly type: 'refused'; readonly reason: string; readonly detail: string };
 
 export function parseReply(text: string): AiReply {
@@ -28,10 +30,12 @@ export interface Queued {
   readonly at: string;
   readonly workId: string;
   readonly branchId: string;
-  readonly kind: 'chat' | 'draft';
+  readonly kind: 'chat' | 'draft' | 'tree' | 'polish' | 'canon';
   readonly text: string;
   readonly state: 'waiting' | 'refused';
   readonly reason: string | null;
+  /** The request as the Mac will be sent it (`AiCall`): what an entry point that is not a chat asked. */
+  readonly call?: { readonly type: string; readonly polish?: boolean | null; readonly workId?: string; readonly document?: string };
 }
 
 export function parseQueue(text: string): Queued[] {

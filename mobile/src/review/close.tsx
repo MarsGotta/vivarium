@@ -3,8 +3,7 @@
 // proposals are the ones a run of the AI prepared and the engine saved (on the Mac); none is made here. Accepting writes the exact words
 // shown under the row, through the store. «Terminar» keeps the version, which on the phone is a snapshot that waits for the Mac.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import type { Space } from 'vivarium-bridge';
 
 /** What `Space.open` returns: the bridge's handle on an open author space. */
@@ -22,6 +21,9 @@ import { Group, Sec, Foot } from '../ui/kit';
 import { Icon } from '../ui/Icon';
 import { TextButton } from '../ui/roots-kit';
 import { Pill } from './comments';
+import { AppModal } from '../ui/modal';
+import { useInsets } from '../ui/insets';
+import { useHeldText } from '../lib/held-text';
 
 export interface CloseProps {
   readonly visible: boolean;
@@ -130,7 +132,8 @@ function Choice({ id, saving, onReject, onAccept }: { id: string; saving: boolea
 function ItemRow({ item, first, saving, onAccept, onReject }: { item: CloseItem; first: boolean; saving: boolean; onAccept: () => void; onReject: (reason: string | null) => void }) {
   const p = usePalette();
   const [rejecting, setRejecting] = useState(false);
-  const [reason, setReason] = useState('');
+  // Held outside the field: the close is a sheet on the iPad and a whole screen on the iPhone, two views a change of width swaps.
+  const [reason, setReason] = useHeldText(`close-reason:${item.id}`);
   const [open, setOpen] = useState(false);
   const decided = item.status !== 'pending';
   return (
@@ -177,7 +180,10 @@ function ItemRow({ item, first, saving, onAccept, onReject }: { item: CloseItem;
             style={{ minHeight: 44, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: p.sunk, fontSize: 16, color: p.ink }}
           />
           <View style={{ flexDirection: 'row', gap: 6 }}>
-            <Pill label={words.confirmReject} variant="secondary" disabled={saving} onPress={() => onReject(reason.trim() || null)} testID={`reject-confirm-${item.id}`} />
+            <Pill label={words.confirmReject} variant="secondary" disabled={saving} onPress={() => {
+                onReject(reason.trim() || null);
+                setReason('');
+              }} testID={`reject-confirm-${item.id}`} />
             <Pill label={words.cancel} variant="quiet" onPress={() => setRejecting(false)} />
           </View>
         </View>
@@ -252,7 +258,7 @@ function Body({ props, ctl }: { props: CloseProps; ctl: ReturnType<typeof useClo
 
 export function CycleClose(props: CloseProps) {
   const p = usePalette();
-  const insets = useSafeAreaInsets();
+  const insets = useInsets();
   const { width, height } = useWindowDimensions();
   const ctl = useClose(props);
   const wide = shellFor(width) === 'sidebar';
@@ -265,7 +271,7 @@ export function CycleClose(props: CloseProps) {
 
   if (wide) {
     return (
-      <Modal visible={props.visible} transparent animationType="fade" onRequestClose={props.onClose}>
+      <AppModal visible={props.visible} transparent animationType="fade" onRequestClose={props.onClose}>
         <Pressable accessibilityLabel={words.later} onPress={props.onClose} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: withAlpha(p.scrimRgb, 0.28) }} />
         <View pointerEvents="box-none" style={{ position: 'absolute', top: 70, bottom: 40, left: 0, right: 0, alignItems: 'center' }}>
           <View
@@ -291,12 +297,12 @@ export function CycleClose(props: CloseProps) {
             </ScrollView>
           </View>
         </View>
-      </Modal>
+      </AppModal>
     );
   }
 
   return (
-    <Modal visible={props.visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={props.onClose}>
+    <AppModal visible={props.visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={props.onClose}>
       <View testID="close-screen" style={{ flex: 1, backgroundColor: p.window, paddingTop: insets.top }}>
         <NavBar
           back={{ label: words.later, onPress: props.onClose }}
@@ -312,6 +318,6 @@ export function CycleClose(props: CloseProps) {
           <Body props={props} ctl={ctl} />
         </ScrollView>
       </View>
-    </Modal>
+    </AppModal>
   );
 }

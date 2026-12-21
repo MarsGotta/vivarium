@@ -575,6 +575,8 @@ async function canonTools(call) {
   // A line the document does not have is refused by the engine and never kept.
   narrator.push({ line: 'l9999', speaker: 'Nadie', addressee: null, reason: 'No existe.' });
   assert.equal((await call('propose_attribution', { attributions: narrator })).isError, false);
+  // A run that the journey holds after it proposed, until it lets it end: the phone follows it while it runs.
+  if (config.review === 'canon-hold') await waitFor('finish');
   out({ type: 'result', subtype: 'success', is_error: false, result: 'Propuestas hechas.' });
 }
 

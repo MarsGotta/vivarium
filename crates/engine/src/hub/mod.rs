@@ -8,6 +8,7 @@
 mod addresses;
 #[cfg(target_os = "macos")]
 mod advertise;
+mod bring_in;
 mod client;
 mod code;
 mod identity;
@@ -532,6 +533,7 @@ async fn answer(
         wire::Request::Hello => Some(answer_hello(inner).await),
         wire::Request::Sync { call } => Some(answer_sync(inner, fingerprint, call).await),
         wire::Request::Ai { call } => Some(answer_ai(inner, fingerprint, call).await),
+        wire::Request::BringIn { call } => Some(bring_in::answer(inner, fingerprint, call).await),
     }
 }
 

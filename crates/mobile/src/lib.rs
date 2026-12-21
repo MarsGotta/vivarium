@@ -14,10 +14,12 @@ use vivarium_engine::{
 };
 
 mod ai;
+mod bring_in;
 mod link;
 mod sync;
 
 pub use ai::MacLink;
+pub use bring_in::bring_in_progress;
 pub use link::{
     DeviceIdentity, LinkError, LinkedMac, MacStatus, check_pairing_code, confirmation_digits,
     hello_mac, new_device_identity, pair_with_mac,
@@ -27,6 +29,7 @@ pub use sync::sync_progress;
 uniffi::setup_scaffolding!();
 
 mod docs;
+mod new_tree;
 mod notebook;
 mod review;
 mod spelling;

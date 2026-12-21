@@ -1,13 +1,14 @@
 // The iPad's frame: the 320 point sidebar with its three modes and the author's menu in its foot, and the detail beside it.
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { library, sidebar, tabs, you } from '../model/copy';
 import { usePalette, withAlpha } from '../theme/palette';
 import { Icon } from '../ui/Icon';
 import { IconButton } from '../ui/kit';
+import { AppModal } from '../ui/modal';
+import { useInsets } from '../ui/insets';
 
 export type Mode = 'ramas' | 'raices' | 'cuaderno';
 
@@ -63,6 +64,7 @@ export function SideRow({
   chevron,
   current,
   inert,
+  warn,
   onPress,
   testID,
 }: {
@@ -73,6 +75,8 @@ export function SideRow({
   chevron?: 'right' | 'down';
   current?: boolean;
   inert?: boolean;
+  /** Something asks to be put right: the quiet 8 point dot at the end, never red. */
+  warn?: boolean;
   onPress?: () => void;
   testID?: string;
 }) {
@@ -103,6 +107,7 @@ export function SideRow({
       <Text numberOfLines={1} style={{ flexShrink: 1, flexGrow: 1, fontSize: indent ? 14 : 15, lineHeight: 22, color: ink, fontWeight: current ? '600' : '400' }}>
         {title}
       </Text>
+      {warn ? <View testID={testID ? `${testID}-warn` : undefined} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: p.warn }} /> : null}
       {meta || chevron ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           {meta ? <Text style={{ fontSize: 15, color: p.ink3 }}>{meta}</Text> : null}
@@ -147,7 +152,7 @@ export function Avatar({ name, large }: { name: string; large?: boolean }) {
 /** `.vt-side`: the sidebar. `children` is the list of the chosen mode. */
 export function Sidebar({ mode, author, onMode, children }: { mode: Mode; author: string; onMode: (mode: Mode) => void; children: ReactNode }) {
   const p = usePalette();
-  const insets = useSafeAreaInsets();
+  const insets = useInsets();
   const [menu, setMenu] = useState(false);
   return (
     <View
@@ -191,7 +196,7 @@ export function Sidebar({ mode, author, onMode, children }: { mode: Mode; author
 /** The author's menu: the library opens; the rest wait for their waves, drawn as the Mac draws them. */
 function AuthorMenu({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const p = usePalette();
-  const insets = useSafeAreaInsets();
+  const insets = useInsets();
   const item = (icon: string, label: string, onPress?: () => void) => (
     <Pressable
       key={label}
@@ -206,7 +211,7 @@ function AuthorMenu({ visible, onClose }: { visible: boolean; onClose: () => voi
     </Pressable>
   );
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <AppModal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable accessibilityLabel={sidebar.menu} style={{ flex: 1 }} onPress={onClose}>
         <View
           style={{
@@ -236,14 +241,14 @@ function AuthorMenu({ visible, onClose }: { visible: boolean; onClose: () => voi
           })}
         </View>
       </Pressable>
-    </Modal>
+    </AppModal>
   );
 }
 
 /** `.vt-detail` with its bar: the pane beside the sidebar. */
 export function Detail({ children, tone, testID }: { children?: ReactNode; tone: 'paper' | 'window'; testID: string }) {
   const p = usePalette();
-  const insets = useSafeAreaInsets();
+  const insets = useInsets();
   return (
     <View testID={testID} style={{ flex: 1, minWidth: 0, backgroundColor: tone === 'paper' ? p.paper : p.window, paddingTop: insets.top }}>
       {children}

@@ -45,6 +45,13 @@ impl SyncHost for Engine {
     ) -> crate::mac_ai::AiReply {
         self.serve_phone_ai(context, call)
     }
+
+    fn serve_bring_in(
+        &self,
+        call: crate::mac_bring_in::BringInCall,
+    ) -> crate::mac_bring_in::BringInReply {
+        self.serve_phone_bring_in(call)
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1279,6 +1286,8 @@ fn changed_files(base: &BTreeMap<String, String>, now: &BTreeMap<String, Found>)
 }
 
 /// The versions the Mac has not recorded, as the sync lists them.
+/// The phone's snapshots as the Mac is told them. A file that never travels (a work's own `.vivarium/`, such as the decision log a new
+/// tree starts) stays on the phone and out of what the Mac records, as it stays out of the files a sync sends.
 fn snapshots_of(unsent: &[store::Unsent]) -> Vec<Snapshot> {
     unsent
         .iter()
@@ -1290,6 +1299,7 @@ fn snapshots_of(unsent: &[store::Unsent]) -> Vec<Snapshot> {
             files: snapshot
                 .files
                 .iter()
+                .filter(|(path, _)| travels(path))
                 .map(|(path, hash)| FileState {
                     path: path.clone(),
                     hash: hash.clone(),

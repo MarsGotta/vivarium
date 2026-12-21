@@ -1,18 +1,21 @@
 // P15 Ajustes, for this wave its Conexiones and Archivos: the Mac (reached over the same Wi-Fi or Tailscale), Claude and Codex «en el
 // Mac», and where the works live. The rest of the board waits for its wave.
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Text, View, useWindowDimensions } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
 import { useHub } from '../lib/hub-context';
 import { useSync } from '../lib/use-sync';
-import { hub as words, settings } from '../model/copy';
+import { hub as words, settings, you } from '../model/copy';
 import { shellFor } from '../model/layout';
 import { stateText } from '../model/status';
 import { usePalette } from '../theme/palette';
 import { Btn, Group, Row, Sec, prose } from '../ui/kit';
-import { Detail } from '../shell/wide';
+import { Detail, SideRow } from '../shell/wide';
 import { LargeTitle, NavBar, PhoneBody, PhoneScreen } from '../shell/phone';
+import { useInsets } from '../ui/insets';
+import { TextButton } from '../ui/roots-kit';
+import { HealthSheet, useHealth } from './Health';
 import { PairingSheet } from './PairingSheet';
 
 function Connections() {
@@ -83,23 +86,58 @@ export function Settings() {
       </PhoneScreen>
     );
   }
+  return <WideSettings />;
+}
+
+/**
+ * The iPad's Ajustes, as its board draws it: the sections in the 320 point side column under «Ajustes» in Literata, and the page of
+ * the one she is on beside it, with «Hecho» in its bar. The sections are the ones this app has: Conexiones and Archivos on the page,
+ * and Salud, which opens over the list as the board's popover. On the iPhone Salud hangs from Tú.
+ */
+function WideSettings() {
+  const p = usePalette();
+  const insets = useInsets();
+  const page = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const [filesAt, setFilesAt] = useState(0);
+  // `?health=1` opens Salud at once, as on Tú: the screenshots' way to it.
+  const { health: opened } = useLocalSearchParams<{ health?: string }>();
+  const [health, setHealth] = useState(opened === '1');
+  const healthRead = useHealth();
+  const warnings = healthRead.rows?.length ?? 0;
   return (
-    <Detail tone="window" testID="settings">
-      <View style={{ height: 50, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12 }}>
-        <Text accessibilityRole="header" style={[prose(), { paddingLeft: 16, fontSize: 24, color: p.ink }]}>
-          {settings.connections}
-        </Text>
-        <View style={{ flex: 1 }} />
-        <Btn small variant="quiet" label={settings.done} onPress={() => router.navigate('/ramas')} testID="settings-done" />
-      </View>
-      <View style={{ paddingHorizontal: 28 }}>
-        <View style={{ maxWidth: 600 }}>
-          <Sec first>{settings.connections}</Sec>
-          <Connections />
-          <Files device="iPad" />
+    <View style={{ flex: 1, flexDirection: 'row' }}>
+      <View testID="settings-sections" style={{ width: 320, backgroundColor: p.panel, borderRightWidth: 1, borderRightColor: p.line, paddingTop: insets.top }}>
+        <View style={{ height: 50, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10 }}>
+          <Text accessibilityRole="header" style={[prose(), { paddingLeft: 10, fontSize: 22, color: p.ink }]}>
+            {settings.title}
+          </Text>
         </View>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 10, paddingVertical: 4 }}>
+          <SideRow icon="plug" title={settings.connections} current onPress={() => page.current?.scrollTo({ y: 0 })} testID="section-connections" />
+          <SideRow icon="folder" title={settings.files} onPress={() => page.current?.scrollTo({ y: filesAt })} testID="section-files" />
+          <SideRow icon="heart-pulse" title={you.health} warn={warnings > 0} onPress={() => setHealth(true)} testID="open-health" />
+        </ScrollView>
       </View>
-    </Detail>
+      <Detail tone="window" testID="settings">
+        <View style={{ height: 50, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12 }}>
+          <Text accessibilityRole="header" numberOfLines={1} style={{ paddingLeft: 8, fontSize: 17, fontWeight: '600', color: p.ink }}>
+            {settings.connections}
+          </Text>
+          <View style={{ flex: 1 }} />
+          <TextButton label={settings.done} onPress={() => router.navigate('/ramas')} testID="settings-done" />
+        </View>
+        <ScrollView ref={page} contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 24 }}>
+          <View style={{ maxWidth: 600 }}>
+            <Sec first>{settings.connections}</Sec>
+            <Connections />
+            <View onLayout={(event) => setFilesAt(event.nativeEvent.layout.y)}>
+              <Files device="iPad" />
+            </View>
+          </View>
+        </ScrollView>
+      </Detail>
+      <HealthSheet visible={health} onClose={() => setHealth(false)} health={healthRead} />
+    </View>
   );
 }
 

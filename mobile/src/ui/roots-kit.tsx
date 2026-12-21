@@ -3,10 +3,11 @@
 import { KiButton } from '@kimen/react-native/ki-button';
 import { KiIcon } from '@kimen/react-native/ki-icon';
 import { type ReactNode } from 'react';
-import { Pressable, ScrollView, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, ScrollView, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 
 import { usePalette, type Palette } from '../theme/palette';
-import { prose } from './kit';
+import { panelPlacement } from '../model/layout';
+import { IconButton, prose } from './kit';
 
 /** The ink and the fill of a thread tone, 0 to 3. */
 export function tone(p: Palette, at: number): { ink: string; fill: string } {
@@ -159,8 +160,13 @@ export function DetailBar({ crumb, title, children }: { crumb?: string | null; t
   );
 }
 
-/** A quaternary button of the iPad's bar, with its icon in front. */
+/**
+ * A quaternary button of the iPad's bar, with its icon in front. In a window too narrow for the column at the right to stand beside the
+ * detail (an iPad held upright), the bar keeps the page's name and shows its actions by their icons alone, each a 44 point target.
+ */
 export function BarButton({ label, icon, onPress, disabled, testID }: { label: string; icon: string; onPress?: () => void; disabled?: boolean; testID?: string }) {
+  const { width } = useWindowDimensions();
+  if (panelPlacement(width) === 'over') return <IconButton name={icon} label={label} onPress={onPress} disabled={disabled ?? !onPress} testID={testID} />;
   return (
     <KiButton variant="quaternary" size="sm" disabled={disabled ?? !onPress} onClick={onPress} start={<KiIcon name={icon} />} testID={testID}>
       {label}

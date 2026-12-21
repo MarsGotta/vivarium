@@ -96,6 +96,9 @@ export function createEditorHost(element: HTMLElement, post: (message: FromEdito
         case 'typeAtEnd':
           typeAtEnd(editor, message.index, message.text);
           break;
+        case 'selectText':
+          selectText(editor, message.index, message.from, message.to);
+          break;
         case 'comments':
           editor.showComments(message.cards, message.active);
           break;
@@ -212,4 +215,34 @@ function typeAtEnd(editor: ProseEditor, index: number, text: string): void {
   // The page reports a moved selection with this event; ProseMirror reads the caret from it.
   document.dispatchEvent(new Event('selectionchange'));
   editor.insertDictation(text);
+}
+
+/** The text node and the offset in it where the `at`th character of a block's text sits. */
+function pointIn(node: Node, at: number): { node: Node; offset: number } {
+  const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  let left = at;
+  for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+    const length = text.textContent?.length ?? 0;
+    if (left <= length) return { node: text, offset: left };
+    left -= length;
+  }
+  throw new Error(`no character ${at}`);
+}
+
+/** Selects part of a top-level block's text through the page's own selection, which ProseMirror reads as it reads a finger's. */
+function selectText(editor: ProseEditor, index: number, from: number, to: number): void {
+  const node = editor.dom().querySelectorAll(':scope > *').item(index);
+  if (!node) throw new Error(`no block ${index}`);
+  const selection = window.getSelection();
+  if (!selection) throw new Error('no selection');
+  // The page's own focus, not the editor's: that one moves the caret to the end on the next frame, over this selection.
+  editor.dom().focus({ preventScroll: true });
+  const start = pointIn(node, from);
+  const end = pointIn(node, to);
+  const range = document.createRange();
+  range.setStart(start.node, start.offset);
+  range.setEnd(end.node, end.offset);
+  selection.removeAllRanges();
+  selection.addRange(range);
+  document.dispatchEvent(new Event('selectionchange'));
 }

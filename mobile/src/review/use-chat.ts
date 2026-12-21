@@ -8,6 +8,7 @@ import { useAi } from '../lib/ai-context';
 import { useSpace } from '../lib/space-context';
 import { conversationRows, decideCall, isRunning, refusalText, sendCall, watchCall, type AiReply, type ProposalView } from '../model/ai';
 import { ai as words } from '../model/copy';
+import { isConversation } from '../model/entries';
 import type { ReviewPorts } from './use-review';
 
 /** What she selected, to ask about it: the words and where they are. */
@@ -20,7 +21,8 @@ export type ChatController = ReturnType<typeof useChat>;
 
 const call = (callJson: Record<string, unknown>): string => JSON.stringify(callJson);
 
-export function useChat(ports: ReviewPorts) {
+/** `panel` is the app's word for where she is, which the desktop's chat tells the team: the chat itself, or a root's page. */
+export function useChat(ports: ReviewPorts, panel = 'chat') {
   const { work, part, saver } = ports;
   const { client, standing, refresh, onSent } = useAi();
   const { reload } = useSpace();
@@ -80,7 +82,7 @@ export function useChat(ports: ReviewPorts) {
   useEffect(
     () =>
       onSent((sent) => {
-        if (sent.workId === work && sent.conversationId !== 'draft') void follow(sent.conversationId);
+        if (sent.workId === work && isConversation(sent.conversationId)) void follow(sent.conversationId);
       }),
     [onSent, work, follow],
   );
@@ -92,13 +94,13 @@ export function useChat(ports: ReviewPorts) {
       await saver.current?.flush();
       const revision = saver.current?.revision ?? '';
       const selection = quoted ? { revision, ranges: quoted.ranges } : null;
-      const body = sendCall({ workId: work, branchId: part, text, conversationId: currentId.current, selection, panel: 'chat' });
+      const body = sendCall({ workId: work, branchId: part, text, conversationId: currentId.current, selection, panel });
       const sent = await client.submit(body, part);
       refresh();
       if (sent.kind === 'sent') await follow(sent.conversationId);
       return true;
     },
-    [client, saver, work, part, refresh, follow],
+    [client, saver, work, part, panel, refresh, follow],
   );
 
   /** She decided on a proposal: the Mac writes it, and the phone then syncs, so that the change reaches it. */

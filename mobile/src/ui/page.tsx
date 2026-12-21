@@ -9,6 +9,7 @@ import { shellFor } from '../model/layout';
 import { Detail } from '../shell/wide';
 import { NavBar, PhoneScreen } from '../shell/phone';
 import { usePalette, withAlpha } from '../theme/palette';
+import { Icon } from './Icon';
 import { IconButton } from './kit';
 import './icons';
 
@@ -84,7 +85,7 @@ export function Page({
               testID="nav-back"
               style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', maxWidth: 150 }}
             >
-              <KiIcon name="chevron-left" />
+              <Icon name="chevron-left" size={24} color={p.moss} />
               <Text numberOfLines={1} style={{ fontSize: 17, color: p.moss }}>
                 {back.label}
               </Text>

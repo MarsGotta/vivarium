@@ -1,12 +1,13 @@
 // P19 Tono: how the work sounds. The three layers, the four dials (dragging one is the edit the desktop's view makes to its paragraph),
 // how each head narrates and what Comprobar watches for. «Proponer un ejemplo» needs the AI, which runs on the Mac.
 import { useRef, useState, type ElementRef } from 'react';
-import { PanResponder, Pressable, ScrollView, Text, View } from 'react-native';
+import { PanResponder, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
 import { dialValueAt, docCopy, type DialModel, type HeadModel, type RuleModel, type ToneModel } from '../model/docs';
+import { fullRow } from '../model/layout';
 import { usePalette } from '../theme/palette';
 import { Icon } from '../ui/Icon';
-import { Sec, prose } from '../ui/kit';
+import { Sec, prose, proseItalic } from '../ui/kit';
 import { DocHead, H1, Ini, Notes, Wrap, toneOf, useWide } from './chrome';
 import { es } from '@ui/copy/es';
 
@@ -94,10 +95,11 @@ function Dial({ dial, scale, onSet }: { dial: DialModel; scale: number; onSet: (
 function Layers({ model, onVoice }: { model: ToneModel; onVoice: () => void }) {
   const p = usePalette();
   const wide = useWide();
+  const { width } = useWindowDimensions();
   const icons = { work: 'sprout', voice: 'feather', craft: 'book-marked' } as const;
   if (wide) {
     return (
-      <View style={{ width: 300, padding: 16, paddingHorizontal: 18, borderRadius: 12, backgroundColor: p.raised, boxShadow: `0 0 0 1px ${p.line}` }}>
+      <View style={{ width: fullRow(width) ? 300 : undefined, padding: 16, paddingHorizontal: 18, borderRadius: 12, backgroundColor: p.raised, boxShadow: `0 0 0 1px ${p.line}` }}>
         <Text style={{ fontSize: 14, fontWeight: '600', color: p.ink }}>
           {copy.layers} <Text style={{ fontSize: 12, fontWeight: '400', color: p.ink3 }}>{copy.layersHint}</Text>
         </Text>
@@ -138,8 +140,10 @@ function Layers({ model, onVoice }: { model: ToneModel; onVoice: () => void }) {
 function Head({ head, wide }: { head: HeadModel; wide: boolean }) {
   const p = usePalette();
   const t = toneOf(p, head.tone);
+  const { width } = useWindowDimensions();
+  // Four abreast in the landscape board's row, two abreast upright: a basis, not `flex: 1`, so the rows wrap with their real height.
   return (
-    <View testID={`head-${head.blockId}`} style={{ width: wide ? undefined : 250, flex: wide ? 1 : undefined, minWidth: wide ? 200 : undefined, gap: wide ? 8 : 4, padding: wide ? 14 : 12, paddingHorizontal: wide ? 14 : 14, borderRadius: 12, backgroundColor: p.raised, borderTopWidth: 3, borderTopColor: t.ink, boxShadow: `0 0 0 1px ${p.line}` }}>
+    <View testID={`head-${head.blockId}`} style={{ width: wide ? undefined : 250, flexGrow: wide ? 1 : undefined, flexBasis: wide ? (fullRow(width) ? 200 : 300) : undefined, gap: wide ? 8 : 4, padding: wide ? 14 : 12, paddingHorizontal: wide ? 14 : 14, borderRadius: 12, backgroundColor: p.raised, borderTopWidth: 3, borderTopColor: t.ink, boxShadow: `0 0 0 1px ${p.line}` }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         {wide ? <Ini text={head.initials} tone={head.tone} size={24} /> : null}
         <Text style={{ fontSize: wide ? 14 : 15, fontWeight: '600', color: p.ink }}>{head.name}</Text>
@@ -169,13 +173,13 @@ function Head({ head, wide }: { head: HeadModel; wide: boolean }) {
   );
 }
 
-function Rules({ title, icon, rules }: { title: string; icon: string; rules: readonly RuleModel[] }) {
+function Rules({ title, icon, rules, moss }: { title: string; icon: string; rules: readonly RuleModel[]; moss?: boolean }) {
   const p = usePalette();
   return (
     <View style={{ flex: 1, minWidth: 240, padding: 12, paddingHorizontal: 16, borderRadius: 12, backgroundColor: p.panel }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
-        <Icon name={icon} size={14} color={p.ink2} />
-        <Text style={{ fontSize: 12, fontWeight: '600', color: p.ink }}>{title}</Text>
+        <Icon name={icon} size={14} color={moss ? p.moss : p.ink2} />
+        <Text style={{ fontSize: 12, fontWeight: '600', color: moss ? p.moss : p.ink }}>{title}</Text>
       </View>
       {rules.map((rule) => (
         <View key={rule.text} style={{ flexDirection: 'row', gap: 8, paddingVertical: 3 }}>
@@ -190,6 +194,7 @@ function Rules({ title, icon, rules }: { title: string; icon: string; rules: rea
 export function Tono({ model, work, onDial, onVoice }: { model: ToneModel; work: string; onDial: (blockId: string, value: number) => void; onVoice: () => void }) {
   const p = usePalette();
   const wide = useWide();
+  const { width } = useWindowDimensions();
   const [all, setAll] = useState(false);
   const shownHeads = wide ? (all ? model.heads : model.heads.slice(0, 4)) : model.heads;
   const seeAll = model.heads.length > (wide ? 4 : 2);
@@ -252,8 +257,8 @@ export function Tono({ model, work, onDial, onVoice }: { model: ToneModel; work:
           <Sec>{copy.rules}</Sec>
         )}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-          {model.yes ? <Rules title={copy.yes} icon="check" rules={model.yes} /> : null}
-          {model.never ? <Rules title={copy.never} icon="x" rules={model.never} /> : null}
+          {model.yes ? <Rules title={copy.yes} icon="circle-check" moss rules={model.yes} /> : null}
+          {model.never ? <Rules title={copy.never} icon="circle-minus" rules={model.never} /> : null}
         </View>
       </>
     ) : null;
@@ -267,9 +272,9 @@ export function Tono({ model, work, onDial, onVoice }: { model: ToneModel; work:
         </View>
         <Text accessibilityRole="header" style={[prose(), { marginTop: 2, fontSize: 32, lineHeight: 40, color: p.ink }]}>
           {copy.title}
-          {work ? <Text style={{ fontStyle: 'italic' }}>{` ${work}`}</Text> : null}
+          {work ? <Text style={proseItalic()}>{` ${work}`}</Text> : null}
         </Text>
-        <View style={{ marginTop: 14, flexDirection: 'row', gap: 16, alignItems: 'stretch' }}>
+        <View style={{ marginTop: 14, flexDirection: fullRow(width) ? 'row' : 'column', gap: 16, alignItems: 'stretch' }}>
           <Layers model={model} onVoice={onVoice} />
           {dials}
         </View>

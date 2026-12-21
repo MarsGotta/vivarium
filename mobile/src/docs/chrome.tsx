@@ -11,7 +11,7 @@ import { Detail } from '../shell/wide';
 import { NavBar, PhoneScreen } from '../shell/phone';
 import { usePalette, withAlpha, type Palette } from '../theme/palette';
 import { Icon } from '../ui/Icon';
-import { IconButton, prose } from '../ui/kit';
+import { IconButton, prose, proseItalic } from '../ui/kit';
 import type { Block } from '@engine/bindings';
 import '../ui/icons';
 
@@ -121,7 +121,8 @@ export function DocFrame({
         <IconButton name="sparkles" label="Preguntar a la IA" disabled />
         <IconButton name="ellipsis" label="Más" disabled />
       </View>
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>{children}</ScrollView>
+      {/* The Escaleta's board fills the rest of the screen, as its columns do on the Mac. */}
+      <ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: 32 }}>{children}</ScrollView>
     </Detail>
   );
 }
@@ -149,7 +150,7 @@ export function DocHead({ icon, children, tail }: { icon: string; children: stri
 export function H1({ children, size = 30, italic }: { children: string; size?: number; italic?: boolean }) {
   const p = usePalette();
   return (
-    <Text accessibilityRole="header" style={[prose(), { marginHorizontal: 4, marginBottom: 8, fontSize: size, lineHeight: Math.round(size * 1.2), color: p.ink, fontStyle: italic ? 'italic' : 'normal' }]}>
+    <Text accessibilityRole="header" style={[italic ? proseItalic() : prose(), { marginHorizontal: 4, marginBottom: 8, fontSize: size, lineHeight: Math.round(size * 1.2), color: p.ink }]}>
       {children}
     </Text>
   );

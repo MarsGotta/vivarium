@@ -1,18 +1,24 @@
-// P2 Biblioteca: the author's trees as cards, the one in progress ringed in moss; «Nuevo árbol» and «Traer un árbol» wait for a later wave.
+// P2 Biblioteca: the author's trees as cards, the one in progress ringed in moss; «Nuevo árbol» opens P3, and a conversation left half
+// way is offered to take up again, as the desktop's library does; «Traer un árbol» opens P4.
 import { KiButton } from '@kimen/react-native/ki-button';
 import { KiIcon } from '@kimen/react-native/ki-icon';
 import { KiProgress } from '@kimen/react-native/ki-progress';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+
+import { es } from '@ui/copy/es';
+import type { TreeDraft } from '@engine/bindings';
 
 import { useHub } from '../lib/hub-context';
+import { useTreeDrafts } from '../lib/use-new-tree';
 import { useSpace } from '../lib/space-context';
 import { useSync } from '../lib/use-sync';
 import { library } from '../model/copy';
-import { shellFor } from '../model/layout';
+import { fullRow, shellFor } from '../model/layout';
 import { firstCopyLine } from '../model/sync';
 import { libraryCards, type LibraryCard } from '../model/library';
+import { draftLine } from '../model/new-tree';
 import { usePalette } from '../theme/palette';
 import '../ui/icons';
 import { Card, Group, Row, Sec, prose } from '../ui/kit';
@@ -100,9 +106,48 @@ export function EmptyLibrary({ wide }: { wide: boolean }) {
   );
 }
 
+const startTree = () => router.push('/nuevo-arbol');
+const resumeTree = (id: string) => router.push({ pathname: '/nuevo-arbol', params: { draft: id } });
+
+/** A conversation left half way, on the iPhone: a row that takes it up again, with the desktop's «Descartar». */
+function DraftRow({ draft, onDiscard }: { draft: TreeDraft; onDiscard: (id: string) => void }) {
+  const p = usePalette();
+  return (
+    <Row
+      icon="sprout"
+      title={draft.details.name}
+      detail={es.library.draft}
+      testID={`tree-draft-${draft.id}`}
+      onPress={() => resumeTree(draft.id)}
+      trailing={
+        <Pressable accessibilityRole="button" accessibilityLabel={es.library.discard} hitSlop={8} onPress={() => onDiscard(draft.id)} testID={`tree-draft-discard-${draft.id}`}>
+          <Text style={{ fontSize: 15, color: p.moss }}>{es.library.discard}</Text>
+        </Pressable>
+      }
+    />
+  );
+}
+
+/** A conversation left half way, on the iPad: the desktop's card, with «Retomar la conversación» and «Descartar». */
+function DraftCard({ draft, onDiscard, width }: { draft: TreeDraft; onDiscard: (id: string) => void; width?: number }) {
+  const p = usePalette();
+  return (
+    <Card testID={`tree-draft-${draft.id}`} style={{ width, gap: 4 }}>
+      <Text style={[prose(), { fontSize: 19, lineHeight: 24, color: p.ink }]}>{draft.details.name}</Text>
+      <Text style={{ fontSize: 13, lineHeight: 21, color: p.ink2 }}>{es.library.draft}</Text>
+      <Text style={{ fontSize: 13, lineHeight: 21, color: p.ink3 }}>{draftLine(draft)}</Text>
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+        <KiButton variant="primary" size="sm" onClick={() => resumeTree(draft.id)}>{es.library.resume}</KiButton>
+        <KiButton variant="quaternary" size="sm" onClick={() => onDiscard(draft.id)}>{es.library.discard}</KiButton>
+      </View>
+    </Card>
+  );
+}
+
 function PhoneLibrary() {
   const p = usePalette();
   const { cards, ready, open } = useCards();
+  const { drafts, discard } = useTreeDrafts();
   const line = useFirstCopyLine();
   const empty = ready && cards.length === 0 && line === null;
   return (
@@ -119,8 +164,11 @@ function PhoneLibrary() {
         </View>
         <Sec>{cards.length === 0 ? library.startOne : library.more}</Sec>
         <Group>
-          <Row dimmed icon="plus" title={library.newTree.name} detail={library.newTree.detail} testID="new-tree" />
-          <Row dimmed icon="folder-down" title={library.bringTree.name} detail={library.bringTree.detail} testID="bring-tree" />
+          {drafts.map((draft) => (
+            <DraftRow key={draft.id} draft={draft} onDiscard={discard} />
+          ))}
+          <Row icon="plus" title={library.newTree.name} detail={library.newTree.detail} testID="new-tree" onPress={startTree} />
+          <Row icon="folder-down" title={library.bringTree.name} detail={library.bringTree.detail} onPress={() => router.push('/traer')} testID="bring-tree" />
         </Group>
         <View style={{ height: 0, backgroundColor: p.window }} />
       </PhoneBody>
@@ -131,9 +179,13 @@ function PhoneLibrary() {
 function WideLibrary() {
   const p = usePalette();
   const { cards, ready, open } = useCards();
+  const { drafts, discard } = useTreeDrafts();
   const line = useFirstCopyLine();
   const [inner, setInner] = useState(0);
-  const cardWidth = inner > 0 ? (inner - 28) / 3 : undefined;
+  const { width } = useWindowDimensions();
+  // Three abreast as the landscape board draws them, two on an iPad held upright, where three would wrap every line of a card.
+  const across = fullRow(width) ? 3 : 2;
+  const cardWidth = inner > 0 ? (inner - 14 * (across - 1)) / across : undefined;
   return (
     <Detail tone="window" testID="library">
       <View style={{ height: 50, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12 }}>
@@ -141,10 +193,10 @@ function WideLibrary() {
           {library.title}
         </Text>
         <View style={{ flex: 1 }} />
-        <KiButton variant="quaternary" size="sm" disabled start={<KiIcon name="folder-down" />} testID="bring-tree">
+        <KiButton variant="quaternary" size="sm" start={<KiIcon name="folder-down" />} onClick={() => router.push('/traer')} testID="bring-tree">
           {library.bringTree.name}
         </KiButton>
-        <KiButton variant="primary" size="sm" disabled start={<KiIcon name="plus" />} testID="new-tree">
+        <KiButton variant="primary" size="sm" onClick={startTree} start={<KiIcon name="plus" />} testID="new-tree">
           {library.newTree.name}
         </KiButton>
       </View>
@@ -156,6 +208,9 @@ function WideLibrary() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 8 }}>
           {cards.map((card) => (
             <TreeCard key={card.id} card={card} wide onOpen={() => open(card.id)} width={cardWidth} />
+          ))}
+          {drafts.map((draft) => (
+            <DraftCard key={draft.id} draft={draft} onDiscard={discard} width={cardWidth} />
           ))}
         </View>
       </View>

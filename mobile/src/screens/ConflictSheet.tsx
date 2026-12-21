@@ -1,7 +1,6 @@
 // The sheet where she chooses between her version of a text and the Mac's. It lists the paragraphs both changed; nothing is chosen by
 // itself, and she can also close it and edit the text to keep both.
-import { Modal, ScrollView, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ScrollView, Text, View } from 'react-native';
 
 import { useSpace } from '../lib/space-context';
 import { useSync } from '../lib/use-sync';
@@ -9,6 +8,8 @@ import { sync as words } from '../model/copy';
 import { sheetItem, splitPath, type Names } from '../model/sync';
 import { usePalette, withAlpha } from '../theme/palette';
 import { Btn, Card, Eyebrow, prose } from '../ui/kit';
+import { AppModal } from '../ui/modal';
+import { useInsets } from '../ui/insets';
 
 /** What the works and parts of the open space are called, for the sheet and for the mark on a part. */
 export function useNames(): Names {
@@ -21,14 +22,14 @@ export function useNames(): Names {
 
 export function ConflictSheet() {
   const p = usePalette();
-  const insets = useSafeAreaInsets();
+  const insets = useInsets();
   const { state, sheetOpen, closeSheet, resolve } = useSync();
   const names = useNames();
   const first = state.conflicts[0];
   const item = first ? sheetItem(first, names) : null;
   const visible = sheetOpen && item !== null;
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={closeSheet}>
+    <AppModal visible={visible} transparent animationType="slide" onRequestClose={closeSheet}>
       <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: withAlpha(p.shadowRgb, 0.28) }}>
         {item ? (
           <View
@@ -62,7 +63,7 @@ export function ConflictSheet() {
           </View>
         ) : null}
       </View>
-    </Modal>
+    </AppModal>
   );
 }
 

@@ -356,7 +356,36 @@ fn session(root: &Path, phone: bool) -> Test {
     let _ = engine.branch_versions("work", PART);
     engine.record_version();
     engine.close_work();
+    // A new tree is written through the same store, and recorded as a version as the Mac records one.
+    engine.create_tree(&a_new_tree())?;
     Ok(())
+}
+
+/// A new tree with a Zeed and one root accepted.
+fn a_new_tree() -> super::TreeDraft {
+    use super::{RootDecision, RootIdea, RootIdeaCard, TreeDetails, Zeed};
+    super::TreeDraft {
+        id: "nuevo".to_owned(),
+        details: TreeDetails {
+            name: "Las noches largas".to_owned(),
+            kit_id: "long-form-narrative".to_owned(),
+            form: "serial".to_owned(),
+        },
+        zeed: Zeed {
+            premise: "Una farera se queda en el faro.".to_owned(),
+            ..Zeed::default()
+        },
+        turns: Vec::new(),
+        authored: vec!["premise".to_owned()],
+        roots: vec![RootIdeaCard {
+            idea: RootIdea {
+                type_id: "Character".to_owned(),
+                name: "La abuela".to_owned(),
+                description: "Farera jubilada.".to_owned(),
+            },
+            decision: RootDecision::Accepted,
+        }],
+    }
 }
 
 /// The child process of `no_process_is_started_on_the_phone`: it runs a session with a `git` that only leaves a mark.

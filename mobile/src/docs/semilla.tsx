@@ -5,7 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { type DecisionCard, type PersonCard, type ZeedModel } from '../model/docs';
 import { usePalette, withAlpha } from '../theme/palette';
 import { Icon } from '../ui/Icon';
-import { Sec, prose } from '../ui/kit';
+import { Sec, prose, proseItalic } from '../ui/kit';
 import { Decided, DocHead, Ini, Mention, Notes, Wrap, toneOf, useWide } from './chrome';
 import { es } from '@ui/copy/es';
 
@@ -147,7 +147,7 @@ export function Semilla({ model, onDecide, onDiscard, onOpen }: SemillaProps) {
     <View testID="zeed-hero" style={{ flexDirection: wide ? 'row' : 'column', gap: wide ? 28 : 12, padding: wide ? 24 : 16, paddingHorizontal: wide ? 28 : 16, borderRadius: 14, backgroundColor: p.mossWash, boxShadow: `0 0 0 1px ${withAlpha(p.mossRgb, 0.14)}` }}>
       <View style={{ flex: 1 }}>
         {model.eyebrow ? <Text style={{ fontSize: 11, fontWeight: '600', letterSpacing: 0.44, textTransform: 'uppercase', color: p.moss }}>{model.eyebrow}</Text> : null}
-        {model.title ? <Text accessibilityRole="header" style={[prose(), { marginTop: 4, fontSize: wide ? 38 : 28, lineHeight: wide ? 44 : 34, fontStyle: 'italic', color: p.ink }]}>{model.title}</Text> : null}
+        {model.title ? <Text accessibilityRole="header" style={[proseItalic(), { marginTop: 4, fontSize: wide ? 38 : 28, lineHeight: wide ? 44 : 34, color: p.ink }]}>{model.title}</Text> : null}
         {model.premise.length ? (
           <View style={{ marginTop: wide ? 10 : 6 }}>
             <Premise model={model} size={wide ? 18 : 16} line={wide ? 28 : 24} />

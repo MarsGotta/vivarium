@@ -222,7 +222,7 @@ impl Engine {
         Ok(stage)
     }
 
-    fn start_attribution(
+    pub(super) fn start_attribution(
         &self,
         server: &mut super::WorkServer,
         work_id: &str,

@@ -1,5 +1,6 @@
 // P19 Guía de práctica: what she practises now, what a reader said, the list before publishing and what is already hers. «Dar por asentado»
 // and ticking an item are the two edits the desktop's view makes to the guide; «Añadir lo que te dicen» waits for the Mac's editor.
+import { KiButton } from '@kimen/react-native/ki-button';
 import { Alert, Pressable, Text, View } from 'react-native';
 
 import { docCopy, type GuideModel, type PracticeModel } from '../model/docs';
@@ -25,9 +26,15 @@ function Squares({ trace, size = 14 }: { trace: readonly boolean[]; size?: numbe
 
 function Example({ label, text, good }: { label: string; text: string; good?: boolean }) {
   const p = usePalette();
+  const wide = useWide();
+  const ink = good ? p.moss : p.ink3;
   return (
     <View style={{ flex: 1, padding: 8, paddingHorizontal: 10, borderRadius: 8, backgroundColor: p.raised }}>
-      <Text style={{ fontSize: 11, fontWeight: '600', color: good ? p.moss : p.ink3, marginBottom: 2 }}>{label}</Text>
+      {/* `.dg-ex span`: the iPad's board marks each example with its sign; the iPhone's names it only. */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 2 }}>
+        {wide ? <Icon name={good ? 'check' : 'x'} size={12} color={ink} /> : null}
+        <Text style={{ fontSize: 11, fontWeight: '600', color: ink }}>{label}</Text>
+      </View>
       <Text style={[prose(false), { fontSize: 14, lineHeight: 20, color: p.inkSoft }]}>{text}</Text>
     </View>
   );
@@ -57,9 +64,17 @@ function Focus({ item, onSettle }: { item: PracticeModel; onSettle: (blockId: st
       <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginTop: wide ? 'auto' : 4, paddingTop: wide ? 10 : 6 }}>
         {item.trace ? <Squares trace={item.trace} /> : null}
         {item.worked ? <Text style={{ flexShrink: 1, fontSize: wide ? 12 : 13, color: p.ink2 }}>{wide ? item.worked : item.worked.replace('Lo trabajaste en ', '')}</Text> : null}
-        <Pressable accessibilityRole="button" onPress={() => confirmSettle(item.title, () => onSettle(item.blockId))} testID="settle" hitSlop={8} style={{ marginLeft: 'auto' }}>
-          <Text style={{ fontSize: 14, fontWeight: '600', color: p.moss }}>{copy.settle}</Text>
-        </Pressable>
+        {wide ? (
+          <View style={{ marginLeft: 'auto' }}>
+            <KiButton variant="quaternary" size="xs" onClick={() => confirmSettle(item.title, () => onSettle(item.blockId))} testID="settle">
+              {copy.settle}
+            </KiButton>
+          </View>
+        ) : (
+          <Pressable accessibilityRole="button" onPress={() => confirmSettle(item.title, () => onSettle(item.blockId))} testID="settle" hitSlop={8} style={{ marginLeft: 'auto' }}>
+            <Text style={{ fontSize: 14, fontWeight: '600', color: p.moss }}>{copy.settle}</Text>
+          </Pressable>
+        )}
       </View>
     </View>
   );

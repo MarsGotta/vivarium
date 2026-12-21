@@ -1,0 +1,1592 @@
+{
+  "drafts": [],
+  "kits": [
+    {
+      "defaultForm": "serial",
+      "description": "Novela y ficción por entregas",
+      "forms": [
+        {
+          "description": "Capítulos y partes, se publica al final",
+          "id": "novel",
+          "label": "Novela por capítulos"
+        },
+        {
+          "description": "Episodios, capítulos y partes que se publican",
+          "id": "serial",
+          "label": "Serie por entregas"
+        }
+      ],
+      "id": "long-form-narrative",
+      "introduction": "Un árbol es tu obra entera: sus ramas son los capítulos y sus raíces, todo lo que sabes de ella. Tres datos y a conversar.",
+      "name": "Narrativa larga",
+      "openingQuestion": "Cuéntame de qué va. No hace falta que esté claro: con una imagen, un personaje o una pregunta me vale.",
+      "rootTypes": [
+        {
+          "avatar": null,
+          "fields": [
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Qué edad tiene y dónde está en su vida",
+              "key": "x-vivarium-age",
+              "label": "Edad y curso",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Qué papel tiene en la historia",
+              "key": "x-vivarium-role",
+              "label": "Papel",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Cómo se reconoce",
+              "key": "x-vivarium-appearance",
+              "label": "Aspecto",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Lo que persigue y lo que evita",
+              "key": "x-vivarium-desire",
+              "label": "Qué quiere",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Lo que calla, y a quién",
+              "key": "x-vivarium-hides",
+              "label": "Qué esconde",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [
+                "Quién",
+                "Desde dónde",
+                "Apodo"
+              ],
+              "columns": [
+                "who",
+                "since",
+                "alias"
+              ],
+              "editable": true,
+              "hint": "Un apodo, quién lo usa y desde dónde. Si lo dice otro personaje, Comprobar te avisa",
+              "key": "x-vivarium-alias-used-by",
+              "label": "Apodos que solo usan algunos",
+              "references": [
+                "root",
+                "branch"
+              ],
+              "separator": null,
+              "structured": true
+            },
+            {
+              "columnLabels": [],
+              "columns": [
+                "resource"
+              ],
+              "editable": false,
+              "hint": "De dónde sale este dato",
+              "key": "sources",
+              "label": "Fuente",
+              "references": [],
+              "separator": null,
+              "structured": true
+            }
+          ],
+          "folder": "characters",
+          "icon": "user",
+          "id": "Character",
+          "label": "Personaje",
+          "linkLabels": [],
+          "mapHidden": false,
+          "mapStyle": "plain",
+          "metricsRank": null,
+          "navigatorGroup": null,
+          "plural": "Personajes",
+          "proseHint": "Escribe lo que importa de este personaje…",
+          "relation": false,
+          "relationMember": true
+        },
+        {
+          "avatar": null,
+          "fields": [
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": true,
+              "hint": "Las raíces que forman la relación",
+              "key": "x-vivarium-between",
+              "label": "Entre",
+              "references": [
+                "root"
+              ],
+              "separator": null,
+              "structured": true
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Cómo se tratan",
+              "key": "x-vivarium-label",
+              "label": "Etiqueta",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [
+                "resource"
+              ],
+              "editable": false,
+              "hint": "De dónde sale este dato",
+              "key": "sources",
+              "label": "Fuente",
+              "references": [],
+              "separator": null,
+              "structured": true
+            }
+          ],
+          "folder": "relationships",
+          "icon": "link-2",
+          "id": "Relationship",
+          "label": "Relación",
+          "linkLabels": [],
+          "mapHidden": false,
+          "mapStyle": "plain",
+          "metricsRank": null,
+          "navigatorGroup": null,
+          "plural": "Relaciones",
+          "proseHint": "Escribe lo que importa de esta relación…",
+          "relation": true,
+          "relationMember": false
+        },
+        {
+          "avatar": null,
+          "fields": [
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Barrio, ciudad, a cuánto de los demás lugares",
+              "key": "x-vivarium-location",
+              "label": "Dónde está",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Luz, olor, ruido. Lo que notaría alguien al entrar",
+              "key": "x-vivarium-atmosphere",
+              "label": "Cómo se siente estar ahí",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Enlaza los personajes que suelen estar",
+              "key": "x-vivarium-visitors",
+              "label": "Quién va",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Escenas y hechos, con la rama de la que salen",
+              "key": "x-vivarium-events-here",
+              "label": "Qué ha pasado aquí",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [
+                "resource"
+              ],
+              "editable": false,
+              "hint": "De dónde sale este dato",
+              "key": "sources",
+              "label": "Fuente",
+              "references": [],
+              "separator": null,
+              "structured": true
+            }
+          ],
+          "folder": "places",
+          "icon": "map-pin",
+          "id": "Place",
+          "label": "Lugar",
+          "linkLabels": [
+            "vive aquí",
+            "la visita",
+            "trabaja aquí"
+          ],
+          "mapHidden": false,
+          "mapStyle": "dashed",
+          "metricsRank": 3,
+          "navigatorGroup": null,
+          "plural": "Lugares",
+          "proseHint": "Escribe lo que importa de este lugar…",
+          "relation": false,
+          "relationMember": false
+        },
+        {
+          "avatar": null,
+          "fields": [
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Cómo es y qué lo distingue",
+              "key": "x-vivarium-appearance",
+              "label": "Aspecto",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Quién lo tiene o lo guarda",
+              "key": "x-vivarium-owner",
+              "label": "De quién es",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "abierto, cumplido o abandonado: si ya ha servido a la historia",
+              "key": "x-vivarium-state",
+              "label": "Estado",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [
+                "resource"
+              ],
+              "editable": false,
+              "hint": "De dónde sale este dato",
+              "key": "sources",
+              "label": "Fuente",
+              "references": [],
+              "separator": null,
+              "structured": true
+            }
+          ],
+          "folder": "objects",
+          "icon": "bookmark",
+          "id": "Object",
+          "label": "Objeto",
+          "linkLabels": [
+            "es suyo",
+            "lo tiene",
+            "lo busca"
+          ],
+          "mapHidden": false,
+          "mapStyle": "dashed",
+          "metricsRank": 2,
+          "navigatorGroup": null,
+          "plural": "Objetos",
+          "proseHint": "Escribe lo que importa de este objeto…",
+          "relation": false,
+          "relationMember": false
+        },
+        {
+          "avatar": "key-round",
+          "fields": [
+            {
+              "columnLabels": [
+                "Quién",
+                "Desde dónde"
+              ],
+              "columns": [
+                "who",
+                "since"
+              ],
+              "editable": true,
+              "hint": "Quién lo sabe y desde dónde",
+              "key": "x-vivarium-known-by",
+              "label": "Quién lo sabe",
+              "references": [
+                "root",
+                "branch"
+              ],
+              "separator": " · desde ",
+              "structured": true
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": true,
+              "hint": "Quién aún no lo sabe",
+              "key": "x-vivarium-unknown-by",
+              "label": "Quién no",
+              "references": [
+                "root"
+              ],
+              "separator": null,
+              "structured": true
+            },
+            {
+              "columnLabels": [],
+              "columns": [
+                "resource"
+              ],
+              "editable": false,
+              "hint": "De dónde sale este dato",
+              "key": "sources",
+              "label": "Fuente",
+              "references": [],
+              "separator": null,
+              "structured": true
+            }
+          ],
+          "folder": "secrets",
+          "icon": "key-round",
+          "id": "Secret",
+          "label": "Secreto",
+          "linkLabels": [],
+          "mapHidden": false,
+          "mapStyle": "shaded",
+          "metricsRank": 1,
+          "navigatorGroup": null,
+          "plural": "Secretos",
+          "proseHint": "Escribe lo que importa de este secreto…",
+          "relation": false,
+          "relationMember": false
+        },
+        {
+          "avatar": null,
+          "fields": [
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Lo que la historia deja abierto y tendrá que cerrar",
+              "key": "x-vivarium-opened",
+              "label": "Qué abre",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "En qué momento o escena se abre",
+              "key": "x-vivarium-planted",
+              "label": "Dónde se planta",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Cómo piensas resolverlo",
+              "key": "x-vivarium-closes",
+              "label": "Cómo debería cerrarse",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "abierto, cerrado (o cumplido) o abandonado",
+              "key": "x-vivarium-state",
+              "label": "Estado",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [
+                "resource"
+              ],
+              "editable": false,
+              "hint": "De dónde sale este dato",
+              "key": "sources",
+              "label": "Fuente",
+              "references": [],
+              "separator": null,
+              "structured": true
+            }
+          ],
+          "folder": "threads",
+          "icon": "spool",
+          "id": "Thread",
+          "label": "Hilo",
+          "linkLabels": [],
+          "mapHidden": false,
+          "mapStyle": "dashed",
+          "metricsRank": null,
+          "navigatorGroup": "Hilos y arcos",
+          "plural": "Hilos",
+          "proseHint": "Escribe lo que importa de este hilo…",
+          "relation": false,
+          "relationMember": false
+        },
+        {
+          "avatar": null,
+          "fields": [
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "En la escaleta o en el plan: lo que promete que la historia moverá",
+              "key": "x-vivarium-announced",
+              "label": "Dónde se anuncia",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "abierto, cerrado o abandonado",
+              "key": "x-vivarium-state",
+              "label": "Estado",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [
+                "resource"
+              ],
+              "editable": false,
+              "hint": "De dónde sale este dato",
+              "key": "sources",
+              "label": "Fuente",
+              "references": [],
+              "separator": null,
+              "structured": true
+            }
+          ],
+          "folder": "arcs",
+          "icon": "route",
+          "id": "Arc",
+          "label": "Arco",
+          "linkLabels": [],
+          "mapHidden": false,
+          "mapStyle": "dashed",
+          "metricsRank": null,
+          "navigatorGroup": "Hilos y arcos",
+          "plural": "Arcos",
+          "proseHint": "Escribe lo que importa de este arco…",
+          "relation": false,
+          "relationMember": false
+        },
+        {
+          "avatar": null,
+          "fields": [
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Los personajes que lo forman. Enlázalos",
+              "key": "x-vivarium-members",
+              "label": "Quiénes son",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Lo que comparten o lo que los junta",
+              "key": "x-vivarium-binds",
+              "label": "Qué los une",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [
+                "resource"
+              ],
+              "editable": false,
+              "hint": "De dónde sale este dato",
+              "key": "sources",
+              "label": "Fuente",
+              "references": [],
+              "separator": null,
+              "structured": true
+            }
+          ],
+          "folder": "groups",
+          "icon": "users",
+          "id": "Group",
+          "label": "Grupo",
+          "linkLabels": [],
+          "mapHidden": false,
+          "mapStyle": "dashed",
+          "metricsRank": null,
+          "navigatorGroup": null,
+          "plural": "Grupos",
+          "proseHint": "Escribe lo que importa de este grupo…",
+          "relation": false,
+          "relationMember": false
+        },
+        {
+          "avatar": null,
+          "fields": [
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "De qué habla cada vez que vuelve",
+              "key": "x-vivarium-meaning",
+              "label": "Qué carga",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Las escenas o partes donde aparece. Enlázalas",
+              "key": "x-vivarium-returns",
+              "label": "Dónde vuelve",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [
+                "resource"
+              ],
+              "editable": false,
+              "hint": "De dónde sale este dato",
+              "key": "sources",
+              "label": "Fuente",
+              "references": [],
+              "separator": null,
+              "structured": true
+            }
+          ],
+          "folder": "motifs",
+          "icon": "waypoints",
+          "id": "Motif",
+          "label": "Motivo",
+          "linkLabels": [],
+          "mapHidden": false,
+          "mapStyle": "dashed",
+          "metricsRank": null,
+          "navigatorGroup": null,
+          "plural": "Motivos",
+          "proseHint": "Escribe lo que importa de este motivo…",
+          "relation": false,
+          "relationMember": false
+        },
+        {
+          "avatar": null,
+          "fields": [
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Con tus palabras: «día 3 · noche», «otoño del año 2»",
+              "key": "x-vivarium-when",
+              "label": "Cuándo",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Dónde ocurre",
+              "key": "x-vivarium-where",
+              "label": "Dónde",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [
+                "resource"
+              ],
+              "editable": false,
+              "hint": "De dónde sale este dato",
+              "key": "sources",
+              "label": "Fuente",
+              "references": [],
+              "separator": null,
+              "structured": true
+            }
+          ],
+          "folder": "events",
+          "icon": "calendar",
+          "id": "Event",
+          "label": "Evento",
+          "linkLabels": [],
+          "mapHidden": true,
+          "mapStyle": "plain",
+          "metricsRank": null,
+          "navigatorGroup": null,
+          "plural": "Eventos",
+          "proseHint": "Escribe lo que importa de este evento…",
+          "relation": false,
+          "relationMember": false
+        },
+        {
+          "avatar": null,
+          "fields": [
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "El día en que lo decidiste, como 2026-12-12",
+              "key": "x-vivarium-decided-on",
+              "label": "Cuándo",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Tú, quien escribe contigo o quien aprobó el cambio",
+              "key": "x-vivarium-decided-by",
+              "label": "Quién lo decidió",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "La versión que vale desde ahora, en una frase",
+              "key": "x-vivarium-decision",
+              "label": "Qué se decidió",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "La versión anterior, que ya no se cuenta",
+              "key": "x-vivarium-replaces",
+              "label": "Qué sustituye",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": true,
+              "hint": "Cómo se contaba lo anterior, con tus palabras; Vivarium las busca en la obra",
+              "key": "x-vivarium-retired-phrases",
+              "label": "Frases retiradas",
+              "references": [],
+              "separator": null,
+              "structured": true
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "decidida o retirada: una decisión retirada deja de vigilarse",
+              "key": "x-vivarium-state",
+              "label": "Estado",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [
+                "resource"
+              ],
+              "editable": false,
+              "hint": "De dónde sale este dato",
+              "key": "sources",
+              "label": "Fuente",
+              "references": [],
+              "separator": null,
+              "structured": true
+            }
+          ],
+          "folder": "decisions",
+          "icon": "signpost",
+          "id": "Decision",
+          "label": "Decisión",
+          "linkLabels": [],
+          "mapHidden": true,
+          "mapStyle": "plain",
+          "metricsRank": null,
+          "navigatorGroup": null,
+          "plural": "Decisiones",
+          "proseHint": "Escribe por qué lo decidiste y qué cambia en la historia…",
+          "relation": false,
+          "relationMember": false
+        },
+        {
+          "avatar": null,
+          "fields": [
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "De dónde viene",
+              "key": "x-vivarium-origin",
+              "label": "Origen",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Para qué sirve en la obra",
+              "key": "x-vivarium-relevance",
+              "label": "Qué aporta",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [
+                "resource"
+              ],
+              "editable": false,
+              "hint": "De dónde sale este dato",
+              "key": "sources",
+              "label": "Fuente",
+              "references": [],
+              "separator": null,
+              "structured": true
+            }
+          ],
+          "folder": "references",
+          "icon": "quote",
+          "id": "Reference",
+          "label": "Referencia",
+          "linkLabels": [],
+          "mapHidden": true,
+          "mapStyle": "plain",
+          "metricsRank": null,
+          "navigatorGroup": null,
+          "plural": "Referencias",
+          "proseHint": "Escribe lo que importa de esta referencia…",
+          "relation": false,
+          "relationMember": false
+        }
+      ]
+    },
+    {
+      "defaultForm": "collection",
+      "description": "Poemas sueltos y colecciones de poemas",
+      "forms": [
+        {
+          "description": "Poemas, agrupados en colecciones y series",
+          "id": "collection",
+          "label": "Colección de poemas"
+        },
+        {
+          "description": "Un solo poema con sus imágenes y motivos",
+          "id": "poem",
+          "label": "Un poema"
+        }
+      ],
+      "id": "poetry",
+      "introduction": "Un árbol es tu obra entera: sus ramas son los poemas y sus raíces, todo lo que vuelve en ellos. Tres datos y a conversar.",
+      "name": "Poemario",
+      "openingQuestion": "Cuéntame qué quieres decir. No hace falta que esté claro: con una imagen, un verso suelto o una emoción me vale.",
+      "rootTypes": [
+        {
+          "avatar": null,
+          "fields": [
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "De qué habla cada vez que vuelve",
+              "key": "x-vivarium-meaning",
+              "label": "Qué carga",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Los poemas donde aparece. Enlázalos",
+              "key": "x-vivarium-returns",
+              "label": "Dónde vuelve",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [
+                "resource"
+              ],
+              "editable": false,
+              "hint": "De dónde sale este dato",
+              "key": "sources",
+              "label": "Fuente",
+              "references": [],
+              "separator": null,
+              "structured": true
+            }
+          ],
+          "folder": "motifs",
+          "icon": "waypoints",
+          "id": "Motif",
+          "label": "Motivo",
+          "linkLabels": [],
+          "mapHidden": false,
+          "mapStyle": "dashed",
+          "metricsRank": null,
+          "navigatorGroup": null,
+          "plural": "Motivos",
+          "proseHint": "Escribe lo que importa de este motivo…",
+          "relation": false,
+          "relationMember": false
+        },
+        {
+          "avatar": null,
+          "fields": [
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "La imagen tal como la ves: color, textura, gesto",
+              "key": "x-vivarium-sense",
+              "label": "Qué se ve o se oye",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Lo que siente quien la lee",
+              "key": "x-vivarium-feeling",
+              "label": "Qué despierta",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Los poemas que la usan. Enlázalos",
+              "key": "x-vivarium-poems",
+              "label": "Dónde aparece",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [
+                "resource"
+              ],
+              "editable": false,
+              "hint": "De dónde sale este dato",
+              "key": "sources",
+              "label": "Fuente",
+              "references": [],
+              "separator": null,
+              "structured": true
+            }
+          ],
+          "folder": "images",
+          "icon": "sparkles",
+          "id": "Image",
+          "label": "Imagen",
+          "linkLabels": [],
+          "mapHidden": false,
+          "mapStyle": "dashed",
+          "metricsRank": null,
+          "navigatorGroup": null,
+          "plural": "Imágenes",
+          "proseHint": "Escribe lo que importa de esta imagen…",
+          "relation": false,
+          "relationMember": false
+        },
+        {
+          "avatar": null,
+          "fields": [
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Barrio, ciudad, a cuánto de los demás lugares",
+              "key": "x-vivarium-location",
+              "label": "Dónde está",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Luz, olor, ruido. Lo que notaría alguien al entrar",
+              "key": "x-vivarium-atmosphere",
+              "label": "Cómo se siente estar ahí",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Los poemas que lo nombran. Enlázalos",
+              "key": "x-vivarium-poems",
+              "label": "Dónde aparece",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [
+                "resource"
+              ],
+              "editable": false,
+              "hint": "De dónde sale este dato",
+              "key": "sources",
+              "label": "Fuente",
+              "references": [],
+              "separator": null,
+              "structured": true
+            }
+          ],
+          "folder": "places",
+          "icon": "map-pin",
+          "id": "Place",
+          "label": "Lugar",
+          "linkLabels": [
+            "vive aquí",
+            "la visita",
+            "trabaja aquí"
+          ],
+          "mapHidden": false,
+          "mapStyle": "dashed",
+          "metricsRank": null,
+          "navigatorGroup": null,
+          "plural": "Lugares",
+          "proseHint": "Escribe lo que importa de este lugar…",
+          "relation": false,
+          "relationMember": false
+        },
+        {
+          "avatar": null,
+          "fields": [
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "A quién habla, de quién habla, quién falta",
+              "key": "x-vivarium-role",
+              "label": "Quién es para el poema",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Tú, ella, un apodo, un silencio",
+              "key": "x-vivarium-address",
+              "label": "Cómo la nombras",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Los poemas que la nombran. Enlázalos",
+              "key": "x-vivarium-poems",
+              "label": "Dónde aparece",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [
+                "resource"
+              ],
+              "editable": false,
+              "hint": "De dónde sale este dato",
+              "key": "sources",
+              "label": "Fuente",
+              "references": [],
+              "separator": null,
+              "structured": true
+            }
+          ],
+          "folder": "people",
+          "icon": "user",
+          "id": "Person",
+          "label": "Persona",
+          "linkLabels": [],
+          "mapHidden": false,
+          "mapStyle": "plain",
+          "metricsRank": null,
+          "navigatorGroup": null,
+          "plural": "Personas",
+          "proseHint": "Escribe lo que importa de esta persona…",
+          "relation": false,
+          "relationMember": false
+        },
+        {
+          "avatar": null,
+          "fields": [
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "El día en que lo decidiste, como 2026-12-12",
+              "key": "x-vivarium-decided-on",
+              "label": "Cuándo",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Tú, quien escribe contigo o quien aprobó el cambio",
+              "key": "x-vivarium-decided-by",
+              "label": "Quién lo decidió",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "La versión que vale desde ahora, en una frase",
+              "key": "x-vivarium-decision",
+              "label": "Qué se decidió",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "La versión anterior, que ya no se cuenta",
+              "key": "x-vivarium-replaces",
+              "label": "Qué sustituye",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": true,
+              "hint": "Cómo se contaba lo anterior, con tus palabras; Vivarium las busca en la obra",
+              "key": "x-vivarium-retired-phrases",
+              "label": "Frases retiradas",
+              "references": [],
+              "separator": null,
+              "structured": true
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "decidida o retirada: una decisión retirada deja de vigilarse",
+              "key": "x-vivarium-state",
+              "label": "Estado",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [
+                "resource"
+              ],
+              "editable": false,
+              "hint": "De dónde sale este dato",
+              "key": "sources",
+              "label": "Fuente",
+              "references": [],
+              "separator": null,
+              "structured": true
+            }
+          ],
+          "folder": "decisions",
+          "icon": "signpost",
+          "id": "Decision",
+          "label": "Decisión",
+          "linkLabels": [],
+          "mapHidden": true,
+          "mapStyle": "plain",
+          "metricsRank": null,
+          "navigatorGroup": null,
+          "plural": "Decisiones",
+          "proseHint": "Escribe por qué lo decidiste y qué cambia en el poema…",
+          "relation": false,
+          "relationMember": false
+        }
+      ]
+    },
+    {
+      "defaultForm": "collection",
+      "description": "Cuentos, relatos, cartas y prosa poética",
+      "forms": [
+        {
+          "description": "Un cuento, un relato, una carta o una prosa",
+          "id": "single",
+          "label": "Un texto"
+        },
+        {
+          "description": "Textos, agrupados en secciones",
+          "id": "collection",
+          "label": "Colección de textos"
+        }
+      ],
+      "id": "short-prose",
+      "introduction": "Un árbol es tu obra entera: sus ramas son los textos y sus raíces, todo lo que sabes de ellos. Tres datos y a conversar.",
+      "name": "Texto breve",
+      "openingQuestion": "Cuéntame de qué va. No hace falta que esté claro: con una imagen, una voz o una pregunta me vale.",
+      "rootTypes": [
+        {
+          "avatar": null,
+          "fields": [
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Qué papel tiene en la historia",
+              "key": "x-vivarium-role",
+              "label": "Papel",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Cómo se reconoce",
+              "key": "x-vivarium-appearance",
+              "label": "Aspecto",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Lo que persigue y lo que evita",
+              "key": "x-vivarium-desire",
+              "label": "Qué quiere",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [
+                "resource"
+              ],
+              "editable": false,
+              "hint": "De dónde sale este dato",
+              "key": "sources",
+              "label": "Fuente",
+              "references": [],
+              "separator": null,
+              "structured": true
+            }
+          ],
+          "folder": "characters",
+          "icon": "user",
+          "id": "Character",
+          "label": "Personaje",
+          "linkLabels": [],
+          "mapHidden": false,
+          "mapStyle": "plain",
+          "metricsRank": null,
+          "navigatorGroup": null,
+          "plural": "Personajes",
+          "proseHint": "Escribe lo que importa de este personaje…",
+          "relation": false,
+          "relationMember": true
+        },
+        {
+          "avatar": null,
+          "fields": [
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Barrio, ciudad, a cuánto de los demás lugares",
+              "key": "x-vivarium-location",
+              "label": "Dónde está",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Luz, olor, ruido. Lo que notaría alguien al entrar",
+              "key": "x-vivarium-atmosphere",
+              "label": "Cómo se siente estar ahí",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Enlaza los personajes que suelen estar",
+              "key": "x-vivarium-visitors",
+              "label": "Quién va",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Escenas y hechos, con la rama de la que salen",
+              "key": "x-vivarium-events-here",
+              "label": "Qué ha pasado aquí",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [
+                "resource"
+              ],
+              "editable": false,
+              "hint": "De dónde sale este dato",
+              "key": "sources",
+              "label": "Fuente",
+              "references": [],
+              "separator": null,
+              "structured": true
+            }
+          ],
+          "folder": "places",
+          "icon": "map-pin",
+          "id": "Place",
+          "label": "Lugar",
+          "linkLabels": [
+            "vive aquí",
+            "la visita",
+            "trabaja aquí"
+          ],
+          "mapHidden": false,
+          "mapStyle": "dashed",
+          "metricsRank": null,
+          "navigatorGroup": null,
+          "plural": "Lugares",
+          "proseHint": "Escribe lo que importa de este lugar…",
+          "relation": false,
+          "relationMember": false
+        },
+        {
+          "avatar": null,
+          "fields": [
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Cómo es y qué lo distingue",
+              "key": "x-vivarium-appearance",
+              "label": "Aspecto",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Quién lo tiene o lo guarda",
+              "key": "x-vivarium-owner",
+              "label": "De quién es",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "abierto, cumplido o abandonado: si ya ha servido a la historia",
+              "key": "x-vivarium-state",
+              "label": "Estado",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [
+                "resource"
+              ],
+              "editable": false,
+              "hint": "De dónde sale este dato",
+              "key": "sources",
+              "label": "Fuente",
+              "references": [],
+              "separator": null,
+              "structured": true
+            }
+          ],
+          "folder": "objects",
+          "icon": "bookmark",
+          "id": "Object",
+          "label": "Objeto",
+          "linkLabels": [
+            "es suyo",
+            "lo tiene",
+            "lo busca"
+          ],
+          "mapHidden": false,
+          "mapStyle": "dashed",
+          "metricsRank": null,
+          "navigatorGroup": null,
+          "plural": "Objetos",
+          "proseHint": "Escribe lo que importa de este objeto…",
+          "relation": false,
+          "relationMember": false
+        },
+        {
+          "avatar": null,
+          "fields": [
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": true,
+              "hint": "Las raíces que forman la relación",
+              "key": "x-vivarium-between",
+              "label": "Entre",
+              "references": [
+                "root"
+              ],
+              "separator": null,
+              "structured": true
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Cómo se tratan",
+              "key": "x-vivarium-label",
+              "label": "Etiqueta",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [
+                "resource"
+              ],
+              "editable": false,
+              "hint": "De dónde sale este dato",
+              "key": "sources",
+              "label": "Fuente",
+              "references": [],
+              "separator": null,
+              "structured": true
+            }
+          ],
+          "folder": "relationships",
+          "icon": "link-2",
+          "id": "Relationship",
+          "label": "Relación",
+          "linkLabels": [],
+          "mapHidden": false,
+          "mapStyle": "plain",
+          "metricsRank": null,
+          "navigatorGroup": null,
+          "plural": "Relaciones",
+          "proseHint": "Escribe lo que importa de esta relación…",
+          "relation": true,
+          "relationMember": false
+        },
+        {
+          "avatar": null,
+          "fields": [
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "El día en que lo decidiste, como 2026-12-12",
+              "key": "x-vivarium-decided-on",
+              "label": "Cuándo",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Tú, quien escribe contigo o quien aprobó el cambio",
+              "key": "x-vivarium-decided-by",
+              "label": "Quién lo decidió",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "La versión que vale desde ahora, en una frase",
+              "key": "x-vivarium-decision",
+              "label": "Qué se decidió",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "La versión anterior, que ya no se cuenta",
+              "key": "x-vivarium-replaces",
+              "label": "Qué sustituye",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": true,
+              "hint": "Cómo se contaba lo anterior, con tus palabras; Vivarium las busca en la obra",
+              "key": "x-vivarium-retired-phrases",
+              "label": "Frases retiradas",
+              "references": [],
+              "separator": null,
+              "structured": true
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "decidida o retirada: una decisión retirada deja de vigilarse",
+              "key": "x-vivarium-state",
+              "label": "Estado",
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [
+                "resource"
+              ],
+              "editable": false,
+              "hint": "De dónde sale este dato",
+              "key": "sources",
+              "label": "Fuente",
+              "references": [],
+              "separator": null,
+              "structured": true
+            }
+          ],
+          "folder": "decisions",
+          "icon": "signpost",
+          "id": "Decision",
+          "label": "Decisión",
+          "linkLabels": [],
+          "mapHidden": true,
+          "mapStyle": "plain",
+          "metricsRank": null,
+          "navigatorGroup": null,
+          "plural": "Decisiones",
+          "proseHint": "Escribe por qué lo decidiste y qué cambia en el texto…",
+          "relation": false,
+          "relationMember": false
+        }
+      ]
+    }
+  ],
+  "newDraftId": "0f6a7c1e-3d2b-4c5a-9e8f-1a2b3c4d5e6f"
+}

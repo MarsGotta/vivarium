@@ -1,15 +1,18 @@
 // A root's page: its card (P6), or, for a relation, the two people and where they are together. The iPhone pushes it with a back
-// link; the iPad draws it beside the sidebar, with its bar.
+// link; the iPad draws it beside the sidebar, with its bar. «Preguntar sobre esta raíz» (the iPhone's «Más», the iPad's bar) opens the
+// chat with the Mac's team over the card, as the desktop's root page opens its chat beside it.
+import { es, fill } from '@ui/copy/es';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo } from 'react';
-import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { useMemo, useState } from 'react';
+import { ActionSheetIOS, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
 import type { BranchNode, RootCatalogue } from '@engine/bindings';
 
 import { useReads } from '../lib/use-roots';
 import { useSpace } from '../lib/space-context';
-import { roots as copy } from '../model/copy';
-import { shellFor } from '../model/layout';
+import { ai as aiWords, roots as copy } from '../model/copy';
+import { rootChatPart } from '../model/entries';
+import { PANEL, SIDEBAR, panelPlacement, shellFor } from '../model/layout';
 import { relationModel, type RelationModel } from '../model/relation';
 import { rootCard, type FieldLine, type RootCardModel } from '../model/root-card';
 import {
@@ -28,6 +31,7 @@ import { Detail } from '../shell/wide';
 import { usePalette } from '../theme/palette';
 import { Group, IconButton, Row, Sec, Foot } from '../ui/kit';
 import { Bars, BarButton, BarTitle, DetailBar, Hero, Ini, Kv, Tags } from '../ui/roots-kit';
+import { RootChat } from './RootChat';
 import { openRoot } from './Roots';
 
 type Page = { kind: 'card'; model: RootCardModel } | { kind: 'relation'; model: RelationModel } | { kind: 'missing' };
@@ -152,7 +156,31 @@ function Connections({ model, work }: { model: RootCardModel; work: string }) {
   );
 }
 
+/** Where a root's question goes: the part it hangs on, and the chat while it is open. */
+interface Asking {
+  readonly part: string | null;
+  readonly open: boolean;
+  readonly setOpen: (open: boolean) => void;
+  readonly launchAsk?: string;
+}
+
+function useAsking(work: string): Asking {
+  const { reading } = useSpace();
+  const { chat, ask } = useLocalSearchParams<{ chat?: string; ask?: string }>();
+  const [open, setOpen] = useState(chat === '1' || ask !== undefined);
+  return { part: rootChatPart(reading?.resumes[work]), open, setOpen, launchAsk: ask };
+}
+
+/** The iPhone's «Más»: the native sheet of actions, with the one this page has. */
+function showMore(name: string, part: string | null, onAsk: () => void): void {
+  ActionSheetIOS.showActionSheetWithOptions(
+    { options: [fill(es.roots.askAbout, { name }), aiWords.entries.cancel], cancelButtonIndex: 1, disabledButtonIndices: part ? [] : [0], message: part ? undefined : aiWords.entries.noPart },
+    (index) => (index === 0 ? onAsk() : undefined),
+  );
+}
+
 function CardPhone({ model, work, tones }: { model: RootCardModel; work: string; tones: readonly string[] }) {
+  const asking = useAsking(work);
   return (
     <PhoneScreen testID="raiz">
       <NavBar
@@ -160,7 +188,7 @@ function CardPhone({ model, work, tones }: { model: RootCardModel; work: string;
         actions={
           <>
             <IconButton name="pencil" label={copy.edit} disabled />
-            <IconButton name="ellipsis" label={copy.more} disabled />
+            <IconButton name="ellipsis" label={copy.more} onPress={() => showMore(model.name, asking.part, () => asking.setOpen(true))} testID="root-more" />
           </>
         }
       />
@@ -170,39 +198,54 @@ function CardPhone({ model, work, tones }: { model: RootCardModel; work: string;
         <Fields model={model} work={work} />
         <Connections model={model} work={work} />
       </PhoneBody>
+      {asking.open && asking.part ? <RootChat work={work} part={asking.part} name={model.name} wide={false} onClose={() => asking.setOpen(false)} launchAsk={asking.launchAsk} /> : null}
     </PhoneScreen>
+  );
+}
+
+/** The iPad's card: the sheet, and the connections and appearances beside it when there is room, under it when there is not. */
+function CardColumns({ model, work, tones, columns }: { model: RootCardModel; work: string; tones: readonly string[]; columns: boolean }) {
+  return (
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 24 }}>
+      <View style={{ flexDirection: columns ? 'row' : 'column', gap: 24 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Hero initials={model.initials} name={model.name} line={model.subtitle} toneAt={toneOf(model, tones)} />
+          <Tags items={model.tags} />
+          <Fields model={model} work={work} />
+        </View>
+        <View style={{ width: columns ? 340 : undefined, paddingTop: columns ? 40 : 0 }}>
+          <Connections model={model} work={work} />
+          {model.appearances.length ? (
+            <>
+              <Sec>{copy.card.appears}</Sec>
+              <Bars bars={model.appearances} testID="card-appearances" />
+              <Foot>{copy.card.appearsFoot}</Foot>
+            </>
+          ) : null}
+        </View>
+      </View>
+    </ScrollView>
   );
 }
 
 function CardWide({ model, work, tones }: { model: RootCardModel; work: string; tones: readonly string[] }) {
   const { width } = useWindowDimensions();
-  // Beside the sidebar the detail may be too narrow for two columns (an iPad held upright): the connections then go under the sheet.
-  const columns = width - 320 >= 760;
+  const asking = useAsking(work);
+  const chat = asking.open && asking.part !== null;
+  // Beside the sidebar (and the chat's column, while it is open) the detail may be too narrow for two columns (an iPad held upright):
+  // the connections then go under the sheet.
+  const columns = width - SIDEBAR - (chat && panelPlacement(width) === 'beside' ? PANEL : 0) >= 760;
   return (
     <Detail tone="window" testID="raiz">
       <DetailBar crumb={model.back} title={model.name}>
         <BarButton label={copy.card.seeOnMap} icon="waypoints" onPress={() => seeOnMap(work, model.id)} testID="bar-map" />
+        <BarButton label={es.roots.askAi} icon="sparkles" disabled={asking.part === null} onPress={() => asking.setOpen(!asking.open)} testID="bar-ask" />
         <BarButton label={copy.edit} icon="pencil" disabled testID="bar-edit" />
       </DetailBar>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 24 }}>
-        <View style={{ flexDirection: columns ? 'row' : 'column', gap: 24 }}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Hero initials={model.initials} name={model.name} line={model.subtitle} toneAt={toneOf(model, tones)} />
-            <Tags items={model.tags} />
-            <Fields model={model} work={work} />
-          </View>
-          <View style={{ width: columns ? 340 : undefined, paddingTop: columns ? 40 : 0 }}>
-            <Connections model={model} work={work} />
-            {model.appearances.length ? (
-              <>
-                <Sec>{copy.card.appears}</Sec>
-                <Bars bars={model.appearances} testID="card-appearances" />
-                <Foot>{copy.card.appearsFoot}</Foot>
-              </>
-            ) : null}
-          </View>
-        </View>
-      </ScrollView>
+      <View style={{ flex: 1, flexDirection: 'row' }}>
+        <CardColumns model={model} work={work} tones={tones} columns={columns} />
+        {chat && asking.part ? <RootChat work={work} part={asking.part} name={model.name} wide onClose={() => asking.setOpen(false)} launchAsk={asking.launchAsk} /> : null}
+      </View>
     </Detail>
   );
 }

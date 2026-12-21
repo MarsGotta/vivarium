@@ -4,8 +4,7 @@
 // as the desktop saves them (two seconds after the last edit) through the engine's store, and never over a file that changed.
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { Animated, AppState, Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Animated, AppState, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { es, agree, fill } from '@ui/copy/es';
 import { outsideBody, outsideTitle } from '@ui/rules/phrases';
 import { firstSentences, namesList, planExcerpt, castOf, practiceLine, shortName } from '@ui/rules/preparation';
@@ -38,6 +37,7 @@ import { useAi } from '../lib/ai-context';
 import { useCheck, useComments, useMentions, usePublish, type ReviewPorts } from '../review/use-review';
 import { openRoot } from './Roots';
 import { MetaLine, PartTitle, PrepareLine, Toolbar, WideBar, useKeyboard, type PrepareCard } from './write-parts';
+import { useInsets } from '../ui/insets';
 
 // The proof runs exist only in a build made with EXPO_PUBLIC_E2E=1; a normal build holds none of them.
 const e2e =
@@ -46,6 +46,7 @@ const e2e =
         editor: (require('../e2e/editor-proof') as typeof import('../e2e/editor-proof')).runProof,
         save: (require('../e2e/save-proof') as typeof import('../e2e/save-proof')).runSaveProof,
         spelling: (require('../e2e/spelling-proof') as typeof import('../e2e/spelling-proof')).runSpellingProof,
+        rotate: (require('../e2e/rotate-proof') as typeof import('../e2e/rotate-proof')).runRotateProof,
         asks: (require('../e2e/ask') as typeof import('../e2e/ask')).useLaunchAsks,
       }
     : null;
@@ -57,7 +58,7 @@ export interface WriteProps {
   /** What a document of the work is called, when the file is one (the engine names it by its file). */
   readonly title?: string;
   /** A proof run of the launch hook: set only in a build made with `EXPO_PUBLIC_E2E=1`. */
-  readonly proof?: 'editor' | 'save' | 'spelling';
+  readonly proof?: 'editor' | 'save' | 'spelling' | 'rotate';
   /** Opens with the caret in the text and the keyboard up, as a part the author is going to write in. */
   readonly focus?: boolean;
   /** Opens with a review in front, as the author would by pressing its tool: a launch of the screenshots and the journeys. */
@@ -74,7 +75,7 @@ const TYPING_TELL_MS = 10_000;
 export function Write({ work, part: partId, title, proof, focus, panel: firstPanel, spell, asks }: WriteProps) {
   const p = usePalette();
   const scheme = useScheme();
-  const insets = useSafeAreaInsets();
+  const insets = useInsets();
   const { width } = useWindowDimensions();
   const { space, reading } = useSpace();
   const sync = useSync();
@@ -350,6 +351,7 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
   useEffect(() => {
     if (!proof || !e2e || !space || !part) return;
     if (proof === 'save') void e2e.save({ handle, space, work, part: partId, saver });
+    else if (proof === 'rotate') void e2e.rotate({ handle, space, work, part: partId, saver });
     else if (proof === 'spelling') void e2e.spelling({ handle, space, work });
     else void e2e.editor({ handle, source: space.documentBytes(work, partId) });
   }, [proof, space, part?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -406,6 +408,7 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
     <ReviewPanel
       panel={panel}
       wide={wide}
+      hold={`${work}/${partId}`}
       onClose={closePanel}
       comments={comments}
       check={check}
@@ -454,10 +457,13 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
     />
   );
 
-  if (wide) {
-    return (
-      <View testID="write" style={{ flex: 1, flexDirection: 'row', backgroundColor: p.paper, paddingTop: insets.top }}>
-        <View style={{ flex: 1, minWidth: 0 }}>
+  // One tree for both layouts: the editor and its page keep their place when the window crosses the breakpoint (Split View, Slide Over,
+  // Stage Manager, an iPhone turned), so what she typed and has not saved yet, her selection and her undo history stay where they are.
+  // Only the styles and the bars around the text change.
+  return (
+    <View testID="write" style={{ flex: 1, flexDirection: wide ? 'row' : 'column', backgroundColor: p.paper }}>
+      <View style={{ flex: 1, minWidth: 0, paddingTop: insets.top }}>
+        {wide ? (
           <WideBar
             crumb={part?.parent ?? null}
             title={label}
@@ -467,39 +473,26 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
             onPanel={() => (panel === 'comments' ? closePanel() : void openChat())}
             onDraft={askDraft}
           />
-          <Animated.View style={{ flex: 1, paddingBottom: keyboard.height }}>
-            <View style={{ flex: 1, width: '100%', maxWidth: 620 + 56, alignSelf: 'center', paddingHorizontal: 28 }}>
-              {header}
-              <View style={{ flex: 1 }}>{editor}</View>
-            </View>
-          </Animated.View>
-        </View>
-        {panels}
-        {spellMenu}
-        {cycle}
-        {asking}
+        ) : (
+          <NavBar
+            back={{ label: part?.parent ?? write.back, onPress: () => void back() }}
+            actions={
+              <>
+                <IconButton name="message-square-text" label={write.chat} onPress={() => void openChat()} disabled={part === null} testID="nav-comments" />
+                <IconButton name="ellipsis" label={write.more} disabled />
+              </>
+            }
+          />
+        )}
+        <Animated.View style={{ flex: 1, paddingBottom: keyboard.height }}>
+          <View style={wide ? { flex: 1, width: '100%', maxWidth: 620 + 56, alignSelf: 'center', paddingHorizontal: 28 } : { flex: 1 }}>
+            {header}
+            {/* The page keeps 16 points each side for the iPhone's edges; on the iPad the column's own 28 hold the text under the title. */}
+            <View style={{ flex: 1, marginHorizontal: wide ? -16 : 0 }}>{editor}</View>
+          </View>
+          {wide ? null : <Toolbar keyboard={keyboard.shown} states={tools} onTool={(tool) => void press(tool)} />}
+        </Animated.View>
       </View>
-    );
-  }
-
-  return (
-    <View testID="write" style={{ flex: 1, backgroundColor: p.paper }}>
-      <View style={{ paddingTop: insets.top, backgroundColor: p.paper }}>
-        <NavBar
-          back={{ label: part?.parent ?? write.back, onPress: () => void back() }}
-          actions={
-            <>
-              <IconButton name="message-square-text" label={write.chat} onPress={() => void openChat()} disabled={part === null} testID="nav-comments" />
-              <IconButton name="ellipsis" label={write.more} disabled />
-            </>
-          }
-        />
-      </View>
-      <Animated.View style={{ flex: 1, paddingBottom: Platform.OS === 'ios' ? keyboard.height : 0 }}>
-        {header}
-        <View style={{ flex: 1 }}>{editor}</View>
-        <Toolbar keyboard={keyboard.shown} states={tools} onTool={(tool) => void press(tool)} />
-      </Animated.View>
       {panels}
       {spellMenu}
       {cycle}

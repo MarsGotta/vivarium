@@ -2,8 +2,7 @@
 // the places the engine found; a new decision is a file the engine writes through its store.
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Modal, Text, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Text, TextInput, View } from 'react-native';
 
 import { useRead } from '../lib/use-read';
 import { useWork } from '../lib/use-work';
@@ -15,6 +14,9 @@ import { Btn, Group, prose } from '../ui/kit';
 import { Page, Quiet, Seg } from '../ui/page';
 import type { Notebook, RetiredPlace } from '@engine/bindings';
 import type { DecisionFilter } from '@ui/rules/notebook';
+import { AppModal } from '../ui/modal';
+import { useInsets } from '../ui/insets';
+import { useHeldText } from '../lib/held-text';
 
 /** `.vm-dot`: moss when the decision is held in the text, a hollow ring while it waits for it, a quiet one when it was retired. */
 function Dot({ standing }: { standing: DecisionRow['standing'] }) {
@@ -58,8 +60,9 @@ function Decision({ row, first }: { row: DecisionRow; first: boolean }) {
 /** The sheet that starts a decision: its words, and nothing else the engine does not write. */
 function NewDecision({ visible, onClose, onCreate }: { visible: boolean; onClose: () => void; onCreate: (title: string) => string | null }) {
   const p = usePalette();
-  const insets = useSafeAreaInsets();
-  const [title, setTitle] = useState('');
+  const insets = useInsets();
+  // Held outside the sheet: the page around it is drawn again when the window crosses the iPad's breakpoint.
+  const [title, setTitle] = useHeldText('decision:new');
   const [failed, setFailed] = useState(false);
   const create = () => {
     const made = onCreate(title.trim());
@@ -70,7 +73,7 @@ function NewDecision({ visible, onClose, onCreate }: { visible: boolean; onClose
     } else setFailed(true);
   };
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <AppModal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: withAlpha(p.scrimRgb, 0.28) }}>
         <View testID="new-decision-sheet" style={{ backgroundColor: p.window, borderTopLeftRadius: 14, borderTopRightRadius: 14, paddingBottom: Math.max(insets.bottom, 16), paddingHorizontal: 20 }}>
           <View style={{ alignSelf: 'center', width: 36, height: 5, marginTop: 6, borderRadius: 3, backgroundColor: p.line2 }} />
@@ -92,7 +95,7 @@ function NewDecision({ visible, onClose, onCreate }: { visible: boolean; onClose
           <Btn wide variant="quiet" label={decisionsCopy.cancel} onPress={onClose} style={{ marginTop: 6 }} />
         </View>
       </View>
-    </Modal>
+    </AppModal>
   );
 }
 

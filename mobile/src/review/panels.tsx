@@ -72,6 +72,8 @@ export interface ReviewPanelProps {
   readonly onDraft: () => void;
   /** What the composer starts with, when she came to answer a comment. */
   readonly prefill: string | null;
+  /** The part the review is about (`work/part`): what she types in its fields and has not sent is kept for it. */
+  readonly hold: string;
   /** The comments' «Responder» and «Mandar a la IA», and Comprobar's model parts: they ask through the chat. */
   readonly onAsk: (text: string, mode: 'send' | 'edit', quote?: Quoted | null) => void;
   readonly onMention: (text: string, root: RootSummary) => void;
@@ -111,9 +113,9 @@ export function ReviewPanel(props: ReviewPanelProps) {
   const body =
     panel === 'comments' ? (
       props.tab === 'chat' ? (
-        <ChatBody chat={props.chat} quoted={props.quoted} onClearQuote={props.onClearQuote} onDraft={props.onDraft} prefill={props.prefill} />
+        <ChatBody chat={props.chat} quoted={props.quoted} onClearQuote={props.onClearQuote} onDraft={props.onDraft} prefill={props.prefill} hold={props.hold} />
       ) : (
-        <CommentsBody ctl={comments} catalogue={props.catalogue} onRoot={props.onRoot} onAsk={props.onAsk} />
+        <CommentsBody ctl={comments} catalogue={props.catalogue} onRoot={props.onRoot} onAsk={props.onAsk} hold={props.hold} />
       )
     ) : panel === 'check' ? (
       confirming && model ? (
@@ -150,7 +152,7 @@ export function ReviewPanel(props: ReviewPanelProps) {
         </>
       );
     return (
-      <SidePanel header={header} testID={`panel-${panel}`}>
+      <SidePanel header={header} testID={`panel-${panel}`} fromTop>
         {body}
       </SidePanel>
     );

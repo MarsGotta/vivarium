@@ -15,6 +15,7 @@ import { Icon } from '../ui/Icon';
 import { useRing } from './frame';
 import type { Quoted } from './use-chat';
 import type { CommentsController } from './use-review';
+import { useHeldText } from '../lib/held-text';
 
 /** What the comments hand the chat: the words to send, whether she completes them first, and the selection they are about. */
 export type AskTheMac = (text: string, mode: 'send' | 'edit', quote?: Quoted | null) => void;
@@ -133,10 +134,11 @@ function Card({ row, first, ctl, rootName, onGo, onAsk }: { row: CommentRow; fir
 }
 
 /** `.vm-draft`: the box the note is written in, dashed in moss, over what she selected. */
-function Draft({ ctl, onAsk }: { ctl: CommentsController; onAsk: AskTheMac }) {
+function Draft({ ctl, onAsk, hold }: { ctl: CommentsController; onAsk: AskTheMac; hold: string }) {
   const p = usePalette();
-  const [text, setText] = useState('');
   const draft = ctl.draft;
+  // Held outside the field, for the words she selected: a window that changes width draws the comments again in the other layout.
+  const [text, setText] = useHeldText(`comment:${hold}:${JSON.stringify(draft?.ranges ?? null)}`);
   if (!draft) return null;
   const shown = draft.quote.length > 80 ? `${draft.quote.slice(0, 80)}…` : draft.quote;
   return (
@@ -170,7 +172,15 @@ function Draft({ ctl, onAsk }: { ctl: CommentsController; onAsk: AskTheMac }) {
           }
           testID="comment-keep"
         />
-        <Pill label={words.note.cancel} variant="quiet" onPress={() => ctl.setDraft(null)} testID="comment-cancel" />
+        <Pill
+          label={words.note.cancel}
+          variant="quiet"
+          onPress={() => {
+            setText('');
+            ctl.setDraft(null);
+          }}
+          testID="comment-cancel"
+        />
         <Pill
           label={words.note.ask}
           variant="quiet"
@@ -187,7 +197,7 @@ function Draft({ ctl, onAsk }: { ctl: CommentsController; onAsk: AskTheMac }) {
 }
 
 /** The sheet's list: open comments (or the resolved ones), the loose ones, and a word when there is nothing yet. */
-export function CommentsBody({ ctl, catalogue, onRoot, onAsk }: { ctl: CommentsController; catalogue: RootCatalogue | null; onRoot: (rootId: string) => void; onAsk: AskTheMac }) {
+export function CommentsBody({ ctl, catalogue, onRoot, onAsk, hold = '' }: { ctl: CommentsController; catalogue: RootCatalogue | null; onRoot: (rootId: string) => void; onAsk: AskTheMac; hold?: string }) {
   const p = usePalette();
   const ring = useRing();
   const [resolved, setResolved] = useState(false);
@@ -200,7 +210,7 @@ export function CommentsBody({ ctl, catalogue, onRoot, onAsk }: { ctl: CommentsC
   };
   return (
     <View testID="comments-body">
-      <Draft ctl={ctl} onAsk={onAsk} />
+      <Draft ctl={ctl} onAsk={onAsk} hold={hold} />
       {list.hasResolved ? (
         <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>
           <Pill label={es.comments.open} variant={resolved ? 'quiet' : 'secondary'} onPress={() => setResolved(false)} testID="state-open" />

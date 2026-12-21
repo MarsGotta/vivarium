@@ -63,6 +63,7 @@ pub(crate) use versions::files::{
     Base as PhoneBase, Held, Unsent, ai_queue, base as phone_base, held, keep_mac_text, mac_text,
     mark_sent, set_ai_queue, set_base as set_phone_base, set_held, unsent,
 };
+pub(crate) use versions::files::{set_tree_drafts, tree_drafts};
 pub(crate) use versions::phone::{Bytes, Intake, Taken, head_commit, record_intake, text_at};
 
 /// Merges two texts that both changed `base`, line by line, as `git merge-file` does.

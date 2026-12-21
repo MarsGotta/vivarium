@@ -61,8 +61,9 @@ impl Git {
     pub(crate) fn new(root: &Path) -> Self {
         Git {
             root: root.to_path_buf(),
-            // An iOS app cannot start a process: there git never keeps anything, and the phone's versions are files.
-            local: if cfg!(target_os = "ios") {
+            // An iOS app cannot start a process: there git never keeps anything, and the phone's versions are files. A space on
+            // the files side is the phone's wherever it runs, so git never reads it either.
+            local: if cfg!(target_os = "ios") || super::side::on_files_side(root) {
                 Ok(false)
             } else {
                 local_repository(&root.join(".git"))

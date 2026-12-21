@@ -1,12 +1,12 @@
 // The iPhone's frame: navigation bar, large title and the four tabs at the bottom, as `vivarium-movil.css` draws them.
 import { type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { tabs } from '../model/copy';
 import { usePalette, withAlpha } from '../theme/palette';
 import { Icon } from '../ui/Icon';
 import { prose } from '../ui/kit';
+import { useInsets } from '../ui/insets';
 
 export type TabName = 'ramas' | 'raices' | 'cuaderno' | 'tu';
 
@@ -20,7 +20,7 @@ const TABS: readonly { name: TabName; label: string; icon: string }[] = [
 /** `.vm-tabs`: 49 points of tabs above the home indicator, a hairline on top and the paper at 94 %. */
 export function PhoneTabBar({ current, onSelect }: { current: TabName; onSelect: (tab: TabName) => void }) {
   const p = usePalette();
-  const insets = useSafeAreaInsets();
+  const insets = useInsets();
   return (
     <View
       accessibilityRole="tablist"
@@ -103,7 +103,7 @@ export function LargeTitle({ children }: { children: string }) {
 /** A phone screen on the grouped background: the status area, then what the screen draws. */
 export function PhoneScreen({ children, testID, paper }: { children: ReactNode; testID: string; paper?: boolean }) {
   const p = usePalette();
-  const insets = useSafeAreaInsets();
+  const insets = useInsets();
   return (
     <View testID={testID} style={{ flex: 1, backgroundColor: paper ? p.paper : p.window, paddingTop: insets.top }}>
       {children}

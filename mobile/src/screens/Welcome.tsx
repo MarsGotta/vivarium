@@ -2,7 +2,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, Text, View, useWindowDimensions } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useHub } from '../lib/hub-context';
 import { hub as words, welcome, type Device } from '../model/copy';
@@ -11,6 +10,7 @@ import { usePalette } from '../theme/palette';
 import { Icon } from '../ui/Icon';
 import { Btn, Foot, Group, Row, Sec, prose } from '../ui/kit';
 import { PairingSheet } from './PairingSheet';
+import { useInsets } from '../ui/insets';
 
 function Brand({ size }: { size: 'phone' | 'wide' }) {
   const p = usePalette();
@@ -83,7 +83,7 @@ export function Welcome() {
   const { width } = useWindowDimensions();
   const device: Device = shellFor(width) === 'sidebar' ? 'iPad' : 'iPhone';
   const p = usePalette();
-  const insets = useSafeAreaInsets();
+  const insets = useInsets();
   const [pairing, setPairing] = useState(false);
   const sheet = <PairingSheet visible={pairing} onClose={() => setPairing(false)} />;
 

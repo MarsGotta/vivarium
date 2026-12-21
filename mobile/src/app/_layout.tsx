@@ -1,5 +1,7 @@
 import { Literata_400Regular } from '@expo-google-fonts/literata/400Regular';
 import { Literata_500Medium } from '@expo-google-fonts/literata/500Medium';
+import { Literata_400Regular_Italic } from '@expo-google-fonts/literata/400Regular_Italic';
+import { Literata_500Medium_Italic } from '@expo-google-fonts/literata/500Medium_Italic';
 import '@kimen/react-native/locales/es';
 import { setLocale } from '@kimen/react-native/locale';
 import { KimenThemeProvider } from '@kimen/react-native/theme';
@@ -24,7 +26,7 @@ import { selectVivariumTheme, vivariumGroup } from '../theme/vivarium-theme';
 setLocale('es');
 
 export default function Layout() {
-  const [loaded] = useFonts({ Literata_400Regular, Literata_500Medium });
+  const [loaded] = useFonts({ Literata_400Regular, Literata_500Medium, Literata_400Regular_Italic, Literata_500Medium_Italic });
   const scheme = useScheme();
   // The groups of every Kimen component the screens use, in Vivarium's colours.
   const groups = useMemo(() => [button, icon, progress, spinner].map(vivariumGroup), []);

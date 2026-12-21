@@ -31,8 +31,8 @@ describe('the screenshots launch hook', () => {
     expect(start).toBeGreaterThan(0);
     // Every read of the proof files sits in the one expression the flag guards.
     const reads = [...screen.matchAll(/\.\.\/e2e\//g)].map((match) => match.index ?? 0);
-    // The editor's, the save's, the spelling's and the questions' proof, each named twice (the require and its type).
-    expect(reads).toHaveLength(8);
+    // The editor's, the save's, the spelling's, the rotation's and the questions' proof, each named twice (the require and its type).
+    expect(reads).toHaveLength(10);
     for (const at of reads) expect(at - start).toBeLessThan(700);
   });
 });

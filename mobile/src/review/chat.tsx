@@ -14,6 +14,7 @@ import { prose } from '../ui/kit';
 import { Icon } from '../ui/Icon';
 import { Pill } from './comments';
 import type { ChatController, Quoted } from './use-chat';
+import { useHeldText } from '../lib/held-text';
 
 function Bubble({ mine, children, dimmed, testID }: { mine?: boolean; children: React.ReactNode; dimmed?: boolean; testID?: string }) {
   const p = usePalette();
@@ -147,9 +148,10 @@ function Waiting({ chat }: { chat: ChatController }) {
 }
 
 /** `.vm-input`: the pill she writes in, with the keyboard's own dictation behind the microphone. */
-function Composer({ initial, quoted, onClear, onSend, running, onStop, onDraft, standing }: { initial: string; quoted: Quoted | null; onClear: () => void; onSend: (text: string) => void; running: boolean; onStop: () => void; onDraft: () => void; standing: Standing }) {
+function Composer({ hold, initial, quoted, onClear, onSend, running, onStop, onDraft, standing }: { hold: string; initial: string; quoted: Quoted | null; onClear: () => void; onSend: (text: string) => void; running: boolean; onStop: () => void; onDraft?: () => void; standing: Standing }) {
   const p = usePalette();
-  const [text, setText] = useState(initial);
+  // Held outside the field: the iPhone's sheet and the iPad's column are two views, and a window that changes width draws the other one.
+  const [text, setText] = useHeldText(hold, initial);
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const ready = text.trim() !== '';
   return (
@@ -197,7 +199,7 @@ function Composer({ initial, quoted, onClear, onSend, running, onStop, onDraft, 
           </Pressable>
         )}
       </View>
-      {standing === 'ready' ? (
+      {standing === 'ready' && onDraft ? (
         <Pressable testID="chat-draft" accessibilityRole="button" accessibilityLabel={words.askDraft} onPress={onDraft} hitSlop={6} style={{ alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center' }}>
           <Text style={{ fontSize: 14, color: p.moss }}>{words.askDraft}</Text>
         </Pressable>
@@ -207,13 +209,15 @@ function Composer({ initial, quoted, onClear, onSend, running, onStop, onDraft, 
 }
 
 /** The chat's body: the line about the Mac, the conversation, what waits, and the place to write. */
-export function ChatBody({ chat, quoted, onClearQuote, onDraft, prefill }: { chat: ChatController; quoted: Quoted | null; onClearQuote: () => void; onDraft: () => void; prefill?: string | null }) {
+/** `onDraft` is left out where no part is open to write a draft in (a root's page). */
+/** `hold` names where the chat is open (the part, or a root's page), so what she has not sent yet is kept for that place. */
+export function ChatBody({ chat, quoted, onClearQuote, onDraft, prefill, hold = '' }: { chat: ChatController; quoted: Quoted | null; onClearQuote: () => void; onDraft?: () => void; prefill?: string | null; hold?: string }) {
   const p = usePalette();
   const line = standingLine(chat.standing);
   const conversation: Conversation | null = chat.current;
   const turns = conversation ? conversation.turns.map(turnView) : [];
   const { queue } = useAi();
-  const empty = turns.length === 0 && queue.length === 0;
+  const empty = turns.length === 0 && !queue.some((item) => item.kind === 'chat');
   useEffect(() => {
     void chat.load();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -233,6 +237,7 @@ export function ChatBody({ chat, quoted, onClearQuote, onDraft, prefill }: { cha
       </View>
       <Composer
         key={prefill ?? 'free'}
+        hold={`chat:${hold}:${prefill ?? ''}`}
         initial={prefill ?? ''}
         quoted={quoted}
         onClear={onClearQuote}

@@ -90,6 +90,69 @@ pub enum AiCall {
         /// The part.
         branch_id: String,
     },
+    /// A turn of the conversation that starts a new tree: the conversation and what she says. The Mac runs its own `discuss_tree`
+    /// and answers with the `TreeReply`; nothing is written on the Mac. `id` is the phone's own id for this request.
+    DiscussTree {
+        /// The phone's id for this request.
+        id: String,
+        /// The conversation, as the phone keeps it.
+        draft: Box<crate::engine::TreeDraft>,
+        /// What she says.
+        question: String,
+    },
+    /// «Pulir mi voz»: turned on or off on the Mac, as the desktop's switch does, or only read when `polish` is none. `id` is the
+    /// phone's own id for this request.
+    Polish {
+        /// The phone's id for this request.
+        id: String,
+        /// What she chose, or none to read it.
+        polish: Option<bool>,
+    },
+    /// «Atribuir con la IA»: the Mac runs its attribution of the lines nobody marks in one canon document. `id` is the phone's
+    /// own id for this request.
+    Attribute {
+        /// The phone's id for this request.
+        id: String,
+        /// The work.
+        work_id: String,
+        /// The canon document.
+        document: String,
+    },
+    /// Where a canon document's attribution stands on the Mac, once past `seen`; waits a few seconds for news while it runs.
+    Attribution {
+        /// The work.
+        work_id: String,
+        /// The canon document.
+        document: String,
+        /// The last version the phone has.
+        seen: u64,
+    },
+    /// The author confirms what the AI proposed of one line, or leaves the line as it is: the Mac's engine writes it.
+    DecideLine {
+        /// The work.
+        work_id: String,
+        /// The canon document.
+        document: String,
+        /// The line's anchor.
+        line: String,
+        /// What she decided, with the exact names she confirms.
+        action: LineChoice,
+    },
+}
+
+/// What the author decides of what the AI proposed for a canon line.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum LineChoice {
+    /// Writes who speaks and to whom, as the proposal she saw says.
+    Confirm {
+        /// Who speaks.
+        speaker: Option<String>,
+        /// To whom.
+        addressee: Option<String>,
+    },
+    /// Leaves the line as it is and sets the proposal aside.
+    Dismiss,
 }
 
 impl AiCall {
@@ -97,22 +160,30 @@ impl AiCall {
     #[must_use]
     pub fn request_id(&self) -> Option<&str> {
         match self {
-            Self::Send { id, .. } | Self::Draft { id, .. } => Some(id),
+            Self::Send { id, .. } | Self::Draft { id, .. } | Self::DiscussTree { id, .. } => {
+                Some(id)
+            }
+            Self::Polish { id, .. } | Self::Attribute { id, .. } => Some(id),
             _ => None,
         }
     }
 
     /// Gives the request its id, when it is one that starts something.
     pub fn with_id(&mut self, new: &str) {
-        if let Self::Send { id, .. } | Self::Draft { id, .. } = self {
+        if let Self::Send { id, .. } | Self::Draft { id, .. } | Self::DiscussTree { id, .. } = self
+        {
+            new.clone_into(id);
+        }
+        if let Self::Polish { id, .. } | Self::Attribute { id, .. } = self {
             new.clone_into(id);
         }
     }
 
-    /// The work the request is about.
+    /// The work the request is about; for a new tree, which has no folder yet, its conversation's id.
     #[must_use]
     pub fn work(&self) -> &str {
         match self {
+            Self::DiscussTree { draft, .. } => &draft.id,
             Self::Send { work_id, .. }
             | Self::Watch { work_id, .. }
             | Self::Conversations { work_id }
@@ -121,6 +192,11 @@ impl AiCall {
             | Self::Stop { work_id, .. }
             | Self::Draft { work_id, .. }
             | Self::DraftState { work_id, .. } => work_id,
+            Self::Attribute { work_id, .. }
+            | Self::Attribution { work_id, .. }
+            | Self::DecideLine { work_id, .. } => work_id,
+            // The voice belongs to the author space, not to a work.
+            Self::Polish { .. } => "",
         }
     }
 }
@@ -166,6 +242,31 @@ pub enum AiReply {
     Draft {
         /// The state.
         state: serde_json::Value,
+    },
+    /// The `TreeReply` to a turn of a new tree's conversation.
+    #[serde(rename_all = "camelCase")]
+    Tree {
+        /// The reply.
+        reply: serde_json::Value,
+    },
+    /// «Pulir mi voz» as the Mac keeps it now.
+    #[serde(rename_all = "camelCase")]
+    Polish {
+        /// Whether it is on.
+        polish: bool,
+    },
+    /// A canon document as the Mac reads it, with what the AI proposed beside its lines: that waits in the Mac's hidden files,
+    /// which no sync carries, so the answer brings it.
+    #[serde(rename_all = "camelCase")]
+    Attribution {
+        /// Grows when a run starts or ends.
+        version: u64,
+        /// An attribution of the document runs now.
+        running: bool,
+        /// How the last one ended (`ReviewStage`), when one ended since the Mac opened.
+        stage: Option<serde_json::Value>,
+        /// The `CanonDocumentView`.
+        view: serde_json::Value,
     },
     /// The Mac does not do it: `noSpace`, `busy`, `notFound`, `stale`, `invalid` or `bad`.
     #[serde(rename_all = "camelCase")]
