@@ -15,7 +15,7 @@ use crate::hub::{Agents, Hub, HubConfig, Identity, MacTarget, Session, pair};
 use crate::store;
 use crate::sync::{Call, Reply, SyncContext, SyncHost};
 
-type Test = Result<(), Box<dyn Error>>;
+pub(super) type Test = Result<(), Box<dyn Error>>;
 
 const PART: &str = "branches/part-1.md";
 const TEXT: &str = "---\ntype: Branch\nx-vivarium-level: part\ntitle: Parte (I)\n---\n\nPrimera frase, con tilde: así.\n\nSegunda frase, la del medio.\n\nTercera frase, la del final.\n";
@@ -36,7 +36,7 @@ fn write_all(root: &Path, files: &[(&str, Vec<u8>)]) -> Test {
     Ok(())
 }
 
-fn git(root: &Path, args: &[&str]) -> Result<String, Box<dyn Error>> {
+pub(super) fn git(root: &Path, args: &[&str]) -> Result<String, Box<dyn Error>> {
     let out = Command::new("git")
         .args([
             "-c",
@@ -55,22 +55,22 @@ fn git(root: &Path, args: &[&str]) -> Result<String, Box<dyn Error>> {
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_owned())
 }
 
-struct Side {
-    engine: Engine,
-    root: tempfile::TempDir,
+pub(super) struct Side {
+    pub(super) engine: Engine,
+    pub(super) root: tempfile::TempDir,
     _events: mpsc::Receiver<EngineEvent>,
 }
 
 impl Side {
-    fn path(&self, relative: &str) -> PathBuf {
+    pub(super) fn path(&self, relative: &str) -> PathBuf {
         self.root.path().join(relative)
     }
 
-    fn read(&self, relative: &str) -> Result<Vec<u8>, Box<dyn Error>> {
+    pub(super) fn read(&self, relative: &str) -> Result<Vec<u8>, Box<dyn Error>> {
         Ok(fs::read(self.path(relative))?)
     }
 
-    fn text(&self, relative: &str) -> Result<String, Box<dyn Error>> {
+    pub(super) fn text(&self, relative: &str) -> Result<String, Box<dyn Error>> {
         Ok(String::from_utf8(self.read(relative)?)?)
     }
 }
@@ -119,12 +119,12 @@ fn phone_side() -> Result<Side, Box<dyn Error>> {
     })
 }
 
-struct World {
-    mac: Side,
-    phone: Side,
-    hub: Hub,
-    me: Identity,
-    target: MacTarget,
+pub(super) struct World {
+    pub(super) mac: Side,
+    pub(super) phone: Side,
+    pub(super) hub: Hub,
+    pub(super) me: Identity,
+    pub(super) target: MacTarget,
     _folder: tempfile::TempDir,
 }
 
@@ -193,14 +193,14 @@ async fn world() -> Result<World, Box<dyn Error>> {
 }
 
 /// A world whose phone has made its first copy.
-async fn world_synced() -> Result<World, Box<dyn Error>> {
+pub(super) async fn world_synced() -> Result<World, Box<dyn Error>> {
     let world = world().await?;
     world.sync().await?;
     Ok(world)
 }
 
 impl World {
-    async fn sync(&self) -> Result<SyncReport, SyncError> {
+    pub(super) async fn sync(&self) -> Result<SyncReport, SyncError> {
         self.phone
             .engine
             .sync_with_mac(&self.me, &self.target, "iPhone de prueba", &|_| {})
@@ -713,6 +713,10 @@ impl SyncHost for Hostile {
                 data: crate::sync::encode(b"x"),
             },
             Call::Put { hash, total, .. } => Reply::Stored { hash, have: total },
+            Call::NoteDigests => Reply::NoteDigests {
+                parts: [("../evil.md".to_owned(), store::hash(b"x"))].into(),
+            },
+            Call::Notes { .. } => Reply::refused("bad"),
         }
     }
 }
@@ -903,7 +907,7 @@ async fn a_text_the_mac_changed_outside_vivarium_is_in_the_history_the_phone_is_
 }
 
 /// A new tree with a Zeed, one root accepted and one discarded: its work starts with a decision log of its own.
-fn a_new_tree() -> super::TreeDraft {
+pub(super) fn a_new_tree() -> super::TreeDraft {
     use super::{RootDecision, RootIdea, RootIdeaCard, TreeDetails, Zeed};
     let card = |type_id: &str, name: &str, decision| RootIdeaCard {
         idea: RootIdea {
@@ -972,8 +976,12 @@ async fn a_tree_created_on_the_phone_reaches_the_mac_with_its_files_and_is_recor
     assert_eq!(world.phone.engine.sync_state()?.snapshots, 1);
     assert_eq!(world.sync().await?.conflicts, 0);
     assert_the_mac_recorded_the_tree(&world)?;
-    // What never travels stays on the phone, and nothing waits to be sent again.
-    assert!(!world.mac.path("las-noches-largas/.vivarium").exists());
+    // What never travels stays on the phone, and nothing waits to be sent again. The work's hidden folder on the Mac holds only the
+    // decision log its own engine wrote from what she decided (the Mac's record, 2026-12-21).
+    let hidden: Vec<_> = std::fs::read_dir(world.mac.path("las-noches-largas/.vivarium"))?
+        .map(|entry| entry.map(|entry| entry.file_name()))
+        .collect::<Result<_, _>>()?;
+    assert_eq!(hidden, ["decisions.jsonl"]);
     let state = world.phone.engine.sync_state()?;
     assert_eq!((state.files, state.snapshots), (0, 0));
     Ok(())

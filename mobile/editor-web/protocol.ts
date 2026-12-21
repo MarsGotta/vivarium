@@ -2,7 +2,7 @@
 // the two ends of the bridge cannot drift. Everything that crosses is the engine's own payload: `Block[]` goes in and
 // `BlockEdit[]` comes out, exactly as the desktop's `open_branch` and `save_branch` carry them. The WebView never sees or makes
 // Markdown: the engine composes it (`compose_markdown` in the bridge), which is what keeps the author's bytes.
-import type { Block, BlockEdit, CommentCard, DraftCursor, CommentEditState, CommentPlacement, CommentRange, MentionMark, MentionParagraph, NormSlip, SpellingParagraph, SpellingResult } from '../../ui/src/engine/bindings';
+import type { Block, BlockEdit, CommentCard, DraftCursor, CommentEditState, CommentPlacement, CommentRange, MentionMark, MentionParagraph, NormSlip, SpellingParagraph, SpellingResult, TextSettings } from '../../ui/src/engine/bindings';
 import type { SpellingTarget } from '../../ui/src/editor/spelling-marks';
 
 export type { SpellingTarget };
@@ -18,6 +18,8 @@ export type ToEditor =
   /** The engine saved these edits: the editor now knows the blocks they name. */
   | { type: 'acknowledge'; edits: BlockEdit[] }
   | { type: 'scheme'; scheme: Scheme }
+  /** How her text looks, as Ajustes keeps it: the font and the size (the desktop's `TextSettings`). */
+  | { type: 'text'; text: TextSettings }
   | { type: 'focus' }
   /** Takes the keyboard where the caret is, without moving it: what dictating needs. */
   | { type: 'focusCaret' }

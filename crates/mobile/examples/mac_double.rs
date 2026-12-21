@@ -3,14 +3,80 @@
 //! its agent is whatever `claude` the login shell names: the journeys point it at the repo's fake Claude Code, so no model runs.
 //!
 //! `mac_double <space-copy> <hub-folder> <payload-file> <stop-file>` writes the pairing code into the payload file and serves until
-//! the stop file appears.
+//! the stop file appears. A journey can make the author act on the Mac as the desktop's review card does: an `act.json` beside the
+//! stop file (`[{"work","part","id","kind":"resolve"|"reject"}]`) is carried out by the engine and renamed `act.done.json`, with
+//! what each came to.
 
 use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use vivarium_engine::{Agents, Engine, Hub, HubConfig, PairingPayload};
+use vivarium_engine::{Agents, CommentAction, Engine, EngineError, Hub, HubConfig, PairingPayload};
+
+/// One decision of the author's on a card of the Mac, as a journey asks it.
+#[derive(serde::Deserialize)]
+struct Act {
+    work: String,
+    part: String,
+    id: String,
+    kind: String,
+}
+
+/// The review's action for one act.
+fn action_of(step: &Act) -> Result<CommentAction, Box<dyn std::error::Error>> {
+    match step.kind.as_str() {
+        "resolve" => Ok(CommentAction::Resolve {
+            id: step.id.clone(),
+        }),
+        "reject" => Ok(CommentAction::Reject {
+            id: step.id.clone(),
+            proposal: None,
+            reason: None,
+        }),
+        other => Err(format!("not an act: {other}").into()),
+    }
+}
+
+/// Carries out one act with the engine's own review, as the desktop's card does. A card read while a sync wrote the part's records is
+/// stale, as on the desktop: it is read again and the act taken once more.
+fn act(engine: &Engine, step: &Act) -> Result<(), Box<dyn std::error::Error>> {
+    for _ in 0..10 {
+        let shown = engine.open_branch(&step.work, &step.part)?;
+        let done = engine.comment_action(
+            &step.work,
+            &step.part,
+            &shown.revision,
+            action_of(step)?,
+            "2026-12-15",
+            "2026-12-15T10:00:00Z",
+        );
+        match done {
+            Err(EngineError::StaleComment) => std::thread::sleep(Duration::from_millis(500)),
+            other => return other.map(|_| ()).map_err(Into::into),
+        }
+    }
+    Err("the card stayed stale".into())
+}
+
+/// Carries out the acts a journey left beside the stop file, if any, and says what each came to.
+fn acts(engine: &Engine, stop: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    let folder = stop.parent().ok_or("no folder")?;
+    let Ok(text) = std::fs::read_to_string(folder.join("act.json")) else {
+        return Ok(());
+    };
+    std::fs::remove_file(folder.join("act.json"))?;
+    let steps: Vec<Act> = serde_json::from_str(&text)?;
+    let done: Vec<String> = steps
+        .iter()
+        .map(|step| match act(engine, step) {
+            Ok(()) => format!("{}: done", step.id),
+            Err(error) => format!("{}: {error}", step.id),
+        })
+        .collect();
+    std::fs::write(folder.join("act.done.json"), serde_json::to_string(&done)?)?;
+    Ok(())
+}
 
 fn hub(space: &Path, folder: &Path) -> Result<(Engine, Hub), Box<dyn std::error::Error>> {
     let (events, inbox) = std::sync::mpsc::channel();
@@ -50,7 +116,7 @@ fn run(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
             "usage: mac_double <space-copy> <hub-folder> <payload-file> <stop-file>".into(),
         );
     };
-    let (_engine, hub) = hub(Path::new(space), Path::new(folder))?;
+    let (engine, hub) = hub(Path::new(space), Path::new(folder))?;
     hub.open_pairing()?;
     std::fs::write(payload, code(&hub)?)?;
     println!("listening on {}", hub.port().unwrap_or(0));
@@ -58,6 +124,9 @@ fn run(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
         if let Some(asked) = hub.view().confirm {
             println!("pairing {} with {}", asked.name, asked.code);
             hub.confirm_pairing();
+        }
+        if let Err(error) = acts(&engine, Path::new(stop)) {
+            eprintln!("act: {error}");
         }
         std::thread::sleep(Duration::from_millis(200));
     }

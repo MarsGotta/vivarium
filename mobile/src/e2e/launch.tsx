@@ -14,19 +14,40 @@ import { pinClock } from '../model/clock';
 import { Waiting } from '../screens/PairingSheet';
 import { usePalette } from '../theme/palette';
 import { note } from './note';
+import { firstNote, runSteps } from './notes';
 import { buildOrientation, hold } from './orientation';
-import { parsePlan } from './plan';
+import { parsePlan, type LaunchPlan } from './plan';
 import { AppModal } from '../ui/modal';
 
 /** A launch's plan is carried out once per process: the effect below runs again whenever the hooks it uses change, and a second
  * pairing with the same code is refused by the Mac (and may leave the phone holding keys the Mac never saw). */
 let carriedOut = false;
 
+/** The note she settles on the sheet, once it waits, and the plan's notes and decisions: each taken once per launch. */
+let settledNote = false;
+let notesTaken = false;
+
 export function E2eLaunch() {
-  const { choose } = useSpace();
+  const { choose, space, reload } = useSpace();
   const { pair } = useHub();
-  const { openSheet } = useSync();
+  const { openSheet, state, resolve, now: syncNow } = useSync();
   const [code, setCode] = useState<string | null>(null);
+  const [plan, setPlan] = useState<LaunchPlan | null>(null);
+  useEffect(() => {
+    if (!plan?.notes || !space || notesTaken) return;
+    notesTaken = true;
+    const done = runSteps(space, plan.notes, new Date().toISOString().slice(0, 10), new Date().toISOString());
+    note('notes-steps.json', { done });
+    reload();
+    syncNow('manual');
+  }, [plan, space, reload, syncNow]);
+  useEffect(() => {
+    const held = firstNote(state.conflicts);
+    if (!plan?.choose || !held || settledNote) return;
+    settledNote = true;
+    resolve(held.path, plan.choose, held.id);
+    note('notes-choice.json', { ...held, choice: plan.choose });
+  }, [plan, state.conflicts, resolve]);
   const p = usePalette();
   const insets = useRef<EdgeInsets | null>(null);
   insets.current = useSafeAreaInsets();
@@ -43,6 +64,7 @@ export function E2eLaunch() {
     const file = new File(Paths.document, 'e2e.json');
     if (!file.exists) return;
     const plan = parsePlan(file.textSync());
+    setPlan(plan);
     if (plan.now) pinClock(plan.now);
     if (plan.scheme) Appearance.setColorScheme(plan.scheme);
     if (plan.work) choose(plan.work);

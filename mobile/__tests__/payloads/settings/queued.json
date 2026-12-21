@@ -1,0 +1,41 @@
+[
+  {
+    "at": "2026-12-15T09:41:00Z",
+    "branchId": "",
+    "call": {
+      "choice": {
+        "effort": "low",
+        "model": "sonnet",
+        "task": "chat"
+      },
+      "id": "queued-models",
+      "type": "models"
+    },
+    "id": "queued-models",
+    "kind": "models",
+    "reason": null,
+    "state": "waiting",
+    "text": "",
+    "workId": ""
+  },
+  {
+    "at": "2026-12-15T09:41:00Z",
+    "branchId": "",
+    "call": {
+      "edits": [
+        {
+          "kind": "add",
+          "word": "Ondarreta"
+        }
+      ],
+      "id": "queued-spelling",
+      "type": "spelling"
+    },
+    "id": "queued-spelling",
+    "kind": "spelling",
+    "reason": null,
+    "state": "waiting",
+    "text": "",
+    "workId": ""
+  }
+]

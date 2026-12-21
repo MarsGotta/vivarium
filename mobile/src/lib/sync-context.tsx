@@ -141,10 +141,11 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   }, [readState]);
 
   const resolve = useCallback(
-    (path: string, choice: 'mine' | 'mac') => {
+    (path: string, choice: 'mine' | 'mac', note?: string | null) => {
       if (!space) return;
       try {
-        space.resolveSyncConflict(path, choice);
+        if (note) space.resolveNoteConflict(path, note, choice);
+        else space.resolveSyncConflict(path, choice);
       } catch {
         return;
       }

@@ -2,19 +2,18 @@
 // edit the first two by hand, written through the engine's store. «Pulir mi voz» is the desktop's setting, kept by the Mac: the switch
 // asks the Mac to change it (through the queue when the Mac is away) and shows it as the Mac last said, with what waits under it.
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
-import { useAi } from '../lib/ai-context';
 import { useRead } from '../lib/use-read';
 import { useWork } from '../lib/use-work';
 import { nowSeconds, zoneSeconds } from '../model/clock';
-import { polishCall, polishPress, polishRow } from '../model/entries';
 import { voiceCopy } from '../model/notebook-copy';
 import { gapCards, hasVoice, logRows, parseVoice, passageCards, traitRows, traitsText } from '../model/voice';
 import { usePalette } from '../theme/palette';
 import { Btn, Card, Foot, Group, Row, Sec, prose } from '../ui/kit';
 import { Page, Quiet, Seg, Switch } from '../ui/page';
+import { usePolish } from './use-polish';
 import type { VoiceKindView, VoiceView } from '@engine/bindings';
 
 type Tab = 'current' | 'ideal' | 'distance';
@@ -121,28 +120,7 @@ function Kind({ kind, tab, many, editing, draft, setDraft }: { kind: VoiceKindVi
 
 /** «Pulir mi voz»: the switch as the Mac keeps it, and what she asked of it that waits for the Mac. */
 function Polish({ known, onChanged, pressAtLaunch }: { known: boolean; onChanged: () => void; pressAtLaunch: boolean }) {
-  const { standing, queue, client, refresh, onSent } = useAi();
-  const row = polishRow(known, queue, standing);
-  // How the Mac keeps it is read when the screen opens, and the phone keeps the answer.
-  useEffect(() => {
-    if (standing === 'ready' && client) void client.ask(polishCall(null), false).then(onChanged);
-  }, [standing, client, onChanged]);
-  useEffect(() => onSent((sent) => (sent.conversationId === 'polish' ? onChanged() : undefined)), [onSent, onChanged]);
-  const press = useCallback(async () => {
-    if (!client || !row.enabled) return;
-    const next = polishPress(row);
-    if (next.kind === 'discard') client.discard(next.id);
-    else await client.submit(polishCall(next.polish), '');
-    refresh();
-    onChanged();
-  }, [client, row, refresh, onChanged]);
-  const pressed = useRef(false);
-  useEffect(() => {
-    // A launch presses once the switch can be pressed: the Mac is known once the hub has read it.
-    if (!pressAtLaunch || pressed.current || !client || !row.enabled) return;
-    pressed.current = true;
-    void press();
-  }, [pressAtLaunch, client, row.enabled, press]);
+  const { row, press } = usePolish(known, onChanged, pressAtLaunch);
   return (
     <>
       <Sec>{voiceCopy.polish}</Sec>

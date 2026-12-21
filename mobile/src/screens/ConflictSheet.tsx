@@ -1,5 +1,5 @@
-// The sheet where she chooses between her version of a text and the Mac's. It lists the paragraphs both changed; nothing is chosen by
-// itself, and she can also close it and edit the text to keep both.
+// The sheet where she chooses between her version of a text and the Mac's, or of a note both changed. It lists the paragraphs both
+// changed, or the two versions of the note; nothing is chosen by itself, and she can also close it and edit the text to keep both.
 import { ScrollView, Text, View } from 'react-native';
 
 import { useSpace } from '../lib/space-context';
@@ -40,7 +40,7 @@ export function ConflictSheet() {
             <Text accessibilityRole="header" style={{ marginTop: 18, fontSize: 17, fontWeight: '600', textAlign: 'center', color: p.ink }}>
               {item.title}
             </Text>
-            <Text style={{ marginTop: 8, fontSize: 15, lineHeight: 21, textAlign: 'center', color: p.ink2 }}>{words.sheet.lead}</Text>
+            <Text style={{ marginTop: 8, fontSize: 15, lineHeight: 21, textAlign: 'center', color: p.ink2 }}>{item.lead}</Text>
             <ScrollView style={{ marginTop: 14 }} contentContainerStyle={{ gap: 10 }}>
               {item.note ? <Text testID="sync-binary" style={{ fontSize: 15, lineHeight: 21, color: p.ink2 }}>{item.note}</Text> : null}
               {item.rows.map((row) => (
@@ -53,11 +53,11 @@ export function ConflictSheet() {
                 </Card>
               ))}
             </ScrollView>
-            <Text style={{ marginTop: 12, fontSize: 13, lineHeight: 18, textAlign: 'center', color: p.ink3 }}>{words.sheet.hint}</Text>
+            <Text style={{ marginTop: 12, fontSize: 13, lineHeight: 18, textAlign: 'center', color: p.ink3 }}>{item.hint}</Text>
             {!item.canKeepMac ? <Text style={{ marginTop: 6, fontSize: 13, lineHeight: 18, textAlign: 'center', color: p.ink3 }}>{words.sheet.noMac}</Text> : null}
             <View style={{ marginTop: 14, gap: 8 }}>
-              <Btn wide label={words.sheet.keepMine} onPress={() => resolve(item.path, 'mine')} testID="sync-keep-mine" />
-              <Btn wide variant="secondary" disabled={!item.canKeepMac} label={words.sheet.keepMac} onPress={() => resolve(item.path, 'mac')} testID="sync-keep-mac" />
+              <Btn wide label={words.sheet.keepMine} onPress={() => resolve(item.path, 'mine', item.noteId)} testID="sync-keep-mine" />
+              <Btn wide variant="secondary" disabled={!item.canKeepMac} label={words.sheet.keepMac} onPress={() => resolve(item.path, 'mac', item.noteId)} testID="sync-keep-mac" />
               <Btn wide variant="quiet" label={words.sheet.close} onPress={closeSheet} testID="sync-close" />
             </View>
           </View>

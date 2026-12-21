@@ -6,6 +6,7 @@ import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import type { Answer, FromEditor, Question, Scheme, SpellingTarget, ToEditor } from '../../editor-web/protocol';
 import type { CommentEditState } from '@engine/bindings';
 import { EDITOR_HTML } from '../generated/editor-html';
+import { useLook } from '../lib/look-context';
 import type { Block, BlockEdit } from '../model/blocks';
 import { parseFromEditor, scriptFor } from './bridge';
 
@@ -52,8 +53,9 @@ export const EditorView = forwardRef<EditorHandle, Props>(function EditorView(pr
   const questions = useRef(new Map<number, (answer: Answer) => void>());
   const counter = useRef(0);
   const loads = useRef<(() => void)[]>([]);
-  const latest = useRef({ blocks, verse, scheme });
-  latest.current = { blocks, verse, scheme };
+  const { text } = useLook();
+  const latest = useRef({ blocks, verse, scheme, text });
+  latest.current = { blocks, verse, scheme, text };
 
   const send = useCallback((message: ToEditor) => {
     if (!ready.current) queue.current.push(message);
@@ -86,6 +88,7 @@ export const EditorView = forwardRef<EditorHandle, Props>(function EditorView(pr
   );
 
   useEffect(() => send({ type: 'scheme', scheme }), [scheme, send]);
+  useEffect(() => send({ type: 'text', text }), [text, send]);
   useEffect(() => send({ type: 'editable', editable }), [editable, send]);
   useEffect(() => {
     if (blocks) send({ type: 'load', blocks: [...blocks], verse });
@@ -99,9 +102,9 @@ export const EditorView = forwardRef<EditorHandle, Props>(function EditorView(pr
         case 'ready': {
           ready.current = true;
           // What was asked before the page was there goes now, in order; the scheme first so the first paint is right.
-          const first: ToEditor[] = [{ type: 'scheme', scheme: latest.current.scheme }];
+          const first: ToEditor[] = [{ type: 'scheme', scheme: latest.current.scheme }, { type: 'text', text: latest.current.text }];
           if (latest.current.blocks) first.push({ type: 'load', blocks: [...latest.current.blocks], verse: latest.current.verse });
-          const rest = queue.current.filter((m) => m.type !== 'scheme' && m.type !== 'load');
+          const rest = queue.current.filter((m) => m.type !== 'scheme' && m.type !== 'text' && m.type !== 'load');
           queue.current = [];
           for (const m of [...first, ...rest]) web.current?.injectJavaScript(scriptFor(m));
           break;

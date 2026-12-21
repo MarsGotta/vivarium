@@ -138,6 +138,51 @@ pub enum AiCall {
         /// What she decided, with the exact names she confirms.
         action: LineChoice,
     },
+    /// The roots she accepted or discarded in the conversation that started a tree on the phone, carried once the tree's files
+    /// are on the Mac: the Mac's engine writes them in the work's decision log as its own `create_tree` does. `id` is the phone's
+    /// own id for it.
+    RecordTree {
+        /// The phone's id for this request.
+        id: String,
+        /// What she decided.
+        record: crate::engine::TreeRecord,
+    },
+    /// Something else she did on the phone that the desktop keeps in a work's hidden files (a decision on a review card, a norm
+    /// check, a word or name left alone, an alias kept): the Mac's engine writes it with the desktop's own functions. `id` is the
+    /// phone's own id for it.
+    Record {
+        /// The phone's id for this request.
+        id: String,
+        /// What she did.
+        record: crate::engine::PhoneRecord,
+    },
+    /// «Qué modelo hace cada tarea»: the model and the effort of one task, chosen on the Mac as its Ajustes keeps them, or only read
+    /// when `choice` is none. `id` is the phone's own id for this request.
+    Models {
+        /// The phone's id for this request.
+        id: String,
+        /// What she chose, or none to read them.
+        choice: Option<ModelChoice>,
+    },
+    /// «Ortografía y norma»: her own dictionary and the norm rules, changed on the Mac in order as its Ajustes changes them, or only
+    /// read when `edits` is empty. `id` is the phone's own id for this request.
+    Spelling {
+        /// The phone's id for this request.
+        id: String,
+        /// What she changed, oldest first.
+        edits: Vec<crate::language::SpellingEdit>,
+    },
+}
+
+/// The model and the effort the author chose for one task: none takes it back to the default, as on the desktop.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ModelChoice {
+    /// The task.
+    pub task: crate::settings::Task,
+    /// The model, or none for the default.
+    pub model: Option<String>,
+    /// The effort, or none for the default.
+    pub effort: Option<crate::agent::Effort>,
 }
 
 /// What the author decides of what the AI proposed for a canon line.
@@ -164,6 +209,8 @@ impl AiCall {
                 Some(id)
             }
             Self::Polish { id, .. } | Self::Attribute { id, .. } => Some(id),
+            Self::RecordTree { id, .. } | Self::Record { id, .. } => Some(id),
+            Self::Models { id, .. } | Self::Spelling { id, .. } => Some(id),
             _ => None,
         }
     }
@@ -174,7 +221,14 @@ impl AiCall {
         {
             new.clone_into(id);
         }
-        if let Self::Polish { id, .. } | Self::Attribute { id, .. } = self {
+        if let Self::Polish { id, .. }
+        | Self::Attribute { id, .. }
+        | Self::RecordTree { id, .. }
+        | Self::Record { id, .. } = self
+        {
+            new.clone_into(id);
+        }
+        if let Self::Models { id, .. } | Self::Spelling { id, .. } = self {
             new.clone_into(id);
         }
     }
@@ -195,8 +249,13 @@ impl AiCall {
             Self::Attribute { work_id, .. }
             | Self::Attribution { work_id, .. }
             | Self::DecideLine { work_id, .. } => work_id,
+            Self::RecordTree { record, .. } => &record.work_id,
+            // A record names its work inside it; the queue never holds one.
+            Self::Record { .. } => "",
             // The voice belongs to the author space, not to a work.
             Self::Polish { .. } => "",
+            // So do the models of the tasks and her dictionary.
+            Self::Models { .. } | Self::Spelling { .. } => "",
         }
     }
 }
@@ -267,6 +326,25 @@ pub enum AiReply {
         stage: Option<serde_json::Value>,
         /// The `CanonDocumentView`.
         view: serde_json::Value,
+    },
+    /// The decisions of a tree are in the Mac's record: written now, or already (`repeated`).
+    #[serde(rename_all = "camelCase")]
+    Recorded {
+        /// The Mac had them already and wrote nothing.
+        repeated: bool,
+    },
+    /// The `TaskRoute[]` of «Qué modelo hace cada tarea» as the Mac keeps them now: they live in the Mac's own settings, which no
+    /// sync carries, and depend on whether Codex is connected there.
+    #[serde(rename_all = "camelCase")]
+    Models {
+        /// The routes.
+        routes: serde_json::Value,
+    },
+    /// The `SpellingSettings` the Mac keeps now: her own dictionary and the norm rules, which live in the Mac's own settings.
+    #[serde(rename_all = "camelCase")]
+    Spelling {
+        /// The settings.
+        settings: serde_json::Value,
     },
     /// The Mac does not do it: `noSpace`, `busy`, `notFound`, `stale`, `invalid` or `bad`.
     #[serde(rename_all = "camelCase")]

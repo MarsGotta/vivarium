@@ -6,8 +6,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 
 import { Donde } from '../docs/donde';
-import { DocFrame, ReadState, goBack, type SegmentOption } from '../docs/chrome';
-import { Escaleta } from '../docs/escaleta';
+import { DocFrame, ReadState, goBack } from '../docs/chrome';
 import { Guia } from '../docs/guia';
 import { Semilla } from '../docs/semilla';
 import { Tono } from '../docs/tono';
@@ -15,9 +14,9 @@ import { useDocView } from '../lib/use-doc';
 import { useRead } from '../lib/use-read';
 import { useSpace } from '../lib/space-context';
 import { nowSeconds, zoneSeconds } from '../model/clock';
-import { DOCUMENT_FILES, GUIDE_ID, docCopy, docTitle, guideModel, outlineModel, toneModel, whereModel, zeedModel, type DocKind } from '../model/docs';
+import { DOCUMENT_FILES, GUIDE_ID, docCopy, docTitle, guideModel, toneModel, whereModel, zeedModel, type DocKind } from '../model/docs';
 import { unitOf } from '../model/library';
-import { IconButton } from '../ui/kit';
+import { OutlineDocument } from './OutlineDocument';
 import { es } from '@ui/copy/es';
 import { placeName } from '@ui/rules/notebook';
 import type { DocumentViewData, WhereWeAreView, WorkView } from '@engine/bindings';
@@ -69,7 +68,6 @@ type Frame = Pick<Parameters<typeof DocFrame>[0], 'testID' | 'title' | 'back' | 
 
 function ReadDocument({ kind, frame, work, view, author, initialMode }: { kind: Exclude<DocKind, 'whereWeAre'>; frame: Frame; work: string; view: WorkView | null; author: string; initialMode: 'recorrido' | 'tablero' }) {
   const { data, failed, reload, act } = useDocView(kind, work);
-  const [mode, setMode] = useState<'recorrido' | 'tablero'>(initialMode);
   const now = nowSeconds();
   const savedAt = data?.updatedAt ?? 0;
   const says = (change: ReturnType<typeof act>) => {
@@ -77,28 +75,7 @@ function ReadDocument({ kind, frame, work, view, author, initialMode }: { kind: 
     else if (change === 'failed') Alert.alert(docCopy.failedAction);
   };
   if (kind === 'outline') {
-    const options: SegmentOption<string>[] = [
-      { value: 'recorrido', label: docCopy.recorrido },
-      { value: 'tablero', label: docCopy.tablero },
-      { value: 'text', label: docCopy.text },
-    ];
-    const outline = data?.view.kind === 'outline' ? data.view : null;
-    return (
-      <DocFrame {...frame} switchOptions={options} switchValue={mode} onSwitch={(value) => setMode(value as 'recorrido' | 'tablero')} switchWidth={300} phoneNav={
-          <>
-            <IconButton name="sliders-horizontal" label="Hilos que se ven" disabled />
-            <IconButton name="plus" label="Episodio" disabled />
-          </>
-        }>
-        {outline?.outline ? (
-          <Escaleta view={outline.outline} model={outlineModel(outline.outline)} mode={mode} notes={outline.view.notes} onOpenPart={(id, label) => openPart(work, id, label)} onOpenBoard={() => setMode('tablero')} onMode={setMode} onText={frame.onText} />
-        ) : data ? (
-          <ReadState failed={false} onRetry={reload} />
-        ) : (
-          <ReadState failed={failed} onRetry={reload} />
-        )}
-      </DocFrame>
-    );
+    return <OutlineDocument frame={frame} work={work} data={data} failed={failed} reload={reload} initialMode={initialMode} onOpenPart={openPart} />;
   }
   return (
     <DocFrame {...frame}>

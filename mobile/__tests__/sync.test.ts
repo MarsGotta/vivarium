@@ -90,6 +90,33 @@ describe('the sheet', () => {
     expect(item.note).toBe('No se puede mostrar: elige una de las dos');
     expect(item.canKeepMac).toBe(false);
   });
+  it('lays out a note both changed: her words beside the Mac’s, how each stands, and which note her choice settles', () => {
+    const note = { id: 'n1', mine: { rationale: 'Revisar el ritmo.\n', status: 'resolved' as const }, mac: { rationale: 'Revisar el ritmo.', status: 'rejected' as const } };
+    const item = sheetItem(conflict({ hunks: [], note }), names);
+    expect(item.title).toBe('Dos versiones de una nota de «Parte (I)»');
+    expect(item.lead).toBe('Cambiaste la misma nota aquí y en el Mac. No se ha perdido nada: elige con cuál seguir.');
+    expect(item.hint).toBe('Si cierras esto, la nota espera aquí hasta que elijas.');
+    expect(item.rows).toEqual([{ key: 'n1', mine: 'Revisar el ritmo. · Resuelta', mac: 'Revisar el ritmo. · Rechazada' }]);
+    expect(item.noteId).toBe('n1');
+    expect(item.canKeepMac).toBe(true);
+  });
+  it('says which side deleted a note, and leaves an open one without a standing', () => {
+    const deleted = sheetItem(conflict({ hunks: [], note: { id: 'n2', mine: null, mac: { rationale: 'Sigue abierta.', status: 'open' } } }), names);
+    expect(deleted.rows).toEqual([{ key: 'n2', mine: 'La borraste aquí.', mac: 'Sigue abierta.' }]);
+    const gone = sheetItem(conflict({ hunks: [], note: { id: 'n3', mine: { rationale: 'Mía.', status: 'open' }, mac: null } }), names);
+    expect(gone.rows[0]?.mac).toBe('Se borró en el Mac.');
+  });
+  it('keeps the text’s own words and settles the text, not a note, for a text', () => {
+    const item = sheetItem(conflict(), names);
+    expect(item.noteId).toBeNull();
+    expect(item.lead).toBe('Cambiaste el mismo párrafo aquí y en el Mac. No se ha perdido ninguna palabra: elige con cuál seguir.');
+  });
+  it('marks a part for its text only, not for one of its notes', () => {
+    const note = { id: 'n1', mine: null, mac: null };
+    const s = state({ conflicts: [conflict({ hunks: [], note })] });
+    expect(conflictOf(s, 'tidewater', 'branches/ep1/ch-01/part-1.md')).toBeUndefined();
+    expect(syncLine({ state: s, running: false, progress: null, link: wifi }).kind).toBe('choose');
+  });
   it('finds the conflict of a part for its mark', () => {
     const s = state({ conflicts: [conflict()] });
     expect(conflictOf(s, 'tidewater', 'branches/ep1/ch-01/part-1.md')?.path).toBe('tidewater/branches/ep1/ch-01/part-1.md');

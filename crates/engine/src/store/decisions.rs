@@ -183,6 +183,36 @@ pub(super) fn append(
     Ok((SavedFile::new(&work_path.join(LOG), bytes), before))
 }
 
+/// Appends whole lines the engine composed (`lines`, each ending in a line break) under the same locks, unless the log already
+/// holds them, together and from the start of a line: lines carried twice are written once. None when nothing was written.
+pub(super) fn append_once(
+    work_path: &Path,
+    lines: &str,
+) -> io::Result<Option<(SavedFile, [u8; 32])>> {
+    let block = lines.as_bytes();
+    let Some(record) = block
+        .strip_suffix(b"\n")
+        .filter(|record| !record.is_empty())
+    else {
+        return Ok(None);
+    };
+    let _append = APPENDS.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut file = open_log(work_path)?;
+    lock_file(&file)?;
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes)?;
+    let held = bytes.starts_with(block)
+        || bytes
+            .windows(block.len() + 1)
+            .any(|window| window[0] == b'\n' && &window[1..] == block);
+    if held {
+        return Ok(None);
+    }
+    let before = super::integrity::digest(&bytes);
+    append_line(&mut file, &mut bytes, record.to_vec())?;
+    Ok(Some((SavedFile::new(&work_path.join(LOG), bytes), before)))
+}
+
 fn open_log(work_path: &Path) -> io::Result<File> {
     let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
     let work = open(work_path, flags, Mode::empty())?;
@@ -426,6 +456,37 @@ mod tests {
             branch: "branches/part-2.md",
             action: Action::Copy,
         }
+    }
+
+    const CARRIED: &str = "{\"kind\":\"acceptNewRoot\"}\n{\"kind\":\"discardNewRoot\"}\n";
+
+    #[test]
+    fn lines_carried_twice_are_written_once_after_what_the_log_holds() -> io::Result<()> {
+        let work = tempfile::tempdir()?;
+        assert!(append_once(work.path(), CARRIED)?.is_some());
+        assert!(append_once(work.path(), CARRIED)?.is_none());
+        append(work.path(), &decision(), None)?;
+        assert!(
+            append_once(work.path(), CARRIED)?.is_none(),
+            "held, not at the end"
+        );
+        assert!(append_once(work.path(), "")?.is_none());
+        let log = fs::read_to_string(work.path().join(LOG))?;
+        assert_eq!(log.lines().count(), 3);
+        assert!(log.starts_with(CARRIED));
+        Ok(())
+    }
+
+    #[test]
+    fn a_line_that_only_ends_like_a_carried_one_is_another_line() -> io::Result<()> {
+        let work = tempfile::tempdir()?;
+        fs::create_dir(work.path().join(".vivarium"))?;
+        fs::write(
+            work.path().join(LOG),
+            "{\"x\":1,\"kind\":\"acceptNewRoot\"}\n{\"kind\":\"discardNewRoot\"}\n",
+        )?;
+        assert!(append_once(work.path(), CARRIED)?.is_some());
+        Ok(())
     }
 
     #[test]

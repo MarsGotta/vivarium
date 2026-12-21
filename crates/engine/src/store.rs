@@ -63,7 +63,9 @@ pub(crate) use versions::files::{
     Base as PhoneBase, Held, Unsent, ai_queue, base as phone_base, held, keep_mac_text, mac_text,
     mark_sent, set_ai_queue, set_base as set_phone_base, set_held, unsent,
 };
+pub(crate) use versions::files::{NOTE_CONFLICTS, NOTES_BASE, RECORDS, phone_file, set_phone_file};
 pub(crate) use versions::files::{set_tree_drafts, tree_drafts};
+pub(crate) use versions::files::{set_tree_records, tree_records};
 pub(crate) use versions::phone::{Bytes, Intake, Taken, head_commit, record_intake, text_at};
 
 /// Merges two texts that both changed `base`, line by line, as `git merge-file` does.
@@ -370,6 +372,20 @@ impl Store {
         comment_id: &str,
     ) -> io::Result<()> {
         self.append_log(work, decision, Some(comment_id))
+    }
+
+    /// Appends lines the engine composed for the work's decision log, unless the log already holds them (lines carried from the
+    /// phone a second time). Says whether it wrote them.
+    pub(crate) fn append_decision_lines(&mut self, work: &Path, lines: &str) -> io::Result<bool> {
+        let proof = self.review_write(&work.join(decisions::LOG));
+        let Some((file, before)) = decisions::append_once(work, lines)? else {
+            return Ok(false);
+        };
+        if let Some(proof) = proof {
+            proof.appended(&file, before);
+        }
+        self.remember(file);
+        Ok(true)
     }
 
     fn append_log(

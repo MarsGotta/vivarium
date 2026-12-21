@@ -18,8 +18,8 @@ import { paletteFor, useScheme } from '../../theme/palette';
 
 const TAB_OF: Readonly<Record<string, TabName>> = { ramas: 'ramas', raices: 'raices', cuaderno: 'cuaderno', tu: 'tu', biblioteca: 'tu', escribir: 'ramas', ajustes: 'tu', decisiones: 'cuaderno', entregas: 'cuaderno', metricas: 'cuaderno', voz: 'tu', raiz: 'raices', mapa: 'raices', cronologia: 'raices', canon: 'raices', tipo: 'raices', documento: 'ramas' };
 
-/** Screens the iPhone pushes over the tabs (from Raíces, the Cuaderno, Tú and the work's documents): their boards draw a back link and no tab bar. */
-const PUSHED: ReadonlySet<string> = new Set(['raiz', 'mapa', 'cronologia', 'canon', 'tipo', 'decisiones', 'entregas', 'metricas', 'voz', 'documento']);
+/** Screens the iPhone pushes over the tabs (from Raíces, the Cuaderno, Tú, Ajustes and the work's documents): their boards draw a back link and no tab bar. */
+const PUSHED: ReadonlySet<string> = new Set(['raiz', 'mapa', 'cronologia', 'canon', 'tipo', 'decisiones', 'entregas', 'metricas', 'voz', 'documento', 'ajustes']);
 
 function lastSegment(segments: readonly string[]): string {
   return segments[segments.length - 1] ?? 'ramas';

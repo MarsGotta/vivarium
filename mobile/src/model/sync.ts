@@ -10,12 +10,27 @@ export interface Hunk {
   readonly phone: string;
 }
 
-/** A text both sides changed, as `Space.syncState` returns it. */
+/** One side's version of a note both changed (`Comment` in the engine, of which the sheet reads her words and how it stands). */
+export interface NoteVersion {
+  readonly rationale: string;
+  readonly status: 'open' | 'accepted' | 'rejected' | 'resolved';
+}
+
+/** A note of a part both sides changed (`NoteConflict` in the engine): her version and the Mac's, none for the side that deleted it. */
+export interface NoteConflict {
+  readonly id: string;
+  readonly mine: NoteVersion | null;
+  readonly mac: NoteVersion | null;
+}
+
+/** A text both sides changed, or a note of a part, as `Space.syncState` returns it. */
 export interface ConflictView {
   readonly path: string;
   readonly binary: boolean;
   readonly hunks: readonly Hunk[];
   readonly hasMac: boolean;
+  /** Set when what both changed is one of the part's notes. */
+  readonly note?: NoteConflict;
 }
 
 /** What the phone holds that the Mac does not, and what waits for her choice (`SyncState` in the engine). */
@@ -130,8 +145,12 @@ export interface SheetRow {
 
 export interface SheetItem {
   readonly path: string;
+  /** The note both changed, when it is a note: her choice settles that note. */
+  readonly noteId: string | null;
   readonly name: string;
   readonly title: string;
+  readonly lead: string;
+  readonly hint: string;
   readonly rows: readonly SheetRow[];
   /** A text that cannot be drawn: she can only keep one of the two whole. */
   readonly note: string | null;
@@ -140,23 +159,50 @@ export interface SheetItem {
 
 const trimEnd = (text: string): string => text.replace(/\s+$/, '');
 
+/** One side's version of a note, in the sheet's words: what it says and, once decided, how it stands; or that it was deleted. */
+export function noteText(version: NoteVersion | null, deleted: string): string {
+  if (!version) return deleted;
+  const standing = version.status === 'open' ? null : words.sheet.noteStatus[version.status];
+  return standing ? `${trimEnd(version.rationale)} · ${standing}` : trimEnd(version.rationale);
+}
+
+/** The sheet's content for a note both changed: her version and the Mac's of the note. */
+function noteItem(conflict: ConflictView, note: NoteConflict, name: string): SheetItem {
+  return {
+    path: conflict.path,
+    noteId: note.id,
+    name,
+    title: fill(words.sheet.noteTitle, { name }),
+    lead: words.sheet.noteLead,
+    hint: words.sheet.noteHint,
+    rows: [{ key: note.id, mine: noteText(note.mine, words.sheet.deletedMine), mac: noteText(note.mac, words.sheet.deletedMac) }],
+    note: null,
+    canKeepMac: true,
+  };
+}
+
 /** The sheet's content for one text: her version and the Mac's of each passage, without the line breaks that end them. */
 export function sheetItem(conflict: ConflictView, names: Names): SheetItem {
   const name = conflictName(conflict.path, names);
+  if (conflict.note) return noteItem(conflict, conflict.note, name);
   const rows = conflict.binary ? [] : conflict.hunks.map((hunk, index) => ({ key: `${index}`, mine: trimEnd(hunk.phone), mac: trimEnd(hunk.mac) }));
   return {
     path: conflict.path,
+    noteId: null,
     name,
     title: fill(words.sheet.title, { name }),
+    lead: words.sheet.lead,
+    hint: words.sheet.hint,
     rows,
     note: conflict.binary ? words.sheet.binary : null,
     canKeepMac: conflict.hasMac,
   };
 }
 
-/** The conflict of a part, when it is one of the texts waiting, for the quiet mark on its row. */
+/** The conflict of a part, when its text is one of those waiting, for the quiet mark on its row. A note of the part that waits is
+ * settled on the sheet and does not mark the text. */
 export function conflictOf(state: SyncStateView, work: string, part: string): ConflictView | undefined {
-  return state.conflicts.find((conflict) => conflict.path === `${work}/${part}`);
+  return state.conflicts.find((conflict) => conflict.path === `${work}/${part}` && !conflict.note);
 }
 
 // ---- When a sync runs ----

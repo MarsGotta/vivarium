@@ -35,7 +35,7 @@ impl Default for SpellingSettings {
     }
 }
 
-#[derive(Deserialize, TS)]
+#[derive(Clone, Debug, Deserialize, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum SpellingEdit {
     Enable {
@@ -93,7 +93,7 @@ pub struct IgnoredWords {
 }
 
 /// Which of the work's ignored lists changes, and how.
-#[derive(Deserialize, TS)]
+#[derive(Clone, Debug, Deserialize, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum IgnoreEdit {
     /// Stops marking a misspelt word in this work.
@@ -415,7 +415,40 @@ pub(crate) fn settings(
     Ok(next)
 }
 
-fn apply_edit(
+/// Puts `next` in place of the space's spelling settings, through the store: what another device keeps of her dictionary and the
+/// norm rules. The other settings of the file stay as they are.
+pub(crate) fn replace(
+    root: &Path,
+    store: &mut Store,
+    next: &SpellingSettings,
+) -> Result<SpellingSettings, EngineError> {
+    let current = settings(root, store, None)?;
+    if &current == next {
+        return Ok(current);
+    }
+    let (_lock, mut file) = store::review::space_settings(root)?;
+    let mut data = file.decode::<Map<String, Value>>()?.unwrap_or_default();
+    let mut fields = data
+        .get("spelling")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
+    fields.insert("enabled".into(), Value::Bool(next.enabled));
+    fields.insert("words".into(), serde_json::json!(next.words));
+    data.insert("spelling".into(), Value::Object(fields));
+    let mut norm = data
+        .get("norm")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
+    norm.insert("disabled".into(), serde_json::json!(next.norm_disabled));
+    data.insert("norm".into(), Value::Object(norm));
+    file.save(store, &data)?;
+    Ok(next.clone())
+}
+
+/// The settings with one change made, as the desktop's Ajustes makes it.
+pub(crate) fn apply_edit(
     mut current: SpellingSettings,
     edit: SpellingEdit,
 ) -> Result<SpellingSettings, EngineError> {

@@ -151,6 +151,13 @@ pub enum Call {
         /// Where the piece starts.
         offset: u64,
     },
+    /// What each of the Mac's parts with notes comes to, in one hash per part.
+    NoteDigests,
+    /// One part's notes, which the Mac merges note by note into its own.
+    Notes {
+        /// The part's notes on the phone, with what it last agreed with the Mac.
+        part: crate::engine::PartNotes,
+    },
 }
 
 /// What the Mac answers.
@@ -184,6 +191,16 @@ pub enum Reply {
         offset: u64,
         /// The bytes, base64.
         data: String,
+    },
+    /// Each of the Mac's parts with notes, by its path, with what its notes come to.
+    NoteDigests {
+        /// The digests by part.
+        parts: BTreeMap<String, String>,
+    },
+    /// A part's notes as the Mac holds them after taking the phone's in.
+    Notes {
+        /// The notes, and the ones both sides changed.
+        merged: crate::engine::MergedNotes,
     },
     /// The Mac does not do it, and why: `noSpace`, `noVersions`, `tooBig`, `path`, `busy` or `bad`.
     Refused {

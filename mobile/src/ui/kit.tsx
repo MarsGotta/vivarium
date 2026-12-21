@@ -65,6 +65,8 @@ export interface RowProps {
   readonly current?: boolean;
   readonly strong?: boolean;
   readonly title: string;
+  /** The title drawn in its own face: a font's name in that font, as the desktop's Apariencia draws it. */
+  readonly titleStyle?: TextStyle;
   readonly detail?: string;
   /** `.vm-r`: the quiet word on the right. */
   readonly meta?: string;
@@ -84,7 +86,7 @@ export interface RowProps {
 /** `.vm-row`: 44 points tall at the least, 17 points of text, an icon in moss, a word and a chevron on the right. */
 export function Row(props: RowProps) {
   const p = usePalette();
-  const { icon, indent, current, strong, title, detail, meta, chevron, inert, dimmed, warn, leading, trailing, onPress, separator, testID } = props;
+  const { icon, indent, current, strong, title, titleStyle, detail, meta, chevron, inert, dimmed, warn, leading, trailing, onPress, separator, testID } = props;
   const left = indent === 2 ? 60 : indent === 1 ? 40 : 16;
   const pressable = onPress !== undefined && !dimmed;
   return (
@@ -115,7 +117,7 @@ export function Row(props: RowProps) {
       {icon ? <Icon name={icon} size={22} color={p.moss} /> : null}
       {leading}
       <View style={{ flexShrink: 1, flexGrow: 1 }}>
-        <Text numberOfLines={2} style={{ fontSize: indent ? 15 : 17, lineHeight: 22, color: p.ink, fontWeight: strong ? '600' : '400' }}>
+        <Text numberOfLines={2} style={[{ fontSize: indent ? 15 : 17, lineHeight: 22, color: p.ink, fontWeight: strong ? '600' : '400' }, titleStyle]}>
           {title}
         </Text>
         {detail ? <Text style={{ fontSize: 13, lineHeight: 18, color: p.ink3 }}>{detail}</Text> : null}

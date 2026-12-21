@@ -196,8 +196,10 @@ export function Tono({ model, work, onDial, onVoice }: { model: ToneModel; work:
   const wide = useWide();
   const { width } = useWindowDimensions();
   const [all, setAll] = useState(false);
-  const shownHeads = wide ? (all ? model.heads : model.heads.slice(0, 4)) : model.heads;
-  const seeAll = model.heads.length > (wide ? 4 : 2);
+  // The desktop shows its first heads and «Ver las N» the rest: four on the iPad's page, two on the iPhone's, as their boards draw.
+  const first = wide ? 4 : 2;
+  const shownHeads = all ? model.heads : model.heads.slice(0, first);
+  const seeAll = model.heads.length > first;
   const dials = (
     <View testID="dials" style={wide ? { flex: 1, padding: 16, paddingHorizontal: 18, borderRadius: 12, backgroundColor: p.raised, boxShadow: `0 0 0 1px ${p.line}` } : { backgroundColor: p.raised, borderRadius: 12, overflow: 'hidden' }}>
       {wide ? (
@@ -229,7 +231,9 @@ export function Tono({ model, work, onDial, onVoice }: { model: ToneModel; work:
           ) : null}
         </View>
       ) : (
-        <Sec more={seeAll ? (all ? copy.seeFewer : copy.seeAll.replace('{n}', String(model.heads.length))) : undefined}>{copy.heads}</Sec>
+        <Sec more={seeAll ? (all ? copy.seeFewer : copy.seeAll.replace('{n}', String(model.heads.length))) : undefined} onMore={() => setAll(!all)} testID="see-heads">
+          {copy.heads}
+        </Sec>
       )}
       {wide ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>

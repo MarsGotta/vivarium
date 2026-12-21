@@ -6,6 +6,7 @@ import type { Space } from 'vivarium-bridge';
 import type { IgnoredWords, SpellingCheck, SpellingEdit, SpellingSettings, IgnoreEdit } from '@engine/bindings';
 
 import type { EditorHandle } from '../editor/EditorView';
+import { useAi } from '../lib/ai-context';
 import { attempt } from '../lib/review-bridge';
 import { NO_SPELLING, SPELLING_PAUSE_MS, SpellingDriver, type Cancel, type SpellingEnginePort, type SpellingPagePort, type SpellingState } from '../model/spelling';
 import type { SpellingTarget } from '../../editor-web/protocol';
@@ -52,6 +53,7 @@ export function useSpelling(ports: { space: SpaceHandle | null; work: string; pa
   const [menu, setMenu] = useState<SpellingMenuState | null>(null);
   const [failed, setFailed] = useState(false);
   const live = useRef<Cancel | null>(null);
+  const { refresh: aiRefresh, flush: aiFlush } = useAi();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const driver = useMemo(() => (space ? new SpellingDriver(enginePort(space, work), pagePort(editor), setState) : null), [space, work, editor]);
@@ -122,12 +124,15 @@ export function useSpelling(ports: { space: SpaceHandle | null; work: string; pa
       setMenu(null);
       if (!space) return;
       const edit: SpellingEdit = { kind: 'add', word };
-      const out = attempt<SpellingSettings>(() => space.spellingSettings(JSON.stringify(edit)));
+      // Her dictionary is the Mac's too: the word counts here at once and waits for the Mac in the queue.
+      const out = attempt<SpellingSettings>(() => space.changeSpelling(JSON.stringify(edit)));
       setFailed(out.kind !== 'done');
+      aiRefresh();
+      void aiFlush();
       driver?.forget();
       later(true);
     },
-    [space, driver, later],
+    [space, driver, later, aiRefresh, aiFlush],
   );
 
   /** «Ignorar en este árbol»: the word is left alone in this work, in the work's own sidecar. */

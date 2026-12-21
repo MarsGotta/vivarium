@@ -32,6 +32,11 @@ const SENT: &str = ".vivarium/phone/sent.json";
 const CONFLICTS: &str = ".vivarium/phone/conflicts.json";
 const AI_QUEUE: &str = ".vivarium/phone/ai-queue.json";
 const TREE_DRAFTS: &str = ".vivarium/phone/new-trees.json";
+const TREE_RECORDS: &str = ".vivarium/phone/tree-records.json";
+/// What the phone last agreed with the Mac of each part's notes, the notes both changed, and the records that wait for the Mac.
+pub(crate) const NOTES_BASE: &str = ".vivarium/phone/notes-base.json";
+pub(crate) const NOTE_CONFLICTS: &str = ".vivarium/phone/note-conflicts.json";
+pub(crate) const RECORDS: &str = ".vivarium/phone/records.json";
 const HELD: &str = ".vivarium/phone/conflicts";
 
 /// What the phone last received from the Mac.
@@ -126,6 +131,34 @@ pub(crate) fn tree_drafts(root: &Path) -> Vec<u8> {
 /// Replaces the conversations of new trees kept on the phone.
 pub(crate) fn set_tree_drafts(root: &Path, bytes: &[u8]) -> io::Result<()> {
     replace(&Directory::open(root)?, TREE_DRAFTS, bytes)
+}
+
+/// What the author decided in the conversations of trees created on the phone that the Mac has not written in its record yet, as
+/// the engine wrote it; empty when there is none. It is the phone's own and never travels.
+pub(crate) fn tree_records(root: &Path) -> Vec<u8> {
+    Directory::open(root)
+        .ok()
+        .and_then(|space| space.read(Path::new(TREE_RECORDS)).ok())
+        .unwrap_or_default()
+}
+
+/// Replaces what waits to be written in the Mac's record.
+pub(crate) fn set_tree_records(root: &Path, bytes: &[u8]) -> io::Result<()> {
+    replace(&Directory::open(root)?, TREE_RECORDS, bytes)
+}
+
+/// One of the phone's own files that keep its notes and records for the Mac (`NOTES_BASE`, `NOTE_CONFLICTS`, `RECORDS`), as the
+/// engine wrote it; empty when there is none. They never travel.
+pub(crate) fn phone_file(root: &Path, name: &'static str) -> Vec<u8> {
+    Directory::open(root)
+        .ok()
+        .and_then(|space| space.read(Path::new(name)).ok())
+        .unwrap_or_default()
+}
+
+/// Replaces one of the phone's own files for its notes and records.
+pub(crate) fn set_phone_file(root: &Path, name: &'static str, bytes: &[u8]) -> io::Result<()> {
+    replace(&Directory::open(root)?, name, bytes)
 }
 
 /// Puts `bytes` in the phone's own file at `path`: it is created, or replaces the bytes it holds now.

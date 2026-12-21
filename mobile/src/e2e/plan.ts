@@ -1,4 +1,5 @@
 // The plan of a screenshot launch: where to go, which work to be in and, for the pairing journey, the payload to pair with.
+import type { NoteStep } from './notes';
 
 export interface LaunchPlan {
   readonly route?: string;
@@ -11,14 +12,29 @@ export interface LaunchPlan {
   readonly now?: string;
   /** Opens the sheet where she chooses between two versions, once the route is shown. */
   readonly sheet?: boolean;
+  /** Notes to write and cards to decide on, in order, before the launch's sync. */
+  readonly notes?: readonly NoteStep[];
+  /** Settles the first note that waits on the sheet, as its button does. */
+  readonly choose?: 'mine' | 'mac';
 }
+
+const isStep = (value: unknown): value is NoteStep => {
+  const step = value as Record<string, unknown> | null;
+  return (
+    !!step &&
+    typeof step.work === 'string' &&
+    typeof step.part === 'string' &&
+    typeof step.id === 'string' &&
+    (step.kind === 'note' || step.kind === 'resolve' || step.kind === 'reject')
+  );
+};
 
 /** Reads a plan from the text of the file; anything that is not a plan is no plan. */
 export function parsePlan(text: string): LaunchPlan {
   try {
     const value: unknown = JSON.parse(text);
     if (value === null || typeof value !== 'object') return {};
-    const { route, work, scheme, pair, now, sheet } = value as Record<string, unknown>;
+    const { route, work, scheme, pair, now, sheet, notes, choose } = value as Record<string, unknown>;
     return {
       ...(typeof route === 'string' && route.startsWith('/') ? { route } : {}),
       ...(typeof work === 'string' ? { work } : {}),
@@ -26,6 +42,8 @@ export function parsePlan(text: string): LaunchPlan {
       ...(typeof pair === 'string' ? { pair } : {}),
       ...(typeof now === 'string' ? { now } : {}),
       ...(sheet === true ? { sheet } : {}),
+      ...(Array.isArray(notes) && notes.every(isStep) ? { notes } : {}),
+      ...(choose === 'mine' || choose === 'mac' ? { choose } : {}),
     };
   } catch {
     return {};

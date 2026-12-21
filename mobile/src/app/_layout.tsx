@@ -17,6 +17,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AiProvider } from '../lib/ai-context';
 import { HubProvider } from '../lib/hub-context';
+import { LookProvider } from '../lib/look-context';
 import { SpaceProvider } from '../lib/space-context';
 import { SyncProvider } from '../lib/sync-context';
 import { ConflictSheet } from '../screens/ConflictSheet';
@@ -38,10 +39,12 @@ export default function Layout() {
           <HubProvider>
           <SyncProvider>
           <AiProvider>
+          <LookProvider>
           <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: paletteFor(scheme).window }, animation: 'fade' }} />
           {process.env.EXPO_PUBLIC_E2E === '1' ? <E2eLaunch /> : null}
           <ConflictSheet />
+          </LookProvider>
           </AiProvider>
           </SyncProvider>
           </HubProvider>

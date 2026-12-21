@@ -13,8 +13,8 @@ export interface Sync {
   readonly firstCopy: boolean;
   /** Runs a sync now, if the Mac is reachable and none runs. */
   readonly now: (why?: Why) => void;
-  /** Settles a text both sides changed and syncs again. */
-  readonly resolve: (path: string, choice: 'mine' | 'mac') => void;
+  /** Settles a text both sides changed, or one of its notes when `note` names it, and syncs again. */
+  readonly resolve: (path: string, choice: 'mine' | 'mac', note?: string | null) => void;
   readonly sheetOpen: boolean;
   readonly openSheet: () => void;
   readonly closeSheet: () => void;

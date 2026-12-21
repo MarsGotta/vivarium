@@ -153,6 +153,18 @@ fn a_word_added_to_her_dictionary_is_no_longer_marked_and_the_context_changes() 
 }
 
 #[test]
+fn a_word_added_on_the_phone_for_her_mac_too_is_used_here_at_once() -> Tested {
+    let (_dir, space) = opened()?;
+    let text = [paragraph("p1", "Una tristesa y una vieja tormneta")];
+    // The editor's «Añadir al diccionario» on the phone: kept here and waiting for the Mac, whose dictionary it is too.
+    done(space.change_spelling(json!({ "kind": "add", "word": "tormneta" }).to_string())?)?;
+    assert_eq!(marked(&check(&space, &text)?, "p1"), ["tristesa"]);
+    let queue: Value = serde_json::from_str(&space.ai_queue()?)?;
+    assert_eq!(queue[0]["kind"], json!("spelling"));
+    Ok(())
+}
+
+#[test]
 fn a_word_she_ignores_in_a_work_is_left_alone_there_until_she_marks_it_again() -> Tested {
     let (dir, space) = opened()?;
     let text = [paragraph("p1", "Una tristesa y una vieja tormneta")];
