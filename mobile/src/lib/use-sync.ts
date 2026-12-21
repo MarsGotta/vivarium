@@ -1,0 +1,37 @@
+// What the screens read of the sync: one context, kept apart from the provider so that a screen does not pull in the bridge.
+import { createContext, useContext } from 'react';
+
+import type { SyncLine, Progress, SyncStateView, Why } from '../model/sync';
+import { NO_SYNC } from '../model/sync';
+
+export interface Sync {
+  readonly state: SyncStateView;
+  readonly running: boolean;
+  readonly progress: Progress | null;
+  readonly line: SyncLine;
+  /** Whether the first copy of the Mac's space is what runs now. */
+  readonly firstCopy: boolean;
+  /** Runs a sync now, if the Mac is reachable and none runs. */
+  readonly now: (why?: Why) => void;
+  /** Settles a text both sides changed and syncs again. */
+  readonly resolve: (path: string, choice: 'mine' | 'mac') => void;
+  readonly sheetOpen: boolean;
+  readonly openSheet: () => void;
+  readonly closeSheet: () => void;
+}
+
+export const Context = createContext<Sync>({
+  state: NO_SYNC,
+  running: false,
+  progress: null,
+  line: { kind: 'none', text: '' },
+  firstCopy: false,
+  now: () => undefined,
+  resolve: () => undefined,
+  sheetOpen: false,
+  openSheet: () => undefined,
+  closeSheet: () => undefined,
+});
+
+export const useSync = (): Sync => useContext(Context);
+

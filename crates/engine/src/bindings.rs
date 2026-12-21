@@ -59,6 +59,16 @@ use crate::listen::{ListenSettings, SpeechControl, SpeechEvent, SpeechPhase, Spe
 const HEADER: &str = "// Generated from the Rust payload types by `cargo run -p vivarium-app --example export_bindings`.\n\
 // Do not edit by hand: change the Rust type and generate this file again.\n";
 
+/// The hub's: the paired devices and the pairing window Ajustes › Conexiones shows.
+fn hub_declarations(cfg: &Config) -> [String; 4] {
+    [
+        crate::PairingConfirm::decl(cfg),
+        crate::PairedDevice::decl(cfg),
+        crate::PairingOffer::decl(cfg),
+        crate::HubView::decl(cfg),
+    ]
+}
+
 fn declarations(cfg: &Config) -> Vec<String> {
     [
         ErrorCode::decl(cfg),
@@ -105,6 +115,7 @@ fn declarations(cfg: &Config) -> Vec<String> {
     .chain(language_declarations(cfg))
     .chain(style_declarations(cfg))
     .chain(crate::engine::where_we_are_declarations(cfg))
+    .chain(hub_declarations(cfg))
     .collect()
 }
 

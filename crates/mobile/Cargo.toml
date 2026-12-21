@@ -1,0 +1,42 @@
+[package]
+name = "vivarium-mobile"
+description = "Vivarium's phone and tablet bridge: a small API over the engine, exported with UniFFI to React Native."
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+# The workspace forbids unsafe code, and UniFFI's generated scaffolding is unsafe. This crate holds no
+# unsafe code of its own: it only allows what the macro writes. The other lints are the workspace's.
+[lints.rust]
+unsafe_code = "allow"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+
+[lib]
+name = "vivarium_mobile"
+crate-type = ["lib", "staticlib", "cdylib"]
+
+[dependencies]
+vivarium-engine = { path = "../engine" }
+serde = "1"
+serde_json = "1"
+thiserror = "2"
+uniffi = "=0.31"
+tokio = { version = "1", features = ["rt-multi-thread"] }
+
+# iOS's own spell checker, asked for the misspelt words of a paragraph as the desktop asks macOS's. Compiled for iOS only: the
+# other targets (the tests on a Mac) check with a dictionary the test hands in.
+[target.'cfg(target_os = "ios")'.dependencies]
+dispatch2 = "0.3"
+objc2 = "=0.6.5"
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["NSArray", "NSEnumerator", "NSRange", "NSString", "std"] }
+objc2-ui-kit = { version = "=0.3.2", default-features = false, features = ["UITextChecker", "std"] }
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync"] }

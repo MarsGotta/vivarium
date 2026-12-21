@@ -1,0 +1,94 @@
+// What the close of a cycle shows, from what the engine holds of it (`CycleClose`): the proposals a run prepared, grouped as the board
+// draws them, with what each would write. The rules and the words are the desktop's (`ui/src/features/workspace/cycle-close.ts`).
+import { es, fill } from '@ui/copy/es';
+import type { CloseProposal, CycleClose } from '@engine/bindings';
+import { closeDiff } from '@ui/rules/close-proposal';
+
+export interface CloseItem {
+  readonly id: string;
+  readonly title: string;
+  /** What the change says in the author's words: the words it adds, or what it replaces them with. */
+  readonly detail: string;
+  readonly status: CloseProposal['status'];
+  /** The exact Markdown that would be written: the original and the proposed. */
+  readonly raw: { readonly before: string; readonly after: string };
+  readonly rawLine: string;
+}
+
+export interface CloseGroup {
+  readonly key: 'roots' | 'where' | 'plan' | 'function' | 'voice';
+  readonly title: string;
+  readonly items: readonly CloseItem[];
+  /** «Aceptar el grupo» is offered while any of its proposals is pending. */
+  readonly acceptable: boolean;
+}
+
+function itemOf(proposal: CloseProposal): CloseItem {
+  const replacement = proposal.edited ?? proposal.replacement;
+  const change = closeDiff(proposal.quote, replacement);
+  const added = change.added.trim().replace(/\s+/g, ' ');
+  const title =
+    proposal.voice !== null
+      ? es.cycleClose.voiceGroup
+      : proposal.kind === 'practice'
+        ? es.cycleClose.practiceGroup
+        : (proposal.title ?? proposal.section ?? proposal.target);
+  const detail = [proposal.rootType, added || replacement.trim().replace(/\s+/g, ' ')].filter(Boolean).join(es.titleBar.crumbSeparator);
+  return {
+    id: proposal.id,
+    title,
+    detail,
+    status: proposal.status,
+    raw: { before: proposal.quote, after: replacement },
+    rawLine: fill(es.cycleClose.markdown, { before: JSON.stringify(proposal.quote), after: JSON.stringify(replacement) }),
+  };
+}
+
+/** The groups of the board: the roots, where we are, the plan, what a character moves, and the voice with the practice log. */
+export function closeGroups(close: CycleClose): CloseGroup[] {
+  const proposals = close.proposals;
+  const pick = (test: (proposal: CloseProposal) => boolean): CloseItem[] => proposals.filter(test).map(itemOf);
+  const pending = (items: readonly CloseItem[]): boolean => items.some((item) => item.status === 'pending');
+  const groups: { key: CloseGroup['key']; title: string; items: CloseItem[] }[] = [
+    { key: 'roots', title: es.roots.tab, items: pick((p) => p.title !== null && p.kind !== 'function') },
+    { key: 'where', title: es.resume.heading, items: pick((p) => p.title === null && p.voice === null && p.kind === 'root') },
+    { key: 'plan', title: close.planLabel ?? es.cycleClose.planGroup, items: pick((p) => p.kind === 'plan') },
+    { key: 'function', title: es.cycleClose.functionGroup, items: pick((p) => p.kind === 'function') },
+    { key: 'voice', title: 'Voz y práctica', items: pick((p) => p.voice !== null || p.kind === 'practice') },
+  ];
+  return groups.filter((group) => group.items.length > 0).map((group) => ({ ...group, acceptable: pending(group.items) }));
+}
+
+/** «Parte (III) publicada. Esto es lo que cambió.» for the phone; the tablet adds which version is saved. */
+export function subLine(label: string, published: boolean, gender: 'masculine' | 'feminine'): string {
+  const word = gender === 'masculine' ? es.cycleClose.gender.masculine : es.cycleClose.gender.feminine;
+  return published ? `${label} ${word}. Esto es lo que cambió.` : fill(es.cycle.closeDraft, { label });
+}
+
+export function versionLine(label: string, published: boolean, gender: 'masculine' | 'feminine', version: string): string {
+  const word = gender === 'masculine' ? es.cycleClose.gender.masculine : es.cycleClose.gender.feminine;
+  return `${published ? `${label} ${word}. ` : ''}Al terminar se guarda la versión «${version}».`;
+}
+
+/** «2 de 5 aceptadas · lo que dejes pendiente sigue aquí la próxima vez». */
+export function countLine(close: CycleClose): string {
+  return fill(es.cycleClose.count, {
+    accepted: String(close.proposals.filter((item) => item.status === 'accepted').length),
+    total: String(close.proposals.length),
+  });
+}
+
+export type CloseState =
+  /** A run prepared the proposals (on the Mac): they can be decided. */
+  | 'prepared'
+  /** No run has prepared them: asking for one needs the AI through the Mac. */
+  | 'waiting';
+
+export function closeState(close: CycleClose): CloseState {
+  return close.prepared ? 'prepared' : 'waiting';
+}
+
+/** «Terminar» saves the version: only when a run prepared the close, the space keeps versions and nothing is pending. */
+export function canFinish(close: CycleClose): boolean {
+  return close.prepared && close.keepsVersions && !close.proposals.some((item) => item.status === 'pending');
+}

@@ -1,0 +1,5 @@
+# What `ubrn build jsi2 ios --and-generate` writes: rebuilt from crates/mobile, never committed.
+/ios/
+/android/
+/src/
+/*.podspec

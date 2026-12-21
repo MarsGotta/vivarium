@@ -1,0 +1,50 @@
+{
+  "kind": "space",
+  "folder": "Lía Montero",
+  "path": "/Documents/Lía Montero",
+  "works": [
+    {
+      "id": "cuentos-de-casa",
+      "title": "Cuentos de casa",
+      "kitName": "Texto breve",
+      "formName": "Colección de textos",
+      "whereWeAre": null,
+      "missing": false,
+      "changedOutside": false,
+      "nextPlanned": null,
+      "deliveries": [],
+      "outline": "1 texto",
+      "following": "La llave",
+      "followed": {
+        "short": "La llave",
+        "title": "La llave",
+        "numbered": null,
+        "gender": "masculine",
+        "at": 1797804295
+      },
+      "openedAt": null
+    },
+    {
+      "id": "tidewater",
+      "title": "Tidewater",
+      "kitName": "Narrativa larga",
+      "formName": "Serie por entregas",
+      "whereWeAre": null,
+      "missing": false,
+      "changedOutside": false,
+      "nextPlanned": null,
+      "deliveries": [],
+      "outline": "4 episodios",
+      "following": "4 · El temporal › Capítulo 7 › Parte (I)",
+      "followed": {
+        "short": "Capítulo 7 (I)",
+        "title": null,
+        "numbered": "parte (I)",
+        "gender": "feminine",
+        "at": 1797804295
+      },
+      "openedAt": null
+    }
+  ],
+  "versions": "ask"
+}

@@ -1,0 +1,11 @@
+---
+rust:
+  directory: ../..
+  manifestPath: crates/mobile/Cargo.toml
+ios:
+  targets:
+    - aarch64-apple-ios
+    - aarch64-apple-ios-sim
+jsi2:
+  minIosVersion: "16.0"
+  bundleIdPrefix: org.vivarium

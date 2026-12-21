@@ -1,0 +1,36 @@
+{
+  "name": "vivarium-bridge",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The Rust bridge (crates/mobile) as a React Native module, generated with uniffi-bindgen-react-native.",
+  "main": "src/index.tsx",
+  "types": "src/index.tsx",
+  "react-native": "src/index.tsx",
+  "scripts": {
+    "ubrn:ios": "ubrn build jsi2 ios --and-generate --config ubrn.config.yaml"
+  },
+  "dependencies": {
+    "@ubjs/core": "0.31.0-8"
+  },
+  "peerDependencies": {
+    "@ubjs/react-native": "0.31.0-8",
+    "react": "*",
+    "react-native": "*"
+  },
+  "devDependencies": {
+    "uniffi-bindgen-react-native": "0.31.0-8",
+    "@ubjs/react-native": "^0.31.0-8"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MarsGotta/vivarium.git"
+  },
+  "files": [
+    "src",
+    "ios",
+    "*.podspec"
+  ],
+  "license": "Apache-2.0",
+  "author": "Vivarium contributors",
+  "homepage": "https://github.com/MarsGotta/vivarium"
+}

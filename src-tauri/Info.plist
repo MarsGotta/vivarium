@@ -4,5 +4,11 @@
 <dict>
   <key>NSMicrophoneUsageDescription</key>
   <string>Vivarium usa el micrófono solo mientras dictas, para escribir lo que dices en el campo activo. El audio no se guarda ni sale de tu Mac.</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>Vivarium se comunica con tu iPhone o iPad por tu red local, solo con los que has conectado tú.</string>
+  <key>NSBonjourServices</key>
+  <array>
+    <string>_vivarium._tcp</string>
+  </array>
 </dict>
 </plist>

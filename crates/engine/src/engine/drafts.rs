@@ -46,7 +46,7 @@ pub struct DraftState {
     stage: Option<ChatStage>,
 }
 
-#[derive(Debug, Deserialize, TS)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum DraftAction {
     Request {

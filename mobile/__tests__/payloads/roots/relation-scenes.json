@@ -1,0 +1,296 @@
+{
+  "roots/relationships/nora-e-iris.md": {
+    "groups": 4,
+    "members": [
+      {
+        "id": "roots/characters/iris.md",
+        "name": "Iris",
+        "picture": null
+      },
+      {
+        "id": "roots/characters/nora.md",
+        "name": "Nora",
+        "picture": null
+      }
+    ],
+    "noun": "capítulo",
+    "parts": [
+      {
+        "branchId": "branches/ep1-first-tide/ch-01-nora/part-2.md",
+        "location": "Ep. 1 · Cap. 1 · (II)",
+        "scenes": [
+          {
+            "narrator": "Nora",
+            "number": 1,
+            "reasons": [
+              {
+                "member": "roots/characters/iris.md",
+                "said": null,
+                "why": [
+                  "named"
+                ]
+              },
+              {
+                "member": "roots/characters/nora.md",
+                "said": null,
+                "why": [
+                  "named",
+                  "narrates"
+                ]
+              }
+            ],
+            "row": {
+              "branchId": "branches/ep1-first-tide/ch-01-nora/part-2.md",
+              "end": 29,
+              "excerpt": null,
+              "formerName": null,
+              "location": "Ep. 1 · Cap. 1 · (II)",
+              "paragraph": 0,
+              "revision": "23e5d58bd3825df6702f5d6804cf518fb5db5b555c2a0e9dd9cc6842701a9859",
+              "sentence": "Nora se sentó a esperar la marea.",
+              "start": 25
+            },
+            "setAside": false,
+            "talk": false,
+            "title": "Nadie salió a recibirla"
+          }
+        ],
+        "short": "Capítulo 1 (II)"
+      },
+      {
+        "branchId": "branches/ep1-first-tide/ch-02-iris/part-1.md",
+        "location": "Ep. 1 · Cap. 2 · (I)",
+        "scenes": [
+          {
+            "narrator": "Iris",
+            "number": 1,
+            "reasons": [
+              {
+                "member": "roots/characters/iris.md",
+                "said": null,
+                "why": [
+                  "named",
+                  "narrates"
+                ]
+              },
+              {
+                "member": "roots/characters/nora.md",
+                "said": null,
+                "why": [
+                  "named"
+                ]
+              }
+            ],
+            "row": {
+              "branchId": "branches/ep1-first-tide/ch-02-iris/part-1.md",
+              "end": 4,
+              "excerpt": null,
+              "formerName": null,
+              "location": "Ep. 1 · Cap. 2 · (I)",
+              "paragraph": 0,
+              "revision": "aa1bc4b2cb0619657e5e839e896b10e88c8d164f5584b212bafd9aa2939b6186",
+              "sentence": "Iris vio llegar a Nora desde lo alto del faro.",
+              "start": 0
+            },
+            "setAside": false,
+            "talk": false,
+            "title": "Iris vio llegar a Nora desde lo alto del faro"
+          }
+        ],
+        "short": "Capítulo 2 (I)"
+      },
+      {
+        "branchId": "branches/ep2-the-crier/ch-04-iris/part-1.md",
+        "location": "Ep. 2 · Cap. 4 · (I)",
+        "scenes": [
+          {
+            "narrator": "Iris",
+            "number": 1,
+            "reasons": [
+              {
+                "member": "roots/characters/iris.md",
+                "said": null,
+                "why": [
+                  "named",
+                  "narrates"
+                ]
+              },
+              {
+                "member": "roots/characters/nora.md",
+                "said": null,
+                "why": [
+                  "named"
+                ]
+              }
+            ],
+            "row": {
+              "branchId": "branches/ep2-the-crier/ch-04-iris/part-1.md",
+              "end": 4,
+              "excerpt": null,
+              "formerName": null,
+              "location": "Ep. 2 · Cap. 4 · (I)",
+              "paragraph": 0,
+              "revision": "7d45293625d9431032e08ae60ed5661b005bd9824ee92c91e036f02fab0f20b0",
+              "sentence": "Iris escondió el fajo detrás de la lámpara.",
+              "start": 0
+            },
+            "setAside": false,
+            "talk": false,
+            "title": "Iris escondió el fajo detrás de la lámpara"
+          }
+        ],
+        "short": "Capítulo 4 (I)"
+      },
+      {
+        "branchId": "branches/ep3-harvest-festival/ch-05-iris/branch.md",
+        "location": "Ep. 3 · Cap. 5",
+        "scenes": [
+          {
+            "narrator": "Iris",
+            "number": 1,
+            "reasons": [
+              {
+                "member": "roots/characters/iris.md",
+                "said": null,
+                "why": [
+                  "named",
+                  "narrates"
+                ]
+              },
+              {
+                "member": "roots/characters/nora.md",
+                "said": null,
+                "why": [
+                  "named"
+                ]
+              }
+            ],
+            "row": {
+              "branchId": "branches/ep3-harvest-festival/ch-05-iris/branch.md",
+              "end": 4,
+              "excerpt": null,
+              "formerName": null,
+              "location": "Ep. 3 · Cap. 5",
+              "paragraph": 0,
+              "revision": "b05a79653bee5de3c0bc129c097b4c152325c2046d97ff377b74f6dc5613f7fb",
+              "sentence": "Iris acompaña a Nora hasta el muelle.",
+              "start": 0
+            },
+            "setAside": false,
+            "talk": false,
+            "title": "Iris acompaña a Nora hasta el muelle"
+          }
+        ],
+        "short": "Capítulo 5"
+      }
+    ],
+    "plural": "capítulos",
+    "scenes": 4,
+    "ungrouped": false
+  },
+  "roots/relationships/nora-y-marta.md": {
+    "groups": 2,
+    "members": [
+      {
+        "id": "roots/characters/marta.md",
+        "name": "Marta",
+        "picture": null
+      },
+      {
+        "id": "roots/characters/nora.md",
+        "name": "Nora",
+        "picture": null
+      }
+    ],
+    "noun": "capítulo",
+    "parts": [
+      {
+        "branchId": "branches/ep1-first-tide/ch-01-nora/part-1.md",
+        "location": "Ep. 1 · Cap. 1 · (I)",
+        "scenes": [
+          {
+            "narrator": "Nora",
+            "number": 1,
+            "reasons": [
+              {
+                "member": "roots/characters/marta.md",
+                "said": null,
+                "why": [
+                  "named"
+                ]
+              },
+              {
+                "member": "roots/characters/nora.md",
+                "said": null,
+                "why": [
+                  "named",
+                  "narrates"
+                ]
+              }
+            ],
+            "row": {
+              "branchId": "branches/ep1-first-tide/ch-01-nora/part-1.md",
+              "end": 37,
+              "excerpt": null,
+              "formerName": null,
+              "location": "Ep. 1 · Cap. 1 · (I)",
+              "paragraph": 0,
+              "revision": "b3ca5872d7b3e2125dbac770d61df911551edb9182edad396e5ea16a4594ea32",
+              "sentence": "La maleta pesaba menos de lo que Nora recordaba.",
+              "start": 33
+            },
+            "setAside": false,
+            "talk": false,
+            "title": "La maleta pesaba menos de lo que Nora recordaba"
+          }
+        ],
+        "short": "Capítulo 1 (I)"
+      },
+      {
+        "branchId": "branches/ep2-the-crier/ch-03-nora/part-1.md",
+        "location": "Ep. 2 · Cap. 3 · (I)",
+        "scenes": [
+          {
+            "narrator": "Nora",
+            "number": 1,
+            "reasons": [
+              {
+                "member": "roots/characters/marta.md",
+                "said": null,
+                "why": [
+                  "named"
+                ]
+              },
+              {
+                "member": "roots/characters/nora.md",
+                "said": null,
+                "why": [
+                  "named",
+                  "narrates"
+                ]
+              }
+            ],
+            "row": {
+              "branchId": "branches/ep2-the-crier/ch-03-nora/part-1.md",
+              "end": 4,
+              "excerpt": null,
+              "formerName": null,
+              "location": "Ep. 2 · Cap. 3 · (I)",
+              "paragraph": 0,
+              "revision": "70d275877b10f52aba675dc157b83eb2ba8b7d75f165d20e8ff828b331612558",
+              "sentence": "Nora oyó hablar de la subasta en la plaza.",
+              "start": 0
+            },
+            "setAside": false,
+            "talk": false,
+            "title": "Nora oyó hablar de la subasta en la plaza"
+          }
+        ],
+        "short": "Capítulo 3 (I)"
+      }
+    ],
+    "plural": "capítulos",
+    "scenes": 2,
+    "ungrouped": false
+  }
+}

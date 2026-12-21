@@ -1,0 +1,372 @@
+// The words of the boards of this wave, in the app's Spanish. The «hub» wording follows the owner's decision of
+// 2026-12-20 («Wording for the hub»): the Mac is where Claude and Codex work, and the works live on the phone and the Mac.
+
+export type Device = 'iPhone' | 'iPad';
+
+export const tabs = {
+  label: 'Secciones',
+  ramas: 'Ramas',
+  raices: 'Raíces',
+  cuaderno: 'Cuaderno',
+  tu: 'Tú',
+} as const;
+
+export const welcome = {
+  tagline: 'Donde crecen tus historias',
+  vocabularyTitle: 'Cómo hablamos aquí',
+  vocabulary: [
+    { icon: 'trees', term: 'Árbol', text: 'Tu obra entera, con todo lo que la sostiene.' },
+    { icon: 'sprout', term: 'Semilla', text: 'La idea de la que nace. Si algo choca, manda ella.' },
+    { icon: 'git-branch', term: 'Rama', text: 'Lo que escribes: episodios, capítulos y partes.' },
+    { icon: 'network', term: 'Raíz', text: 'Personajes, lugares, secretos y lo que los une.' },
+    { icon: 'shapes', term: 'Especie', text: 'El tipo de escritura: novela, serie, poemario…' },
+  ],
+  aiTitle: 'La IA, si la quieres',
+  mac: { name: 'Tu Mac', detail: 'Claude y Codex trabajan en él', connect: 'Conectar' },
+  dictation: { name: 'Dictado', detail: 'El del sistema, sin conexión', ready: 'Listo' },
+  aiFootIPad: 'Claude y Codex trabajan en tu Mac. Sin IA, el editor, las raíces, los mapas y la ortografía funcionan igual.',
+  livesIPhone: 'Tus obras viven en este iPhone y en tu Mac. Nada sale de ellos sin que lo pidas.',
+  livesIPad: 'Tus obras viven en este iPad y en tu Mac. Nada sale de ellos sin que lo pidas.',
+  start: 'Empezar',
+  withoutAi: 'Seguir sin IA',
+} as const;
+
+export const library = {
+  title: 'Biblioteca',
+  more: 'Empezar otro',
+  newTree: { name: 'Nuevo árbol', detail: 'Lo empiezas conversando' },
+  bringTree: { name: 'Traer un árbol', detail: 'Desde una carpeta de Archivos' },
+  startOne: 'Empezar uno',
+  progress: 'Avance',
+  noTrees: { title: 'Aún no hay árboles', line: 'Empieza uno conversando.' },
+  empty: 'Vacía, la biblioteca dice «Aún no hay árboles» e invita a empezar uno conversando.',
+} as const;
+
+export const you = {
+  title: 'Tú',
+  writing: 'Tu escritura',
+  voice: 'Tu voz',
+  guide: 'Guía de práctica',
+  app: 'Vivarium',
+  health: 'Salud',
+  settings: 'Ajustes',
+  lives: 'Todo vive en este iPhone y en tu Mac.',
+} as const;
+
+export const branches = {
+  following: 'Sigues con',
+  newBranch: 'Nueva rama',
+  edit: 'Editar',
+  fallbackOutline: 'Escaleta',
+  toWrite: 'por escribir',
+} as const;
+
+export const sidebar = {
+  mode: 'Modo',
+  hide: 'Ocultar lateral',
+  menu: 'Menú del autor',
+} as const;
+
+/** «3 árboles». */
+export function treesCount(count: number): string {
+  return count === 1 ? '1 árbol' : `${count} árboles`;
+}
+
+export const write = {
+  back: 'Ramas',
+  chat: 'Chat y comentarios',
+  more: 'Más',
+  loading: 'Abriendo la parte…',
+  missing: 'No se pudo abrir esta parte.',
+  /** `.vm-prep`: the line that prepares the part, folded. */
+  prepare: { fold: 'Plegar Preparar', unfold: 'Desplegar Preparar' },
+  tools: {
+    mention: 'Mencionar',
+    comment: 'Comentar',
+    dictate: 'Dictar',
+    ai: 'IA',
+    check: 'Comprobar',
+  },
+  toolbar: 'Herramientas de escritura',
+  /** The iPad's bar, `.vt-bar`: the actions of the part. */
+  bar: { check: 'Comprobar', draft: 'Pedir borrador', panel: 'Panel' },
+  /** The part's text, as the editor's label says it. */
+  text: 'Texto de la parte',
+} as const;
+
+/** The review of a part: the sheet that closes, the segments of the comments, Comprobar and Mencionar, in the words of the boards. */
+export const review = {
+  close: 'Cerrar',
+  chat: 'Chat',
+  commentsHead: 'Comentarios y revisión',
+  /** The segment of the chat waits for the AI through the Mac. */
+  chatWaits: 'El chat llega con la IA a través del Mac.',
+  note: {
+    title: 'Comentario sobre',
+    placeholder: 'Escribe tu nota…',
+    keep: 'Guardar',
+    cancel: 'Cancelar',
+    ask: 'Mandar a la IA',
+    none: 'Selecciona un fragmento del texto y pulsa «Comentar» para dejar una nota.',
+  },
+  goTo: (name: string) => `Ir a ${name}`,
+  accept: 'Aceptar',
+  reject: 'Rechazar',
+  reply: 'Responder',
+  resolve: 'Resolver',
+  delete: 'Borrar',
+  exact: 'Texto exacto',
+  /** A reply or a note for the AI needs the Mac. */
+  needsMac: 'Necesita la IA a través del Mac',
+  troubles: { stale: 'El texto ha cambiado. Vuelve a abrir la hoja.', failed: 'No se pudo guardar el cambio.' },
+  check: {
+    title: 'Comprobar',
+    step1: 'Sin IA',
+    step2: 'Consistencia',
+    step3: 'Corrección',
+    consistency: 'Lee la parte contra lo publicado y «Quién sabe qué».',
+    copyedit: 'Puntuación fina y estilo, como comentarios de norma.',
+    waits: 'Llega con la IA a través del Mac.',
+    ask: 'Pedir a la IA',
+    checking: 'Comprobando la parte…',
+    again: 'Comprobar de nuevo',
+    craft: 'Oficio de esta parte',
+    nothing: 'Nada bloquea: tú decides cuándo está lista.',
+    warnings: 'Lo que dicen las escenas',
+    unreadable: 'No se pudo comprobar la parte.',
+    unsaved: 'Primero se guarda lo que escribiste. Vuelve a pulsar Comprobar.',
+  },
+  mention: { title: 'Mencionar', empty: 'Esta obra aún no tiene raíces que mencionar.', unread: 'No se pudieron leer las raíces.' },
+  publish: { cancel: 'Cancelar', closeCycle: 'Cerrar el ciclo' },
+  tools: { locked: 'Esta parte está cerrada: no se puede escribir en ella.' },
+} as const;
+
+/** The close of a cycle: the full screen of the iPhone and the sheet of the iPad. */
+export const close = {
+  later: 'Más tarde',
+  finish: 'Terminar',
+  title: 'Cerrar ciclo',
+  missing: 'No se pudo abrir el cierre de esta parte.',
+  waiting: 'Los cambios de esta parte los prepara la IA desde tu Mac. Cuando estén, aparecerán aquí.',
+  prepare: 'Preparar con la IA',
+  waitsMac: 'Llega con la IA a través del Mac.',
+  version: 'La versión se guarda en este dispositivo y espera al Mac.',
+  noVersions: 'Este espacio no guarda versiones: el cierre no se puede terminar aquí.',
+  reasonPlaceholder: 'Motivo (opcional)',
+  confirmReject: 'Rechazar',
+  cancel: 'Cancelar',
+} as const;
+
+/** The Mac as the hub of the phone: the pairing sheet, the connection's states and what Ajustes says about them. */
+export const hub = {
+  scanTitle: 'Conectar con tu Mac',
+  scanText: 'En tu Mac, abre Ajustes › Conexiones › «Conectar un iPhone o iPad» y apunta la cámara al código.',
+  working: 'Conectando con tu Mac…',
+  confirmOnMac: 'Confirma en tu Mac',
+  sameCode: 'Debe aparecer el mismo código.',
+  cancel: 'Cancelar',
+  close: 'Cerrar',
+  retry: 'Volver a intentarlo',
+  camera: {
+    denied: 'Vivarium necesita la cámara para leer el código. Puedes darle permiso en Ajustes del iPhone.',
+    allow: 'Permitir la cámara',
+  },
+  problems: {
+    notVivarium: 'Ese código no es de Vivarium.',
+    version: 'El código es de otra versión de Vivarium. Actualiza la que esté más antigua.',
+    damaged: 'El código está dañado. Pide uno nuevo en tu Mac.',
+    expired: 'El código ya caducó. Pide uno nuevo en tu Mac.',
+    unreachable: 'No encuentro tu Mac. Comprueba que está encendido y en la misma wifi, o con Tailscale.',
+    wrongMac: 'Lo que contesta no es el Mac del código. No se ha conectado nada.',
+    refused: 'Tu Mac no aceptó el código. Pide uno nuevo en su pantalla.',
+    failed: 'No se ha podido conectar. Puedes volver a intentarlo.',
+  },
+  mac: 'Tu Mac',
+  macConnect: 'Conectar',
+  state: {
+    checking: 'Comprobando…',
+    wifi: 'Conectado por la wifi',
+    tailscale: 'Conectado por Tailscale',
+    offline: 'Sin conexión',
+    forgotten: 'Sin conexión',
+  },
+  welcomeConnected: 'Conectado',
+  onTheMac: 'en el Mac',
+  claude: 'Claude',
+  codex: 'Codex',
+  connected: 'Conectada',
+  notConnected: 'Sin conectar',
+  unknown: '—',
+} as const;
+
+/** Keeping this phone and its Mac the same: what Ajustes says in few words, the first copy and the sheet for a text both changed. */
+export const sync = {
+  upToDate: 'Al día',
+  pending: 'Cambios por pasar',
+  running: 'Pasando cambios…',
+  looking: 'Mirando qué ha cambiado…',
+  sending: 'Enviando {done} de {total}',
+  merging: 'Esperando al Mac…',
+  receiving: 'Recibiendo {done} de {total}',
+  choose: { one: 'Hay que elegir en 1 texto', many: 'Hay que elegir en {count} textos' },
+  firstCopy: 'Trayendo tus obras desde el Mac…',
+  firstCopyDone: 'Tus obras ya están aquí.',
+  mark: 'Hay que elegir',
+  sheet: {
+    title: 'Dos versiones de «{name}»',
+    lead: 'Cambiaste el mismo párrafo aquí y en el Mac. No se ha perdido ninguna palabra: elige con cuál seguir.',
+    hint: 'También puedes cerrar esto y editar el texto para quedarte con las dos.',
+    mine: 'Tu versión',
+    mac: 'La del Mac',
+    keepMine: 'Quedarme con la mía',
+    keepMac: 'Quedarme con la del Mac',
+    noMac: 'La versión del Mac no ha llegado todavía; vuelve a intentarlo cuando se conecte.',
+    binary: 'No se puede mostrar: elige una de las dos',
+    close: 'Cerrar',
+    next: { one: 'Queda 1 texto más', many: 'Quedan {count} textos más' },
+  },
+} as const;
+
+export const settings = {
+  title: 'Ajustes',
+  connections: 'Conexiones',
+  files: 'Archivos',
+  filesRow: 'En este iPhone, copia del Mac',
+  filesRowIPad: 'En este iPad, copia del Mac',
+  done: 'Hecho',
+} as const;
+
+/** Raíces: the list, a root's card, a relation, the map, the chronology and the canon. */
+export const roots = {
+  search: 'Buscar raíces',
+  work: 'La obra',
+  views: 'Vistas',
+  source: 'Fuente de la verdad',
+  add: 'Añadir',
+  other: 'Otras raíces',
+  mapTitle: 'Mapa',
+  chronologyTitle: 'Cronología',
+  knows: 'Quién sabe qué',
+  canonTitle: 'Canon',
+  edit: 'Editar',
+  more: 'Más',
+  loading: 'Abriendo…',
+  missing: 'No se pudo abrir esta raíz.',
+  card: {
+    fields: 'Ficha',
+    connections: 'Conexiones',
+    seeOnMap: 'Ver en el mapa',
+    appears: 'Aparece en',
+    appearsFoot: 'Menciones por nombre y alias en cada episodio.',
+    relation: 'Relación',
+    scenesTogether: { one: '{count} escena juntas', many: '{count} escenas juntas' },
+    asked: 'Preguntar sobre esta raíz',
+  },
+  relation: {
+    together: 'Juntas a lo largo de la historia',
+    latest: 'Lo último entre ellas',
+    canon: 'Canon · {document}',
+    inSeries: 'en la serie',
+    scenes: '{count} escenas en {groups} {group}',
+    published: 'publicada',
+    draft: 'borrador',
+  },
+  map: {
+    filter: 'Filtrar tipos',
+    sheet: 'Detalle',
+    close: 'Cerrar',
+    togetherScenes: 'Escenas juntas',
+    openRelation: 'Abrir la relación',
+    openRoot: 'Abrir a {name}',
+    openThis: 'Abrir la raíz',
+    nothing: 'Aún no hay nada que dibujar.',
+    types: 'Tipos de raíz',
+  },
+  chronology: {
+    planted: 'Hilo que se planta: {name}',
+    notDated: 'Sin fecha',
+    unsupported: 'Esta obra no cuenta el tiempo.',
+  },
+  canon: {
+    attribute: 'Atribuir',
+    attributeAi: 'Atribuir con la IA',
+    import: 'Importar transcripción',
+    episodes: 'Episodios',
+    unattributed: 'Sin atribuir',
+    attributedShare: '{share} atribuido',
+    search: 'Buscar en el canon',
+    foot: 'El canon se queda en este dispositivo; no se publica ni se copia a la obra.',
+    results: { one: '1 línea', many: '{count} líneas' },
+    none: 'Ninguna línea responde a eso.',
+    empty: 'Todavía no hay canon',
+    emptyDetail: 'Cuando haya una transcripción en la obra, podrás consultar quién dijo qué, a quién y cuándo.',
+  },
+} as const;
+
+/** The AI through the Mac: the chat, the draft and the queue, in the words of the boards (P7 and P9) and the desktop's chat. */
+export const ai = {
+  chatPlaceholder: 'Pregunta o pide…',
+  askSelection: 'Pregunta sobre este fragmento…',
+  thinkingLine: 'Pensando…',
+  dictate: 'Dictar',
+  send: 'Enviar',
+  askDraft: 'Pedir borrador',
+  empty: 'La IA sabe en qué parte estás y lee las raíces que aparecen en ella. Pide ideas, un plan o un cambio.',
+  /** The one line the chat says when it has no Mac to ask. */
+  noMac: 'Sin un Mac emparejado, lo que escribas esperará aquí hasta que lo haya.',
+  away: 'Tu Mac no responde ahora. Lo que escribas esperará aquí y se enviará cuando se encuentren.',
+  noAgent: 'Tu Mac no tiene Claude ni Codex conectados. Lo que escribas esperará aquí.',
+  waiting: 'Esperando a tu Mac',
+  busy: 'Tu Mac está ocupado. Se enviará en cuanto pueda.',
+  refused: 'Tu Mac no pudo hacerlo',
+  retry: 'Volver a pedir',
+  discard: 'Quitar',
+  sentTo: 'Enviado a tu Mac',
+  mine: 'Tú',
+  theirs: 'La IA',
+  applyWord: 'Aplicar',
+  setAside: 'Descartar',
+  reasonPlaceholder: 'Motivo (opcional)',
+  exact: 'Texto exacto',
+  keeps: 'Lo que cambia',
+  decisionNeedsMac: 'Para decidir hace falta tu Mac: es él quien escribe el cambio.',
+  decisionFailed: 'No se pudo guardar la decisión. Tu texto no ha cambiado.',
+  changed: 'El texto cambió. Pide una nueva propuesta sobre el texto actual.',
+  conversations: 'Conversaciones',
+  newChat: 'Nueva',
+  stop: 'Detener',
+  refusals: {
+    busy: 'Tu Mac está en uso ahora mismo.',
+    noSpace: 'Tu Mac no tiene abierto este espacio.',
+    notFound: 'Tu Mac no encuentra esta parte.',
+    stale: 'El texto cambió. Vuelve a pedirlo.',
+    locked: 'Esta parte está cerrada: no se puede cambiar.',
+    invalid: 'Tu Mac no pudo hacerlo.',
+    bad: 'Tu Mac no pudo hacerlo.',
+  },
+  draft: {
+    title: 'Borrador de la IA',
+    askTitle: 'Pedir un borrador',
+    direction: '¿Qué debería pasar?',
+    ask: 'Pedir',
+    writing: 'Tu Mac está escribiendo el borrador…',
+    advances: 'Mueve',
+    invented: 'Se ha inventado',
+    decided: 'Ha decidido sin preguntar',
+    accept: 'Aceptar',
+    again: 'Otra versión',
+    discard: 'Descartar',
+    failed: 'No se pudo escribir el borrador.',
+  },
+  /** The other AI entry points of the earlier waves, now asked through the chat. */
+  entry: {
+    reply: (quote: string, text: string) => `Sobre este comentario mío: «${quote}». ${text}`.trim(),
+    send: (quote: string, text: string) => `Mira esta nota mía sobre «${quote}» y dime qué harías: ${text}`.trim(),
+    consistency: 'Lee esta parte contra lo publicado y «Quién sabe qué», y propón las correcciones de continuidad que veas.',
+    copyedit: 'Haz una corrección fina de esta parte: puntuación y estilo, sin cambiar lo que digo.',
+    close: 'Prepara el cierre de esta parte: lo que hay que apuntar en las raíces, la escaleta y el cuaderno.',
+    voice: 'Revisa mi voz con lo último que he escrito y propón cómo pulirla.',
+    canon: 'Atribuye con tu criterio quién dice cada línea del canon de esta obra y propón los cambios.',
+    root: (name: string) => `Tengo una pregunta sobre la raíz «${name}»: `,
+  },
+} as const;

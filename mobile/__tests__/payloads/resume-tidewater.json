@@ -1,0 +1,25 @@
+{
+  "whereWeAre": null,
+  "follow": {
+    "branchId": "branches/ep4-the-storm/ch-07-iris/part-1.md",
+    "level": {
+      "id": "part",
+      "label": "Parte",
+      "noun": "parte",
+      "plural": "partes",
+      "gender": "feminine",
+      "numbering": "siblings",
+      "numerals": "romanParenthesized",
+      "publishable": true,
+      "holdsPlan": false,
+      "spansDays": false,
+      "groups": false,
+      "hasScenes": true,
+      "verse": false,
+      "children": []
+    },
+    "label": "Parte (I)",
+    "reference": "parte (I)",
+    "modifiedAt": 1797804295
+  }
+}

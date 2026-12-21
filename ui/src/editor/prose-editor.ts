@@ -22,8 +22,8 @@ import { type CanonRunOptions, CanonRuns } from './canon-runs';
 import { CHAT_SELECTION, ChatSelection } from './chat-selection';
 import { blockwise } from './blockwise';
 import { ENGINE_BLOCKS, FixedBlock, IdentifiedParagraph, KeepFixedBlocks, UniqueBlockIds } from './nodes';
-import { BlockKeys } from './block-keys';
-import { BlockHandles } from './block-handles';
+import { BlockKeys, type BlockKeysOptions } from './block-keys';
+import { BlockHandles, type BlockHandlesOptions } from './block-handles';
 import type { HandleHooks } from './block-handle-view';
 import { richExtensions } from './rich-nodes';
 import { richWords } from '../rules/rich';
@@ -43,7 +43,7 @@ import { COMMENT_KEY, CommentMarks, mapAnchor, placementsOf, positionOf, quoteIn
 import { hasWords, positionOfOffset, wordsOf } from './block-text';
 
 import { UNKNOWN_NAME_KEY, UnknownNameMarks, unknownNameDecorations } from './unknown-name-marks';
-import { SPELLING_KEY, SpellingChanges, SpellingMarks, type PositionedParagraph, type SpellingTarget } from './spelling-marks';
+import { SPELLING_KEY, SpellingChanges, SpellingMarks, spellingTargets, type PositionedParagraph, type SpellingTarget } from './spelling-marks';
 
 const CHECKPOINT = 'commentCheckpoint';
 const ProseDocument = Document.extend({
@@ -85,6 +85,8 @@ export interface ProseEditorOptions {
   spelling?: {
     open: (target: SpellingTarget) => void;
     edited: (loaded?: boolean) => void;
+    /** A touch screen: pressing a marked word opens the menu, as a right click does on the Mac. */
+    tap?: boolean;
   };
   mentionsChanged?: () => void;
   /** A root's page: how a run of links to the canon's scenes is said in one line, and what the line opens. */
@@ -111,6 +113,24 @@ function slashOptions(options: ProseEditorOptions): Partial<SlashOptions> {
     }),
     comment: slash?.comment ?? (() => undefined),
     draft: slash?.draft?.run ?? (() => undefined),
+  };
+}
+
+/** The keys of a block: how a scene break is taken away and whether the scene's history holds it. */
+function blockKeysOptions(options: ProseEditorOptions): Partial<BlockKeysOptions> {
+  return { removeBreak: options.removeScene ?? (() => undefined), sceneHistory: options.sceneHistory ?? (() => false) };
+}
+
+/** The handles of the blocks from what the screen that holds the editor says of them. */
+function blockHandlesOptions(options: ProseEditorOptions): Partial<BlockHandlesOptions> {
+  return {
+    enabled: options.blocks !== false,
+    lockedWhy: () => (options.blocks ? options.blocks.lockedWhy?.() ?? null : null),
+    escapeBusy: () => (options.blocks ? options.blocks.escapeBusy?.() ?? false : false),
+    hasScenes: () => (options.hasScenes?.() ?? false) && options.removeScene !== undefined,
+    removeBreak: (id) => options.removeScene?.(id),
+    across: options.blocks ? options.blocks.across : undefined,
+    convertKinds: () => ((options.slash?.prose() ?? false) ? ['text', 'quote'] : ['text', 'h1', 'bullet', 'quote']),
   };
 }
 
@@ -175,23 +195,15 @@ export class ProseEditor {
       ...richExtensions(),
       UndoRedo,
       VerseMode,
-      BlockKeys.configure({ removeBreak: options.removeScene ?? (() => undefined), sceneHistory: options.sceneHistory ?? (() => false) }),
+      BlockKeys.configure(blockKeysOptions(options)),
       SlashMenu.configure(slashOptions(options)),
-      BlockHandles.configure({
-        enabled: options.blocks !== false,
-        lockedWhy: () => (options.blocks ? options.blocks.lockedWhy?.() ?? null : null),
-        escapeBusy: () => (options.blocks ? options.blocks.escapeBusy?.() ?? false : false),
-        hasScenes: () => (options.hasScenes?.() ?? false) && options.removeScene !== undefined,
-        removeBreak: (id) => options.removeScene?.(id),
-        across: options.blocks ? options.blocks.across : undefined,
-        convertKinds: () => ((options.slash?.prose() ?? false) ? ['text', 'quote'] : ['text', 'h1', 'bullet', 'quote']),
-      }),
+      BlockHandles.configure(blockHandlesOptions(options)),
       TableTools,
       UniqueBlockIds,
       KeepFixedBlocks,
       NormMarks,
       UnknownNameMarks,
-      ...(spelling ? [SpellingMarks.configure({ open: spelling.open })] : []),
+      ...(spelling ? [SpellingMarks.configure({ open: spelling.open, ...(spelling.tap ? { tap: true } : {}) })] : []),
       ...(options.mentionsChanged ? [MentionMarks] : []),
       ...(options.notes ? [NoteMarks] : []),
       OutlineMarks,
@@ -672,6 +684,20 @@ export class ProseEditor {
   spellingWords(): string[] {
     const marks = SPELLING_KEY.getState(this.editor.state)?.decorations.find() ?? [];
     return marks.flatMap((mark) => typeof mark.spec['word'] === 'string' ? [mark.spec['word'] as string] : []);
+  }
+
+  /** Where each marked word sits, in the order of the text: the list of misspellings and where the menu of one opens. */
+  spellingTargets(): SpellingTarget[] {
+    return spellingTargets(this.editor.view);
+  }
+
+  /** Brings the nth marked word into view and says where it ended up, for its menu; null when there is no such mark. */
+  revealSpelled(index: number): SpellingTarget | null {
+    const target = this.spellingTargets()[index];
+    if (!target) return null;
+    const { node } = this.editor.view.domAtPos(target.from);
+    (node instanceof Element ? node : node.parentElement)?.scrollIntoView({ block: 'center' });
+    return this.spellingTargets()[index] ?? target;
   }
 
   /** Replaces a marked word with the author's choice, as one undoable step; false when the text has moved on. */

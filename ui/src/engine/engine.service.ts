@@ -44,6 +44,12 @@ export class Engine {
   readonly editPreference = client.editPreference;
   readonly removePreference = client.removePreference;
   readonly decidePreference = client.decidePreference;
+  readonly hubView = client.hubView;
+  readonly hubOpenPairing = client.hubOpenPairing;
+  readonly hubConfirmPairing = client.hubConfirmPairing;
+  readonly hubClosePairing = client.hubClosePairing;
+  readonly hubRemoveDevice = client.hubRemoveDevice;
+  readonly onHubChanged = client.onHubChanged;
   readonly claudeStatus = client.claudeStatus;
   readonly claudeAuth = client.claudeAuth;
   readonly cancelClaudeAuth = client.cancelClaudeAuth;

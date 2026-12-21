@@ -1,0 +1,40 @@
+{
+  "roots/characters/iris.md": [
+    {
+      "label": "la marea entre ellas",
+      "otherId": "roots/characters/nora.md",
+      "relationId": "roots/relationships/nora-e-iris.md"
+    }
+  ],
+  "roots/characters/marta.md": [
+    {
+      "label": "vecinas del muelle",
+      "otherId": "roots/characters/nora.md",
+      "relationId": "roots/relationships/nora-y-marta.md"
+    }
+  ],
+  "roots/characters/nora.md": [
+    {
+      "label": "la marea entre ellas",
+      "otherId": "roots/characters/iris.md",
+      "relationId": "roots/relationships/nora-e-iris.md"
+    },
+    {
+      "label": "vecinas del muelle",
+      "otherId": "roots/characters/marta.md",
+      "relationId": "roots/relationships/nora-y-marta.md"
+    }
+  ],
+  "roots/characters/tomas.md": [],
+  "roots/events/la-fiesta-de-la-cosecha.md": [],
+  "roots/events/la-llegada.md": [],
+  "roots/objects/la-maleta.md": [],
+  "roots/places/casa-de-nora.md": [],
+  "roots/places/el-faro.md": [],
+  "roots/places/el-puerto.md": [],
+  "roots/relationships/nora-e-iris.md": [],
+  "roots/relationships/nora-y-marta.md": [],
+  "roots/secrets/quien-escribio-las-cartas.md": [],
+  "roots/threads/la-subasta.md": [],
+  "roots/threads/las-cartas.md": []
+}

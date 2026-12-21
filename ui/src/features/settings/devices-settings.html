@@ -1,0 +1,39 @@
+<div class="devices">
+  <div class="device">
+    <ki-icon class="device-icon" name="tablet-smartphone" aria-hidden="true" />
+    <span class="device-label"><strong>{{ copy.connect }}</strong>&ngsp;<span class="vv-meta">{{ copy.connectNote }}</span></span>
+    <ki-button variant="secondary" size="xs" data-pair (click)="open()">{{ copy.connectButton }}</ki-button>
+  </div>
+  @for (device of devices(); track device.fingerprint) {
+    <div class="device" data-device>
+      <ki-icon class="device-icon" name="smartphone" aria-hidden="true" />
+      <span class="device-label"><strong>{{ device.name }}</strong>&ngsp;<span class="vv-meta">{{ device.since }}</span></span>
+      <ki-button variant="quaternary" size="xs" (click)="remove(device.fingerprint)">{{ copy.remove }}</ki-button>
+    </div>
+  } @empty {
+    <p class="vv-meta none">{{ copy.none }}</p>
+  }
+  @if (failed()) {
+    <p class="vv-meta none" role="alert">{{ copy.failed }}</p>
+  }
+</div>
+@if (confirm(); as asked) {
+  <ki-dialog open [heading]="copy.dialogTitle" (ki-close)="close()">
+    <div class="pairing" data-confirm>
+      <p class="pairing-text">{{ wants(asked.name) }}</p>
+      <p class="pairing-code" data-code>{{ asked.code }}</p>
+      <p class="vv-meta pairing-text">{{ copy.sameCode }}</p>
+    </div>
+    <ki-button slot="footer" variant="quaternary" size="sm" data-reject (click)="close()">{{ copy.reject }}</ki-button>
+    <ki-button slot="footer" variant="primary" size="sm" data-accept (click)="accept()">{{ copy.accept }}</ki-button>
+  </ki-dialog>
+} @else if (offer(); as pairing) {
+  <ki-dialog open [heading]="copy.dialogTitle" (ki-close)="close()">
+    <div class="pairing" data-pairing>
+      <ki-qr [value]="pairing.payload" [label]="copy.codeLabel" />
+      <p class="pairing-text">{{ copy.scan }}</p>
+      <p class="vv-meta pairing-text">{{ copy.expires }}</p>
+    </div>
+    <ki-button slot="footer" variant="primary" size="sm" (click)="close()">{{ copy.close }}</ki-button>
+  </ki-dialog>
+}

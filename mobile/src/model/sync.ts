@@ -1,0 +1,237 @@
+// Keeping the phone and its Mac the same, without the phone: what Ajustes says about it in few words, how a text both sides changed is
+// laid out for the sheet, when a sync runs and when the first copy starts. Pure, so Jest can run it.
+import { hub, sync as words } from './copy';
+import type { LinkState } from './link';
+
+/** One passage both sides changed (`Hunk` in the engine). */
+export interface Hunk {
+  readonly base: string;
+  readonly mac: string;
+  readonly phone: string;
+}
+
+/** A text both sides changed, as `Space.syncState` returns it. */
+export interface ConflictView {
+  readonly path: string;
+  readonly binary: boolean;
+  readonly hunks: readonly Hunk[];
+  readonly hasMac: boolean;
+}
+
+/** What the phone holds that the Mac does not, and what waits for her choice (`SyncState` in the engine). */
+export interface SyncStateView {
+  readonly files: number;
+  readonly snapshots: number;
+  readonly based: boolean;
+  readonly conflicts: readonly ConflictView[];
+}
+
+/** How far the sync that runs has got (`SyncProgress` in the engine). */
+export interface Progress {
+  readonly stage: 'looking' | 'sending' | 'merging' | 'receiving';
+  readonly done: number;
+  readonly total: number;
+}
+
+export const NO_SYNC: SyncStateView = { files: 0, snapshots: 0, based: false, conflicts: [] };
+
+export function parseSyncState(json: string): SyncStateView {
+  try {
+    const value = JSON.parse(json) as Partial<SyncStateView>;
+    return {
+      files: Number(value.files ?? 0),
+      snapshots: Number(value.snapshots ?? 0),
+      based: Boolean(value.based),
+      conflicts: Array.isArray(value.conflicts) ? value.conflicts : [],
+    };
+  } catch {
+    return NO_SYNC;
+  }
+}
+
+export function parseProgress(json: string | undefined): Progress | null {
+  if (!json) return null;
+  try {
+    const value = JSON.parse(json) as Progress;
+    return typeof value.stage === 'string' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+const fill = (text: string, values: object): string => text.replace(/\{(\w+)\}/g, (_, key: string) => String((values as Record<string, unknown>)[key] ?? ''));
+
+/** What the line under the Mac's row says. */
+export type SyncKind = 'none' | 'offline' | 'upToDate' | 'pending' | 'running' | 'choose';
+
+export interface SyncLine {
+  readonly kind: SyncKind;
+  readonly text: string;
+}
+
+export interface Standing {
+  readonly state: SyncStateView;
+  readonly running: boolean;
+  readonly progress: Progress | null;
+  readonly link: LinkState;
+}
+
+export const chooseText = (count: number): string => fill(count === 1 ? words.choose.one : words.choose.many, { count });
+
+/** The progress of a running sync, in a few words. */
+export function progressText(progress: Progress | null): string {
+  if (!progress) return words.running;
+  switch (progress.stage) {
+    case 'looking':
+      return words.looking;
+    case 'merging':
+      return words.merging;
+    case 'sending':
+      return progress.total > 0 ? fill(words.sending, progress) : words.running;
+    case 'receiving':
+      return progress.total > 0 ? fill(words.receiving, progress) : words.running;
+  }
+}
+
+/** The one line of Ajustes › Conexiones: a text that waits for her comes first, then a sync that runs, then what is left to pass. */
+export function syncLine({ state, running, progress, link }: Standing): SyncLine {
+  if (link.kind === 'none') return { kind: 'none', text: '' };
+  if (running) return { kind: 'running', text: progressText(progress) };
+  if (state.conflicts.length > 0) return { kind: 'choose', text: chooseText(state.conflicts.length) };
+  if (link.kind === 'offline' || link.kind === 'forgotten') return { kind: 'offline', text: hub.state.offline };
+  if (state.files > 0 || state.snapshots > 0) return { kind: 'pending', text: words.pending };
+  return { kind: 'upToDate', text: words.upToDate };
+}
+
+/** The path as the work it belongs to and the part inside it. */
+export function splitPath(path: string): { work: string; part: string } {
+  const at = path.indexOf('/');
+  return at < 0 ? { work: '', part: path } : { work: path.slice(0, at), part: path.slice(at + 1) };
+}
+
+export interface Names {
+  readonly workTitle: (workId: string) => string | undefined;
+  readonly partLabel: (workId: string, partId: string) => string | undefined;
+}
+
+const stem = (file: string): string => (file.split('/').pop() ?? file).replace(/\.md$/, '');
+
+/** What a text is called on the sheet: the part's own name, or the work's, or the file's. */
+export function conflictName(path: string, names: Names): string {
+  const { work, part } = splitPath(path);
+  return names.partLabel(work, part) ?? (part === 'index.md' ? names.workTitle(work) : undefined) ?? stem(path);
+}
+
+export interface SheetRow {
+  readonly key: string;
+  readonly mine: string;
+  readonly mac: string;
+}
+
+export interface SheetItem {
+  readonly path: string;
+  readonly name: string;
+  readonly title: string;
+  readonly rows: readonly SheetRow[];
+  /** A text that cannot be drawn: she can only keep one of the two whole. */
+  readonly note: string | null;
+  readonly canKeepMac: boolean;
+}
+
+const trimEnd = (text: string): string => text.replace(/\s+$/, '');
+
+/** The sheet's content for one text: her version and the Mac's of each passage, without the line breaks that end them. */
+export function sheetItem(conflict: ConflictView, names: Names): SheetItem {
+  const name = conflictName(conflict.path, names);
+  const rows = conflict.binary ? [] : conflict.hunks.map((hunk, index) => ({ key: `${index}`, mine: trimEnd(hunk.phone), mac: trimEnd(hunk.mac) }));
+  return {
+    path: conflict.path,
+    name,
+    title: fill(words.sheet.title, { name }),
+    rows,
+    note: conflict.binary ? words.sheet.binary : null,
+    canKeepMac: conflict.hasMac,
+  };
+}
+
+/** The conflict of a part, when it is one of the texts waiting, for the quiet mark on its row. */
+export function conflictOf(state: SyncStateView, work: string, part: string): ConflictView | undefined {
+  return state.conflicts.find((conflict) => conflict.path === `${work}/${part}`);
+}
+
+// ---- When a sync runs ----
+
+export type Why = 'foreground' | 'saved' | 'choice' | 'first-copy' | 'manual';
+
+/** How long after a save the sync waits, so that typing is not interrupted and several saves go together. */
+export const AFTER_SAVE_MS = 5_000;
+
+export interface Situation {
+  readonly running: boolean;
+  readonly link: LinkState;
+  /** There is a Mac to talk to. */
+  readonly paired: boolean;
+}
+
+/** A sync never runs on top of another and never when the Mac is not reachable. */
+export function mayRun(situation: Situation): boolean {
+  return situation.paired && !situation.running && situation.link.kind === 'connected';
+}
+
+export interface Clock {
+  readonly set: (run: () => void, ms: number) => unknown;
+  readonly clear: (handle: unknown) => void;
+}
+
+/** Asks for syncs and runs them by the rule: at once when the app comes forward, a few seconds after a save (the last save restarts the
+ * wait), and only when `mayRun`. A request that cannot run now is dropped; the next foreground or save asks again. */
+export class SyncSchedule {
+  private waiting: unknown = null;
+
+  constructor(
+    private readonly run: (why: Why) => void,
+    private readonly situation: () => Situation,
+    private readonly clock: Clock,
+    private readonly delay: number = AFTER_SAVE_MS,
+  ) {}
+
+  ask(why: Why): void {
+    if (why === 'saved') {
+      this.cancel();
+      this.waiting = this.clock.set(() => {
+        this.waiting = null;
+        if (mayRun(this.situation())) this.run('saved');
+      }, this.delay);
+      return;
+    }
+    this.cancel();
+    if (mayRun(this.situation())) this.run(why);
+  }
+
+  cancel(): void {
+    if (this.waiting !== null) this.clock.clear(this.waiting);
+    this.waiting = null;
+  }
+}
+
+// ---- The first copy ----
+
+export interface Beginning {
+  readonly paired: boolean;
+  readonly works: number;
+  /** The phone has met the Mac before: a sync has set its base. */
+  readonly based: boolean;
+  readonly running: boolean;
+  readonly link: LinkState;
+}
+
+/** A phone with no works that has a paired Mac asks it for its author space by itself. */
+export function startsFirstCopy(now: Beginning): boolean {
+  return mayRun(now) && now.works === 0 && !now.based;
+}
+
+/** While it runs the library says so quietly, and does not push her to start a tree. */
+export function firstCopyLine(now: { paired: boolean; works: number; running: boolean; progress: Progress | null }): string | null {
+  if (!now.paired || now.works > 0 || !now.running) return null;
+  return now.progress?.stage === 'receiving' && now.progress.total > 0 ? progressText(now.progress) : words.firstCopy;
+}

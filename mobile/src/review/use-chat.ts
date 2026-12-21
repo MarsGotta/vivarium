@@ -1,0 +1,139 @@
+// The chat of the part, run by the Mac: what she writes goes to the Mac's team (through the queue when the Mac is away), the run's
+// progress comes back as it is written, and each proposal waits for her decision, which the Mac's engine carries out. Nothing here
+// applies model text: a decision is a request, and its result reaches this phone by a sync.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Conversation } from '@engine/bindings';
+
+import { useAi } from '../lib/ai-context';
+import { useSpace } from '../lib/space-context';
+import { conversationRows, decideCall, isRunning, refusalText, sendCall, watchCall, type AiReply, type ProposalView } from '../model/ai';
+import { ai as words } from '../model/copy';
+import type { ReviewPorts } from './use-review';
+
+/** What she selected, to ask about it: the words and where they are. */
+export interface Quoted {
+  readonly quote: string;
+  readonly ranges: readonly unknown[];
+}
+
+export type ChatController = ReturnType<typeof useChat>;
+
+const call = (callJson: Record<string, unknown>): string => JSON.stringify(callJson);
+
+export function useChat(ports: ReviewPorts) {
+  const { work, part, saver } = ports;
+  const { client, standing, refresh, onSent } = useAi();
+  const { reload } = useSpace();
+  const [conversations, setConversations] = useState<readonly Conversation[]>([]);
+  const [current, setCurrent] = useState<Conversation | null>(null);
+  const [trouble, setTrouble] = useState<string | null>(null);
+  const [deciding, setDeciding] = useState<string | null>(null);
+  /** The Mac did not answer the last time it was asked, so a run that is under way is not being followed. */
+  const [lost, setLost] = useState(false);
+  const live = useRef(0);
+  const currentId = useRef<string | null>(null);
+  currentId.current = current?.id ?? null;
+
+  const follow = useCallback(
+    async (id: string) => {
+      if (!client) return;
+      const mine = ++live.current;
+      let seen = 0;
+      setLost(false);
+      while (live.current === mine) {
+        const answer = await client.ask(watchCall(work, id, seen), false);
+        if (live.current !== mine) return;
+        if (answer.kind === 'away') return setLost(true);
+        const reply: AiReply = answer.reply;
+        if (reply.type !== 'progress') return setTrouble(reply.type === 'refused' ? refusalText(reply.reason) : words.refusals.bad);
+        seen = reply.version;
+        setCurrent(reply.conversation);
+        if (reply.done) return;
+      }
+    },
+    [client, work],
+  );
+
+  const load = useCallback(async () => {
+    if (!client) return;
+    const answer = await client.ask(call({ type: 'conversations', workId: work }), false);
+    if (answer.kind === 'away') return setLost(true);
+    if (answer.reply.type !== 'conversations') return;
+    const items = answer.reply.items;
+    setConversations(items);
+    if (currentId.current !== null) return;
+    const mine = conversationRows(items).find((item) => item.turns[item.turns.length - 1]?.branch.id === part);
+    if (mine) {
+      setCurrent(mine);
+      if (isRunning(mine)) void follow(mine.id);
+    }
+  }, [client, work, part, follow]);
+
+  useEffect(() => () => void ++live.current, []);
+  useEffect(() => {
+    setCurrent(null);
+    setConversations([]);
+    setTrouble(null);
+  }, [work, part]);
+
+  // A request that waited was taken by the Mac: the conversation it started is followed.
+  useEffect(
+    () =>
+      onSent((sent) => {
+        if (sent.workId === work && sent.conversationId !== 'draft') void follow(sent.conversationId);
+      }),
+    [onSent, work, follow],
+  );
+
+  const send = useCallback(
+    async (text: string, quoted?: Quoted | null) => {
+      if (!client || !text.trim()) return false;
+      setTrouble(null);
+      await saver.current?.flush();
+      const revision = saver.current?.revision ?? '';
+      const selection = quoted ? { revision, ranges: quoted.ranges } : null;
+      const body = sendCall({ workId: work, branchId: part, text, conversationId: currentId.current, selection, panel: 'chat' });
+      const sent = await client.submit(body, part);
+      refresh();
+      if (sent.kind === 'sent') await follow(sent.conversationId);
+      return true;
+    },
+    [client, saver, work, part, refresh, follow],
+  );
+
+  /** She decided on a proposal: the Mac writes it, and the phone then syncs, so that the change reaches it. */
+  const decide = useCallback(
+    async (view: ProposalView, choice: 'apply' | { readonly reject: string | null }) => {
+      if (!client || !current) return;
+      setDeciding(view.id);
+      setTrouble(null);
+      const answer = await client.ask(decideCall(work, current.id, view, choice), true);
+      if (answer.kind === 'away') setTrouble(words.decisionNeedsMac);
+      else if (answer.reply.type === 'conversation') {
+        setCurrent(answer.reply.conversation);
+        // The Mac wrote it; a read after a sync brings the change here.
+        await client.ask(call({ type: 'conversation', workId: work, conversationId: current.id }), true);
+        reload();
+        if (choice === 'apply' && view.proposal.target.endsWith(part)) ports.reread();
+      } else setTrouble(answer.reply.type === 'refused' ? refusalText(answer.reply.reason) : words.decisionFailed);
+      setDeciding(null);
+    },
+    [client, current, work, part, reload, ports],
+  );
+
+  const stop = useCallback(async () => {
+    if (client && current) await client.ask(call({ type: 'stop', workId: work, conversationId: current.id }), false);
+  }, [client, current, work]);
+
+  const pick = useCallback(
+    (item: Conversation | null) => {
+      live.current += 1;
+      setCurrent(item);
+      setTrouble(null);
+      if (item && isRunning(item)) void follow(item.id);
+    },
+    [follow],
+  );
+
+  return { standing, conversations, current, trouble, deciding, lost, load, send, decide, stop, pick, running: isRunning(current), conversationId: current?.id ?? null };
+}

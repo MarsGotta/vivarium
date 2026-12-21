@@ -1,0 +1,2274 @@
+{
+  "roots/characters/iris.md": {
+    "aliasEditable": true,
+    "blocks": [
+      {
+        "id": "b0",
+        "kind": "paragraph",
+        "runs": [
+          {
+            "bold": false,
+            "code": false,
+            "italic": false,
+            "link": null,
+            "strike": false,
+            "text": "Iris enciende el faro y espera a Nora en "
+          },
+          {
+            "bold": false,
+            "code": false,
+            "italic": false,
+            "link": "../places/el-faro.md",
+            "strike": false,
+            "text": "El faro"
+          },
+          {
+            "bold": false,
+            "code": false,
+            "italic": false,
+            "link": null,
+            "strike": false,
+            "text": "."
+          }
+        ]
+      }
+    ],
+    "context": "detected",
+    "fault": null,
+    "fields": [
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Qué edad tiene y dónde está en su vida",
+          "key": "x-vivarium-age",
+          "label": "Edad y curso",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": [
+          "21 años"
+        ]
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Qué papel tiene en la historia",
+          "key": "x-vivarium-role",
+          "label": "Papel",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": [
+          "Guarda el faro"
+        ]
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Cómo se reconoce",
+          "key": "x-vivarium-appearance",
+          "label": "Aspecto",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Lo que persigue y lo que evita",
+          "key": "x-vivarium-desire",
+          "label": "Qué quiere",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": [
+          "Saber qué le guarda Nora."
+        ]
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Lo que calla, y a quién",
+          "key": "x-vivarium-hides",
+          "label": "Qué esconde",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [
+            "Quién",
+            "Desde dónde",
+            "Apodo"
+          ],
+          "columns": [
+            "who",
+            "since",
+            "alias"
+          ],
+          "editable": true,
+          "hint": "Un apodo, quién lo usa y desde dónde. Si lo dice otro personaje, Comprobar te avisa",
+          "key": "x-vivarium-alias-used-by",
+          "label": "Apodos que solo usan algunos",
+          "references": [
+            "root",
+            "branch"
+          ],
+          "separator": null,
+          "structured": true
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": false,
+        "field": {
+          "columnLabels": [],
+          "columns": [
+            "resource"
+          ],
+          "editable": false,
+          "hint": "De dónde sale este dato",
+          "key": "sources",
+          "label": "Fuente",
+          "references": [],
+          "separator": null,
+          "structured": true
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      }
+    ],
+    "media": {
+      "cover": null,
+      "items": [],
+      "pictureAlt": null
+    },
+    "replaces": [],
+    "revision": "f6908d98c0cbfeebd6af997af6d960c21638289c28a9526aacea9a552293e6c5",
+    "sheet": false,
+    "status": "stable",
+    "summary": {
+      "aliases": [
+        "Iris Calloway",
+        "la farera"
+      ],
+      "deprecated": false,
+      "formerNames": [],
+      "groupId": null,
+      "id": "roots/characters/iris.md",
+      "malformed": false,
+      "name": "Iris",
+      "order": null,
+      "picture": null,
+      "revision": "f6908d98c0cbfeebd6af997af6d960c21638289c28a9526aacea9a552293e6c5",
+      "typeId": "Character",
+      "uncountedAliases": []
+    },
+    "unreadable": null,
+    "verifiedAt": null
+  },
+  "roots/characters/marta.md": {
+    "aliasEditable": true,
+    "blocks": [
+      {
+        "id": "b0",
+        "kind": "paragraph",
+        "runs": [
+          {
+            "bold": false,
+            "code": false,
+            "italic": false,
+            "link": null,
+            "strike": false,
+            "text": "Marta barre el muelle cada mañana y conoce "
+          },
+          {
+            "bold": false,
+            "code": false,
+            "italic": false,
+            "link": "../places/el-puerto.md",
+            "strike": false,
+            "text": "El puerto"
+          },
+          {
+            "bold": false,
+            "code": false,
+            "italic": false,
+            "link": null,
+            "strike": false,
+            "text": " mejor que nadie."
+          }
+        ]
+      }
+    ],
+    "context": "detected",
+    "fault": null,
+    "fields": [
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Qué edad tiene y dónde está en su vida",
+          "key": "x-vivarium-age",
+          "label": "Edad y curso",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Qué papel tiene en la historia",
+          "key": "x-vivarium-role",
+          "label": "Papel",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": [
+          "Barre el muelle"
+        ]
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Cómo se reconoce",
+          "key": "x-vivarium-appearance",
+          "label": "Aspecto",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Lo que persigue y lo que evita",
+          "key": "x-vivarium-desire",
+          "label": "Qué quiere",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Lo que calla, y a quién",
+          "key": "x-vivarium-hides",
+          "label": "Qué esconde",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [
+            "Quién",
+            "Desde dónde",
+            "Apodo"
+          ],
+          "columns": [
+            "who",
+            "since",
+            "alias"
+          ],
+          "editable": true,
+          "hint": "Un apodo, quién lo usa y desde dónde. Si lo dice otro personaje, Comprobar te avisa",
+          "key": "x-vivarium-alias-used-by",
+          "label": "Apodos que solo usan algunos",
+          "references": [
+            "root",
+            "branch"
+          ],
+          "separator": null,
+          "structured": true
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": false,
+        "field": {
+          "columnLabels": [],
+          "columns": [
+            "resource"
+          ],
+          "editable": false,
+          "hint": "De dónde sale este dato",
+          "key": "sources",
+          "label": "Fuente",
+          "references": [],
+          "separator": null,
+          "structured": true
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      }
+    ],
+    "media": {
+      "cover": null,
+      "items": [],
+      "pictureAlt": null
+    },
+    "replaces": [],
+    "revision": "28bd0a0d40cb6f94c85bc5c2b79b53335c1709c2002d1d9d12ae184efc99f10a",
+    "sheet": false,
+    "status": "stable",
+    "summary": {
+      "aliases": [
+        "Marta Quiroga"
+      ],
+      "deprecated": false,
+      "formerNames": [],
+      "groupId": null,
+      "id": "roots/characters/marta.md",
+      "malformed": false,
+      "name": "Marta",
+      "order": null,
+      "picture": null,
+      "revision": "28bd0a0d40cb6f94c85bc5c2b79b53335c1709c2002d1d9d12ae184efc99f10a",
+      "typeId": "Character",
+      "uncountedAliases": []
+    },
+    "unreadable": null,
+    "verifiedAt": null
+  },
+  "roots/characters/nora.md": {
+    "aliasEditable": true,
+    "blocks": [
+      {
+        "id": "b0",
+        "kind": "paragraph",
+        "runs": [
+          {
+            "bold": false,
+            "code": false,
+            "italic": false,
+            "link": null,
+            "strike": false,
+            "text": "Nora vigila el puerto. Vive en "
+          },
+          {
+            "bold": false,
+            "code": false,
+            "italic": false,
+            "link": "../places/casa-de-nora.md",
+            "strike": false,
+            "text": "Casa de Nora"
+          },
+          {
+            "bold": false,
+            "code": false,
+            "italic": false,
+            "link": null,
+            "strike": false,
+            "text": " y guarda "
+          },
+          {
+            "bold": false,
+            "code": false,
+            "italic": false,
+            "link": "../secrets/quien-escribio-las-cartas.md",
+            "strike": false,
+            "text": "Quién escribió las cartas"
+          },
+          {
+            "bold": false,
+            "code": false,
+            "italic": false,
+            "link": null,
+            "strike": false,
+            "text": "."
+          }
+        ]
+      }
+    ],
+    "context": "detected",
+    "fault": null,
+    "fields": [
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Qué edad tiene y dónde está en su vida",
+          "key": "x-vivarium-age",
+          "label": "Edad y curso",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": [
+          "19 años"
+        ]
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Qué papel tiene en la historia",
+          "key": "x-vivarium-role",
+          "label": "Papel",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": [
+          "Protagonista; narra los capítulos pares"
+        ]
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Cómo se reconoce",
+          "key": "x-vivarium-appearance",
+          "label": "Aspecto",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Lo que persigue y lo que evita",
+          "key": "x-vivarium-desire",
+          "label": "Qué quiere",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": [
+          "Que nadie lea las cartas."
+        ]
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Lo que calla, y a quién",
+          "key": "x-vivarium-hides",
+          "label": "Qué esconde",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": [
+          "Que el puerto tenga razón sobre ella."
+        ]
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [
+            "Quién",
+            "Desde dónde",
+            "Apodo"
+          ],
+          "columns": [
+            "who",
+            "since",
+            "alias"
+          ],
+          "editable": true,
+          "hint": "Un apodo, quién lo usa y desde dónde. Si lo dice otro personaje, Comprobar te avisa",
+          "key": "x-vivarium-alias-used-by",
+          "label": "Apodos que solo usan algunos",
+          "references": [
+            "root",
+            "branch"
+          ],
+          "separator": null,
+          "structured": true
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": false,
+        "field": {
+          "columnLabels": [],
+          "columns": [
+            "resource"
+          ],
+          "editable": false,
+          "hint": "De dónde sale este dato",
+          "key": "sources",
+          "label": "Fuente",
+          "references": [],
+          "separator": null,
+          "structured": true
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      }
+    ],
+    "media": {
+      "cover": null,
+      "items": [],
+      "pictureAlt": null
+    },
+    "replaces": [],
+    "revision": "a2e795e768b48f5d0ab379f3c678ad99b5de21fa48738cc998bebf2532a537bf",
+    "sheet": false,
+    "status": "stable",
+    "summary": {
+      "aliases": [
+        "Nora Vance",
+        "la recién llegada"
+      ],
+      "deprecated": false,
+      "formerNames": [],
+      "groupId": null,
+      "id": "roots/characters/nora.md",
+      "malformed": false,
+      "name": "Nora",
+      "order": null,
+      "picture": null,
+      "revision": "a2e795e768b48f5d0ab379f3c678ad99b5de21fa48738cc998bebf2532a537bf",
+      "typeId": "Character",
+      "uncountedAliases": []
+    },
+    "unreadable": null,
+    "verifiedAt": null
+  },
+  "roots/characters/tomas.md": {
+    "aliasEditable": true,
+    "blocks": [
+      {
+        "id": "b0",
+        "kind": "paragraph",
+        "runs": [
+          {
+            "bold": false,
+            "code": false,
+            "italic": false,
+            "link": null,
+            "strike": false,
+            "text": "Tomás lee los pregones."
+          }
+        ]
+      }
+    ],
+    "context": "detected",
+    "fault": null,
+    "fields": [
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Qué edad tiene y dónde está en su vida",
+          "key": "x-vivarium-age",
+          "label": "Edad y curso",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Qué papel tiene en la historia",
+          "key": "x-vivarium-role",
+          "label": "Papel",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": [
+          "Lee los pregones"
+        ]
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Cómo se reconoce",
+          "key": "x-vivarium-appearance",
+          "label": "Aspecto",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Lo que persigue y lo que evita",
+          "key": "x-vivarium-desire",
+          "label": "Qué quiere",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Lo que calla, y a quién",
+          "key": "x-vivarium-hides",
+          "label": "Qué esconde",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [
+            "Quién",
+            "Desde dónde",
+            "Apodo"
+          ],
+          "columns": [
+            "who",
+            "since",
+            "alias"
+          ],
+          "editable": true,
+          "hint": "Un apodo, quién lo usa y desde dónde. Si lo dice otro personaje, Comprobar te avisa",
+          "key": "x-vivarium-alias-used-by",
+          "label": "Apodos que solo usan algunos",
+          "references": [
+            "root",
+            "branch"
+          ],
+          "separator": null,
+          "structured": true
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": false,
+        "field": {
+          "columnLabels": [],
+          "columns": [
+            "resource"
+          ],
+          "editable": false,
+          "hint": "De dónde sale este dato",
+          "key": "sources",
+          "label": "Fuente",
+          "references": [],
+          "separator": null,
+          "structured": true
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      }
+    ],
+    "media": {
+      "cover": null,
+      "items": [],
+      "pictureAlt": null
+    },
+    "replaces": [],
+    "revision": "8a940c2adbf25905d18e1967e93c5ef810669c67c9a1d07904725df009a61112",
+    "sheet": false,
+    "status": "stable",
+    "summary": {
+      "aliases": [
+        "Tomás Arce"
+      ],
+      "deprecated": false,
+      "formerNames": [],
+      "groupId": null,
+      "id": "roots/characters/tomas.md",
+      "malformed": false,
+      "name": "Tomás",
+      "order": null,
+      "picture": null,
+      "revision": "8a940c2adbf25905d18e1967e93c5ef810669c67c9a1d07904725df009a61112",
+      "typeId": "Character",
+      "uncountedAliases": []
+    },
+    "unreadable": null,
+    "verifiedAt": null
+  },
+  "roots/events/la-fiesta-de-la-cosecha.md": {
+    "aliasEditable": true,
+    "blocks": [
+      {
+        "id": "b0",
+        "kind": "paragraph",
+        "runs": [
+          {
+            "bold": false,
+            "code": false,
+            "italic": false,
+            "link": null,
+            "strike": false,
+            "text": "El puerto se llena de luces."
+          }
+        ]
+      }
+    ],
+    "context": "detected",
+    "fault": null,
+    "fields": [
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Con tus palabras: «día 3 · noche», «otoño del año 2»",
+          "key": "x-vivarium-when",
+          "label": "Cuándo",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": [
+          "sábado 11 de octubre de 1986"
+        ]
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Dónde ocurre",
+          "key": "x-vivarium-where",
+          "label": "Dónde",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": false,
+        "field": {
+          "columnLabels": [],
+          "columns": [
+            "resource"
+          ],
+          "editable": false,
+          "hint": "De dónde sale este dato",
+          "key": "sources",
+          "label": "Fuente",
+          "references": [],
+          "separator": null,
+          "structured": true
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      }
+    ],
+    "media": {
+      "cover": null,
+      "items": [],
+      "pictureAlt": null
+    },
+    "replaces": [],
+    "revision": "3e9278a66a8f96b1c29671590df375bb266e7403d3395b15e6c74fabde2e03ff",
+    "sheet": false,
+    "status": "stable",
+    "summary": {
+      "aliases": [],
+      "deprecated": false,
+      "formerNames": [],
+      "groupId": null,
+      "id": "roots/events/la-fiesta-de-la-cosecha.md",
+      "malformed": false,
+      "name": "La fiesta de la cosecha",
+      "order": null,
+      "picture": null,
+      "revision": "3e9278a66a8f96b1c29671590df375bb266e7403d3395b15e6c74fabde2e03ff",
+      "typeId": "Event",
+      "uncountedAliases": []
+    },
+    "unreadable": null,
+    "verifiedAt": null
+  },
+  "roots/events/la-llegada.md": {
+    "aliasEditable": true,
+    "blocks": [
+      {
+        "id": "b0",
+        "kind": "paragraph",
+        "runs": [
+          {
+            "bold": false,
+            "code": false,
+            "italic": false,
+            "link": null,
+            "strike": false,
+            "text": "Nora baja del autobús con la maleta."
+          }
+        ]
+      }
+    ],
+    "context": "detected",
+    "fault": null,
+    "fields": [
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Con tus palabras: «día 3 · noche», «otoño del año 2»",
+          "key": "x-vivarium-when",
+          "label": "Cuándo",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": [
+          "viernes 3 de octubre de 1986"
+        ]
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Dónde ocurre",
+          "key": "x-vivarium-where",
+          "label": "Dónde",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": false,
+        "field": {
+          "columnLabels": [],
+          "columns": [
+            "resource"
+          ],
+          "editable": false,
+          "hint": "De dónde sale este dato",
+          "key": "sources",
+          "label": "Fuente",
+          "references": [],
+          "separator": null,
+          "structured": true
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      }
+    ],
+    "media": {
+      "cover": null,
+      "items": [],
+      "pictureAlt": null
+    },
+    "replaces": [],
+    "revision": "6da6d7d6e10de85ecb0d81232fa3e0dc36126f7d56e6e9acb95ca053235369d2",
+    "sheet": false,
+    "status": "stable",
+    "summary": {
+      "aliases": [],
+      "deprecated": false,
+      "formerNames": [],
+      "groupId": null,
+      "id": "roots/events/la-llegada.md",
+      "malformed": false,
+      "name": "La llegada de Nora",
+      "order": null,
+      "picture": null,
+      "revision": "6da6d7d6e10de85ecb0d81232fa3e0dc36126f7d56e6e9acb95ca053235369d2",
+      "typeId": "Event",
+      "uncountedAliases": []
+    },
+    "unreadable": null,
+    "verifiedAt": null
+  },
+  "roots/objects/la-maleta.md": {
+    "aliasEditable": true,
+    "blocks": [
+      {
+        "id": "b0",
+        "kind": "paragraph",
+        "runs": [
+          {
+            "bold": false,
+            "code": false,
+            "italic": false,
+            "link": null,
+            "strike": false,
+            "text": "Pesa menos de lo que Nora recuerda."
+          }
+        ]
+      }
+    ],
+    "context": "detected",
+    "fault": null,
+    "fields": [
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Cómo es y qué lo distingue",
+          "key": "x-vivarium-appearance",
+          "label": "Aspecto",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Quién lo tiene o lo guarda",
+          "key": "x-vivarium-owner",
+          "label": "De quién es",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": [
+          "Nora"
+        ]
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "abierto, cumplido o abandonado: si ya ha servido a la historia",
+          "key": "x-vivarium-state",
+          "label": "Estado",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": false,
+        "field": {
+          "columnLabels": [],
+          "columns": [
+            "resource"
+          ],
+          "editable": false,
+          "hint": "De dónde sale este dato",
+          "key": "sources",
+          "label": "Fuente",
+          "references": [],
+          "separator": null,
+          "structured": true
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      }
+    ],
+    "media": {
+      "cover": null,
+      "items": [],
+      "pictureAlt": null
+    },
+    "replaces": [],
+    "revision": "8f1a2b9cd45ed768c30b16744b76e0d37b0b3c2879ddfa716f4e025128daf26d",
+    "sheet": false,
+    "status": "stable",
+    "summary": {
+      "aliases": [],
+      "deprecated": false,
+      "formerNames": [],
+      "groupId": null,
+      "id": "roots/objects/la-maleta.md",
+      "malformed": false,
+      "name": "La maleta",
+      "order": null,
+      "picture": null,
+      "revision": "8f1a2b9cd45ed768c30b16744b76e0d37b0b3c2879ddfa716f4e025128daf26d",
+      "typeId": "Object",
+      "uncountedAliases": []
+    },
+    "unreadable": null,
+    "verifiedAt": null
+  },
+  "roots/places/casa-de-nora.md": {
+    "aliasEditable": true,
+    "blocks": [
+      {
+        "id": "b0",
+        "kind": "paragraph",
+        "runs": [
+          {
+            "bold": false,
+            "code": false,
+            "italic": false,
+            "link": null,
+            "strike": false,
+            "text": "Una casa baja con el farol del porche siempre encendido."
+          }
+        ]
+      }
+    ],
+    "context": "detected",
+    "fault": null,
+    "fields": [
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Barrio, ciudad, a cuánto de los demás lugares",
+          "key": "x-vivarium-location",
+          "label": "Dónde está",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": [
+          "En la cuesta, junto al muelle"
+        ]
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Luz, olor, ruido. Lo que notaría alguien al entrar",
+          "key": "x-vivarium-atmosphere",
+          "label": "Cómo se siente estar ahí",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Enlaza los personajes que suelen estar",
+          "key": "x-vivarium-visitors",
+          "label": "Quién va",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Escenas y hechos, con la rama de la que salen",
+          "key": "x-vivarium-events-here",
+          "label": "Qué ha pasado aquí",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": false,
+        "field": {
+          "columnLabels": [],
+          "columns": [
+            "resource"
+          ],
+          "editable": false,
+          "hint": "De dónde sale este dato",
+          "key": "sources",
+          "label": "Fuente",
+          "references": [],
+          "separator": null,
+          "structured": true
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      }
+    ],
+    "media": {
+      "cover": null,
+      "items": [],
+      "pictureAlt": null
+    },
+    "replaces": [],
+    "revision": "93a1f820ea4f4c4b737a481d22ec9b1be0582ef5843613819aba80781ae62bc8",
+    "sheet": false,
+    "status": "stable",
+    "summary": {
+      "aliases": [],
+      "deprecated": false,
+      "formerNames": [],
+      "groupId": null,
+      "id": "roots/places/casa-de-nora.md",
+      "malformed": false,
+      "name": "Casa de Nora",
+      "order": null,
+      "picture": null,
+      "revision": "93a1f820ea4f4c4b737a481d22ec9b1be0582ef5843613819aba80781ae62bc8",
+      "typeId": "Place",
+      "uncountedAliases": []
+    },
+    "unreadable": null,
+    "verifiedAt": null
+  },
+  "roots/places/el-faro.md": {
+    "aliasEditable": true,
+    "blocks": [
+      {
+        "id": "b0",
+        "kind": "paragraph",
+        "runs": [
+          {
+            "bold": false,
+            "code": false,
+            "italic": false,
+            "link": null,
+            "strike": false,
+            "text": "Desde su lámpara se ve todo el puerto."
+          }
+        ]
+      }
+    ],
+    "context": "detected",
+    "fault": null,
+    "fields": [
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Barrio, ciudad, a cuánto de los demás lugares",
+          "key": "x-vivarium-location",
+          "label": "Dónde está",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": [
+          "En lo alto del espigón"
+        ]
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Luz, olor, ruido. Lo que notaría alguien al entrar",
+          "key": "x-vivarium-atmosphere",
+          "label": "Cómo se siente estar ahí",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Enlaza los personajes que suelen estar",
+          "key": "x-vivarium-visitors",
+          "label": "Quién va",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Escenas y hechos, con la rama de la que salen",
+          "key": "x-vivarium-events-here",
+          "label": "Qué ha pasado aquí",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": false,
+        "field": {
+          "columnLabels": [],
+          "columns": [
+            "resource"
+          ],
+          "editable": false,
+          "hint": "De dónde sale este dato",
+          "key": "sources",
+          "label": "Fuente",
+          "references": [],
+          "separator": null,
+          "structured": true
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      }
+    ],
+    "media": {
+      "cover": null,
+      "items": [],
+      "pictureAlt": null
+    },
+    "replaces": [],
+    "revision": "6bf4f9b48d8c603ddb84f23ef1f2c9378a244a4f66629fd69d5d8cbec8db3492",
+    "sheet": false,
+    "status": "stable",
+    "summary": {
+      "aliases": [],
+      "deprecated": false,
+      "formerNames": [],
+      "groupId": null,
+      "id": "roots/places/el-faro.md",
+      "malformed": false,
+      "name": "El faro",
+      "order": null,
+      "picture": null,
+      "revision": "6bf4f9b48d8c603ddb84f23ef1f2c9378a244a4f66629fd69d5d8cbec8db3492",
+      "typeId": "Place",
+      "uncountedAliases": []
+    },
+    "unreadable": null,
+    "verifiedAt": null
+  },
+  "roots/places/el-puerto.md": {
+    "aliasEditable": true,
+    "blocks": [
+      {
+        "id": "b0",
+        "kind": "paragraph",
+        "runs": [
+          {
+            "bold": false,
+            "code": false,
+            "italic": false,
+            "link": null,
+            "strike": false,
+            "text": "Las barcas regresan al atardecer."
+          }
+        ]
+      }
+    ],
+    "context": "detected",
+    "fault": null,
+    "fields": [
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Barrio, ciudad, a cuánto de los demás lugares",
+          "key": "x-vivarium-location",
+          "label": "Dónde está",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": [
+          "Al pie de la colina"
+        ]
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Luz, olor, ruido. Lo que notaría alguien al entrar",
+          "key": "x-vivarium-atmosphere",
+          "label": "Cómo se siente estar ahí",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Enlaza los personajes que suelen estar",
+          "key": "x-vivarium-visitors",
+          "label": "Quién va",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Escenas y hechos, con la rama de la que salen",
+          "key": "x-vivarium-events-here",
+          "label": "Qué ha pasado aquí",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": false,
+        "field": {
+          "columnLabels": [],
+          "columns": [
+            "resource"
+          ],
+          "editable": false,
+          "hint": "De dónde sale este dato",
+          "key": "sources",
+          "label": "Fuente",
+          "references": [],
+          "separator": null,
+          "structured": true
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      }
+    ],
+    "media": {
+      "cover": null,
+      "items": [],
+      "pictureAlt": null
+    },
+    "replaces": [],
+    "revision": "025cd61915b60f84c083d88418706f886b9eaae571b1c5163d882cc53113ac8f",
+    "sheet": false,
+    "status": "stable",
+    "summary": {
+      "aliases": [],
+      "deprecated": false,
+      "formerNames": [],
+      "groupId": null,
+      "id": "roots/places/el-puerto.md",
+      "malformed": false,
+      "name": "El puerto",
+      "order": null,
+      "picture": null,
+      "revision": "025cd61915b60f84c083d88418706f886b9eaae571b1c5163d882cc53113ac8f",
+      "typeId": "Place",
+      "uncountedAliases": []
+    },
+    "unreadable": null,
+    "verifiedAt": null
+  },
+  "roots/relationships/nora-e-iris.md": {
+    "aliasEditable": true,
+    "blocks": [
+      {
+        "id": "b0",
+        "kind": "paragraph",
+        "runs": [
+          {
+            "bold": false,
+            "code": false,
+            "italic": false,
+            "link": null,
+            "strike": false,
+            "text": "Dos años sin hablarse y una llave que ninguna de las dos devolvió."
+          }
+        ]
+      }
+    ],
+    "context": "detected",
+    "fault": null,
+    "fields": [
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": true,
+          "hint": "Las raíces que forman la relación",
+          "key": "x-vivarium-between",
+          "label": "Entre",
+          "references": [
+            "root"
+          ],
+          "separator": null,
+          "structured": true
+        },
+        "fromText": false,
+        "own": null,
+        "records": [
+          [
+            {
+              "editable": true,
+              "label": "Nora",
+              "value": "../characters/nora.md"
+            }
+          ],
+          [
+            {
+              "editable": true,
+              "label": "Iris",
+              "value": "../characters/iris.md"
+            }
+          ]
+        ],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Cómo se tratan",
+          "key": "x-vivarium-label",
+          "label": "Etiqueta",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": [
+          "la marea entre ellas"
+        ]
+      },
+      {
+        "editable": false,
+        "field": {
+          "columnLabels": [],
+          "columns": [
+            "resource"
+          ],
+          "editable": false,
+          "hint": "De dónde sale este dato",
+          "key": "sources",
+          "label": "Fuente",
+          "references": [],
+          "separator": null,
+          "structured": true
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      }
+    ],
+    "media": {
+      "cover": null,
+      "items": [],
+      "pictureAlt": null
+    },
+    "replaces": [],
+    "revision": "eeb17d32135cdb415b1f8d692cc5974600cd2caee114c0521d3d935dd470d5b0",
+    "sheet": false,
+    "status": "stable",
+    "summary": {
+      "aliases": [],
+      "deprecated": false,
+      "formerNames": [],
+      "groupId": null,
+      "id": "roots/relationships/nora-e-iris.md",
+      "malformed": false,
+      "name": "Nora e Iris",
+      "order": null,
+      "picture": null,
+      "revision": "eeb17d32135cdb415b1f8d692cc5974600cd2caee114c0521d3d935dd470d5b0",
+      "typeId": "Relationship",
+      "uncountedAliases": []
+    },
+    "unreadable": null,
+    "verifiedAt": null
+  },
+  "roots/relationships/nora-y-marta.md": {
+    "aliasEditable": true,
+    "blocks": [
+      {
+        "id": "b0",
+        "kind": "paragraph",
+        "runs": [
+          {
+            "bold": false,
+            "code": false,
+            "italic": false,
+            "link": null,
+            "strike": false,
+            "text": "Marta la vio llegar y no preguntó nada."
+          }
+        ]
+      }
+    ],
+    "context": "detected",
+    "fault": null,
+    "fields": [
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": true,
+          "hint": "Las raíces que forman la relación",
+          "key": "x-vivarium-between",
+          "label": "Entre",
+          "references": [
+            "root"
+          ],
+          "separator": null,
+          "structured": true
+        },
+        "fromText": false,
+        "own": null,
+        "records": [
+          [
+            {
+              "editable": true,
+              "label": "Nora",
+              "value": "../characters/nora.md"
+            }
+          ],
+          [
+            {
+              "editable": true,
+              "label": "Marta",
+              "value": "../characters/marta.md"
+            }
+          ]
+        ],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Cómo se tratan",
+          "key": "x-vivarium-label",
+          "label": "Etiqueta",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": [
+          "vecinas del muelle"
+        ]
+      },
+      {
+        "editable": false,
+        "field": {
+          "columnLabels": [],
+          "columns": [
+            "resource"
+          ],
+          "editable": false,
+          "hint": "De dónde sale este dato",
+          "key": "sources",
+          "label": "Fuente",
+          "references": [],
+          "separator": null,
+          "structured": true
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      }
+    ],
+    "media": {
+      "cover": null,
+      "items": [],
+      "pictureAlt": null
+    },
+    "replaces": [],
+    "revision": "a450bf3b2b112cc8ca7af4fa9fd2fc631c91d4c2d16b86e10bc5237c7f2fe3d7",
+    "sheet": false,
+    "status": "stable",
+    "summary": {
+      "aliases": [],
+      "deprecated": false,
+      "formerNames": [],
+      "groupId": null,
+      "id": "roots/relationships/nora-y-marta.md",
+      "malformed": false,
+      "name": "Nora y Marta",
+      "order": null,
+      "picture": null,
+      "revision": "a450bf3b2b112cc8ca7af4fa9fd2fc631c91d4c2d16b86e10bc5237c7f2fe3d7",
+      "typeId": "Relationship",
+      "uncountedAliases": []
+    },
+    "unreadable": null,
+    "verifiedAt": null
+  },
+  "roots/secrets/quien-escribio-las-cartas.md": {
+    "aliasEditable": true,
+    "blocks": [
+      {
+        "id": "b0",
+        "kind": "paragraph",
+        "runs": [
+          {
+            "bold": false,
+            "code": false,
+            "italic": false,
+            "link": null,
+            "strike": false,
+            "text": "Nora sabe quién escribió las cartas. Iris todavía no."
+          }
+        ]
+      }
+    ],
+    "context": "detected",
+    "fault": null,
+    "fields": [
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [
+            "Quién",
+            "Desde dónde"
+          ],
+          "columns": [
+            "who",
+            "since"
+          ],
+          "editable": true,
+          "hint": "Quién lo sabe y desde dónde",
+          "key": "x-vivarium-known-by",
+          "label": "Quién lo sabe",
+          "references": [
+            "root",
+            "branch"
+          ],
+          "separator": " · desde ",
+          "structured": true
+        },
+        "fromText": false,
+        "own": null,
+        "records": [
+          [
+            {
+              "editable": true,
+              "label": "Nora",
+              "value": "../characters/nora.md"
+            },
+            {
+              "editable": true,
+              "label": "../../branches/ep2-the-crier/ch-03-nora/part-1.md",
+              "value": "../../branches/ep2-the-crier/ch-03-nora/part-1.md"
+            }
+          ]
+        ],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": true,
+          "hint": "Quién aún no lo sabe",
+          "key": "x-vivarium-unknown-by",
+          "label": "Quién no",
+          "references": [
+            "root"
+          ],
+          "separator": null,
+          "structured": true
+        },
+        "fromText": false,
+        "own": null,
+        "records": [
+          [
+            {
+              "editable": true,
+              "label": "Iris",
+              "value": "../characters/iris.md"
+            }
+          ]
+        ],
+        "values": []
+      },
+      {
+        "editable": false,
+        "field": {
+          "columnLabels": [],
+          "columns": [
+            "resource"
+          ],
+          "editable": false,
+          "hint": "De dónde sale este dato",
+          "key": "sources",
+          "label": "Fuente",
+          "references": [],
+          "separator": null,
+          "structured": true
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      }
+    ],
+    "media": {
+      "cover": null,
+      "items": [],
+      "pictureAlt": null
+    },
+    "replaces": [],
+    "revision": "a315724f5c9cab9f3e1eb9c265720f7c8d726f8d16870a42b04d622a703b3ad9",
+    "sheet": false,
+    "status": "stable",
+    "summary": {
+      "aliases": [],
+      "deprecated": false,
+      "formerNames": [],
+      "groupId": null,
+      "id": "roots/secrets/quien-escribio-las-cartas.md",
+      "malformed": false,
+      "name": "Quién escribió las cartas",
+      "order": null,
+      "picture": null,
+      "revision": "a315724f5c9cab9f3e1eb9c265720f7c8d726f8d16870a42b04d622a703b3ad9",
+      "typeId": "Secret",
+      "uncountedAliases": []
+    },
+    "unreadable": null,
+    "verifiedAt": null
+  },
+  "roots/threads/la-subasta.md": {
+    "aliasEditable": true,
+    "blocks": [
+      {
+        "id": "b0",
+        "kind": "paragraph",
+        "runs": [
+          {
+            "bold": false,
+            "code": false,
+            "italic": false,
+            "link": null,
+            "strike": false,
+            "text": "El pueblo quiere vender el faro."
+          }
+        ]
+      }
+    ],
+    "context": "detected",
+    "fault": null,
+    "fields": [
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Lo que la historia deja abierto y tendrá que cerrar",
+          "key": "x-vivarium-opened",
+          "label": "Qué abre",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "En qué momento o escena se abre",
+          "key": "x-vivarium-planted",
+          "label": "Dónde se planta",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Cómo piensas resolverlo",
+          "key": "x-vivarium-closes",
+          "label": "Cómo debería cerrarse",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "abierto, cerrado (o cumplido) o abandonado",
+          "key": "x-vivarium-state",
+          "label": "Estado",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": false,
+        "field": {
+          "columnLabels": [],
+          "columns": [
+            "resource"
+          ],
+          "editable": false,
+          "hint": "De dónde sale este dato",
+          "key": "sources",
+          "label": "Fuente",
+          "references": [],
+          "separator": null,
+          "structured": true
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      }
+    ],
+    "media": {
+      "cover": null,
+      "items": [],
+      "pictureAlt": null
+    },
+    "replaces": [],
+    "revision": "6822c178b2c47fa7e1eb4b09b7d2305369620012b133ae22c5c3efac0826dbd0",
+    "sheet": false,
+    "status": "stable",
+    "summary": {
+      "aliases": [],
+      "deprecated": false,
+      "formerNames": [],
+      "groupId": null,
+      "id": "roots/threads/la-subasta.md",
+      "malformed": false,
+      "name": "La subasta",
+      "order": null,
+      "picture": null,
+      "revision": "6822c178b2c47fa7e1eb4b09b7d2305369620012b133ae22c5c3efac0826dbd0",
+      "typeId": "Thread",
+      "uncountedAliases": []
+    },
+    "unreadable": null,
+    "verifiedAt": null
+  },
+  "roots/threads/las-cartas.md": {
+    "aliasEditable": true,
+    "blocks": [
+      {
+        "id": "b0",
+        "kind": "paragraph",
+        "runs": [
+          {
+            "bold": false,
+            "code": false,
+            "italic": false,
+            "link": null,
+            "strike": false,
+            "text": "Las cartas que nadie envió."
+          }
+        ]
+      }
+    ],
+    "context": "detected",
+    "fault": null,
+    "fields": [
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Lo que la historia deja abierto y tendrá que cerrar",
+          "key": "x-vivarium-opened",
+          "label": "Qué abre",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": [
+          "Cartas que nadie envió"
+        ]
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "En qué momento o escena se abre",
+          "key": "x-vivarium-planted",
+          "label": "Dónde se planta",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": [
+          "En la llegada de Nora"
+        ]
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Cómo piensas resolverlo",
+          "key": "x-vivarium-closes",
+          "label": "Cómo debería cerrarse",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": [
+          "Iris las lee en el temporal"
+        ]
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "abierto, cerrado (o cumplido) o abandonado",
+          "key": "x-vivarium-state",
+          "label": "Estado",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": [
+          "abierto"
+        ]
+      },
+      {
+        "editable": false,
+        "field": {
+          "columnLabels": [],
+          "columns": [
+            "resource"
+          ],
+          "editable": false,
+          "hint": "De dónde sale este dato",
+          "key": "sources",
+          "label": "Fuente",
+          "references": [],
+          "separator": null,
+          "structured": true
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      }
+    ],
+    "media": {
+      "cover": null,
+      "items": [],
+      "pictureAlt": null
+    },
+    "replaces": [],
+    "revision": "44d4471a15fb56367386b9bf42615585e83222acb8399a7d5111795728a96fb3",
+    "sheet": false,
+    "status": "stable",
+    "summary": {
+      "aliases": [],
+      "deprecated": false,
+      "formerNames": [],
+      "groupId": null,
+      "id": "roots/threads/las-cartas.md",
+      "malformed": false,
+      "name": "Las cartas",
+      "order": null,
+      "picture": null,
+      "revision": "44d4471a15fb56367386b9bf42615585e83222acb8399a7d5111795728a96fb3",
+      "typeId": "Thread",
+      "uncountedAliases": []
+    },
+    "unreadable": null,
+    "verifiedAt": null
+  }
+}

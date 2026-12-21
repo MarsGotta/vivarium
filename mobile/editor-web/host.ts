@@ -1,0 +1,215 @@
+// The desktop's editor, run as it is, in a page the phone's WebView shows. No Angular and no Tauri: `ProseEditor` is plain
+// TypeScript over TipTap. This file is the whole of what the phone adds around it: the messages of `protocol.ts`, and a
+// pause that tells the screen when to save. It holds no Markdown and never parses or writes any.
+import { ProseEditor } from '../../ui/src/editor/prose-editor';
+import { MentionLedger } from '../../ui/src/rules/mention-ledger';
+import type { PositionedParagraph } from '../../ui/src/editor/spelling-marks';
+import type { SpellingRange } from '../../ui/src/engine/bindings';
+import type { Answer, FromEditor, Question, ToEditor } from './protocol';
+
+/** How long the author's typing rests before the blocks are sent. The desktop saves 2 seconds after the last key. */
+export const PAUSE_MS = 400;
+
+export interface EditorHost {
+  receive(message: ToEditor): void;
+  destroy(): void;
+  /** The editor itself, for tests. */
+  readonly editor: ProseEditor;
+}
+
+export function createEditorHost(element: HTMLElement, post: (message: FromEditor) => void, pause = PAUSE_MS): EditorHost {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  /** The paragraphs the last spelling request collected, with where each sits: the answer is drawn against them. */
+  const collected: Collected = { token: 0, version: 0, seen: -1, paragraphs: [] };
+  const send = (request: number | null): void => {
+    post({ type: 'edits', request, edits: editor.edits(), typed: editor.typedCount(), review: editor.reviewEdits() });
+  };
+  const editor = new ProseEditor({
+    element,
+    label: 'Texto de la parte',
+    placeholder: 'Escribe aquí…',
+    onEdit: () => {
+      post({ type: 'edit', typed: editor.typedCount() });
+      if (timer !== null) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        send(null);
+      }, pause);
+    },
+    onSelection: () => undefined,
+    // The names of the roots are drawn over the text: the screen asks the engine for them after a pause and sends them in.
+    mentionsChanged: () => undefined,
+    onComment: (id) => post({ type: 'leaf', id }),
+    // The handles and drag of blocks are the desktop's pointer tools; the phone has none of them yet.
+    blocks: false,
+    // The check itself is the screen's (it asks the engine); the page tells when the text moved, and where the menu of a word opens.
+    // A finger has no right click, so pressing a marked word opens it.
+    spelling: {
+      open: (target) => post({ type: 'spellMenu', target }),
+      edited: (loaded) => {
+        collected.version += 1;
+        post({ type: 'spellEdited', whole: loaded === true });
+      },
+      tap: true,
+    },
+  });
+  const dom = editor.dom();
+  dom.addEventListener('focusin', () => post({ type: 'focus', focused: true }));
+  dom.addEventListener('focusout', () => post({ type: 'focus', focused: false }));
+
+  const receive = (message: ToEditor): void => {
+    try {
+      switch (message.type) {
+        case 'load':
+          if (timer !== null) clearTimeout(timer);
+          timer = null;
+          editor.load(message.blocks, message.verse);
+          post({ type: 'loaded', blocks: message.blocks.length });
+          break;
+        case 'request':
+          if (timer !== null) clearTimeout(timer);
+          timer = null;
+          send(message.request);
+          break;
+        case 'acknowledge':
+          editor.acknowledge(message.edits);
+          break;
+        case 'scheme':
+          document.documentElement.dataset['scheme'] = message.scheme;
+          break;
+        case 'focus':
+          editor.focus();
+          break;
+        case 'focusCaret':
+          editor.focusCaret();
+          break;
+        case 'editable':
+          editor.setEditable(message.editable);
+          break;
+        case 'bold':
+        case 'italic':
+          editor.toggleMark(message.type);
+          break;
+        case 'insert':
+          editor.insertDictation(message.text);
+          break;
+        case 'typeAtEnd':
+          typeAtEnd(editor, message.index, message.text);
+          break;
+        case 'comments':
+          editor.showComments(message.cards, message.active);
+          break;
+        case 'activate':
+          editor.activateComment(message.id);
+          if (message.reveal && message.id) dom.querySelector(`[data-comment-id="${message.id}"]`)?.scrollIntoView({ block: 'center' });
+          break;
+        case 'applyComment':
+          editor.applyCommentBlocks(message.blocks, message.ranges, message.before, message.after);
+          break;
+        case 'mentions': {
+          // The engine looked at every block, so the ledger starts again and draws all of the links.
+          const ledger = new MentionLedger();
+          const plan = ledger.plan(editor.mentionBlocks());
+          ledger.apply(plan, message.marks);
+          editor.showMentions(ledger.all());
+          break;
+        }
+        case 'norm':
+          editor.markNorm(message.slips, message.current);
+          break;
+        case 'applyNorm':
+          editor.clearNorm();
+          editor.applyNormFix(message.slips);
+          break;
+        case 'unknownNames':
+          editor.showUnknownNames(message.words);
+          break;
+        case 'spellGo': {
+          const target = editor.revealSpelled(message.index);
+          if (target) post({ type: 'spellMenu', target });
+          break;
+        }
+        case 'ask':
+          post({ type: 'answer', request: message.request, answer: answerOf(editor, message.question, collected) });
+          break;
+      }
+    } catch (error) {
+      post({ type: 'error', message: error instanceof Error ? error.message : String(error) });
+    }
+  };
+
+  return {
+    receive,
+    editor,
+    destroy: () => {
+      if (timer !== null) clearTimeout(timer);
+      editor.destroy();
+    },
+  };
+}
+
+/** What the last spelling request collected, and whether the text has moved since: positions are only good for the text they were read in. */
+interface Collected {
+  token: number;
+  /** Counts every change of the text. */
+  version: number;
+  /** The version the paragraphs were collected at. */
+  seen: number;
+  paragraphs: PositionedParagraph[];
+}
+
+/** What the editor holds that the screen asks for. */
+function answerOf(editor: ProseEditor, question: Question, collected: Collected): Answer {
+  switch (question.kind) {
+    case 'selection': {
+      const selection = editor.commentSelection();
+      return { kind: 'selection', selection: selection ? { ranges: selection.ranges, quote: selection.quote } : null };
+    }
+    case 'mentionBlocks':
+      return { kind: 'mentionBlocks', blocks: editor.mentionBlocks() };
+    case 'normChange':
+      return { kind: 'normChange', change: editor.normChange(question.slip) };
+    case 'normPlacements':
+      return { kind: 'normPlacements', placements: editor.normCommentPlacements(question.slips) };
+    case 'review':
+      return { kind: 'review', review: editor.reviewEdits(), paragraphs: editor.mentionBlocks().length };
+    case 'spellParagraphs': {
+      const { whole, paragraphs } = editor.spellingParagraphs(question.whole);
+      collected.token += 1;
+      collected.seen = collected.version;
+      collected.paragraphs = paragraphs;
+      return { kind: 'spellParagraphs', token: collected.token, whole, paragraphs: paragraphs.map(({ id, text }) => ({ id, text })) };
+    }
+    case 'spellShow': {
+      // An answer to an older collection describes text that has moved on: it draws nothing.
+      if (question.token !== collected.token || collected.seen !== collected.version) return { kind: 'spellShow', drawn: false, count: editor.spellingWords().length, words: editor.spellingWords() };
+      const ranges = new Map<string, SpellingRange[]>(question.results.map(({ id, ranges: found }) => [id, found]));
+      const count = editor.showSpelling(question.whole, collected.paragraphs, ranges);
+      return { kind: 'spellShow', drawn: true, count, words: editor.spellingWords() };
+    }
+    case 'spellReplace':
+      return { kind: 'spellReplace', done: editor.replaceSpelled(question.target, question.text) };
+    case 'spellTargets':
+      return { kind: 'spellTargets', targets: editor.spellingTargets() };
+    case 'draftCursor':
+      return { kind: 'draftCursor', cursor: editor.draftCursor() };
+  }
+}
+
+/** Types at the end of a top-level block with the editor's own commands: the same transaction a key press makes. */
+function typeAtEnd(editor: ProseEditor, index: number, text: string): void {
+  const nodes = editor.dom().querySelectorAll(':scope > *');
+  const node = nodes.item(index);
+  if (!node) throw new Error(`no block ${index}`);
+  const selection = window.getSelection();
+  if (!selection) throw new Error('no selection');
+  editor.focus();
+  const range = document.createRange();
+  range.selectNodeContents(node);
+  range.collapse(false);
+  selection.removeAllRanges();
+  selection.addRange(range);
+  // The page reports a moved selection with this event; ProseMirror reads the caret from it.
+  document.dispatchEvent(new Event('selectionchange'));
+  editor.insertDictation(text);
+}

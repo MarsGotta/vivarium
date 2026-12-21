@@ -1,0 +1,34 @@
+{
+  "expo": {
+    "name": "Vivarium",
+    "slug": "vivarium",
+    "version": "1.0.0",
+    "orientation": "default",
+    "scheme": "vivarium",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "org.vivarium.mobile",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Vivarium busca tu Mac en la red local para conectarse con él. Nada sale de tus dispositivos.",
+        "NSBonjourServices": [
+          "_vivarium._tcp"
+        ]
+      }
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Vivarium usa la cámara solo para leer el código que muestra tu Mac. No guarda nada de lo que ve.",
+          "recordAudioAndroid": false,
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

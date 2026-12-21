@@ -16,10 +16,12 @@ mod document_views;
 mod engine;
 mod error;
 mod functions;
+mod hub;
 mod index;
 mod kit;
 mod language;
 mod listen;
+mod mac_ai;
 mod migration;
 mod notebook;
 mod outline_view;
@@ -60,6 +62,7 @@ mod space;
 mod store;
 mod story_scenes;
 mod style;
+mod sync;
 mod tree;
 mod voice;
 mod work_types;
@@ -98,6 +101,9 @@ pub use engine::MapPin;
 pub use engine::UnknownNameCard;
 pub use engine::WhereWeAreView;
 pub use engine::{
+    ConflictView, SyncChoice, SyncError, SyncProgress, SyncReport, SyncStage, SyncState,
+};
+pub use engine::{
     CreatedTree, DraftAction, DraftCursor, DraftState, DraftUpdate, DraftVersion, Engine,
     EngineEvent, ExampleCard, FolderEntry, FolderEntryKind, FolderPreview, KitChoice,
     NewTreeOptions, PracticeGuide, PreferenceCard, PreferenceEdit, PreferencesView, PreviewRoot,
@@ -105,16 +111,23 @@ pub use engine::{
     SpaceDocumentView, SystemPane, TreeDetails, TreeDraft, TreeReply, TreeTurn, VoicePart,
     WorkForm, Zeed, ZeedField,
 };
+pub use engine::{DocumentListing, LinkAt, LinkRepairText};
+pub use engine::{Flushed, FlushedOne, Queued, QueuedKind};
 pub use engine::{
     KnowledgeView, LedgerKnows, LedgerRow, MediaSlice, Notebook, NotebookSection, OutlinePerson,
     OutlineReference, OutlineRow, OutlineSection, OutlineStructure, PartCoverReceipt,
     PartCoverView,
 };
-pub use engine::{LinkAt, LinkRepairText};
+pub use engine::{compose_markdown, markdown_blocks};
 pub use error::EngineError;
 pub use functions::{
     ArcFunction, CellState, CharacterFunction, FunctionCell, FunctionPart, FunctionWarning,
     MoveView, StoryFunctions, UnknownMove,
+};
+pub use hub::{
+    Agents, ClientError, Clock, HelloReply, Hub, HubConfig, HubView, Identity, MacTarget,
+    PairedDevice, PairedMac, PairingConfirm, PairingOffer, PairingPayload, PayloadError, Route,
+    Session, confirmation_code, fingerprint_of, hello, pair, route_of,
 };
 pub use index::live_findings;
 pub use index::{
@@ -140,6 +153,7 @@ pub use language::{
     SpellingSettings,
 };
 pub use listen::{ListenSettings, SpeechControl, SpeechEvent, SpeechPhase, SpeechVoice};
+pub use mac_ai::{AiCall, AiContext, AiReply};
 pub use migration::{
     BibleKind, ConflictChoice, ConflictKind, ConflictTexts, DraftFrom, Duplicate, FileDecision,
     GroupDecision, GroupKind, HandFile, HandReason, Inventory, ItemField, ItemFieldKind, KitBy,
@@ -193,4 +207,7 @@ pub use story_scenes::{SceneRef, SceneSuggestions, StoryWarning, StoryWarningKin
 pub use style::{
     DialectCard, ResourceCard, ResourceHolder, ResourcePart, StyleCapsView, StyleCard, StyleReport,
     StyleWork,
+};
+pub use sync::{
+    Begin, Call, Conflict, FileState, Hunk, Merged, Reply, Snapshot, SyncContext, SyncHost,
 };

@@ -1,0 +1,326 @@
+// A root's page: its card (P6), or, for a relation, the two people and where they are together. The iPhone pushes it with a back
+// link; the iPad draws it beside the sidebar, with its bar.
+import { router, useLocalSearchParams } from 'expo-router';
+import { useMemo } from 'react';
+import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+
+import type { BranchNode, RootCatalogue } from '@engine/bindings';
+
+import { useReads } from '../lib/use-roots';
+import { useSpace } from '../lib/space-context';
+import { roots as copy } from '../model/copy';
+import { shellFor } from '../model/layout';
+import { relationModel, type RelationModel } from '../model/relation';
+import { rootCard, type FieldLine, type RootCardModel } from '../model/root-card';
+import {
+  attempt,
+  readCanonSearch,
+  readCatalogue,
+  readMap,
+  readMentions,
+  readRelations,
+  readRoot,
+  readTogether,
+  type RootsReads,
+} from '../model/roots-reads';
+import { NavBar, PhoneBody, PhoneScreen } from '../shell/phone';
+import { Detail } from '../shell/wide';
+import { usePalette } from '../theme/palette';
+import { Group, IconButton, Row, Sec, Foot } from '../ui/kit';
+import { Bars, BarButton, BarTitle, DetailBar, Hero, Ini, Kv, Tags } from '../ui/roots-kit';
+import { openRoot } from './Roots';
+
+type Page = { kind: 'card'; model: RootCardModel } | { kind: 'relation'; model: RelationModel } | { kind: 'missing' };
+
+/** What the page shows: the card of a root, or the page of a relation, read from the bridge. */
+export function pageOf(reads: RootsReads, work: string, rootId: string, nodes: readonly BranchNode[]): Page {
+  const catalogue: RootCatalogue | null = attempt(() => readCatalogue(reads, work));
+  const view = attempt(() => readRoot(reads, work, rootId));
+  if (!catalogue || !view) return { kind: 'missing' };
+  const type = catalogue.types.find((item) => item.id === view.summary.typeId);
+  const back = type?.plural ?? copy.other;
+  if (type?.relation) {
+    const together = attempt(() => readTogether(reads, work, rootId));
+    if (!together) return { kind: 'missing' };
+    const searches =
+      together.members.length === 2
+        ? [
+            attempt(() => readCanonSearch(reads, work, { speaker: together.members[0]?.name ?? '', addressee: together.members[1]?.name ?? '', words: '', scene: '', document: null })),
+            attempt(() => readCanonSearch(reads, work, { speaker: together.members[1]?.name ?? '', addressee: together.members[0]?.name ?? '', words: '', scene: '', document: null })),
+          ].flatMap((found) => (found ? [found] : []))
+        : [];
+    return { kind: 'relation', model: relationModel({ view, together, nodes, canon: searches, back }) };
+  }
+  const relations = attempt(() => readRelations(reads, work, rootId)) ?? [];
+  const scenes = new Map<string, number>();
+  for (const relation of relations) {
+    const found = attempt(() => readTogether(reads, work, relation.relationId));
+    if (found) scenes.set(relation.relationId, found.scenes);
+  }
+  return {
+    kind: 'card',
+    model: rootCard({
+      view,
+      catalogue,
+      relations,
+      scenes,
+      map: attempt(() => readMap(reads, work)),
+      mentions: attempt(() => readMentions(reads, work, rootId)),
+      nodes,
+    }),
+  };
+}
+
+function usePage(): { page: Page; work: string | null } {
+  const { work, root } = useLocalSearchParams<{ work?: string; root?: string }>();
+  const reads = useReads();
+  const { reading } = useSpace();
+  const nodes = work && reading ? (reading.views[work]?.nodes ?? []) : [];
+  const page = useMemo<Page>(() => (reads && work && root ? pageOf(reads, work, root, nodes) : { kind: 'missing' }), [reads, work, root, nodes]);
+  return { page, work: work ?? null };
+}
+
+function toneOf(model: { id: string }, catalogue: readonly string[]): number {
+  return Math.max(0, [...catalogue].sort().indexOf(model.id));
+}
+
+/** The words of a field: those that name another root open it. */
+function FieldText({ line, work }: { line: FieldLine; work: string }) {
+  const p = usePalette();
+  return (
+    <Text style={{ fontSize: 16, lineHeight: 22, color: p.ink }}>
+      {line.pieces.map((piece, index) =>
+        piece.rootId ? (
+          <Text
+            key={index}
+            accessibilityRole="link"
+            onPress={() => openRoot(work, piece.rootId ?? '')}
+            style={{ color: p.ink, textDecorationLine: 'underline', textDecorationStyle: 'dotted', textDecorationColor: p.moss }}
+          >
+            {piece.text}
+          </Text>
+        ) : (
+          <Text key={index}>{piece.text}</Text>
+        ),
+      )}
+    </Text>
+  );
+}
+
+function Fields({ model, work }: { model: RootCardModel; work: string }) {
+  if (!model.fields.length) return null;
+  return (
+    <>
+      <Sec>{copy.card.fields}</Sec>
+      <Group testID="card-fields">
+        {model.fields.map((line, index) => (
+          <Kv key={line.label} label={line.label} first={index === 0}>
+            <FieldText line={line} work={work} />
+          </Kv>
+        ))}
+      </Group>
+    </>
+  );
+}
+
+function seeOnMap(work: string, rootId: string): void {
+  router.push({ pathname: '/mapa', params: { work, centre: rootId } });
+}
+
+function Connections({ model, work }: { model: RootCardModel; work: string }) {
+  if (!model.connections.length) return null;
+  return (
+    <>
+      <Sec more={copy.card.seeOnMap} onMore={() => seeOnMap(work, model.id)} testID="see-on-map">
+        {copy.card.connections}
+      </Sec>
+      <Group testID="card-connections">
+        {model.connections.map((line) => (
+          <Row
+            key={line.key}
+            icon={line.icon ?? undefined}
+            title={line.title}
+            detail={line.detail ?? undefined}
+            meta={line.meta ?? undefined}
+            chevron="right"
+            onPress={() => openRoot(work, line.rootId)}
+            testID={`connection-${line.key}`}
+          />
+        ))}
+      </Group>
+    </>
+  );
+}
+
+function CardPhone({ model, work, tones }: { model: RootCardModel; work: string; tones: readonly string[] }) {
+  return (
+    <PhoneScreen testID="raiz">
+      <NavBar
+        back={{ label: model.back, onPress: () => router.back() }}
+        actions={
+          <>
+            <IconButton name="pencil" label={copy.edit} disabled />
+            <IconButton name="ellipsis" label={copy.more} disabled />
+          </>
+        }
+      />
+      <PhoneBody>
+        <Hero initials={model.initials} name={model.name} line={model.subtitle} toneAt={toneOf(model, tones)} />
+        <Tags items={model.tags} />
+        <Fields model={model} work={work} />
+        <Connections model={model} work={work} />
+      </PhoneBody>
+    </PhoneScreen>
+  );
+}
+
+function CardWide({ model, work, tones }: { model: RootCardModel; work: string; tones: readonly string[] }) {
+  const { width } = useWindowDimensions();
+  // Beside the sidebar the detail may be too narrow for two columns (an iPad held upright): the connections then go under the sheet.
+  const columns = width - 320 >= 760;
+  return (
+    <Detail tone="window" testID="raiz">
+      <DetailBar crumb={model.back} title={model.name}>
+        <BarButton label={copy.card.seeOnMap} icon="waypoints" onPress={() => seeOnMap(work, model.id)} testID="bar-map" />
+        <BarButton label={copy.edit} icon="pencil" disabled testID="bar-edit" />
+      </DetailBar>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 24 }}>
+        <View style={{ flexDirection: columns ? 'row' : 'column', gap: 24 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Hero initials={model.initials} name={model.name} line={model.subtitle} toneAt={toneOf(model, tones)} />
+            <Tags items={model.tags} />
+            <Fields model={model} work={work} />
+          </View>
+          <View style={{ width: columns ? 340 : undefined, paddingTop: columns ? 40 : 0 }}>
+            <Connections model={model} work={work} />
+            {model.appearances.length ? (
+              <>
+                <Sec>{copy.card.appears}</Sec>
+                <Bars bars={model.appearances} testID="card-appearances" />
+                <Foot>{copy.card.appearsFoot}</Foot>
+              </>
+            ) : null}
+          </View>
+        </View>
+      </ScrollView>
+    </Detail>
+  );
+}
+
+function RelationBody({ model, work, tones }: { model: RelationModel; work: string; tones: readonly string[] }) {
+  const p = usePalette();
+  const [first, second] = model.members ?? [];
+  const pill = (member: { id: string; initials: string; name: string }) => (
+    <Pressable
+      key={member.id}
+      testID={`member-${member.id}`}
+      accessibilityRole="button"
+      accessibilityLabel={member.name}
+      onPress={() => openRoot(work, member.id)}
+      style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+    >
+      <Ini text={member.initials} size={44} toneAt={toneOf(member, tones)} />
+    </Pressable>
+  );
+  return (
+    <>
+      {first && second ? (
+        <>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14, marginTop: 6, marginBottom: 4 }}>
+            {pill(first)}
+            {model.label ? (
+              <View style={{ paddingVertical: 6, paddingHorizontal: 12, borderRadius: 14, backgroundColor: p.raised, boxShadow: `0 0 0 1px ${p.line}` }}>
+                <Text style={{ fontSize: 14, fontWeight: '600', color: p.ink }}>{model.label}</Text>
+              </View>
+            ) : null}
+            {pill(second)}
+          </View>
+          <Text style={{ textAlign: 'center', marginBottom: 12, fontSize: 13, color: p.ink3 }}>{model.names}</Text>
+        </>
+      ) : null}
+      {model.bars.length ? (
+        <>
+          <Sec>{copy.relation.together}</Sec>
+          <Bars bars={model.bars} testID="relation-bars" />
+          {model.tally ? <Foot>{model.tally}</Foot> : null}
+        </>
+      ) : null}
+      {model.latest.length || model.canon ? (
+        <>
+          <Sec>{copy.relation.latest}</Sec>
+          <Group testID="relation-latest">
+            {model.latest.map((scene) => (
+              <Row key={scene.key} title={scene.title} meta={scene.state} onPress={() => router.push({ pathname: '/escribir', params: { work, part: scene.branchId, title: scene.title } })} testID={`latest-${scene.key}`} />
+            ))}
+            {model.canon ? <Row icon="tv" title={model.canon} meta={copy.relation.inSeries} inert testID="relation-canon" /> : null}
+          </Group>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function RelationPhone({ model, work, tones }: { model: RelationModel; work: string; tones: readonly string[] }) {
+  return (
+    <PhoneScreen testID="relacion">
+      <NavBar
+        back={{ label: model.back, onPress: () => router.back() }}
+        title={<BarTitle>{model.name}</BarTitle>}
+        actions={<IconButton name="pencil" label={copy.edit} disabled />}
+      />
+      <PhoneBody>
+        <RelationBody model={model} work={work} tones={tones} />
+      </PhoneBody>
+    </PhoneScreen>
+  );
+}
+
+function RelationWide({ model, work, tones }: { model: RelationModel; work: string; tones: readonly string[] }) {
+  return (
+    <Detail tone="window" testID="relacion">
+      <DetailBar crumb={model.back} title={model.name}>
+        <BarButton label={copy.edit} icon="pencil" disabled testID="bar-edit" />
+      </DetailBar>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 24 }}>
+        <View style={{ maxWidth: 720, width: '100%', alignSelf: 'center' }}>
+          <RelationBody model={model} work={work} tones={tones} />
+        </View>
+      </ScrollView>
+    </Detail>
+  );
+}
+
+/** The people of the work in the order that gives each one its tone for good. */
+function useTones(): readonly string[] {
+  const reads = useReads();
+  const { current } = useSpace();
+  return useMemo(() => {
+    const catalogue = reads && current ? attempt(() => readCatalogue(reads, current.id)) : null;
+    const people = new Set(catalogue?.types.filter((type) => type.relationMember).map((type) => type.id));
+    return (catalogue?.roots ?? []).filter((root) => people.has(root.typeId)).map((root) => root.id);
+  }, [reads, current]);
+}
+
+export function RootPage() {
+  const { width } = useWindowDimensions();
+  const { page, work } = usePage();
+  const tones = useTones();
+  const wide = shellFor(width) === 'sidebar';
+  const p = usePalette();
+  if (!work || page.kind === 'missing') {
+    return wide ? (
+      <Detail tone="window" testID="raiz">
+        <DetailBar title="" />
+        <Text style={{ padding: 28, color: p.ink3 }}>{copy.missing}</Text>
+      </Detail>
+    ) : (
+      <PhoneScreen testID="raiz">
+        <NavBar back={{ label: 'Raíces', onPress: () => router.back() }} />
+        <Text style={{ padding: 28, color: p.ink3 }}>{copy.missing}</Text>
+      </PhoneScreen>
+    );
+  }
+  if (page.kind === 'relation') return wide ? <RelationWide model={page.model} work={work} tones={tones} /> : <RelationPhone model={page.model} work={work} tones={tones} />;
+  return wide ? <CardWide model={page.model} work={work} tones={tones} /> : <CardPhone model={page.model} work={work} tones={tones} />;
+}
+

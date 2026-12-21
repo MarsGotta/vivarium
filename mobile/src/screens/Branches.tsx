@@ -1,0 +1,146 @@
+// Ramas: the tree of the open work. On the iPhone it is the screen; on the iPad it is the sidebar's list.
+import { router, useGlobalSearchParams } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+
+import { useSpace } from '../lib/space-context';
+import { branches } from '../model/copy';
+import { ancestorsOf, openAtStart, ramasModel, type BranchRow } from '../model/ramas';
+import { usePalette } from '../theme/palette';
+import { Icon } from '../ui/Icon';
+import { Card, Eyebrow, Group, IconButton, Row, Sec, prose } from '../ui/kit';
+import { NavBar, PhoneBody, PhoneScreen } from '../shell/phone';
+import { SideRow, SideSec } from '../shell/wide';
+
+/** The tree of the open work, and which of its branches are open. */
+function useBranches() {
+  const { reading, current } = useSpace();
+  const view = current && reading ? reading.views[current.id] : undefined;
+  const resume = current && reading ? (reading.resumes[current.id] ?? null) : null;
+  // The part she is writing in, when she is: its way down stays open and its row is the current one.
+  const { part: writing } = useGlobalSearchParams<{ part?: string }>();
+  const [toggled, setToggled] = useState<ReadonlySet<string> | null>(null);
+  const open = useMemo(
+    () => toggled ?? (view ? new Set([...openAtStart(view.nodes, resume), ...(writing ? ancestorsOf(view.nodes, writing) : [])]) : new Set<string>()),
+    [toggled, view, resume, writing],
+  );
+  const model = useMemo(() => (view && current ? ramasModel(view, current, resume, open) : null), [view, current, resume, open]);
+  const toggle = (row: BranchRow) => {
+    const next = new Set(open);
+    if (next.has(row.id)) next.delete(row.id);
+    else next.add(row.id);
+    setToggled(next);
+  };
+  /** Opens a part to write in it: the editor takes the document id the engine resolves. */
+  const write = (row: BranchRow) => {
+    if (current) router.push({ pathname: '/escribir', params: { work: current.id, part: row.id, title: row.label } });
+  };
+  /** Opens one of the work's documents as a view. */
+  const openDocument = (doc: 'outline' | 'zeed' | 'tone') => {
+    if (current) router.push({ pathname: '/documento', params: { doc, work: current.id } });
+  };
+  return { model, toggle, write, writing, openDocument };
+}
+
+export function PhoneBranches() {
+  const p = usePalette();
+  const { model, toggle, write, openDocument } = useBranches();
+  return (
+    <PhoneScreen testID="branches">
+      <NavBar
+        title={
+          model ? (
+            <Pressable
+              testID="work-title"
+              accessibilityRole="button"
+              accessibilityLabel={model.title}
+              onPress={() => router.push('/biblioteca')}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+            >
+              <Text style={{ fontSize: 17, fontWeight: '600', color: p.ink }}>{model.title}</Text>
+              <Icon name="chevron-down" size={14} color={p.ink} />
+            </Pressable>
+          ) : undefined
+        }
+        actions={<IconButton name="plus" label={branches.newBranch} disabled testID="new-branch" />}
+      />
+      <PhoneBody>
+        {model?.follow ? (
+          <Card wash inert testID="follow" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={{ flex: 1 }}>
+              <Eyebrow color={p.moss}>{model.follow.eyebrow}</Eyebrow>
+              <Text style={[prose(), { fontSize: 20, lineHeight: 26, marginTop: 2, color: p.ink }]}>{model.follow.title}</Text>
+              {model.follow.line ? <Text style={{ fontSize: 14, lineHeight: 21, marginTop: 4, color: p.ink2 }}>{model.follow.line}</Text> : null}
+            </View>
+            <Icon name="chevron-right" size={16} color={p.ink4} />
+          </Card>
+        ) : null}
+        {model && (model.outline || model.documents.length) ? (
+          <Group style={{ marginTop: 14 }}>
+            {model.outline ? <Row icon="list-ordered" title={model.outline.name} detail={model.outline.meta} chevron="right" onPress={() => openDocument('outline')} testID="outline" /> : null}
+            {model.documents.map((document) => (
+              <Row key={document.kind} icon={document.icon} title={document.name} chevron="right" onPress={() => openDocument(document.kind)} testID={`document-${document.kind}`} />
+            ))}
+          </Group>
+        ) : null}
+        {model ? (
+          <>
+            <Sec more={branches.edit}>{model.heading}</Sec>
+            <Group testID="branch-rows">
+              {model.rows.map((row) => (
+                <Row
+                  key={row.id}
+                  indent={row.depth === 0 ? undefined : row.depth === 1 ? 1 : 2}
+                  strong={row.strong}
+                  title={row.label}
+                  meta={row.meta ?? undefined}
+                  chevron={row.container ? (row.open ? 'down' : 'right') : undefined}
+                  onPress={row.container ? () => toggle(row) : () => write(row)}
+                  testID={`row-${row.id}`}
+                />
+              ))}
+            </Group>
+          </>
+        ) : null}
+      </PhoneBody>
+    </PhoneScreen>
+  );
+}
+
+/** The sidebar's list in Ramas mode: «Escaleta», then the episodes and their parts. */
+export function SidebarBranches() {
+  const { model, toggle, write, writing, openDocument } = useBranches();
+  if (!model) return null;
+  return (
+    <View testID="sidebar-branches">
+      {model.outline ? <SideRow icon="list-ordered" title={model.outline.name} onPress={() => openDocument('outline')} testID="outline" /> : null}
+      {model.documents.map((document) => (
+        <SideRow key={document.kind} icon={document.icon} title={document.name} onPress={() => openDocument(document.kind)} testID={`document-${document.kind}`} />
+      ))}
+      <SideSec>{model.heading}</SideSec>
+      {model.rows.map((row) =>
+        row.depth === 0 ? (
+          <SideRow
+            key={row.id}
+            icon={row.open ? 'chevron-down' : 'chevron-right'}
+            title={row.label}
+            onPress={row.container ? () => toggle(row) : undefined}
+            inert={!row.container}
+            testID={`row-${row.id}`}
+          />
+        ) : (
+          <SideRow
+            key={row.id}
+            indent={row.depth === 1 ? 1 : 2}
+            title={row.label}
+            meta={row.container ? undefined : (row.meta ?? undefined)}
+            chevron={row.container ? (row.open ? 'down' : 'right') : undefined}
+            current={!row.container && row.id === writing}
+            onPress={row.container ? () => toggle(row) : () => write(row)}
+            testID={`row-${row.id}`}
+          />
+        ),
+      )}
+    </View>
+  );
+}

@@ -6,6 +6,7 @@ import { ConnectionsStore } from '../../state/connections.store';
 import { Engine } from '../../engine/engine.service';
 import { progressOf, sizeOf, totalOf } from '../../rules/dictation';
 import { DictationStore } from '../../state/dictation.store';
+import { DevicesSettings } from './devices-settings';
 
 type Tone = 'success' | 'neutral' | 'warning' | 'info';
 
@@ -23,7 +24,7 @@ interface Row {
 @Component({
   selector: 'vv-connections-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, KiStatus, NgTemplateOutlet],
+  imports: [DevicesSettings, KiButton, KiIcon, KiStatus, NgTemplateOutlet],
   templateUrl: './connections-settings.html',
   styleUrl: './panel.css',
 })

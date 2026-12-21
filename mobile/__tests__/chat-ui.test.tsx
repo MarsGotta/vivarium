@@ -1,0 +1,110 @@
+import { KimenThemeProvider } from '@kimen/react-native/theme';
+import { tokens as button } from '@kimen/react-native/theme/onmars/ki-button';
+import { tokens as icon } from '@kimen/react-native/theme/onmars/ki-icon';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import renderer, { act } from 'react-test-renderer';
+import type { ChatProposal, Conversation } from '@engine/bindings';
+
+import type { Queued } from '../src/model/ai';
+import { ChatBody } from '../src/review/chat';
+import type { ChatController } from '../src/review/use-chat';
+import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
+
+jest.mock('expo-router', () => ({ router: { navigate: jest.fn(), push: jest.fn() } }));
+let mockQueue: Queued[] = [];
+const mockDiscard = jest.fn();
+jest.mock('../src/lib/ai-context', () => ({
+  useAi: () => ({ queue: mockQueue, client: { discard: mockDiscard, askAgain: jest.fn() }, refresh: jest.fn(), standing: 'ready' }),
+}));
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: 393, height: 852, scale: 3, fontScale: 1 }),
+}));
+
+const proposal: ChatProposal = {
+  id: 'p1',
+  target: 'roots/characters/madre.md',
+  label: 'la madre de Nora',
+  quote: 'las cartas',
+  replacement: 'solo que existe un fajo,\n  desde 5 (II)',
+  rationale: 'Está en lo publicado.',
+  status: 'open',
+  revision: 'r',
+  field: null,
+  pending: null,
+  kind: 'document',
+};
+const conversation = (stage: 'thinking' | 'done' = 'done', status: ChatProposal['status'] = 'open'): Conversation => ({
+  id: 'c1',
+  title: 'Cartas',
+  updatedAt: 'x',
+  model: null,
+  turns: [{ id: 't1', branch: { id: 'b', label: 'Parte (III)' }, quote: null, question: '¿La madre sabe ya lo de las cartas?', model: null, reading: ['la madre de Nora'], answer: 'No está decidido.', stage, resetAt: null, proposals: [{ ...proposal, status }], branchProposals: [], sent: null }],
+}) as Conversation;
+
+function controller(over: Partial<ChatController> = {}): ChatController {
+  return { standing: 'ready', conversations: [], current: conversation(), trouble: null, deciding: null, lost: false, load: jest.fn(async () => undefined), send: jest.fn(async () => true), decide: jest.fn(async () => undefined), stop: jest.fn(async () => undefined), pick: jest.fn(), running: false, conversationId: 'c1', ...over } as ChatController;
+}
+
+function draw(chat: ChatController): renderer.ReactTestRenderer {
+  let tree!: renderer.ReactTestRenderer;
+  act(() => {
+    tree = renderer.create(
+      <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 393, height: 852 }, insets: { top: 59, left: 0, right: 0, bottom: 34 } }}>
+        <KimenThemeProvider theme={selectVivariumTheme} groups={[button, icon].map(vivariumGroup)}>
+          <ChatBody chat={chat} quoted={null} onClearQuote={() => undefined} onDraft={() => undefined} />
+        </KimenThemeProvider>
+      </SafeAreaProvider>,
+    );
+  });
+  return tree;
+}
+const byId = (tree: renderer.ReactTestRenderer, id: string) => tree.root.findAll((node) => node.props.testID === id && typeof node.type !== 'string');
+const texts = (tree: renderer.ReactTestRenderer) => tree.root.findAll((node) => String(node.type) === 'Text').map((node) => node.children.join(''));
+
+describe('the chat sheet', () => {
+  beforeEach(() => {
+    mockQueue = [];
+  });
+  it('shows her question, the answer and the proposal with the exact text the Mac will write', () => {
+    const tree = draw(controller());
+    const all = texts(tree);
+    expect(all).toContain('¿La madre sabe ya lo de las cartas?');
+    expect(all).toContain('No está decidido.');
+    expect(byId(tree, 'proposal-text-p1')[0].props.accessibilityLabel).toBe('Texto exacto: solo que existe un fajo,\n  desde 5 (II)');
+    expect(all).toContain('solo que existe un fajo,\n  desde 5 (II)');
+  });
+  it('applies by asking the Mac with the proposal, and sets aside with the reason she wrote', () => {
+    const chat = controller();
+    const tree = draw(chat);
+    act(() => byId(tree, 'proposal-apply-p1')[0].props.onPress());
+    expect(chat.decide).toHaveBeenCalledWith(expect.objectContaining({ id: 'p1', replacement: proposal.replacement }), 'apply');
+    act(() => byId(tree, 'proposal-aside-p1')[0].props.onPress());
+    act(() => byId(tree, 'proposal-reason-p1')[0].props.onChangeText('Prefiero otra cosa'));
+    act(() => byId(tree, 'proposal-confirm-p1')[0].props.onPress());
+    expect(chat.decide).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'p1' }), { reject: 'Prefiero otra cosa' });
+  });
+  it('says what a decided proposal did and offers nothing more', () => {
+    const tree = draw(controller({ current: conversation('done', 'accepted') }));
+    expect(byId(tree, 'proposal-apply-p1')).toHaveLength(0);
+    expect(texts(tree).some((line) => line.includes('Aceptada'))).toBe(true);
+  });
+  it('says in one line there is no Mac, and keeps what she wrote with its state', () => {
+    mockQueue = [{ id: 'r1', at: 'x', workId: 'w', branchId: 'b', kind: 'chat', text: 'Pregunta mientras no estás', state: 'waiting', reason: null }];
+    const chat = controller({ standing: 'none', current: null, conversationId: null });
+    const tree = draw(chat);
+    expect(byId(tree, 'chat-standing')).toHaveLength(1);
+    expect(texts(tree)).toContain('Pregunta mientras no estás');
+    expect(texts(tree)).toContain('Esperando a tu Mac');
+    act(() => byId(tree, 'chat-input')[0].props.onChangeText('Otra cosa'));
+    act(() => byId(tree, 'chat-send')[0].props.onPress());
+    expect(chat.send).toHaveBeenCalledWith('Otra cosa', null);
+  });
+  it('shows the run while the Mac writes it, with a way to stop it', () => {
+    const chat = controller({ current: conversation('thinking'), running: true });
+    const tree = draw(chat);
+    expect(texts(tree).some((line) => line.startsWith('Leyendo:'))).toBe(true);
+    act(() => byId(tree, 'chat-stop')[0].props.onPress());
+    expect(chat.stop).toHaveBeenCalled();
+  });
+});

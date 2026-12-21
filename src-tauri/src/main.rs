@@ -9,6 +9,7 @@ mod commands;
 mod debug_window;
 mod dictation;
 mod finder;
+mod hub;
 mod media;
 mod menu;
 mod navigation;
@@ -34,6 +35,15 @@ fn main() {
         eprintln!("Vivarium could not start: {error}");
         std::process::exit(1);
     }
+}
+
+/// The services that keep their state in the app's own data folder: local dictation, and the hub the iPhone and iPad pair with.
+fn manage_services(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let data = app.path().app_data_dir()?;
+    app.manage(dictation::Dictation::new(&data));
+    let hub = hub::open(app.handle(), &data, &app.state::<Engine>())?;
+    app.manage(hub);
+    Ok(())
 }
 
 fn run() -> Result<(), Box<dyn std::error::Error>> {
@@ -62,7 +72,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             app.state::<Engine>()
                 .set_cache_dir(&app.path().app_cache_dir()?);
             forward(app.handle().clone(), inbox);
-            app.manage(dictation::Dictation::new(&app.path().app_data_dir()?));
+            manage_services(app)?;
             let window = app
                 .get_webview_window("main")
                 .ok_or("the main window does not exist")?;
