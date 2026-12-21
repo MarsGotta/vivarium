@@ -306,6 +306,10 @@ impl Engine {
             state.store.finish_creation(&saved);
         }
         drop(self.forget_tree_draft(&mut state.library, &root, &draft.id));
+        if self.phone {
+            // What she decided in its conversation waits for the Mac's record, which no file of the work carries there.
+            Self::keep_tree_record(&root, &id, &now, &draft.roots);
+        }
         let library = self.library_status(&mut state, &root);
         if outcome.is_recorded() {
             let _ = self.events.send(EngineEvent::VersionsChanged);
@@ -490,25 +494,51 @@ fn work_files(
     let kinds = &kit.root_types;
     let mut files = starting_files(draft, kit);
     let mut paths = BTreeSet::new();
-    let mut decisions = String::new();
     for root in &draft.roots {
-        if root.decision == RootDecision::Pending {
-            continue;
-        }
-        let idea = &root.idea;
-        let kind = kinds
-            .iter()
-            .find(|kind| kind.id == idea.type_id && valid_name(&idea.name))
-            .ok_or_else(|| EngineError::Invalid("unknown root or invalid root title".into()))?;
         if root.decision == RootDecision::Accepted {
-            files.push(accepted_root(kind, idea, now, &mut paths));
+            let kind = decided_kind(kinds, &root.idea)?;
+            files.push(accepted_root(kind, &root.idea, now, &mut paths));
         }
+    }
+    let decisions = decision_lines(&draft.roots, kinds, now)?;
+    if !decisions.is_empty() {
+        files.push((".vivarium/decisions.jsonl".into(), decisions));
+    }
+    Ok(files)
+}
+
+/// The kind of a root she decided, when the kit knows it and the root's name is a name.
+fn decided_kind<'a>(kinds: &'a [RootType], idea: &RootIdea) -> Result<&'a RootType, EngineError> {
+    kinds
+        .iter()
+        .find(|kind| kind.id == idea.type_id && valid_name(&idea.name))
+        .ok_or_else(|| EngineError::Invalid("unknown root or invalid root title".into()))
+}
+
+/// The lines a new work's decision log starts with: one for each root she accepted or discarded in the conversation that started
+/// the tree, in the conversation's order, dated `now`. It is the one implementation of them: for a tree created on the Mac, and for
+/// one created on the phone, whose decisions the Mac writes in its own record when the phone carries them there.
+///
+/// # Errors
+/// When the kit does not know a decided root's type, or its name is not a name.
+pub(super) fn decision_lines(
+    roots: &[RootIdeaCard],
+    kinds: &[RootType],
+    now: &str,
+) -> Result<String, EngineError> {
+    let mut lines = String::new();
+    for root in roots
+        .iter()
+        .filter(|root| root.decision != RootDecision::Pending)
+    {
+        let idea = &root.idea;
+        decided_kind(kinds, idea)?;
         let action = if root.decision == RootDecision::Accepted {
             "acceptNewRoot"
         } else {
             "discardNewRoot"
         };
-        decisions.push_str(&format!(
+        lines.push_str(&format!(
             "{}\n",
             serde_json::json!({
                 "date": now, "kind": action, "name": idea.name, "type": idea.type_id,
@@ -516,10 +546,7 @@ fn work_files(
             })
         ));
     }
-    if !decisions.is_empty() {
-        files.push((".vivarium/decisions.jsonl".into(), decisions));
-    }
-    Ok(files)
+    Ok(lines)
 }
 
 /// The files every new work starts with: its index, the Zeed and the documents it keeps. A kit with no

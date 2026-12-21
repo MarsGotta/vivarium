@@ -22,6 +22,17 @@ pub fn sync_progress() -> Option<String> {
     progress.and_then(|progress| serde_json::to_string(&progress).ok())
 }
 
+/// Her choice on the sheet, in the bridge's words.
+fn choice_of(choice: &str) -> Result<SyncChoice, MobileError> {
+    match choice {
+        "mine" => Ok(SyncChoice::Mine),
+        "mac" => Ok(SyncChoice::Mac),
+        other => Err(MobileError::Failed {
+            detail: format!("not a choice: {other}"),
+        }),
+    }
+}
+
 #[uniffi::export]
 impl Space {
     /// What differs from the Mac's last state and what waits for the author's choice, as JSON (`SyncState`).
@@ -31,16 +42,22 @@ impl Space {
 
     /// Settles a text both sides changed: `mine` keeps the phone's, `mac` puts the Mac's in its place by a save like any other.
     pub fn resolve_sync_conflict(&self, path: String, choice: String) -> Result<(), MobileError> {
-        let choice = match choice.as_str() {
-            "mine" => SyncChoice::Mine,
-            "mac" => SyncChoice::Mac,
-            other => {
-                return Err(MobileError::Failed {
-                    detail: format!("not a choice: {other}"),
-                });
-            }
-        };
-        Ok(self.engine.resolve_sync_conflict(&path, choice)?)
+        Ok(self
+            .engine
+            .resolve_sync_conflict(&path, choice_of(&choice)?)?)
+    }
+
+    /// Settles a note of the part at `path` both sides changed: `mine` keeps hers, `mac` puts the Mac's in its place (or takes hers out
+    /// when the Mac deleted it). Her choice travels at the next sync.
+    pub fn resolve_note_conflict(
+        &self,
+        path: String,
+        id: String,
+        choice: String,
+    ) -> Result<(), MobileError> {
+        Ok(self
+            .engine
+            .resolve_note_conflict(&path, &id, choice_of(&choice)?)?)
     }
 
     /// Syncs with the paired Mac and says what it did, as JSON (`SyncReport`). The first one on a phone with no works is the first

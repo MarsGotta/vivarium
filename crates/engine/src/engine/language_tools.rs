@@ -68,9 +68,13 @@ impl Engine {
     ) -> Result<IgnoredWords, EngineError> {
         let mut state = lock(&self.state);
         let work = state.work(work_id)?;
-        let list = language::ignore(&work, &mut state.store, edit)?;
+        let list = language::ignore(&work, &mut state.store, edit.clone())?;
         drop(state);
         let _ = self.events.send(EngineEvent::SpellingSettingsChanged);
+        self.keep_record(super::PhoneRecord::Ignore {
+            work_id: work_id.to_owned(),
+            edit,
+        });
         Ok(list)
     }
 

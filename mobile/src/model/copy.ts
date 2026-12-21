@@ -224,6 +224,12 @@ export const sync = {
     binary: 'No se puede mostrar: elige una de las dos',
     close: 'Cerrar',
     next: { one: 'Queda 1 texto más', many: 'Quedan {count} textos más' },
+    noteTitle: 'Dos versiones de una nota de «{name}»',
+    noteLead: 'Cambiaste la misma nota aquí y en el Mac. No se ha perdido nada: elige con cuál seguir.',
+    noteHint: 'Si cierras esto, la nota espera aquí hasta que elijas.',
+    deletedMine: 'La borraste aquí.',
+    deletedMac: 'Se borró en el Mac.',
+    noteStatus: { accepted: 'Aceptada', rejected: 'Rechazada', resolved: 'Resuelta' },
   },
 } as const;
 

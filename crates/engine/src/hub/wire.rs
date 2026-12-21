@@ -16,7 +16,7 @@ pub(super) const MAX_FRAME: usize = 16 * 1024;
 pub(super) const SYNC_FRAME: usize = 8 * 1024 * 1024;
 
 /// The version of this conversation, announced in the Mac's `hello`: 2 added the sync, 3 the AI through the Mac.
-pub(super) const PROTOCOL: u32 = 4;
+pub(super) const PROTOCOL: u32 = 5;
 
 /// What the phone asks.
 #[derive(Debug, Clone, Serialize, Deserialize)]

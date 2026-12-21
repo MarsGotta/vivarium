@@ -236,6 +236,8 @@ impl Engine {
                 (MAX_INBOX, MAX_PARTS),
             ),
             Call::Read { path, offset } => self.read_for_phone(&path, offset),
+            Call::NoteDigests => self.serve_note_digests(),
+            Call::Notes { part } => self.serve_notes(part),
         }
     }
 
@@ -939,6 +941,11 @@ pub struct SyncReport {
     pub first_copy: bool,
     /// The Mac's commit the phone is based on now.
     pub commit: String,
+    /// How many of what she decided on the phone the Mac wrote in its record: the conversations of trees she created and the other
+    /// records the phone keeps for it.
+    pub recorded: u32,
+    /// How many parts had their notes taken in, both ways.
+    pub notes: u32,
 }
 
 /// Why a sync did not finish. What was done stays done, and the next sync goes on from there.
@@ -1003,6 +1010,9 @@ pub struct ConflictView {
     pub hunks: Vec<Hunk>,
     /// Whether the phone holds the Mac's text to put in place of its own.
     pub has_mac: bool,
+    /// For a note of the part both sides changed, her version and the Mac's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<super::NoteConflict>,
 }
 
 /// What the author chose in a text both sides changed.
@@ -1031,7 +1041,7 @@ fn hashes_of(space: &Directory) -> Result<BTreeMap<String, Found>, SyncError> {
 }
 
 impl Engine {
-    fn phone_root(&self) -> Result<PathBuf, EngineError> {
+    pub(super) fn phone_root(&self) -> Result<PathBuf, EngineError> {
         if !self.phone {
             return Err(EngineError::Invalid("not a phone".to_owned()));
         }
@@ -1067,7 +1077,19 @@ impl Engine {
                     path: held.path,
                     binary: held.binary,
                     hunks: held.hunks,
+                    note: None,
                 })
+                .chain(
+                    self.note_conflicts(&root)
+                        .into_iter()
+                        .map(|(path, note)| ConflictView {
+                            path,
+                            binary: false,
+                            hunks: Vec::new(),
+                            has_mac: true,
+                            note: Some(note),
+                        }),
+                )
                 .collect(),
         })
     }
@@ -1178,6 +1200,7 @@ impl Engine {
             &unsent.iter().map(|s| s.id.clone()).collect::<Vec<_>>(),
         )
         .map_err(failed)?;
+        let (notes, recorded) = self.after_merge(&root, &mut session).await;
         Ok(SyncReport {
             taken: merged.taken,
             received,
@@ -1185,6 +1208,8 @@ impl Engine {
             conflicts,
             first_copy: *first_copy,
             commit: merged.commit,
+            recorded,
+            notes,
         })
     }
 

@@ -1,6 +1,10 @@
 //! Review cards are read from the branch's leaves. Anchor placements are derived from
 //! the prose, with permanent detachments and refreshed context kept by the store.
 
+mod travel;
+
+pub(crate) use travel::{notes_of, record_card, take_notes};
+
 use std::{collections::BTreeMap, ops::Range, path::Path};
 
 use schemars::JsonSchema;
@@ -638,43 +642,9 @@ impl Review {
             },
             &pending.comment.id,
         )?;
-        self.remember_outcome(store, work, branch, &pending);
+        remember_outcome(store, work, branch, &pending);
         self.record(store, pending.comment, pending.proposed.as_deref())?;
         self.cancel(store)
-    }
-
-    /// Writes down that the author accepted, edited or rejected the comment (proposal:decided).
-    fn remember_outcome(&self, store: &mut Store, work: &Path, branch: &str, pending: &Pending) {
-        use crate::agent::{Decided, Verdict, decided};
-        let outcome = match pending.action() {
-            Action::AcceptComment { .. } => Decided::Accepted,
-            Action::RejectComment { .. } => Decided::Rejected,
-            Action::AcceptChatProposal { rewritten, .. } if rewritten => Decided::Edited,
-            Action::AcceptChatProposal { .. } => Decided::Accepted,
-            _ => return,
-        };
-        let comment = &pending.comment;
-        let label = serde_json::to_value(comment.label)
-            .ok()
-            .and_then(|value| value.as_str().map(str::to_owned))
-            .unwrap_or_default();
-        if let Ok(directory) = crate::store::Directory::open(work) {
-            decided(
-                store,
-                &directory,
-                &pending.date,
-                &Verdict {
-                    kind: "comment",
-                    label: &label,
-                    outcome,
-                    id: &comment.id,
-                    part: Some(branch),
-                    quote: &comment.quote,
-                    proposed: comment.proposal.as_deref().unwrap_or_default(),
-                },
-            );
-            keep_correction(store, &directory, pending, (branch, &label));
-        }
     }
 
     pub(crate) fn cards(&self, document: &Document) -> Vec<CommentCard> {
@@ -1127,6 +1097,11 @@ impl Review {
         self.save_leaves(store)
     }
 
+    /// A comment of the part, open or not.
+    pub(crate) fn comment(&self, id: &str) -> Option<&Comment> {
+        self.comments.iter().find(|comment| comment.id == id)
+    }
+
     fn open(&self, id: &str) -> Result<&Comment, EngineError> {
         self.comments
             .iter()
@@ -1144,6 +1119,40 @@ impl Review {
             },
         )?;
         Ok(())
+    }
+}
+
+/// Writes down that the author accepted, edited or rejected the comment (proposal:decided).
+fn remember_outcome(store: &mut Store, work: &Path, branch: &str, pending: &Pending) {
+    use crate::agent::{Decided, Verdict, decided};
+    let outcome = match pending.action() {
+        Action::AcceptComment { .. } => Decided::Accepted,
+        Action::RejectComment { .. } => Decided::Rejected,
+        Action::AcceptChatProposal { rewritten, .. } if rewritten => Decided::Edited,
+        Action::AcceptChatProposal { .. } => Decided::Accepted,
+        _ => return,
+    };
+    let comment = &pending.comment;
+    let label = serde_json::to_value(comment.label)
+        .ok()
+        .and_then(|value| value.as_str().map(str::to_owned))
+        .unwrap_or_default();
+    if let Ok(directory) = crate::store::Directory::open(work) {
+        decided(
+            store,
+            &directory,
+            &pending.date,
+            &Verdict {
+                kind: "comment",
+                label: &label,
+                outcome,
+                id: &comment.id,
+                part: Some(branch),
+                quote: &comment.quote,
+                proposed: comment.proposal.as_deref().unwrap_or_default(),
+            },
+        );
+        keep_correction(store, &directory, pending, (branch, &label));
     }
 }
 

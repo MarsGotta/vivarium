@@ -11,7 +11,7 @@ import { voiceCopy } from './notebook-copy';
 import type { AiReply, Queued, Standing } from './ai';
 
 /** What a queued request the Mac took started, when it is no conversation of the chat. */
-const NOT_CONVERSATIONS: readonly string[] = ['draft', 'polish', 'canon'];
+const NOT_CONVERSATIONS: readonly string[] = ['draft', 'polish', 'canon', 'models', 'spelling'];
 
 /** Whether what the Mac took from the queue started a conversation the chat follows. */
 export function isConversation(id: string): boolean {

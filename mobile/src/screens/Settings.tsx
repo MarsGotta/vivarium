@@ -1,22 +1,36 @@
-// P15 Ajustes, for this wave its Conexiones and Archivos: the Mac (reached over the same Wi-Fi or Tailscale), Claude and Codex «en el
-// Mac», and where the works live. The rest of the board waits for its wave.
+// P15 Ajustes, as its boards draw it: Conexiones (the Mac, reached over the same Wi-Fi or Tailscale, and Claude and Codex «en el Mac»),
+// La IA («Qué modelo hace cada tarea» and «Pulir mi voz», the Mac's settings), Escribir (the system's dictation, her dictionary and the
+// norm rules, the look of the app and of her text) and Archivos. The rows open their pages (`settings-pages.tsx`).
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import type { VoiceView } from '@engine/bindings';
+import { es } from '@ui/copy/es';
 
 import { useHub } from '../lib/hub-context';
+import { useLook } from '../lib/look-context';
+import { useRead } from '../lib/use-read';
+import { useSpace } from '../lib/space-context';
 import { useSync } from '../lib/use-sync';
 import { hub as words, settings, you } from '../model/copy';
 import { shellFor } from '../model/layout';
+import { appearanceLabel, textMeta } from '../model/settings';
+import { settingsCopy as copy } from '../model/settings-copy';
 import { stateText } from '../model/status';
+import { parseVoice } from '../model/voice';
+import { voiceCopy } from '../model/notebook-copy';
 import { usePalette } from '../theme/palette';
-import { Btn, Group, Row, Sec, prose } from '../ui/kit';
+import { Btn, Foot, Group, IconButton, Row, Sec, prose } from '../ui/kit';
+import { Switch } from '../ui/page';
+import '../ui/settings-icons';
 import { Detail, SideRow } from '../shell/wide';
 import { LargeTitle, NavBar, PhoneBody, PhoneScreen } from '../shell/phone';
 import { useInsets } from '../ui/insets';
 import { TextButton } from '../ui/roots-kit';
 import { HealthSheet, useHealth } from './Health';
 import { PairingSheet } from './PairingSheet';
+import { PageBody, pageOf, pageTitle, type PageLaunch, type SettingsPage } from './settings-pages';
+import { usePolish } from './use-polish';
 
 function Connections() {
   const { mac, state, facts, refresh } = useHub();
@@ -60,6 +74,39 @@ function Connections() {
   );
 }
 
+/** «La IA»: the models of the tasks and «Pulir mi voz», both kept by the Mac. */
+function TheAi({ onOpen }: { onOpen: (page: SettingsPage) => void }) {
+  const { space } = useSpace();
+  const voice = useRead<VoiceView>(space ? () => parseVoice(space.voice()) : null, [space]);
+  const { row, press } = usePolish(voice.value?.polish ?? false, voice.reload);
+  return (
+    <>
+      <Sec>{copy.ai}</Sec>
+      <Group testID="ai-group">
+        <Row title={es.settings.perTask} chevron="right" onPress={() => onOpen('models')} testID="row-models" />
+        <Row dimmed={!row.enabled} title={voiceCopy.polish} trailing={<Switch on={row.on} />} onPress={() => void press()} testID="polish-settings" />
+      </Group>
+      {row.note ? <Foot>{row.note}</Foot> : null}
+    </>
+  );
+}
+
+/** «Escribir»: the system's dictation (information, not a choice), her dictionary and the rules, and the look. */
+function Writing({ onOpen }: { onOpen: (page: SettingsPage) => void }) {
+  const { appearance, text } = useLook();
+  return (
+    <>
+      <Sec>{copy.write}</Sec>
+      <Group testID="write-group">
+        <Row title={copy.dictation} meta={copy.dictationSystem} testID="row-dictation" />
+        <Row title={copy.spelling} detail={copy.spellingDetail} chevron="right" onPress={() => onOpen('spelling')} testID="row-spelling" />
+        <Row title={copy.appearance} meta={appearanceLabel(appearance)} chevron="right" onPress={() => onOpen('appearance')} testID="row-appearance" />
+        <Row title={copy.text} meta={textMeta(text)} chevron="right" onPress={() => onOpen('text')} testID="row-text" />
+      </Group>
+    </>
+  );
+}
+
 function Files({ device }: { device: 'iPhone' | 'iPad' }) {
   return (
     <>
@@ -71,39 +118,96 @@ function Files({ device }: { device: 'iPhone' | 'iPad' }) {
   );
 }
 
+/** The page a launch opens (`page=models`) and what it asks of it (`choose=…`), the screenshots' and journeys' way in. */
+function useLaunch(): { page: SettingsPage | null; launch: PageLaunch | undefined } {
+  const params = useLocalSearchParams<{ page?: string; choose?: string }>();
+  const page = pageOf(params.page);
+  const launch = process.env.EXPO_PUBLIC_E2E === '1' && params.choose ? { choose: params.choose } : undefined;
+  return { page, launch };
+}
+
 export function Settings() {
   const { width } = useWindowDimensions();
-  const p = usePalette();
+  const asked = useLaunch();
+  const [page, setPage] = useState<SettingsPage | null>(asked.page);
   if (shellFor(width) === 'tabs') {
     return (
       <PhoneScreen testID="settings">
-        <NavBar back={{ label: 'Tú', onPress: () => router.navigate('/tu') }} title={<NavTitle />} />
+        <NavBar
+          back={page ? { label: copy.back, onPress: () => setPage(null) } : { label: 'Tú', onPress: () => router.navigate('/tu') }}
+          title={page ? undefined : <NavTitle text={settings.title} />}
+        />
+        {/* A page's title can be longer than the bar holds («Qué modelo hace cada tarea»): it is the page's large title. */}
+        {page ? <LargeTitle>{pageTitle(page)}</LargeTitle> : null}
         <PhoneBody>
-          <Sec first>{settings.connections}</Sec>
-          <Connections />
-          <Files device="iPhone" />
+          {page ? (
+            <PageBody page={page} launch={page === asked.page ? asked.launch : undefined} />
+          ) : (
+            <>
+              <Sec first>{settings.connections}</Sec>
+              <Connections />
+              <TheAi onOpen={setPage} />
+              <Writing onOpen={setPage} />
+              <Files device="iPhone" />
+            </>
+          )}
         </PhoneBody>
       </PhoneScreen>
     );
   }
-  return <WideSettings />;
+  return <WideSettings page={page} onPage={setPage} launch={page === asked.page ? asked.launch : undefined} />;
+}
+
+type Section = 'connections' | 'ai' | 'write' | 'appearance' | 'files';
+
+/** The side column's section a page belongs to. */
+function sectionOf(page: SettingsPage | null): Section {
+  if (page === null) return 'connections';
+  return page === 'models' ? 'ai' : page === 'appearance' ? 'appearance' : 'write';
 }
 
 /**
  * The iPad's Ajustes, as its board draws it: the sections in the 320 point side column under «Ajustes» in Literata, and the page of
- * the one she is on beside it, with «Hecho» in its bar. The sections are the ones this app has: Conexiones and Archivos on the page,
- * and Salud, which opens over the list as the board's popover. On the iPhone Salud hangs from Tú.
+ * the one she is on beside it, with «Hecho» in its bar. Salud opens over the list as the board's popover; «Apariencia» opens its page.
  */
-function WideSettings() {
+function WideSettings({ page, onPage, launch }: { page: SettingsPage | null; onPage: (page: SettingsPage | null) => void; launch: PageLaunch | undefined }) {
   const p = usePalette();
   const insets = useInsets();
-  const page = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const [filesAt, setFilesAt] = useState(0);
+  const list = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const [at, setAt] = useState<Partial<Record<Section, number>>>({});
+  const [section, setSection] = useState<Section>(sectionOf(page));
   // `?health=1` opens Salud at once, as on Tú: the screenshots' way to it.
   const { health: opened } = useLocalSearchParams<{ health?: string }>();
   const [health, setHealth] = useState(opened === '1');
   const healthRead = useHealth();
   const warnings = healthRead.rows?.length ?? 0;
+  const go = useCallback(
+    (next: Section) => {
+      setSection(next);
+      if (next === 'appearance') {
+        onPage('appearance');
+        return;
+      }
+      onPage(null);
+      setTimeout(() => list.current?.scrollTo({ y: at[next] ?? 0 }), 0);
+    },
+    [at, onPage],
+  );
+  const open = (next: SettingsPage) => {
+    setSection(sectionOf(next));
+    onPage(next);
+  };
+  const mark = (name: Section) => (event: { nativeEvent: { layout: { y: number } } }) => {
+    const y = event.nativeEvent.layout.y;
+    setAt((known) => (known[name] === y ? known : { ...known, [name]: y }));
+  };
+  const sides: readonly { id: Section; icon: string; title: string }[] = [
+    { id: 'connections', icon: 'plug', title: settings.connections },
+    { id: 'ai', icon: 'sparkles', title: copy.ai },
+    { id: 'write', icon: 'pen-line', title: copy.write },
+    { id: 'appearance', icon: 'sun-moon', title: copy.appearance },
+    { id: 'files', icon: 'folder', title: settings.files },
+  ];
   return (
     <View style={{ flex: 1, flexDirection: 'row' }}>
       <View testID="settings-sections" style={{ width: 320, backgroundColor: p.panel, borderRightWidth: 1, borderRightColor: p.line, paddingTop: insets.top }}>
@@ -113,26 +217,42 @@ function WideSettings() {
           </Text>
         </View>
         <ScrollView contentContainerStyle={{ paddingHorizontal: 10, paddingVertical: 4 }}>
-          <SideRow icon="plug" title={settings.connections} current onPress={() => page.current?.scrollTo({ y: 0 })} testID="section-connections" />
-          <SideRow icon="folder" title={settings.files} onPress={() => page.current?.scrollTo({ y: filesAt })} testID="section-files" />
+          {sides.map((side) => (
+            <SideRow key={side.id} icon={side.icon} title={side.title} current={section === side.id} onPress={() => go(side.id)} testID={`section-${side.id}`} />
+          ))}
           <SideRow icon="heart-pulse" title={you.health} warn={warnings > 0} onPress={() => setHealth(true)} testID="open-health" />
         </ScrollView>
       </View>
       <Detail tone="window" testID="settings">
         <View style={{ height: 50, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12 }}>
-          <Text accessibilityRole="header" numberOfLines={1} style={{ paddingLeft: 8, fontSize: 17, fontWeight: '600', color: p.ink }}>
-            {settings.connections}
+          {page ? <IconButton name="chevron-left" label={copy.back} onPress={() => onPage(null)} testID="nav-back" /> : null}
+          <Text accessibilityRole="header" numberOfLines={1} style={{ paddingLeft: page ? 0 : 8, flexShrink: 1, fontSize: 17, fontWeight: '600', color: p.ink }}>
+            {page ? pageTitle(page) : sides.find((side) => side.id === section)?.title}
           </Text>
           <View style={{ flex: 1 }} />
           <TextButton label={settings.done} onPress={() => router.navigate('/ramas')} testID="settings-done" />
         </View>
-        <ScrollView ref={page} contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 24 }}>
+        <ScrollView ref={list} contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 24 }}>
           <View style={{ maxWidth: 600 }}>
-            <Sec first>{settings.connections}</Sec>
-            <Connections />
-            <View onLayout={(event) => setFilesAt(event.nativeEvent.layout.y)}>
-              <Files device="iPad" />
-            </View>
+            {page ? (
+              <PageBody page={page} launch={launch} />
+            ) : (
+              <>
+                <View onLayout={mark('connections')}>
+                  <Sec first>{settings.connections}</Sec>
+                  <Connections />
+                </View>
+                <View onLayout={mark('ai')}>
+                  <TheAi onOpen={open} />
+                </View>
+                <View onLayout={mark('write')}>
+                  <Writing onOpen={open} />
+                </View>
+                <View onLayout={mark('files')}>
+                  <Files device="iPad" />
+                </View>
+              </>
+            )}
           </View>
         </ScrollView>
       </Detail>
@@ -141,11 +261,11 @@ function WideSettings() {
   );
 }
 
-function NavTitle() {
+function NavTitle({ text }: { text: string }) {
   const p = usePalette();
   return (
-    <Text accessibilityRole="header" style={{ textAlign: 'center', fontSize: 17, fontWeight: '600', color: p.ink }}>
-      {settings.title}
+    <Text accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1, textAlign: 'center', fontSize: 17, fontWeight: '600', color: p.ink }}>
+      {text}
     </Text>
   );
 }

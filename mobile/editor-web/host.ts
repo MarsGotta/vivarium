@@ -3,6 +3,7 @@
 // pause that tells the screen when to save. It holds no Markdown and never parses or writes any.
 import { ProseEditor } from '../../ui/src/editor/prose-editor';
 import { MentionLedger } from '../../ui/src/rules/mention-ledger';
+import { applyText } from '../../ui/src/rules/text';
 import type { PositionedParagraph } from '../../ui/src/editor/spelling-marks';
 import type { SpellingRange } from '../../ui/src/engine/bindings';
 import type { Answer, FromEditor, Question, ToEditor } from './protocol';
@@ -76,6 +77,9 @@ export function createEditorHost(element: HTMLElement, post: (message: FromEdito
           break;
         case 'scheme':
           document.documentElement.dataset['scheme'] = message.scheme;
+          break;
+        case 'text':
+          applyText(document.documentElement, message.text);
           break;
         case 'focus':
           editor.focus();

@@ -160,6 +160,10 @@ impl Engine {
         // A kept alias counts mentions again.
         drop(state);
         self.refresh_mentions(&work, work_id);
+        self.keep_record(super::PhoneRecord::KeepAlias {
+            work_id: work_id.to_owned(),
+            alias: alias.to_owned(),
+        });
         Ok(())
     }
 

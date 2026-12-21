@@ -1,15 +1,19 @@
 // P19 Escaleta: the work's route and its board. On the iPhone the route is a vertical line of stops with the episode in progress open, and
-// the board goes column by column; on the iPad both are the Mac's own, with the sidebar folded. They read; moving a part on the board
-// and adding one wait for the Mac, as the hint of dragging is not drawn.
+// the board goes column by column; on the iPad both are the Mac's own, with the sidebar folded. They read, and «Añadir parte» adds a
+// part as the desktop's column does (the bar's «+» on the iPhone, the foot of each column on the iPad). Moving a part on the board is
+// not drawn: the hint of dragging is left out. «Hilos que se ven» chooses the lines drawn, and «Cómo leerla» unfolds the outline's
+// reading rules, as on the desktop.
 import { KiButton } from '@kimen/react-native/ki-button';
 import { KiIcon } from '@kimen/react-native/ki-icon';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
 import { docCopy, stationHead, type OutlineModel, type StopModel, type UnitRow } from '../model/docs';
+import { addLabel } from '../model/settings';
 import { usePalette, withAlpha } from '../theme/palette';
 import { Icon } from '../ui/Icon';
 import { prose, proseItalic } from '../ui/kit';
+import '../ui/settings-icons';
 import { DocHead, Ini, Notes, Pov, Segment, StateDot, Wrap, toneOf, useWide } from './chrome';
 import { es, fill } from '@ui/copy/es';
 import { cardTone, columnMeta, visibleLines } from '@ui/rules/outline-views';
@@ -27,6 +31,16 @@ export interface EscaletaProps {
   /** The iPhone's three-way switch sits in the page, under the figures. */
   readonly onMode: (mode: 'recorrido' | 'tablero') => void;
   readonly onText: () => void;
+  /** The lines she chose to draw, or null while she has not chosen (the outline's own). */
+  readonly lines?: readonly string[] | null;
+  /** «Hilos que se ven»: the menu of the lines. */
+  readonly onLines?: () => void;
+  /** «Añadir parte» in the column of this station. */
+  readonly onAdd?: (station: number) => void;
+  /** The iPhone's board shows one column at a time: the one in view. */
+  readonly onStation?: (station: number) => void;
+  /** «Cómo leerla» unfolded from the start. */
+  readonly rulesOpen?: boolean;
 }
 
 /** `.vm-dotn` and `.de-dot`: a stop numbered, full when published, ringed when it is being written, empty when it is to come. */
@@ -169,7 +183,18 @@ function Card({ unit, view, colour, visible, wide, onOpenPart }: { unit: Outline
   );
 }
 
-function Column({ view, at, colour, visible, hidePublished, wide, onOpenPart }: { view: OutlineView; at: number; colour: 'pov' | 'line'; visible: readonly number[]; hidePublished: boolean; wide: boolean; onOpenPart: EscaletaProps['onOpenPart'] }) {
+/** `.dt-add`: the foot of a column, 30 points tall, the plus at 14 and the outline's own words at 12. */
+function AddPart({ label, onPress, testID }: { label: string; onPress: () => void; testID: string }) {
+  const p = usePalette();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} testID={testID} style={({ pressed }) => ({ height: 30, paddingHorizontal: 10, borderRadius: 8, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: pressed ? p.sunk : 'transparent' })}>
+      <Icon name="plus" size={14} color={p.ink3} />
+      <Text style={{ fontSize: 12, color: p.ink3 }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function Column({ view, at, colour, visible, hidePublished, wide, onOpenPart, onAdd }: { view: OutlineView; at: number; colour: 'pov' | 'line'; visible: readonly number[]; hidePublished: boolean; wide: boolean; onOpenPart: EscaletaProps['onOpenPart']; onAdd?: (station: number) => void }) {
   const p = usePalette();
   const station = view.stations[at];
   if (!station) return null;
@@ -211,17 +236,21 @@ function Column({ view, at, colour, visible, hidePublished, wide, onOpenPart }: 
           </View>
         );
       })}
+      {wide && onAdd ? <AddPart label={addLabel(view)} onPress={() => onAdd(at)} testID={`add-part-${at}`} /> : null}
     </View>
   );
 }
 
-function PhoneTablero({ view, onOpenPart }: Pick<EscaletaProps, 'view' | 'onOpenPart'>) {
+function PhoneTablero({ view, lines, onOpenPart, onStation }: Pick<EscaletaProps, 'view' | 'lines' | 'onOpenPart' | 'onStation'>) {
   const p = usePalette();
-  const visible = visibleLines(view.lines, null);
+  const visible = visibleLines(view.lines, lines ?? null);
   const { width } = useWindowDimensions();
   const step = 310;
   const first = view.here ?? 0;
   const [page, setPage] = useState(first);
+  useEffect(() => {
+    onStation?.(page);
+  }, [page, onStation]);
   return (
     <View testID="tablero">
       <ScrollView
@@ -248,11 +277,11 @@ function PhoneTablero({ view, onOpenPart }: Pick<EscaletaProps, 'view' | 'onOpen
   );
 }
 
-function WideTablero({ view, onOpenPart }: Pick<EscaletaProps, 'view' | 'onOpenPart'>) {
+function WideTablero({ view, lines, onOpenPart, onAdd }: Pick<EscaletaProps, 'view' | 'lines' | 'onOpenPart' | 'onAdd'>) {
   const p = usePalette();
   const [colour, setColour] = useState<'pov' | 'line'>('pov');
   const [hidePublished, setHide] = useState(false);
-  const visible = visibleLines(view.lines, null);
+  const visible = visibleLines(view.lines, lines ?? null);
   return (
     // Down to the bottom edge, over the 32 points the page keeps under a document.
     <View testID="tablero" style={{ backgroundColor: p.panel, flex: 1, marginBottom: -32 }}>
@@ -274,7 +303,7 @@ function WideTablero({ view, onOpenPart }: Pick<EscaletaProps, 'view' | 'onOpenP
       </View>
       <ScrollView horizontal contentContainerStyle={{ gap: 12, padding: 16, paddingHorizontal: 24, alignItems: 'flex-start' }}>
         {view.stations.map((_station, at) => (
-          <Column key={at} view={view} at={at} colour={colour} visible={visible} hidePublished={hidePublished} wide onOpenPart={onOpenPart} />
+          <Column key={at} view={view} at={at} colour={colour} visible={visible} hidePublished={hidePublished} wide onOpenPart={onOpenPart} onAdd={onAdd} />
         ))}
       </ScrollView>
     </View>
@@ -283,8 +312,9 @@ function WideTablero({ view, onOpenPart }: Pick<EscaletaProps, 'view' | 'onOpenP
 
 // ── iPad: Recorrido ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-function WideRecorrido({ view, model, onOpenPart, onOpenBoard }: Pick<EscaletaProps, 'view' | 'model' | 'onOpenPart' | 'onOpenBoard'>) {
+function WideRecorrido({ view, model, onOpenPart, onOpenBoard, onLines, rulesOpen: unfolded }: Pick<EscaletaProps, 'view' | 'model' | 'onOpenPart' | 'onOpenBoard' | 'onLines' | 'rulesOpen'>) {
   const p = usePalette();
+  const [rulesOpen, setRulesOpen] = useState(unfolded ?? false);
   const stops = model.stops;
   const here = model.hereIndex === null ? null : stops[model.hereIndex];
   const hereStation = model.hereIndex === null ? null : view.stations[model.hereIndex];
@@ -308,7 +338,11 @@ function WideRecorrido({ view, model, onOpenPart, onOpenBoard }: Pick<EscaletaPr
             <Text style={{ fontSize: 11, color: p.ink3 }}>{`● ${model.legend.published}`}</Text>
             <Text style={{ fontSize: 11, color: p.ink3 }}>{`◐ ${model.legend.underway}`}</Text>
             <Text style={{ fontSize: 11, color: p.ink3 }}>{`○ ${model.legend.toWrite}`}</Text>
-            <Text style={{ fontSize: 13, fontWeight: '600', color: p.moss }}>{fill(copy.linesShown, { n: String(model.lines.length) })}</Text>
+            {view.lines.length ? (
+              <KiButton variant="quaternary" size="xs" onClick={onLines} start={<KiIcon name="sliders-horizontal" />} testID="lines-button">
+                {fill(copy.linesShown, { n: String(model.lines.length) })}
+              </KiButton>
+            ) : null}
           </View>
         </View>
         {/* Episodes */}
@@ -390,12 +424,17 @@ function WideRecorrido({ view, model, onOpenPart, onOpenBoard }: Pick<EscaletaPr
             <Text style={{ fontSize: 14, fontWeight: '600', color: p.ink }}>{stationHead(hereStation, view).heading}</Text>
             <Text style={{ fontSize: 12, color: p.ink3 }}>{stationHead(hereStation, view).meta}</Text>
             <View style={{ marginLeft: 'auto', flexDirection: 'row', gap: 16 }}>
-              {model.rules ? <Text style={{ fontSize: 14, fontWeight: '600', color: p.moss }}>{model.rules.count}</Text> : null}
+              {model.rules ? (
+                <KiButton variant="quaternary" size="xs" onClick={() => setRulesOpen(!rulesOpen)} start={<KiIcon name="book-open" />} testID="rules-button">
+                  {model.rules.count}
+                </KiButton>
+              ) : null}
               <KiButton variant="quaternary" size="xs" onClick={onOpenBoard} start={<KiIcon name="columns-3" />} testID="open-board">
                 {copy.openBoard}
               </KiButton>
             </View>
           </View>
+          {rulesOpen && view.rules ? <Rules rules={view.rules} /> : null}
           <ScrollView horizontal style={{ marginTop: 10 }} contentContainerStyle={{ gap: 8 }}>
             {hereStation.units.map((unit) => (
               <View key={unit.id} style={{ width: 150 }}>
@@ -405,6 +444,24 @@ function WideRecorrido({ view, model, onOpenPart, onOpenBoard }: Pick<EscaletaPr
           </ScrollView>
         </View>
       ) : null}
+    </View>
+  );
+}
+
+/** `.de-rules`: the outline's reading rules, numbered, each with its title in bold, as the desktop unfolds them. */
+function Rules({ rules }: { rules: NonNullable<OutlineView['rules']> }) {
+  const p = usePalette();
+  return (
+    <View accessibilityLabel={copy.rulesLabel} testID="rules" style={{ marginTop: 10, gap: 6, padding: 14, borderRadius: 10, backgroundColor: p.raised, boxShadow: `0 0 0 1px ${p.line}` }}>
+      {rules.rules.map((rule, at) => (
+        <View key={rule.blockId} style={{ flexDirection: 'row', gap: 8 }}>
+          <Text style={{ width: 18, fontSize: 13, lineHeight: 20, color: p.ink3 }}>{`${at + 1}.`}</Text>
+          <Text style={{ flex: 1, fontSize: 13, lineHeight: 20, color: p.ink2 }}>
+            {rule.title ? <Text style={{ fontWeight: '600', color: p.ink }}>{`${rule.title}. `}</Text> : null}
+            {rule.body.map((run) => run.text).join('')}
+          </Text>
+        </View>
+      ))}
     </View>
   );
 }
@@ -428,7 +485,7 @@ function StripCard({ unit, row, onOpenPart }: { unit: OutlineUnit; row: UnitRow 
 
 // ── The page ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-export function Escaleta({ view, model, mode, notes, onOpenPart, onOpenBoard, onMode, onText }: EscaletaProps) {
+export function Escaleta({ view, model, mode, notes, onOpenPart, onOpenBoard, onMode, onText, lines, onLines, onAdd, onStation, rulesOpen }: EscaletaProps) {
   const p = usePalette();
   const wide = useWide();
   if (!wide) {
@@ -456,12 +513,12 @@ export function Escaleta({ view, model, mode, notes, onOpenPart, onOpenBoard, on
             testID="phone-switch"
           />
         </View>
-        {mode === 'recorrido' ? <PhoneRecorrido model={model} onOpenPart={onOpenPart} /> : <PhoneTablero view={view} onOpenPart={onOpenPart} />}
+        {mode === 'recorrido' ? <PhoneRecorrido model={model} onOpenPart={onOpenPart} /> : <PhoneTablero view={view} lines={lines} onOpenPart={onOpenPart} onStation={onStation} />}
         <Notes notes={notes} />
       </View>
     );
   }
-  if (mode === 'tablero') return <WideTablero view={view} onOpenPart={onOpenPart} />;
+  if (mode === 'tablero') return <WideTablero view={view} lines={lines} onOpenPart={onOpenPart} onAdd={onAdd} />;
   return (
     <Wrap max={1180}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 32 }}>
@@ -500,7 +557,7 @@ export function Escaleta({ view, model, mode, notes, onOpenPart, onOpenBoard, on
           </View>
         </View>
       </View>
-      <WideRecorrido view={view} model={model} onOpenPart={onOpenPart} onOpenBoard={onOpenBoard} />
+      <WideRecorrido view={view} model={model} onOpenPart={onOpenPart} onOpenBoard={onOpenBoard} onLines={onLines} rulesOpen={rulesOpen} />
       <Notes notes={notes} />
     </Wrap>
   );

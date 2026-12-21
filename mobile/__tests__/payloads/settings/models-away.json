@@ -1,0 +1,154 @@
+[
+  {
+    "task": "chat",
+    "chosen": {
+      "model": null,
+      "effort": null,
+      "fallback": []
+    },
+    "default": {
+      "model": null,
+      "effort": null,
+      "fallback": []
+    },
+    "byDefault": "claude",
+    "offers": [
+      "claude"
+    ],
+    "away": false
+  },
+  {
+    "task": "draft",
+    "chosen": {
+      "model": null,
+      "effort": null,
+      "fallback": []
+    },
+    "default": {
+      "model": null,
+      "effort": null,
+      "fallback": []
+    },
+    "byDefault": "claude",
+    "offers": [
+      "claude"
+    ],
+    "away": false
+  },
+  {
+    "task": "review",
+    "chosen": {
+      "model": null,
+      "effort": null,
+      "fallback": []
+    },
+    "default": {
+      "model": null,
+      "effort": null,
+      "fallback": []
+    },
+    "byDefault": "claude",
+    "offers": [
+      "claude"
+    ],
+    "away": false
+  },
+  {
+    "task": "consistency",
+    "chosen": {
+      "model": "codex",
+      "effort": null,
+      "fallback": []
+    },
+    "default": {
+      "model": null,
+      "effort": null,
+      "fallback": []
+    },
+    "byDefault": "claude",
+    "offers": [
+      "claude"
+    ],
+    "away": true
+  },
+  {
+    "task": "close",
+    "chosen": {
+      "model": "opus",
+      "effort": "high",
+      "fallback": []
+    },
+    "default": {
+      "model": null,
+      "effort": null,
+      "fallback": []
+    },
+    "byDefault": "claude",
+    "offers": [
+      "claude"
+    ],
+    "away": false
+  },
+  {
+    "task": "migration",
+    "chosen": {
+      "model": null,
+      "effort": null,
+      "fallback": []
+    },
+    "default": {
+      "model": null,
+      "effort": null,
+      "fallback": []
+    },
+    "byDefault": "claude",
+    "offers": [
+      "claude"
+    ],
+    "away": false
+  },
+  {
+    "task": "presence",
+    "chosen": {
+      "model": "haiku",
+      "effort": "low",
+      "fallback": [
+        "sonnet"
+      ]
+    },
+    "default": {
+      "model": "haiku",
+      "effort": "low",
+      "fallback": [
+        "sonnet"
+      ]
+    },
+    "byDefault": "claude",
+    "offers": [
+      "claude"
+    ],
+    "away": false
+  },
+  {
+    "task": "light",
+    "chosen": {
+      "model": "haiku",
+      "effort": "low",
+      "fallback": [
+        "sonnet"
+      ]
+    },
+    "default": {
+      "model": "haiku",
+      "effort": "low",
+      "fallback": [
+        "sonnet"
+      ]
+    },
+    "byDefault": "claude",
+    "offers": [
+      "claude"
+    ],
+    "away": false
+  }
+]

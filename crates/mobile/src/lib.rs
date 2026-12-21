@@ -32,6 +32,7 @@ mod docs;
 mod new_tree;
 mod notebook;
 mod review;
+mod settings;
 mod spelling;
 
 pub use docs::ViewChange;

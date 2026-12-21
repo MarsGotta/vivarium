@@ -67,15 +67,28 @@ mod phone_bring_in;
 #[cfg(test)]
 mod phone_bring_in_tests;
 mod phone_entries;
+mod phone_settings;
+#[cfg(test)]
+mod phone_settings_tests;
 mod phone_sync;
 #[cfg(test)]
 mod phone_sync_tests;
 #[cfg(test)]
 mod phone_tests;
 mod phone_tree;
+mod phone_tree_record;
+#[cfg(test)]
+mod phone_tree_record_tests;
 pub use phone_sync::{
     ConflictView, SyncChoice, SyncError, SyncProgress, SyncReport, SyncStage, SyncState,
 };
+pub use phone_tree_record::TreeRecord;
+mod phone_notes;
+#[cfg(test)]
+mod phone_notes_tests;
+pub use phone_notes::{MergedNotes, Note, NoteConflict, PartNotes};
+mod phone_records;
+pub use phone_records::PhoneRecord;
 #[cfg(test)]
 mod space_plan_tests;
 pub(crate) mod thumbnail;
@@ -1843,6 +1856,7 @@ impl Engine {
         open.read_revision(revision)?;
         let mut review = Review::read(&work, &open.path, revision)?;
         review.recover(store, &work, branch_id, revision)?;
+        let asked = self.card_asked(&action, &review);
         let (blocks, recorded) = open.review_action(store, &work, &mut review, action, date, at)?;
         let receipt = CommentReceipt {
             revision: open.hash.clone(),
@@ -1852,6 +1866,8 @@ impl Engine {
             recorded,
         };
         *reported = None;
+        drop(state);
+        self.keep_card(asked, format!("{work_id}/{branch_id}"), date, &review);
         Ok(receipt)
     }
 
@@ -2113,6 +2129,14 @@ impl Engine {
                 )
                 .is_ok()
         });
+        drop(state);
+        if report.recorded {
+            self.keep_record(PhoneRecord::Check {
+                path: format!("{work_id}/{branch_id}"),
+                date: date.to_owned(),
+                warnings: u32::try_from(report.slips.len()).unwrap_or(u32::MAX),
+            });
+        }
         Ok(report)
     }
 

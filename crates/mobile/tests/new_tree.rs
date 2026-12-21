@@ -2,7 +2,7 @@
 //! bridge's functions), over real sockets, with the repo's fake Claude Code (`tests/whole/support/fake-claude.mjs`, no model and no
 //! login). A turn is answered by the Mac's own `discuss_tree` and taken into the phone's conversation while nothing is written on the
 //! Mac; turns asked while the Mac is away wait and go in order; and the tree created on the phone reaches the Mac with its files at
-//! the next sync, where the Mac records it.
+//! the next sync, where the Mac records it, with the roots she accepted and discarded in its own decision log, once.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -218,14 +218,21 @@ async fn world() -> Result<World, Box<dyn std::error::Error>> {
 
 impl World {
     async fn sync(&self) -> Result<Value, Box<dyn std::error::Error>> {
-        let link = self.link.clone();
+        let link = MacLink {
+            port: self.hub.port().unwrap_or(self.link.port),
+            ..self.link.clone()
+        };
+        self.sync_with(link).await
+    }
+
+    async fn sync_with(&self, link: MacLink) -> Result<Value, Box<dyn std::error::Error>> {
         let report = self
             .space
             .sync_with_mac(
                 link.key_der,
                 link.certificate_der,
                 link.fingerprint,
-                self.hub.port().unwrap_or(link.port),
+                link.port,
                 link.addresses,
                 link.device_name,
             )
@@ -537,7 +544,65 @@ async fn a_tree_created_on_the_phone_reaches_the_mac_with_its_files_and_the_mac_
         report["taken"].as_u64().is_some_and(|taken| taken >= 6),
         "{report}"
     );
-    assert_the_mac_recorded_the_tree(&world)
+    assert_eq!(report["recorded"], 1, "{report}");
+    assert_the_mac_recorded_the_tree(&world)?;
+    assert_the_mac_holds_her_decisions(&world)
+}
+
+/// The work's decision log on the Mac and on the phone.
+fn logs(world: &World) -> Result<(Vec<u8>, Vec<u8>), Box<dyn std::error::Error>> {
+    let log = "las-noches-largas/.vivarium/decisions.jsonl";
+    Ok((
+        std::fs::read(world.mac_space.path().join(log))?,
+        std::fs::read(world.phone_root.join(log))?,
+    ))
+}
+
+/// The roots she accepted and discarded are in the Mac's record as the phone's own record tells them, in their order, and the Mac's
+/// history holds them.
+fn assert_the_mac_holds_her_decisions(world: &World) -> Tested {
+    let (mac, phone) = logs(world)?;
+    assert_eq!(mac, phone);
+    let text = String::from_utf8(mac)?;
+    let told: Vec<(Value, Value)> = text
+        .lines()
+        .map(|line| {
+            serde_json::from_str::<Value>(line).map(|v| (v["kind"].clone(), v["name"].clone()))
+        })
+        .collect::<Result<_, _>>()?;
+    assert_eq!(
+        told,
+        [
+            (json!("acceptNewRoot"), json!("La abuela")),
+            (json!("discardNewRoot"), json!("El faro"))
+        ]
+    );
+    let held = git(
+        world.mac_space.path(),
+        &["show", "HEAD:las-noches-largas/.vivarium/decisions.jsonl"],
+    )?;
+    assert_eq!(held, text.trim_end());
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_she_decided_in_a_tree_made_away_from_the_mac_reaches_its_record_at_the_next_sync_once()
+-> Tested {
+    let _turn = TURNS.lock().await;
+    let world = world().await?;
+    world.space.create_tree(decided(&world)?.to_string())?;
+    let away = MacLink {
+        port: 9,
+        ..world.link.clone()
+    };
+    assert!(world.sync_with(away).await.is_err(), "no Mac answers there");
+    assert!(!world.mac_space.path().join("las-noches-largas").exists());
+    assert_eq!(world.sync().await?["recorded"], 1);
+    assert_the_mac_holds_her_decisions(&world)?;
+    let (once, _) = logs(&world)?;
+    assert_eq!(world.sync().await?["recorded"], 0, "nothing waits any more");
+    assert_eq!(logs(&world)?.0, once, "written once");
+    Ok(())
 }
 
 #[test]

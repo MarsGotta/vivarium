@@ -238,7 +238,11 @@ impl Engine {
             entry @ (AiCall::Polish { .. }
             | AiCall::Attribute { .. }
             | AiCall::Attribution { .. }
-            | AiCall::DecideLine { .. }) => self.serve_entry(context, entry),
+            | AiCall::DecideLine { .. }
+            | AiCall::RecordTree { .. }
+            | AiCall::Record { .. }
+            | AiCall::Models { .. }
+            | AiCall::Spelling { .. }) => self.serve_entry(context, entry),
         }
     }
 
@@ -511,6 +515,10 @@ pub enum QueuedKind {
     Polish,
     /// An attribution of a canon document.
     Canon,
+    /// The model or the effort of a task, chosen on the phone.
+    Models,
+    /// Her own dictionary or the norm rules, changed on the phone.
+    Spelling,
 }
 
 /// Something she asked of the Mac's team that the Mac has not taken yet.
@@ -599,6 +607,8 @@ fn words_of(call: &AiCall) -> (QueuedKind, String) {
         AiCall::DiscussTree { question, .. } => (QueuedKind::Tree, shown(question)),
         AiCall::Polish { .. } => (QueuedKind::Polish, String::new()),
         AiCall::Attribute { .. } => (QueuedKind::Canon, String::new()),
+        AiCall::Models { .. } => (QueuedKind::Models, String::new()),
+        AiCall::Spelling { .. } => (QueuedKind::Spelling, String::new()),
         _ => (QueuedKind::Chat, String::new()),
     }
 }
@@ -759,7 +769,9 @@ impl Engine {
             } => conversation_id,
             reply @ (AiReply::Draft { .. }
             | AiReply::Polish { .. }
-            | AiReply::Attribution { .. }) => self.taken_entry(&reply),
+            | AiReply::Attribution { .. }
+            | AiReply::Models { .. }
+            | AiReply::Spelling { .. }) => self.taken_entry(&reply),
             AiReply::Refused { reason, detail } if reason == "busy" => {
                 // It stays in the queue, and says why: the Mac is in use or running something.
                 self.settle(

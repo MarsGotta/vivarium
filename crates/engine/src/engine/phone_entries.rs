@@ -99,6 +99,11 @@ impl Engine {
                 line,
                 action,
             } => self.phone_decide_line(&work_id, &document, &line, action),
+            AiCall::RecordTree { id, record } => self.phone_record_tree(context, &id, &record),
+            AiCall::Record { id, record } => self.phone_record(context, &id, record),
+            setting @ (AiCall::Models { .. } | AiCall::Spelling { .. }) => {
+                self.serve_setting(context, setting)
+            }
             _ => AiReply::refused("invalid"),
         }
     }
@@ -226,6 +231,7 @@ impl Engine {
 impl Engine {
     /// Keeps what an answer of the Mac says that no sync carries: how «Pulir mi voz» stands. Only the phone keeps it.
     pub(super) fn keep_from_mac(&self, reply: &AiReply) {
+        self.keep_setting_from_mac(reply);
         if let AiReply::Polish { polish } = reply
             && self.phone
         {
@@ -241,6 +247,8 @@ impl Engine {
         match reply {
             AiReply::Draft { .. } => "draft",
             AiReply::Polish { .. } => "polish",
+            AiReply::Models { .. } => "models",
+            AiReply::Spelling { .. } => "spelling",
             _ => "canon",
         }
         .to_owned()

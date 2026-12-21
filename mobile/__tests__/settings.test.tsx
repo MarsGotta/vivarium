@@ -6,6 +6,10 @@ import renderer, { act } from 'react-test-renderer';
 
 import type { LinkState, MacFacts } from '../src/model/link';
 import { Settings } from '../src/screens/Settings';
+import models from './payloads/settings/models.json';
+import queued from './payloads/settings/queued.json';
+import spelling from './payloads/settings/spelling.json';
+import voice from './payloads/voice.json';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 
 let mockHub: { mac: { name: string } | null; state: LinkState; facts: MacFacts | null; refresh: () => Promise<void> };
@@ -17,7 +21,23 @@ jest.mock('../src/screens/Health', () => ({
   HealthSheet: () => null,
   useHealth: () => ({ rows: Array.from({ length: mockWarnings }, (_unused, at) => ({ key: String(at), text: 'aviso' })), reload: () => undefined, meta: undefined }),
 }));
-jest.mock('expo-router', () => ({ router: { navigate: jest.fn(), push: jest.fn() }, useLocalSearchParams: () => ({}) }));
+let mockParams: Record<string, string> = {};
+jest.mock('expo-router', () => ({ router: { navigate: jest.fn(), push: jest.fn() }, useLocalSearchParams: () => mockParams }));
+// What the bridge reads for the pages: the Mac's models as the phone keeps them, her settings, her voice.
+const mockReads = {
+  voice: () => JSON.stringify(voice),
+  macModels: () => JSON.stringify(models),
+  spellingSettings: () => ({ tag: 'Done', inner: { json: JSON.stringify(spelling) } }),
+  changeSpelling: jest.fn(() => ({ tag: 'Done', inner: { json: JSON.stringify(spelling) } })),
+  appearance: () => '"system"',
+  textSettings: () => '{"font":"literata","width":"medium","size":18}',
+};
+jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: mockReads, reading: null, current: null, reload: () => undefined }) }));
+let mockQueue: unknown[] = [];
+const mockSubmit = jest.fn(async () => ({ kind: 'waiting' }));
+jest.mock('../src/lib/ai-context', () => ({
+  useAi: () => ({ standing: 'away', queue: mockQueue, client: { ask: async () => ({ kind: 'away' }), submit: mockSubmit, discard: jest.fn() }, refresh: jest.fn(), flush: async () => undefined, onSent: () => () => undefined }),
+}));
 let mockWidth = 393;
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
@@ -117,5 +137,90 @@ describe('Ajustes on the iPad', () => {
     mockWidth = 820;
     mockWarnings = 1;
     expect(has(wide(), 'open-health-warn')).toBe(true);
+  });
+});
+
+const rendered: renderer.ReactTestRenderer[] = [];
+afterEach(() => {
+  for (const tree of rendered.splice(0)) act(() => tree.unmount());
+});
+
+function render(width: number): renderer.ReactTestRenderer {
+  let tree!: renderer.ReactTestRenderer;
+  act(() => {
+    tree = renderer.create(
+      <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width, height: 820 }, insets: { top: 10, left: 0, right: 0, bottom: 20 } }}>
+        <KimenThemeProvider theme={selectVivariumTheme} groups={[button, icon].map(vivariumGroup)}>
+          <Settings />
+        </KimenThemeProvider>
+      </SafeAreaProvider>,
+    );
+  });
+  rendered.push(tree);
+  return tree;
+}
+
+/** The words of the row with this test id, as one line. */
+function words(tree: renderer.ReactTestRenderer, id: string): string {
+  const row = tree.root.findAll((node) => node.props.testID === id && typeof node.type === 'string')[0];
+  return (row?.findAll((node) => String(node.type) === 'Text') ?? []).map((text) => text.children.join('')).join(' · ');
+}
+
+async function press(tree: renderer.ReactTestRenderer, id: string) {
+  const target = tree.root.findAll((node) => node.props.testID === id && typeof node.props.onPress === 'function')[0];
+  await act(async () => {
+    await target?.props.onPress();
+  });
+}
+
+describe('Ajustes › La IA, Escribir', () => {
+  beforeEach(() => {
+    mockHub = { mac, state: { kind: 'offline' }, facts: null, refresh: async () => undefined };
+    mockParams = {};
+    mockQueue = [];
+    mockWidth = 393;
+  });
+
+  it('draws the board’s rows with what this device and the Mac keep', () => {
+    const tree = render(393);
+    expect(words(tree, 'row-models')).toBe('Qué modelo hace cada tarea');
+    expect(words(tree, 'polish-settings')).toBe('Pulir mi voz');
+    expect(words(tree, 'row-dictation')).toBe('Dictado · Del sistema');
+    expect(words(tree, 'row-spelling')).toBe('Ortografía y norma · Diccionario propio, reglas de norma');
+    expect(words(tree, 'row-appearance')).toBe('Apariencia · Como el sistema');
+    expect(words(tree, 'row-text')).toBe('Letra y tamaño · Literata · 18');
+  });
+
+  it('opens the models of the tasks as the Mac last said them, and a choice waits for the Mac', async () => {
+    const tree = render(393);
+    await press(tree, 'row-models');
+    expect(words(tree, 'task-close')).toBe('Cierre de ciclo · Opus · Alto');
+    expect(tree.root.findAll((node) => node.props.testID === 'models-page').length).toBeGreaterThan(0);
+    await press(tree, 'task-chat');
+    await press(tree, 'model-sonnet');
+    expect(mockSubmit).toHaveBeenCalledWith(JSON.stringify({ type: 'models', id: '', choice: { task: 'chat', model: 'sonnet', effort: null } }), '');
+  });
+
+  it('shows her choice that waits under its task', () => {
+    mockQueue = queued;
+    mockParams = { page: 'models' };
+    expect(words(render(393), 'task-chat')).toBe('Chat · Pediste Sonnet · Bajo. Esperando a tu Mac · Predeterminado');
+  });
+
+  it('opens her dictionary and the norm rules, and a change is made through the bridge', async () => {
+    mockParams = { page: 'spelling' };
+    const tree = render(393);
+    expect(words(tree, 'words')).toBe('Tidewater · Ciénaga');
+    expect(words(tree, 'norm-quotes')).toBe('Comillas angulares');
+    await press(tree, 'remove-Ciénaga');
+    expect(mockReads.changeSpelling).toHaveBeenCalledWith(JSON.stringify({ kind: 'remove', word: 'Ciénaga' }));
+  });
+
+  it('lists the iPad’s sections of the board in its side column', async () => {
+    mockWidth = 1180;
+    const tree = render(1180);
+    expect(['section-connections', 'section-ai', 'section-write', 'section-appearance', 'section-files', 'open-health'].every((id) => tree.root.findAll((node) => node.props.testID === id).length > 0)).toBe(true);
+    await press(tree, 'section-appearance');
+    expect(words(tree, 'appearance-system')).toContain('Como el sistema');
   });
 });

@@ -21,7 +21,7 @@ import type {
   ZeedView,
 } from '@engine/bindings';
 import { decisionCount, savedDay, viewDay } from '@ui/rules/document-views';
-import { agreeing, composition, reached, shapeOf, stopDay, storyRange, unitFoot, unitsDone, columnMeta, type Shape } from '@ui/rules/outline-views';
+import { agreeing, composition, reached, shapeOf, stopDay, storyRange, unitFoot, unitsDone, columnMeta, visibleLines, type Shape } from '@ui/rules/outline-views';
 import { markdownLine } from '@ui/rules/markdown';
 import { richText } from '@ui/rules/rich';
 import { dialPercent, firstName, foundLine, practisedSince, quotedExample, settledLine, settledRange, workedLine } from '@ui/rules/tone-guide';
@@ -426,8 +426,9 @@ function stopModel(station: OutlineStation, index: number, view: OutlineView, vi
   };
 }
 
-export function outlineModel(view: OutlineView): OutlineModel {
-  const visible = view.lines.flatMap((line, at) => (line.shown ? [at] : []));
+/** The outline as the phone draws it; `chosen` is the lines she chose to draw (null: the outline's own). */
+export function outlineModel(view: OutlineView, chosen: readonly string[] | null = null): OutlineModel {
+  const visible = visibleLines(view.lines, chosen);
   const last = reached(view);
   const stats = [
     { n: String(view.stations.length), label: view.stationType.plural },

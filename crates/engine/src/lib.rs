@@ -99,6 +99,7 @@ pub use dictation::{
     Opened, Transport, delete_model, download_model, model_files, model_status, verify_model,
 };
 pub use engine::MapPin;
+pub use engine::TreeRecord;
 pub use engine::UnknownNameCard;
 pub use engine::WhereWeAreView;
 pub use engine::{
@@ -120,6 +121,7 @@ pub use engine::{
     OutlineReference, OutlineRow, OutlineSection, OutlineStructure, PartCoverReceipt,
     PartCoverView,
 };
+pub use engine::{MergedNotes, Note, NoteConflict, PartNotes, PhoneRecord};
 pub use engine::{compose_markdown, markdown_blocks};
 pub use error::EngineError;
 pub use functions::{
@@ -155,7 +157,7 @@ pub use language::{
     SpellingSettings,
 };
 pub use listen::{ListenSettings, SpeechControl, SpeechEvent, SpeechPhase, SpeechVoice};
-pub use mac_ai::{AiCall, AiContext, AiReply, LineChoice};
+pub use mac_ai::{AiCall, AiContext, AiReply, LineChoice, ModelChoice};
 pub use mac_bring_in::{Asking, BringInCall, BringInReply};
 pub use migration::{
     BibleKind, ConflictChoice, ConflictKind, ConflictTexts, DraftFrom, Duplicate, FileDecision,
