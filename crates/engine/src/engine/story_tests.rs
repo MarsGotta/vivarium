@@ -669,12 +669,12 @@ fn the_chronology_dates_parts_and_events_from_the_episodes_when_line_and_invents
     say(
         &run,
         EPISODE,
-        "**Cuándo.** Primera semana de regatas, desde el domingo 28 de noviembre de 2004.",
+        "**Cuándo.** Primera semana de regatas, desde el sábado 28 de noviembre de 1998.",
     )?;
     run.open_work()?;
     let timeline = run.engine.work_timeline(WORK, None, None)?;
     assert_eq!(timeline.episodes.len(), 1);
-    assert_eq!(timeline.episodes[0].from, "2004-11-28");
+    assert_eq!(timeline.episodes[0].from, "1998-11-28");
     assert!(timeline.parts.iter().all(|part| part.episode == Some(0)));
     let day = |name: &str| {
         timeline
@@ -683,7 +683,7 @@ fn the_chronology_dates_parts_and_events_from_the_episodes_when_line_and_invents
             .find(|event| event.root.name == name)
             .and_then(|event| event.day.clone())
     };
-    assert_eq!(day("El pacto").as_deref(), Some("2004-11-28"));
+    assert_eq!(day("El pacto").as_deref(), Some("1998-11-28"));
     // An event the author's own words already place by order keeps that place: no day is made up for it.
     assert_eq!(day("La regata"), None);
     Ok(())
@@ -698,12 +698,12 @@ fn the_chronology_reads_a_when_line_under_a_heading_the_escaletas_recognizer_nam
     // «1 (II)» names the second part of the first chapter, whose label is «Parte (II)»: a heading that holds no label of it.
     fs::write(
         run.space.path().join(WORK).join("outline.md"),
-        "---\ntype: Outline\n---\n\n## Episodio 9: no es este\n\nNada.\n\n## 1 (II)\n\n**Cuándo.** El lunes 29 de noviembre de 2004.\n\nNora cuenta.\n",
+        "---\ntype: Outline\n---\n\n## Episodio 9: no es este\n\nNada.\n\n## 1 (II)\n\n**Cuándo.** El domingo 29 de noviembre de 1998.\n\nNora cuenta.\n",
     )?;
     run.open_work()?;
     let timeline = run.engine.work_timeline(WORK, None, None)?;
     assert_eq!(timeline.episodes.len(), 1);
-    assert_eq!(timeline.episodes[0].from, "2004-11-29");
+    assert_eq!(timeline.episodes[0].from, "1998-11-29");
     let second = timeline
         .parts
         .iter()
@@ -725,13 +725,13 @@ fn the_chronology_still_reads_a_heading_that_only_holds_the_label_when_the_recog
     narrative(&run)?;
     fs::write(
         run.space.path().join(WORK).join("outline.md"),
-        "---\ntype: Outline\n---\n\n## Lo de siempre: Parte (II)\n\n**Cuándo.** El martes 30 de noviembre de 2004.\n",
+        "---\ntype: Outline\n---\n\n## Lo de siempre: Parte (II)\n\n**Cuándo.** El lunes 30 de noviembre de 1998.\n",
     )?;
     run.open_work()?;
     let timeline = run.engine.work_timeline(WORK, None, None)?;
     assert_eq!(
         timeline.episodes.first().map(|day| day.from.as_str()),
-        Some("2004-11-30")
+        Some("1998-11-30")
     );
     Ok(())
 }

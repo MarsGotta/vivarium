@@ -60,7 +60,7 @@ export const TONE = [
 export const PRACTISED = [
   '**Subtexto en el diálogo (desde el 24 de noviembre).** Que no digan lo que sienten.',
   '',
-  '**Así no.** —Estoy enfadada porque no viniste.',
+  '**Así no.** —Estoy molesta porque llegaste tarde.',
   '',
   '**Así sí.** —¿Qué tal la travesía? —Larga. Como siempre.',
   '',

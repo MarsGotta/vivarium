@@ -8,8 +8,8 @@ type: Outline
 
 ## Cómo leerla
 
-- **El centro son Nora e Iris.** Cada capítulo tiene una escena de las dos. Se guarda para el final que Iris lea Las cartas.
-- **Solo se cuenta lo que ellas ven.** Lo demás llega por la víspera.
+- **El centro son Nora e Iris.** Cada capítulo las junta en un encuentro. Se guarda para el final que Iris lea Las cartas.
+- **Todo se cuenta desde el muelle.** Lo demás llega por la víspera.
 - **La subasta marca el reloj.** Cada episodio la acerca un día.
 
 ## Episodio 1 · Primera marea

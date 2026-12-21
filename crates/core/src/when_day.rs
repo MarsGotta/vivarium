@@ -1,5 +1,5 @@
-//! The «Cuándo.» line an episode's plan opens with («**Cuándo.** Primera semana de regatas, desde el domingo 28 de
-//! noviembre de 2004.») and the days it says, read without guessing: a day nobody wrote is never made up.
+//! The «Cuándo.» line an episode's plan opens with («**Cuándo.** Primera semana de regatas, desde el sábado 28 de
+//! noviembre de 1998.») and the days it says, read without guessing: a day nobody wrote is never made up.
 
 /// The text of the bold «Cuándo.» sentence, up to the end of its paragraph, when the text has one.
 #[must_use]
@@ -19,7 +19,7 @@ pub fn when_line(text: &str) -> Option<&str> {
     None
 }
 
-/// Every day a text says in words, such as «28 de noviembre de 2004», as `2004-11-28`, in the order they come.
+/// Every day a text says in words, such as «28 de noviembre de 1998», as `1998-11-28`, in the order they come.
 #[must_use]
 pub fn days_in(text: &str, months: &[String]) -> Vec<String> {
     let lower = text.to_lowercase();
@@ -52,9 +52,9 @@ const NOT_BEFORE_A_DAY: [&str; 11] = [
 /// What one stretch of a sentence says about a day.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Said {
-    /// «de 2004»: the year the days around it are in.
+    /// «de 1998»: the year the days around it are in.
     Year(i64),
-    /// «28 de noviembre de 2004».
+    /// «28 de noviembre de 1998».
     Full(i64, i64, i64),
     /// «25 de diciembre»: the year comes from the sentence or from the days before it.
     DayMonth(i64, i64),
@@ -131,7 +131,7 @@ fn read_said(words: &[&str], months: &[String]) -> Vec<Said> {
     said
 }
 
-/// A day from its parts, when it is one: `2004-11-28`.
+/// A day from its parts, when it is one: `1998-11-28`.
 fn iso(year: i64, month: i64, day: i64) -> Option<String> {
     let text = format!("{year:04}-{month:02}-{day:02}");
     crate::planned::is_iso_date(&text).then_some(text)
@@ -220,7 +220,7 @@ fn resolve(said: &[Said], before: Option<Day>) -> Vec<Day> {
 /// The days the first sentence of a «Cuándo.» line says, as `YYYY-MM-DD`, in order. A day written without its year
 /// takes the year the sentence names, or the year of the day read before it (`before`, the last day of the episode
 /// before), one more when the months go back from December to January. A bare number counts as a day only beside a date
-/// with its month («del lunes 22 al miércoles 24 de noviembre de 2004», «y domingo 21»). Nothing falls in a year nobody
+/// with its month («del domingo 22 al martes 24 de noviembre de 1998», «y lunes 23»). Nothing falls in a year nobody
 /// wrote.
 #[must_use]
 pub fn story_days(text: &str, months: &[String], before: Option<&str>) -> Vec<String> {
@@ -276,18 +276,18 @@ mod tests {
 
     #[test]
     fn the_when_line_is_the_bold_sentence_of_the_plan() {
-        let plan = "# Episodio 4\n\n**Cuándo.** Primera semana de regatas, desde el domingo 28 de noviembre de 2004.\n\nOtra cosa.\n";
+        let plan = "# Episodio 4\n\n**Cuándo.** Primera semana de regatas, desde el sábado 28 de noviembre de 1998.\n\nOtra cosa.\n";
         assert_eq!(
             when_line(plan),
-            Some("Primera semana de regatas, desde el domingo 28 de noviembre de 2004.")
+            Some("Primera semana de regatas, desde el sábado 28 de noviembre de 1998.")
         );
         assert_eq!(when_line("Nada de eso.\n"), None);
     }
 
     #[test]
     fn the_days_are_read_in_order_and_a_word_without_a_day_says_none() {
-        let said = "Desde el domingo 28 de noviembre de 2004 hasta el 6 de Enero de 2005.";
-        assert_eq!(days_in(said, &months()), ["2004-11-28", "2005-01-06"]);
+        let said = "Desde el sábado 28 de noviembre de 1998 hasta el 6 de Enero de 1999.";
+        assert_eq!(days_in(said, &months()), ["1998-11-28", "1999-01-06"]);
         assert!(days_in("Primera semana de regatas", &months()).is_empty());
     }
 
@@ -296,72 +296,72 @@ mod tests {
         let months = months();
         assert_eq!(
             story_days(
-                "Del lunes 22 al miércoles 24 de noviembre de 2004. El lunes es Santa Clarisa.",
+                "Del domingo 22 al martes 24 de noviembre de 1998. El lunes es Santa Clarisa.",
                 &months,
                 None
             ),
-            ["2004-11-22", "2004-11-24"]
+            ["1998-11-22", "1998-11-24"]
         );
         assert_eq!(
             story_days(
-                "Semana de Navidad de 2004, del domingo 19 al sábado 25 de diciembre. Sale del martes 22 al viernes 25 de diciembre de 2026.",
+                "Semana de Navidad de 1998, del sábado 19 al viernes 25 de diciembre. Sale del martes 22 al viernes 25 de diciembre de 2026.",
                 &months,
                 None
             ),
-            ["2004-12-19", "2004-12-25"]
+            ["1998-12-19", "1998-12-25"]
         );
         assert_eq!(
             story_days(
-                "Sábado 20 de noviembre de 2004, la noche del baile, y domingo 21.",
+                "Viernes 20 de noviembre de 1998, la primera marea, y sábado 21.",
                 &months,
                 None
             ),
-            ["2004-11-20", "2004-11-21"]
+            ["1998-11-20", "1998-11-21"]
         );
         assert_eq!(
             story_days(
-                "La salida del domingo 2 de enero y la primera regata del año, el lunes 3.",
+                "La salida del sábado 2 de enero y la primera regata del año, el domingo 3.",
                 &months,
-                Some("2004-12-26")
+                Some("1998-12-26")
             ),
-            ["2005-01-02", "2005-01-03"]
+            ["1999-01-02", "1999-01-03"]
         );
         assert_eq!(
-            story_days("El martes 7 de diciembre.", &months, Some("2004-11-28")),
-            ["2004-12-07"]
+            story_days("El lunes 7 de diciembre.", &months, Some("1998-11-28")),
+            ["1998-12-07"]
         );
     }
 
     #[test]
     fn what_follows_the_first_sentence_never_dates_the_story() {
-        let said = "Pleamar de 2005: la salida del domingo 2 de enero y la primera regata del año, el lunes 3. Sale del jueves 31 de diciembre de 2026 al domingo 3 de enero de 2027.";
+        let said = "Pleamar de 1999: la salida del sábado 2 de enero y la primera regata del año, el domingo 3. Sale del jueves 31 de diciembre de 2026 al domingo 3 de enero de 2027.";
         assert_eq!(
             story_days(said, &months(), None),
-            ["2005-01-02", "2005-01-03"]
+            ["1999-01-02", "1999-01-03"]
         );
     }
 
     #[test]
     fn nothing_is_read_without_a_month_or_without_a_year() {
         let months = months();
-        assert!(story_days("día 3", &months, Some("2004-11-28")).is_empty());
+        assert!(story_days("día 3", &months, Some("1998-11-28")).is_empty());
         assert!(story_days("El 25 de diciembre, a las 6.", &months, None).is_empty());
         assert_eq!(
-            story_days("El 25 de diciembre, a las 6.", &months, Some("2004-12-19")),
-            ["2004-12-25"]
+            story_days("El 25 de diciembre, a las 6.", &months, Some("1998-12-19")),
+            ["1998-12-25"]
         );
     }
 
     #[test]
     fn days_count_from_the_epoch() {
         assert_eq!(day_number("1970-01-01"), Some(0));
-        assert_eq!(day_number("2004-11-28"), Some(12_750));
+        assert_eq!(day_number("1998-11-28"), Some(10_558));
         assert_eq!(
-            day_number("2005-01-06")
-                .zip(day_number("2004-11-28"))
+            day_number("1999-01-06")
+                .zip(day_number("1998-11-28"))
                 .map(|(a, b)| a - b),
             Some(39)
         );
-        assert_eq!(day_number("2004-13-01"), None);
+        assert_eq!(day_number("1998-13-01"), None);
     }
 }

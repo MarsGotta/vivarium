@@ -30,13 +30,13 @@ function plant(space, files) {
 const rowsOf = async (browser) => (await page(browser, 'rows')).map((row) => row.label);
 
 test('types-titles-and-numbers-1 · titles show, with the number of a numbering type before them, and an eve shows no number', () => withWork(async ({ browser }) => {
-  const labels = await eventually(() => rowsOf(browser), (found) => found.some((label) => label.includes('La noche del baile') && label.includes('7')), { message: 'a chapter with its title and its number' });
+  const labels = await eventually(() => rowsOf(browser), (found) => found.some((label) => label.includes('La primera marea') && label.includes('7')), { message: 'a chapter with its title and its number' });
   assert.ok(labels.includes('Capítulo 8'), `a chapter with no title shows what its type generates: ${labels.join(' | ')}`);
   assert.ok(labels.includes('Víspera · Marta'), `an eve shows its own label: ${labels.join(' | ')}`);
   assert.ok(!labels.some((label) => /Víspera.*\(/.test(label)), 'no eve shows a number');
 }, {
   beforeOpen: (space) => plant(space, [
-    [`${EPISODE}/ch-07/branch.md`, branch('chapter', 7, 'draft', 'title: "La noche del baile"\nx-vivarium-number: 7\n', '')],
+    [`${EPISODE}/ch-07/branch.md`, branch('chapter', 7, 'draft', 'title: "La primera marea"\nx-vivarium-number: 7\n', '')],
     [`${EPISODE}/ch-08/branch.md`, branch('chapter', 8, 'draft', 'x-vivarium-number: 8\n', '')],
     [`${EPISODE}/eve-marta.md`, branch('part', 0, 'draft', 'x-vivarium-label: "Víspera · Marta"\n', 'Marta barría.')],
   ]),

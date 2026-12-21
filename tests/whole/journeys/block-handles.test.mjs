@@ -14,15 +14,15 @@ import { git, makeSpace, removeSpace, text } from '../support/space.mjs';
 import { eventually, openWork, page } from '../support/ui.mjs';
 import { showText } from '../support/document-views.mjs';
 
-const UNO = 'Uno. El muelle olía a sal y a gasóleo frío.';
-const DOS = 'Dos. La luz se rompía sobre el agua.';
-const TRES = 'Tres. Nora contaba las barcas amarradas.';
+const BLOCK_1 = 'Uno. El muelle olía a sal y a gasóleo frío.';
+const BLOCK_2 = 'Dos. La luz se rompía sobre el agua.';
+const BLOCK_3 = 'Tres. Nora contaba las barcas amarradas.';
 const RULE = '* * *';
 const CUATRO = 'Cuatro. Después de la pausa nadie habló.';
 const NOTE = '<!-- nota suelta del archivo -->';
 const CINCO = 'Cinco. El último párrafo de la parte.';
 const FRONT = '---\ntype: Branch\nx-vivarium-level: part\nstatus: draft\nx-vivarium-order: 2\n---\n\n';
-const ALL = [UNO, DOS, TRES, RULE, CUATRO, NOTE, CINCO];
+const ALL = [BLOCK_1, BLOCK_2, BLOCK_3, RULE, CUATRO, NOTE, CINCO];
 const written = (blocks) => `${FRONT}${blocks.join('\n\n')}\n`;
 
 /** The blocks of the file as it stands: what is between the front matter and the end, parted at each blank line. */
@@ -77,11 +77,11 @@ test('block-handles-2 · dragging a paragraph by its grip puts it where the moss
   assert.deepEqual((await order(browser)).slice(0, 4), ['Tres', 'Uno', 'Dos', 'Escena 2'], 'the paragraph is now first');
   assert.equal((await blocksOf(browser))[0].selected, true, 'and stays selected, in moss');
   await savedPart(space, original);
-  assert.deepEqual(fileBlocks(space), [TRES, UNO, DOS, RULE, CUATRO, NOTE, CINCO], 'the file holds the same blocks in the new order');
-  assert.equal(text(space, PART_2), written([TRES, UNO, DOS, RULE, CUATRO, NOTE, CINCO]), 'and not one byte more or less');
+  assert.deepEqual(fileBlocks(space), [BLOCK_3, BLOCK_1, BLOCK_2, RULE, CUATRO, NOTE, CINCO], 'the file holds the same blocks in the new order');
+  assert.equal(text(space, PART_2), written([BLOCK_3, BLOCK_1, BLOCK_2, RULE, CUATRO, NOTE, CINCO]), 'and not one byte more or less');
   await browser.keys(['Meta', 'z']);
   await eventually(() => order(browser), (blocks) => blocks[0] === 'Uno', { message: 'Cmd+Z puts the paragraph back' });
-  await savedPart(space, written([TRES, UNO, DOS, RULE, CUATRO, NOTE, CINCO]));
+  await savedPart(space, written([BLOCK_3, BLOCK_1, BLOCK_2, RULE, CUATRO, NOTE, CINCO]));
   assert.equal(text(space, PART_2), original, 'the undo restores the file to the byte');
 });
 
@@ -94,7 +94,7 @@ test('block-handles-3 · a block the editor cannot model and a scene break move 
   await dragGripTo(browser, (await topOf(browser, 1)) + 2);
   assert.deepEqual(await order(browser), ['Uno', 'Escena 2', 'Dos', 'Tres', '<!-- nota su', 'Cuatro', 'Cinco'], 'the scene break goes up and keeps its place in the count of scenes');
   await savedPart(space, original);
-  assert.deepEqual(fileBlocks(space), [UNO, RULE, DOS, TRES, NOTE, CUATRO, CINCO]);
+  assert.deepEqual(fileBlocks(space), [BLOCK_1, RULE, BLOCK_2, BLOCK_3, NOTE, CUATRO, CINCO]);
   const saved = text(space, PART_2);
   await hoverBlock(browser, 2);
   await dragGripTo(browser, (await bottomOf(browser, 2)) - 2);
@@ -128,13 +128,13 @@ test('block-handles-4 · the grip\'s menu moves a block down, duplicates it and 
   await choose('Eliminar');
   assert.deepEqual((await order(browser)).slice(0, 3), ['Uno', 'Uno', 'Tres'], 'the block is gone');
   await savedPart(space, original);
-  assert.deepEqual(fileBlocks(space), [UNO, UNO, TRES, RULE, CUATRO, NOTE, CINCO]);
+  assert.deepEqual(fileBlocks(space), [BLOCK_1, BLOCK_1, BLOCK_3, RULE, CUATRO, NOTE, CINCO]);
   for (let step = 0; step < 3; step += 1) {
     await browser.keys(['Meta', 'z']);
     await sleep(500);
   }
   await eventually(() => order(browser), (blocks) => blocks.join() === ['Uno', 'Dos', 'Tres', 'Escena 2', 'Cuatro', '<!-- nota su', 'Cinco'].join(), { message: 'three Cmd+Z give back the part' });
-  await savedPart(space, written([UNO, UNO, TRES, RULE, CUATRO, NOTE, CINCO]));
+  await savedPart(space, written([BLOCK_1, BLOCK_1, BLOCK_3, RULE, CUATRO, NOTE, CINCO]));
   assert.equal(text(space, PART_2), original, 'the file is as it was');
 });
 
@@ -160,13 +160,13 @@ test('block-handles-5 · Cmd+Shift+Up/Down move the block, Esc selects it, Shift
   await press(browser, 'd', ['meta']);
   assert.deepEqual((await order(browser)).slice(0, 3), ['Tres', 'Tres', 'Escena 2'], 'Cmd+D copies the block');
   await savedPart(space, original);
-  assert.deepEqual(fileBlocks(space), [TRES, TRES, RULE, CUATRO, NOTE, CINCO]);
+  assert.deepEqual(fileBlocks(space), [BLOCK_3, BLOCK_3, RULE, CUATRO, NOTE, CINCO]);
   for (let step = 0; step < 6; step += 1) {
     await browser.keys(['Meta', 'z']);
     await sleep(400);
   }
   await eventually(() => order(browser), (blocks) => blocks.join() === ['Uno', 'Dos', 'Tres', 'Escena 2', 'Cuatro', '<!-- nota su', 'Cinco'].join(), { message: 'Cmd+Z undoes every step' });
-  await savedPart(space, written([TRES, TRES, RULE, CUATRO, NOTE, CINCO]));
+  await savedPart(space, written([BLOCK_3, BLOCK_3, RULE, CUATRO, NOTE, CINCO]));
   assert.equal(text(space, PART_2), original);
 });
 

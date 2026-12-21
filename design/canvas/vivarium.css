@@ -677,7 +677,7 @@
 /* Ajustes: a line of help or of description never ends with one word alone. */
 .vv-settings .vv-meta, .vv-settings ki-switch::part(help) { text-wrap: pretty; }
 /* fix pass: write */
-/* Headings in the text: Literata's display cut at 500, as PropDocumento draws «Temporada 2: lo que has decidido» (22 over 30),
+/* Headings in the text: Literata's display cut at 500, as PropDocumento draws «Temporada 2: lo que queda fijado» (22 over 30),
    clearly below the 32-point title of a document's template. */
 .vv-prose h1,
 .vv-prose h2 {

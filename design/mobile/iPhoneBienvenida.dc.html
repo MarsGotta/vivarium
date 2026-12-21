@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>iPhone · P1 Bienvenida y conexiones</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<link rel="stylesheet" href="vivarium-movil.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}
+.vm-bar{background:var(--vv-window);border-top:0;padding-bottom:34px}
+</style>
+</helmet>
+<div class="vm" data-bg="grupo">
+<div class="vm-status"><span>9:41</span><span><ki-icon name="signal"></ki-icon><ki-icon name="wifi"></ki-icon><ki-icon name="battery-full"></ki-icon></span></div>
+<div class="vm-body">
+<div style="display:flex;align-items:center;gap:14px;margin:10px 4px 4px"><div style="width:56px;height:56px;border-radius:16px;background:var(--vv-moss);color:var(--vv-on-accent);display:flex;align-items:center;justify-content:center"><ki-icon name="sprout" style="width:30px;height:30px"></ki-icon></div><div><h1 style="margin:0;font-family:var(--vv-font-prose);font-size:30px;line-height:36px;font-weight:500">Vivarium</h1><p style="margin:0;font-size:15px;color:var(--vv-ink-3)">Donde crecen tus historias</p></div></div>
+<p class="vm-sec">Cómo hablamos aquí</p><div class="vm-group"><div class="vm-row" data-ic><ki-icon name="trees"></ki-icon><span><b style="font-weight:600">Árbol</b><small>Tu obra entera, con todo lo que la sostiene.</small></span></div><div class="vm-row" data-ic><ki-icon name="sprout"></ki-icon><span><b style="font-weight:600">Semilla</b><small>La idea de la que nace. Si algo choca, manda ella.</small></span></div><div class="vm-row" data-ic><ki-icon name="git-branch"></ki-icon><span><b style="font-weight:600">Rama</b><small>Lo que escribes: episodios, capítulos y partes.</small></span></div><div class="vm-row" data-ic><ki-icon name="network"></ki-icon><span><b style="font-weight:600">Raíz</b><small>Personajes, lugares, secretos y lo que los une.</small></span></div><div class="vm-row" data-ic><ki-icon name="shapes"></ki-icon><span><b style="font-weight:600">Especie</b><small>El tipo de escritura: novela, serie, poemario…</small></span></div></div>
+<p class="vm-sec">La IA, si la quieres</p><div class="vm-group"><div class="vm-row"><span>Claude<small>Con tu cuenta de Claude</small></span><span class="vm-r"><button type="button" class="vm-btn" data-s="s" data-v="2">Conectar</button></span></div><div class="vm-row"><span>Codex<small>Con tu cuenta de ChatGPT</small></span><span class="vm-r"><button type="button" class="vm-btn" data-s="s" data-v="2">Conectar</button></span></div><div class="vm-row"><span>Dictado<small>El del sistema, sin conexión</small></span><span class="vm-r"><span style="color:var(--vv-moss);font-size:15px;display:inline-flex;gap:4px;align-items:center"><ki-icon name="check" style="width:16px;height:16px;color:var(--vv-moss)"></ki-icon>Listo</span></span></div></div>
+<p class="vm-foot">Tus obras viven en iCloud Drive › lia-montero. Nada sale de ahí sin que lo pidas.</p>
+</div>
+<div class="vm-bar"><div style="display:flex;flex-direction:column;gap:2px;width:100%"><button type="button" class="vm-btn vm-wide">Empezar</button><button type="button" class="vm-btn vm-wide" data-v="3">Seguir sin IA</button></div></div>
+
+<span class="vm-home" aria-hidden="true"></span></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":393,"height":852}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

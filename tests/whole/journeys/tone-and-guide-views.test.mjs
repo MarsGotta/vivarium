@@ -137,7 +137,7 @@ test('guide-view-1 · the guide shows what is practised with its examples and tr
   assert.equal(guide.eyebrow, 'Ahora practicas · desde el 24 nov');
   assert.equal(guide.practised, 'Subtexto en el diálogo');
   assert.equal(guide.sentence, 'Que no digan lo que sienten.');
-  assert.deepEqual(guide.examples, ['Así no —Estoy enfadada porque no viniste.', 'Así sí —¿Qué tal la travesía? —Larga. Como siempre.']);
+  assert.deepEqual(guide.examples, ['Así no —Estoy molesta porque llegaste tarde.', 'Así sí —¿Qué tal la travesía? —Larga. Como siempre.']);
   assert.deepEqual(guide.squares, [false, true, false, true], 'guide-view-1: the log\'s last four entries, oldest first');
   assert.equal(guide.worked, 'Lo trabajaste en 2 de las últimas 4 partes');
   assert.deepEqual(guide.also, [{ eyebrow: 'También · desde el 2 dic', title: 'Cerrar antes', worked: '1 de 4' }]);

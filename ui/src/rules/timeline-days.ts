@@ -18,11 +18,11 @@ const SHORT = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', ti
 const WEEKDAY = new Intl.DateTimeFormat('es', { weekday: 'long', timeZone: 'UTC' });
 
 const at = (days: number): Date => new Date(days * 86_400_000);
-/** «sábado 20 de noviembre de 2004», without the comma the formatter puts after the weekday. */
+/** «sábado 3 de octubre de 1998», without the comma the formatter puts after the weekday. */
 export const longDay = (days: number): string => LONG.format(at(days)).replace(',', '');
 export const longDayNoYear = (days: number): string => LONG_NO_YEAR.format(at(days)).replace(',', '');
 const shortDay = (days: number): string => SHORT.format(at(days)).replace('.', '');
-/** «lunes 29 nov»: the weekday and the short day, as the marker of the open part says it. */
+/** «lunes 12 oct»: the weekday and the short day, as the marker of the open part says it. */
 export const pillDay = (days: number): string => `${WEEKDAY.format(at(days))} ${shortDay(days)}`;
 
 /** How long an episode with only a first day is drawn. */
@@ -147,7 +147,7 @@ function roomed(parts: Dot[]): void {
   });
 }
 
-/** What the axis spans, in words, and how many parts it places by order: «Del sábado 20 de noviembre de 2004 al lunes 3 de enero de 2005 · 2 partes sin fecha se colocan por orden». */
+/** What the axis spans, in words, and how many parts it places by order: «Del sábado 3 de octubre de 1998 al jueves 19 de noviembre de 1998 · 2 partes sin fecha se colocan por orden». */
 export function rangeText(layout: DayLayout, words: { range: string; loose: string; looseOne: string }): string {
   if (!layout.dated) return '';
   const text = words.range.replace('{from}', longDay(layout.first)).replace('{to}', longDay(layout.last));
@@ -281,7 +281,7 @@ export function dayLayout(view: Timeline, words: { planted: string; closes: stri
   };
 }
 
-/** Where the open part stands on the axis, and the words of its pill: «8 · Aida (III) · lunes 29 nov». */
+/** Where the open part stands on the axis, and the words of its pill: «8 · Aida (III) · lunes 12 oct». */
 export function partMarker(layout: DayLayout, view: Timeline, current: string | null): { readonly left: number; readonly text: string } | null {
   const dot = layout.parts.find((part) => part.id === current);
   const part = view.parts.find((item) => item.id === current);

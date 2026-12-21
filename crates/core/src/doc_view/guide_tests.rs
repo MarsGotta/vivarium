@@ -6,7 +6,7 @@ use super::*;
 use crate::document::Document;
 use crate::mentions::MentionNames;
 
-const AHORA: &str = "**Subtexto en el diálogo (desde el 24 de noviembre).** Que no digan lo que sienten.\n\n**Así no.** —Estoy enfadada porque no viniste.\n\n**Así sí.** —¿Qué tal la travesía? —Larga. Como siempre.\n\n";
+const AHORA: &str = "**Subtexto en el diálogo (desde el 24 de noviembre).** Que no digan lo que sienten.\n\n**Así no.** —Estoy molesta porque llegaste tarde.\n\n**Así sí.** —¿Qué tal la travesía? —Larga. Como siempre.\n\n";
 
 fn guide() -> String {
     format!(
@@ -36,7 +36,7 @@ fn what_is_practised_now_has_its_name_sentence_day_and_examples() {
     assert_eq!(first.since, Some(day(None, 11, 24)));
     assert_eq!(
         first.not.as_deref(),
-        Some("—Estoy enfadada porque no viniste.")
+        Some("—Estoy molesta porque llegaste tarde.")
     );
     assert_eq!(
         first.so.as_deref(),

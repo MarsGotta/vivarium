@@ -20,7 +20,7 @@ fn tree() -> Vec<OutlineNode> {
     };
     let mut chapter = 0;
     for (episode, title, eve) in [
-        (1, "La noche del baile", "Lev"),
+        (1, "La primera marea", "Lev"),
         (2, "Santa Clarisa", "Lucinda"),
     ] {
         let ep = add("episodio", Some(episode), false, Some(title), None);
@@ -125,8 +125,8 @@ fn a_title_between_quotes_names_its_branch_and_only_the_title_is_linked() {
 
 #[test]
 fn a_title_of_two_words_stands_alone_and_one_word_does_not() {
-    assert_eq!(one("Vuelve a la noche del baile?"), None);
-    assert_eq!(one("Vuelve a La noche del baile."), Some(EPISODE_1));
+    assert_eq!(one("Vuelve a la primera marea?"), None);
+    assert_eq!(one("Vuelve a La primera marea."), Some(EPISODE_1));
     assert!(links("Edith lo dice y Lev calla.").is_empty());
     assert_eq!(one("Dice «Lev» y se va."), Some(1));
     assert_eq!(one("Dice «Edith» y se va."), None);
@@ -187,7 +187,7 @@ const OUTLINE: &str = "# Escaleta
 
 | Episodio | Víspera | Capítulo de Iris | Capítulo de Nora |
 | --- | --- | --- | --- |
-| 1 | Va dentro del capítulo 1 (Lev) | 1 · La noche del baile · Iris | 2 · La noche del baile · Nora |
+| 1 | Va dentro del capítulo 1 (Lev) | 1 · La primera marea · Iris | 2 · La primera marea · Nora |
 
 ## Episodio 2 · Santa Clarisa
 
@@ -204,8 +204,8 @@ fn an_outline_in_the_authors_shape_links_what_the_tree_has_and_leaves_the_rest()
         [
             "capítulo 3",
             "capítulo 1",
-            "La noche del baile",
-            "La noche del baile",
+            "La primera marea",
+            "La primera marea",
             "Episodio 2 · Santa Clarisa",
             "3 (I)",
             "3 (II)",

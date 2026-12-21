@@ -230,7 +230,7 @@ fn a_title_comes_from_the_name_then_the_title_then_the_label_of_its_own() -> Tes
                 "chapter",
                 1,
                 "draft",
-                "x-vivarium-name: \"La noche del baile\"\ntitle: \"Otra cosa\"\n",
+                "x-vivarium-name: \"La primera marea\"\ntitle: \"Otra cosa\"\n",
                 "",
             ),
         ),
@@ -259,7 +259,7 @@ fn a_title_comes_from_the_name_then_the_title_then_the_label_of_its_own() -> Tes
     assert_eq!(
         labels(&view.nodes),
         [
-            "1 · La noche del baile",
+            "1 · La primera marea",
             "2 · Edith",
             "Capítulo 3",
             "Víspera · Lev",

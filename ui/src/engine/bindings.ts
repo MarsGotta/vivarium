@@ -161,7 +161,7 @@ openedAt: number | null, }
 
 export interface Followed {
 /**
- * The branch on one short line: «8 · Aida (III)», «Una incómoda verdad».
+ * The branch on one short line: «8 · Aida (III)», «Un largo invierno».
  */
 short: string,
 /**

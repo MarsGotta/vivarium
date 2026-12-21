@@ -32,7 +32,7 @@ async function askForProposal(browser) {
 async function decideProposal(browser) {
   await openGroup(browser, 'Biblia');
   await chooseKind(browser, 'Inés y Teo', 'Una referencia');
-  await chooseKind(browser, 'Lo que ha hecho cada uno en la temporada 2', 'Archivarlo tal cual');
+  await chooseKind(browser, 'Lo que ha hecho cada uno en la regata de otoño', 'Archivarlo tal cual');
   await press(browser, 'Aceptar el grupo');
   for (const group of ['Notas del grafo', 'Personajes', 'Relaciones', 'Secretos']) {
     await openGroup(browser, group);

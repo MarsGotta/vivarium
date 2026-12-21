@@ -48,7 +48,7 @@ export function stopDay(date: string | null): string {
   return said ? `${said.day} ${said.month}` : '';
 }
 
-/** «28 nov – 7 dic de 2004», «28 nov de 2004»: the days of the open station, with the year once. */
+/** «28 nov – 7 dic de 1998», «28 nov de 1998»: the days of the open station, with the year once. */
 export function spanOf(from: string | null, to: string | null): string {
   const first = day(from);
   if (!first) return '';
@@ -64,7 +64,7 @@ export function dayWithYear(date: string | null): string {
   return said ? `${said.day} ${said.month} ${said.year}` : '';
 }
 
-/** «De 20 nov 2004 a 6 ene 2005»: the story's days, from the first station to the last. */
+/** «De 3 oct 1998 a 19 nov 1998»: the story's days, from the first station to the last. */
 export function storyRange(from: string | null, to: string | null): string {
   if (!from) return '';
   return fill(copy.span, { from: dayWithYear(from), to: dayWithYear(to ?? from) });

@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>iPad · P19 Escaleta: recorrido</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<link rel="stylesheet" href="vivarium-movil.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}
+.de-main{flex:999 1 560px;min-width:0;height:820px;overflow:hidden;background:var(--vv-paper)}
+.de-wrap{padding:22px 32px 0;max-width:1180px;margin:0 auto}
+.de-head{display:flex;align-items:flex-end;gap:32px}
+.de-sum{margin:4px 0 0;font-family:var(--vv-font-prose);font-size:16px;line-height:26px;color:var(--vv-ink-2);max-width:680px}
+.de-stats{margin-left:auto;display:flex;gap:24px;align-items:flex-end}
+.de-stat b{display:block;font-family:var(--vv-font-prose);font-size:26px;line-height:30px;font-weight:500;color:var(--vv-ink);font-variant-numeric:tabular-nums}
+.de-stat span{font-size:12px;color:var(--vv-ink-3)}
+.de-card{margin-top:16px;padding:12px 20px 12px;background:var(--vv-raised);border:1px solid var(--vv-line);border-radius:12px}
+.de-grid{display:grid;grid-template-columns:150px repeat(9,minmax(0,1fr));align-items:center}
+.de-lbl{font-size:12px;color:var(--vv-ink-3);padding-right:12px;line-height:16px}
+.de-lbl b{display:block;color:var(--vv-ink);font-weight:500;font-size:12px}
+.de-stop{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;padding:22px 4px 0}
+.de-stop::before,.de-stop::after{content:"";position:absolute;top:30px;height:2px;background:var(--vv-line-2)}
+.de-stop::before{left:0;right:50%}.de-stop::after{left:50%;right:0}
+.de-stop[data-l="on"]::before,.de-stop[data-r="on"]::after{background:var(--vv-moss)}
+.de-stop:first-child::before,.de-stop.de-first::before,.de-stop.de-last::after{display:none}
+.de-dot{position:relative;z-index:1;width:18px;height:18px;border-radius:50%;box-sizing:border-box;border:2px solid var(--vv-line-2);background:var(--vv-raised);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;color:var(--vv-ink-3)}
+.de-dot[data-st="pub"]{background:var(--vv-moss);border-color:var(--vv-moss);color:var(--vv-on-accent)}
+.de-dot[data-st="bor"]{border-color:var(--vv-moss);background:var(--vv-moss-tint);color:var(--vv-moss-ink);box-shadow:0 0 0 4px rgba(var(--vv-moss-rgb),0.16)}
+.de-here{position:absolute;top:0;left:50%;transform:translateX(-50%);font-size:10px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--vv-moss);white-space:nowrap}
+.de-ename{margin-top:8px;font-size:12px;line-height:16px;font-weight:500;color:var(--vv-ink);min-height:32px}
+.de-edate{font-size:11px;color:var(--vv-ink-3);font-variant-numeric:tabular-nums}
+.de-sel{background:var(--vv-moss-wash);border-radius:10px}
+.de-row{border-top:1px solid var(--vv-line);padding:6px 0}
+.de-caps{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;padding:0 4px}
+.de-cap{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:4px;font-size:11px;font-weight:500;background:var(--vv-hilo-1-bg);color:var(--vv-hilo-1);font-variant-numeric:tabular-nums}
+.de-cap[data-h="2"]{background:var(--vv-hilo-2-bg);color:var(--vv-hilo-2)}
+.de-vis{font-size:11px;color:var(--vv-ink-3);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+.de-vis i{font-style:normal;color:var(--vv-ink-4)}
+.de-lane{position:relative;height:20px;display:flex;align-items:center;justify-content:center}
+.de-lane::before,.de-lane::after{content:"";position:absolute;top:10px;height:2px;background:transparent}
+.de-lane::before{left:0;right:50%}.de-lane::after{left:50%;right:0}
+.de-lane[data-l="on"]::before,.de-lane[data-r="on"]::after{background:var(--vv-line-2)}
+.de-lane[data-c="on"][data-l="on"]::before,.de-lane[data-c="on"][data-r="on"]::after{background:var(--vv-moss-3)}
+.de-mk{position:relative;z-index:1;width:8px;height:8px;border-radius:50%;background:var(--vv-ink-4)}
+.de-mk[data-v="2"]{width:12px;height:12px;background:var(--vv-ink-2)}
+.de-lane[data-c="on"] .de-mk{background:var(--vv-moss-2)}
+.de-lane[data-c="on"] .de-mk[data-v="2"]{background:var(--vv-moss)}
+.de-key{position:relative;z-index:1;width:20px;height:20px;border-radius:50%;background:var(--vv-leaf);color:var(--vv-hilo-2);display:flex;align-items:center;justify-content:center}
+.de-key ki-icon{width:12px;height:12px}
+.de-parts{display:flex;justify-content:center;gap:3px;flex-wrap:wrap;padding:0 4px}
+.de-sq{width:10px;height:10px;border-radius:2px;box-sizing:border-box;border:1.5px solid var(--vv-ink-4)}
+.de-sq[data-st="pub"]{background:var(--vv-ink-3);border-color:var(--vv-ink-3)}
+.de-sq[data-st="bor"]{border-color:var(--vv-ink-3);background:linear-gradient(90deg,var(--vv-ink-3) 50%,transparent 50%)}
+.de-legend{display:flex;gap:16px;align-items:center;font-size:11px;color:var(--vv-ink-3);margin-left:auto}
+.de-legend span{display:inline-flex;align-items:center;gap:5px}
+.de-sec{display:flex;align-items:center;gap:10px;margin-top:16px}
+.de-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-top:10px}
+.de-part{display:flex;flex-direction:column;gap:8px;padding:12px;min-height:118px;box-sizing:border-box;background:var(--vv-raised);border:1px solid var(--vv-line);border-radius:10px}
+.de-part h3{margin:0;font-size:13px;line-height:18px;font-weight:600;display:flex;align-items:center;gap:6px}
+.de-part p{margin:0;font-family:var(--vv-font-prose);font-size:13px;line-height:19px;color:var(--vv-ink-2);flex:1}
+.de-part footer{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--vv-ink-3)}
+.de-part[data-cur]{border-color:var(--vv-moss-line);box-shadow:0 0 0 3px var(--vv-moss-tint)}
+.de-part[data-st="no"]{background:transparent;border-style:dashed}
+.vt-body main{height:auto !important;overflow:visible !important}.vt-body main>div{padding-top:8px !important}
+</style>
+</helmet>
+<div class="vt"><div class="vt-status"><span>9:41&nbsp;&nbsp;mar 15 dic</span><span><ki-icon name="wifi"></ki-icon>100 %<ki-icon name="battery-full"></ki-icon></span></div><div class="vt-main"><section class="vt-detail" data-bg="papel"><div class="vt-bar"><button type="button" class="vm-ib" aria-label="Mostrar lateral"><ki-icon name="panel-left"></ki-icon></button><span class="vt-t">Escaleta</span><span class="vm-sp"></span><div class="vm-seg" style="width:300px"><button type="button" aria-pressed="true">Recorrido</button><button type="button" aria-pressed="false">Tablero</button><button type="button" aria-pressed="false">Texto</button></div><button type="button" class="vm-ib" aria-label="Preguntar a la IA"><ki-icon name="sparkles"></ki-icon></button><button type="button" class="vm-ib" aria-label="Más"><ki-icon name="ellipsis"></ki-icon></button></div><div class="vt-body" data-flush><main class="de-main">
+      <div class="de-wrap">
+        <div class="de-head">
+          <div>
+            <p class="vv-meta" style="margin: 0; display: flex; align-items: center; gap: 6px;"><ki-icon name="list-ordered" style="width: 14px; height: 14px; color: var(--vv-moss);"></ki-icon>La obra · Escaleta<ki-tooltip label="Escaleta (Outline) · El recorrido de toda la obra de un vistazo. En otras especies se llama Temario o Índice." placement="bottom"><ki-icon-button variant="quaternary" size="xs" label="Qué es la Escaleta"><ki-icon name="circle-help"></ki-icon></ki-icon-button></ki-tooltip></p>
+            <h1 style="margin: 2px 0 0; font-family: var(--vv-font-prose); font-size: 32px; line-height: 40px; font-weight: 500; letter-spacing: -0.01em;">Escaleta</h1>
+            <p class="de-sum"><i>Tidewater</i> cuenta cómo <span class="vv-mention">Nora</span> guarda las cartas de <span class="vv-mention">Iris</span> mientras el puerto busca a <span class="vv-mention">Clara</span> en la niebla.</p>
+          </div>
+          <div class="de-stats">
+            <div class="de-stat"><b>9</b><span>episodios</span></div>
+            <div class="de-stat"><b>18</b><span>capítulos</span></div>
+            <div class="de-stat"><b>41</b><span>partes</span></div>
+            <div class="de-stat" style="width: 190px;"><span style="display: flex; justify-content: space-between;"><span>Publicado</span><span style="font-variant-numeric: tabular-nums;">17 de 41</span></span><ki-progress value="17" max="41" size="sm" label="Partes publicadas" style="margin-top: 6px; display: block;"></ki-progress><span style="display: block; margin-top: 6px;">De 3 oct 1998 a 19 nov 1998</span></div>
+          </div>
+        </div>
+
+        <section class="de-card" aria-label="Recorrido de la obra">
+          <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 2px;">
+            <h2 class="vv-doc-h2">Recorrido</h2>
+            <div class="de-legend">
+              <span><span class="vv-st" data-st="pub"></span>publicado</span>
+              <span><span class="vv-st" data-st="bor"></span>en curso</span>
+              <span><span class="vv-st"></span>por escribir</span>
+              <span><span class="vv-pov" data-h="1">Iris</span><span class="vv-pov" data-h="2">Nora</span></span>
+              <ki-button variant="quaternary" size="xs"><ki-icon slot="start" name="sliders-horizontal"></ki-icon>Hilos que se ven · 4</ki-button>
+            </div>
+          </div>
+<div class="de-grid">
+<div class="de-lbl"><b>Episodios</b>por fecha de la historia</div>
+<a href="#" class="de-stop de-first" data-l="off" data-r="on" style="text-decoration:none" aria-label="Episodio 1, La primera marea, publicado"><span class="de-dot" data-st="pub">1</span><span class="de-ename">La primera marea</span><span class="de-edate">3 oct</span></a>
+<a href="#" class="de-stop" data-l="on" data-r="on" style="text-decoration:none" aria-label="Episodio 2, El faro apagado, publicado"><span class="de-dot" data-st="pub">2</span><span class="de-ename">El faro apagado</span><span class="de-edate">5 oct</span></a>
+<a href="#" class="de-stop" data-l="on" data-r="on" style="text-decoration:none" aria-label="Episodio 3, La fiesta del puerto, publicado"><span class="de-dot" data-st="pub">3</span><span class="de-ename">La fiesta del puerto</span><span class="de-edate">8 oct</span></a>
+<a href="#" class="de-stop de-sel" data-l="on" data-r="off" style="text-decoration:none" aria-label="Episodio 4, La carta perdida, en curso"><span class="de-here">Estás aquí</span><span class="de-dot" data-st="bor">4</span><span class="de-ename">La carta perdida</span><span class="de-edate">11 oct</span></a>
+<a href="#" class="de-stop" data-l="off" data-r="off" style="text-decoration:none" aria-label="Episodio 5, El naufragio, por escribir"><span class="de-dot" data-st="no">5</span><span class="de-ename">El naufragio</span><span class="de-edate">21 oct</span></a>
+<a href="#" class="de-stop" data-l="off" data-r="off" style="text-decoration:none" aria-label="Episodio 6, La segunda red, por escribir"><span class="de-dot" data-st="no">6</span><span class="de-ename">La segunda red</span><span class="de-edate">25 oct</span></a>
+<a href="#" class="de-stop" data-l="off" data-r="off" style="text-decoration:none" aria-label="Episodio 7, Invierno, por escribir"><span class="de-dot" data-st="no">7</span><span class="de-ename">Invierno</span><span class="de-edate">7 nov</span></a>
+<a href="#" class="de-stop" data-l="off" data-r="off" style="text-decoration:none" aria-label="Episodio 8, Deshielo, por escribir"><span class="de-dot" data-st="no">8</span><span class="de-ename">Deshielo</span><span class="de-edate">14 nov</span></a>
+<a href="#" class="de-stop de-last" data-l="off" data-r="off" style="text-decoration:none" aria-label="Episodio 9, La última marea, por escribir"><span class="de-dot" data-st="no">9</span><span class="de-ename">La última marea</span><span class="de-edate">19 nov</span></a>
+</div>
+<div class="de-grid de-row"><div class="de-lbl"><b>Capítulos</b>color = punto de vista</div>
+<div class="de-caps"><span class="de-cap" data-h="1" title="1 · Iris">1 · E</span><span class="de-cap" data-h="2" title="2 · Nora">2 · A</span></div>
+<div class="de-caps"><span class="de-cap" data-h="1" title="3 · Iris">3 · E</span><span class="de-cap" data-h="2" title="4 · Nora">4 · A</span></div>
+<div class="de-caps"><span class="de-cap" data-h="1" title="5 · Iris">5 · E</span><span class="de-cap" data-h="2" title="6 · Nora">6 · A</span></div>
+<div class="de-caps"><span class="de-cap" data-h="1" title="7 · Iris">7 · E</span><span class="de-cap" data-h="2" title="8 · Nora">8 · A</span></div>
+<div class="de-caps"><span class="de-cap" data-h="1" title="9 · Iris">9 · E</span><span class="de-cap" data-h="2" title="10 · Nora">10 · A</span></div>
+<div class="de-caps"><span class="de-cap" data-h="1" title="11 · Iris">11 · E</span><span class="de-cap" data-h="2" title="12 · Nora">12 · A</span></div>
+<div class="de-caps"><span class="de-cap" data-h="1" title="13 · Iris">13 · E</span><span class="de-cap" data-h="2" title="14 · Nora">14 · A</span></div>
+<div class="de-caps"><span class="de-cap" data-h="1" title="15 · Iris">15 · E</span><span class="de-cap" data-h="2" title="16 · Nora">16 · A</span></div>
+<div class="de-caps"><span class="de-cap" data-h="1" title="17 · Iris">17 · E</span><span class="de-cap" data-h="2" title="18 · Nora">18 · A</span></div>
+</div>
+<div class="de-grid" style="padding-bottom:8px"><div class="de-lbl"><b>Víspera</b>la cuenta un secundario</div>
+<div class="de-vis">Theo</div>
+<div class="de-vis">Vera</div>
+<div class="de-vis">Ada</div>
+<div class="de-vis">Lucía</div>
+<div class="de-vis">Simón</div>
+<div class="de-vis">Inés</div>
+<div class="de-vis"><i>sin decidir</i></div>
+<div class="de-vis"><i>sin decidir</i></div>
+<div class="de-vis"><i>sin decidir</i></div>
+</div>
+<div class="de-grid de-row" style="padding:5px 0"><div class="de-lbl"><b>Nora e Iris</b>el centro</div>
+<div class="de-lane" data-c="on" data-l="off" data-r="on"><span class="de-mk" data-v="2"></span></div>
+<div class="de-lane" data-c="on" data-l="on" data-r="on"><span class="de-mk" data-v="2"></span></div>
+<div class="de-lane" data-c="on" data-l="on" data-r="on"><span class="de-mk" data-v="2"></span></div>
+<div class="de-lane" data-c="on" data-l="on" data-r="on"><span class="de-mk" data-v="2"></span></div>
+<div class="de-lane" data-c="on" data-l="on" data-r="on"><span class="de-mk" data-v="2"></span></div>
+<div class="de-lane" data-c="on" data-l="on" data-r="on"><span class="de-mk" data-v="2"></span></div>
+<div class="de-lane" data-c="on" data-l="on" data-r="on"><span class="de-mk" data-v="2"></span></div>
+<div class="de-lane" data-c="on" data-l="on" data-r="on"><span class="de-mk" data-v="2"></span></div>
+<div class="de-lane" data-c="on" data-l="on" data-r="off"><ki-tooltip label="Se guarda para el final: que Iris queme las cartas" placement="top"><span class="de-key" tabindex="0" aria-label="Momento clave: Se guarda para el final: que Iris queme las cartas"><ki-icon name="key-round"></ki-icon></span></ki-tooltip></div>
+</div>
+<div class="de-grid de-row" style="padding:5px 0"><div class="de-lbl"><b>Clara, la ausente</b>el puerto</div>
+<div class="de-lane" data-c="off" data-l="off" data-r="off"></div>
+<div class="de-lane" data-c="off" data-l="off" data-r="on"><span class="de-mk" data-v="1"></span></div>
+<div class="de-lane" data-c="off" data-l="on" data-r="on"><span class="de-mk" data-v="1"></span></div>
+<div class="de-lane" data-c="off" data-l="on" data-r="on"><span class="de-mk" data-v="2"></span></div>
+<div class="de-lane" data-c="off" data-l="on" data-r="on"><span class="de-mk" data-v="2"></span></div>
+<div class="de-lane" data-c="off" data-l="on" data-r="on"><span class="de-mk" data-v="1"></span></div>
+<div class="de-lane" data-c="off" data-l="on" data-r="on"><span class="de-mk" data-v="2"></span></div>
+<div class="de-lane" data-c="off" data-l="on" data-r="on"><span class="de-mk" data-v="1"></span></div>
+<div class="de-lane" data-c="off" data-l="on" data-r="off"><span class="de-mk" data-v="1"></span></div>
+</div>
+<div class="de-grid de-row" style="padding:5px 0"><div class="de-lbl"><b>La marea</b>el reloj</div>
+<div class="de-lane" data-c="off" data-l="off" data-r="on"><span class="de-mk" data-v="1"></span></div>
+<div class="de-lane" data-c="off" data-l="on" data-r="on"><span class="de-mk" data-v="1"></span></div>
+<div class="de-lane" data-c="off" data-l="on" data-r="on"><span class="de-mk" data-v="1"></span></div>
+<div class="de-lane" data-c="off" data-l="on" data-r="on"><span class="de-mk" data-v="1"></span></div>
+<div class="de-lane" data-c="off" data-l="on" data-r="on"><span class="de-mk" data-v="2"></span></div>
+<div class="de-lane" data-c="off" data-l="on" data-r="on"><span class="de-mk" data-v="1"></span></div>
+<div class="de-lane" data-c="off" data-l="on" data-r="on"><span class="de-mk" data-v="1"></span></div>
+<div class="de-lane" data-c="off" data-l="on" data-r="on"><ki-tooltip label="La red no sale entera ni una vez" placement="top"><span class="de-key" tabindex="0" aria-label="Momento clave: La red no sale entera ni una vez"><ki-icon name="key-round"></ki-icon></span></ki-tooltip></div>
+<div class="de-lane" data-c="off" data-l="on" data-r="off"><span class="de-mk" data-v="1"></span></div>
+</div>
+<div class="de-grid de-row" style="padding:5px 0"><div class="de-lbl"><b>Theo</b>secundario</div>
+<div class="de-lane" data-c="off" data-l="off" data-r="off"><span class="de-mk" data-v="1"></span></div>
+<div class="de-lane" data-c="off" data-l="off" data-r="off"></div>
+<div class="de-lane" data-c="off" data-l="off" data-r="on"><span class="de-mk" data-v="1"></span></div>
+<div class="de-lane" data-c="off" data-l="on" data-r="off"><span class="de-mk" data-v="2"></span></div>
+<div class="de-lane" data-c="off" data-l="off" data-r="off"></div>
+<div class="de-lane" data-c="off" data-l="off" data-r="off"><span class="de-mk" data-v="1"></span></div>
+<div class="de-lane" data-c="off" data-l="off" data-r="off"></div>
+<div class="de-lane" data-c="off" data-l="off" data-r="off"><span class="de-mk" data-v="1"></span></div>
+<div class="de-lane" data-c="off" data-l="off" data-r="off"></div>
+</div>
+<div class="de-grid de-row" style="padding-bottom:0"><div class="de-lbl"><b>Partes</b>17 de 41 publicadas</div>
+<div class="de-parts"><span class="de-sq" data-st="pub" title="Víspera"></span><span class="de-sq" data-st="pub" title="1 (I)"></span><span class="de-sq" data-st="pub" title="2 (I)"></span></div>
+<div class="de-parts"><span class="de-sq" data-st="pub" title="Víspera"></span><span class="de-sq" data-st="pub" title="3 (I)"></span><span class="de-sq" data-st="pub" title="3 (II)"></span><span class="de-sq" data-st="pub" title="4 (I)"></span></div>
+<div class="de-parts"><span class="de-sq" data-st="pub" title="Víspera"></span><span class="de-sq" data-st="pub" title="5 (I)"></span><span class="de-sq" data-st="pub" title="5 (II)"></span><span class="de-sq" data-st="pub" title="6 (I)"></span><span class="de-sq" data-st="pub" title="6 (II)"></span></div>
+<div class="de-parts"><span class="de-sq" data-st="pub" title="Víspera"></span><span class="de-sq" data-st="pub" title="7 (I)"></span><span class="de-sq" data-st="pub" title="7 (II)"></span><span class="de-sq" data-st="pub" title="8 (I)"></span><span class="de-sq" data-st="pub" title="8 (II)"></span><span class="de-sq" data-st="bor" title="8 (III)"></span><span class="de-sq" data-st="bor" title="8 (IV)"></span></div>
+<div class="de-parts"><span class="de-sq" data-st="no" title="Víspera"></span><span class="de-sq" data-st="no" title="9 (I)"></span><span class="de-sq" data-st="no" title="9 (II)"></span><span class="de-sq" data-st="no" title="10 (I)"></span></div>
+<div class="de-parts"><span class="de-sq" data-st="no" title="Víspera"></span><span class="de-sq" data-st="no" title="11 (I)"></span><span class="de-sq" data-st="no" title="12 (I)"></span><span class="de-sq" data-st="no" title="12 (II)"></span></div>
+<div class="de-parts"><span class="de-sq" data-st="no" title="Víspera"></span><span class="de-sq" data-st="no" title="13 (I)"></span><span class="de-sq" data-st="no" title="13 (II)"></span><span class="de-sq" data-st="no" title="14 (I)"></span><span class="de-sq" data-st="no" title="14 (II)"></span></div>
+<div class="de-parts"><span class="de-sq" data-st="no" title="Víspera"></span><span class="de-sq" data-st="no" title="15 (I)"></span><span class="de-sq" data-st="no" title="16 (I)"></span><span class="de-sq" data-st="no" title="16 (II)"></span></div>
+<div class="de-parts"><span class="de-sq" data-st="no" title="Víspera"></span><span class="de-sq" data-st="no" title="17 (I)"></span><span class="de-sq" data-st="no" title="17 (II)"></span><span class="de-sq" data-st="no" title="18 (I)"></span><span class="de-sq" data-st="no" title="18 (II)"></span></div>
+</div>
+        </section>
+
+        <div class="de-sec">
+          <h2 class="vv-doc-h2">Episodio 4 · La carta perdida <span class="vv-meta">11 – 20 oct de 1998 · víspera y dos capítulos</span></h2>
+          <span style="margin-left: auto; display: flex; gap: 4px;"><ki-button variant="quaternary" size="xs"><ki-icon slot="start" name="book-open"></ki-icon>Cómo leerla · 6 reglas</ki-button><ki-button variant="quaternary" size="xs"><ki-icon slot="start" name="columns-3"></ki-icon>Abrir en el tablero</ki-button></span>
+        </div>
+<div class="de-strip">
+<a href="#" class="de-part" data-st="pub" style="text-decoration:none;color:inherit"><h3>Víspera · Lucía</h3><span><span class="vv-pov" data-h="3">Lucía</span></span><p>Lucía abre el episodio y trae su propio hilo.</p><footer><span class="vv-st" data-st="pub"></span>Publicada el 11 dic</footer></a>
+<a href="#" class="de-part" data-st="pub" style="text-decoration:none;color:inherit"><h3>7 (I)</h3><span><span class="vv-pov" data-h="1">Iris</span></span><p>Iris vuelve al muelle decidida a no mirar a Nora.</p><footer><span class="vv-st" data-st="pub"></span>Publicada el 11 dic</footer></a>
+<a href="#" class="de-part" data-st="pub" style="text-decoration:none;color:inherit"><h3>7 (II)</h3><span><span class="vv-pov" data-h="1">Iris</span></span><p>Se queda dormida hablando con Nora por teléfono.</p><footer><span class="vv-st" data-st="pub"></span>Publicada el 12 dic</footer></a>
+<a href="#" class="de-part" data-st="pub" style="text-decoration:none;color:inherit"><h3>8 (I)</h3><span><span class="vv-pov" data-h="2">Nora</span></span><p>Nora oye lo que el puerto cuenta de Clara.</p><footer><span class="vv-st" data-st="pub"></span>Publicada el 13 dic</footer></a>
+<a href="#" class="de-part" data-st="pub" style="text-decoration:none;color:inherit"><h3>8 (II)</h3><span><span class="vv-pov" data-h="2">Nora</span></span><p>Theo y Nora, en el espigón del puerto.</p><footer><span class="vv-st" data-st="pub"></span>Publicada el 13 dic</footer></a>
+<a href="#" class="de-part" data-st="bor" data-cur style="text-decoration:none;color:inherit"><h3>8 (III)</h3><span><span class="vv-pov" data-h="2">Nora</span></span><p>La subida al faro se tuerce antes de llegar arriba.</p><footer><span class="vv-st" data-st="bor"></span>Borrador · abierta</footer></a>
+<a href="#" class="de-part" data-st="bor" style="text-decoration:none;color:inherit"><h3>8 (IV)</h3><span><span class="vv-pov" data-h="2">Nora</span></span><p>Parte nueva. Decidida el 12 de diciembre.</p><footer><span class="vv-st" data-st="bor"></span>Borrador</footer></a>
+</div>
+      </div>
+    </main></div></section></div><span class="vt-home" aria-hidden="true"></span></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1180,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

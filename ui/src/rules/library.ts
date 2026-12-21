@@ -53,7 +53,7 @@ export function cardState(text: string): string {
   return `${flat.slice(0, cut).replace(/[\s,;:.]+$/, '')}…`;
 }
 
-/** «Sigues en 8 · Aida (III)», or «Sigues en «Una incómoda verdad»» for a branch known by its own title. */
+/** «Sigues en 8 · Aida (III)», or «Sigues en «Un largo invierno»» for a branch known by its own title. */
 export function followingLine(followed: Followed): string {
   const copy = es.library;
   return followed.title && !followed.numbered
@@ -62,7 +62,7 @@ export function followingLine(followed: Followed): string {
 }
 
 /**
- * The way back in: «Seguir en la parte (III)» for a branch its type numbers, «Seguir en «Una incómoda verdad»» for
+ * The way back in: «Seguir en la parte (III)» for a branch its type numbers, «Seguir en «Un largo invierno»» for
  * one known by its title. Its title keeps the author's capitals, always between guillemets.
  */
 export function resumeLabel(followed: Followed | null): string {

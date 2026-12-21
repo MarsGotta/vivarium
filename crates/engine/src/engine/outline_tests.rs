@@ -86,7 +86,7 @@ fn published_episode() -> Vec<(&'static str, String)> {
         ("ep1/ch-1/branch.md", file("chapter", 1, "stable", "", "")),
         (
             "ep1/ch-1/part-1.md",
-            file("part", 1, "stable", day, "Uno dos tres."),
+            file("part", 1, "stable", day, "Sal, luz, mar."),
         ),
     ]
 }

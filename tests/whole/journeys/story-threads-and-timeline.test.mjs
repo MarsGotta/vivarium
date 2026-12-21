@@ -94,7 +94,7 @@ test('timeline-2 · each event links to its root and to the parts that mention i
 test('timeline-2 · an episode whose «Cuándo» says no day gets a dashed band, placed by order after its dated neighbour', () => inTimeline(async (browser, space) => {
   // Chapter 4 says its day; chapter 5 says none, so its parts are placed by order and the axis marks them as undated.
   const dated = path.join(space, EPISODE, 'ch-04-faro/branch.md');
-  writeFileSync(dated, `${text(space, `${EPISODE}/ch-04-faro/branch.md`)}\n**Cuándo.** El domingo 28 de noviembre de 2004.\n`);
+  writeFileSync(dated, `${text(space, `${EPISODE}/ch-04-faro/branch.md`)}\n**Cuándo.** El sábado 28 de noviembre de 1998.\n`);
   await openView(browser, 'Cronología', { days: true });
   const bands = await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-timeline-days .ep')].map((band) => ({ title: band.getAttribute('title'), left: parseFloat(band.style.left), undated: band.classList.contains('undated') }))), (found) => found.length === 2, { message: 'a dated and an undated band' });
   const [first, second] = bands;

@@ -25,7 +25,7 @@ export const toneGuideCopy = {
     dialEmpty: 'Sin posición',
     addDial: 'Añadir {name}',
     heads: 'Cómo narra cada cabeza',
-    headsHint: 'cuánto queda claro y cuánto en duda depende de quién mira',
+    headsHint: 'cuánto se sabe y cuánto se intuye depende de quién cuenta',
     seeAll: 'Ver las {n}',
     seeFewer: 'Ver menos',
     propose: 'Proponer un ejemplo',

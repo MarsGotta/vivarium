@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>iPhone · P11 Cierre de ciclo</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<link rel="stylesheet" href="vivarium-movil.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}
+ki-button{white-space:nowrap;flex:none}
+.vm-leaf{background:var(--vv-leaf);border-radius:2px;box-shadow:0 2px 0 -1px var(--vv-hilo-2)}
+.vm-meta{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--vv-ink-3);margin:2px 0 14px}
+.vm-prep{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;margin:0 0 16px;border-radius:10px;background:var(--vv-moss-wash);font-size:14px;color:var(--vv-ink-2)}
+.vm-prep ki-icon{width:16px;height:16px;color:var(--vv-moss);flex:none}
+.vm-prep b{font-weight:600;color:var(--vv-ink)}
+.vm-tool{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:56px;padding:4px 0;border:0;background:none;font:500 10px var(--vv-font-ui);color:var(--vv-ink-2)}
+.vm-tool ki-icon{width:22px;height:22px}
+.vm-tool[data-on]{color:var(--vv-moss)}
+.vm-ptitle{margin:4px 0 2px;font-family:var(--vv-font-prose);font-size:26px;line-height:32px;font-weight:500}
+.vm-msg{max-width:88%;padding:10px 14px;border-radius:18px;font-size:15px;line-height:21px;margin-bottom:8px}
+.vm-msg[data-me]{margin-left:auto;background:var(--vv-moss);color:var(--vv-on-accent);border-bottom-right-radius:6px}
+.vm-msg:not([data-me]){background:var(--vv-raised);box-shadow:0 0 0 1px var(--vv-line);border-bottom-left-radius:6px}
+.vm-prop{border-radius:12px;background:var(--vv-raised);box-shadow:0 0 0 1px var(--vv-line);padding:12px 14px;margin-bottom:8px}
+.vm-prop h4{margin:0;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;color:var(--vv-ink-3)}
+.vm-prop p{margin:6px 0 0;font-size:15px;line-height:21px}
+.vm-prop del{color:var(--vv-ink-3);text-decoration-color:var(--vv-del-line)}
+.vm-prop ins{text-decoration:none;background:var(--vv-moss-tint);color:var(--vv-moss-ink);border-radius:3px;padding:0 2px}
+.vm-input{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;padding:0 6px 0 16px;border-radius:22px;background:var(--vv-raised);box-shadow:0 0 0 1px var(--vv-line-2);font-size:16px;color:var(--vv-ink-3);box-sizing:border-box}
+.vm-input span{flex:1}
+.vm-com{padding:14px 16px;border-top:1px solid var(--vv-line)}
+.vm-com:first-child{border-top:0}
+.vm-com header{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--vv-ink-3)}
+.vm-com blockquote{margin:8px 0 0;padding-left:10px;border-left:3px solid var(--vv-hilo-2);font-family:var(--vv-font-prose);font-size:15px;line-height:22px;color:var(--vv-ink-2)}
+.vm-com p{margin:6px 0 0;font-size:15px;line-height:21px}
+.vm-com .vm-acts{display:flex;gap:6px;margin-top:10px}
+.vm-draft{border-radius:12px;border:1.5px dashed var(--vv-moss-line);background:var(--vv-moss-wash);padding:12px 14px 4px;margin:0 0 14px}
+.vm-draft-n{font-family:var(--vv-font-ui);font-size:13px;line-height:19px;color:var(--vv-ink-2);margin-bottom:8px}
+.vm-draft-n b{color:var(--vv-moss-ink);font-weight:600}
+.vm-draft .vm-prose p{color:var(--vv-ink-soft)}
+.vm-step{display:flex;gap:12px;padding:12px 16px;border-top:1px solid var(--vv-line)}
+.vm-step:first-child{border-top:0}
+.vm-step>span:first-child{width:26px;height:26px;flex:none;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;background:var(--vv-sunk);color:var(--vv-ink-2)}
+.vm-step[data-st="ok"]>span:first-child{background:var(--vv-moss);color:var(--vv-on-accent)}
+.vm-step[data-st="run"]>span:first-child{background:var(--vv-moss-tint);color:var(--vv-moss-ink)}
+.vm-step b{display:block;font-size:16px;font-weight:600}
+.vm-step small{display:block;font-size:14px;line-height:20px;color:var(--vv-ink-2);margin-top:2px}
+.vm-yn{display:flex;gap:4px;margin-left:auto;flex:none}
+.vm-yn button{width:36px;height:36px;border-radius:18px;border:0;display:flex;align-items:center;justify-content:center;background:var(--vv-sunk);color:var(--vv-ink-2)}
+.vm-yn button[data-ok]{background:var(--vv-moss-tint);color:var(--vv-moss-ink)}
+.vm-yn ki-icon{width:18px;height:18px}
+.vm-back ki-icon{display:none}.vm-sub{margin-top:4px}
+</style>
+</helmet>
+<div class="vm" data-bg="grupo">
+<div class="vm-status"><span>9:41</span><span><ki-icon name="signal"></ki-icon><ki-icon name="wifi"></ki-icon><ki-icon name="battery-full"></ki-icon></span></div>
+<div class="vm-nav"><a href="#" class="vm-back"><ki-icon name="chevron-left"></ki-icon>Más tarde</a><span class="vm-nav-t">Cerrar ciclo</span><div class="vm-nav-a"><button type="button" class="vm-txtb">Terminar</button></div></div>
+<p class="vm-sub">Parte (III) publicada. Esto es lo que cambió.</p>
+<div class="vm-body"><p class="vm-sec" style="margin-top:4px">Raíces · 2<span class="vm-more">Aceptar el grupo</span></p><div class="vm-group"><div class="vm-row"><span style="min-width:0">La madre de Nora<small>Sabe que existe el fajo desde 5 (II)</small></span><div class="vm-yn"><button type="button" aria-label="Rechazar"><ki-icon name="x"></ki-icon></button><button type="button" data-ok aria-label="Aceptar"><ki-icon name="check"></ki-icon></button></div></div><div class="vm-row"><span style="min-width:0">Theo Marlow<small>Nuevo lugar: el espigón del puerto</small></span><div class="vm-yn"><button type="button" aria-label="Rechazar"><ki-icon name="x"></ki-icon></button><button type="button" data-ok aria-label="Aceptar"><ki-icon name="check"></ki-icon></button></div></div></div><p class="vm-sec">Quién sabe qué · 1</p><div class="vm-group"><div class="vm-row"><span style="min-width:0">Nora sabe lo de la boya<small>Desde 8 (II), por Theo</small></span><div class="vm-yn"><button type="button" aria-label="Rechazar"><ki-icon name="x"></ki-icon></button><button type="button" data-ok aria-label="Aceptar"><ki-icon name="check"></ki-icon></button></div></div></div><p class="vm-sec">Dónde estamos · 1</p><div class="vm-group"><div class="vm-row"><span style="min-width:0">Lo siguiente<small>8 (IV): Nora sale de casa</small></span><div class="vm-yn"><button type="button" aria-label="Rechazar"><ki-icon name="x"></ki-icon></button><button type="button" data-ok aria-label="Aceptar"><ki-icon name="check"></ki-icon></button></div></div></div><p class="vm-sec">Voz y práctica · 2</p><div class="vm-group"><div class="vm-row"><span style="min-width:0">Voz actual<small>Frases cortas cuando Nora tiene miedo</small></span><div class="vm-yn"><button type="button" aria-label="Rechazar"><ki-icon name="x"></ki-icon></button><button type="button" data-ok aria-label="Aceptar"><ki-icon name="check"></ki-icon></button></div></div><div class="vm-row"><span style="min-width:0">Bitácora de práctica<small>Subtexto trabajado en 8 (III)</small></span><div class="vm-yn"><button type="button" aria-label="Rechazar"><ki-icon name="x"></ki-icon></button><button type="button" data-ok aria-label="Aceptar"><ki-icon name="check"></ki-icon></button></div></div></div></div>
+
+<span class="vm-home" aria-hidden="true"></span></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":393,"height":852}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

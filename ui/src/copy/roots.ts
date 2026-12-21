@@ -428,7 +428,7 @@ export const rootsCopy = {
       noneWaiting: 'Ningún hilo espera ahora.',
       sourceTitle: 'De dónde salen las fechas',
       source: 'Del «Cuándo» de cada parte o de su episodio, y de los eventos que colocas tú. Nada se calcula con IA.',
-      emptyDetail: 'Escribe «**Cuándo.** … 28 de noviembre de 2004.» al principio del plan de un episodio, o la fecha de un evento, y aquí se colocan. Lo que no tenga fecha queda aparte.',
+      emptyDetail: 'Escribe «**Cuándo.** … 28 de noviembre de 1998.» al principio del plan de un episodio, o la fecha de un evento, y aquí se colocan. Lo que no tenga fecha queda aparte.',
     },
     arranged: 'Colocado por ti',
     draftPart: 'borrador',

@@ -549,10 +549,10 @@ mod tests {
     #[test]
     fn a_title_is_the_first_sentence_whole_or_cut_at_a_word_with_an_ellipsis() {
         assert_eq!(
-            short_title("Explícito sí, crudo no (Ria, 11 de diciembre de 2026). Y algo más."),
-            "Explícito sí, crudo no"
+            short_title("Directo sí, brusco no (Ria, 11 de diciembre de 2026). Y algo más."),
+            "Directo sí, brusco no"
         );
-        let long = "Lucinda ya no llama a Kelly y a Celine; en 8 (I) le dice a Kelly el «uno, dos, tres» en el muelle";
+        let long = "Lucinda ya no llama a Kelly y a Celine; en 8 (I) le dice a Kelly el «sal, luz y mar» en el muelle";
         let title = short_title(long);
         assert!(title.ends_with('…'), "{title}");
         assert!(title.chars().count() <= 66, "{title}");
@@ -581,11 +581,11 @@ mod tests {
     #[test]
     fn a_title_cut_mid_word_by_an_earlier_bring_in_is_shown_whole() {
         let cut =
-            "Los interludios pasan a ser partes numeradas: ahora es 12 (IV), contada por Aida";
+            "Las vísperas pasan a ser capítulos numerados: ahora es 12 (IV), contada por Aida";
         assert_eq!(cut.chars().count(), 80);
         assert_eq!(
             tidy_title(cut),
-            "Los interludios pasan a ser partes numeradas: ahora es 12 (IV)…"
+            "Las vísperas pasan a ser capítulos numerados: ahora es 12 (IV)…"
         );
         // Cut in the middle of its attribution: the sentence was whole.
         let whole = "La apuesta quedó fuera de la noche del capítulo 8 en el muelle";

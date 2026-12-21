@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>iPhone · Raíces (la lista)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<link rel="stylesheet" href="vivarium-movil.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}
+.vm-hero{display:flex;align-items:center;gap:14px;margin:4px 4px 14px}
+.vm-hero .vv-ini{width:64px;height:64px;font-size:22px;background:var(--vv-hilo-2-bg);color:var(--vv-hilo-2)}
+.vm-hero h1{margin:0;font-family:var(--vv-font-prose);font-size:28px;line-height:34px;font-weight:500}
+.vm-hero p{margin:2px 0 0;font-size:14px;color:var(--vv-ink-3)}
+.vm-kv{display:grid;grid-template-columns:96px minmax(0,1fr);gap:0 12px;padding:11px 16px;font-size:16px;line-height:22px;position:relative}
+.vm-kv+.vm-kv::before{content:"";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--vv-line)}
+.vm-kv dt{color:var(--vv-ink-3);font-size:15px}.vm-kv dd{margin:0}
+.vm-tags{display:flex;flex-wrap:wrap;gap:6px}
+.vm-tag{display:inline-flex;align-items:center;height:28px;padding:0 10px;border-radius:14px;background:var(--vv-sunk);font-size:14px;color:var(--vv-ink-2)}
+.vm-tl{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;align-items:end;height:70px;padding:10px 12px 0}
+.vm-tl span{border-radius:3px 3px 0 0;background:var(--vv-moss-3)}
+.vm-tl span[data-z]{background:var(--vv-sunk);height:4px}
+.vm-tlx{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;padding:4px 12px 10px;font-size:11px;color:var(--vv-ink-3);text-align:center}
+.vm-vs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.vm-vs .vm-card{padding:12px}
+.vm-vs h3{display:flex;align-items:center;gap:6px;font-size:14px}
+.vm-vs p{font-family:var(--vv-font-prose);font-size:15px;line-height:22px}
+.vm-day{display:grid;grid-template-columns:56px 1fr;gap:10px;padding:8px 0;border-top:1px solid var(--vv-line)}
+.vm-day>b{font-size:13px;font-weight:600;color:var(--vv-ink-2);font-variant-numeric:tabular-nums}
+.vm-day>b small{display:block;font-weight:400;color:var(--vv-ink-3)}
+.vm-band{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--vv-moss);margin:14px 0 2px}
+.vm-pt{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;margin:0 6px 6px 0;border-radius:8px;font-size:14px;background:var(--vv-raised);box-shadow:0 0 0 1px var(--vv-line)}
+.vm-pt[data-st="bor"]{background:transparent;box-shadow:inset 0 0 0 1.5px var(--vv-line-2)}
+.vm-thread{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--vv-ink-2);margin-top:2px}
+.vm-thread i{width:8px;height:8px;border-radius:4px;background:var(--vv-hilo-2);display:inline-block}
+.vm-line{display:grid;grid-template-columns:78px 1fr;gap:10px;padding:9px 0;border-top:1px solid var(--vv-line);font-size:15px;line-height:21px}
+.vm-line b{font-size:12px;font-weight:600;color:var(--vv-hilo-1);padding-top:2px}
+.vm-line b[data-h="2"]{color:var(--vv-hilo-2)}.vm-line b[data-h="3"]{color:var(--vv-hilo-3)}
+.vm-search{display:flex;align-items:center;gap:8px;height:38px;padding:0 10px;border-radius:10px;background:var(--vv-sunk);color:var(--vv-ink-3);font-size:16px}
+.vm-search ki-icon{width:17px;height:17px}
+</style>
+</helmet>
+<div class="vm" data-bg="grupo">
+<div class="vm-status"><span>9:41</span><span><ki-icon name="signal"></ki-icon><ki-icon name="wifi"></ki-icon><ki-icon name="battery-full"></ki-icon></span></div>
+<div class="vm-nav"><span></span><span class="vm-nav-t"></span><div class="vm-nav-a"></div></div>
+<h1 class="vm-large">Raíces</h1>
+<div class="vm-body"><div class="vm-search"><ki-icon name="search"></ki-icon>Buscar raíces</div><p class="vm-sec">La obra</p><div class="vm-group"><a href="#" class="vm-row" data-ic><ki-icon name="sprout"></ki-icon><span>Semilla</span><span class="vm-r"><ki-icon name="chevron-right"></ki-icon></span></a><a href="#" class="vm-row" data-ic><ki-icon name="audio-lines"></ki-icon><span>Tono</span><span class="vm-r"><ki-icon name="chevron-right"></ki-icon></span></a></div><p class="vm-sec">Vistas</p><div class="vm-group"><a href="#" class="vm-row" data-ic><ki-icon name="waypoints"></ki-icon><span>Mapa</span><span class="vm-r"><ki-icon name="chevron-right"></ki-icon></span></a><a href="#" class="vm-row" data-ic><ki-icon name="calendar-range"></ki-icon><span>Cronología</span><span class="vm-r"><ki-icon name="chevron-right"></ki-icon></span></a><a href="#" class="vm-row" data-ic><ki-icon name="key-round"></ki-icon><span>Quién sabe qué</span><span class="vm-r"><ki-icon name="chevron-right"></ki-icon></span></a><a href="#" class="vm-row" data-ic><ki-icon name="tv"></ki-icon><span>Canon</span><span class="vm-r">8 episodios<ki-icon name="chevron-right"></ki-icon></span></a></div><p class="vm-sec">Fuente de la verdad<span class="vm-more">Añadir</span></p><div class="vm-group"><a href="#" class="vm-row" data-ic><ki-icon name="user"></ki-icon><span>Personajes</span><span class="vm-r">12<ki-icon name="chevron-right"></ki-icon></span></a><a href="#" class="vm-row" data-ic><ki-icon name="link"></ki-icon><span>Relaciones</span><span class="vm-r">9<ki-icon name="chevron-right"></ki-icon></span></a><a href="#" class="vm-row" data-ic><ki-icon name="map-pin"></ki-icon><span>Lugares</span><span class="vm-r">13<ki-icon name="chevron-right"></ki-icon></span></a><a href="#" class="vm-row" data-ic><ki-icon name="package"></ki-icon><span>Objetos</span><span class="vm-r">3<ki-icon name="chevron-right"></ki-icon></span></a><a href="#" class="vm-row" data-ic><ki-icon name="lock"></ki-icon><span>Secretos</span><span class="vm-r">4<ki-icon name="chevron-right"></ki-icon></span></a><a href="#" class="vm-row" data-ic><ki-icon name="git-branch"></ki-icon><span>Hilos y arcos</span><span class="vm-r">13<ki-icon name="chevron-right"></ki-icon></span></a></div></div>
+<nav class="vm-tabs" aria-label="Secciones"><a href="#" class="vm-tab"><ki-icon name="git-branch"></ki-icon>Ramas</a><a href="#" class="vm-tab" aria-current="page"><ki-icon name="network"></ki-icon>Raíces</a><a href="#" class="vm-tab"><ki-icon name="notebook-pen"></ki-icon>Cuaderno</a><a href="#" class="vm-tab"><ki-icon name="circle-user-round"></ki-icon>Tú</a></nav>
+
+<span class="vm-home" aria-hidden="true"></span></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":393,"height":852}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
