@@ -31,6 +31,7 @@ const MANIFEST: &str = "manifest.json";
 const SENT: &str = ".vivarium/phone/sent.json";
 const CONFLICTS: &str = ".vivarium/phone/conflicts.json";
 const AI_QUEUE: &str = ".vivarium/phone/ai-queue.json";
+const TREE_DRAFTS: &str = ".vivarium/phone/new-trees.json";
 const HELD: &str = ".vivarium/phone/conflicts";
 
 /// What the phone last received from the Mac.
@@ -111,6 +112,20 @@ pub(crate) fn ai_queue(root: &Path) -> Vec<u8> {
 /// Replaces the list of what waits for the Mac's team.
 pub(crate) fn set_ai_queue(root: &Path, bytes: &[u8]) -> io::Result<()> {
     replace(&Directory::open(root)?, AI_QUEUE, bytes)
+}
+
+/// The conversations of new trees the author left to take up again, as the engine wrote them; empty when there is none. They are
+/// the phone's own, as the Mac keeps its own in its app settings, and never travel.
+pub(crate) fn tree_drafts(root: &Path) -> Vec<u8> {
+    Directory::open(root)
+        .ok()
+        .and_then(|space| space.read(Path::new(TREE_DRAFTS)).ok())
+        .unwrap_or_default()
+}
+
+/// Replaces the conversations of new trees kept on the phone.
+pub(crate) fn set_tree_drafts(root: &Path, bytes: &[u8]) -> io::Result<()> {
+    replace(&Directory::open(root)?, TREE_DRAFTS, bytes)
 }
 
 /// Puts `bytes` in the phone's own file at `path`: it is created, or replaces the bytes it holds now.

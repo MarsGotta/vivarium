@@ -29,6 +29,8 @@ export type ToEditor =
   | { type: 'insert'; text: string }
   /** For tests only: types `text` at the end of the block `index`, as one step of the author's own typing. */
   | { type: 'typeAtEnd'; index: number; text: string }
+  /** For tests only: selects the characters `from` to `to` of the text of the block `index`, as her finger would. */
+  | { type: 'selectText'; index: number; from: number; to: number }
   /** The review's comments, drawn over their words as leaves; `active` is the one the sheet is on. Not an edit. */
   | { type: 'comments'; cards: CommentCard[]; active: string | null }
   /** Marks one comment as the active one (or none) and brings it into view. */

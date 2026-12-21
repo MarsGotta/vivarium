@@ -1,0 +1,43 @@
+{
+  "id": "0f6a7c1e-3d2b-4c5a-9e8f-1a2b3c4d5e6f",
+  "details": {
+    "name": "Las noches largas",
+    "kitId": "long-form-narrative",
+    "form": "serial"
+  },
+  "zeed": {
+    "premise": "Una farera se niega a dejar el faro automatizado.",
+    "centralProblem": "Qué está dispuesta a dejar la nieta.",
+    "intention": ""
+  },
+  "turns": [
+    {
+      "question": "Una farera se queda en el faro.",
+      "answer": "¿Qué está dispuesta a dejar la nieta?",
+      "changed": [
+        "premise",
+        "centralProblem"
+      ],
+      "rootsProposed": 2
+    }
+  ],
+  "authored": [],
+  "roots": [
+    {
+      "idea": {
+        "typeId": "Character",
+        "name": "La abuela",
+        "description": "Farera jubilada."
+      },
+      "decision": "pending"
+    },
+    {
+      "idea": {
+        "typeId": "Character",
+        "name": "La nieta",
+        "description": "Viene a llevársela y acaba quedándose."
+      },
+      "decision": "pending"
+    }
+  ]
+}

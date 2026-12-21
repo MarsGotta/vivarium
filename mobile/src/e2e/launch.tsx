@@ -3,8 +3,9 @@
 // documents, written by whoever takes the screenshots: {"route": "/biblioteca", "work": "tidewater"}.
 import { File, Paths } from 'expo-file-system';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Appearance, Modal, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Appearance, Dimensions, View } from 'react-native';
+import { useSafeAreaInsets, type EdgeInsets } from 'react-native-safe-area-context';
 
 import { useHub } from '../lib/hub-context';
 import { useSpace } from '../lib/space-context';
@@ -13,7 +14,13 @@ import { pinClock } from '../model/clock';
 import { Waiting } from '../screens/PairingSheet';
 import { usePalette } from '../theme/palette';
 import { note } from './note';
+import { buildOrientation, hold } from './orientation';
 import { parsePlan } from './plan';
+import { AppModal } from '../ui/modal';
+
+/** A launch's plan is carried out once per process: the effect below runs again whenever the hooks it uses change, and a second
+ * pairing with the same code is refused by the Mac (and may leave the phone holding keys the Mac never saw). */
+let carriedOut = false;
 
 export function E2eLaunch() {
   const { choose } = useSpace();
@@ -21,7 +28,18 @@ export function E2eLaunch() {
   const { openSheet } = useSync();
   const [code, setCode] = useState<string | null>(null);
   const p = usePalette();
+  const insets = useRef<EdgeInsets | null>(null);
+  insets.current = useSafeAreaInsets();
   useEffect(() => {
+    if (carriedOut) return;
+    carriedOut = true;
+    // The build's orientation (EXPO_PUBLIC_E2E_ORIENTATION) is held from the first frame, with or without a plan. The note says how
+    // the window and its safe area stood once it turned.
+    if (buildOrientation) {
+      void hold(buildOrientation).then((ms) =>
+        setTimeout(() => note('orientation.json', { orientation: buildOrientation, ms, window: Dimensions.get('window'), insets: insets.current }), 1000),
+      );
+    }
     const file = new File(Paths.document, 'e2e.json');
     if (!file.exists) return;
     const plan = parsePlan(file.textSync());
@@ -43,10 +61,10 @@ export function E2eLaunch() {
   }, [choose, pair, openSheet]);
   // The waiting screen the camera's sheet shows, drawn here too because the sheet is opened by a scan.
   return code ? (
-    <Modal transparent animationType="none">
+    <AppModal transparent animationType="none">
       <View style={{ flex: 1, justifyContent: 'center', backgroundColor: p.window }}>
         <Waiting code={code} />
       </View>
-    </Modal>
+    </AppModal>
   ) : null;
 }

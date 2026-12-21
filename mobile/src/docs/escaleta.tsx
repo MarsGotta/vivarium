@@ -1,13 +1,15 @@
 // P19 Escaleta: the work's route and its board. On the iPhone the route is a vertical line of stops with the episode in progress open, and
 // the board goes column by column; on the iPad both are the Mac's own, with the sidebar folded. They read; moving a part on the board
 // and adding one wait for the Mac, as the hint of dragging is not drawn.
+import { KiButton } from '@kimen/react-native/ki-button';
+import { KiIcon } from '@kimen/react-native/ki-icon';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
 import { docCopy, stationHead, type OutlineModel, type StopModel, type UnitRow } from '../model/docs';
 import { usePalette, withAlpha } from '../theme/palette';
 import { Icon } from '../ui/Icon';
-import { prose } from '../ui/kit';
+import { prose, proseItalic } from '../ui/kit';
 import { DocHead, Ini, Notes, Pov, Segment, StateDot, Wrap, toneOf, useWide } from './chrome';
 import { es, fill } from '@ui/copy/es';
 import { cardTone, columnMeta, visibleLines } from '@ui/rules/outline-views';
@@ -252,7 +254,8 @@ function WideTablero({ view, onOpenPart }: Pick<EscaletaProps, 'view' | 'onOpenP
   const [hidePublished, setHide] = useState(false);
   const visible = visibleLines(view.lines, null);
   return (
-    <View testID="tablero" style={{ backgroundColor: p.panel, flex: 1 }}>
+    // Down to the bottom edge, over the 32 points the page keeps under a document.
+    <View testID="tablero" style={{ backgroundColor: p.panel, flex: 1, marginBottom: -32 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 18, paddingBottom: 14, paddingHorizontal: 24, backgroundColor: p.paper, borderBottomWidth: 1, borderBottomColor: p.line }}>
         <Text accessibilityRole="header" style={[prose(), { fontSize: 22, lineHeight: 28, color: p.ink }]}>{view.name}</Text>
         <View style={{ flex: 1 }} />
@@ -264,7 +267,8 @@ function WideTablero({ view, onOpenPart }: Pick<EscaletaProps, 'view' | 'onOpenP
             </Pressable>
           ))}
         </View>
-        <Pressable accessibilityRole="button" accessibilityState={{ selected: hidePublished }} onPress={() => setHide(!hidePublished)} testID="hide-published" style={{ minHeight: 28, paddingHorizontal: 12, borderRadius: 14, justifyContent: 'center', backgroundColor: hidePublished ? p.mossTint : p.sunk }}>
+        <Pressable accessibilityRole="button" accessibilityState={{ selected: hidePublished }} onPress={() => setHide(!hidePublished)} testID="hide-published" style={{ minHeight: 28, paddingHorizontal: 12, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: hidePublished ? p.mossTint : p.sunk }}>
+          <Icon name="eye-off" size={14} color={p.ink2} />
           <Text style={{ fontSize: 13, fontWeight: '500', color: p.ink2 }}>{fill(copy.hide, { done: (view.states[0] ?? '').replace(/o$/, 'as').replace(/ado$/, 'adas') })}</Text>
         </Pressable>
       </View>
@@ -387,9 +391,9 @@ function WideRecorrido({ view, model, onOpenPart, onOpenBoard }: Pick<EscaletaPr
             <Text style={{ fontSize: 12, color: p.ink3 }}>{stationHead(hereStation, view).meta}</Text>
             <View style={{ marginLeft: 'auto', flexDirection: 'row', gap: 16 }}>
               {model.rules ? <Text style={{ fontSize: 14, fontWeight: '600', color: p.moss }}>{model.rules.count}</Text> : null}
-              <Pressable accessibilityRole="button" onPress={onOpenBoard} testID="open-board">
-                <Text style={{ fontSize: 14, fontWeight: '600', color: p.moss }}>{copy.openBoard}</Text>
-              </Pressable>
+              <KiButton variant="quaternary" size="xs" onClick={onOpenBoard} start={<KiIcon name="columns-3" />} testID="open-board">
+                {copy.openBoard}
+              </KiButton>
             </View>
           </View>
           <ScrollView horizontal style={{ marginTop: 10 }} contentContainerStyle={{ gap: 8 }}>
@@ -470,7 +474,7 @@ export function Escaleta({ view, model, mode, notes, onOpenPart, onOpenBoard, on
           {model.premise.length ? (
             <Text style={[prose(false), { marginTop: 4, fontSize: 16, lineHeight: 26, color: p.ink2, maxWidth: 680 }]}>
               {model.premise.map((segment, at) => (
-                <Text key={at} style={{ fontStyle: segment.italic ? 'italic' : 'normal', textDecorationLine: segment.root ? 'underline' : 'none', textDecorationStyle: 'dotted', textDecorationColor: p.moss }}>
+                <Text key={at} style={{ ...(segment.italic ? proseItalic(false) : {}), textDecorationLine: segment.root ? 'underline' : 'none', textDecorationStyle: 'dotted', textDecorationColor: p.moss }}>
                   {segment.text}
                 </Text>
               ))}

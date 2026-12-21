@@ -146,11 +146,19 @@ pub(crate) fn use_files_side(root: &Path) {
         .insert(root.to_path_buf());
 }
 
-/// The history the space at `root` uses.
-pub(crate) fn side(root: &Path) -> &'static dyn History {
-    let phone = phone_spaces()
+/// Whether the space at `root` keeps its versions as files: then git never runs for it, whatever folder it holds.
+pub(crate) fn on_files_side(root: &Path) -> bool {
+    phone_spaces()
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
-        .contains(root);
-    if phone { &FilesSide } else { &GitSide }
+        .contains(root)
+}
+
+/// The history the space at `root` uses.
+pub(crate) fn side(root: &Path) -> &'static dyn History {
+    if on_files_side(root) {
+        &FilesSide
+    } else {
+        &GitSide
+    }
 }

@@ -901,3 +901,80 @@ async fn a_text_the_mac_changed_outside_vivarium_is_in_the_history_the_phone_is_
     assert_eq!(hunks[0].base, "Tercera frase, la del Mac.\n");
     Ok(())
 }
+
+/// A new tree with a Zeed, one root accepted and one discarded: its work starts with a decision log of its own.
+fn a_new_tree() -> super::TreeDraft {
+    use super::{RootDecision, RootIdea, RootIdeaCard, TreeDetails, Zeed};
+    let card = |type_id: &str, name: &str, decision| RootIdeaCard {
+        idea: RootIdea {
+            type_id: type_id.to_owned(),
+            name: name.to_owned(),
+            description: "Una descripción.".to_owned(),
+        },
+        decision,
+    };
+    super::TreeDraft {
+        id: "nuevo".to_owned(),
+        details: TreeDetails {
+            name: "Las noches largas".to_owned(),
+            kit_id: "long-form-narrative".to_owned(),
+            form: "serial".to_owned(),
+        },
+        zeed: Zeed {
+            premise: "Una farera se queda en el faro.".to_owned(),
+            ..Zeed::default()
+        },
+        turns: Vec::new(),
+        authored: vec!["premise".to_owned()],
+        roots: vec![
+            card("Character", "La abuela", RootDecision::Accepted),
+            card("Place", "El faro", RootDecision::Discarded),
+        ],
+    }
+}
+
+/// The new tree's files are byte for byte the same on the Mac and on the phone, and the Mac's history holds them all.
+fn assert_the_mac_recorded_the_tree(world: &World) -> Test {
+    for file in [
+        "index.md",
+        "zeed.md",
+        "outline.md",
+        "roots/characters/la-abuela.md",
+    ] {
+        let path = format!("las-noches-largas/{file}");
+        assert_eq!(world.mac.read(&path)?, world.phone.read(&path)?, "{path}");
+    }
+    let recorded = git(
+        world.mac.root.path(),
+        &["ls-tree", "-r", "--name-only", "HEAD"],
+    )?;
+    assert!(recorded.contains("las-noches-largas/zeed.md"), "{recorded}");
+    let left = git(
+        world.mac.root.path(),
+        &["status", "--porcelain", "--", "las-noches-largas"],
+    )?;
+    assert_eq!(left, "", "the Mac recorded every file of the tree");
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tree_created_on_the_phone_reaches_the_mac_with_its_files_and_is_recorded_there() -> Test
+{
+    let world = world_synced().await?;
+    world.phone.engine.create_tree(&a_new_tree())?;
+    // The phone keeps the version of the creation, decision log included, as a snapshot of its own.
+    assert!(
+        world
+            .phone
+            .path("las-noches-largas/.vivarium/decisions.jsonl")
+            .exists()
+    );
+    assert_eq!(world.phone.engine.sync_state()?.snapshots, 1);
+    assert_eq!(world.sync().await?.conflicts, 0);
+    assert_the_mac_recorded_the_tree(&world)?;
+    // What never travels stays on the phone, and nothing waits to be sent again.
+    assert!(!world.mac.path("las-noches-largas/.vivarium").exists());
+    let state = world.phone.engine.sync_state()?;
+    assert_eq!((state.files, state.snapshots), (0, 0));
+    Ok(())
+}

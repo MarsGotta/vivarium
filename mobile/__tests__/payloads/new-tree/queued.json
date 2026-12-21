@@ -1,0 +1,58 @@
+{
+  "at": "2026-12-15T09:41:00Z",
+  "branchId": "",
+  "call": {
+    "draft": {
+      "authored": [],
+      "details": {
+        "form": "serial",
+        "kitId": "long-form-narrative",
+        "name": "Las noches largas"
+      },
+      "id": "0f6a7c1e-3d2b-4c5a-9e8f-1a2b3c4d5e6f",
+      "roots": [
+        {
+          "decision": "pending",
+          "idea": {
+            "description": "Farera jubilada.",
+            "name": "La abuela",
+            "typeId": "Character"
+          }
+        },
+        {
+          "decision": "pending",
+          "idea": {
+            "description": "Viene a llevársela y acaba quedándose.",
+            "name": "La nieta",
+            "typeId": "Character"
+          }
+        }
+      ],
+      "turns": [
+        {
+          "answer": "¿Qué está dispuesta a dejar la nieta?",
+          "changed": [
+            "premise",
+            "centralProblem"
+          ],
+          "question": "Una farera se queda en el faro.",
+          "rootsProposed": 2
+        }
+      ],
+      "zeed": {
+        "centralProblem": "Qué está dispuesta a dejar la nieta.",
+        "intention": "",
+        "premise": "Una farera se niega a dejar el faro automatizado."
+      }
+    },
+    "id": "5a6a6d70-ad6a-482e-b143-670bd046bcd7",
+    "question": "¿Y si la nieta no quiere quedarse?",
+    "type": "discussTree"
+  },
+  "id": "queued-1",
+  "kind": "tree",
+  "reason": null,
+  "state": "waiting",
+  "text": "¿Y si la nieta no quiere quedarse?",
+  "workId": "0f6a7c1e-3d2b-4c5a-9e8f-1a2b3c4d5e6f"
+}

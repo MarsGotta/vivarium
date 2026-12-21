@@ -2,16 +2,18 @@
 // in one quiet dot and never in red, and it reads the work's files and index as the Mac does. The fixes the phone can make are the
 // engine's own: the owner of a repeated alias, and the index read again.
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
 import { useRead } from '../lib/use-read';
 import { useWork } from '../lib/use-work';
 import { healthRows, healthMeta, healthTitle, parseHealth, type Fix, type HealthRow } from '../model/health';
 import { healthCopy } from '../model/notebook-copy';
+import { shellFor } from '../model/layout';
 import { usePalette, withAlpha } from '../theme/palette';
 import { Btn, Foot, Group, IconButton } from '../ui/kit';
 import { es, fill } from '@ui/copy/es';
+import { AppModal } from '../ui/modal';
+import { useInsets } from '../ui/insets';
 
 /** The rows of the tree she is in, read through the bridge. */
 export function useHealth() {
@@ -41,7 +43,7 @@ function Warning({ row, first, onFix }: { row: HealthRow; first: boolean; onFix:
               <Btn key={choice.rootId} small variant="secondary" label={fill(es.health.rows.aliasKeep, { root: choice.root })} onPress={() => onFix(fix, choice.rootId)} />
             ))
           ) : (
-            <Btn small variant="secondary" label={healthCopy.choose} onPress={() => setAsking(true)} testID="health-choose" />
+            <Btn small label={healthCopy.choose} onPress={() => setAsking(true)} testID="health-choose" />
           )}
         </View>
       ) : null}
@@ -53,7 +55,9 @@ function Warning({ row, first, onFix }: { row: HealthRow; first: boolean; onFix:
 /** `health` is what `useHealth` read, so the row that opens the sheet and the sheet read the project once. */
 export function HealthSheet({ visible, onClose, health }: { visible: boolean; onClose: () => void; health: ReturnType<typeof useHealth> }) {
   const p = usePalette();
-  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const wide = shellFor(width) === 'sidebar';
+  const insets = useInsets();
   const { space, work } = useWork();
   const { rows, reload } = health;
   const fix = (kind: Fix, choice?: string) => {
@@ -65,8 +69,41 @@ export function HealthSheet({ visible, onClose, health }: { visible: boolean; on
       reload();
     }
   };
+  const title = rows && rows.length > 0 ? healthTitle(rows.length) : healthCopy.title;
+  const list = (
+    <>
+      <Foot style={{ marginTop: 0, marginHorizontal: 4, marginBottom: 10 }}>{healthCopy.note}</Foot>
+      {rows && rows.length > 0 ? (
+        <Group>
+          {rows.map((row, at) => (
+            <Warning key={row.key} row={row} first={at === 0} onFix={fix} />
+          ))}
+        </Group>
+      ) : rows ? (
+        <Foot>{healthCopy.nothing}</Foot>
+      ) : null}
+    </>
+  );
+  if (wide) {
+    // `.vt-pop` of the iPad's Ajustes: 360 points and its padding beside the list of sections, over the page, on the window's colour.
+    // As the board draws it there is no close button: a touch outside it closes it, as a popover does.
+    return (
+      <AppModal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+        <Pressable accessibilityLabel={healthCopy.close} style={{ flex: 1 }} onPress={onClose} />
+        <View
+          testID="health-sheet"
+          style={{ position: 'absolute', left: 300, top: insets.top + 126, width: 392, maxHeight: '70%', paddingVertical: 14, paddingHorizontal: 16, borderRadius: 14, backgroundColor: p.window, boxShadow: `0 0 0 1px ${withAlpha(p.shadowRgb, 0.08)}, 0 12px 32px -8px ${withAlpha(p.shadowRgb, 0.24)}` }}
+        >
+          <Text accessibilityRole="header" style={{ marginBottom: 10, fontSize: 17, color: p.ink }}>
+            {title}
+          </Text>
+          <ScrollView>{list}</ScrollView>
+        </View>
+      </AppModal>
+    );
+  }
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <AppModal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: withAlpha(p.scrimRgb, 0.28) }}>
         <Pressable accessibilityLabel={healthCopy.close} style={{ flex: 1 }} onPress={onClose} />
         <View
@@ -77,26 +114,15 @@ export function HealthSheet({ visible, onClose, health }: { visible: boolean; on
           <View style={{ height: 50, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}>
             <View style={{ flex: 1 }} />
             <Text accessibilityRole="header" style={{ fontSize: 17, fontWeight: '600', color: p.ink }}>
-              {rows && rows.length > 0 ? healthTitle(rows.length) : healthCopy.title}
+              {title}
             </Text>
             <View style={{ flex: 1, alignItems: 'flex-end' }}>
               <IconButton name="x" label={healthCopy.close} onPress={onClose} color={p.moss} testID="health-close" />
             </View>
           </View>
-          <ScrollView contentContainerStyle={{ paddingHorizontal: 16 }}>
-            <Foot style={{ marginTop: 0, marginHorizontal: 4, marginBottom: 10 }}>{healthCopy.note}</Foot>
-            {rows && rows.length > 0 ? (
-              <Group>
-                {rows.map((row, at) => (
-                  <Warning key={row.key} row={row} first={at === 0} onFix={fix} />
-                ))}
-              </Group>
-            ) : rows ? (
-              <Foot>{healthCopy.nothing}</Foot>
-            ) : null}
-          </ScrollView>
+          <ScrollView contentContainerStyle={{ paddingHorizontal: 16 }}>{list}</ScrollView>
         </View>
       </View>
-    </Modal>
+    </AppModal>
   );
 }

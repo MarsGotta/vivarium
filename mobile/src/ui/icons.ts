@@ -67,3 +67,8 @@ import '@kimen/react-native/icons/arrow-up';
 import '@kimen/react-native/icons/square';
 import '@kimen/react-native/icons/clock';
 import '@kimen/react-native/icons/history';
+import '@kimen/react-native/icons/circle-check';
+import '@kimen/react-native/icons/circle-minus';
+import '@kimen/react-native/icons/columns-3';
+import '@kimen/react-native/icons/plug';
+import '@kimen/react-native/icons/eye-off';

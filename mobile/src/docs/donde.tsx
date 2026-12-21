@@ -1,6 +1,7 @@
 // P19 Dónde estamos: the day, the part that is next, the run of the work, the calendar, what came out and was decided, and what is
 // pending. The engine computes every value on the author's clock; this only names it. «Seguir escribiendo» opens the part; nothing here
 // is edited, and the paragraphs the view does not use stay under «Notas».
+import { KiButton } from '@kimen/react-native/ki-button';
 import { Pressable, Text, View } from 'react-native';
 
 import type { WhereModel } from '../model/docs';
@@ -29,8 +30,22 @@ function Next({ model, onWrite }: { model: NonNullable<WhereModel['today']>; onW
       <Text accessibilityRole="header" style={[prose(), { fontSize: wide ? 26 : 24, lineHeight: wide ? 32 : 30, color: p.ink }]}>{model.title}</Text>
       {model.line ? <Text style={[prose(false), { fontSize: wide ? 16 : 15, lineHeight: wide ? 24 : 22, color: p.inkSoft }]}>{model.line}</Text> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: wide ? 14 : 6 }}>
-        <Btn small label={copy.keepWriting} onPress={() => onWrite(model.branchId)} testID="keep-writing" />
-        <Btn small variant="secondary" label={wide ? model.prepare : model.prepare.split(' ')[0] ?? model.prepare} onPress={() => onWrite(model.branchId)} testID="prepare" />
+        {wide ? (
+          // The iPad's board draws the Mac's Kimen buttons here; the iPhone's, its own touch buttons.
+          <>
+            <KiButton variant="primary" size="sm" onClick={() => onWrite(model.branchId)} testID="keep-writing">
+              {copy.keepWriting}
+            </KiButton>
+            <KiButton variant="secondary" size="sm" onClick={() => onWrite(model.branchId)} testID="prepare">
+              {model.prepare}
+            </KiButton>
+          </>
+        ) : (
+          <>
+            <Btn small label={copy.keepWriting} onPress={() => onWrite(model.branchId)} testID="keep-writing" />
+            <Btn small variant="secondary" label={model.prepare.split(' ')[0] ?? model.prepare} onPress={() => onWrite(model.branchId)} testID="prepare" />
+          </>
+        )}
         {wide && model.words ? <Text style={{ marginLeft: 'auto', fontSize: 13, color: p.ink3 }}>{model.words}</Text> : null}
       </View>
     </View>

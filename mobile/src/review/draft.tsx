@@ -2,7 +2,7 @@
 // inserted; nothing of it is in her file until she presses «Aceptar» and the Mac's engine writes it. «Otra versión» asks again,
 // «Descartar» drops it. Asking for one is a small sheet with the direction she wants.
 import { useState } from 'react';
-import { Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { useAi } from '../lib/ai-context';
 import { draftView, queueState } from '../model/ai';
@@ -11,6 +11,7 @@ import { usePalette, withAlpha } from '../theme/palette';
 import { prose } from '../ui/kit';
 import { Pill } from './comments';
 import type { DraftController } from './use-draft';
+import { AppModal } from '../ui/modal';
 
 /** `.vm-draft`. */
 export function DraftBlock({ draft }: { draft: DraftController }) {
@@ -54,7 +55,7 @@ export function DraftAsk({ visible, onClose, onAsk }: { visible: boolean; onClos
   const p = usePalette();
   const [direction, setDirection] = useState('');
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <AppModal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable accessibilityLabel="Cerrar" onPress={onClose} style={{ flex: 1, backgroundColor: withAlpha(p.scrimRgb, 0.28), justifyContent: 'flex-end' }}>
         <Pressable accessible={false} style={{ padding: 16, paddingBottom: 28, borderTopLeftRadius: 14, borderTopRightRadius: 14, backgroundColor: p.window }}>
           <Text accessibilityRole="header" style={{ fontSize: 17, fontWeight: '600', color: p.ink, marginBottom: 10 }}>{words.draft.askTitle}</Text>
@@ -85,6 +86,6 @@ export function DraftAsk({ visible, onClose, onAsk }: { visible: boolean; onClos
           </View>
         </Pressable>
       </Pressable>
-    </Modal>
+    </AppModal>
   );
 }

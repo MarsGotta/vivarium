@@ -22,6 +22,7 @@ mod kit;
 mod language;
 mod listen;
 mod mac_ai;
+mod mac_bring_in;
 mod migration;
 mod notebook;
 mod outline_view;
@@ -103,6 +104,7 @@ pub use engine::WhereWeAreView;
 pub use engine::{
     ConflictView, SyncChoice, SyncError, SyncProgress, SyncReport, SyncStage, SyncState,
 };
+pub use engine::{CopiedFolder, LeftFile, LeftWhy};
 pub use engine::{
     CreatedTree, DraftAction, DraftCursor, DraftState, DraftUpdate, DraftVersion, Engine,
     EngineEvent, ExampleCard, FolderEntry, FolderEntryKind, FolderPreview, KitChoice,
@@ -153,7 +155,8 @@ pub use language::{
     SpellingSettings,
 };
 pub use listen::{ListenSettings, SpeechControl, SpeechEvent, SpeechPhase, SpeechVoice};
-pub use mac_ai::{AiCall, AiContext, AiReply};
+pub use mac_ai::{AiCall, AiContext, AiReply, LineChoice};
+pub use mac_bring_in::{Asking, BringInCall, BringInReply};
 pub use migration::{
     BibleKind, ConflictChoice, ConflictKind, ConflictTexts, DraftFrom, Duplicate, FileDecision,
     GroupDecision, GroupKind, HandFile, HandReason, Inventory, ItemField, ItemFieldKind, KitBy,

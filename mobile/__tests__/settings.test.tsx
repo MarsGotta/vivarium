@@ -11,10 +11,17 @@ import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme'
 let mockHub: { mac: { name: string } | null; state: LinkState; facts: MacFacts | null; refresh: () => Promise<void> };
 jest.mock('../src/lib/hub-context', () => ({ useHub: () => mockHub }));
 jest.mock('../src/screens/PairingSheet', () => ({ PairingSheet: () => null }));
-jest.mock('expo-router', () => ({ router: { navigate: jest.fn(), push: jest.fn() } }));
+// The iPad's Ajustes opens Salud from its list of sections, as its board draws it: the project's health is read through the bridge.
+let mockWarnings = 0;
+jest.mock('../src/screens/Health', () => ({
+  HealthSheet: () => null,
+  useHealth: () => ({ rows: Array.from({ length: mockWarnings }, (_unused, at) => ({ key: String(at), text: 'aviso' })), reload: () => undefined, meta: undefined }),
+}));
+jest.mock('expo-router', () => ({ router: { navigate: jest.fn(), push: jest.fn() }, useLocalSearchParams: () => ({}) }));
+let mockWidth = 393;
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
-  default: () => ({ width: 393, height: 852, scale: 3, fontScale: 1 }),
+  default: () => ({ width: mockWidth, height: mockWidth > 700 ? 820 : 852, scale: 3, fontScale: 1 }),
 }));
 
 /** The words the screen shows for each row of the Conexiones group, as one line each. */
@@ -73,5 +80,42 @@ describe('Ajustes › Conexiones', () => {
     const [macRow, , , connect] = rows();
     expect(macRow).toContain('Sin conexión');
     expect(connect).toBe('Conectar');
+  });
+});
+
+describe('Ajustes on the iPad', () => {
+  afterEach(() => {
+    mockWidth = 393;
+    mockWarnings = 0;
+  });
+
+  function wide(): renderer.ReactTestRenderer {
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 1180, height: 820 }, insets: { top: 10, left: 0, right: 0, bottom: 20 } }}>
+          <KimenThemeProvider theme={selectVivariumTheme} groups={[button, icon].map(vivariumGroup)}>
+            <Settings />
+          </KimenThemeProvider>
+        </SafeAreaProvider>,
+      );
+    });
+    return tree;
+  }
+  const has = (tree: renderer.ReactTestRenderer, id: string) => tree.root.findAll((node) => node.props.testID === id && typeof node.type === 'string').length > 0;
+
+  it('lists its sections in a side column beside the page, as the landscape board draws it', () => {
+    mockHub = { mac, state: { kind: 'connected', route: 'wifi' }, facts: { name: 'Mac de prueba', claude: true, codex: true }, refresh: async () => undefined };
+    mockWidth = 1180;
+    const tree = wide();
+    expect(['settings-sections', 'section-connections', 'section-files', 'open-health', 'settings', 'mac-row', 'files-row', 'settings-done'].filter((id) => !has(tree, id))).toEqual([]);
+    expect(has(tree, 'open-health-warn')).toBe(false);
+  });
+
+  it('marks Salud with the quiet dot when something asks to be put right, and only then', () => {
+    mockHub = { mac, state: { kind: 'none' }, facts: null, refresh: async () => undefined };
+    mockWidth = 820;
+    mockWarnings = 1;
+    expect(has(wide(), 'open-health-warn')).toBe(true);
   });
 });

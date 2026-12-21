@@ -222,6 +222,14 @@ pub trait SyncHost: Send + Sync {
     ) -> crate::mac_ai::AiReply {
         crate::mac_ai::AiReply::refused("noSpace")
     }
+
+    /// Answers one step of bringing a folder in; a host that has none refuses it.
+    fn serve_bring_in(
+        &self,
+        _call: crate::mac_bring_in::BringInCall,
+    ) -> crate::mac_bring_in::BringInReply {
+        crate::mac_bring_in::BringInReply::refused("noSpace")
+    }
 }
 
 /// Whether `hash` is the spelling of a SHA-256.

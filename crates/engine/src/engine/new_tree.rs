@@ -40,7 +40,7 @@ pub struct KitChoice {
     pub root_types: Vec<RootType>,
 }
 
-#[derive(Clone, Deserialize, Serialize, TS)]
+#[derive(Clone, Debug, Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct TreeDetails {
     pub name: String,
@@ -57,7 +57,7 @@ pub enum ZeedField {
     Intention,
 }
 
-#[derive(Clone, Deserialize, Serialize, TS)]
+#[derive(Clone, Debug, Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct TreeTurn {
     pub question: String,
@@ -70,7 +70,7 @@ pub struct TreeTurn {
     pub roots_proposed: u32,
 }
 
-#[derive(Clone, Deserialize, Serialize, TS, schemars::JsonSchema)]
+#[derive(Clone, Debug, Deserialize, Serialize, TS, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct RootIdea {
     pub type_id: String,
@@ -78,7 +78,7 @@ pub struct RootIdea {
     pub description: String,
 }
 
-#[derive(Clone, Copy, Deserialize, Serialize, PartialEq, Eq, TS)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum RootDecision {
     Pending,
@@ -86,13 +86,13 @@ pub enum RootDecision {
     Discarded,
 }
 
-#[derive(Clone, Deserialize, Serialize, TS)]
+#[derive(Clone, Debug, Deserialize, Serialize, TS)]
 pub struct RootIdeaCard {
     pub idea: RootIdea,
     pub decision: RootDecision,
 }
 
-#[derive(Clone, Deserialize, Serialize, TS)]
+#[derive(Clone, Debug, Deserialize, Serialize, TS)]
 pub struct TreeDraft {
     pub id: String,
     pub details: TreeDetails,
@@ -142,7 +142,7 @@ impl Engine {
     /// If the app is not in an author space.
     pub fn new_tree_options(&self) -> Result<NewTreeOptions, EngineError> {
         let state = lock(&self.state);
-        let drafts = state.library.drafts(state.root()?)?;
+        let drafts = self.tree_drafts(&state.library, state.root()?)?;
         Ok(NewTreeOptions {
             kits: crate::kit::new_tree_choices()?,
             drafts,
@@ -150,7 +150,9 @@ impl Engine {
         })
     }
 
-    /// Saves a new or previously paused conversation in app settings.
+    /// Saves a new or previously paused conversation in app settings (on the phone, in its own folder of the space, which never
+    /// travels). On the phone a reply of the Mac may have been taken into the saved conversation while the screen held an older
+    /// copy: the save keeps every turn the saved one has and this one lacks, with the roots and the Zeed they brought.
     ///
     /// # Errors
     /// If the space, the draft details or its app settings are unavailable.
@@ -158,10 +160,14 @@ impl Engine {
         self.check_tree_details(&draft.details)?;
         let mut state = lock(&self.state);
         let root = state.root()?.to_path_buf();
-        let mut drafts = state.library.drafts(&root)?;
-        drafts.retain(|saved| saved.id != draft.id);
-        drafts.push(draft.clone());
-        Ok(state.library.save_drafts(&root, &drafts)?)
+        let mut drafts = self.tree_drafts(&state.library, &root)?;
+        let saved = drafts.iter().position(|saved| saved.id == draft.id);
+        let draft = match saved.map(|at| drafts.remove(at)) {
+            Some(saved) if self.phone => draft.clone().caught_up(&saved),
+            _ => draft.clone(),
+        };
+        drafts.push(draft);
+        Ok(self.keep_tree_drafts(&mut state.library, &root, &drafts)?)
     }
 
     /// Discards an explicitly selected paused conversation.
@@ -171,7 +177,83 @@ impl Engine {
     pub fn discard_tree_draft(&self, id: &str) -> Result<(), EngineError> {
         let mut state = lock(&self.state);
         let root = state.root()?.to_path_buf();
-        Ok(state.library.discard_draft(&root, id)?)
+        Ok(self.forget_tree_draft(&mut state.library, &root, id)?)
+    }
+
+    /// Whether a new work of the kit starts with an outline, as `create_tree` writes it: only a kit with a type that holds the
+    /// plan has a use for one.
+    #[must_use]
+    pub fn new_tree_outline(&self, kit_id: &str) -> bool {
+        crate::kit::kit_data(kit_id).is_some_and(plans)
+    }
+
+    /// The saved conversation `id`, when there is one.
+    pub(super) fn saved_tree_draft(&self, id: &str) -> Option<TreeDraft> {
+        let state = lock(&self.state);
+        let drafts = self.tree_drafts(&state.library, state.root().ok()?).ok()?;
+        drafts.into_iter().find(|draft| draft.id == id)
+    }
+
+    /// Takes a reply into the saved conversation `id`, as `TreeDraft::take_reply` does, keeping only the roots of a type its kit
+    /// knows. A conversation that is no longer saved takes nothing.
+    pub(super) fn take_tree_reply(
+        &self,
+        id: &str,
+        question: &str,
+        mut reply: TreeReply,
+    ) -> Result<(), EngineError> {
+        let mut state = lock(&self.state);
+        let root = state.root()?.to_path_buf();
+        let mut drafts = self.tree_drafts(&state.library, &root)?;
+        let Some(draft) = drafts.iter_mut().find(|draft| draft.id == id) else {
+            return Ok(());
+        };
+        let kit = self.check_tree_details(&draft.details)?;
+        reply
+            .roots
+            .retain(|root| valid_root(&kit.root_types, &root.type_id, &root.name));
+        draft.take_reply(question, reply);
+        Ok(self.keep_tree_drafts(&mut state.library, &root, &drafts)?)
+    }
+
+    /// The paused conversations of the space: the app's settings on the Mac, the phone's own file on the phone.
+    pub(super) fn tree_drafts(
+        &self,
+        library: &super::library::Library,
+        root: &std::path::Path,
+    ) -> io::Result<Vec<TreeDraft>> {
+        if self.phone {
+            // A missing or corrupt file is no draft, as in the app's settings.
+            return Ok(serde_json::from_slice(&store::tree_drafts(root)).unwrap_or_default());
+        }
+        library.drafts(root)
+    }
+
+    fn keep_tree_drafts(
+        &self,
+        library: &mut super::library::Library,
+        root: &std::path::Path,
+        drafts: &[TreeDraft],
+    ) -> io::Result<()> {
+        if self.phone {
+            return store::set_tree_drafts(root, &serde_json::to_vec(drafts)?);
+        }
+        library.save_drafts(root, drafts)
+    }
+
+    fn forget_tree_draft(
+        &self,
+        library: &mut super::library::Library,
+        root: &std::path::Path,
+        id: &str,
+    ) -> io::Result<()> {
+        let mut drafts = self.tree_drafts(library, root)?;
+        let count = drafts.len();
+        drafts.retain(|draft| draft.id != id);
+        if drafts.len() == count {
+            return Ok(());
+        }
+        self.keep_tree_drafts(library, root, &drafts)
     }
 
     /// Takes one editorial turn without giving the model access to any author files.
@@ -223,7 +305,7 @@ impl Engine {
         if outcome != Outcome::Failed {
             state.store.finish_creation(&saved);
         }
-        drop(state.library.discard_draft(&root, &draft.id));
+        drop(self.forget_tree_draft(&mut state.library, &root, &draft.id));
         let library = self.library_status(&mut state, &root);
         if outcome.is_recorded() {
             let _ = self.events.send(EngineEvent::VersionsChanged);
@@ -282,14 +364,104 @@ fn what_the_turn_changed(draft: &TreeDraft, reply: &TreeReply) -> (Vec<ZeedField
         })
         .map(|(field, ..)| field)
         .collect();
-    let key = |idea: &RootIdea| format!("{}:{}", idea.type_id, idea.name.trim().to_lowercase());
-    let mut known: BTreeSet<String> = draft.roots.iter().map(|card| key(&card.idea)).collect();
+    let mut known: BTreeSet<String> = draft
+        .roots
+        .iter()
+        .map(|card| root_key(&card.idea))
+        .collect();
     let proposed = reply
         .roots
         .iter()
-        .filter(|idea| known.insert(key(idea)))
+        .filter(|idea| known.insert(root_key(idea)))
         .count();
     (changed, u32::try_from(proposed).unwrap_or(u32::MAX))
+}
+
+/// How a root of the conversation is told from the others: its type and its name, whatever the case and the spaces around it.
+fn root_key(idea: &RootIdea) -> String {
+    format!("{}:{}", idea.type_id, idea.name.trim().to_lowercase())
+}
+
+impl TreeDraft {
+    /// Takes a reply into the conversation as the desktop's screen does: the fields of the Zeed the author did not write take the
+    /// reply's text when it says something, the roots the conversation did not hold join it to be accepted or discarded, and the
+    /// turn is kept with what it changed. Nothing else of the conversation changes.
+    pub fn take_reply(&mut self, question: &str, mut reply: TreeReply) {
+        (reply.changed, reply.roots_proposed) = what_the_turn_changed(self, &reply);
+        for field in &reply.changed {
+            let (mine, theirs) = self.zeed.field(*field, &reply.zeed);
+            mine.clone_from(theirs);
+        }
+        let mut known: BTreeSet<String> =
+            self.roots.iter().map(|card| root_key(&card.idea)).collect();
+        for idea in reply.roots {
+            if known.insert(root_key(&idea)) {
+                self.roots.push(RootIdeaCard {
+                    idea,
+                    decision: RootDecision::Pending,
+                });
+            }
+        }
+        self.turns.push(TreeTurn {
+            question: question.to_owned(),
+            answer: reply.answer,
+            changed: reply.changed,
+            roots_proposed: reply.roots_proposed,
+        });
+    }
+
+    /// This conversation, as the screen held it, with every turn the saved one has past it: the fields those turns changed (unless
+    /// the author wrote them since) and the roots they brought. A screen that held an older copy never takes a reply back.
+    #[must_use]
+    pub fn caught_up(mut self, saved: &TreeDraft) -> TreeDraft {
+        let Some(missed) = saved.turns.get(self.turns.len()..) else {
+            return self;
+        };
+        for turn in missed {
+            for field in &turn.changed {
+                if !self.authored.iter().any(|key| key == field.key()) {
+                    let (mine, theirs) = self.zeed.field(*field, &saved.zeed);
+                    mine.clone_from(theirs);
+                }
+            }
+            self.turns.push(turn.clone());
+        }
+        let mut known: BTreeSet<String> =
+            self.roots.iter().map(|card| root_key(&card.idea)).collect();
+        for card in &saved.roots {
+            if known.insert(root_key(&card.idea)) {
+                self.roots.push(card.clone());
+            }
+        }
+        self
+    }
+}
+
+impl Zeed {
+    /// One field of this Zeed, to change, beside the same field of `other`.
+    fn field<'a>(&'a mut self, field: ZeedField, other: &'a Zeed) -> (&'a mut String, &'a String) {
+        match field {
+            ZeedField::Premise => (&mut self.premise, &other.premise),
+            ZeedField::CentralProblem => (&mut self.central_problem, &other.central_problem),
+            ZeedField::Intention => (&mut self.intention, &other.intention),
+        }
+    }
+}
+
+impl ZeedField {
+    /// The field's name, as `authored` lists it.
+    fn key(self) -> &'static str {
+        match self {
+            Self::Premise => "premise",
+            Self::CentralProblem => "centralProblem",
+            Self::Intention => "intention",
+        }
+    }
+}
+
+/// Whether a kit has a type that holds the plan, and so a use for an outline.
+fn plans(kit: &crate::kit::KitData) -> bool {
+    kit.kit.types.iter().any(|kind| kind.holds_plan)
 }
 
 fn tree_prompt(
@@ -360,7 +532,7 @@ fn starting_files(draft: &TreeDraft, kit: &crate::kit::KitData) -> Vec<(PathBuf,
         quote(&details.kit_id),
         quote(&details.form)
     );
-    let plans = kit.kit.types.iter().any(|kind| kind.holds_plan);
+    let plans = plans(kit);
     let documents = [
         ("tone.md", "Tone"),
         ("outline.md", "Outline"),
@@ -437,16 +609,6 @@ impl super::library::Library {
             store::creation::save_app_setting(&path, &serde_json::to_vec(drafts)?)?;
         } else {
             self.unsaved_drafts = drafts.to_vec();
-        }
-        Ok(())
-    }
-
-    fn discard_draft(&mut self, root: &std::path::Path, id: &str) -> io::Result<()> {
-        let mut drafts = self.drafts(root)?;
-        let count = drafts.len();
-        drafts.retain(|draft| draft.id != id);
-        if drafts.len() != count {
-            self.save_drafts(root, &drafts)?;
         }
         Ok(())
     }
@@ -543,6 +705,86 @@ mod tests {
             what_the_turn_changed(&before, &reply(zeed("Una farera.", ""), &[])),
             (Vec::new(), 0)
         );
+    }
+
+    #[test]
+    fn a_reply_taken_fills_the_fields_she_did_not_write_and_adds_the_roots_not_held() {
+        let mut taken = draft(
+            zeed("Mía.", ""),
+            &["premise"],
+            &[("Character", "La abuela")],
+        );
+        let said = reply(
+            zeed("Otra premisa.", "El problema."),
+            &[("Character", "la abuela "), ("Place", "El faro")],
+        );
+        taken.take_reply("Una farera.", said);
+        assert_eq!(
+            (
+                taken.zeed.premise.as_str(),
+                taken.zeed.central_problem.as_str()
+            ),
+            ("Mía.", "El problema."),
+            "her own words stay; the empty field takes the reply's"
+        );
+        let names: Vec<_> = taken
+            .roots
+            .iter()
+            .map(|card| card.idea.name.as_str())
+            .collect();
+        assert_eq!(names, ["La abuela", "El faro"]);
+        assert_eq!(taken.roots[1].decision, RootDecision::Pending);
+        let turn = &taken.turns[0];
+        assert_eq!(
+            (turn.question.as_str(), turn.answer.as_str()),
+            ("Una farera.", "¿Y la abuela?")
+        );
+        assert_eq!(
+            (turn.changed.clone(), turn.roots_proposed),
+            (vec![ZeedField::CentralProblem], 1)
+        );
+    }
+
+    #[test]
+    fn a_save_from_a_screen_that_missed_a_reply_keeps_the_reply_and_her_words() {
+        let mut saved = draft(zeed("", ""), &[], &[]);
+        saved.take_reply(
+            "Una farera.",
+            reply(
+                zeed("Una premisa.", "Un problema."),
+                &[("Character", "La nieta")],
+            ),
+        );
+        let screen = draft(zeed("", "Lo escribí yo."), &["centralProblem"], &[]);
+        let kept = screen.caught_up(&saved);
+        assert_eq!(kept.turns.len(), 1, "the reply is not taken back");
+        assert_eq!(kept.zeed.premise, "Una premisa.");
+        assert_eq!(kept.zeed.central_problem, "Lo escribí yo.");
+        assert_eq!(kept.roots.len(), 1);
+    }
+
+    #[test]
+    fn a_save_that_missed_nothing_is_kept_as_the_screen_holds_it() {
+        let mut saved = draft(zeed("", ""), &[], &[]);
+        saved.take_reply(
+            "Una farera.",
+            reply(zeed("Una premisa.", ""), &[("Character", "La nieta")]),
+        );
+        let mut screen = saved.clone();
+        screen.roots[0].decision = RootDecision::Accepted;
+        screen.zeed.premise = "Otra, mía.".into();
+        let kept = screen.caught_up(&saved);
+        assert_eq!(kept.roots[0].decision, RootDecision::Accepted);
+        assert_eq!(kept.zeed.premise, "Otra, mía.");
+        assert_eq!(kept.turns.len(), 1);
+    }
+
+    #[test]
+    fn a_kit_with_a_plan_starts_a_work_with_an_outline_and_one_without_does_not() {
+        let plans = |id: &str| crate::kit::kit_data(id).is_some_and(plans);
+        assert!(plans("long-form-narrative"));
+        assert!(!plans("poetry"));
+        assert!(!plans("no-such-kit"));
     }
 
     #[test]

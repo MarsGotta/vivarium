@@ -114,12 +114,12 @@ export function forecastLine(forecast: Forecast): string {
   return fill(copy.paceValue, { name: forecast.name, day: String(forecast.day.day), month: month(forecast.day) });
 }
 
-/** «el 27», or «el 3 de enero» when it is not this month. */
+/** «el 26», or «el 3 de enero» when it is not this month. */
 function untilWords(until: WhereDay, today: WhereDay): string {
   return until.month === today.month ? fill(copy.until, { day: String(until.day) }) : fill(copy.untilMonth, { day: String(until.day), month: month(until) });
 }
 
-/** «Una parte al día hasta el 27», or how many parts are planned until when. */
+/** «Una parte al día hasta el 26», or how many parts are planned until when. */
 export function planHeading(plan: DeliveryPlan, unit: Unit, today: WhereDay): string {
   if (!plan.until) return copy.nothingAhead;
   const until = untilWords(plan.until, today);

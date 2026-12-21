@@ -79,9 +79,10 @@ function Body({ order, onOrder, timeline }: { order: 'story' | 'telling'; onOrde
           <View key={band.key}>
             <Band label={band.label} />
             <View style={{ flexDirection: 'row', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: p.line }}>
-              <View style={{ width: 68 }}>
+              {/* `.vm-day`: a 56 point column for the day, and the weekday under it in `small`. */}
+              <View style={{ width: 56 }}>
                 <Text style={{ fontSize: 13, fontWeight: '600', color: p.ink2 }}>{band.day ?? copy.chronology.notDated}</Text>
-                {band.weekday ? <Text style={{ fontSize: 13, color: p.ink3 }}>{band.weekday}</Text> : null}
+                {band.weekday ? <Text style={{ fontSize: 11, color: p.ink3 }}>{band.weekday}</Text> : null}
               </View>
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
@@ -134,7 +135,7 @@ export function ChronologyScreen() {
     return (
       <Detail tone="paper" testID="cronologia">
         <DetailBar title={copy.chronologyTitle}>
-          {timeline ? <Text style={{ paddingRight: 8, fontSize: 15, color: p.ink3 }}>{rangeLine(timeline) ?? ''}</Text> : null}
+          {timeline ? <Text style={{ fontSize: 15, color: p.ink3 }}>{rangeLine(timeline) ?? ''}</Text> : null}
         </DetailBar>
         <ScrollView contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 24 }}>
           <View style={{ maxWidth: 760 }}>{body}</View>

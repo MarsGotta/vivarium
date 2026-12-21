@@ -128,7 +128,7 @@ test('hub-2 · a phone with the token is only recorded when the author says «Co
   assert.deepEqual(listed.rows[0].buttons, ['Quitar']);
 
   const hello = await exchange(phone, where, { type: 'hello' });
-  assert.deepEqual([hello.type, hello.protocol, hello.name], ['hello', 3, payload.name]);
+  assert.deepEqual([hello.type, hello.protocol, hello.name], ['hello', 4, payload.name]);
   assert.equal(typeof hello.claude, 'boolean');
   assert.equal(await exchange(makePhone('Tarde'), where, { type: 'pair', token: payload.token, name: 'Tarde' }), null, 'the token was spent');
 

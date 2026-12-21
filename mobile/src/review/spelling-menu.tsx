@@ -1,13 +1,14 @@
 // The menu of a marked word, as the desktop's `vv-spelling-menu` offers it: the checker's guesses (the first one in bold), then «Añadir al
 // diccionario propio» and «Ignorar en este árbol». A finger has no pointer to put a menu beside, so it rises from the bottom of the
 // screen above the keyboard, as iOS draws its own action menus; on the iPad it keeps the width of a menu (270 points, as on the Mac).
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { es } from '@ui/copy/es';
 
 import { review as words } from '../model/copy';
 import { usePalette, withAlpha } from '../theme/palette';
 import type { SpellingMenuState } from './use-spelling';
+import { AppModal } from '../ui/modal';
+import { useInsets } from '../ui/insets';
 
 /** `.vv-mi`: a row of the menu, 44 points tall for a finger (the Mac draws 26). */
 function Row({ label, strong, onPress, testID }: { label: string; strong?: boolean; onPress: () => void; testID: string }) {
@@ -41,20 +42,21 @@ export function SpellingMenu({
   onDismiss: () => void;
 }) {
   const p = usePalette();
-  const insets = useSafeAreaInsets();
+  const insets = useInsets();
   const { width } = useWindowDimensions();
   if (!menu) return null;
   const word = menu.target.word;
   const menuWidth = width >= 700 ? 340 : Math.min(width - 32, 360);
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onDismiss}>
+    <AppModal visible transparent animationType="fade" onRequestClose={onDismiss}>
       <Pressable accessibilityLabel={words.close} onPress={onDismiss} testID="spelling-scrim" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: withAlpha(p.scrimRgb, 0.2) }} />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} pointerEvents="box-none" style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center', paddingBottom: Math.max(insets.bottom, 12) + 8 }}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} pointerEvents="box-none" style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center' }}>
         <View
           testID="spelling-menu"
           accessibilityRole="menu"
           accessibilityLabel={es.spelling.heading}
-          style={{ width: menuWidth, maxHeight: 420, padding: 5, borderRadius: 14, backgroundColor: p.raised, boxShadow: `0 10px 30px -8px ${withAlpha(p.shadowRgb, 0.35)}, 0 0 0 1px ${withAlpha(p.shadowRgb, 0.06)}` }}
+          // A margin: the keyboard's padding replaces any bottom padding of the avoiding view.
+          style={{ width: menuWidth, maxHeight: 420, marginBottom: Math.max(insets.bottom, 12) + 8, padding: 5, borderRadius: 14, backgroundColor: p.raised, boxShadow: `0 10px 30px -8px ${withAlpha(p.shadowRgb, 0.35)}, 0 0 0 1px ${withAlpha(p.shadowRgb, 0.06)}` }}
         >
           <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '600', color: p.ink3, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 4 }}>
             {`«${word}»`}
@@ -69,6 +71,6 @@ export function SpellingMenu({
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </AppModal>
   );
 }

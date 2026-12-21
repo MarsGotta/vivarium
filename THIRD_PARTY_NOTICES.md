@@ -58,4 +58,4 @@ Every crate in the app's dependency tree is checked against the licenses allowed
 
 ## Fonts: Literata (SIL Open Font License 1.1)
 
-Both apps draw prose in [Literata](https://github.com/googlefonts/literata), Copyright 2017 The Literata Project Authors, licensed under the [SIL Open Font License 1.1](https://openfontlicense.org). The desktop app ships the variable font through `@fontsource-variable/literata`; the phone and tablet app registers the Regular and Medium faces from `@expo-google-fonts/literata` (MIT and OFL-1.1). The interface uses the system font.
+Both apps draw prose in [Literata](https://github.com/googlefonts/literata), Copyright 2017 The Literata Project Authors, licensed under the [SIL Open Font License 1.1](https://openfontlicense.org). The desktop app ships the variable font through `@fontsource-variable/literata`; the phone and tablet app registers the Regular and Medium faces and their italics from `@expo-google-fonts/literata` (MIT and OFL-1.1). The interface uses the system font.

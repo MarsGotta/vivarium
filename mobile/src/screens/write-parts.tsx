@@ -4,7 +4,6 @@ import { KiButton } from '@kimen/react-native/ki-button';
 import { KiIcon } from '@kimen/react-native/ki-icon';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Dimensions, Easing, Keyboard, Platform, Pressable, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { write } from '../model/copy';
 import { saveStateWord, type PartStatus, type SaveState } from '../model/part';
@@ -12,6 +11,7 @@ import type { ToolId, ToolState } from '../model/toolbar';
 import { usePalette } from '../theme/palette';
 import { Icon } from '../ui/Icon';
 import { prose } from '../ui/kit';
+import { useInsets } from '../ui/insets';
 
 /** The keyboard's height over the bottom of the window, animated as the keyboard moves, and whether it is up. */
 export function useKeyboard() {
@@ -133,7 +133,7 @@ const TOOLS: readonly { id: ToolId; icon: string; label: string }[] = [
  */
 export function Toolbar({ keyboard, states, onTool }: { keyboard: boolean; states: Readonly<Record<ToolId, ToolState>>; onTool: (tool: ToolId) => void }) {
   const p = usePalette();
-  const insets = useSafeAreaInsets();
+  const insets = useInsets();
   return (
     <View
       testID="write-toolbar"
@@ -199,7 +199,8 @@ export function WideBar({ crumb, title, checkReady, panelOpen, onCheck, onPanel,
         accessibilityLabel={write.bar.panel}
         accessibilityState={{ selected: panelOpen }}
         onPress={onPanel}
-        style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: panelOpen ? p.mossTint : 'transparent' }}
+        // `.vm-ib`: the board draws the open column with the bare icon, never a filled circle.
+        style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}
       >
         <Icon name="panel-right" size={22} color={p.moss} />
       </Pressable>

@@ -3,7 +3,7 @@
 // the iPad. Nothing here changes a file: lines are only read.
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, PanResponder, Pressable, ScrollView, Text, View, useWindowDimensions, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
+import { PanResponder, Pressable, ScrollView, Text, View, useWindowDimensions, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
 
 import type { MapEdgeDetail, MapView, RelationScenes } from '@engine/bindings';
@@ -12,7 +12,7 @@ import { es, fill } from '@ui/copy/es';
 import { useReads } from '../lib/use-roots';
 import { useSpace } from '../lib/space-context';
 import { roots as copy } from '../model/copy';
-import { shellFor } from '../model/layout';
+import { PANEL, panelPlacement, shellFor } from '../model/layout';
 import {
   centres,
   clampScale,
@@ -36,6 +36,8 @@ import { Icon } from '../ui/Icon';
 import { Btn, Group, IconButton, Row, Sec } from '../ui/kit';
 import { BarTitle, DetailBar, Ini, Seg, tone } from '../ui/roots-kit';
 import { openRoot } from './Roots';
+import { AppModal } from '../ui/modal';
+import { useInsets } from '../ui/insets';
 
 type Camera = { x: number; y: number; scale: number };
 type Selection = { kind: 'edge'; key: string } | { kind: 'node'; id: string } | { kind: 'more'; ring: MoreMark['ring'] } | null;
@@ -392,7 +394,7 @@ function FilterSheet({
   const choices = view ? typeChoices(view, filters) : [];
   const mark = (on: boolean) => (on ? <Icon name="check" size={20} color={p.moss} /> : <View style={{ width: 20 }} />);
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <AppModal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable accessibilityLabel={copy.map.close} style={{ flex: 1, backgroundColor: withAlpha(p.shadowRgb, 0.28), justifyContent: 'flex-end' }} onPress={onClose}>
         <Pressable
           testID="map-filter"
@@ -415,13 +417,16 @@ function FilterSheet({
           </View>
         </Pressable>
       </Pressable>
-    </Modal>
+    </AppModal>
   );
 }
 
 export function MapScreen() {
   const { width } = useWindowDimensions();
+  const insets = useInsets();
   const wide = shellFor(width) === 'sidebar';
+  /** The detail goes in the sheet over the map, not in the column beside it. */
+  const under = wide && panelPlacement(width) === 'over';
   const p = usePalette();
   const params = useLocalSearchParams<{ work?: string; centre?: string; mode?: string; edge?: string; group?: string }>();
   const reads = useReads();
@@ -500,7 +505,8 @@ export function MapScreen() {
       ) : (
         <Text style={{ padding: 28, textAlign: 'center', color: p.ink3 }}>{copy.map.nothing}</Text>
       )}
-      {!wide && detail ? <Sheet detail={detail} onPickRoot={chooseAround} /> : null}
+      {/* The iPhone's sheet over the map, and an upright iPad's too: a column there would hide two thirds of the map. */}
+      {(!wide || under) && detail ? <Sheet detail={detail} onPickRoot={chooseAround} /> : null}
     </View>
   );
   const filter = (
@@ -515,29 +521,30 @@ export function MapScreen() {
     />
   );
   if (wide) {
+    // `.vt-panel`: the detail is a column of its own beside the map, from the top of the screen, as on the writing screen.
     return (
-      <Detail tone="paper" testID="mapa">
-        <DetailBar title={copy.mapTitle}>
-          <View style={{ width: 300 }}>{seg}</View>
-          <IconButton name="sliders-horizontal" label={copy.map.filter} onPress={() => setFilterOpen(true)} testID="map-filter-open" />
-        </DetailBar>
-        <View style={{ flex: 1, flexDirection: 'row' }}>
+      <View style={{ flex: 1, flexDirection: 'row' }}>
+        <Detail tone="paper" testID="mapa">
+          <DetailBar title={copy.mapTitle}>
+            <View style={{ width: 300 }}>{seg}</View>
+            <IconButton name="sliders-horizontal" label={copy.map.filter} onPress={() => setFilterOpen(true)} testID="map-filter-open" />
+          </DetailBar>
           {canvas}
-          {detail ? (
-            <View testID="map-panel" style={{ width: 340, borderLeftWidth: 1, borderLeftColor: p.line, backgroundColor: p.panel }}>
-              <View style={{ height: 50, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12 }}>
-                <Text style={{ fontSize: 17, fontWeight: '600', color: p.ink }}>{copy.map.sheet}</Text>
-                <View style={{ flex: 1 }} />
-                <IconButton name="x" label={copy.map.close} color={p.ink2} onPress={() => setSelection(null)} />
-              </View>
-              <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 4, paddingBottom: 24 }}>
-                <DetailBody detail={detail} wide onPickRoot={chooseAround} />
-              </ScrollView>
+          {filter}
+        </Detail>
+        {detail && !under ? (
+          <View testID="map-panel" style={{ width: PANEL, borderLeftWidth: 1, borderLeftColor: p.line, backgroundColor: p.panel, paddingTop: insets.top }}>
+            <View style={{ height: 50, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12 }}>
+              <Text style={{ fontSize: 17, fontWeight: '600', color: p.ink }}>{copy.map.sheet}</Text>
+              <View style={{ flex: 1 }} />
+              <IconButton name="x" label={copy.map.close} color={p.ink2} onPress={() => setSelection(null)} />
             </View>
-          ) : null}
-        </View>
-        {filter}
-      </Detail>
+            <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 4, paddingBottom: 24 }}>
+              <DetailBody detail={detail} wide onPickRoot={chooseAround} />
+            </ScrollView>
+          </View>
+        ) : null}
+      </View>
     );
   }
   return (

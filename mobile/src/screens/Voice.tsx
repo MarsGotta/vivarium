@@ -1,13 +1,15 @@
 // Tu voz (P14): how she writes today, how she wants to sound and the distance between the two, from the voice files of her space. She can
-// edit the first two by hand, written through the engine's store; polishing the voice needs the AI, which runs on the Mac, so its switch is
-// drawn and waits.
+// edit the first two by hand, written through the engine's store. «Pulir mi voz» is the desktop's setting, kept by the Mac: the switch
+// asks the Mac to change it (through the queue when the Mac is away) and shows it as the Mac last said, with what waits under it.
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
+import { useAi } from '../lib/ai-context';
 import { useRead } from '../lib/use-read';
 import { useWork } from '../lib/use-work';
 import { nowSeconds, zoneSeconds } from '../model/clock';
+import { polishCall, polishPress, polishRow } from '../model/entries';
 import { voiceCopy } from '../model/notebook-copy';
 import { gapCards, hasVoice, logRows, parseVoice, passageCards, traitRows, traitsText } from '../model/voice';
 import { usePalette } from '../theme/palette';
@@ -117,9 +119,44 @@ function Kind({ kind, tab, many, editing, draft, setDraft }: { kind: VoiceKindVi
   );
 }
 
+/** «Pulir mi voz»: the switch as the Mac keeps it, and what she asked of it that waits for the Mac. */
+function Polish({ known, onChanged, pressAtLaunch }: { known: boolean; onChanged: () => void; pressAtLaunch: boolean }) {
+  const { standing, queue, client, refresh, onSent } = useAi();
+  const row = polishRow(known, queue, standing);
+  // How the Mac keeps it is read when the screen opens, and the phone keeps the answer.
+  useEffect(() => {
+    if (standing === 'ready' && client) void client.ask(polishCall(null), false).then(onChanged);
+  }, [standing, client, onChanged]);
+  useEffect(() => onSent((sent) => (sent.conversationId === 'polish' ? onChanged() : undefined)), [onSent, onChanged]);
+  const press = useCallback(async () => {
+    if (!client || !row.enabled) return;
+    const next = polishPress(row);
+    if (next.kind === 'discard') client.discard(next.id);
+    else await client.submit(polishCall(next.polish), '');
+    refresh();
+    onChanged();
+  }, [client, row, refresh, onChanged]);
+  const pressed = useRef(false);
+  useEffect(() => {
+    // A launch presses once the switch can be pressed: the Mac is known once the hub has read it.
+    if (!pressAtLaunch || pressed.current || !client || !row.enabled) return;
+    pressed.current = true;
+    void press();
+  }, [pressAtLaunch, client, row.enabled, press]);
+  return (
+    <>
+      <Sec>{voiceCopy.polish}</Sec>
+      <Group>
+        <Row dimmed={!row.enabled} title={voiceCopy.polishRow} detail={voiceCopy.polishDetail} trailing={<Switch on={row.on} />} onPress={() => void press()} testID="polish-voice" />
+      </Group>
+      {row.note ? <Foot>{row.note}</Foot> : null}
+    </>
+  );
+}
+
 export function Voice() {
   const { space, work } = useWork();
-  const { tab: asked } = useLocalSearchParams<{ tab?: string }>();
+  const { tab: asked, polish: launchPolish } = useLocalSearchParams<{ tab?: string; polish?: string }>();
   const [tab, setTab] = useState<Tab>(asked === 'ideal' || asked === 'distance' ? asked : 'current');
   const [drafts, setDrafts] = useState<Record<string, string> | null>(null);
   const [failed, setFailed] = useState(false);
@@ -193,11 +230,7 @@ export function Voice() {
               </View>
             ) : null}
             {failed ? <Foot>{voiceCopy.saveFailed}</Foot> : null}
-            <Sec>{voiceCopy.polish}</Sec>
-            <Group>
-              <Row dimmed title={voiceCopy.polishRow} detail={voiceCopy.polishDetail} trailing={<Switch on={view.polish} />} testID="polish-voice" />
-            </Group>
-            <Foot>{voiceCopy.polishNeeds}</Foot>
+            <Polish known={view.polish} onChanged={read.reload} pressAtLaunch={process.env.EXPO_PUBLIC_E2E === '1' && launchPolish === '1'} />
             {view.log.length > 0 ? (
               <>
                 <Sec>{voiceCopy.log}</Sec>

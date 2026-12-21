@@ -20,6 +20,7 @@ pub use finder::{RevealTarget, SystemPane};
 pub use library::{FolderEntry, FolderEntryKind, FolderPreview, SpaceChoice};
 pub use links::{LinkAt, LinkRepairText};
 pub use phone_ai::{Flushed, FlushedOne, Queued, QueuedKind};
+pub use phone_bring_in::{CopiedFolder, LeftFile, LeftWhy};
 #[cfg(test)]
 mod archived_roots_tests;
 #[cfg(test)]
@@ -62,11 +63,16 @@ mod named_version;
 mod new_tree;
 mod notebook;
 mod phone_ai;
+mod phone_bring_in;
+#[cfg(test)]
+mod phone_bring_in_tests;
+mod phone_entries;
 mod phone_sync;
 #[cfg(test)]
 mod phone_sync_tests;
 #[cfg(test)]
 mod phone_tests;
+mod phone_tree;
 pub use phone_sync::{
     ConflictView, SyncChoice, SyncError, SyncProgress, SyncReport, SyncStage, SyncState,
 };

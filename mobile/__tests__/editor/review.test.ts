@@ -86,6 +86,14 @@ describe('the comments over the text', () => {
     const reply = answer(handle, { type: 'ask', request: 2, question: { kind: 'selection' } });
     expect(reply).toEqual({ kind: 'selection', selection: null });
   });
+
+  it('takes the words a test selects as hers, and changes nothing of the text', () => {
+    const handle = open();
+    handle.receive({ type: 'selectText', index: 1, from: 1, to: 5 });
+    const reply = answer(handle, { type: 'ask', request: 4, question: { kind: 'selection' } });
+    expect(reply.kind === 'selection' ? reply.selection?.quote : null).toBe('Mart');
+    expect(posted.some((message) => message.type === 'edit' || message.type === 'error')).toBe(false);
+  });
 });
 
 describe('the names of the roots and the norm over the text', () => {

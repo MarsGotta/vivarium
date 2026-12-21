@@ -24,7 +24,7 @@ use crate::mac_ai::{AiCall, AiContext, AiReply};
 use crate::store;
 
 /// How long a `Watch` waits on the Mac for news.
-const WATCH: Duration = Duration::from_secs(6);
+pub(super) const WATCH: Duration = Duration::from_secs(6);
 /// How long after the editor last said the author was typing the Mac's part is hers and a phone's request waits.
 const TYPING: Duration = Duration::from_secs(30);
 /// How many requests the Mac remembers having started.
@@ -42,13 +42,15 @@ pub(crate) struct PhoneAi {
     runs: Mutex<BTreeMap<String, Followed>>,
     news: Condvar,
     /// Held while a request that starts a run is answered, so that the same request never starts two.
-    starting: Mutex<()>,
+    pub(super) starting: Mutex<()>,
     /// Held while the phone's queue is read and written.
     queue: Mutex<()>,
     /// Held across a flush of the phone's queue, so that two never send the same request.
     flushing: tokio::sync::Mutex<()>,
     /// Held across a sync of the phone, so that the ones the app starts and the ones a request starts go one after the other.
     pub(super) syncing: tokio::sync::Mutex<()>,
+    /// The canon attributions the Mac runs for phones.
+    pub(super) attributions: super::phone_entries::Attributions,
 }
 
 struct Followed {
@@ -57,7 +59,7 @@ struct Followed {
     done: bool,
 }
 
-fn guard<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+pub(super) fn guard<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -125,14 +127,16 @@ impl Here {
 }
 
 /// The word the phone is told for a refusal, and what the engine said.
-fn refusal(error: &EngineError) -> AiReply {
+pub(super) fn refusal(error: &EngineError) -> AiReply {
     let reason = match error {
         EngineError::NotASpace => "noSpace",
         EngineError::NotFound(_) => "notFound",
         EngineError::ExternalEditConflict | EngineError::StaleComment => "stale",
         EngineError::Locked => "locked",
         EngineError::Invalid(why)
-            if why.contains("another editorial run") || why.contains("still being written") =>
+            if why.contains("another editorial run")
+                || why.contains("still being written")
+                || why.contains("run is already active") =>
         {
             "busy"
         }
@@ -145,7 +149,7 @@ fn refusal(error: &EngineError) -> AiReply {
     }
 }
 
-fn json<T: Serialize>(value: &T) -> Result<serde_json::Value, AiReply> {
+pub(super) fn json<T: Serialize>(value: &T) -> Result<serde_json::Value, AiReply> {
     serde_json::to_value(value).map_err(|error| AiReply::Refused {
         reason: "bad".to_owned(),
         detail: error.to_string(),
@@ -158,7 +162,7 @@ fn json<T: Serialize>(value: &T) -> Result<serde_json::Value, AiReply> {
 
 const SEEN: &str = "ai-seen.json";
 
-fn seen(folder: &Path, id: &str) -> Option<String> {
+pub(super) fn seen(folder: &Path, id: &str) -> Option<String> {
     let known: Vec<(String, String)> =
         serde_json::from_slice(&fs::read(folder.join(SEEN)).ok()?).ok()?;
     known
@@ -167,7 +171,7 @@ fn seen(folder: &Path, id: &str) -> Option<String> {
         .map(|(_, started)| started)
 }
 
-fn remember(folder: &Path, id: &str, started: &str) {
+pub(super) fn remember(folder: &Path, id: &str, started: &str) {
     let mut known: Vec<(String, String)> = fs::read(folder.join(SEEN))
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
@@ -228,6 +232,13 @@ impl Engine {
             AiCall::DraftState { work_id, branch_id } => {
                 self.phone_draft_state(&work_id, &branch_id)
             }
+            AiCall::DiscussTree {
+                draft, question, ..
+            } => self.phone_discuss_tree(*draft, question),
+            entry @ (AiCall::Polish { .. }
+            | AiCall::Attribute { .. }
+            | AiCall::Attribution { .. }
+            | AiCall::DecideLine { .. }) => self.serve_entry(context, entry),
         }
     }
 
@@ -262,7 +273,12 @@ impl Engine {
     /// Makes the work the one the Mac's engine serves, and the part its open one, so that a run starts on the Mac's own copy.
     /// The author is never moved from a part she is typing in: then the request waits (`busy`). Nothing is opened for a request
     /// while another run is under way when it would start one.
-    fn serving(&self, work_id: &str, branch: Option<&str>, starts: bool) -> Result<(), AiReply> {
+    pub(super) fn serving(
+        &self,
+        work_id: &str,
+        branch: Option<&str>,
+        starts: bool,
+    ) -> Result<(), AiReply> {
         let here = self.what_is_open(work_id, branch);
         // The engine has one open work and one open part, and the desktop's save, autosave and proposals act on them: a phone request
         // never moves them. While the desktop holds another work or part, the request waits.
@@ -489,6 +505,12 @@ pub enum QueuedKind {
     Chat,
     /// A draft the author asked for.
     Draft,
+    /// A turn of a new tree's conversation.
+    Tree,
+    /// «Pulir mi voz» turned on or off.
+    Polish,
+    /// An attribution of a canon document.
+    Canon,
 }
 
 /// Something she asked of the Mac's team that the Mac has not taken yet.
@@ -574,6 +596,9 @@ fn words_of(call: &AiCall) -> (QueuedKind, String) {
             ..
         } => (QueuedKind::Draft, shown(direction)),
         AiCall::Draft { .. } => (QueuedKind::Draft, String::new()),
+        AiCall::DiscussTree { question, .. } => (QueuedKind::Tree, shown(question)),
+        AiCall::Polish { .. } => (QueuedKind::Polish, String::new()),
+        AiCall::Attribute { .. } => (QueuedKind::Canon, String::new()),
         _ => (QueuedKind::Chat, String::new()),
     }
 }
@@ -728,11 +753,13 @@ impl Engine {
         session: &mut Session,
         item: &Queued,
     ) -> Result<Taken, super::SyncError> {
-        let started = match session.ai(item.call.clone()).await? {
+        let started = match self.send_one(session, item).await? {
             AiReply::Started {
                 conversation_id, ..
             } => conversation_id,
-            AiReply::Draft { .. } => "draft".to_owned(),
+            reply @ (AiReply::Draft { .. }
+            | AiReply::Polish { .. }
+            | AiReply::Attribution { .. }) => self.taken_entry(&reply),
             AiReply::Refused { reason, detail } if reason == "busy" => {
                 // It stays in the queue, and says why: the Mac is in use or running something.
                 self.settle(
@@ -777,6 +804,8 @@ impl Engine {
                 .await?;
         }
         let mut session = Session::open(identity, target).await?;
-        Ok(session.ai(call).await?)
+        let reply = session.ai(call).await?;
+        self.keep_from_mac(&reply);
+        Ok(reply)
     }
 }

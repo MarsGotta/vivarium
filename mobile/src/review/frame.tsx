@@ -2,13 +2,14 @@
 // part (`.vm-sheet`, 14 points of radius, a grabber, a 50 point header). On the iPad it is the 340 point column to the right of the
 // text, as on the Mac (`.vt-panel`), for as long as it is needed.
 import { type ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
 import { review as words } from '../model/copy';
-import { shellFor } from '../model/layout';
+import { BAR, PANEL, panelPlacement, shellFor } from '../model/layout';
 import { usePalette, withAlpha } from '../theme/palette';
 import { IconButton } from '../ui/kit';
+import { AppModal } from '../ui/modal';
+import { useInsets } from '../ui/insets';
 
 /** The boards ring the grouped lists of the iPhone's sheets (`.vm[data-bg="papel"] .vm-group`); the iPad's column has none. */
 export function useRing(): boolean {
@@ -36,11 +37,11 @@ export function PhoneSheet({
   children: ReactNode;
 }) {
   const p = usePalette();
-  const insets = useSafeAreaInsets();
+  const insets = useInsets();
   const { height } = useWindowDimensions();
   const start = Math.min(top, Math.max(insets.top + 44, height - 320));
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <AppModal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable accessibilityLabel={words.close} onPress={onClose} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: withAlpha(p.scrimRgb, 0.28) }} />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -72,15 +73,33 @@ export function PhoneSheet({
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </AppModal>
   );
 }
 
-/** `.vt-panel`: the iPad's column, 340 points, with the header the review gives it. */
-export function SidePanel({ header, testID, children }: { header: ReactNode; testID: string; children: ReactNode }) {
+/**
+ * `.vt-panel`: the iPad's column, 340 points, with the header the review gives it. Beside the text when
+ * the window has room for both (`panelPlacement`), and over the text's right edge when it has not.
+ */
+export function SidePanel({ header, testID, fromTop, children }: { header: ReactNode; testID: string; fromTop?: boolean; children: ReactNode }) {
   const p = usePalette();
+  const insets = useInsets();
+  const { width } = useWindowDimensions();
+  const over = panelPlacement(width) === 'over';
   return (
-    <View testID={testID} style={{ width: 340, borderLeftWidth: 1, borderLeftColor: p.line, backgroundColor: p.panel }}>
+    <View
+      testID={testID}
+      style={{
+        width: PANEL,
+        borderLeftWidth: 1,
+        borderLeftColor: p.line,
+        backgroundColor: p.panel,
+        // Beside the writing column it runs from the top of the screen (the board's `.vt-panel`); over it, it starts under the bar.
+        ...(over
+          ? { position: 'absolute', top: fromTop ? insets.top + BAR : 0, right: 0, bottom: 0, boxShadow: `-12px 0 32px -16px ${withAlpha(p.shadowRgb, 0.3)}` }
+          : { paddingTop: fromTop ? insets.top : 0 }),
+      }}
+    >
       <View style={{ height: 50, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12 }}>{header}</View>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 4, paddingBottom: 24, flexGrow: 1 }}>
         {children}

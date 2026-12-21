@@ -365,8 +365,13 @@ export const ai = {
     consistency: 'Lee esta parte contra lo publicado y «Quién sabe qué», y propón las correcciones de continuidad que veas.',
     copyedit: 'Haz una corrección fina de esta parte: puntuación y estilo, sin cambiar lo que digo.',
     close: 'Prepara el cierre de esta parte: lo que hay que apuntar en las raíces, la escaleta y el cuaderno.',
-    voice: 'Revisa mi voz con lo último que he escrito y propón cómo pulirla.',
-    canon: 'Atribuye con tu criterio quién dice cada línea del canon de esta obra y propón los cambios.',
-    root: (name: string) => `Tengo una pregunta sobre la raíz «${name}»: `,
+  },
+  /** The entry points that are not the part's chat: «Pulir mi voz», «Atribuir con la IA» and «Preguntar sobre esta raíz». */
+  entries: {
+    polishOn: 'Pediste activarlo. {state}',
+    polishOff: 'Pediste desactivarlo. {state}',
+    chat: 'Chat',
+    cancel: 'Cancelar',
+    noPart: 'Para preguntar sobre una raíz hace falta una parte escrita en esta obra.',
   },
 } as const;

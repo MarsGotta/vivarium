@@ -5,7 +5,7 @@ import type { DeliveryPlan, StripDay, WhereDay } from '../../../engine/bindings'
 import { type Unit, bufferLine, planHeading, stripLabel, stripState, stripTitle } from '../../../rules/where-we-are';
 
 /**
- * The delivery calendar, from Cuaderno › Entregas: what the plan asks («Una parte al día hasta el 27»), the buffer said
+ * The delivery calendar, from Cuaderno › Entregas: what the plan asks («Una parte al día hasta el 26»), the buffer said
  * calmly, and the days from six days ago to the plan's last one, each drawn by shape: full out, dashed missed, empty planned.
  */
 @Component({

@@ -292,6 +292,7 @@ fn can_write(path: &Path) -> bool {
             "conversations",
             "close",
             "propagation",
+            "canon",
         ]
         .iter()
         .any(|folder| {
@@ -420,6 +421,22 @@ mod tests {
         check.check(&stop)?;
         assert!(store.write(&other, b"{}", &hash(b"[]")).is_ok());
         check.check(&stop)
+    }
+
+    #[test]
+    fn canon_4_an_attributions_proposals_may_change_through_the_store_and_only_through_it()
+    -> io::Result<()> {
+        let work = tempfile::tempdir()?;
+        let mut store = Store::default();
+        let check = store.review_integrity(Directory::open(work.path())?);
+        let stop = CancellationToken::new();
+        check.check(&stop)?;
+        let at = Path::new(".vivarium/canon/noche.md.json");
+        store.create_inside(&Directory::open(work.path())?, at, b"{}", true)?;
+        check.check(&stop)?;
+        std::fs::write(work.path().join(at), b"[]")?;
+        assert!(check.check(&stop).is_err());
+        Ok(())
     }
 
     #[test]

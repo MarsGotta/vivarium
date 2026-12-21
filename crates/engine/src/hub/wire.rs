@@ -3,6 +3,7 @@
 //! and are read up to [`SYNC_FRAME`].
 
 use crate::mac_ai::{AiCall, AiReply};
+use crate::mac_bring_in::{BringInCall, BringInReply};
 use crate::sync::{Call, Reply};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -15,7 +16,7 @@ pub(super) const MAX_FRAME: usize = 16 * 1024;
 pub(super) const SYNC_FRAME: usize = 8 * 1024 * 1024;
 
 /// The version of this conversation, announced in the Mac's `hello`: 2 added the sync, 3 the AI through the Mac.
-pub(super) const PROTOCOL: u32 = 3;
+pub(super) const PROTOCOL: u32 = 4;
 
 /// What the phone asks.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -29,6 +30,8 @@ pub(super) enum Request {
     Sync { call: Call },
     /// A request for the Mac's editorial team: only a paired phone is heard.
     Ai { call: AiCall },
+    /// A step of bringing a folder in, done by the Mac's engine: only a paired phone is heard.
+    BringIn { call: BringInCall },
 }
 
 /// What the Mac answers.
@@ -50,6 +53,8 @@ pub(super) enum Response {
     Sync { reply: Reply },
     /// The Mac's answer to a request for its editorial team.
     Ai { reply: AiReply },
+    /// The Mac's answer to a step of bringing a folder in.
+    BringIn { reply: BringInReply },
     /// The Mac does not know the request.
     Unknown,
 }
