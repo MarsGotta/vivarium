@@ -10,7 +10,7 @@
 //! text reaches the phone by the next sync. Nothing here applies model text on the phone.
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, Condvar, Mutex, PoisonError};
+use std::sync::{Arc, Condvar, Mutex};
 
 use super::phone_ai::{WATCH, guard, json, refusal, remember, seen};
 use super::{Engine, lock};
@@ -20,13 +20,13 @@ use crate::payload::ReviewStage;
 
 /// How a canon document's attribution stands on the Mac.
 #[derive(Debug, Clone, Copy, Default)]
-struct Attributing {
+pub(super) struct Attributing {
     version: u64,
-    running: bool,
-    stage: Option<ReviewStage>,
+    pub(super) running: bool,
+    pub(super) stage: Option<ReviewStage>,
 }
 
-/// The attributions the Mac runs for phones, by work and document, and the news a phone waits for.
+/// The attributions and the closes the Mac runs for phones, by work and document, and the news a phone waits for.
 #[derive(Default)]
 pub(crate) struct Attributions {
     runs: Mutex<BTreeMap<String, Attributing>>,
@@ -50,21 +50,19 @@ impl Attributions {
         self.news.notify_all();
     }
 
-    fn now(&self, key: &str) -> Attributing {
+    pub(super) fn now(&self, key: &str) -> Attributing {
         guard(&self.runs).get(key).copied().unwrap_or_default()
     }
 
     /// Waits a few seconds while the run goes on and the phone has seen its last news.
-    fn past(&self, key: &str, seen: u64) -> Attributing {
-        let runs = guard(&self.runs);
-        let (runs, _) = self
+    pub(super) fn wait(&self, work_id: &str, document: &str, seen: u64) {
+        let key = key_of(work_id, document);
+        let _ = self
             .news
-            .wait_timeout_while(runs, WATCH, |runs| {
-                runs.get(key)
+            .wait_timeout_while(guard(&self.runs), WATCH, |runs| {
+                runs.get(&key)
                     .is_some_and(|run| run.running && run.version <= seen)
-            })
-            .unwrap_or_else(PoisonError::into_inner);
-        runs.get(key).copied().unwrap_or_default()
+            });
     }
 }
 
@@ -83,14 +81,9 @@ impl Engine {
                 document,
             } => self.phone_attribute(context, &id, &work_id, &document),
             AiCall::Attribution {
-                work_id,
-                document,
-                seen,
+                work_id, document, ..
             } => {
-                let run = self
-                    .phone_ai
-                    .attributions
-                    .past(&key_of(&work_id, &document), seen);
+                let run = self.phone_ai.attributions.now(&key_of(&work_id, &document));
                 self.attribution_reply(&work_id, &document, run)
             }
             AiCall::DecideLine {
@@ -101,6 +94,12 @@ impl Engine {
             } => self.phone_decide_line(&work_id, &document, &line, action),
             AiCall::RecordTree { id, record } => self.phone_record_tree(context, &id, &record),
             AiCall::Record { id, record } => self.phone_record(context, &id, record),
+            AiCall::Close {
+                id,
+                work_id,
+                branch_id,
+                step,
+            } => self.phone_close(context, &id, (&work_id, &branch_id), step),
             setting @ (AiCall::Models { .. } | AiCall::Spelling { .. }) => {
                 self.serve_setting(context, setting)
             }
@@ -157,11 +156,17 @@ impl Engine {
             Err(error) => return refusal(&error),
         };
         remember(context.folder, id, "canon");
-        self.phone_ai.attributions.change(&key, true, None);
+        self.follow_run(&key, receive);
+        self.attribution_reply(work_id, document, self.phone_ai.attributions.now(&key))
+    }
+
+    /// Keeps how a run a phone asked for stands until it ends.
+    pub(super) fn follow_run(&self, key: &str, receive: std::sync::mpsc::Receiver<ReviewStage>) {
+        self.phone_ai.attributions.change(key, true, None);
         let followed = Arc::clone(&self.phone_ai);
-        let waits = key.clone();
+        let waits = key.to_owned();
         let spawned = std::thread::Builder::new()
-            .name("vivarium-phone-canon".to_owned())
+            .name("vivarium-phone-run".to_owned())
             .spawn(move || {
                 let stage = receive.recv().unwrap_or(ReviewStage::Error);
                 followed.attributions.change(&waits, false, Some(stage));
@@ -170,9 +175,8 @@ impl Engine {
             // The run goes on; only its end will not be told.
             self.phone_ai
                 .attributions
-                .change(&key, false, Some(ReviewStage::Error));
+                .change(key, false, Some(ReviewStage::Error));
         }
-        self.attribution_reply(work_id, document, self.phone_ai.attributions.now(&key))
     }
 
     /// The document as the Mac reads it, with what the AI proposed beside its lines, and how its attribution stands.

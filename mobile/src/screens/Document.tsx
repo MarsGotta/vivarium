@@ -1,8 +1,8 @@
 // The work's documents as views (P19): the Escaleta, the Semilla, the Tono, Dónde estamos and the practice guide. Each is plain
 // Markdown that the view only reads; «Texto» opens the same file in the writing screen, and the few changes a view makes are edits of
 // the author's own paragraph through the engine's store.
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useMemo } from 'react';
 import { Alert } from 'react-native';
 
 import { Donde } from '../docs/donde';
@@ -112,14 +112,7 @@ function Body({ kind, data, work, view, author, now, savedAt, act }: { kind: Exc
 function WhereDocument({ frame, work, view }: { frame: Frame; work: string; view: WorkView | null }) {
   const { space, current } = useSpace();
   const read = useRead<WhereWeAreView>(space && work ? () => JSON.parse(space.whereWeAreView(work, nowSeconds(), zoneSeconds())) as WhereWeAreView : null, [space, work]);
-  const first = useRef(true);
   const { reload } = read;
-  useFocusEffect(
-    useCallback(() => {
-      if (first.current) first.current = false;
-      else reload();
-    }, [reload]),
-  );
   const model = useMemo(
     () => (read.value && view ? whereModel(read.value, unitOf(view) ?? undefined, current?.title ?? view.title, (place) => placeName(place, { nodes: view.nodes, documents: view.documents })) : null),
     [read.value, view, current?.title],

@@ -21,7 +21,7 @@ export function Sec({ children, more, onMore, first, testID }: { children: React
       {more ? (
         <Pressable
           testID={testID}
-          accessibilityRole="button"
+          accessibilityRole={onMore ? 'button' : undefined}
           accessibilityLabel={more}
           accessibilityState={{ disabled: !onMore }}
           disabled={!onMore}
@@ -71,8 +71,6 @@ export interface RowProps {
   /** `.vm-r`: the quiet word on the right. */
   readonly meta?: string;
   readonly chevron?: 'right' | 'down';
-  /** A drawn row that leads to a later wave: it looks as drawn and does nothing. */
-  readonly inert?: boolean;
   /** A row that is drawn dimmed and cannot be pressed. */
   readonly dimmed?: boolean;
   readonly warn?: boolean;
@@ -86,13 +84,13 @@ export interface RowProps {
 /** `.vm-row`: 44 points tall at the least, 17 points of text, an icon in moss, a word and a chevron on the right. */
 export function Row(props: RowProps) {
   const p = usePalette();
-  const { icon, indent, current, strong, title, titleStyle, detail, meta, chevron, inert, dimmed, warn, leading, trailing, onPress, separator, testID } = props;
+  const { icon, indent, current, strong, title, titleStyle, detail, meta, chevron, dimmed, warn, leading, trailing, onPress, separator, testID } = props;
   const left = indent === 2 ? 60 : indent === 1 ? 40 : 16;
   const pressable = onPress !== undefined && !dimmed;
   return (
     <Pressable
       testID={testID}
-      accessibilityRole={pressable || inert ? 'button' : undefined}
+      accessibilityRole={pressable ? 'button' : undefined}
       accessibilityState={{ disabled: !pressable, selected: current ?? false }}
       accessibilityLabel={[title, detail, meta].filter(Boolean).join(', ')}
       disabled={!pressable}
@@ -186,7 +184,7 @@ export function Btn({
 }
 
 /** `.vm-card`: a raised sheet with a hairline ring. */
-export function Card({ children, style, ring, wash, testID, onPress, inert }: { children: ReactNode; style?: StyleProp<ViewStyle>; ring?: boolean; wash?: boolean; testID?: string; onPress?: () => void; inert?: boolean }) {
+export function Card({ children, style, ring, wash, testID, onPress }: { children: ReactNode; style?: StyleProp<ViewStyle>; ring?: boolean; wash?: boolean; testID?: string; onPress?: () => void }) {
   const p = usePalette();
   const body: ViewStyle = {
     backgroundColor: wash ? p.mossWash : p.raised,
@@ -195,9 +193,9 @@ export function Card({ children, style, ring, wash, testID, onPress, inert }: { 
     paddingHorizontal: 16,
     boxShadow: ring ? `0 0 0 2px ${p.moss}` : wash ? `0 0 0 1px ${withAlpha(p.mossRgb, 0.16)}` : `0 0 0 1px ${p.line}`,
   };
-  if (!onPress && !inert) return <View testID={testID} style={[body, style]}>{children}</View>;
+  if (!onPress) return <View testID={testID} style={[body, style]}>{children}</View>;
   return (
-    <Pressable testID={testID} accessibilityRole="button" accessibilityState={{ disabled: !onPress }} onPress={onPress} style={[body, style]}>
+    <Pressable testID={testID} accessibilityRole="button" onPress={onPress} style={[body, style]}>
       {children}
     </Pressable>
   );

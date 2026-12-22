@@ -41,8 +41,8 @@ function Connections() {
     // Looking again when the screen opens: the Mac may have come back since the app last met it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const offline = state.kind === 'none' || state.kind === 'offline' || state.kind === 'forgotten';
-  const known = (value: boolean | undefined) => (value === undefined ? words.unknown : value ? words.connected : words.notConnected);
+  const offline = state.kind !== 'connected' && state.kind !== 'checking';
+  const known = (value: boolean | null | undefined) => (value == null ? words.unknown : value ? words.connected : words.notConnected);
   return (
     <>
       <Group testID="connections">
@@ -60,6 +60,7 @@ function Connections() {
         {sync.line.kind !== 'none' ? (
           <Row
             title={sync.line.text}
+            detail={sync.line.detail}
             warn={sync.line.kind === 'choose'}
             chevron={sync.line.kind === 'choose' ? 'right' : undefined}
             onPress={sync.line.kind === 'choose' ? sync.openSheet : undefined}

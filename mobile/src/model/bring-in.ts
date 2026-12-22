@@ -44,7 +44,7 @@ export function parseReply(text: string): BringInReply {
 }
 
 /** Why a file of the picked folder was not copied (`LeftWhy`). */
-export type LeftWhy = 'tooBig' | 'tooMany' | 'notDownloaded' | 'unreadable';
+export type LeftWhy = 'tooBig' | 'notDownloaded' | 'unreadable';
 
 /** What a copy of a picked folder came to (`CopiedFolder`). */
 export interface CopiedFolder {
@@ -344,9 +344,24 @@ export function leftLine(copied: CopiedFolder): string | null {
   return copied.left.length === 1 ? fill(copy.left.one, { list }) : fill(copy.left.many, { count: String(copied.left.length), list });
 }
 
-/** Why a copy failed, from what the engine said. */
+const GB = 1e9;
+const NUMBERS = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 });
+
+/** What a folder weighs, as Files writes it: «1,07 GB», «640 MB». */
+function weight(bytes: number): string {
+  return bytes >= GB ? `${NUMBERS.format(bytes / GB)} GB` : `${NUMBERS.format(Math.ceil(bytes / 1e6))} MB`;
+}
+
+/** Why a copy failed, from what the engine said: the bridge's error keeps it inside, not in its message. */
 export function copyFailure(error: unknown): string {
-  return /not a folder to bring in/.test(String(error)) ? copy.notAFolder : copy.copyFailed;
+  const { tag, inner } = (error ?? {}) as { readonly tag?: unknown; readonly inner?: Record<string, unknown> };
+  if (tag === 'FolderTooBig' && inner) {
+    const [bytes, mostBytes, files, mostFiles] = [inner.bytes, inner.mostBytes, inner.files, inner.mostFiles].map(Number);
+    return bytes > mostBytes
+      ? fill(copy.tooHeavy, { size: weight(bytes), limit: weight(mostBytes) })
+      : fill(copy.tooManyFiles, { count: NUMBERS.format(files), limit: NUMBERS.format(mostFiles) });
+  }
+  return /not a folder to bring in/.test(`${String(error)} ${String(inner?.detail)}`) ? copy.notAFolder : copy.copyFailed;
 }
 
 /** Where the picked folder lives, as Files names it: «iCloud Drive › tidewater», «En mi iPhone › tidewater». */

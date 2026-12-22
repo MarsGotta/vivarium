@@ -11,6 +11,7 @@ import { createError, discussCall, isEmpty, kitOf, named, newDraft, parseOptions
 import { useAi } from './ai-context';
 import { useSpace } from './space-context';
 import { notifySaved } from './sync-events';
+import { useEngine } from './use-fresh';
 
 /** What the bridge's `Space` offers for this (`crates/mobile/src/new_tree.rs`). */
 export interface TreeSpace {
@@ -235,7 +236,7 @@ export function useNewTree(resumeId: string | null): NewTreeController {
   };
 }
 
-function readDrafts(tree: TreeSpace | null, _round: unknown): readonly TreeDraft[] {
+function readDrafts(tree: TreeSpace | null): readonly TreeDraft[] {
   if (!tree || typeof tree.newTreeOptions !== 'function') return [];
   try {
     return parseOptions(tree.newTreeOptions()).drafts;
@@ -246,10 +247,10 @@ function readDrafts(tree: TreeSpace | null, _round: unknown): readonly TreeDraft
 
 /** The conversations kept to take up again, which the library offers to resume or discard, as the desktop's does. */
 export function useTreeDrafts(): { readonly drafts: readonly TreeDraft[]; readonly discard: (id: string) => void } {
-  const { space, reading, reload } = useSpace();
+  const { space, reload } = useSpace();
   const tree = (space as unknown as TreeSpace | null | undefined) ?? null;
-  // The space is read again (`reading`) when the new-tree screen keeps or creates something, and the drafts with it.
-  const drafts = useMemo(() => readDrafts(tree, reading), [tree, reading]);
+  // The space is read again when the new-tree screen keeps or creates something, and the drafts with it.
+  const drafts = useEngine(() => readDrafts(tree), [tree]);
   const discard = useCallback(
     (id: string) => {
       try {

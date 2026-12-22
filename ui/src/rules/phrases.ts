@@ -12,7 +12,8 @@ export function lowerFirst(text: string): string {
   return text.charAt(0).toLocaleLowerCase('es') + text.slice(1);
 }
 
-function joinWith(words: readonly string[], last: string): string {
+/** «Tu voz, Preferencias y el chat»: the words one after another, with `last` before the last one. */
+export function joinWith(words: readonly string[], last: string): string {
   if (words.length < 2) return words.join('');
   return `${words.slice(0, -1).join(', ')} ${last} ${words[words.length - 1]}`;
 }

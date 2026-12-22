@@ -58,8 +58,7 @@ export class UnknownNamesStore {
   /** «Nueva raíz»: the new root's form opens with the word as its name. */
   newRoot(card: UnknownNameCard, kind: RootType): void {
     void this.work.enterRoots(() => {
-      this.work.roots.prepare(kind, null);
-      this.work.roots.name.set(card.word);
+      this.work.roots.prepare(kind, null, card.word);
       return Promise.resolve();
     });
   }

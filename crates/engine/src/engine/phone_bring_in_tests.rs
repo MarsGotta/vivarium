@@ -201,6 +201,32 @@ fn a_folder_the_desktop_would_not_bring_in_is_not_copied() -> Test {
     Ok(())
 }
 
+/// Half a folder would be brought in as if it were whole: one that is more than a sync takes is refused with its size and the limit,
+/// before anything of it is copied.
+#[test]
+fn a_folder_that_is_more_than_travels_is_refused_whole_with_its_size_and_the_limit() -> Test {
+    let phone = phone()?;
+    let (_outside, source) = picked()?;
+    let before = tree(phone.root.path())?;
+    let mut weighed = 0;
+    for take in 0..18_u64 {
+        let recording = fs::File::create(source.join(format!("bible/toma-{take}.m4a")))?;
+        recording.set_len(60 * 1024 * 1024)?;
+        weighed += 60 * 1024 * 1024;
+    }
+    let refused = phone.engine.copy_in_folder(&source, "", &|_, _| {});
+    let Err(crate::EngineError::FolderTooBig {
+        bytes, most_bytes, ..
+    }) = refused
+    else {
+        return Err(format!("{refused:?}").into());
+    };
+    assert_eq!(most_bytes, 1024 * 1024 * 1024);
+    assert!(bytes > weighed, "{bytes}");
+    assert_eq!(tree(phone.root.path())?, before, "nothing was copied");
+    Ok(())
+}
+
 #[test]
 fn only_a_phone_copies_a_folder_in() -> Test {
     let root = tempfile::tempdir()?;

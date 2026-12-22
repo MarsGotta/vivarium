@@ -5,12 +5,18 @@ import { Pressable, Text, View } from 'react-native';
 
 import { useSpace } from '../lib/space-context';
 import { branches } from '../model/copy';
-import { ancestorsOf, openAtStart, ramasModel, type BranchRow } from '../model/ramas';
+import { ancestorsOf, openAtStart, ramasModel, type BranchRow, type FollowCard } from '../model/ramas';
 import { usePalette } from '../theme/palette';
 import { Icon } from '../ui/Icon';
-import { Card, Eyebrow, Group, IconButton, Row, Sec, prose } from '../ui/kit';
+import { Card, Eyebrow, Group, Row, Sec, prose } from '../ui/kit';
 import { NavBar, PhoneBody, PhoneScreen } from '../shell/phone';
 import { SideRow, SideSec } from '../shell/wide';
+
+/** What the «Seguir en…» card does: it opens the part she follows, when the engine says which one that is. */
+function followed(follow: FollowCard, write: (row: Pick<BranchRow, 'id' | 'label'>) => void): (() => void) | undefined {
+  const { branchId, title } = follow;
+  return branchId ? () => write({ id: branchId, label: title }) : undefined;
+}
 
 /** The tree of the open work, and which of its branches are open. */
 function useBranches() {
@@ -19,7 +25,10 @@ function useBranches() {
   const resume = current && reading ? (reading.resumes[current.id] ?? null) : null;
   // The part she is writing in, when she is: its way down stays open and its row is the current one.
   const { part: writing } = useGlobalSearchParams<{ part?: string }>();
-  const [toggled, setToggled] = useState<ReadonlySet<string> | null>(null);
+  // What she opened and closed, kept for each work: another one's branches are other ids.
+  const work = current?.id ?? '';
+  const [byWork, setToggled] = useState<ReadonlyMap<string, ReadonlySet<string>>>(new Map());
+  const toggled = byWork.get(work);
   const open = useMemo(
     () => toggled ?? (view ? new Set([...openAtStart(view.nodes, resume), ...(writing ? ancestorsOf(view.nodes, writing) : [])]) : new Set<string>()),
     [toggled, view, resume, writing],
@@ -29,10 +38,10 @@ function useBranches() {
     const next = new Set(open);
     if (next.has(row.id)) next.delete(row.id);
     else next.add(row.id);
-    setToggled(next);
+    setToggled(new Map(byWork).set(work, next));
   };
   /** Opens a part to write in it: the editor takes the document id the engine resolves. */
-  const write = (row: BranchRow) => {
+  const write = (row: Pick<BranchRow, 'id' | 'label'>) => {
     if (current) router.push({ pathname: '/escribir', params: { work: current.id, part: row.id, title: row.label } });
   };
   /** Opens one of the work's documents as a view. */
@@ -62,11 +71,10 @@ export function PhoneBranches() {
             </Pressable>
           ) : undefined
         }
-        actions={<IconButton name="plus" label={branches.newBranch} disabled testID="new-branch" />}
       />
       <PhoneBody>
         {model?.follow ? (
-          <Card wash inert testID="follow" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Card wash onPress={followed(model.follow, write)} testID="follow" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ flex: 1 }}>
               <Eyebrow color={p.moss}>{model.follow.eyebrow}</Eyebrow>
               <Text style={[prose(), { fontSize: 20, lineHeight: 26, marginTop: 2, color: p.ink }]}>{model.follow.title}</Text>
@@ -85,7 +93,7 @@ export function PhoneBranches() {
         ) : null}
         {model ? (
           <>
-            <Sec more={branches.edit}>{model.heading}</Sec>
+            <Sec>{model.heading}</Sec>
             <Group testID="branch-rows">
               {model.rows.map((row) => (
                 <Row
@@ -122,10 +130,10 @@ export function SidebarBranches() {
         row.depth === 0 ? (
           <SideRow
             key={row.id}
-            icon={row.open ? 'chevron-down' : 'chevron-right'}
+            icon={row.container ? (row.open ? 'chevron-down' : 'chevron-right') : undefined}
             title={row.label}
-            onPress={row.container ? () => toggle(row) : undefined}
-            inert={!row.container}
+            current={!row.container && row.id === writing}
+            onPress={row.container ? () => toggle(row) : () => write(row)}
             testID={`row-${row.id}`}
           />
         ) : (

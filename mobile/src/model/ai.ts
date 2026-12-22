@@ -3,9 +3,9 @@
 // runs and every decision belong to the Mac's engine; this file only turns what it answers into what the screens draw. Pure, so
 // Jest runs it without the phone.
 import { es, fill } from '@ui/copy/es';
-import type { CanonDocumentView, ChatProposal, ChatStage, ChatTurn, Conversation, DraftState, Effort, ReviewStage, SpellingSettings, Task, TaskRoute } from '@engine/bindings';
+import type { CanonDocumentView, ChatProposal, ChatStage, ChatTurn, Conversation, CycleClose, DraftState, Effort, ReviewStage, SpellingSettings, Task, TaskRoute } from '@engine/bindings';
 
-import { ai } from './copy';
+import { ai, sync } from './copy';
 import type { LinkState, MacFacts } from './link';
 
 /** What the Mac answers, as the engine's `AiReply` writes it. */
@@ -20,6 +20,7 @@ export type AiReply =
   | { readonly type: 'attribution'; readonly version: number; readonly running: boolean; readonly stage: ReviewStage | null; readonly view: CanonDocumentView }
   | { readonly type: 'models'; readonly routes: readonly TaskRoute[] }
   | { readonly type: 'spelling'; readonly settings: SpellingSettings }
+  | { readonly type: 'close'; readonly running: boolean; readonly stage: ReviewStage | null; readonly close: CycleClose }
   | { readonly type: 'refused'; readonly reason: string; readonly detail: string };
 
 export function parseReply(text: string): AiReply {
@@ -52,12 +53,13 @@ export function parseQueue(text: string): Queued[] {
 }
 
 /** How the Mac stands for the AI. */
-export type Standing = 'none' | 'away' | 'noAgent' | 'ready';
+export type Standing = 'none' | 'away' | 'slow' | 'version' | 'otherSpace' | 'noAgent' | 'ready';
 
 export function standingOf(link: LinkState, facts: MacFacts | null): Standing {
   if (link.kind === 'none' || link.kind === 'forgotten') return 'none';
+  if (link.kind === 'slow' || link.kind === 'version' || link.kind === 'otherSpace') return link.kind;
   if (link.kind !== 'connected') return 'away';
-  return facts && !facts.claude && !facts.codex ? 'noAgent' : 'ready';
+  return facts?.claude === false && facts.codex === false ? 'noAgent' : 'ready';
 }
 
 /** The one line the chat says when it has no Mac to ask, or none when it has. */
@@ -67,6 +69,12 @@ export function standingLine(standing: Standing): string | null {
       return ai.noMac;
     case 'away':
       return ai.away;
+    case 'slow':
+      return ai.slow;
+    case 'version':
+      return ai.version;
+    case 'otherSpace':
+      return ai.otherSpace;
     case 'noAgent':
       return ai.noAgent;
     case 'ready':
@@ -74,16 +82,27 @@ export function standingLine(standing: Standing): string | null {
   }
 }
 
+/** The word for a sync the Mac did not take, which a request needs before it. */
+function syncRefusal(reason: string): string | undefined {
+  return (ai.refusals as Record<string, string>)[reason] ?? (sync.problems as Record<string, string>)[reason];
+}
+
+/** Why a request still waits: the Mac is in use, has another space open, or has not been met. */
+export function waitingWord(item: Queued): string {
+  if (item.reason?.startsWith('busy')) return ai.busy;
+  return (item.reason && syncRefusal(item.reason)) || ai.waiting;
+}
+
 /** The state of a queued request, as it is shown beside what she wrote. */
 export function queueState(item: Queued): string {
-  if (item.state === 'waiting') return item.reason?.startsWith('busy') ? ai.busy : ai.waiting;
+  if (item.state === 'waiting') return waitingWord(item);
   const why = item.reason ? (ai.refusals as Record<string, string>)[item.reason] : undefined;
   return why ?? ai.refused;
 }
 
 /** The word for a refusal of the Mac. */
 export function refusalText(reason: string): string {
-  return (ai.refusals as Record<string, string>)[reason] ?? ai.refusals.bad;
+  return syncRefusal(reason) ?? ai.refusals.bad;
 }
 
 export type ProposalState = 'open' | 'accepted' | 'rejected';

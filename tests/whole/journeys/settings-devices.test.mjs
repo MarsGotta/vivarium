@@ -109,8 +109,8 @@ async function presents(browser, payload, name) {
 test('hub-2 · a phone with the token is only recorded when the author says «Conectar», and then shows in the list; «Quitar» closes the door', () => withConnections(async (browser) => {
   const payload = await openWindow(browser);
   const where = { port: payload.port, fingerprint: payload.fingerprint };
-  assert.equal(await exchange(makePhone('Sin pedir'), where, { type: 'hello' }), null, 'unpaired, the phone gets no answer');
-  assert.equal(await exchange(makePhone('Sin pedir'), where, { type: 'ai', call: { type: 'conversations', workId: 'tidewater' } }), null, 'unpaired, the Mac\'s team does not answer it either');
+  assert.deepEqual(await exchange(makePhone('Sin pedir'), where, { type: 'hello' }), { type: 'unpaired' }, 'unpaired, the phone is told only that');
+  assert.deepEqual(await exchange(makePhone('Sin pedir'), where, { type: 'ai', call: { type: 'conversations', workId: 'tidewater' } }), { type: 'unpaired' }, 'unpaired, the Mac\'s team does not answer it either');
   assert.deepEqual(await exchange(makePhone('Intruso'), where, { type: 'pair', token: '0'.repeat(64), name: 'Intruso' }), { type: 'refused' }, 'a wrong token');
 
   const { phone, socket, answer, asked } = await presents(browser, payload, 'iPhone de prueba');
@@ -128,7 +128,7 @@ test('hub-2 · a phone with the token is only recorded when the author says «Co
   assert.deepEqual(listed.rows[0].buttons, ['Quitar']);
 
   const hello = await exchange(phone, where, { type: 'hello' });
-  assert.deepEqual([hello.type, hello.protocol, hello.name], ['hello', 5, payload.name]);
+  assert.deepEqual([hello.type, hello.protocol, hello.name], ['hello', 6, payload.name]);
   assert.equal(typeof hello.claude, 'boolean');
   assert.equal(await exchange(makePhone('Tarde'), where, { type: 'pair', token: payload.token, name: 'Tarde' }), null, 'the token was spent');
 

@@ -1,7 +1,6 @@
-// A document's view read through the bridge, and the changes a view makes. It reads again when she comes back from the plain text, so a
-// paragraph she edited there shows as she saved it.
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+// A document's view read through the bridge, and the changes a view makes. `useRead` reads it again when she comes back from the plain text, so
+// a paragraph she edited there shows as she saved it.
+import { useCallback, useState } from 'react';
 import { ViewChange_Tags } from 'vivarium-bridge';
 
 import { today } from '../model/clock';
@@ -22,14 +21,7 @@ export function useDocView(kind: DocKind, work: string) {
     [space, work, kind],
   );
   const [problem, setProblem] = useState<Change | null>(null);
-  const first = useRef(true);
   const { reload } = read;
-  useFocusEffect(
-    useCallback(() => {
-      if (first.current) first.current = false;
-      else reload();
-    }, [reload]),
-  );
   /** Makes one change of the view over the revision it was read from, and reads the view again. */
   const act = useCallback(
     (action: DocumentViewAction | GuideViewAction): Change => {

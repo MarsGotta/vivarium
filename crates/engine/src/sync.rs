@@ -18,10 +18,11 @@ use crate::store::{Directory, hash};
 pub(crate) const MAX_FILE: u64 = 64 * 1024 * 1024;
 /// The most files a space may send in one listing.
 pub(crate) const MAX_FILES: usize = 20_000;
-/// The most bytes one sync takes into the Mac's inbox.
+/// The most bytes the Mac's inbox takes, and the most a folder brought in from the phone may weigh.
 pub(crate) const MAX_INBOX: u64 = 1024 * 1024 * 1024;
-/// The most bytes one sync may hold in memory at once, each distinct file counted once.
-pub(crate) const MAX_MATERIALIZED: u64 = 256 * 1024 * 1024;
+/// The most bytes one sync may hold in memory at once, each distinct file counted once. The engine's own tests have a small one, so
+/// that they pass it without moving hundreds of megabytes.
+pub(crate) const MAX_MATERIALIZED: u64 = if cfg!(test) { 4 } else { 256 } * 1024 * 1024;
 /// The most bytes of file contents one sync may name, counting each time a file is named.
 pub(crate) const MAX_REFERENCED: u64 = 512 * 1024 * 1024;
 /// The most files that may be half received at once.
@@ -122,6 +123,9 @@ pub struct Merged {
     pub conflicts: Vec<Conflict>,
     /// How many of the phone's changes the Mac took in.
     pub taken: u32,
+    /// The id of the author space the Mac has open, for the phone to keep.
+    #[serde(default)]
+    pub space: Option<String>,
 }
 
 /// What the phone asks of the sync.
@@ -224,12 +228,19 @@ pub struct SyncContext<'a> {
     pub inbox: &'a Path,
     /// The name the phone gave itself.
     pub device: &'a str,
+    /// The id of the author space the phone holds; none when it has not met the Mac's.
+    pub space: Option<&'a str>,
 }
 
 /// Whatever answers a phone's sync requests on the Mac: the engine.
 pub trait SyncHost: Send + Sync {
     /// Answers one request.
     fn serve(&self, context: &SyncContext<'_>, call: Call) -> Reply;
+
+    /// The id of the author space the Mac has open; none when it has none open or the id cannot be kept.
+    fn space(&self) -> Option<String> {
+        None
+    }
 
     /// Answers one request for the Mac's editorial team; a host that has none refuses it.
     fn serve_ai(
@@ -243,6 +254,7 @@ pub trait SyncHost: Send + Sync {
     /// Answers one step of bringing a folder in; a host that has none refuses it.
     fn serve_bring_in(
         &self,
+        _context: &crate::mac_ai::AiContext<'_>,
         _call: crate::mac_bring_in::BringInCall,
     ) -> crate::mac_bring_in::BringInReply {
         crate::mac_bring_in::BringInReply::refused("noSpace")

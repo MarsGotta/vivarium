@@ -1,6 +1,10 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import type { Comment, CommentAction, CommentCard, CommentLabel, CommentRange, CommentReason, MentionRow } from '../engine/bindings';
+import { es } from '../copy/es';
+import { blockKey, blockOfEdit } from '../rules/blocks';
 import { newUuid } from '../rules/ids';
+import { EditorBridge } from './editor-bridge';
+import { HeldForms, heldForm } from './held-forms';
 import { type Loaded, WorkStore } from './work.store';
 
 const LABELS: readonly CommentLabel[] = ['continuidad', 'norma', 'voz', 'oficio', 'gusto'];
@@ -9,19 +13,41 @@ export function commentLabel(comment: Comment): CommentLabel | null {
   return comment.label ?? (comment.author === 'author' ? 'gusto' : null);
 }
 
-interface Draft {
-  id: string;
-  loaded: Loaded;
-  stamp: number;
-  quote: string;
-  ranges: CommentRange[];
+/** The comment she is writing on a part: its words, and the fragment with what each of its blocks said when she chose it. */
+interface Note {
+  readonly id: string;
+  readonly quote: string;
+  readonly ranges: readonly CommentRange[];
+  readonly blocks: readonly string[];
+  readonly text: string;
+}
+
+/** Where the fragment is in the text as it is loaded now; with no ranges when it cannot be told. */
+interface Anchor {
+  readonly loaded: Loaded;
+  readonly stamp: number;
+  readonly ranges: CommentRange[];
+}
+
+interface Draft extends Anchor {
+  readonly id: string;
+  readonly quote: string;
 }
 
 @Injectable({ providedIn: 'root' })
 export class CommentsStore {
   private readonly work = inject(WorkStore);
-  private branch: string | null = null;
-  private workId: string | null = null;
+  private readonly bridge = inject(EditorBridge);
+  private readonly forms = inject(HeldForms);
+  /** The part whose comments these are. */
+  private readonly part = signal<{ work: string | null; branch: string | null }>({ work: null, branch: null });
+  private readonly noteKey = computed(() => `comment/${this.part().work}/${this.part().branch}`);
+  /** The comment being written on this part: it stays for when she comes back to it. */
+  private readonly note = heldForm<Note | null>(() => this.noteKey(), () => {
+    const { work, branch } = this.part();
+    return { name: es.unsaved.where.comment, show: () => work && branch && this.work.openRequested(work, { place: { kind: 'branch', id: branch } }) };
+  }, null);
+  private readonly anchor = signal<Anchor | null>(null);
   readonly tab = signal<'chat' | 'comentarios' | 'versiones' | 'preparar'>('chat');
   /** The labels the list is narrowed to; none picked shows them all. */
   readonly label = signal<readonly CommentLabel[]>([]);
@@ -32,7 +58,13 @@ export class CommentsStore {
   readonly confirming = signal<Comment | null>(null);
   readonly busy = signal<string | null>(null);
   readonly failure = signal<{ id: string; kind: 'stale' | 'failed' | 'pending' } | null>(null);
-  readonly draft = signal<Draft | null>(null);
+  /** The comment being written, while its box is open. */
+  readonly draft = computed<Draft | null>(() => {
+    const [note, anchor] = [this.note(), this.anchor()];
+    return note && anchor ? { id: note.id, quote: note.quote, ...anchor } : null;
+  }, { equal: (a, b) => a?.id === b?.id && a?.loaded === b?.loaded && a?.ranges === b?.ranges });
+  /** What she has written in the box so far. */
+  readonly draftText = computed(() => this.note()?.text ?? '');
   readonly cards = this.work.commentCards;
   readonly active = this.work.activeComment;
   readonly openCount = computed(() => this.filtered().filter(({ comment, ranges }) => comment.status === 'open' && ranges.length > 0).length);
@@ -80,11 +112,13 @@ export class CommentsStore {
   }
 
   private onLoaded(workId: string | null, loaded: Loaded | null): void {
-    const id = loaded?.view.id ?? null;
-    if (id === this.branch && workId === this.workId) return;
-    this.workId = workId;
-    this.branch = id;
-    this.draft.set(null);
+    const branch = loaded?.view.id ?? null;
+    const part = this.part();
+    const samePart = branch === part.branch && workId === part.work;
+    if (!samePart) this.part.set({ work: workId, branch });
+    const note = this.note();
+    this.anchor.set(note && loaded && this.anchorOf(note, loaded));
+    if (samePart) return;
     this.confirming.set(null);
     this.label.set([]);
     this.resolved.set(false);
@@ -113,19 +147,52 @@ export class CommentsStore {
   begin(quote: string, ranges: CommentRange[]): void {
     const loaded = this.work.loaded();
     if (!loaded) return;
-    this.draft.set({ id: newUuid(), loaded, quote, ranges, stamp: this.work.editSerial() });
+    const said = new Map((this.bridge.editor?.edits() ?? []).flatMap((edit) => {
+      const block = blockOfEdit(edit, newUuid);
+      return block ? [[block.id, blockKey(block)] as const] : [];
+    }));
+    // Words she already had in the box go with her to the new fragment.
+    const text = this.draftText();
+    this.note.begin({ id: newUuid(), quote, ranges, blocks: ranges.map(({ blockId }) => said.get(blockId) ?? ''), text: '' });
+    this.anchor.set({ loaded, ranges, stamp: this.work.editSerial() });
+    if (text) this.write(text);
+  }
+
+  /** She types in the box. */
+  write(text: string): void {
+    const note = this.note();
+    if (note) this.note.set({ ...note, text });
+  }
+
+  /** Closes the box and leaves the fragment as it was; nothing is kept. */
+  dismiss(): void {
+    this.note.drop();
+    this.anchor.set(null);
+  }
+
+  /** The fragment in the text as it was loaded again, whose blocks are numbered anew: each by what it said, when only one says it. */
+  private anchorOf(note: Note, loaded: Loaded): Anchor {
+    const blocks = loaded.view.blocks.map((block) => ({ id: block.id, said: blockKey(block) }));
+    const ranges = note.ranges.flatMap((range, index) => {
+      const [found, ...others] = blocks.filter(({ said }) => said === note.blocks[index]);
+      return found && !others.length ? [{ ...range, blockId: found.id }] : [];
+    });
+    return { loaded, stamp: this.work.editSerial(), ranges: ranges.length === note.ranges.length ? ranges : [] };
   }
 
   async keep(text: string): Promise<string | null> {
     const draft = this.draft();
     if (!draft || !text.trim()) return null;
-    if (draft.stamp !== this.work.editSerial() || draft.loaded !== this.work.loaded()) {
+    if (!draft.ranges.length || draft.stamp !== this.work.editSerial() || draft.loaded !== this.work.loaded()) {
       this.failure.set({ id: draft.id, kind: 'stale' });
       return null;
     }
+    const key = this.noteKey();
     const result = await this.perform({ kind: 'note', id: draft.id, ranges: draft.ranges, text });
-    if (result !== 'done' || this.draft() !== draft || this.work.loaded() !== draft.loaded) return null;
-    this.draft.set(null);
+    if (result !== 'done') return null;
+    this.forms.drop(key);
+    if (this.noteKey() !== key || this.work.loaded() !== draft.loaded) return null;
+    this.anchor.set(null);
     this.select(draft.id);
     return draft.id;
   }

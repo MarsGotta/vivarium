@@ -1,19 +1,14 @@
 // P11 «Cerrar ciclo»: what changed when the part was published, to be accepted or rejected one by one before the version is kept. On the
 // iPhone it is a full screen with «Más tarde» and «Terminar»; on the iPad a sheet in the middle that lets the part be seen behind. The
-// proposals are the ones a run of the AI prepared and the engine saved (on the Mac); none is made here. Accepting writes the exact words
-// shown under the row, through the store. «Terminar» keeps the version, which on the phone is a snapshot that waits for the Mac.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+// proposals are the ones a run of the AI prepared and the engine saved, on the Mac: they are read from it and none is made here.
+// Accepting has the Mac write the exact words shown under the row, and «Terminar» has it keep the version (`use-close.ts`).
+import { useMemo, useState, type RefObject } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
-import type { Space } from 'vivarium-bridge';
-
-/** What `Space.open` returns: the bridge's handle on an open author space. */
-type SpaceHandle = ReturnType<typeof Space.open>;
-import type { CloseDecision, CycleClose } from '@engine/bindings';
+import type { CycleClose } from '@engine/bindings';
 import { es } from '@ui/copy/es';
 
-import { attempt } from '../lib/review-bridge';
-import { canFinish, closeGroups, closeState, countLine, subLine, versionLine, type CloseItem } from '../model/close';
-import { ai as aiWords, close as words } from '../model/copy';
+import { closeGroups, closeState, countLine, mayFinish, preparedLine, subLine, versionLine, type CloseItem } from '../model/close';
+import { close as words } from '../model/copy';
 import { shellFor } from '../model/layout';
 import { NavBar } from '../shell/phone';
 import { usePalette, withAlpha } from '../theme/palette';
@@ -24,85 +19,19 @@ import { Pill } from './comments';
 import { AppModal } from '../ui/modal';
 import { useInsets } from '../ui/insets';
 import { useHeldText } from '../lib/held-text';
+import { useClose, type CloseController } from './use-close';
 
 export interface CloseProps {
   readonly visible: boolean;
-  readonly space: SpaceHandle | null;
   readonly work: string;
   readonly part: string;
   /** «Parte (III)». */
   readonly label: string;
   readonly gender: 'masculine' | 'feminine';
   readonly published: boolean;
+  /** Saves what she typed before the Mac is asked. */
+  readonly saver?: RefObject<{ flush(): Promise<unknown> } | null>;
   readonly onClose: () => void;
-  /** «Preparar con la IA»: asks the Mac's team through the chat. */
-  readonly onAsk?: (text: string) => void;
-}
-
-type Failure = 'stale' | 'failed' | 'pending' | 'version' | null;
-
-function useClose({ space, work, part }: Pick<CloseProps, 'space' | 'work' | 'part'>) {
-  const [close, setClose] = useState<CycleClose | null>(null);
-  const [unreadable, setUnreadable] = useState(false);
-  const [failure, setFailure] = useState<Failure>(null);
-  const [saving, setSaving] = useState(false);
-  const read = useCallback((): CycleClose | null => {
-    if (!space) return null;
-    const out = attempt<CycleClose>(() => space.cycleClose(work, part));
-    if (out.kind === 'done') {
-      setClose(out.value);
-      setUnreadable(false);
-      return out.value;
-    }
-    setUnreadable(true);
-    return null;
-  }, [space, work, part]);
-  useEffect(() => {
-    read();
-  }, [read]);
-
-  const decide = useCallback(
-    (ids: readonly string[], choice: CloseDecision): void => {
-      if (!space || saving) return;
-      setSaving(true);
-      setFailure(null);
-      try {
-        for (const id of ids) {
-          const out = attempt<null>(() => space.decideCycleClose(work, part, id, JSON.stringify(choice)));
-          if (out.kind !== 'done') {
-            setFailure(out.kind === 'stale' ? 'stale' : 'failed');
-            break;
-          }
-        }
-      } finally {
-        read();
-        setSaving(false);
-      }
-    },
-    [space, work, part, saving, read],
-  );
-
-  const finish = useCallback((): boolean => {
-    if (!space || saving) return false;
-    if (close?.proposals.some((item) => item.status === 'pending')) {
-      setFailure('pending');
-      return false;
-    }
-    setSaving(true);
-    setFailure(null);
-    try {
-      const out = attempt<null>(() => space.finishCycleClose(work, part));
-      if (out.kind !== 'done') {
-        setFailure('version');
-        return false;
-      }
-      return true;
-    } finally {
-      setSaving(false);
-    }
-  }, [space, work, part, saving, close]);
-
-  return { close, unreadable, failure, saving, decide, finish };
 }
 
 /** `.vm-yn`: the two round buttons of a proposal, to reject it and to accept it. */
@@ -134,8 +63,9 @@ function ItemRow({ item, first, saving, onAccept, onReject }: { item: CloseItem;
   const [rejecting, setRejecting] = useState(false);
   // Held outside the field: the close is a sheet on the iPad and a whole screen on the iPhone, two views a change of width swaps.
   const [reason, setReason] = useHeldText(`close-reason:${item.id}`);
-  const [open, setOpen] = useState(false);
   const decided = item.status !== 'pending';
+  // What is still hers to decide shows the exact text it would write without being asked.
+  const [open, setOpen] = useState(!decided);
   return (
     <View style={{ borderTopWidth: first ? 0 : 1, borderTopColor: p.line }}>
       <Pressable
@@ -192,13 +122,13 @@ function ItemRow({ item, first, saving, onAccept, onReject }: { item: CloseItem;
   );
 }
 
-function Groups({ close, saving, ctl }: { close: CycleClose; saving: boolean; ctl: ReturnType<typeof useClose> }) {
+function Groups({ close, saving, ctl }: { close: CycleClose; saving: boolean; ctl: CloseController }) {
   const groups = useMemo(() => closeGroups(close), [close]);
   return (
     <>
       {groups.map((group, index) => (
         <View key={group.key}>
-          <Sec first={index === 0} more={group.acceptable ? es.cycleClose.acceptGroup : undefined} onMore={group.acceptable ? () => ctl.decide(group.items.filter((item) => item.status === 'pending').map((item) => item.id), { kind: 'accept', edited: null }) : undefined} testID={`accept-group-${group.key}`}>
+          <Sec first={index === 0} more={group.acceptable ? es.cycleClose.acceptGroup : undefined} onMore={group.acceptable ? () => void ctl.decide(group.items.filter((item) => item.status === 'pending').map((item) => item.id), { kind: 'accept', edited: null }) : undefined} testID={`accept-group-${group.key}`}>
             {group.items.length > 1 || group.key === 'roots' ? `${group.title} · ${group.items.length}` : group.title}
           </Sec>
           <Group>
@@ -208,8 +138,8 @@ function Groups({ close, saving, ctl }: { close: CycleClose; saving: boolean; ct
                 item={item}
                 first={at === 0}
                 saving={saving}
-                onAccept={() => ctl.decide([item.id], { kind: 'accept', edited: null })}
-                onReject={(reason) => ctl.decide([item.id], { kind: 'reject', reason })}
+                onAccept={() => void ctl.decide([item.id], { kind: 'accept', edited: null })}
+                onReject={(reason) => void ctl.decide([item.id], { kind: 'reject', reason })}
               />
             ))}
           </Group>
@@ -219,39 +149,34 @@ function Groups({ close, saving, ctl }: { close: CycleClose; saving: boolean; ct
   );
 }
 
-const FAILURES: Record<Exclude<Failure, null>, string> = {
-  stale: es.cycleClose.stale,
-  failed: es.cycleClose.decisionFailed,
-  pending: es.cycleClose.pendingBeforeFinish,
-  version: es.cycleClose.versionFailed,
-};
-
-function Body({ props, ctl }: { props: CloseProps; ctl: ReturnType<typeof useClose> }) {
+function Body({ ctl }: { ctl: CloseController }) {
   const p = usePalette();
-  const { close } = ctl;
-  if (ctl.unreadable || !close) return <Text style={{ marginTop: 24, textAlign: 'center', fontSize: 15, color: p.ink3 }}>{words.missing}</Text>;
+  const note = (text: string) => (
+    <Text testID="close-note" accessibilityLiveRegion="polite" style={{ marginTop: 12, marginHorizontal: 4, fontSize: 15, lineHeight: 21, color: p.ink2 }}>
+      {text}
+    </Text>
+  );
+  if (!ctl.answer) return note(ctl.trouble ?? words.asking);
+  if (ctl.answer.running) return note(es.cycleClose.running);
+  const { close } = ctl.answer;
   const state = closeState(close);
+  const problem = ctl.trouble ?? preparedLine(ctl.answer);
   return (
     <>
       {state === 'waiting' ? (
         <View testID="close-waiting" style={{ marginTop: 4, gap: 12 }}>
           <Text style={{ fontSize: 15, lineHeight: 21, color: p.ink2 }}>{words.waiting}</Text>
-          <Pill label={words.prepare} variant="secondary" disabled={!props.onAsk} onPress={() => props.onAsk?.(aiWords.entry.close)} testID="close-prepare" />
+          <Pill label={words.prepare} variant="secondary" disabled={ctl.saving} onPress={() => void ctl.prepare()} testID="close-prepare" />
         </View>
       ) : close.proposals.length === 0 ? (
         <Text style={{ marginTop: 4, fontSize: 15, lineHeight: 21, color: p.ink2 }}>{es.cycleClose.empty}</Text>
       ) : (
         <Groups close={close} saving={ctl.saving} ctl={ctl} />
       )}
-      {ctl.failure ? (
-        <Text accessibilityLiveRegion="polite" style={{ marginTop: 12, marginHorizontal: 4, fontSize: 14, color: p.ink2 }}>
-          {FAILURES[ctl.failure]}
-        </Text>
-      ) : null}
+      {problem ? note(problem) : null}
       {close.proposals.length > 0 ? <Foot>{countLine(close)}</Foot> : null}
       {!close.keepsVersions ? <Foot>{words.noVersions}</Foot> : null}
       {close.keepsVersions && state === 'prepared' ? <Foot>{words.version}</Foot> : null}
-      <Text style={{ display: 'none' }}>{props.part}</Text>
     </>
   );
 }
@@ -262,11 +187,9 @@ export function CycleClose(props: CloseProps) {
   const { width, height } = useWindowDimensions();
   const ctl = useClose(props);
   const wide = shellFor(width) === 'sidebar';
-  const finishing = ctl.close !== null && canFinish(ctl.close);
-  const finish = () => {
-    if (ctl.finish()) props.onClose();
-  };
-  const version = ctl.close?.version ?? '';
+  const finishing = ctl.answer !== null && mayFinish(ctl.answer);
+  const finish = () => void ctl.finish().then((done) => done && props.onClose());
+  const version = ctl.answer?.close.version ?? '';
   const sub = subLine(props.label, props.published, props.gender);
 
   if (wide) {
@@ -292,8 +215,8 @@ export function CycleClose(props: CloseProps) {
               </View>
             </View>
             <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20 }}>
-              <Text style={{ marginHorizontal: 4, marginBottom: 4, fontSize: 13, lineHeight: 18, color: p.ink3 }}>{versionLine(props.label, props.published, props.gender, version)}</Text>
-              <Body props={props} ctl={ctl} />
+              <Text style={{ marginHorizontal: 4, marginBottom: 4, fontSize: 13, lineHeight: 18, color: p.ink3 }}>{version ? versionLine(props.label, props.published, props.gender, version) : sub}</Text>
+              <Body ctl={ctl} />
             </ScrollView>
           </View>
         </View>
@@ -315,7 +238,7 @@ export function CycleClose(props: CloseProps) {
         />
         <Text style={{ marginTop: -6, marginHorizontal: 20, marginBottom: 10, fontSize: 14, lineHeight: 20, color: p.ink3 }}>{sub}</Text>
         <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 16) + 8 }}>
-          <Body props={props} ctl={ctl} />
+          <Body ctl={ctl} />
         </ScrollView>
       </View>
     </AppModal>

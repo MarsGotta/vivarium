@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, input, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, input, viewChild } from '@angular/core';
 import { KiButton } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { CommentCard } from '../../engine/bindings';
 import { ChatStore } from '../../state/chat.store';
 import { CommentsStore } from '../../state/comments.store';
+import { heldForm } from '../../state/held-forms';
 import { ReviewStore } from '../../state/review.store';
 import { WorkStore } from '../../state/work.store';
 
@@ -24,7 +25,20 @@ export class CommentActions {
   protected readonly chat = inject(ChatStore);
   protected readonly copy = es.comments;
   protected readonly retryLabel = es.review.retry;
-  protected readonly composing = signal(false);
+  /** Her reply while she writes it, or null when its box is closed. */
+  protected readonly replying = heldForm<string | null>(() => `reply/${this.item().id}`, () => {
+    const [work, branch, comment] = [this.work.work()?.id, this.work.current()?.id, this.item().id];
+    const show = async () => {
+      if (!work || !branch) return;
+      await this.work.openRequested(work, { form: async () => {
+        await this.work.openBranch(branch);
+        this.work.panelShown.set(true);
+        this.store.select(comment);
+      } });
+    };
+    return { name: es.unsaved.where.reply, show };
+  }, null);
+  protected readonly composing = computed(() => this.replying() !== null);
   protected readonly item = computed(() => this.card().comment);
   protected readonly actionSize = computed(() => this.item().thread.length ? 'xs' : 'sm');
   protected readonly discussionStage = computed(() => this.review.discussionStage(this.item().id));
@@ -57,6 +71,6 @@ export class CommentActions {
 
   protected async send(words: string | null): Promise<void> {
     if (words !== null && !words.trim()) return;
-    if (await this.review.discuss(this.item().id, words)) this.composing.set(false);
+    if (await this.review.discuss(this.item().id, words)) this.replying.drop();
   }
 }

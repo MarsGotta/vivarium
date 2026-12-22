@@ -11,7 +11,7 @@ import { RootStore } from '../../state/root.store';
       <div class="fill-prose">
         <p class="vv-meta">{{ copy.proposal }}</p>
         <textarea #prose class="vv-add" rows="4" [attr.aria-label]="copy.proseLabel" [value]="roots.fillProse()"
-          (input)="roots.fillProse.set(prose.value)" spellcheck="false"></textarea>
+          (input)="roots.changeFillProse(prose.value)" spellcheck="false"></textarea>
       </div>
     } @else {
       <div class="prose-hint">{{ hint() }}</div>

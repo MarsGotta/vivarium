@@ -396,7 +396,14 @@ fn local_directory(path: &Path, single_link: bool, may_be_missing: bool) -> io::
     let Some(meta) = metadata(path)? else {
         return Ok(may_be_missing);
     };
-    Ok(meta.is_dir() && directory_contents_are_local(path, single_link)?)
+    if !meta.is_dir() {
+        return Ok(false);
+    }
+    match directory_contents_are_local(path, single_link) {
+        // Git maintenance takes away the folder of the last loose object it packs.
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(may_be_missing),
+        local => local,
+    }
 }
 
 fn directory_contents_are_local(path: &Path, single_link: bool) -> io::Result<bool> {
@@ -416,7 +423,28 @@ fn local_entry(path: &Path, single_link: bool) -> io::Result<bool> {
     if meta.is_dir() {
         return local_directory(path, single_link, true);
     }
-    Ok(meta.is_file() && (!single_link || meta.nlink() == 1))
+    Ok(meta.is_file() && (!single_link || has_one_name(path, wait_for_git)?))
+}
+
+/// How many times a file with two names is looked at before it is taken for one shared with another repository.
+const LOOKS: usize = 10;
+
+fn wait_for_git() {
+    std::thread::sleep(std::time::Duration::from_millis(5));
+}
+
+/// Whether the file belongs to this repository alone: it has one name, or is gone. Git writes an object under a temporary name,
+/// links it to its own and removes the first, so for a moment it has two; `pause` lets that moment pass between two looks.
+fn has_one_name(path: &Path, mut pause: impl FnMut()) -> io::Result<bool> {
+    for look in 0..LOOKS {
+        if look > 0 {
+            pause();
+        }
+        if metadata(path)?.is_none_or(|meta| meta.nlink() == 1) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// Git appends to reflogs and updates the timestamps of reused objects and shared indexes.
@@ -427,7 +455,7 @@ fn local_shared_indexes(dir: &Path) -> io::Result<bool> {
             .file_name()
             .as_encoded_bytes()
             .starts_with(b"sharedindex.")
-            && !metadata(&entry.path())?.is_some_and(|meta| meta.is_file() && meta.nlink() == 1)
+            && metadata(&entry.path())?.is_some_and(|meta| !meta.is_file() || meta.nlink() != 1)
         {
             return Ok(false);
         }
@@ -459,5 +487,51 @@ pub(crate) fn identity(git: &Git, fallback: Identity) -> Identity {
     match (configured("user.name"), configured("user.email")) {
         (Some(name), Some(email)) => Identity { name, email },
         _ => fallback,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    type Tested = Result<(), Box<dyn std::error::Error>>;
+
+    /// A repository with an object as git leaves it halfway through writing it: under its own name and a temporary one.
+    fn half_written() -> Result<(tempfile::TempDir, PathBuf, PathBuf), Box<dyn std::error::Error>> {
+        let space = tempfile::tempdir()?;
+        Git::new(space.path()).init()?;
+        let folder = space.path().join(".git/objects/ab");
+        fs::create_dir_all(&folder)?;
+        let (temporary, object) = (folder.join("tmp_obj_x"), folder.join("cdef"));
+        fs::write(&temporary, "an object")?;
+        fs::hard_link(&temporary, &object)?;
+        Ok((space, temporary, object))
+    }
+
+    #[test]
+    fn an_object_git_is_writing_is_no_file_shared_with_another_repository() -> Tested {
+        let (_space, temporary, object) = half_written()?;
+        let mut pauses = 0;
+        let alone = has_one_name(&object, || {
+            pauses += 1;
+            let _ = fs::remove_file(&temporary);
+        })?;
+        assert!(alone);
+        assert_eq!(pauses, 1);
+        assert!(
+            has_one_name(&temporary, || ())?,
+            "the temporary name is gone"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn a_space_keeps_versions_while_git_writes_and_not_when_its_objects_are_shared() -> Tested {
+        let (space, temporary, _object) = half_written()?;
+        // Nobody takes the second name away: the object is shared, and the repository is not the author's alone.
+        assert!(!Git::new(space.path()).keeps());
+        fs::remove_file(&temporary)?;
+        assert!(Git::new(space.path()).keeps());
+        Ok(())
     }
 }

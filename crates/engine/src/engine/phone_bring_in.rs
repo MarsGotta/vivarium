@@ -6,8 +6,9 @@
 //! where the desktop expects one: a folder of the space. It is put together in the phone's own hidden folder first and moved into
 //! place whole, so a copy cut off halfway never travels. Nothing in the picked folder is changed, moved or deleted; no link is
 //! followed (each component is opened without following one); the name in the space is the picked folder's own name, never a
-//! title; and the copy keeps the sync's limits, so that it can travel to the Mac by the next sync. The bringing in itself runs
-//! on the Mac, whose engine does each step and whose result reaches the phone by a sync: the phone never converts a file.
+//! title; and a folder that is more than the phone and the Mac send each other is refused before anything of it is copied. The
+//! bringing in itself runs on the Mac, whose engine does each step and whose result reaches the phone by a sync: the phone never
+//! converts a file.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -17,9 +18,11 @@ use std::thread;
 
 use serde::{Deserialize, Serialize};
 
+use super::phone_ai::{guard, remember, seen};
 use super::{Engine, SyncError, lock};
 use crate::error::EngineError;
-use crate::hub::{Identity, MacTarget, Session};
+use crate::hub::{Identity, MacTarget};
+use crate::mac_ai::AiContext;
 use crate::mac_bring_in::{Asking, BringInCall, BringInReply};
 use crate::migration;
 use crate::payload::ReviewStage;
@@ -41,18 +44,14 @@ const SHOWN: usize = 200;
 
 /// A proposal a phone asked for: the phone's id and how it stands.
 #[derive(Debug, Clone, Default)]
-struct Asked {
+pub(super) struct Asked {
     id: String,
     asking: Asking,
 }
 
 /// The proposals phones asked for, by the space and the folder. A run outlives the request that started it: the phone reads how
 /// it stands with the folder's view.
-static ASKED: Mutex<BTreeMap<(PathBuf, String), Asked>> = Mutex::new(BTreeMap::new());
-
-fn asked() -> MutexGuard<'static, BTreeMap<(PathBuf, String), Asked>> {
-    ASKED.lock().unwrap_or_else(PoisonError::into_inner)
-}
+pub(super) type Proposals = Mutex<BTreeMap<(PathBuf, String), Asked>>;
 
 fn value<T: Serialize>(payload: &T) -> Result<serde_json::Value, EngineError> {
     serde_json::to_value(payload).map_err(|error| EngineError::Io(error.to_string()))
@@ -91,13 +90,17 @@ fn said(day: Option<String>) -> Option<Option<String>> {
 impl Engine {
     /// Answers one step of a phone's bringing in of a folder of the Mac's space.
     #[must_use]
-    pub fn serve_phone_bring_in(&self, call: BringInCall) -> BringInReply {
+    pub fn serve_phone_bring_in(&self, context: &AiContext<'_>, call: BringInCall) -> BringInReply {
+        let _here = match self.about_this_space(context.space) {
+            Ok(held) => held,
+            Err(reason) => return BringInReply::refused(reason),
+        };
         let answered = match call {
             BringInCall::Offers => {
                 value(&self.migration_offers()).map(|offers| BringInReply::Offers { offers })
             }
             BringInCall::View { folder } => self.phone_bring_in_view(&folder),
-            BringInCall::Propose { id, folder } => self.phone_propose(&id, &folder),
+            BringInCall::Propose { id, folder } => self.phone_propose(context, &id, &folder),
             BringInCall::ConflictTexts { folder, path } => {
                 self.phone_conflict_texts(&folder, &path)
             }
@@ -116,7 +119,7 @@ impl Engine {
     fn phone_bring_in_view(&self, folder: &str) -> Result<BringInReply, EngineError> {
         let migration = value(&self.migration(folder)?)?;
         let key = (self.root()?, folder.to_owned());
-        let asking = asked()
+        let asking = guard(&self.phone_ai.proposals)
             .get(&key)
             .map(|known| known.asking.clone())
             .unwrap_or_default();
@@ -182,14 +185,20 @@ impl Engine {
 
     /// Starts the run that proposes, in the background: it may take minutes, and the phone reads how it stands with the view.
     /// A request the Mac already has, or one for a folder whose proposal is being asked, starts nothing new.
-    fn phone_propose(&self, id: &str, folder: &str) -> Result<BringInReply, EngineError> {
+    fn phone_propose(
+        &self,
+        context: &AiContext<'_>,
+        id: &str,
+        folder: &str,
+    ) -> Result<BringInReply, EngineError> {
         let root = self.root()?;
         migration::folder_dir(&root, folder)?;
         let key = (root, folder.to_owned());
-        let mut known = asked();
-        if known
-            .get(&key)
-            .is_some_and(|earlier| earlier.id == id || earlier.asking.running)
+        let mut known = guard(&self.phone_ai.proposals);
+        let earlier = known.get(&key);
+        // The Mac may have quit since it took the request, so it also looks at what it wrote down.
+        if earlier.is_some_and(|earlier| earlier.id == id || earlier.asking.running)
+            || seen(context.folder, id).is_some()
         {
             return Ok(BringInReply::Started { repeated: true });
         }
@@ -205,10 +214,11 @@ impl Engine {
         known.insert(key.clone(), asked_as(id, running));
         drop(known);
         let engine = self.clone();
-        let id = id.to_owned();
+        let asked = id.to_owned();
         thread::Builder::new()
             .name("vivarium-phone-proposal".to_owned())
-            .spawn(move || engine.propose_and_note(&key, &id))?;
+            .spawn(move || engine.propose_and_note(&key, &asked))?;
+        remember(context.folder, id, "proposal");
         Ok(BringInReply::Started { repeated: false })
     }
 
@@ -221,7 +231,7 @@ impl Engine {
             running: false,
             ended: Some(ended),
         };
-        asked().insert(key.clone(), asked_as(id, finished));
+        guard(&self.phone_ai.proposals).insert(key.clone(), asked_as(id, finished));
     }
 }
 
@@ -252,8 +262,6 @@ impl BringInReply {
 pub enum LeftWhy {
     /// It is bigger than a file that travels to the Mac.
     TooBig,
-    /// The folder holds more than one sync carries: more files, or more bytes.
-    TooMany,
     /// It is in iCloud and not on this device yet.
     NotDownloaded,
     /// It could not be read, or its path is not one that travels.
@@ -313,9 +321,6 @@ impl Listing {
                 self.leave(path, LeftWhy::Unreadable);
             }
             Ok(size) if size > MAX_FILE => self.leave(path, LeftWhy::TooBig),
-            Ok(size) if self.files.len() >= MAX_FILES || self.bytes + size > MAX_INBOX => {
-                self.leave(path, LeftWhy::TooMany);
-            }
             Ok(size) => {
                 self.bytes += size;
                 self.files.push(path.to_string_lossy().into_owned());
@@ -380,6 +385,37 @@ fn walk(picked: &Directory, folder: &Path, listing: &mut Listing) -> std::io::Re
     Ok(())
 }
 
+/// How many files the author space holds that travel.
+fn held(space: &Directory, folder: &Path) -> std::io::Result<usize> {
+    let mut count = 0;
+    for (name, is_dir) in space.entries(folder)? {
+        if name.to_str().is_none_or(|name| name.starts_with('.')) {
+            continue;
+        }
+        count += if is_dir {
+            held(space, &folder.join(name))?
+        } else {
+            1
+        };
+    }
+    Ok(count)
+}
+
+/// Refuses a folder that is more than the phone and the Mac send each other, before anything of it is copied: half a folder would
+/// be brought in as if it were whole.
+fn travels_whole(root: &Path, listing: &Listing) -> Result<(), EngineError> {
+    let files = listing.files.len() + held(&Directory::open(root)?, Path::new(""))?;
+    if listing.bytes > MAX_INBOX || files > MAX_FILES {
+        return Err(EngineError::FolderTooBig {
+            bytes: listing.bytes,
+            files,
+            most_bytes: MAX_INBOX,
+            most_files: MAX_FILES,
+        });
+    }
+    Ok(())
+}
+
 /// The picked folder's own name, when it is one a folder of the space may have.
 fn picked_name(source: &Path) -> Result<String, EngineError> {
     source
@@ -428,13 +464,25 @@ fn clear(store: &mut store::Store, folder: &Path) -> Result<(), EngineError> {
     Ok(())
 }
 
+/// What there is to copy of the picked folder; a folder that cannot travel whole is refused.
+fn listed(root: &Path, picked: &Directory, folder: &str) -> Result<Listing, EngineError> {
+    let mut listing = Listing {
+        folder: folder.to_owned(),
+        ..Listing::default()
+    };
+    walk(picked, Path::new(""), &mut listing)?;
+    travels_whole(root, &listing)?;
+    Ok(listing)
+}
+
 impl Engine {
     /// Copies the folder the author picked in Files into this phone's author space, as a folder to bring in, and says under which
     /// name and what stayed behind. `shown_as` is how the screen names where it came from. Each file is read without following a
     /// link and written through the store; the picked folder is only read. Only a phone copies a folder in.
     ///
     /// # Errors
-    /// When this is not a phone, the folder cannot be read, it is not a folder the desktop brings in, or its copy cannot be made.
+    /// When this is not a phone, the folder cannot be read, it is more than travels to the Mac, it is not a folder the desktop
+    /// brings in, or its copy cannot be made.
     pub fn copy_in_folder(
         &self,
         source: &Path,
@@ -450,11 +498,7 @@ impl Engine {
         let _one = one_copy(&root)?;
         let picked = Directory::open(source)?;
         let folder = destination(&root, source)?;
-        let mut listing = Listing {
-            folder: folder.clone(),
-            ..Listing::default()
-        };
-        walk(&picked, Path::new(""), &mut listing)?;
+        let mut listing = listed(&root, &picked, &folder)?;
         let staged = self.stage(&root, &picked, &mut listing, progress)?;
         self.move_into_place(&root, &staged, &folder)?;
         self.note_where_from(&root, &folder, shown_as)?;
@@ -576,11 +620,12 @@ impl Engine {
         call: BringInCall,
         sync_first: bool,
     ) -> Result<BringInReply, SyncError> {
-        if sync_first {
+        // A phone that does not know which space it holds learns it by a sync.
+        if sync_first || self.linked_space().is_none() {
             self.sync_with_mac(identity, target, device, &|_| {})
                 .await?;
         }
-        let mut session = Session::open(identity, target).await?;
+        let mut session = self.session(identity, target).await?;
         Ok(session.bring_in(call).await?)
     }
 }

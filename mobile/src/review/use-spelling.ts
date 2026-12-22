@@ -28,7 +28,8 @@ export function enginePort(space: SpaceHandle, work: string): SpellingEnginePort
       return out.kind === 'done' ? out.value : null;
     },
     check: (paragraphs) => {
-      const out = attempt<SpellingCheck>(() => space.checkSpelling(work, JSON.stringify(paragraphs)));
+      // The practice guide belongs to no work: the engine is told none, not an empty one.
+      const out = attempt<SpellingCheck>(() => space.checkSpelling(work || undefined, JSON.stringify(paragraphs)));
       return out.kind === 'done' ? out.value : null;
     },
   };

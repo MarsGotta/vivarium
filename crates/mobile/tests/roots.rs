@@ -158,3 +158,18 @@ fn listing(root: &Path) -> Result<Listing, Box<dyn std::error::Error>> {
     }
     Ok(found)
 }
+
+#[test]
+fn it_creates_a_root_of_the_kit_as_a_file_of_its_own() -> Tested {
+    let (dir, space) = open()?;
+    let made = json(&space.create_root(
+        "tidewater".to_owned(),
+        "Character".to_owned(),
+        "Bruno".to_owned(),
+        "2026-12-22".to_owned(),
+    )?)?;
+    let id = made["summary"]["id"].as_str().ok_or("no id")?;
+    assert_eq!(made["summary"]["name"], "Bruno");
+    assert!(dir.path().join("tidewater").join(id).is_file());
+    Ok(())
+}

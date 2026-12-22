@@ -1,0 +1,81 @@
+// The bridge's handle on her space, watched for what it writes: a write that went through, from whatever screen, is told once, so that
+// none of them can be forgotten when the sync is asked. A test reads the bridge's sources and fails on a method that is neither
+// one of `WRITES`, one of `QUIET` nor a read it knows.
+
+/** How a write says it went through: it did not throw, or the outcome's tag says so. */
+type Took = (result: unknown) => boolean;
+
+const returned: Took = () => true;
+const tagged = (tag: string): Took => (result) => (result as { tag?: unknown } | undefined)?.tag === tag;
+const done = tagged('Done');
+
+/** The calls that change what travels to the Mac. */
+export const WRITES: Readonly<Record<string, Took>> = {
+  documentViewAction: done,
+  guideViewAction: done,
+  createDecision: returned,
+  createRoot: returned,
+  editVoice: returned,
+  resolveAlias: returned,
+  dropAlias: returned,
+  keepAlias: returned,
+  createTree: returned,
+  addBranch: returned,
+  bringInCopy: returned,
+  recordVersion: returned,
+  saveNamedVersion: (result) => result === 'saved',
+  commentAction: done,
+  fixNorm: done,
+  addRootAlias: done,
+  ignoreName: done,
+  ignoreSpelling: done,
+  changeSpelling: done,
+  publishPart: done,
+};
+
+/** The rest, and why none of them is told: they read, keep what never travels as a file, or are the sync itself. */
+export const QUIET: Readonly<Record<string, string>> = {
+  savePart: 'the editor tells its own saves, without reading the space again while she types',
+  appearance: 'the look of this device',
+  textSettings: 'the look of this device',
+  rebuildIndex: 'a cache',
+  saveTreeDraft: 'stays on this device until the tree is created',
+  discardTreeDraft: 'stays on this device',
+  aiEnqueue: 'the queue of requests, sent by its own flush',
+  aiDequeue: 'the queue of requests',
+  aiFlush: 'talks to the Mac itself',
+  aiAsk: 'talks to the Mac itself',
+  bringInAsk: 'talks to the Mac itself',
+  syncWithMac: 'is the sync',
+  resolveSyncConflict: 'the sync asks for itself after her choice',
+  resolveNoteConflict: 'the sync asks for itself after her choice',
+  stillTyping: 'writes nothing',
+};
+
+type Call = (...args: unknown[]) => unknown;
+
+/** The same handle, telling `wrote` after each call of `WRITES` that went through. */
+export function watchWrites<T extends object>(space: T, wrote: () => void): T {
+  const calls = new Map<PropertyKey, Call>();
+  return new Proxy(space, {
+    get(target, name) {
+      const value = Reflect.get(target, name) as unknown;
+      if (typeof value !== 'function') return value;
+      let call = calls.get(name);
+      if (!call) {
+        const took = typeof name === 'string' && Object.hasOwn(WRITES, name) ? WRITES[name] : undefined;
+        call = (...args: unknown[]) => {
+          const result = (value as Call).apply(target, args);
+          if (!took) return result;
+          const tell = (settled: unknown) => {
+            if (took(settled)) wrote();
+            return settled;
+          };
+          return result instanceof Promise ? result.then(tell) : tell(result);
+        };
+        calls.set(name, call);
+      }
+      return call;
+    },
+  });
+}

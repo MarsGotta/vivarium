@@ -157,7 +157,7 @@ pub use language::{
     SpellingSettings,
 };
 pub use listen::{ListenSettings, SpeechControl, SpeechEvent, SpeechPhase, SpeechVoice};
-pub use mac_ai::{AiCall, AiContext, AiReply, LineChoice, ModelChoice};
+pub use mac_ai::{AiCall, AiContext, AiReply, CloseStep, LineChoice, ModelChoice};
 pub use mac_bring_in::{Asking, BringInCall, BringInReply};
 pub use migration::{
     BibleKind, ConflictChoice, ConflictKind, ConflictTexts, DraftFrom, Duplicate, FileDecision,

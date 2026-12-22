@@ -182,8 +182,10 @@ impl Engine {
         let space = Directory::open(state.root()?)?;
         let _files = store::review::lock_at(&space)?;
         let source = saved_at(&space, &relative, base)?;
-        // The ids the view named are the editor's when the guide is open in it, and the file's own otherwise.
-        let document = match state.space_open.as_ref().and_then(|open| open.guide()) {
+        // The ids the view named are the editor's when the guide is open in it, and the file's own otherwise; on the phone
+        // always the file's own.
+        let editors = state.space_open.as_ref().filter(|_| !self.phone);
+        let document = match editors.and_then(|open| open.guide()) {
             Some((open, hash)) if hash == base => open,
             _ => Arc::new(Document::parse(source)),
         };
@@ -191,7 +193,8 @@ impl Engine {
         state
             .store
             .write_in(&space, &relative, changed.as_bytes(), base)?;
-        state.space_open = None;
+        // The phone's writing screen keeps the guide: its next save finds another file and asks her.
+        state.space_open = state.space_open.take().filter(|_| self.phone);
         Ok(DocumentViewReceipt {
             revision: store::hash(changed.as_bytes()),
         })

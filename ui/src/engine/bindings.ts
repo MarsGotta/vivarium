@@ -1287,7 +1287,7 @@ logExists: boolean,
  */
 canCreate: boolean,
 /**
- * The blocks the editor shows, as `open_space_document` reads them; empty from any other call.
+ * The blocks the editor shows, as `open_space_document` and `peek_space_document` read them; empty from any other call.
  */
 blocks: Block[], }
 

@@ -524,3 +524,6 @@ async fn only_the_pinned_mac_can_say_it_does_not_know_the_phone() -> Tested {
     );
     Ok(())
 }
+
+#[path = "door_tests.rs"]
+mod door;

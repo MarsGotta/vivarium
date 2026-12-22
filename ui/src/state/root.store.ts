@@ -9,6 +9,7 @@ import { type SaveResult, SaveScheduler, WINDOW_TIMERS } from '../rules/autosave
 import { kindOfName } from '../rules/root-media';
 import { reorderSiblings } from '../rules/roots';
 import { bytesOf } from '../engine/media-bytes';
+import { heldForm } from './held-forms';
 
 export interface RootRecordTarget {
   readonly rootId: string;
@@ -22,6 +23,21 @@ function sameRow(left: RootRecordEdit, right: Pick<RootRecordEdit, 'key' | 'row'
 
 function hasValues(record: RootRecordEdit): boolean {
   return record.values.some((value) => value !== null);
+}
+
+/** The root being created: its type, its group, and the name it was begun with when she came from a word of her text. */
+export interface NewRootStart {
+  readonly kind: RootType;
+  readonly group: string | null;
+  readonly word: string;
+}
+
+/** What she has typed for the root being created, and what she keeps of the AI's proposal. */
+interface NewRoot {
+  readonly name: string;
+  readonly fill: RootFill | null;
+  readonly values: Readonly<Record<string, string>>;
+  readonly prose: string;
 }
 
 /** A dialog the roots and the map open: a relation between two roots, or the retirement of one. */
@@ -57,7 +73,18 @@ export class RootStore {
   });
   /** How each root the author has opened or changed goes to the team; the others are asked as «cuando se menciona». */
   private readonly known = signal<ReadonlyMap<string, RootContext>>(new Map());
-  readonly draft = signal<RootType | null>(null);
+  private readonly start = signal<NewRootStart | null>(null);
+  readonly draft = computed(() => this.start()?.kind ?? null);
+  /** Opens a new root's form again, in its work: the store of the work, which knows the way, gives it. */
+  comeBackTo: ((work: string, start: NewRootStart) => unknown) | null = null;
+  /** The new root's form, kept while she is elsewhere: Escape or creating the root lets it go. */
+  private readonly newRoot = heldForm<NewRoot>(() => {
+    const start = this.start();
+    return `root/${this.workId() ?? ''}/${start?.kind.id ?? ''}/${start?.group ?? ''}/${start?.word ?? ''}`;
+  }, () => {
+    const [work, start] = [this.workId(), this.start()];
+    return { name: es.unsaved.where.root, show: () => work && start && this.comeBackTo?.(work, start) };
+  }, { name: '', fill: null, values: {}, prose: '' });
   /** What the AI proposed for the open root and nobody has decided, read again whenever the root is. */
   readonly proposals = resource<RootProposals | undefined, { work: string; root: string; revision: string } | undefined>({
     params: () => {
@@ -67,7 +94,6 @@ export class RootStore {
     },
     loader: ({ params }) => params ? this.engine.rootProposals(params.work, params.root) : Promise.resolve(undefined),
   });
-  private readonly draftGroup = signal<string | null>(null);
   readonly aliasRequest = signal<string | null>(null);
   readonly renameTarget = signal<RootSummary | null>(null);
   readonly dialog = signal<RootDialog | null>(null);
@@ -76,8 +102,8 @@ export class RootStore {
   readonly fillState = signal<FillState>({ step: 'idle' });
   private fillRun = 0;
   /** What the author will keep of the AI's proposal: its values, which they can still change. */
-  readonly fillValues = signal(new Map<string, string>());
-  readonly fillProse = signal('');
+  readonly fillValues = computed(() => this.newRoot().values);
+  readonly fillProse = computed(() => this.newRoot().prose);
   readonly view = signal<RootView | null>(null);
   readonly loaded = signal<Block[] | null>(null);
   /** The Cuaderno stands where a root does while the author reads it, with the entry they asked for. */
@@ -92,13 +118,13 @@ export class RootStore {
   });
   readonly busy = signal(false);
   readonly recordTarget = this.editingRecord.asReadonly();
-  readonly name = signal('');
+  readonly name = computed(() => this.newRoot().name);
   readonly preview = resource({
     params: () => {
       const work = this.workId();
       const type = this.draft()?.id;
       const name = this.name().trim();
-      return work && type && name ? { work, type, name, group: this.draftGroup() } : undefined;
+      return work && type && name ? { work, type, name, group: this.start()?.group ?? null } : undefined;
     },
     loader: ({ params }) => this.engine.previewRoot(params.work, params.type, params.name, params.group),
   });
@@ -128,8 +154,7 @@ export class RootStore {
     this.savedProse = this.proseSerial;
     this.unsaved.set(false);
     this.issue.set(null);
-    this.draft.set(null);
-    this.draftGroup.set(null);
+    this.start.set(null);
     this.fillRun += 1;
     this.fillState.set({ step: 'idle' });
     this.view.set(null);
@@ -175,11 +200,23 @@ export class RootStore {
     }
   }
 
-  prepare(kind: RootType, group: string | null): void {
+  /** Opens the form of a new root: with what she left in it, or with the word she came from as its name. */
+  prepare(kind: RootType, group: string | null, word = ''): void {
     this.leave();
-    this.name.set('');
-    this.draftGroup.set(group);
-    this.draft.set(kind);
+    this.start.set({ kind, group, word });
+    if (!this.newRoot.typed()) this.newRoot.begin({ name: word, fill: null, values: {}, prose: '' });
+    const { fill } = this.newRoot();
+    if (fill) this.fillState.set({ step: 'proposal', fill });
+  }
+
+  changeName(name: string): void {
+    this.newRoot.set({ ...this.newRoot(), name });
+  }
+
+  /** She does not want the new root: its form is let go. */
+  cancelDraft(): void {
+    this.newRoot.drop();
+    this.leave();
   }
 
   async create(): Promise<void> {
@@ -190,8 +227,9 @@ export class RootStore {
     this.busy.set(true);
     try {
       const proposed = this.fillState().step === 'proposal';
-      let view = await this.engine.createRoot(workId, kind.id, name, this.draftGroup());
+      let view = await this.engine.createRoot(workId, kind.id, name, this.start()?.group ?? null);
       if (proposed) view = await this.keepFill(workId, view);
+      this.newRoot.drop();
       this.updateCatalogue(view.summary);
       this.show(view);
     } catch {
@@ -203,7 +241,7 @@ export class RootStore {
 
   /** The author created the root with the AI's proposal in the form: what is left of it is written now. */
   private async keepFill(workId: string, view: RootView): Promise<RootView> {
-    const fields = [...this.fillValues()].filter(([, value]) => value.trim()).map(([key, value]) => ({ key, value: value.trim() }));
+    const fields = Object.entries(this.fillValues()).filter(([, value]) => value.trim()).map(([key, value]) => ({ key, value: value.trim() }));
     const prose = this.fillProse().trim();
     const blocks = prose
       ? prose.split(/\n{2,}/).map((text) => ({ kind: 'paragraph' as const, id: null, runs: [{ text: text.trim(), bold: false, italic: false, strike: false, code: false, link: null }] }))
@@ -218,11 +256,16 @@ export class RootStore {
 
   /** What the AI proposed for a field of the root being created, while its proposal is shown. */
   filled(key: string): string | undefined {
-    return this.fillState().step === 'proposal' ? this.fillValues().get(key) : undefined;
+    return this.fillState().step === 'proposal' ? this.fillValues()[key] : undefined;
   }
 
   changeFill(key: string, value: string): void {
-    this.fillValues.update((values) => new Map(values).set(key, value));
+    const now = this.newRoot();
+    this.newRoot.set({ ...now, values: { ...now.values, [key]: value } });
+  }
+
+  changeFillProse(prose: string): void {
+    this.newRoot.set({ ...this.newRoot(), prose });
   }
 
   async rename(root: RootSummary, name: string): Promise<void> {
@@ -314,6 +357,11 @@ export class RootStore {
 
   /** The writes to the media of a root, one after another: each reads the revision the one before left, so none is refused as an outside edit. */
   private mediaWrites: Promise<unknown> = Promise.resolve();
+  /** Waits for the media writes begun so far. */
+  async mediaSettled(): Promise<void> {
+    await this.mediaWrites;
+  }
+
   /** How many media writes are waiting or running: the gallery moves nothing by its places while one is, since its places are about to change. */
   readonly mediaPending = signal(0);
 
@@ -429,12 +477,16 @@ export class RootStore {
     try {
       const fill = await this.engine.fillRoot(workId, kind.id, name);
       if (run !== this.fillRun) return;
-      this.fillValues.set(new Map(fill.fields.map((field) => [field.key, field.value])));
-      this.fillProse.set(fill.prose);
-      this.fillState.set({ step: fill.fields.length || fill.prose ? 'proposal' : 'failed', fill });
+      this.showFill(fill);
     } catch {
       if (run === this.fillRun) this.fillState.set({ step: 'failed' });
     }
+  }
+
+  private showFill(fill: RootFill): void {
+    const step = fill.fields.length || fill.prose ? 'proposal' : 'failed';
+    if (step === 'proposal') this.newRoot.set({ ...this.newRoot(), fill, values: Object.fromEntries(fill.fields.map((field) => [field.key, field.value])), prose: fill.prose });
+    this.fillState.set({ step, fill });
   }
 
   /** Stops waiting for the AI; its reply, when it comes, is ignored. */

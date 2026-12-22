@@ -21,6 +21,7 @@ const WHERE_CHARS: usize = 1_500;
 
 pub(super) fn snapshot(ctx: &Ctx<'_>) -> Value {
     let facts = branch_facts(ctx.work, &ctx.server.kit);
+    let now = (ctx.server.now)();
     let tree = facts
         .iter()
         .take(MAX_BRANCHES)
@@ -30,7 +31,7 @@ pub(super) fn snapshot(ctx: &Ctx<'_>) -> Value {
                 "depth": fact.node.depth, "status": fact.status(),
                 "plannedFor": fact.node.planned, "publishedOn": fact.node.published_on,
                 "locked": fact.node.saved_status.is_some_and(vivarium_core::Status::is_locked),
-                "words": fact.words, "savedAt": fact.saved_day(),
+                "words": fact.words, "savedAt": fact.saved_day(&now),
             })
         })
         .collect::<Vec<_>>();
@@ -145,7 +146,7 @@ fn where_we_are(ctx: &Ctx<'_>, facts: &[BranchFact]) -> Value {
     json!({
         "exists": true, "text": text, "truncated": truncated,
         "writtenBy": if found.closed { "a cycle close" } else { "the author" },
-        "at": day(u64::from(found.at)),
+        "at": day(u64::from(found.at), &(ctx.server.now)()),
         "olderThanLatestPublished": latest.is_some_and(|saved| saved > u64::from(found.at)),
     })
 }

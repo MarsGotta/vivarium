@@ -50,6 +50,15 @@ pub enum MobileError {
     /// The engine could not read.
     #[error("the engine could not read: {detail}")]
     Failed { detail: String },
+    /// A picked folder is more than travels to the Mac, and nothing of it was copied: what it weighs and how many files the space
+    /// would hold with it, with the most there may be of each.
+    #[error("the folder is too big to travel")]
+    FolderTooBig {
+        bytes: u64,
+        files: u64,
+        most_bytes: u64,
+        most_files: u64,
+    },
 }
 
 impl From<EngineError> for MobileError {
@@ -57,6 +66,17 @@ impl From<EngineError> for MobileError {
         match error {
             EngineError::NotASpace => Self::NotASpace,
             EngineError::NotFound(id) => Self::NotFound { id },
+            EngineError::FolderTooBig {
+                bytes,
+                files,
+                most_bytes,
+                most_files,
+            } => Self::FolderTooBig {
+                bytes,
+                files: files as u64,
+                most_bytes,
+                most_files: most_files as u64,
+            },
             other => Self::Failed {
                 detail: other.to_string(),
             },

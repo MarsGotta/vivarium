@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { KiButton, KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { GuideChecklistView, GuideItemView, GuideView } from '../../engine/bindings';
@@ -84,8 +84,8 @@ export class GuideFocus {
   readonly busy = input(false);
   readonly settle = output<GuideItemView>();
   protected readonly copy = es.guideView;
-  /** «Dar por asentado» asks before it moves anything. */
-  readonly asking = signal(false);
+  /** «Dar por asentado» asks before it moves anything: the question is about what the box shows, and ends when that changes. */
+  readonly asking = linkedSignal<string, boolean>({ source: () => JSON.stringify([this.item()?.blockId, this.item()?.title]), computation: () => false });
   protected readonly eyebrow = computed(() => {
     const item = this.item();
     return item ? practisedSince(item, true, year()) : '';

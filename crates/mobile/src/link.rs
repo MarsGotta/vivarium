@@ -11,6 +11,8 @@ use vivarium_engine::{
     confirmation_code, fingerprint_of, hello, pair, route_of,
 };
 
+use super::Space;
+
 /// What went wrong while linking with the Mac, in words the app can switch on.
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum LinkError {
@@ -32,10 +34,16 @@ pub enum LinkError {
         /// `notVivarium`, `version` or `damaged`.
         reason: String,
     },
+    /// The Mac has another version of Vivarium, which speaks another way.
+    #[error("the Mac has another version of Vivarium")]
+    Version,
+    /// The Mac answers, but took too long over this.
+    #[error("the Mac took too long to answer")]
+    Slow,
     /// The connection broke in the middle of a sync: what was done stays done.
     #[error("the connection was lost")]
     Dropped,
-    /// The Mac does not take the sync, and says why in a word: `noSpace`, `noVersions`, `tooBig`, `path`, `busy` or `bad`.
+    /// The Mac does not take the sync, and says why in a word: `otherSpace`, `otherCopy`, `noSpace`, `noVersions`, `tooBig`, `path`, `busy` or `bad`.
     #[error("the Mac refused: {reason}")]
     Refused {
         /// The reason.
@@ -63,6 +71,11 @@ impl From<ClientError> for LinkError {
                 detail: "the Mac spoke another protocol".to_owned(),
             },
             ClientError::Dropped => Self::Dropped,
+            ClientError::Version => Self::Version,
+            ClientError::Slow => Self::Slow,
+            ClientError::TooBig => Self::Refused {
+                reason: "tooBig".to_owned(),
+            },
         }
     }
 }
@@ -128,6 +141,10 @@ pub struct MacStatus {
     pub claude: bool,
     /// Codex is connected on the Mac.
     pub codex: bool,
+    /// Whether the Mac knew how Claude and Codex stand: when not, the two above say nothing.
+    pub known: bool,
+    /// The id of the author space the Mac has open; none when it has none open or has not given it one yet.
+    pub space: Option<String>,
     /// The address that answered.
     pub via: String,
     /// How that address goes: `wifi` or `tailscale`.
@@ -271,9 +288,20 @@ pub async fn hello_mac(
             name: reply.name,
             claude: reply.claude,
             codex: reply.codex,
+            known: reply.known,
+            space: reply.space,
             route: route_name(&reply.via),
             via: reply.via,
         })
     })
     .await
+}
+
+#[uniffi::export]
+impl Space {
+    /// The id of the Mac's author space this phone holds, to tell whether the one the Mac has open is it; none while the phone has met
+    /// no Mac.
+    pub fn linked_space(&self) -> Option<String> {
+        self.engine.linked_space()
+    }
 }

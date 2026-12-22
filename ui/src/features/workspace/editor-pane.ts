@@ -613,7 +613,7 @@ export class EditorPane {
   /** Opens the chat with the request in the composer. Nothing is sent: the author does that. */
   protected askOutline(): void {
     if (!this.chat.connection.connected()) return;
-    this.chat.setText(this.editorCopy.outlinePrompt);
+    this.chat.suggest(this.editorCopy.outlinePrompt);
     this.comments.tab.set('chat');
   }
 

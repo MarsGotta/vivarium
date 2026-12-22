@@ -40,7 +40,7 @@
         <vv-notebook-media [workId]="workId()" [entryId]="item.id" [media]="media()" (described)="describe($event.index, $event.text)" (removed)="removeMedia($event)" />
         <p class="vv-meta entry-media-add"><ki-button variant="ghost" size="sm" (click)="choose()"><ki-icon slot="icon-start" name="image" aria-hidden="true" />{{ mediaCopy.addToEntry }}</ki-button> {{ mediaCopy.entryHint }}</p></dd>
       <dt>{{ copy.phrases }}</dt>
-      <dd><vv-notebook-phrases [phrases]="phrases()" (changed)="phrases.set($event)" /></dd>
+      <dd><vv-notebook-phrases [phrases]="phrases()" [heldAt]="heldAt()" (changed)="phrases.set($event)" /></dd>
     </dl>
     <vv-notebook-entry-actions [dirty]="dirty()" [busy]="store.busy()" [saved]="showSaved()" (save)="save()" (discard)="discard()" />
     @if (watched()) {

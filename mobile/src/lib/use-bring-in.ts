@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { bringInProgress } from 'vivarium-bridge';
 
 import { refusalText } from '../model/ai';
-import type { LinkParts } from '../model/ai-client';
+import { newRequestId, type LinkParts } from '../model/ai-client';
 import {
   copyFailure,
   follows,
@@ -26,6 +26,7 @@ import { attemptsFor, type SavedMac } from '../model/link';
 import { deviceName, ownKeys, useHub } from './hub-context';
 import { pickFolder } from './pick-folder';
 import { useSpace } from './space-context';
+import { useFresh } from './use-fresh';
 import { useSync } from './use-sync';
 
 /** How often the Mac is asked again while the AI reads the folder or the Mac converts it. */
@@ -76,9 +77,6 @@ function parseCopying(json: string | undefined): { done: number; total: number }
   }
 }
 
-/** The phone's own id for a request that starts a run on the Mac, which the Mac runs once. */
-const requestId = (): string => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-
 /** The client, the folder and what the phone and the Mac say of it. */
 function useReadings(initial: string | null) {
   const { space } = useSpace();
@@ -91,6 +89,7 @@ function useReadings(initial: string | null) {
   const [mac, setMac] = useState<MacView | null>(null);
   const [from, setFrom] = useState('');
   const [settled, setSettled] = useState(initial !== null);
+  const fresh = useFresh();
   // The folder: the one asked for, else the first the phone holds to bring in.
   useEffect(() => {
     if (!client || folder) return;
@@ -102,7 +101,7 @@ function useReadings(initial: string | null) {
     if (!client || !folder) return;
     setLocal(client.local(folder));
     setFrom(client.from()[folder] ?? folder);
-  }, [client, folder]);
+  }, [client, folder, ...fresh]);
   return { client, folder, setFolder, local, setLocal, mac, setMac, from, setFrom, settled };
 }
 
@@ -194,7 +193,7 @@ export function useBringIn(initial: string | null, device: Device): BringIn {
   const propose = useCallback(() => {
     if (!folder) return;
     void during(async () => {
-      await ask({ type: 'propose', id: requestId(), folder }, true);
+      await ask({ type: 'propose', id: newRequestId(), folder }, true);
       await refresh(false);
     });
   }, [folder, during, ask, refresh]);

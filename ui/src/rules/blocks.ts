@@ -124,6 +124,53 @@ function paragraphEdit(node: NodeJson, id: string, knownIds: ReadonlySet<string>
   return isBlank(runs) && !knownIds.has(id) ? null : { kind: 'paragraph', id, runs };
 }
 
+/** The block the engine would send for what the editor saves of one block, or null for one that was taken away. */
+export function blockOfEdit(edit: BlockEdit, newId: () => string): Block | null {
+  switch (edit.kind) {
+    case 'paragraph':
+      return { kind: 'paragraph', id: edit.id ?? newId(), runs: edit.runs };
+    case 'rich':
+      return { kind: 'rich', id: edit.id ?? newId(), node: edit.node };
+    case 'media':
+      return { kind: 'media', id: edit.id, fileKind: edit.fileKind, text: edit.text, path: edit.path };
+    case 'fixed':
+    case 'newFixed':
+      return { kind: 'fixed', id: edit.id, text: edit.text, rule: false };
+    default:
+      return null;
+  }
+}
+
+const isRun = (value: unknown): value is Run => typeof value === 'object' && value !== null && 'text' in value && 'bold' in value;
+
+/** The runs of one text as they read: those with the same marks as one, and no blanks at its two ends, which a file does not keep. */
+function tidyRuns(runs: readonly Run[]): Run[] {
+  const joined: Run[] = [];
+  for (const { text, ...marks } of runs.filter((run) => run.text.length > 0)) {
+    const last = joined.at(-1);
+    if (last && JSON.stringify({ ...last, text: '' }) === JSON.stringify({ text: '', ...marks })) last.text += text;
+    else joined.push({ text, ...marks });
+  }
+  const [first] = joined;
+  if (first) first.text = first.text.trimStart();
+  const end = joined.at(-1);
+  if (end) end.text = end.text.trimEnd();
+  return joined;
+}
+
+/** What a block says, whatever its id is: two blocks with the same key read the same, marks included. */
+export function blockKey(block: Block): string {
+  const { kind } = block;
+  const said = kind === 'paragraph' ? block.runs : kind === 'rich' ? block.node : kind === 'media' ? [block.path, block.text] : block.text;
+  return JSON.stringify([kind, said], (_, value: unknown) => (Array.isArray(value) && value.length && value.every(isRun) ? tidyRuns(value) : value));
+}
+
+/** Whether a block is a paragraph, heading or list with no words in it: nothing to save yet. */
+export function saysNothing(block: Block): boolean {
+  if (block.kind === 'paragraph') return !block.runs.some((run) => run.text.trim());
+  return block.kind === 'rich' && !richText(block.node).trim();
+}
+
 /** The plain text of each block of the editor's document. */
 export function docTexts(doc: DocJson): string[] {
   return doc.content.map((node) => {

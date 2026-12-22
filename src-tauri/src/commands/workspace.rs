@@ -52,6 +52,7 @@ area! {
     menu_state,
     practice_guide,
     open_space_document,
+    peek_space_document,
     save_space_document,
     save_space_document_edits,
     create_space_document,
@@ -485,6 +486,15 @@ async fn open_space_document(
     document: SpaceDocument,
 ) -> Reply<SpaceDocumentView> {
     blocking(&engine, move |engine| engine.open_space_document(document)).await
+}
+
+/// Reads a document of the space as the file holds it now, while the author's own text still waits to be saved over it.
+#[tauri::command]
+async fn peek_space_document(
+    engine: State<'_, Engine>,
+    document: SpaceDocument,
+) -> Reply<SpaceDocumentView> {
+    blocking(&engine, move |engine| engine.peek_space_document(document)).await
 }
 
 /// Saves the text of a document of the space, only over the bytes it was read from.

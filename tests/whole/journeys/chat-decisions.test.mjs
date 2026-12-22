@@ -7,6 +7,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { conversationId, lines, read, withTeam } from '../support/agent-memory.mjs';
 import { sendChat } from '../support/chat.mjs';
+import { iso } from '../support/resume.mjs';
 import { waitForText } from '../support/claude-review.mjs';
 import { eventually } from '../support/ui.mjs';
 
@@ -121,4 +122,22 @@ test('chat-decisions-3 · the reason field takes the keyboard, and what she wrot
     await waitForText(browser, 'Rechazada · ningún archivo cambió', 'panel');
     const rejected = lines(space, 'tidewater/.vivarium/decisions.jsonl').find(({ kind }) => kind === 'rejectChatProposal');
     assert.equal(rejected.reason, reason);
+  }));
+
+test('chat-decisions-4 · a decision accepted half an hour after midnight carries the day on her calendar, in the entry, the records and the log', () =>
+  withTeam({ review: 'chat-decision', env: { VIVARIUM_DEBUG_NOW: iso(new Date(2026, 11, 12, 0, 30, 0)) } }, async (browser, space) => {
+    await sendChat(browser, '¿Y si la campana del muelle ya no suena?');
+    await waitForText(browser, ANSWER, 'panel');
+    const shown = await eventually(() => shownCard(browser), (card) => Boolean(card?.entry), { message: 'the decision card' });
+    const day = '2026-12-12';
+    assert.match(shown.entry, new RegExp(`generated: \\{ by: ai:claude, at: ${day} \\}`));
+    assert.match(shown.entry, new RegExp(`verified: \\{ by: "human:author", at: "${day}" \\}`));
+    await pressInChatCard(browser, 'Aceptar');
+    await waitForText(browser, 'Aceptada · la decisión está en el Cuaderno', 'panel');
+    const target = path.join('tidewater', keptCard(space).target);
+    await eventually(() => existsSync(path.join(space, target)), Boolean, { message: 'the decision in the notebook' });
+    assert.equal(read(space, target), shown.entry, 'the card showed the exact bytes that were written');
+    const accepted = lines(space, 'tidewater/.vivarium/decisions.jsonl').find(({ kind }) => kind === 'acceptChatProposal');
+    assert.equal(accepted.date.slice(0, 10), day);
+    assert.deepEqual(readdirSync(path.join(space, 'tidewater/.vivarium/agent/journal')), [`${day}.md`]);
   }));

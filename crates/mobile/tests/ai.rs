@@ -200,19 +200,19 @@ async fn pair(hub: &Hub, me: &DeviceIdentity) -> Result<String, Box<dyn std::err
     Ok(linked?.fingerprint)
 }
 
-/// The Mac: the engine with the Tidewater space open, and its hub.
-fn mac() -> Result<(tempfile::TempDir, tempfile::TempDir, Hub, Engine), Box<dyn std::error::Error>>
-{
-    let mac_space = mac_space()?;
+/// Vivarium opened on the Mac: a new engine with the space open, and the hub with what it keeps in its own folder.
+fn open_mac(
+    mac_space: &Path,
+    hub_folder: &Path,
+) -> Result<(Hub, Engine), Box<dyn std::error::Error>> {
     let (events, _events) = std::sync::mpsc::channel();
     let engine = Engine::start(events, || "2026-12-21T10:00:00Z".to_owned())?;
-    engine.open_space(mac_space.path());
+    engine.open_space(mac_space);
     // The fake Claude checks that the run's fixed layer waits in the app's cache, as on the Mac.
     let home = std::env::var("HOME")?;
     engine.set_cache_dir(&Path::new(&home).join("Library/Caches/vivarium-mobile-ai-test"));
-    let hub_folder = tempfile::tempdir()?;
     let hub = Hub::open(HubConfig {
-        folder: hub_folder.path().join("hub"),
+        folder: hub_folder.join("hub"),
         name: "Mac de prueba".to_owned(),
         agents: Arc::new(|| Agents {
             claude: true,
@@ -222,7 +222,7 @@ fn mac() -> Result<(tempfile::TempDir, tempfile::TempDir, Hub, Engine), Box<dyn 
         on_change: Arc::new(|| {}),
         sync: Some(Arc::new(engine.clone())),
     })?;
-    Ok((mac_space, hub_folder, hub, engine))
+    Ok((hub, engine))
 }
 
 /// A phone's own empty author space.
@@ -238,7 +238,8 @@ fn phone() -> Result<(tempfile::TempDir, Space), Box<dyn std::error::Error>> {
 
 /// A Mac with the Tidewater space open and a phone paired to it that has made its first copy.
 async fn world() -> Result<World, Box<dyn std::error::Error>> {
-    let (mac_space, hub_folder, hub, engine) = mac()?;
+    let (mac_space, hub_folder) = (mac_space()?, tempfile::tempdir()?);
+    let (hub, engine) = open_mac(mac_space.path(), hub_folder.path())?;
     let me = new_device_identity(NAME.to_owned())?;
     let fingerprint = pair(&hub, &me).await?;
     let (phone_folder, space) = phone()?;
@@ -255,6 +256,21 @@ async fn world() -> Result<World, Box<dyn std::error::Error>> {
     };
     sync(&world).await?;
     Ok(world)
+}
+
+/// The author quits Vivarium on the Mac and opens it again.
+fn mac_opened_again(world: World) -> Result<World, Box<dyn std::error::Error>> {
+    world.engine.shutdown();
+    drop((world.hub, world.engine));
+    let (hub, engine) = open_mac(world.mac_space.path(), world._hub_folder.path())?;
+    let mut link = world.link;
+    link.port = hub.port().ok_or("no port")?;
+    Ok(World {
+        engine,
+        hub,
+        link,
+        ..world
+    })
 }
 
 async fn sync(world: &World) -> Tested {
@@ -451,6 +467,10 @@ async fn a_rejection_leaves_its_reason_on_the_mac_and_changes_no_text() -> Teste
         log.contains("rejectChatProposal") && log.contains("Prefiero el muelle"),
         "{log}"
     );
+    // Opened again, the conversation is as it was left, not as it was when its reply ended.
+    let again = watch_from_the_start(&world, &id).await?;
+    let shown = &again["conversation"]["turns"][0]["proposals"][1]["status"];
+    assert_eq!((shown, &again["done"]), (&json!("rejected"), &json!(true)));
     Ok(())
 }
 
@@ -658,5 +678,196 @@ async fn a_phone_request_while_the_desktop_has_another_part_open_leaves_it_open_
     .await?;
     assert_eq!(listed["type"], "conversations", "{listed}");
     assert!(world.engine.part_words("tidewater", BRANCH).is_ok());
+    Ok(())
+}
+
+/// The desktop goes on with a conversation (or starts one): what its own chat does.
+fn ask_on_the_desktop(
+    world: &World,
+    conversation: Option<&str>,
+    text: &str,
+) -> Result<String, Box<dyn std::error::Error>> {
+    world.engine.open_work("tidewater")?;
+    world.engine.serve_work("tidewater");
+    world.engine.open_branch("tidewater", BRANCH)?;
+    let request = json!({ "kind": "send", "conversationId": conversation, "branchId": BRANCH, "text": text,
+        "selection": null, "model": null, "panel": null, "prepare": null });
+    Ok(world
+        .engine
+        .start_chat("tidewater".to_owned(), serde_json::from_value(request)?)?)
+}
+
+async fn watch_from_the_start(
+    world: &World,
+    id: &str,
+) -> Result<Value, Box<dyn std::error::Error>> {
+    ask(
+        world,
+        json!({"type": "watch", "workId": "tidewater", "conversationId": id, "seen": 0}),
+    )
+    .await
+}
+
+/// She asked on the phone, went on with the same conversation on the Mac, and opens the chat on the phone while the Mac answers: the
+/// phone lists the conversation, sees it is being answered and follows it from the start (`use-chat.ts`, `load`).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_conversation_continued_on_the_mac_is_followed_as_it_is_now() -> Tested {
+    let _turn = TURNS.lock().await;
+    let fake = fake_claude()?;
+    let world = world().await?;
+    let (id, _) = started_chat(&world, fake).await?;
+    configure(fake, "chat-documents")?;
+    ask_on_the_desktop(&world, Some(&id), "Y ahora desde el Mac")?;
+    let listed = ask(
+        &world,
+        json!({"type": "conversations", "workId": "tidewater"}),
+    )
+    .await?;
+    let turns = |conversation: &Value| conversation["turns"].as_array().map_or(0, Vec::len);
+    assert_eq!(turns(&listed["items"][0]), 2, "the phone lists both turns");
+    assert_eq!(listed["items"][0]["turns"][1]["stage"], "thinking");
+    let followed = watch_from_the_start(&world, &id).await?;
+    std::fs::write(fake.join("finish"), "")?;
+    assert_eq!(
+        (turns(&followed["conversation"]), &followed["done"]),
+        (2, &json!(false)),
+        "the phone is given the conversation as it was before, and told it is over"
+    );
+    Ok(())
+}
+
+/// A conversation started on the Mac and still being answered, opened on the phone.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_conversation_started_on_the_mac_is_not_said_to_be_over_while_it_runs() -> Tested {
+    let _turn = TURNS.lock().await;
+    let fake = fake_claude()?;
+    let world = world().await?;
+    configure(fake, "chat-documents")?;
+    let id = ask_on_the_desktop(&world, None, "Solo desde el Mac")?;
+    let followed = watch_from_the_start(&world, &id).await?;
+    std::fs::write(fake.join("finish"), "")?;
+    assert_eq!(
+        followed["conversation"]["turns"][0]["stage"], "thinking",
+        "{followed}"
+    );
+    assert_eq!(
+        followed["done"], false,
+        "the phone stops following it and shows «Pensando…» for good"
+    );
+    Ok(())
+}
+
+/// With the Mac on the library, she asks on the phone about one part and, once it is answered, about another.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_message_about_a_second_part_is_sent_once_the_first_is_answered() -> Tested {
+    let _turn = TURNS.lock().await;
+    let fake = fake_claude()?;
+    let world = world().await?;
+    started_chat(&world, fake).await?;
+    let call = send_call("Sobre la otra parte").replace(BRANCH, OTHER);
+    world.space.ai_enqueue(call, OTHER.to_owned())?;
+    let mut last = Value::Null;
+    for _ in 0..5 {
+        last = flush(&world).await?;
+        if last["sent"].as_array().is_some_and(|sent| !sent.is_empty()) {
+            return Ok(());
+        }
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
+    let queue = world.space.ai_queue()?;
+    let queue: Value = serde_json::from_str(&queue)?;
+    Err(format!("never sent: {last}; {}", queue[0]["reason"]).into())
+}
+
+fn close_call(id: &str, step: Value) -> Value {
+    json!({"type": "close", "id": id, "workId": "tidewater", "branchId": BRANCH, "step": step})
+}
+
+/// The root and the «Dónde estamos» the fake's close reads and proposes on, and the fake set to do it.
+fn something_to_close(world: &World, fake: &Path) -> Tested {
+    configure(fake, "close-hold")?;
+    std::fs::write(fake.join("resume"), "")?;
+    let work = world.mac_space.path().join("tidewater");
+    let root = "---\ntype: Character\ntitle: Iris\n---\n\n# Iris\n\n## Hechos\n\nIris guardó el farol.\n\n## Notas\n\nSin cambios.\n";
+    std::fs::write(work.join("roots/characters/iris.md"), root)?;
+    let now = "---\ntype: State\n---\n\nNora no suelta las cartas; Iris no se ha fijado en nada.\n";
+    std::fs::write(work.join("where-we-are.md"), now)?;
+    Ok(())
+}
+
+/// The close as the phone reads it once the Mac's team stops working on it.
+async fn close_once_prepared(world: &World) -> Result<Value, Box<dyn std::error::Error>> {
+    for _ in 0..200 {
+        let close = ask(world, close_call("", json!({"kind": "read"}))).await?;
+        if close["running"] == false {
+            return Ok(close);
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    Err("the close is still being prepared".into())
+}
+
+/// «Preparar con la IA» in the close: the Mac's team reads what changed, and its proposals come to the phone's close itself.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_close_asked_for_on_the_phone_is_prepared_by_the_mac_and_shown_there() -> Tested {
+    let _turn = TURNS.lock().await;
+    let fake = fake_claude()?;
+    let world = world().await?;
+    something_to_close(&world, fake)?;
+    let before = ask(&world, close_call("", json!({"kind": "read"}))).await?;
+    assert_eq!(before["running"], false, "{before}");
+    assert_eq!(before["close"]["prepared"], false);
+    for _ in 0..2 {
+        let asked = ask(&world, close_call("p1", json!({"kind": "prepare"}))).await?;
+        assert_eq!(asked["running"], true, "{asked}");
+    }
+    std::fs::write(fake.join("finish"), "")?;
+    let close = close_once_prepared(&world).await?;
+    assert_eq!(close["stage"], "done", "{close}");
+    assert_eq!(close["close"]["prepared"], true);
+    let proposals = close["close"]["proposals"].as_array().ok_or("none")?;
+    assert_eq!(proposals.len(), 2, "{close}");
+    assert_eq!(proposals[0]["status"], "pending");
+    assert_eq!(
+        proposals[0]["replacement"],
+        "## Hechos\n\nIris guardó el farol.\n\nSe fija en el cordel del abrigo; lo deja estar."
+    );
+    Ok(())
+}
+
+/// She asked from the phone and the Mac quit while its team was writing: once it is back the reply is said to be cut, her question is
+/// still there, and the same request, whose answer may have been lost, starts nothing again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_mac_that_quits_while_it_answers_leaves_her_question_and_no_reply_that_never_ends()
+-> Tested {
+    let _turn = TURNS.lock().await;
+    let fake = fake_claude()?;
+    let world = world().await?;
+    configure(fake, "chat-thinking")?;
+    let mut call: Value = serde_json::from_str(&send_call("¿Qué sabe Theo del plan?"))?;
+    call["id"] = json!("phone-1");
+    let started = ask(&world, call.clone()).await?;
+    let id = started["conversationId"]
+        .as_str()
+        .ok_or("not started")?
+        .to_owned();
+    let world = mac_opened_again(world)?;
+    let now = watch_from_the_start(&world, &id).await?;
+    assert_eq!(now["done"], true, "{now}");
+    let turns = now["conversation"]["turns"].as_array().ok_or("no turns")?;
+    assert_eq!(turns.len(), 1);
+    assert_eq!(turns[0]["question"], "¿Qué sabe Theo del plan?");
+    assert_ne!(turns[0]["stage"], "thinking");
+    asked_again_starts_nothing(&world, call, &id).await
+}
+
+async fn asked_again_starts_nothing(world: &World, call: Value, id: &str) -> Tested {
+    let again = ask(world, call).await?;
+    assert_eq!(again["repeated"], true, "{again}");
+    assert_eq!(again["conversationId"], id);
+    let listed = json!({"type": "conversations", "workId": "tidewater"});
+    let listed = ask(world, listed).await?;
+    let turns = listed["items"][0]["turns"].as_array().map(Vec::len);
+    assert_eq!(turns, Some(1));
     Ok(())
 }

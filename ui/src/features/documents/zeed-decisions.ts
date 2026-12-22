@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { KiBadge, KiButton, KiIcon } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { ZeedDecisionView, ZeedView } from '../../engine/bindings';
@@ -58,12 +58,13 @@ export class ZeedProposal {
   protected readonly zeedCopy = es.zeedView;
   private readonly views = inject(DocumentViewsStore);
   private readonly paragraphs = inject(PARAGRAPH_HOST);
-  /** The paragraph's exact text while «Descartar» asks. */
-  protected readonly asking = signal<string | null>(null);
+  /** The paragraph's exact text while «Descartar» asks: the question is about that paragraph, and ends when the card shows another. */
+  protected readonly asking = linkedSignal<string, string | null>({ source: () => JSON.stringify([this.card().blockId, this.card().title, this.card().body]), computation: () => null });
   protected readonly busy = signal(false);
   protected readonly failed = signal(false);
 
   protected ask(): void {
+    if (!this.paragraphs.seen()()) return;
     const block = this.paragraphs.block(this.card().blockId);
     this.asking.set(block?.kind === 'paragraph' ? plainOf(block.runs) : plainOf(this.card().body));
   }
@@ -80,7 +81,7 @@ export class ZeedProposal {
   private async act(kind: 'decide' | 'discard'): Promise<void> {
     if (this.busy()) return;
     this.busy.set(true);
-    this.failed.set(!(await this.views.act(this.documentId(), { kind, blockId: this.card().blockId })));
+    this.failed.set(!(await this.views.act(this.documentId(), { kind, blockId: this.card().blockId }, this.paragraphs.seen())));
     this.busy.set(false);
   }
 }

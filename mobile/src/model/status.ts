@@ -10,6 +10,12 @@ export function stateText(state: LinkState): string {
       return hub.state.checking;
     case 'offline':
       return hub.state.offline;
+    case 'slow':
+      return hub.state.slow;
+    case 'version':
+      return hub.state.version;
+    case 'otherSpace':
+      return hub.state.otherSpace;
     case 'forgotten':
       return hub.state.forgotten;
     case 'none':

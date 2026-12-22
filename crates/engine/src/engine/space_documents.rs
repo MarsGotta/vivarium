@@ -46,7 +46,7 @@ pub struct SpaceDocumentView {
     pub log_exists: bool,
     /// Whether the kit has the text a new document starts with, so that one can be created.
     pub can_create: bool,
-    /// The blocks the editor shows, as `open_space_document` reads them; empty from any other call.
+    /// The blocks the editor shows, as `open_space_document` and `peek_space_document` read them; empty from any other call.
     pub blocks: Vec<Block>,
 }
 
@@ -138,7 +138,12 @@ impl Engine {
     ) -> Result<SpaceDocumentView, EngineError> {
         let state = lock(&self.state);
         let space = Directory::open(state.root()?)?;
-        view(&space, &config(&self.kit)?, document)
+        let config = config(&self.kit)?;
+        let mut seen = view(&space, &config, document)?;
+        if let Some(source) = read(&space, &path(&config, document))? {
+            seen.blocks = document_blocks_of(&Document::parse(source));
+        }
+        Ok(seen)
     }
 
     /// Saves what the editor holds for the open document of the space, composed over the blocks it was read as, so that every

@@ -63,7 +63,6 @@ export function SideRow({
   meta,
   chevron,
   current,
-  inert,
   warn,
   onPress,
   testID,
@@ -74,7 +73,6 @@ export function SideRow({
   meta?: string;
   chevron?: 'right' | 'down';
   current?: boolean;
-  inert?: boolean;
   /** Something asks to be put right: the quiet 8 point dot at the end, never red. */
   warn?: boolean;
   onPress?: () => void;
@@ -89,7 +87,7 @@ export function SideRow({
       accessibilityRole="button"
       accessibilityLabel={[title, meta].filter(Boolean).join(', ')}
       accessibilityState={{ selected: current ?? false, disabled: onPress === undefined }}
-      disabled={onPress === undefined && !inert}
+      disabled={onPress === undefined}
       onPress={onPress}
       style={({ pressed }) => ({
         minHeight: indent ? 36 : 40,
@@ -160,7 +158,6 @@ export function Sidebar({ mode, author, onMode, children }: { mode: Mode; author
       style={{ width: 320, backgroundColor: p.panel, borderRightWidth: 1, borderRightColor: p.line, paddingTop: insets.top }}
     >
       <View style={{ height: 50, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10 }}>
-        <IconButton name="panel-left" label={sidebar.hide} color={p.ink2} />
         <Segmented mode={mode} onSelect={onMode} />
       </View>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 10, paddingVertical: 4 }}>
@@ -193,16 +190,15 @@ export function Sidebar({ mode, author, onMode, children }: { mode: Mode; author
   );
 }
 
-/** The author's menu: the library opens; the rest wait for their waves, drawn as the Mac draws them. */
+/** The author's menu: the library, her voice, the guide and Ajustes, as the Mac draws it. */
 function AuthorMenu({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const p = usePalette();
   const insets = useInsets();
-  const item = (icon: string, label: string, onPress?: () => void) => (
+  const item = (icon: string, label: string, onPress: () => void) => (
     <Pressable
       key={label}
       testID={`menu-${icon}`}
       accessibilityRole="menuitem"
-      accessibilityState={{ disabled: !onPress }}
       onPress={onPress}
       style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, borderRadius: 8 }}
     >
@@ -233,7 +229,10 @@ function AuthorMenu({ visible, onClose }: { visible: boolean; onClose: () => voi
             onClose();
             router.push('/voz');
           })}
-          {item('target', you.guide)}
+          {item('target', you.guide, () => {
+            onClose();
+            router.push({ pathname: '/documento', params: { doc: 'guide' } });
+          })}
           <View style={{ height: 1, marginVertical: 4, marginHorizontal: 6, backgroundColor: p.line }} />
           {item('settings', you.settings, () => {
             onClose();

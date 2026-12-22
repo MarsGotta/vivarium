@@ -1,12 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, resource, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, afterRenderEffect, computed, inject, input, linkedSignal, resource, signal } from '@angular/core';
 import { KiButton } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { DocumentKind, DocumentViewData, GenericView } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import { DocumentViewsStore } from '../../state/document-views.store';
-import { PARAGRAPH_HOST, type ParagraphHost } from '../../state/paragraph-host';
+import type { ParagraphWriter } from '../../editor/prose-editor';
+import type { ParagraphPlace } from '../../rules/held-paragraph';
+import { type OpenParagraph, PARAGRAPH_HOST, type ParagraphHost, type ViewParagraphs } from '../../state/paragraph-host';
 import { PracticeStore } from '../../state/practice.store';
-import { WorkStore } from '../../state/work.store';
+import { type Loaded, WorkStore } from '../../state/work.store';
 import { DocGuideView } from './doc-guide-view';
 import { DocOutlineView } from './doc-outline-view';
 import { DocToneView } from './doc-tone-view';
@@ -24,6 +26,12 @@ export type FramedDocument = DocumentKind | 'guide';
  * Tono its line and «Cómo suena …», as DocTono does (P19).
  */
 const OWN_HEAD: ReadonlySet<FramedDocument> = new Set<FramedDocument>(['zeed', 'whereWeAre', 'outline', 'tone']);
+
+/** What the engine read for the view, and the reading of the document it numbers its paragraphs by. */
+interface ReadView {
+  read: DocumentViewData;
+  from: Loaded | number | null;
+}
 
 /** Whether a document's Vista draws its own head, so that the editor's heading is not shown above it. */
 export function viewDrawsHead(kind: FramedDocument): boolean {
@@ -43,12 +51,14 @@ export function viewDrawsHead(kind: FramedDocument): boolean {
   providers: [
     {
       provide: PARAGRAPH_HOST,
-      useFactory: (): ParagraphHost => {
+      useFactory: (): ViewParagraphs => {
         const frame = inject(DocumentFrame);
         return {
           block: (id) => frame.paragraphs().block(id),
-          put: (blocks, at) => frame.paragraphs().put(blocks, at),
-          editable: () => frame.paragraphs().editable(),
+          open: (place, writer) => frame.openParagraph(place, writer),
+          editable: () => frame.seen()() && frame.paragraphs().editable(),
+          seen: () => frame.seen(),
+          free: () => frame.free,
         };
       },
     },
@@ -115,24 +125,53 @@ export class DocumentFrame {
   private readonly tick = signal(0);
   protected readonly paragraphs = computed(() => this.host() ?? this.views.workParagraphs);
 
+  /** A paragraph is being written in place: what is saved meanwhile is read once it closes, so that nothing moves under the author. */
+  private readonly writing = signal(false);
+  /** The save that closes a paragraph written in place, while it is on its way. */
+  free: Promise<void> = Promise.resolve();
+  /** What the view is read again for: the document read or saved, held as it was while a paragraph is written in place. */
+  private readonly saved = linkedSignal<{ writing: boolean; from: Loaded | number | null; key: string }, { from: Loaded | number | null; key: string }>({
+    source: () => {
+      const writing = this.writing();
+      if (this.kind() === 'guide') return { writing, from: this.practice.loadSerial(), key: this.practice.view()?.revision ?? '' };
+      return { writing, from: this.work.loaded(), key: String(this.work.savedRevision()) };
+    },
+    computation: ({ writing, from, key }, before) => (writing && before ? before.value : { from, key }),
+  });
+
   protected readonly data = resource({
     params: () => {
       const tick = this.tick();
-      if (this.kind() === 'guide') return { guide: true, workId: '', documentId: '', key: `${this.practice.view()?.revision ?? ''}|${this.practice.loadSerial()}`, tick };
+      const { from, key } = this.saved();
+      if (this.kind() === 'guide') return { guide: true, workId: '', documentId: '', key, from, tick };
       const workId = this.workId();
-      const loaded = this.work.loaded();
-      if (!workId || loaded?.view.id !== this.documentId()) return undefined;
+      if (!workId || from === null || typeof from === 'number' || from.view.id !== this.documentId()) return undefined;
       // The Escaleta draws the tree too: a branch moved or added reads it again (P19).
       const tree = this.kind() === 'outline' ? this.work.work()?.nodes : null;
-      return { guide: false, workId, documentId: this.documentId(), key: `${loaded.view.revision}|${this.work.savedRevision()}`, loaded, tree, tick };
+      return { guide: false, workId, documentId: this.documentId(), key, from, tree, tick };
     },
-    loader: ({ params }) => (params.guide ? this.engine.guideView() : this.engine.documentView(params.workId, params.documentId)),
+    loader: async ({ params }) => {
+      const read = await (params.guide ? this.engine.guideView() : this.engine.documentView(params.workId, params.documentId));
+      return { read, from: params.from };
+    },
   });
   /** What was read last stays on screen while the same document is read again after a save; another document starts empty. */
-  protected readonly shown = linkedSignal<{ read: DocumentViewData | undefined; id: string }, { data: DocumentViewData | null; id: string }>({
-    source: () => ({ read: this.data.hasValue() ? this.data.value() : undefined, id: `${this.kind()}|${this.documentId()}` }),
-    computation: ({ read, id }, before) => ({ data: read ?? (before?.value.id === id ? before.value.data : null), id }),
+  protected readonly shown = linkedSignal<{ now: ReadView | null; id: string }, { data: DocumentViewData | null; from: Loaded | number | null; id: string }>({
+    source: () => ({ now: this.data.hasValue() ? this.data.value() : null, id: `${this.kind()}|${this.documentId()}` }),
+    computation: ({ now, id }, before) => {
+      if (now) return { data: now.read, from: now.from, id };
+      return before?.value.id === id ? before.value : { data: null, from: null, id };
+    },
   });
+  /** What is on the screen: what was read, once it was drawn. */
+  private drawn: { data: DocumentViewData | null; from: Loaded | number | null } = { data: null, from: null };
+
+  constructor() {
+    afterRenderEffect(() => {
+      this.drawn = this.shown();
+    });
+  }
+
   protected readonly zeed = computed(() => {
     const view = this.shown().data?.view;
     return view?.kind === 'zeed' ? view.zeed : null;
@@ -180,5 +219,31 @@ export class DocumentFrame {
 
   reload(): void {
     this.tick.update((value) => value + 1);
+  }
+
+  /** Whether the ids on the screen now still name the paragraphs the document's editor holds by them, each time it is asked. */
+  seen(): () => boolean {
+    const { data, from } = this.drawn;
+    if (!data) return () => false;
+    if (this.kind() === 'guide') return () => from === this.practice.loadSerial() && this.practice.heldSinceRead(data.revision);
+    return () => from !== null && from === this.work.loaded() && from.heldSinceRead(data.revision);
+  }
+
+  openParagraph(place: ParagraphPlace, writer: ParagraphWriter): OpenParagraph | null {
+    const open = this.seen()() ? this.paragraphs().open(place, writer) : null;
+    if (!open) return null;
+    this.writing.set(true);
+    return {
+      write: (words) => open.write(words),
+      save: () => {
+        const saving = open.save();
+        this.free = saving.then(() => undefined, () => undefined);
+        return saving;
+      },
+      close: () => {
+        open.close();
+        this.writing.set(false);
+      },
+    };
   }
 }

@@ -66,10 +66,12 @@ mod phone_ai;
 mod phone_bring_in;
 #[cfg(test)]
 mod phone_bring_in_tests;
+mod phone_close;
 mod phone_entries;
 mod phone_settings;
 #[cfg(test)]
 mod phone_settings_tests;
+mod phone_space;
 mod phone_sync;
 #[cfg(test)]
 mod phone_sync_tests;
@@ -257,6 +259,8 @@ pub(crate) struct Open {
     pub(crate) publishable: bool,
     /// Whether the author unlocked this branch's approved or published text for this opening.
     pub(crate) unlocked: bool,
+    /// Whether a phone's request opened it: no editor of the desktop shows it, and another request may open another.
+    pub(crate) for_phone: bool,
     comment_undo: BTreeMap<String, Arc<Document>>,
     pub(crate) comment_checkpoint: Option<String>,
 }
@@ -712,15 +716,10 @@ fn watch(
         };
         let change = lock(&strong).outside_change();
         drop(strong);
-        if let Some(change) = change {
-            // The other program's bytes are kept before anything reloads them.
-            outside::keep_outside(state, recording, events, now, &change);
-            if events
-                .send(EngineEvent::BranchChangedOutside(change))
-                .is_err()
-            {
-                return;
-            }
+        if let Some(change) = change
+            && !outside::tell(state, recording, events, now, change)
+        {
+            return;
         }
     }
 }
@@ -808,6 +807,8 @@ pub struct Engine {
     claude: Arc<ai::claude::Jobs>,
     /// The folders whose conversion is running in this process.
     migrating: Arc<Mutex<std::collections::BTreeSet<String>>>,
+    /// Held while a phone is answered, so that no other space is opened under the answer.
+    space_gate: Arc<phone_space::SpaceGate>,
     /// Whether this engine runs on the phone: the space keeps its versions as files and no process is started.
     phone: bool,
     /// The runs the Mac follows for phones, and the queue of the phone's own requests.
@@ -837,6 +838,8 @@ struct WorkServer {
     filling: Arc<std::sync::atomic::AtomicBool>,
     vivarium: Option<ai::Vivarium>,
     work_id: Option<String>,
+    /// Whether a phone's request opened the work served: no window of the desktop shows it.
+    for_phone: bool,
     opening: Option<(String, store::Directory)>,
     #[cfg(any(test, all(debug_assertions, feature = "e2e-webdriver")))]
     test_server: Option<ai::Running>,
@@ -894,6 +897,7 @@ impl Engine {
             now,
             claude: Arc::default(),
             migrating: Arc::default(),
+            space_gate: Arc::default(),
             phone: false,
             phone_ai: Arc::default(),
         };
@@ -949,6 +953,7 @@ impl Engine {
 
     /// Points the engine at the folder the app was launched on. Nothing is written to it.
     pub fn open_space(&self, folder: &Path) {
+        let _answered = self.space_gate.close();
         let mut server = lock(&self.server);
         *server = WorkServer::default();
         let _one_at_a_time = lock(&self.recording);
@@ -985,11 +990,24 @@ impl Engine {
     /// # Errors
     /// When the app was not launched on a space, or the work is not there.
     pub fn open_work(&self, work_id: &str) -> Result<WorkView, EngineError> {
+        self.open_work_and(work_id, |server, directory| {
+            server.opening = Some((work_id.to_owned(), directory));
+            Ok(())
+        })
+    }
+
+    /// Opens a work as `open_work` does and, while nobody else can move the work served, lets `then` do with it what it is opened for.
+    fn open_work_and(
+        &self,
+        work_id: &str,
+        then: impl FnOnce(&mut WorkServer, store::Directory) -> Result<(), EngineError>,
+    ) -> Result<WorkView, EngineError> {
         let mut server = lock(&self.server);
         // Hold the same lock as a save so recovery cannot pick up a file still being saved.
         let mut state = lock(&self.state);
         let work = state.work(work_id)?;
-        if work != state.root()?.join(work_id) {
+        let root = state.root()?.to_path_buf();
+        if work != root.join(work_id) {
             return Err(EngineError::NotFound(work_id.to_owned()));
         }
         let directory = store::Directory::open(&work)?;
@@ -999,14 +1017,13 @@ impl Engine {
         store::recover_branch_move(&directory)?;
         store::restore_interrupted_saves(&work);
         let _ = store.recover_root_move(&directory);
-        let root = state.root()?.to_path_buf();
         store::drop_space_second_names(&root);
         let view = self.work_view(work_id, &work, &directory, keeps_versions);
-        server.opening = Some((work_id.to_owned(), directory.clone()));
-        let mentions = mentions::Work::new(work_id, directory, self.root_types_for(&work));
-        *lock(&self.mention_work) = Some(mentions.clone());
+        let mentions = mentions::Work::new(work_id, directory.clone(), self.root_types_for(&work));
         drop(_files);
         drop(state);
+        then(&mut server, directory)?;
+        *lock(&self.mention_work) = Some(mentions.clone());
         drop(server);
         mentions.refresh();
         if let Some(snapshot) = mentions.snapshot() {
@@ -1055,12 +1072,7 @@ impl Engine {
         let Some((id, work)) = server.opening.take_if(|(id, _)| id == work_id) else {
             return;
         };
-        drop(server.review.take());
-        drop(server.chat.take());
-        drop(server.close.take());
-        drop(server.draft.take());
-        server.work_id = Some(id.clone());
-        server.vivarium = self.work_tools(id, work);
+        self.put_in_service(&mut server, id, work, false);
         #[cfg(all(debug_assertions, feature = "e2e-webdriver"))]
         {
             server.test_server = None;
@@ -1073,6 +1085,22 @@ impl Engine {
         }
         drop(server);
         self.offer_left_over(work_id);
+    }
+
+    fn put_in_service(
+        &self,
+        server: &mut WorkServer,
+        id: String,
+        work: store::Directory,
+        for_phone: bool,
+    ) {
+        drop(server.review.take());
+        drop(server.chat.take());
+        drop(server.close.take());
+        drop(server.draft.take());
+        server.work_id = Some(id.clone());
+        server.for_phone = for_phone;
+        server.vivarium = self.work_tools(id, work);
     }
 
     fn work_tools(&self, id: String, work: store::Directory) -> Option<ai::Vivarium> {
@@ -1400,7 +1428,8 @@ impl Engine {
     /// The work open in the main window, if one is: Settings starts its per-work sections there.
     #[must_use]
     pub fn open_work_id(&self) -> Option<String> {
-        lock(&self.server).work_id.clone()
+        let server = lock(&self.server);
+        server.work_id.clone().filter(|_| !server.for_phone)
     }
 
     /// Closes the work: nothing stays open. What was saved and is in no version yet goes into one first.
@@ -1677,6 +1706,16 @@ impl Engine {
     /// When the work or the branch is not there, or the file is not text.
     pub fn open_branch(&self, work_id: &str, branch_id: &str) -> Result<BranchView, EngineError> {
         let mut state = lock(&self.state);
+        self.open_branch_in(&mut state, work_id, branch_id, false)
+    }
+
+    fn open_branch_in(
+        &self,
+        state: &mut State,
+        work_id: &str,
+        branch_id: &str,
+        for_phone: bool,
+    ) -> Result<BranchView, EngineError> {
         let work = state.work(work_id)?;
         let _files = store::review::lock(&work)?;
         let (mut view, mut open) =
@@ -1690,6 +1729,7 @@ impl Engine {
             open.comment_checkpoint = old.comment_checkpoint.take();
         }
         view.comments = open.review_cards(&mut state.store, &work).ok();
+        open.for_phone = for_phone;
         state.open = Some(open);
         state.reported = None;
         Ok(view)
@@ -2316,6 +2356,7 @@ impl Engine {
             stamp,
             publishable,
             unlocked,
+            for_phone: false,
             comment_undo: BTreeMap::new(),
             comment_checkpoint: None,
         };

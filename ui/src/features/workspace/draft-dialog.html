@@ -1,5 +1,5 @@
-<ki-dialog open [heading]="copy.action" (ki-close)="drafts.requestDialog.set(null)">
-  <ki-textarea #field spellcheck="false" [label]="copy.direction" [labelHint]="copy.optional" [rows]="5" [value]="direction" />
-  <ki-button slot="footer" variant="quaternary" size="sm" (click)="drafts.requestDialog.set(null)">{{ copy.cancel }}</ki-button>
-  <ki-button slot="footer" variant="primary" size="sm" (click)="drafts.requestDraft(field.value)">{{ copy.request }}</ki-button>
+<ki-dialog open [heading]="copy.action" (ki-close)="drafts.cancelRequest()">
+  <ki-textarea #field spellcheck="false" [label]="copy.direction" [labelHint]="copy.optional" [rows]="5" [value]="drafts.direction()" (input)="drafts.direction.set(field.value)" />
+  <ki-button slot="footer" variant="quaternary" size="sm" (click)="drafts.cancelRequest()">{{ copy.cancel }}</ki-button>
+  <ki-button slot="footer" variant="primary" size="sm" (click)="drafts.requestDraft()">{{ copy.request }}</ki-button>
 </ki-dialog>

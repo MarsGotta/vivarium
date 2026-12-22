@@ -53,8 +53,8 @@ impl BranchFact {
         })
     }
 
-    pub(super) fn saved_day(&self) -> Option<String> {
-        self.saved.map(day)
+    pub(super) fn saved_day(&self, now: &str) -> Option<String> {
+        self.saved.map(|seconds| day(seconds, now))
     }
 }
 
@@ -109,14 +109,14 @@ pub(super) fn work_metrics(ctx: &Ctx<'_>) -> Option<WorkMetrics> {
 }
 
 /// `list_branches`' answer: each branch in tree order, with what it holds.
-pub(in crate::ai) fn branches_listing(work: &Directory, kit: &Kit, name: &str) -> Value {
+pub(in crate::ai) fn branches_listing(work: &Directory, kit: &Kit, name: &str, now: &str) -> Value {
     let branches = branch_facts(work, kit)
         .iter()
         .map(|fact| {
             json!({
                 "id": fact.node.id, "label": fact.node.label, "level": fact.node.level.id, "type": fact.node.level.id, "title": fact.node.title, "role": fact.role(),
                 "status": fact.status(), "published": fact.published(),
-                "words": fact.words, "savedAt": fact.saved_day(), "plan": fact.plan,
+                "words": fact.words, "savedAt": fact.saved_day(now), "plan": fact.plan,
             })
         })
         .collect::<Vec<_>>();

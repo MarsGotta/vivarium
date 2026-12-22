@@ -1,11 +1,12 @@
 // P17 Cronología: the episodes by the day they are dated, with the parts each holds and the threads it plants; or the parts in the
 // order they are told. It reads the desktop's timeline and changes nothing.
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
 import { es } from '@ui/copy/es';
 
+import { useEngine } from '../lib/use-fresh';
 import { useReads } from '../lib/use-roots';
 import { useSpace } from '../lib/space-context';
 import { rangeLine, storyBands, tellingGroups, type PartChip } from '../model/chronology';
@@ -121,7 +122,7 @@ function useTimeline() {
   const { current } = useSpace();
   const { work } = useLocalSearchParams<{ work?: string }>();
   const id = work ?? current?.id ?? '';
-  return useMemo(() => (reads && id ? attempt(() => readTimeline(reads, id)) : null), [reads, id]);
+  return useEngine(() => (reads && id ? attempt(() => readTimeline(reads, id)) : null), [reads, id]);
 }
 
 export function ChronologyScreen() {

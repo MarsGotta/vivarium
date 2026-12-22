@@ -7,7 +7,7 @@ import { es, fill } from '@ui/copy/es';
 import { BY_DEFAULT, EFFORT_CHOICES, chosen, modelOptions, shown } from '@ui/rules/task-models';
 
 import { ai } from './copy';
-import type { Queued, Standing } from './ai';
+import { waitingWord, type Queued, type Standing } from './ai';
 import { settingsCopy as copy } from './settings-copy';
 
 const tasks = es.taskModels;
@@ -145,8 +145,7 @@ export function waitingChoice(queue: readonly Queued[], task: Task): Queued | nu
 }
 
 function queueWord(item: Queued): string {
-  if (item.state === 'refused') return ai.refused;
-  return item.reason?.startsWith('busy') ? ai.busy : ai.waiting;
+  return item.state === 'refused' ? ai.refused : waitingWord(item);
 }
 
 export function taskRows(routes: readonly TaskRoute[], queue: readonly Queued[]): TaskRow[] {

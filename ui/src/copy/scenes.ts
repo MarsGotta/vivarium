@@ -31,6 +31,7 @@ export const scenesCopy = {
     joinNote: 'El texto de las dos queda junto. La escena anterior conserva sus datos.',
     close: 'Cerrar',
     failed: 'No se ha podido guardar la escena.',
+    unsure: 'La parte ha cambiado desde que escribiste estos datos. Comprueba que son de esta escena antes de guardar.',
     outsideChange: 'El archivo cambió fuera de Vivarium. Vuelve a abrir la parte.',
   },
 } as const;

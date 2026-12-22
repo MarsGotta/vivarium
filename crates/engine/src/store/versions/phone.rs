@@ -77,6 +77,11 @@ fn known(git: &Git, commit: &str) -> Option<String> {
     .map(text)
 }
 
+/// Whether the space's history holds the commit.
+pub(crate) fn knows_commit(root: &Path, commit: &str) -> bool {
+    known(&Git::new(root), commit).is_some()
+}
+
 fn is_ancestor(git: &Git, older: &str, newer: &str) -> bool {
     git.read(&["merge-base", "--is-ancestor", older, newer], &[])
         .is_some()

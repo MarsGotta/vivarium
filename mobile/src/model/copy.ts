@@ -55,8 +55,6 @@ export const you = {
 
 export const branches = {
   following: 'Sigues con',
-  newBranch: 'Nueva rama',
-  edit: 'Editar',
   fallbackOutline: 'Escaleta',
   toWrite: 'por escribir',
 } as const;
@@ -149,8 +147,18 @@ export const close = {
   missing: 'No se pudo abrir el cierre de esta parte.',
   waiting: 'Los cambios de esta parte los prepara la IA desde tu Mac. Cuando estén, aparecerán aquí.',
   prepare: 'Preparar con la IA',
-  waitsMac: 'Llega con la IA a través del Mac.',
-  version: 'La versión se guarda en este dispositivo y espera al Mac.',
+  asking: 'Preguntando a tu Mac…',
+  failed: 'No se pudo preparar el cierre. Puedes volver a pedirlo.',
+  noTeam: 'Claude Code no está disponible en tu Mac. Puedes preparar el cierre más tarde.',
+  /** The close lives on the Mac: what to say when it cannot be asked. */
+  standing: {
+    none: 'El cierre lo guarda tu Mac. Conéctalo en Ajustes para cerrar el ciclo desde aquí.',
+    away: 'Tu Mac no responde ahora y el cierre lo guarda él. Vuelve a abrirlo cuando se encuentren.',
+    slow: 'Tu Mac tarda en contestar y el cierre lo guarda él. Vuelve a abrirlo en un momento.',
+    version: 'Tu Mac tiene otra versión de Vivarium. Actualiza la que esté más antigua para cerrar el ciclo desde aquí.',
+    otherSpace: 'Tu Mac tiene abierto otro espacio. Abre allí este para cerrar el ciclo desde aquí.',
+  },
+  version: 'La versión se guarda en tu Mac.',
   noVersions: 'Este espacio no guarda versiones: el cierre no se puede terminar aquí.',
   reasonPlaceholder: 'Motivo (opcional)',
   confirmReject: 'Rechazar',
@@ -179,6 +187,9 @@ export const hub = {
     unreachable: 'No encuentro tu Mac. Comprueba que está encendido y en la misma wifi, o con Tailscale.',
     wrongMac: 'Lo que contesta no es el Mac del código. No se ha conectado nada.',
     refused: 'Tu Mac no aceptó el código. Pide uno nuevo en su pantalla.',
+    otherVersion: 'Tu Mac tiene otra versión de Vivarium. Actualiza la que esté más antigua.',
+    slow: 'Tu Mac tarda en contestar. Vuelve a intentarlo en un momento.',
+    dropped: 'Se ha cortado la conexión con tu Mac. Vuelve a intentarlo.',
     failed: 'No se ha podido conectar. Puedes volver a intentarlo.',
   },
   mac: 'Tu Mac',
@@ -188,7 +199,10 @@ export const hub = {
     wifi: 'Conectado por la wifi',
     tailscale: 'Conectado por Tailscale',
     offline: 'Sin conexión',
-    forgotten: 'Sin conexión',
+    slow: 'Tarda en contestar',
+    version: 'Con otra versión',
+    otherSpace: 'Con otro espacio abierto',
+    forgotten: 'Sin emparejar',
   },
   welcomeConnected: 'Conectado',
   onTheMac: 'en el Mac',
@@ -211,6 +225,28 @@ export const sync = {
   choose: { one: 'Hay que elegir en 1 texto', many: 'Hay que elegir en {count} textos' },
   firstCopy: 'Trayendo tus obras desde el Mac…',
   firstCopyDone: 'Tus obras ya están aquí.',
+  notPassed: 'Cambios sin pasar',
+  /** Why nothing passes, when it is not that the Mac is away. */
+  link: {
+    slow: 'Tu Mac tarda en contestar. Lo que has escrito sigue aquí.',
+    version: 'Tu Mac tiene otra versión de Vivarium. Actualiza la que esté más antigua; lo que has escrito sigue aquí.',
+    otherSpace: 'Tu Mac tiene abierto otro espacio. No ha pasado nada: lo que has escrito espera aquí a que abra este.',
+    forgotten: 'Tu Mac ya no conoce este dispositivo. Vuelve a conectarlo; lo que has escrito sigue aquí.',
+  },
+  /** Why the last sync did not finish. */
+  problems: {
+    otherSpace: 'Tu Mac tiene abierto otro espacio. No ha pasado nada: lo que has escrito espera aquí a que abra este.',
+    otherCopy:
+      'Tu Mac tiene abierta otra copia de este espacio, sin lo último que pasó con este dispositivo. No ha pasado nada: abre allí la copia que lo tiene.',
+    noSpace: 'Tu Mac no tiene ningún espacio abierto. Lo que has escrito espera aquí.',
+    noVersions: 'El espacio de tu Mac no guarda versiones. Actívalas allí para pasar los cambios.',
+    tooBig: 'Hay más por pasar de lo que cabe de una vez. Lo que has escrito sigue aquí.',
+    path: 'Tu Mac no puede guardar uno de los archivos. Lo que has escrito sigue aquí.',
+    busy: 'Tu Mac está ocupado. Lo que falta pasará la próxima vez.',
+    changed: 'Un texto cambió mientras se pasaba. Pasará la próxima vez.',
+    dropped: 'Se cortó la conexión con tu Mac. Lo que falta pasará la próxima vez.',
+    failed: 'No se han podido pasar los cambios. Lo que has escrito sigue aquí.',
+  },
   mark: 'Hay que elegir',
   sheet: {
     title: 'Dos versiones de «{name}»',
@@ -249,12 +285,12 @@ export const roots = {
   views: 'Vistas',
   source: 'Fuente de la verdad',
   add: 'Añadir',
+  create: 'Crear raíz',
+  cancel: 'Cancelar',
   other: 'Otras raíces',
   mapTitle: 'Mapa',
   chronologyTitle: 'Cronología',
-  knows: 'Quién sabe qué',
   canonTitle: 'Canon',
-  edit: 'Editar',
   more: 'Más',
   loading: 'Abriendo…',
   missing: 'No se pudo abrir esta raíz.',
@@ -265,7 +301,7 @@ export const roots = {
     appears: 'Aparece en',
     appearsFoot: 'Menciones por nombre y alias en cada episodio.',
     relation: 'Relación',
-    scenesTogether: { one: '{count} escena juntas', many: '{count} escenas juntas' },
+    scenesTogether: { one: '{count} escena en común', many: '{count} escenas juntas' },
     asked: 'Preguntar sobre esta raíz',
   },
   relation: {
@@ -273,6 +309,7 @@ export const roots = {
     latest: 'Lo último entre ellas',
     canon: 'Canon · {document}',
     inSeries: 'en la serie',
+    sceneIn: '{count} escena en {groups} {group}',
     scenes: '{count} escenas en {groups} {group}',
     published: 'publicada',
     draft: 'borrador',
@@ -296,7 +333,6 @@ export const roots = {
   canon: {
     attribute: 'Atribuir',
     attributeAi: 'Atribuir con la IA',
-    import: 'Importar transcripción',
     episodes: 'Episodios',
     unattributed: 'Sin atribuir',
     attributedShare: '{share} atribuido',
@@ -321,6 +357,9 @@ export const ai = {
   /** The one line the chat says when it has no Mac to ask. */
   noMac: 'Sin un Mac emparejado, lo que escribas esperará aquí hasta que lo haya.',
   away: 'Tu Mac no responde ahora. Lo que escribas esperará aquí y se enviará cuando se encuentren.',
+  slow: 'Tu Mac tarda en contestar. Lo que escribas esperará aquí y se enviará cuando conteste.',
+  version: 'Tu Mac tiene otra versión de Vivarium. Lo que escribas esperará aquí hasta que actualices la que esté más antigua.',
+  otherSpace: 'Tu Mac tiene abierto otro espacio. Lo que escribas esperará aquí hasta que abra este.',
   noAgent: 'Tu Mac no tiene Claude ni Codex conectados. Lo que escribas esperará aquí.',
   waiting: 'Esperando a tu Mac',
   busy: 'Tu Mac está ocupado. Se enviará en cuanto pueda.',
@@ -344,6 +383,7 @@ export const ai = {
   refusals: {
     busy: 'Tu Mac está en uso ahora mismo.',
     noSpace: 'Tu Mac no tiene abierto este espacio.',
+    otherSpace: 'Tu Mac tiene abierto otro espacio.',
     notFound: 'Tu Mac no encuentra esta parte.',
     stale: 'El texto cambió. Vuelve a pedirlo.',
     locked: 'Esta parte está cerrada: no se puede cambiar.',
@@ -370,7 +410,6 @@ export const ai = {
     send: (quote: string, text: string) => `Mira esta nota mía sobre «${quote}» y dime qué harías: ${text}`.trim(),
     consistency: 'Lee esta parte contra lo publicado y «Quién sabe qué», y propón las correcciones de continuidad que veas.',
     copyedit: 'Haz una corrección fina de esta parte: puntuación y estilo, sin cambiar lo que digo.',
-    close: 'Prepara el cierre de esta parte: lo que hay que apuntar en las raíces, la escaleta y el cuaderno.',
   },
   /** The entry points that are not the part's chat: «Pulir mi voz», «Atribuir con la IA» and «Preguntar sobre esta raíz». */
   entries: {

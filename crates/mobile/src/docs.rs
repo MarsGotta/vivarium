@@ -36,15 +36,14 @@ fn change_of(result: Result<vivarium_engine::DocumentViewReceipt, EngineError>) 
 
 #[uniffi::export]
 impl Space {
-    /// What the Vista of one of the work's documents shows (`DocumentViewData`), as JSON. The document is opened first, as the desktop's
-    /// editor holds it, so that the ids the cards carry are the ones a change names. Nothing is written.
+    /// What the Vista of one of the work's documents shows (`DocumentViewData`), as JSON. It is read from the file: the part the
+    /// writing screen holds stays the open one, so that it can still be saved. Nothing is written.
     pub fn document_view(
         &self,
         work_id: String,
         document_id: String,
         today: String,
     ) -> Result<String, MobileError> {
-        self.engine.open_branch(&work_id, &document_id)?;
         json(&self.engine.document_view(&work_id, &document_id, &today)?)
     }
 

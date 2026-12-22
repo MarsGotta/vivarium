@@ -58,22 +58,24 @@ function Decision({ row, first }: { row: DecisionRow; first: boolean }) {
 }
 
 /** The sheet that starts a decision: its words, and nothing else the engine does not write. */
-function NewDecision({ visible, onClose, onCreate }: { visible: boolean; onClose: () => void; onCreate: (title: string) => string | null }) {
+function NewDecision({ work, visible, onClose, onCreate }: { work: string; visible: boolean; onClose: () => void; onCreate: (title: string) => string | null }) {
   const p = usePalette();
   const insets = useInsets();
   // Held outside the sheet: the page around it is drawn again when the window crosses the iPad's breakpoint.
-  const [title, setTitle] = useHeldText('decision:new');
+  const [title, setTitle] = useHeldText(`decision:${work}`);
   const [failed, setFailed] = useState(false);
+  const leave = () => {
+    setTitle('');
+    setFailed(false);
+    onClose();
+  };
   const create = () => {
     const made = onCreate(title.trim());
-    if (made === null) {
-      setTitle('');
-      setFailed(false);
-      onClose();
-    } else setFailed(true);
+    if (made === null) leave();
+    else setFailed(true);
   };
   return (
-    <AppModal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <AppModal visible={visible} transparent animationType="slide" onRequestClose={leave}>
       <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: withAlpha(p.scrimRgb, 0.28) }}>
         <View testID="new-decision-sheet" style={{ backgroundColor: p.window, borderTopLeftRadius: 14, borderTopRightRadius: 14, paddingBottom: Math.max(insets.bottom, 16), paddingHorizontal: 20 }}>
           <View style={{ alignSelf: 'center', width: 36, height: 5, marginTop: 6, borderRadius: 3, backgroundColor: p.line2 }} />
@@ -92,7 +94,7 @@ function NewDecision({ visible, onClose, onCreate }: { visible: boolean; onClose
           />
           {failed ? <Text style={{ marginTop: 8, fontSize: 13, color: p.ink3 }}>{decisionsCopy.createFailed}</Text> : null}
           <Btn wide label={decisionsCopy.create} disabled={title.trim().length === 0} onPress={create} style={{ marginTop: 16 }} testID="new-decision-create" />
-          <Btn wide variant="quiet" label={decisionsCopy.cancel} onPress={onClose} style={{ marginTop: 6 }} />
+          <Btn wide variant="quiet" label={decisionsCopy.cancel} onPress={leave} style={{ marginTop: 6 }} testID="new-decision-cancel" />
         </View>
       </View>
     </AppModal>
@@ -143,7 +145,7 @@ export function Decisions() {
       ) : read.failed ? (
         <Quiet>{notebook.failed}</Quiet>
       ) : null}
-      <NewDecision visible={creating} onClose={() => setCreating(false)} onCreate={create} />
+      <NewDecision key={work?.id} work={work?.id ?? ''} visible={creating} onClose={() => setCreating(false)} onCreate={create} />
     </Page>
   );
 }

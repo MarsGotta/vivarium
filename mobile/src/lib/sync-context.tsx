@@ -13,8 +13,10 @@ import {
   parseSyncState,
   startsFirstCopy,
   syncLine,
+  syncProblemOf,
   type Progress,
   type SyncLine,
+  type SyncProblem,
   type SyncStateView,
   type Why,
 } from '../model/sync';
@@ -35,6 +37,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [firstCopy, setFirstCopy] = useState(false);
+  const [problem, setProblem] = useState<SyncProblem | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const live = useRef({ running: false, link, paired: mac !== null });
   live.current = { running: live.current.running, link, paired: mac !== null };
@@ -60,20 +63,27 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       try {
         const keys = await ownKeys();
         let received = false;
+        let failed: unknown = null;
         for (const attempt of attemptsFor(mac, [])) {
           try {
+            failed = null;
             const text = await space.syncWithMac(keys.keyDer, keys.certificateDer, mac.fingerprint, attempt.port, [...attempt.addresses], deviceName());
             const report = JSON.parse(text) as { received: number; removed: number };
             received = report.received > 0 || report.removed > 0;
             break;
           } catch (error) {
+            failed = error;
             // Only a Mac that does not answer is tried at another address; anything else is for the next sync.
             if (problemOfError(error) !== 'unreachable') break;
           }
         }
         if (received) reload();
+        setProblem(failed ? syncProblemOf(failed) : null);
+        // The Mac is away, or does not know this device or its version: meeting it again says which.
+        if (failed && !syncProblemOf(failed)) void refresh();
       } catch {
         // What was done stays done; the next sync goes on from there.
+        setProblem('failed');
       } finally {
         clearInterval(poll);
         live.current = { ...live.current, running: false };
@@ -83,7 +93,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         readState();
       }
     },
-    [space, mac, reading, state.based, reload, readState],
+    [space, mac, reading, state.based, reload, readState, refresh],
   );
 
   const schedule = useRef<SyncSchedule | null>(null);
@@ -123,8 +133,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   // A phone with no works and a paired Mac asks for the Mac's space by itself.
   const works = reading?.works.length ?? 0;
   useEffect(() => {
-    if (startsFirstCopy({ paired: mac !== null, works, based: state.based, running, link })) schedule.current?.ask('first-copy');
-  }, [mac, works, state.based, running, link]);
+    if (startsFirstCopy({ paired: mac !== null, works, based: state.based, running, link, failed: problem !== null })) schedule.current?.ask('first-copy');
+  }, [mac, works, state.based, running, link, problem]);
 
   // A save is worth passing a few seconds later.
   useEffect(() => {
@@ -156,13 +166,14 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     [space, readState, reload],
   );
 
-  const line = useMemo(() => syncLine({ state, running, progress, link }), [state, running, progress, link]);
+  const line = useMemo(() => syncLine({ state, running, progress, link, problem }), [state, running, progress, link, problem]);
   const value = useMemo<Sync>(
     () => ({
       state,
       running,
       progress,
       line,
+      problem,
       firstCopy,
       now,
       resolve,
@@ -170,7 +181,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       openSheet: () => setSheetOpen(true),
       closeSheet: () => setSheetOpen(false),
     }),
-    [state, running, progress, line, firstCopy, now, resolve, sheetOpen],
+    [state, running, progress, line, problem, firstCopy, now, resolve, sheetOpen],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

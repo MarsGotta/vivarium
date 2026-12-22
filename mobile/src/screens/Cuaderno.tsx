@@ -68,7 +68,6 @@ function PhoneCuaderno() {
         <Sec>{notebook.memory}</Sec>
         <Group>
           <Row icon="flag" title={notebook.decisions} meta={decisions === null ? undefined : String(decisions)} chevron="right" onPress={() => router.push('/decisiones')} testID="open-decisions" />
-          <Row icon="history" title={notebook.revisions} chevron="right" inert testID="open-revisions" />
         </Group>
         <Sec>{notebook.tracking}</Sec>
         <Group>
@@ -103,7 +102,6 @@ export function SidebarNotebook({ current }: { current: string }) {
       <SideRow icon="map-pin" title={notebook.where.row} meta={notebook.where.today} current={current === 'documento'} onPress={openWhere} testID="side-where" />
       <SideSec>{notebook.memory}</SideSec>
       <SideRow icon="flag" title={notebook.decisions} meta={decisions === null ? undefined : String(decisions)} current={current === 'decisiones'} onPress={() => router.navigate('/decisiones')} testID="side-decisions" />
-      <SideRow icon="history" title={notebook.revisions} inert testID="side-revisions" />
       <SideSec>{notebook.tracking}</SideSec>
       <SideRow icon="calendar-days" title={notebook.deliveries} current={current === 'entregas'} onPress={() => router.navigate('/entregas')} testID="side-deliveries" />
       <SideRow icon="chart-column" title={notebook.metrics} current={current === 'metricas'} onPress={() => router.navigate('/metricas')} testID="side-metrics" />

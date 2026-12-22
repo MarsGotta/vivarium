@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { KiAlert, KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { PreferenceCard } from '../../engine/bindings';
+import { AuthorPages } from '../../state/author-pages';
+import { heldForm } from '../../state/held-forms';
 import { RulesStore } from '../../state/rules.store';
 
 /** A rule the app proposes from a correction: the author names its kind of scene and accepts it, or discards it. */
@@ -20,8 +22,8 @@ import { RulesStore } from '../../state/rules.store';
           <input type="text" list="scene-kinds" [value]="scene()" [attr.placeholder]="copy.sceneHint" (input)="choose($event)" />
         </label>
       }
-      <ki-button slot="actions" variant="primary" size="sm" [disabled]="rules.busy()" (click)="rules.decide(item().id, true, scene())">{{ copy.accept }}</ki-button>
-      <ki-button slot="actions" variant="quaternary" size="sm" [disabled]="rules.busy()" (click)="rules.decide(item().id, false, null)">{{ copy.discard }}</ki-button>
+      <ki-button slot="actions" variant="primary" size="sm" [disabled]="rules.busy()" (click)="decide(true, scene())">{{ copy.accept }}</ki-button>
+      <ki-button slot="actions" variant="quaternary" size="sm" [disabled]="rules.busy()" (click)="decide(false, null)">{{ copy.discard }}</ki-button>
     </ki-alert>
   `,
   styleUrl: './rules.css',
@@ -30,7 +32,12 @@ export class ProposalCard {
   readonly item = input.required<PreferenceCard>();
   protected readonly rules = inject(RulesStore);
   protected readonly copy = es.preferences;
-  private readonly chosen = signal<string | null>(null);
+  private readonly pages = inject(AuthorPages);
+  private readonly chosen = heldForm<string | null>(
+    () => `preference-scene/${this.item().id}`,
+    () => ({ name: es.unsaved.where.preferences, show: () => this.pages.showRules('preferences') }),
+    null,
+  );
 
   protected scene(): string {
     return this.chosen() ?? this.item().scene;
@@ -38,6 +45,10 @@ export class ProposalCard {
 
   protected strengthens(): string {
     return fill(this.copy.strengthens, { rule: this.item().strengthensRule ?? '' });
+  }
+
+  protected async decide(accept: boolean, scene: string | null): Promise<void> {
+    if (await this.rules.decide(this.item().id, accept, scene)) this.chosen.drop();
   }
 
   protected choose(event: Event): void {

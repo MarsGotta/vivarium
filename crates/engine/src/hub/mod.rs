@@ -13,6 +13,7 @@ mod client;
 mod code;
 mod identity;
 mod offer;
+mod strangers;
 mod tls;
 mod wire;
 
@@ -24,10 +25,12 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use tokio::net::TcpListener;
-use tokio::sync::Semaphore;
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadHalf, WriteHalf};
+use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::{Semaphore, watch};
 use tokio::time::timeout;
 use tokio_rustls::TlsAcceptor;
+use tokio_rustls::server::TlsStream;
 use tokio_util::sync::CancellationToken;
 use ts_rs::TS;
 
@@ -40,6 +43,7 @@ pub use code::confirmation_code;
 pub use identity::{Identity, fingerprint_of};
 use offer::VERSION as PAYLOAD_VERSION;
 pub use offer::{PairingPayload, PayloadError};
+use strangers::{Stranger, Strangers};
 use wire::{PROTOCOL, SYNC_FRAME};
 
 use crate::mac_ai::{AiContext, AiReply};
@@ -54,8 +58,12 @@ const FIRST_WORD: Duration = Duration::from_secs(10);
 /// How long the author has to answer a phone that presented a valid token.
 const CONFIRM: Duration = Duration::from_secs(120);
 const IDLE: Duration = Duration::from_secs(120);
-/// How many connections are served at once.
+/// How many connections that have said a word are served at once.
 const CONNECTIONS: usize = 16;
+/// How long a `hello` waits to hear from Claude and Codex before it answers with what the Mac last knew of them.
+const AGENTS: Duration = Duration::from_secs(4);
+/// How long a goodbye waits for the phone to have read it.
+const GOODBYE: Duration = Duration::from_secs(1);
 
 /// The time of day, which tests hold still or move.
 pub type Clock = Arc<dyn Fn() -> SystemTime + Send + Sync>;
@@ -193,6 +201,12 @@ struct Inner {
     on_change: Arc<dyn Fn() + Send + Sync>,
     sync: Option<Arc<dyn SyncHost>>,
     state: Mutex<State>,
+    /// How Claude and Codex stood when they last answered; none before that.
+    last_agents: Mutex<Option<Agents>>,
+    /// Held while they are asked: one question at a time.
+    asking_agents: Mutex<()>,
+    /// Told each time a phone is removed, so that the conversations it has open end at once.
+    removals: watch::Sender<u64>,
 }
 
 /// The hub: owns the identity, the paired phones and the listener.
@@ -283,6 +297,38 @@ impl Inner {
             .iter()
             .find(|device| device.fingerprint == fingerprint)
             .map(|device| device.name.clone())
+    }
+
+    /// Asks how Claude and Codex stand and remembers it; one that finds the question asked waits for its answer.
+    fn ask_agents(&self) -> Option<Agents> {
+        let asked = self.asking_agents.try_lock();
+        if asked.is_err() {
+            drop(self.asking_agents.lock());
+            return self.known_agents();
+        }
+        let now = (self.agents)();
+        *self
+            .last_agents
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(now);
+        Some(now)
+    }
+
+    fn known_agents(&self) -> Option<Agents> {
+        *self
+            .last_agents
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Returns when the phone is not paired any more.
+    async fn removed(&self, fingerprint: &str) {
+        let mut news = self.removals.subscribe();
+        while self.is_paired(fingerprint) {
+            if news.changed().await.is_err() {
+                return;
+            }
+        }
     }
 
     fn is_paired(&self, fingerprint: &str) -> bool {
@@ -439,7 +485,8 @@ impl Inner {
     }
 }
 
-/// Stops a listener and waits until its thread is gone, so that its port is closed when this returns.
+/// Stops a listener and waits until its thread is gone, so that its port is closed when this returns. The thread waits for no request:
+/// what a phone asked before goes on by itself, and nobody hears its answer.
 fn stop(mut listener: Listener) {
     listener.cancel.cancel();
     if let Some(thread) = listener.thread.take() {
@@ -455,46 +502,62 @@ fn serve(inner: &Arc<Inner>, id: u64, bound: std::net::TcpListener, cancel: &Can
     else {
         return;
     };
-    runtime.block_on(async {
-        let Ok(listener) = TcpListener::from_std(bound) else {
-            return;
-        };
-        let admit = {
-            let inner = Arc::clone(inner);
-            Arc::new(move |fingerprint: &str| inner.admits(fingerprint))
-        };
-        let Ok(config) = tls::server_config(&inner.identity, admit) else {
-            return;
-        };
-        let acceptor = TlsAcceptor::from(config);
-        let permits = Arc::new(Semaphore::new(CONNECTIONS));
-        let mut tick = tokio::time::interval(Duration::from_millis(250));
-        loop {
-            tokio::select! {
-                () = cancel.cancelled() => break,
-                _ = tick.tick() => {
-                    if !inner.keep_listening(id) {
-                        break;
-                    }
-                }
-                accepted = listener.accept() => {
-                    let Ok((stream, _)) = accepted else { continue };
-                    let Ok(permit) = Arc::clone(&permits).try_acquire_owned() else { continue };
-                    let (inner, acceptor) = (Arc::clone(inner), acceptor.clone());
-                    tokio::spawn(async move {
-                        converse(&inner, &acceptor, stream).await;
-                        drop(permit);
-                    });
+    runtime.block_on(accept(inner, id, bound, cancel));
+    runtime.shutdown_background();
+}
+
+/// Accepts connections until told to stop or until nothing keeps the door open.
+async fn accept(
+    inner: &Arc<Inner>,
+    id: u64,
+    bound: std::net::TcpListener,
+    cancel: &CancellationToken,
+) {
+    let Ok(listener) = TcpListener::from_std(bound) else {
+        return;
+    };
+    let admit = {
+        let inner = Arc::clone(inner);
+        Arc::new(move |fingerprint: &str| inner.admits(fingerprint))
+    };
+    let Ok(config) = tls::server_config(&inner.identity, admit) else {
+        return;
+    };
+    let acceptor = TlsAcceptor::from(config);
+    let permits = Arc::new(Semaphore::new(CONNECTIONS));
+    let strangers = Arc::new(Strangers::default());
+    let mut tick = tokio::time::interval(Duration::from_millis(250));
+    loop {
+        tokio::select! {
+            () = cancel.cancelled() => break,
+            _ = tick.tick() => {
+                if !inner.keep_listening(id) {
+                    break;
                 }
             }
+            accepted = listener.accept() => {
+                let Ok((stream, _)) = accepted else { continue };
+                let stranger = strangers.enter();
+                let (inner, acceptor) = (Arc::clone(inner), acceptor.clone());
+                let permits = Arc::clone(&permits);
+                tokio::spawn(async move {
+                    let Some((talk, first)) = first_word(&inner, &acceptor, stream, stranger).await else {
+                        return;
+                    };
+                    if let Ok(_place) = permits.try_acquire_owned() {
+                        talk.go_on(first).await;
+                    }
+                });
+            }
         }
-    });
+    }
 }
 
 /// What the Mac says to a paired phone's request for its editorial team.
 async fn answer_ai(
     inner: &Arc<Inner>,
     fingerprint: &str,
+    space: Option<String>,
     call: crate::mac_ai::AiCall,
 ) -> wire::Response {
     let (Some(host), Some(device)) = (inner.sync.clone(), inner.device_name(fingerprint)) else {
@@ -508,6 +571,7 @@ async fn answer_ai(
             &AiContext {
                 folder: &folder,
                 device: &device,
+                space: space.as_deref(),
             },
             call,
         )
@@ -517,23 +581,18 @@ async fn answer_ai(
     wire::Response::Ai { reply }
 }
 
-/// What the Mac says to one request, or `None` when it says nothing and drops the connection. A certificate that is not paired
-/// gets no second word: it is dropped before its request is understood.
-async fn answer(
-    inner: &Arc<Inner>,
-    fingerprint: &str,
-    request: wire::Request,
-) -> Option<wire::Response> {
-    let paired = inner.is_paired(fingerprint);
+/// What the Mac says to one request of a paired phone.
+async fn answer(inner: &Arc<Inner>, fingerprint: &str, request: wire::Request) -> wire::Response {
     match request {
         wire::Request::Pair { token, name } => {
-            Some(answer_pair(inner, fingerprint, paired, &token, &name).await)
+            answer_pair(inner, fingerprint, true, &token, &name).await
         }
-        _ if !paired => None,
-        wire::Request::Hello => Some(answer_hello(inner).await),
-        wire::Request::Sync { call } => Some(answer_sync(inner, fingerprint, call).await),
-        wire::Request::Ai { call } => Some(answer_ai(inner, fingerprint, call).await),
-        wire::Request::BringIn { call } => Some(bring_in::answer(inner, fingerprint, call).await),
+        wire::Request::Hello => answer_hello(inner).await,
+        wire::Request::Sync { space, call } => answer_sync(inner, fingerprint, space, call).await,
+        wire::Request::Ai { space, call } => answer_ai(inner, fingerprint, space, call).await,
+        wire::Request::BringIn { space, call } => {
+            bring_in::answer(inner, fingerprint, space, call).await
+        }
     }
 }
 
@@ -559,20 +618,24 @@ async fn answer_pair(
     }
 }
 
-/// The answer to `hello`: who the Mac is and whether Claude and Codex are connected on it.
+/// The answer to `hello`: who the Mac is, whether Claude and Codex are connected on it and which author space it has open. Asking Claude
+/// and Codex may take longer than a phone waits, so past a few seconds the answer is what the Mac last knew of them.
 async fn answer_hello(inner: &Arc<Inner>) -> wire::Response {
-    let agents = Arc::clone(&inner.agents);
-    let known = tokio::task::spawn_blocking(move || agents())
-        .await
-        .unwrap_or(Agents {
-            claude: false,
-            codex: false,
-        });
+    let host = inner.sync.clone();
+    let space = tokio::task::spawn_blocking(move || host.and_then(|host| host.space()));
+    let asked = Arc::clone(inner);
+    let fresh = tokio::task::spawn_blocking(move || asked.ask_agents());
+    let known = match timeout(AGENTS, fresh).await {
+        Ok(Ok(Some(now))) => Some(now),
+        _ => inner.known_agents(),
+    };
     wire::Response::Hello {
         protocol: PROTOCOL,
         name: inner.name.clone(),
-        claude: known.claude,
-        codex: known.codex,
+        claude: known.is_some_and(|agents| agents.claude),
+        codex: known.is_some_and(|agents| agents.codex),
+        known: known.is_some(),
+        space: space.await.ok().flatten(),
     }
 }
 
@@ -580,6 +643,7 @@ async fn answer_hello(inner: &Arc<Inner>) -> wire::Response {
 async fn answer_sync(
     inner: &Arc<Inner>,
     fingerprint: &str,
+    space: Option<String>,
     call: crate::sync::Call,
 ) -> wire::Response {
     let (Some(host), Some(device)) = (inner.sync.clone(), inner.device_name(fingerprint)) else {
@@ -593,6 +657,7 @@ async fn answer_sync(
             &SyncContext {
                 inbox: &inbox,
                 device: &device,
+                space: space.as_deref(),
             },
             call,
         )
@@ -602,43 +667,150 @@ async fn answer_sync(
     wire::Response::Sync { reply }
 }
 
-/// One connection: the handshake, then the phone's requests until it stops or is not paired.
-async fn converse(inner: &Arc<Inner>, acceptor: &TlsAcceptor, stream: tokio::net::TcpStream) {
-    let Ok(Ok(tls)) = timeout(FIRST_WORD, acceptor.accept(stream)).await else {
-        return;
+/// Closes a connection so that what was last said, or the handshake's refusal, is read before it is gone: a socket closed over bytes
+/// nobody read is reset, and the reset takes the last words with it.
+async fn goodbye<S: AsyncRead + AsyncWrite + Unpin>(mut stream: S) {
+    let _ = timeout(GOODBYE, async {
+        let _ = stream.shutdown().await;
+        let mut rest = [0_u8; 1024];
+        while matches!(stream.read(&mut rest).await, Ok(read) if read > 0) {}
+    })
+    .await;
+}
+
+/// What a connection said: a request, something this Mac does not know, or nothing more.
+enum Heard {
+    Request(Box<wire::Request>),
+    Unknown,
+    Nothing,
+}
+
+/// A conversation with the device behind a certificate, once the handshake is done.
+struct Talk {
+    inner: Arc<Inner>,
+    fingerprint: String,
+    reader: ReadHalf<TlsStream<TcpStream>>,
+    writer: WriteHalf<TlsStream<TcpStream>>,
+}
+
+/// The handshake and the first request, for as long as the connection keeps its place at the door.
+async fn first_word(
+    inner: &Arc<Inner>,
+    acceptor: &TlsAcceptor,
+    stream: TcpStream,
+    stranger: Stranger,
+) -> Option<(Talk, Heard)> {
+    let word = async {
+        let tls = match timeout(FIRST_WORD, acceptor.accept(stream).into_fallible()).await {
+            Ok(Ok(tls)) => tls,
+            Ok(Err((_, stream))) => {
+                goodbye(stream).await;
+                return None;
+            }
+            Err(_) => return None,
+        };
+        let fingerprint = tls::peer_fingerprint(tls.get_ref().1.peer_certificates())?;
+        let (reader, writer) = tokio::io::split(tls);
+        let mut talk = Talk {
+            inner: Arc::clone(inner),
+            fingerprint,
+            reader,
+            writer,
+        };
+        let first = talk.hear(FIRST_WORD).await;
+        Some((talk, first))
     };
-    let Some(fingerprint) = tls::peer_fingerprint(tls.get_ref().1.peer_certificates()) else {
-        return;
-    };
-    let (mut reader, mut writer) = tokio::io::split(tls);
-    let mut wait = FIRST_WORD;
-    loop {
-        // Only a device the Mac knows may send more than a short word.
-        let limit = if inner.is_paired(&fingerprint) {
+    tokio::select! {
+        () = stranger.put_out() => None,
+        word = word => word,
+    }
+}
+
+impl Talk {
+    /// Reads the next request. Only a device the Mac knows may send more than a short word.
+    async fn hear(&mut self, wait: Duration) -> Heard {
+        let limit = if self.inner.is_paired(&self.fingerprint) {
             SYNC_FRAME
         } else {
             wire::MAX_FRAME
         };
-        let Ok(Ok(request)) =
-            timeout(wait, wire::read::<_, wire::Request>(&mut reader, limit)).await
-        else {
-            return;
+        match timeout(wait, wire::read(&mut self.reader, limit)).await {
+            Ok(Ok(request)) => Heard::Request(Box::new(request)),
+            Ok(Err(wire::WireError::Malformed)) => Heard::Unknown,
+            _ => Heard::Nothing,
+        }
+    }
+
+    /// Answers what was heard and what follows, until the phone stops or is not paired.
+    async fn go_on(mut self, first: Heard) {
+        let mut heard = first;
+        loop {
+            let more = match heard {
+                Heard::Nothing => return,
+                heard if self.inner.is_paired(&self.fingerprint) => self.reply(heard).await,
+                heard => self.meet(heard).await,
+            };
+            if !more {
+                break;
+            }
+            let (inner, fingerprint) = (Arc::clone(&self.inner), self.fingerprint.clone());
+            heard = tokio::select! {
+                biased;
+                () = inner.removed(&fingerprint) => {
+                    self.say(&wire::Response::Unpaired).await;
+                    break;
+                }
+                next = self.hear(IDLE) => next,
+            };
+        }
+        goodbye(self.reader.unsplit(self.writer)).await;
+    }
+
+    /// Answers a paired phone. Removing it ends the conversation at once: it is told so and hears no answer, whatever was being
+    /// prepared for it.
+    async fn reply(&mut self, heard: Heard) -> bool {
+        let (inner, fingerprint) = (Arc::clone(&self.inner), self.fingerprint.clone());
+        let prepared = async {
+            match heard {
+                Heard::Request(request) => answer(&inner, &fingerprint, *request).await,
+                _ => wire::Response::Unknown,
+            }
         };
-        let Some(response) = answer(inner, &fingerprint, request).await else {
-            return;
+        let response = tokio::select! {
+            biased;
+            () = inner.removed(&fingerprint) => {
+                self.say(&wire::Response::Unpaired).await;
+                return false;
+            }
+            response = prepared => response,
         };
-        if wire::write(&mut writer, &response).await.is_err() {
-            return;
+        tokio::select! {
+            biased;
+            () = inner.removed(&fingerprint) => false,
+            said = self.say(&response) => said,
         }
-        if matches!(response, wire::Response::Refused) {
-            // Say goodbye properly, so that the refusal is read before the connection is gone.
-            let _ = tokio::io::AsyncWriteExt::shutdown(&mut writer).await;
-            return;
+    }
+
+    /// Answers a device that is not paired: it may present a pairing token, and nothing else it says is understood.
+    async fn meet(&mut self, heard: Heard) -> bool {
+        let response = if let Heard::Request(request) = heard
+            && let wire::Request::Pair { token, name } = *request
+        {
+            answer_pair(&self.inner, &self.fingerprint, false, &token, &name).await
+        } else {
+            wire::Response::Unpaired
+        };
+        self.say(&response).await && matches!(response, wire::Response::Paired { .. })
+    }
+
+    /// Says a response, or that it does not fit in a frame.
+    async fn say(&mut self, response: &wire::Response) -> bool {
+        match wire::write(&mut self.writer, response).await {
+            Err(wire::WireError::TooBig) => wire::write(&mut self.writer, &wire::Response::TooBig)
+                .await
+                .is_ok(),
+            said => said.is_ok(),
         }
-        if !inner.is_paired(&fingerprint) {
-            return;
-        }
-        wait = IDLE;
     }
 }
 
@@ -669,6 +841,9 @@ impl Hub {
                     listener: None,
                     next_id: 0,
                 }),
+                last_agents: Mutex::new(None),
+                asking_agents: Mutex::new(()),
+                removals: watch::Sender::new(0),
             }),
         };
         hub.inner.reconcile();
@@ -733,6 +908,7 @@ impl Hub {
                 .retain(|device| device.fingerprint != fingerprint);
             self.inner.save(&state.saved);
         }
+        self.inner.removals.send_modify(|removed| *removed += 1);
         self.inner.reconcile();
         (self.inner.on_change)();
     }

@@ -101,7 +101,9 @@ impl Engine {
         let relative = super::space_documents::guide_path(self)?;
         let state = lock(&self.state);
         let root = state.root()?.to_path_buf();
-        let (document, revision) = match state.space_open.as_ref().and_then(|open| open.guide()) {
+        // On the phone a view reads the file, and leaves the writing screen's blocks to it.
+        let editors = state.space_open.as_ref().filter(|_| !self.phone);
+        let (document, revision) = match editors.and_then(|open| open.guide()) {
             Some(opened) => opened,
             None => {
                 let bytes = Directory::open(&root)?.read(&relative).unwrap_or_default();
@@ -150,14 +152,21 @@ impl Engine {
         let work = state.work(work_id)?;
         let _files = store::review::lock(&work)?;
         let words = kit::view_words(&self.work_kit(&work));
+        // On the phone a view's change is made beside the part being written, which stays open: its next save then finds
+        // another file, or its own untouched.
+        let beside = self
+            .phone
+            .then(|| self.read_branch(&work, work_id, document_id, None));
+        let mut beside = beside.transpose()?.map(|(_, open)| open);
         let State {
             open,
             reported,
             store,
             ..
         } = &mut *state;
-        let open = open
+        let open = beside
             .as_mut()
+            .or(open.as_mut())
             .filter(|open| open.work_id == work_id && open.branch_id == document_id)
             .ok_or_else(|| EngineError::Invalid("the document is not the open one".to_owned()))?;
         if open.hash != base {
@@ -180,10 +189,11 @@ impl Engine {
         document_id: &str,
     ) -> Result<Source, EngineError> {
         let state = lock(&self.state);
+        // On the phone a view and its change both number the file's own blocks (see `document_view_action`).
         if let Some(open) = state
             .open
             .as_ref()
-            .filter(|open| open.work_id == work_id && open.branch_id == document_id)
+            .filter(|open| !self.phone && open.work_id == work_id && open.branch_id == document_id)
         {
             return Ok(Source {
                 document: open.document.clone(),

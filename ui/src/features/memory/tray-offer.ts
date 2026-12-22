@@ -36,7 +36,7 @@ export class TrayOffer {
 
   protected open(): void {
     this.tray.dismissOffer();
-    this.memory.view.set({ kind: 'tray' });
+    this.memory.showTray();
     this.chat.memoryOpen.set(true);
   }
 

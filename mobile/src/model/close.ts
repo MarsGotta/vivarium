@@ -1,8 +1,48 @@
 // What the close of a cycle shows, from what the engine holds of it (`CycleClose`): the proposals a run prepared, grouped as the board
 // draws them, with what each would write. The rules and the words are the desktop's (`ui/src/features/workspace/cycle-close.ts`).
 import { es, fill } from '@ui/copy/es';
-import type { CloseProposal, CycleClose } from '@engine/bindings';
+import type { CloseDecision, CloseProposal, CycleClose } from '@engine/bindings';
 import { closeDiff } from '@ui/rules/close-proposal';
+
+import type { AiReply, Standing } from './ai';
+import { close as words } from './copy';
+
+/** The close of a part as the Mac holds it (`AiReply`). */
+export type CloseReply = Extract<AiReply, { readonly type: 'close' }>;
+
+/** What she asks of the close, as the engine's `CloseStep` writes it. */
+export type CloseStep =
+  | { readonly kind: 'read' }
+  | { readonly kind: 'prepare' }
+  | { readonly kind: 'decide'; readonly proposalId: string; readonly choice: CloseDecision }
+  | { readonly kind: 'finish' };
+
+export function closeCall(workId: string, branchId: string, id: string, step: CloseStep): string {
+  return JSON.stringify({ type: 'close', id, workId, branchId, step });
+}
+
+/** Why the close cannot be opened from here now, by how the Mac stands; none when the Mac can be asked. */
+export function closeAway(standing: Standing): string | null {
+  return standing === 'ready' || standing === 'noAgent' ? null : words.standing[standing];
+}
+
+/** What to say of how the last preparation ended, or none when it ended well. */
+export function preparedLine(reply: CloseReply): string | null {
+  switch (reply.stage) {
+    case null:
+    case 'done':
+    case 'cancelled':
+      return null;
+    case 'integrityError':
+      return es.cycleClose.integrity;
+    case 'missing':
+    case 'outdated':
+    case 'signedOut':
+      return words.noTeam;
+    default:
+      return words.failed;
+  }
+}
 
 export interface CloseItem {
   readonly id: string;
@@ -86,6 +126,11 @@ export type CloseState =
 
 export function closeState(close: CycleClose): CloseState {
   return close.prepared ? 'prepared' : 'waiting';
+}
+
+/** «Terminar» is offered: nothing prepares the close now and nothing outside Vivarium touched the files while it was prepared. */
+export function mayFinish(reply: CloseReply): boolean {
+  return !reply.running && reply.stage !== 'integrityError' && canFinish(reply.close);
 }
 
 /** «Terminar» saves the version: only when a run prepared the close, the space keeps versions and nothing is pending. */

@@ -29,6 +29,22 @@ impl Space {
         )
     }
 
+    /// Creates a root of a type of the work's kit with the desktop's own function: a draft from the kit's template, written through
+    /// the store (`RootView`), as JSON. `date` is today as `YYYY-MM-DD`.
+    pub fn create_root(
+        &self,
+        work_id: String,
+        type_id: String,
+        name: String,
+        date: String,
+    ) -> Result<String, MobileError> {
+        json(
+            &self
+                .engine
+                .create_root(&work_id, &type_id, &name, &date, None)?,
+        )
+    }
+
     /// The parts of the work with their days, as the desktop's `work_calendar` returns them (`Calendar`), as JSON.
     pub fn work_calendar(&self, work_id: String) -> Result<String, MobileError> {
         json(&self.engine.work_calendar(&work_id)?)

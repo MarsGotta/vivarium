@@ -2,7 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import type { DocumentViewAction } from '../engine/bindings';
 import { Engine } from '../engine/engine.service';
 import { EditorBridge } from './editor-bridge';
-import type { ParagraphHost } from './paragraph-host';
+import { openInEditor, type ParagraphHost } from './paragraph-host';
 import { WorkStore } from './work.store';
 
 /** How a document of the work is seen: its Vista, or its text in the editor. */
@@ -37,26 +37,24 @@ export class DocumentViewsStore {
   /** The paragraphs of the open document of the work, through the workspace's editor and its autosave. */
   readonly workParagraphs: ParagraphHost = {
     block: (blockId) => this.bridge.editor?.blockOf(blockId) ?? null,
-    put: async (blocks, at) => {
-      const editor = this.bridge.editor;
-      if (!editor || !this.work.editorFree() || !editor.putBlocks(blocks, at)) return false;
-      return this.work.flushPending();
-    },
+    // While another change holds the editor the words wait in it, and are saved once it is free.
+    open: (place, writer) => openInEditor(this.bridge.editor, place, writer, async () => (await this.work.untilEditorFree()) && this.work.flushPending()),
     editable: () => Boolean(this.bridge.editor) && this.work.editorFree() && !this.work.locked() && this.work.conflict() === null,
   };
 
   /**
-   * «Decidir» or «Descartar» on one paragraph of the open document: what is typed is saved first, the engine writes the
-   * change over that revision, and the editor shows the document again from what was saved. False when nothing changed.
+   * «Decidir», «Descartar» or a dial on one paragraph of the open document: what is typed is saved first, the engine writes the
+   * change over that revision, and the editor shows the document again from what was saved. False when nothing changed, which is
+   * also what happens when the document was read again since the author `seen` the paragraph: its id may name another one by now.
    */
-  async act(documentId: string, action: DocumentViewAction): Promise<boolean> {
+  async act(documentId: string, action: DocumentViewAction, seen: () => boolean): Promise<boolean> {
     const work = this.work.work();
-    if (!work) return false;
+    if (!work || !seen()) return false;
     let written = false;
     try {
       const done = await this.work.changeSavedPart(documentId, async () => {
         const base = this.work.loaded()?.revision;
-        if (base === undefined) return;
+        if (base === undefined || !seen()) return;
         await this.engine.documentViewAction(work.id, documentId, base, action);
         written = true;
       });

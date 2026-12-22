@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { EntryMedia, NotebookEdit, NotebookEntry, RetiredPlace } from '../../engine/bindings';
@@ -7,12 +7,14 @@ import { shortDay } from '../../rules/planned';
 import { Engine } from '../../engine/engine.service';
 import { chooseFiles, nameOf, refusalLine, sayQuietly } from '../../editor/media-files';
 import { kindOfName } from '../../engine/media';
+import { heldForm } from '../../state/held-forms';
 import { NotebookStore } from '../../state/notebook.store';
 import { WorkStore } from '../../state/work.store';
 import { RootDecision } from '../roots';
 import { NotebookDateField } from './notebook-date-field';
 import { NotebookEntryActions } from './notebook-entry-actions';
 import { NotebookDecisionFields } from './notebook-decision-fields';
+import { type EntryForm, editOf, followEntry, saysMore, valuesOf } from './notebook-form';
 import { NotebookMedia } from './notebook-media';
 import { NotebookNotices } from './notebook-notices';
 import { NotebookPartField } from './notebook-part-field';
@@ -109,45 +111,62 @@ export class NotebookEntryCard {
   protected readonly placeNamed = (place: RetiredPlace): string => placeName(place, this.workPlaces());
   protected readonly gist = computed(() => (this.open() ? null : gistOf(this.entry())));
 
-  /** The author's changes against the entry as the engine holds it, and only those. */
-  protected readonly edit = computed<NotebookEdit>(() => {
-    const entry = this.entry();
-    const changed = (now: string, was: string | null): string | null => (now.trim() !== (was ?? '') ? now : null);
-    const phrases = this.phrases();
-    const same = phrases.length === entry.phrases.length && phrases.every((phrase, at) => phrase === entry.phrases[at]);
-    return {
-      title: changed(this.title(), titleOf(entry)),
-      date: changed(this.date(), entry.date),
-      about: changed(this.about(), entry.about),
-      decidedBy: changed(this.decidedBy(), entry.decidedBy),
-      decision: changed(this.now(), entry.decision),
-      replaces: changed(this.replaces(), entry.replaces),
-      state: changed(this.state(), entry.state),
-      phrases: same ? null : [...phrases],
-      text: changed(this.text(), entry.text),
-      media: sameMedia(this.media(), entry.media) ? null : [...this.media()],
-    };
+  /** The entry her changes are over: the one the file held when she began, until it is read again. */
+  private readonly over = signal<NotebookEntry | null>(null);
+  /** Her form, kept when the page of the Cuaderno is taken away. */
+  protected readonly held = heldForm<EntryForm | null>(() => `entry/${this.heldAt().key}`, () => this.heldAt().place, null);
+  protected readonly heldAt = computed(() => {
+    const [work, { id, ...entry }] = [this.workId() ?? '', this.entry()];
+    return { key: `${work}/${id}`, place: { name: fill(es.unsaved.where.entry, { title: titleOf(entry) }), show: () => this.work.openRequested(work, { place: { kind: 'entry', id } }) } };
   });
-  protected readonly dirty = computed(() => Object.values(this.edit()).some((value) => value !== null));
+  private readonly form = computed<EntryForm>(() => ({
+    over: this.over() ?? this.entry(),
+    values: {
+      title: this.title(), date: this.date(), now: this.now(), replaces: this.replaces(), decidedBy: this.decidedBy(), state: this.state(),
+      text: this.text(), media: this.media(), about: this.about(), phrases: this.phrases(),
+    },
+  }));
+  /** The author's changes, and only those. */
+  protected readonly edit = computed<NotebookEdit>(() => editOf(this.form()));
+  protected readonly dirty = computed(() => saysMore(this.form()));
   protected readonly showSaved = computed(() => this.saved() && !this.dirty());
 
   constructor() {
-    // The form starts again from the entry whenever the engine hands over a new one.
-    effect(() => this.reset(this.entry()));
+    // The engine hands over the entry again whenever the Cuaderno is read: what she has typed stays in the form.
+    effect(() => {
+      const entry = this.entry();
+      untracked(() => this.fill(followEntry(this.over() ? this.form() : this.held() ?? { over: entry, values: valuesOf(entry) }, entry)));
+    });
+    effect(() => {
+      const form = this.form();
+      untracked(() => this.over() && this.keep(form));
+    });
   }
 
-  private reset(entry: NotebookEntry): void {
-    // The heading is the title the list shows, whole; it only becomes the file's title when the author changes it.
-    this.title.set(titleOf(entry));
-    this.date.set(entry.date ?? '');
-    this.now.set(entry.decision ?? '');
-    this.replaces.set(entry.replaces ?? '');
-    this.decidedBy.set(entry.decidedBy ?? '');
-    this.state.set(entry.state ?? '');
-    this.text.set(entry.text);
-    this.media.set(entry.media);
-    this.about.set(entry.about ?? '');
-    this.phrases.set(entry.phrases);
+  /** Holds the form while it has something of hers to save. */
+  private keep(form: EntryForm): void {
+    if (saysMore(form)) this.held.set(form);
+    else this.held.drop();
+  }
+
+  private fill({ over, values }: EntryForm): void {
+    this.over.set(over);
+    this.title.set(values.title);
+    this.date.set(values.date);
+    this.now.set(values.now);
+    this.replaces.set(values.replaces);
+    this.decidedBy.set(values.decidedBy);
+    this.state.set(values.state);
+    this.text.set(values.text);
+    this.media.set(values.media);
+    this.about.set(values.about);
+    this.phrases.set(values.phrases);
+  }
+
+  /** Saved or let go: what is held changes at once, since the page is read again and draws the entry anew. */
+  private settle(form: EntryForm): void {
+    this.fill(form);
+    this.keep(form);
   }
 
   /** Opens or closes the entry; the keyboard stays with it: on its title field once open, on its heading button once closed. */
@@ -158,12 +177,16 @@ export class NotebookEntryCard {
     afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(opening ? '.entry-title-field' : '.entry-open')?.focus(), { injector: this.injector });
   }
 
+  /** Saves her changes. What she typed while they were being saved is still to be saved, over the entry as it is now. */
   protected async save(): Promise<void> {
-    this.saved.set(await this.store.save(this.entry(), this.edit()) !== null);
+    const sent = this.form();
+    const saved = await this.store.save(sent.over, this.edit());
+    if (saved) this.settle(followEntry(this.form(), saved, sent.values));
+    this.saved.set(saved !== null);
   }
 
   protected discard(): void {
-    this.reset(this.entry());
+    this.settle({ over: this.entry(), values: valuesOf(this.entry()) });
     this.store.reload();
   }
 
@@ -253,9 +276,4 @@ export class NotebookEntryCard {
 /** How many blocks a text holds: its paragraphs, parted by blank lines. */
 function blocksOf(text: string): number {
   return text.trim() === '' ? 0 : text.trim().split(/\n\s*\n/).length;
-}
-
-/** Whether two lists name the same files with the same descriptions in the same places. */
-function sameMedia(now: readonly EntryMedia[], was: readonly EntryMedia[]): boolean {
-  return now.length === was.length && now.every((item, at) => JSON.stringify(item) === JSON.stringify(was[at]));
 }

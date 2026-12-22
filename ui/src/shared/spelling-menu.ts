@@ -90,8 +90,7 @@ export class SpellingMenu {
   protected createRoot(word: string, kind: RootType): void {
     this.dismiss();
     void this.work.enterRoots(() => {
-      this.work.roots.prepare(kind, null);
-      this.work.roots.name.set(word);
+      this.work.roots.prepare(kind, null, word);
       return Promise.resolve();
     });
   }

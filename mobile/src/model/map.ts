@@ -1,6 +1,7 @@
 // The map as the phone and the tablet draw it (P12): the desktop's own layout rules choose who is drawn, who stands near whom and
 // which lines show; this file only puts them on a touch screen, and names what is chosen.
 import type { MapEdge, MapView, RootSummary, RootType } from '@engine/bindings';
+import { scenesTogether } from './roots-list';
 import { edgeKey, mapLayout, type MapMode, type PlacedEdge, type PlacedNode } from '@ui/features/maps/layout';
 import { initials } from '@ui/rules/connections';
 import { es, fill } from '@ui/copy/es';
@@ -234,6 +235,5 @@ export function typeChoices(view: MapView, filters: ReadonlyMap<string, boolean>
 
 /** «amigos · 6 escenas juntas»: what a line says in the sheet under the map. */
 export function edgeSummary(label: string | null, scenes: number | null): string {
-  const together = scenes === null ? null : fill(scenes === 1 ? es.maps.scenesOne : es.maps.scenesMany, { count: String(scenes) });
-  return [label, together && `${together} juntas`].filter(Boolean).join(' · ');
+  return [label, scenes === null ? null : scenesTogether(scenes)].filter(Boolean).join(' · ');
 }

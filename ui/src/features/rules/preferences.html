@@ -35,20 +35,21 @@
     @if (form(); as current) {
       <section>
         <label class="form">{{ copy.ruleField }}
-          <textarea rows="2" [value]="current.edit.rule" (input)="type('rule', $event)" spellcheck="true"></textarea>
+          <textarea rows="2" [value]="current.rule" (input)="type('rule', $event)" spellcheck="true"></textarea>
         </label>
         <label class="form">{{ copy.sceneField }}
-          <input type="text" list="scene-kinds" [value]="current.edit.scene" [attr.placeholder]="copy.sceneHint" (input)="type('scene', $event)" />
+          <input type="text" list="scene-kinds" [value]="current.scene" [attr.placeholder]="copy.sceneHint" (input)="type('scene', $event)" />
         </label>
         <label class="form">{{ copy.beforeField }}
-          <textarea rows="2" [value]="current.edit.before" (input)="type('before', $event)" spellcheck="true"></textarea>
+          <textarea rows="2" [value]="current.before" (input)="type('before', $event)" spellcheck="true"></textarea>
         </label>
         <label class="form">{{ copy.afterField }}
-          <textarea rows="2" [value]="current.edit.after" (input)="type('after', $event)" spellcheck="true"></textarea>
+          <textarea rows="2" [value]="current.after" (input)="type('after', $event)" spellcheck="true"></textarea>
         </label>
+        <p class="vv-meta" role="status" [hidden]="!notice()">{{ notice() }}</p>
         <div class="form-actions">
-          <ki-button variant="secondary" size="xs" [disabled]="rules.busy() || !current.edit.rule.trim()" (click)="save()">{{ common.save }}</ki-button>
-          <ki-button variant="quaternary" size="xs" (click)="form.set(null)">{{ common.cancel }}</ki-button>
+          <ki-button variant="secondary" size="xs" [disabled]="rules.busy() || !current.rule.trim()" (click)="save()">{{ common.save }}</ki-button>
+          <ki-button variant="quaternary" size="xs" (click)="form.drop()">{{ common.cancel }}</ki-button>
         </div>
       </section>
     } @else {

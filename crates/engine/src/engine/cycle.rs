@@ -59,7 +59,7 @@ impl Engine {
             .map_err(|error| io::Error::other(error).into())
     }
 
-    fn start_close(
+    pub(super) fn start_close(
         &self,
         server: &mut WorkServer,
         work_id: &str,
@@ -287,6 +287,18 @@ impl Engine {
         id: &str,
         choice: CloseDecision,
     ) -> Result<(), EngineError> {
+        self.decide_close((work_id, branch), id, choice, false)
+    }
+
+    /// The same, asked on the desktop or on a phone. A decision may write in the part itself: the desktop's screen reads the part
+    /// again after its own, and is told of a phone's as of any change made behind its editor.
+    pub(super) fn decide_close(
+        &self,
+        (work_id, branch): (&str, &str),
+        id: &str,
+        choice: CloseDecision,
+        from_phone: bool,
+    ) -> Result<(), EngineError> {
         self.ensure_close_stopped()?;
         let mut state = lock(&self.state);
         let work = store::Directory::open(&state.work(work_id)?)?;
@@ -298,7 +310,7 @@ impl Engine {
         }
         let learning = self.learning_of(&record, id, &choice, branch);
         record.decide(&mut state.store, &work, branch, id, choice, (self.now)())?;
-        resync_open(&mut state, work_id, branch);
+        take_in(&mut state, (work_id, branch), from_phone);
         self.keep_learning(&mut state, learning);
         Ok(())
     }
@@ -472,6 +484,14 @@ pub(super) fn resync_open(state: &mut super::State, work_id: &str, branch: &str)
     open.document = open.document.resplice(source).into();
     open.hash = revision;
     open.stamp = stamp;
+}
+
+/// The open part follows what a decision wrote in it, except the one the desktop shows when a phone decided: its editor is told.
+fn take_in(state: &mut super::State, (work_id, branch): (&str, &str), from_phone: bool) {
+    let on_the_desktop = state.open.as_ref().is_some_and(|open| !open.for_phone);
+    if !(from_phone && on_the_desktop) {
+        resync_open(state, work_id, branch);
+    }
 }
 
 fn open_branch(state: &super::State, work_id: &str, branch: &str) -> Result<(), EngineError> {

@@ -34,8 +34,8 @@ export interface ReviewPorts {
   readonly part: string;
   readonly editor: RefObject<EditorHandle | null>;
   readonly saver: RefObject<PartSaver | null>;
-  /** The engine changed the part's file outside a save (it was marked published): the screen reads it again. */
-  readonly reread: () => void;
+  /** The part's file was written outside a save (marked published, or the Mac's change came): what waits is saved and the screen reads it again. */
+  readonly reread: () => void | Promise<void>;
   /** The words the spelling check marks now: a repeated unknown name counts as one the check found. */
   readonly flagged?: () => readonly string[];
 }

@@ -20,7 +20,7 @@
       <p class="vv-meta" role="status">{{ text }}</p>
     }
     @if (listed().length) {
-      <vv-decision-changes [proposals]="listed()" [decided]="decided()" [busy]="saving()" (decision)="choose($event.id, $event.choice)" />
+      <vv-decision-changes [proposals]="listed()" [decided]="decided()" [busy]="saving()" [page]="page()" (decision)="choose($event.id, $event.choice)" />
     }
   </section>
 }

@@ -172,6 +172,41 @@ pub enum AiCall {
         /// What she changed, oldest first.
         edits: Vec<crate::language::SpellingEdit>,
     },
+    /// A step of «Cerrar ciclo». The proposals wait in the Mac's hidden files, which no sync carries, so every step answers with the
+    /// close as the Mac holds it. `id` is the phone's own id for a step that changes something.
+    Close {
+        /// The phone's id for this request; empty for a step that only reads.
+        id: String,
+        /// The work.
+        work_id: String,
+        /// The part that closes.
+        branch_id: String,
+        /// What she asks of the close.
+        step: CloseStep,
+    },
+}
+
+/// What the author asks of the close of a part.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum CloseStep {
+    /// How it stands.
+    Read,
+    /// «Preparar con la IA»: the Mac runs the desktop's own reading of what changed.
+    Prepare,
+    /// She accepts or rejects one proposal.
+    Decide {
+        /// The proposal.
+        proposal_id: String,
+        /// What she decided, as the desktop sends it.
+        choice: crate::payload::CloseDecision,
+    },
+    /// «Terminar»: the Mac keeps the close's version.
+    Finish,
 }
 
 /// The model and the effort the author chose for one task: none takes it back to the default, as on the desktop.
@@ -210,7 +245,9 @@ impl AiCall {
             }
             Self::Polish { id, .. } | Self::Attribute { id, .. } => Some(id),
             Self::RecordTree { id, .. } | Self::Record { id, .. } => Some(id),
-            Self::Models { id, .. } | Self::Spelling { id, .. } => Some(id),
+            Self::Models { id, .. } | Self::Spelling { id, .. } | Self::Close { id, .. } => {
+                Some(id)
+            }
             _ => None,
         }
     }
@@ -228,7 +265,7 @@ impl AiCall {
         {
             new.clone_into(id);
         }
-        if let Self::Models { id, .. } | Self::Spelling { id, .. } = self {
+        if let Self::Models { id, .. } | Self::Spelling { id, .. } | Self::Close { id, .. } = self {
             new.clone_into(id);
         }
     }
@@ -248,7 +285,8 @@ impl AiCall {
             | Self::DraftState { work_id, .. } => work_id,
             Self::Attribute { work_id, .. }
             | Self::Attribution { work_id, .. }
-            | Self::DecideLine { work_id, .. } => work_id,
+            | Self::DecideLine { work_id, .. }
+            | Self::Close { work_id, .. } => work_id,
             Self::RecordTree { record, .. } => &record.work_id,
             // A record names its work inside it; the queue never holds one.
             Self::Record { .. } => "",
@@ -346,6 +384,16 @@ pub enum AiReply {
         /// The settings.
         settings: serde_json::Value,
     },
+    /// The close of a part as the Mac holds it now.
+    #[serde(rename_all = "camelCase")]
+    Close {
+        /// The Mac's team is preparing it.
+        running: bool,
+        /// How the last preparation a phone asked for ended (`ReviewStage`), when one ended since the Mac opened.
+        stage: Option<serde_json::Value>,
+        /// The `CycleClose`.
+        close: serde_json::Value,
+    },
     /// The Mac does not do it: `noSpace`, `busy`, `notFound`, `stale`, `invalid` or `bad`.
     #[serde(rename_all = "camelCase")]
     Refused {
@@ -373,4 +421,6 @@ pub struct AiContext<'a> {
     pub folder: &'a Path,
     /// The name the phone gave itself.
     pub device: &'a str,
+    /// The id of the author space the phone holds; none when it has not met the Mac's.
+    pub space: Option<&'a str>,
 }

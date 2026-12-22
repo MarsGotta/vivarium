@@ -4,10 +4,11 @@ import * as Device from 'expo-device';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { checkPairingCode, confirmationDigits, helloMac, newDeviceIdentity, pairWithMac } from 'vivarium-bridge';
 
-import { problemOfError, parsePairingCode, routeOf, type HelloOutcome, type LinkState, type MacFacts, type PairProblem, type SavedMac } from '../model/link';
+import { problemOfError, parsePairingCode, readingOf, routeOf, type HelloOutcome, type LinkState, type MacFacts, type PairProblem, type SavedMac } from '../model/link';
 import { meet } from '../model/meet';
 import { discoverMac } from './discovery';
 import { keepKeys, keepMac, readKeys, readMac, type Keys } from './keep';
+import { useSpace } from './space-context';
 
 export type PairResult = { readonly ok: true } | { readonly ok: false; readonly problem: PairProblem };
 
@@ -46,11 +47,14 @@ export async function helloThrough(keys: Keys, mac: SavedMac, attempt: { port: n
   try {
     const status = await helloMac(keys.keyDer, keys.certificateDer, mac.fingerprint, attempt.port, [...attempt.addresses]);
     const route = routeOf(status.via) ?? 'wifi';
-    return { kind: 'answered', route, facts: { name: status.name, claude: status.claude, codex: status.codex } };
+    const facts = { name: status.name, claude: status.known ? status.claude : null, codex: status.known ? status.codex : null, space: status.space ?? null };
+    return { kind: 'answered', route, facts };
   } catch (error) {
     const problem = problemOfError(error);
     if (problem === 'wrongMac') return { kind: 'wrongMac' };
     if (problem === 'refused') return { kind: 'notPaired' };
+    if (problem === 'otherVersion') return { kind: 'version' };
+    if (problem === 'slow') return { kind: 'slow' };
     return { kind: 'unreachable' };
   }
 }
@@ -59,6 +63,15 @@ export function HubProvider({ children }: { children: ReactNode }) {
   const [mac, setMac] = useState<SavedMac | null>(null);
   const [state, setState] = useState<LinkState>({ kind: 'none' });
   const [facts, setFacts] = useState<MacFacts | null>(null);
+  const { space } = useSpace();
+  // Read each time the Mac is met: the first sync is what gives the phone the id.
+  const held = useCallback((): string | null => {
+    try {
+      return space?.linkedSpace() ?? null;
+    } catch {
+      return null;
+    }
+  }, [space]);
   const meeting = useRef(false);
 
   const refreshFor = useCallback(async (saved: SavedMac | null) => {
@@ -72,7 +85,7 @@ export function HubProvider({ children }: { children: ReactNode }) {
     setState({ kind: 'checking' });
     try {
       const keys = await ownKeys();
-      const met = await meet(saved, { discover: discoverMac, hello: (known, attempt) => helloThrough(keys, known, attempt) });
+      const met = await meet(saved, { discover: discoverMac, hello: (known, attempt) => helloThrough(keys, known, attempt), held: held() });
       setState(met.reading.state);
       setFacts(met.reading.facts);
       if (met.updated) {
@@ -84,7 +97,7 @@ export function HubProvider({ children }: { children: ReactNode }) {
     } finally {
       meeting.current = false;
     }
-  }, []);
+  }, [held]);
 
   useEffect(() => {
     void readMac().then((saved) => {
@@ -109,13 +122,15 @@ export function HubProvider({ children }: { children: ReactNode }) {
         setState({ kind: 'connected', route: routeOf(linked.via) ?? 'wifi' });
         // Claude and Codex are asked right away, so that the screen after the pairing already says how the Mac stands.
         const hello = await helloThrough(keys, saved, { port: saved.port, addresses: [linked.via] });
-        if (hello.kind === 'answered') setFacts(hello.facts);
+        const reading = readingOf(hello, held());
+        setState(reading.state);
+        setFacts(reading.facts);
         return { ok: true };
       } catch (error) {
         return { ok: false, problem: problemOfError(error) };
       }
     },
-    [],
+    [held],
   );
 
   const refresh = useCallback(() => refreshFor(mac), [mac, refreshFor]);

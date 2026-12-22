@@ -1,7 +1,10 @@
-import { Injectable, computed, inject, resource, signal } from '@angular/core';
+import { Injectable, Injector, computed, inject, resource, signal } from '@angular/core';
+import { es, fill } from '../copy/es';
 import type { AgentContext, AgentDocument, AgentDocumentView, AgentLayer, MemoryView } from '../engine/bindings';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
+import { ChatStore } from './chat.store';
+import { type HeldPlace, heldForm } from './held-forms';
 import { TrayStore } from './tray.store';
 
 /** What the author is doing in the panel: reading the list, writing one of her documents or reading one memory. */
@@ -24,7 +27,19 @@ export class MemoryStore {
   readonly context = computed<AgentContext | null>(() => (this.read.hasValue() ? this.read.value() : null));
   readonly loading = computed(() => this.read.isLoading() && !this.read.hasValue());
   readonly unavailable = computed(() => this.read.error() !== undefined);
-  readonly view = signal<PanelView>({ kind: 'list' });
+  private readonly injector = inject(Injector);
+  /** Her document as she is writing it, for the work it was opened in: it stays while the panel shows something else, or another work. */
+  private readonly editing = heldForm<{ view: AgentDocumentView; text: string } | null>(() => `memory/${this.target().work ?? ''}`, (): HeldPlace => {
+    const { work } = this.target();
+    const name = es.memory.editHeading[this.editing()?.view.document ?? 'work'];
+    return { name: fill(es.unsaved.where.team, { name }), show: () => work && this.injector.get(ChatStore).showPanel(work, () => this.over.set({ kind: 'list' })) };
+  }, null);
+  /** What stands in the panel over the list, or over the document she is writing. */
+  private readonly over = signal<PanelView>({ kind: 'list' });
+  readonly view = computed<PanelView>(() => {
+    const [over, editing] = [this.over(), this.editing()];
+    return over.kind === 'list' && editing ? { kind: 'edit', ...editing } : over;
+  });
   /** What went wrong with the author's last write, so the panel says it calmly. */
   readonly issue = signal<'save' | 'changed' | 'delete' | null>(null);
   readonly busy = signal(false);
@@ -39,34 +54,45 @@ export class MemoryStore {
     this.target.update((now) => ({ ...now, request: now.request + 1 }));
   }
 
+  /** Back to what is under the piece she is reading. From a document she was writing, that lets her changes go. */
   back(): void {
     this.issue.set(null);
-    this.view.set({ kind: 'list' });
+    if (this.over().kind === 'list') this.editing.drop();
+    this.over.set({ kind: 'list' });
+  }
+
+  /** «Por revisar», over whatever the panel showed. */
+  showTray(): void {
+    this.over.set({ kind: 'tray' });
   }
 
   async edit(document: AgentDocument): Promise<void> {
     this.issue.set(null);
     try {
-      const view = await this.engine.agentDocument(this.target().work, document);
-      this.view.set({ kind: 'edit', view, text: view.text });
+      const { work } = this.target();
+      const view = await this.engine.agentDocument(work, document);
+      if (work !== this.target().work) return;
+      this.over.set({ kind: 'list' });
+      this.editing.begin({ view, text: view.text });
     } catch {
       this.issue.set('save');
     }
   }
 
   type(text: string): void {
-    this.view.update((now) => (now.kind === 'edit' ? { ...now, text } : now));
+    const now = this.editing();
+    if (now) this.editing.set({ ...now, text });
   }
 
   /** Keeps the text; an empty one takes her file away, and the text that ships with the app speaks again. */
   async save(text: string | null = null): Promise<boolean> {
-    const now = this.view();
-    if (now.kind !== 'edit' || this.busy()) return false;
+    const now = this.editing();
+    if (!now || this.busy()) return false;
     this.busy.set(true);
     this.issue.set(null);
     try {
       await this.engine.saveAgentDocument(this.target().work, now.view.document, text ?? now.text, now.view.hash);
-      this.view.set({ kind: 'list' });
+      this.editing.drop();
       this.refresh();
       return true;
     } catch (error) {
@@ -80,14 +106,14 @@ export class MemoryStore {
   async open(layer: AgentLayer, slug: string): Promise<void> {
     this.issue.set(null);
     try {
-      this.view.set({ kind: 'memory', view: await this.engine.agentMemory(this.target().work, layer, slug), asking: false });
+      this.over.set({ kind: 'memory', view: await this.engine.agentMemory(this.target().work, layer, slug), asking: false });
     } catch {
       this.issue.set('delete');
     }
   }
 
   ask(asking: boolean): void {
-    this.view.update((now) => (now.kind === 'memory' ? { ...now, asking } : now));
+    this.over.update((now) => (now.kind === 'memory' ? { ...now, asking } : now));
   }
 
   async remove(): Promise<void> {
@@ -97,7 +123,7 @@ export class MemoryStore {
     this.issue.set(null);
     try {
       await this.engine.deleteAgentMemory(this.target().work, now.view.layer, now.view.slug);
-      this.view.set({ kind: 'list' });
+      this.over.set({ kind: 'list' });
       this.refresh();
     } catch {
       this.issue.set('delete');

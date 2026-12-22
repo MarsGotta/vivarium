@@ -2,11 +2,13 @@
 import { router, useGlobalSearchParams, useSegments } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { TextInput, View } from 'react-native';
+import type { RootType } from '@engine/bindings';
 
 import { useCatalogue } from '../lib/use-roots';
 import { useSpace } from '../lib/space-context';
 import { roots as copy, tabs } from '../model/copy';
 import { documentRoute, rootsList, type RootsListModel, type TypeRow, type ViewRow } from '../model/roots-list';
+import { NewRoot } from './NewRoot';
 import { NavBar, LargeTitle, PhoneBody, PhoneScreen } from '../shell/phone';
 import { SideRow, SideSec } from '../shell/wide';
 import { usePalette } from '../theme/palette';
@@ -63,17 +65,18 @@ export function openRoot(workId: string, rootId: string): void {
   router.push({ pathname: '/raiz', params: { work: workId, root: rootId } });
 }
 
-function useRootsList(query: string): { model: RootsListModel | null; workId: string | null } {
+function useRootsList(query: string): { model: RootsListModel | null; workId: string | null; types: readonly RootType[] } {
   const { catalogue, canon, workId } = useCatalogue();
   const { reading, current } = useSpace();
   const view = current && reading ? reading.views[current.id] : undefined;
   const model = useMemo(() => (catalogue ? rootsList(catalogue, view, canon, query) : null), [catalogue, view, canon, query]);
-  return { model, workId };
+  return { model, workId, types: catalogue?.types ?? [] };
 }
 
 export function PhoneRoots() {
   const [query, setQuery] = useState('');
-  const { model, workId } = useRootsList(query);
+  const { model, workId, types } = useRootsList(query);
+  const [adding, setAdding] = useState(false);
   return (
     <PhoneScreen testID="raices">
       <NavBar />
@@ -103,17 +106,20 @@ export function PhoneRoots() {
                       title={row.label}
                       meta={row.meta ?? undefined}
                       chevron="right"
-                      inert={row.inert}
-                      onPress={row.inert ? undefined : () => open(workId, row.id)}
+                      onPress={() => open(workId, row.id)}
                       testID={`view-${row.id}`}
                     />
                   ))}
                 </Group>
               </>
             ) : null}
+            {types.length ? (
+              <Sec more={copy.add} onMore={() => setAdding(true)} testID="add-root">
+                {copy.source}
+              </Sec>
+            ) : null}
             {model.types.length ? (
               <>
-                <Sec more={copy.add}>{copy.source}</Sec>
                 <Group testID="roots-types">
                   {model.types.map((row) => (
                     <Row
@@ -132,6 +138,7 @@ export function PhoneRoots() {
           </>
         ) : null}
       </PhoneBody>
+      {workId ? <NewRoot key={workId} work={workId} types={types} visible={adding} onClose={() => setAdding(false)} onCreated={(id) => openRoot(workId, id)} /> : null}
     </PhoneScreen>
   );
 }
@@ -182,8 +189,7 @@ export function SidebarRoots() {
           title={row.label}
           meta={row.meta ?? undefined}
           current={here === row.id}
-          inert={row.inert}
-          onPress={row.inert ? undefined : () => open(workId, row.id)}
+          onPress={() => open(workId, row.id)}
           testID={`view-${row.id}`}
         />
       ))}

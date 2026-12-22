@@ -2,14 +2,14 @@
   @if (at(); as place) {
     <div #box class="vv-pop box" role="group" [attr.aria-label]="copy.own" [style.top.px]="place.top" [style.left.px]="place.left"
       (keydown.escape)="close()">
-      <textarea #note [attr.aria-label]="copy.own" rows="3" spellcheck="false" autocorrect="off" autocapitalize="off"></textarea>
+      <textarea #note [attr.aria-label]="copy.own" [value]="store.draftText()" (input)="store.write(note.value)" rows="3" spellcheck="false" autocorrect="off" autocapitalize="off"></textarea>
       @if (store.failure()?.id === draft.id) {
         <p class="vv-meta" role="status">{{ store.failure()?.kind === 'stale' ? copy.staleNote : copy.failed }}</p>
       }
       <div class="actions">
-        <ki-button variant="secondary" size="sm" [disabled]="store.busy() !== null" (click)="store.keep(note.value)">{{ copy.personal }}</ki-button>
+        <ki-button variant="secondary" size="sm" [disabled]="store.busy() !== null" (click)="store.keep(store.draftText())">{{ copy.personal }}</ki-button>
         @if (review.canDiscuss()) {
-          <ki-button variant="primary" size="sm" [disabled]="store.busy() !== null || review.busy() || chat.running()" (click)="send(note.value)">{{ copy.sendToAi }}</ki-button>
+          <ki-button variant="primary" size="sm" [disabled]="store.busy() !== null || review.busy() || chat.running()" (click)="send(store.draftText())">{{ copy.sendToAi }}</ki-button>
         }
         <ki-button class="cancel" variant="quaternary" size="sm" [disabled]="store.busy() !== null || sending()" (click)="close()">{{ copy.cancel }}</ki-button>
       </div>

@@ -66,17 +66,15 @@ export class CommentBox {
     };
   }
 
-  /** Closes the box and leaves the fragment as it was; nothing is kept. */
   protected close(): void {
-    if (this.sending()) return;
-    this.store.draft.set(null);
+    if (!this.sending()) this.store.dismiss();
   }
 
   /** A press outside the box closes it while nothing is typed in it; typed words keep it open, so they are never lost by a stray click. */
   protected outside(event: PointerEvent): void {
     const box = this.box()?.nativeElement;
     if (this.sending() || !this.store.draft() || !box || event.composedPath().includes(box)) return;
-    if ((this.note()?.nativeElement.value ?? '').trim() === '') this.close();
+    if (this.store.draftText().trim() === '') this.close();
   }
 
   protected async send(text: string): Promise<void> {

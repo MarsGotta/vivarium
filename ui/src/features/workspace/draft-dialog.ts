@@ -13,5 +13,4 @@ import { DraftStore } from '../../state/draft.store';
 export class DraftDialog {
   protected readonly drafts = inject(DraftStore);
   protected readonly copy = es.drafts;
-  protected readonly direction = this.drafts.requestDialog()?.direction ?? '';
 }

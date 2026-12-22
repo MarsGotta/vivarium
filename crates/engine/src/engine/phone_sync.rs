@@ -26,6 +26,8 @@ use crate::sync::{
     relative, scan, travels,
 };
 
+mod rounds;
+
 /// How long after the editor last said the author was typing the part in it may hold text that is not saved yet: the editor says
 /// so a few times a minute at most.
 const TYPING: Duration = Duration::from_secs(30);
@@ -38,6 +40,10 @@ impl SyncHost for Engine {
         self.serve_sync(context, call)
     }
 
+    fn space(&self) -> Option<String> {
+        self.space_id()
+    }
+
     fn serve_ai(
         &self,
         context: &crate::mac_ai::AiContext<'_>,
@@ -48,9 +54,10 @@ impl SyncHost for Engine {
 
     fn serve_bring_in(
         &self,
+        context: &crate::mac_ai::AiContext<'_>,
         call: crate::mac_bring_in::BringInCall,
     ) -> crate::mac_bring_in::BringInReply {
-        self.serve_phone_bring_in(call)
+        self.serve_phone_bring_in(context, call)
     }
 }
 
@@ -220,6 +227,16 @@ impl Engine {
     /// Answers one step of a phone's sync.
     #[must_use]
     pub fn serve_sync(&self, context: &SyncContext<'_>, call: Call) -> Reply {
+        // The first sync of a phone that knows no id yet sends its files before the Mac can tell it: they wait in the Mac's inbox.
+        let first = matches!(call, Call::Put { .. }) && context.space.is_none();
+        let _here = if first || matches!(call, Call::Sync { .. }) {
+            None
+        } else {
+            match self.about_this_space(context.space) {
+                Ok(held) => Some(held),
+                Err(reason) => return Reply::refused(reason),
+            }
+        };
         match call {
             Call::Sync { begin } => self.take_in(context, &begin),
             Call::Put {
@@ -279,6 +296,10 @@ impl Engine {
         if let Err(reason) = check(begin) {
             return Reply::refused(reason);
         }
+        let (_here, id) = match self.met_in_this_space(context.space, begin) {
+            Ok(met) => met,
+            Err(reason) => return Reply::refused(reason),
+        };
         let Ok(root) = self.root() else {
             return Reply::refused("noSpace");
         };
@@ -307,7 +328,8 @@ impl Engine {
             return Reply::refused("noSpace");
         };
         match merge(self, &root, &space, context, begin) {
-            Ok(merged) => {
+            Ok(mut merged) => {
+                merged.space = Some(id);
                 for hash in needed {
                     let _ = fs::remove_file(inbox_file(context.inbox, hash));
                 }
@@ -822,6 +844,7 @@ impl Merging<'_> {
                 .collect(),
             conflicts: self.conflicts,
             taken: self.taken,
+            space: None,
         })
     }
 }
@@ -954,7 +977,7 @@ pub enum SyncError {
     /// The channel failed.
     #[error("{0}")]
     Link(ClientError),
-    /// The Mac does not do it: `noSpace`, `noVersions`, `tooBig`, `path`, `busy` or `bad`.
+    /// The Mac does not do it: `otherSpace`, `otherCopy`, `noSpace`, `noVersions`, `tooBig`, `path`, `busy` or `bad`.
     #[error("the Mac refused: {0}")]
     Refused(String),
     /// A file changed on the phone while it was being sent, or on the Mac while it was being received.
@@ -1156,34 +1179,34 @@ impl Engine {
         store::set_held(&root, &held).map_err(|e| EngineError::Io(e.to_string()))
     }
 
-    /// Syncs with the paired Mac: sends what changed here, writes what the Mac sends back, and leaves what both changed for the
-    /// author. The channel may drop at any point; what was written stays and the next sync goes on.
-    ///
-    /// # Errors
-    /// When the Mac cannot be reached, refuses, or a file cannot be read or written.
-    pub async fn sync_with_mac(
+    /// One round of `sync_with_mac`: sends what `rounds` lets go of what changed here, writes what the Mac sends back, and leaves what
+    /// both changed for the author. The channel may drop at any point; what was written stays and the next sync goes on.
+    async fn sync_round(
         &self,
         identity: &Identity,
         target: &MacTarget,
         device: &str,
         progress: &(dyn Fn(SyncProgress) + Sync),
+        rounds: &mut rounds::Rounds,
     ) -> Result<SyncReport, SyncError> {
-        // One sync at a time: the ones the app starts and the ones a request for the Mac's team starts wait for each other.
-        let _one_at_a_time = self.phone_ai.syncing.lock().await;
         let root = self.phone_root().map_err(failed)?;
         let space = Directory::open(&root).map_err(failed)?;
         stage(progress, SyncStage::Looking);
-        let outgoing = self.outgoing(&root, &space, device)?;
+        let outgoing = rounds.next(&root, &space, self.outgoing(&root, &space, device)?);
         let Outgoing {
             begin,
             sent,
             unsent,
             first_copy,
         } = &outgoing;
-        let mut session = Session::open(identity, target).await?;
+        let mut session = self.session(identity, target).await?;
         let merged = negotiate(&mut session, (&root, &space), begin, unsent, progress).await?;
         stage(progress, SyncStage::Merging);
         let merged = merged.ok_or_else(|| SyncError::Refused("busy".to_owned()))?;
+        // Kept before anything the Mac sends is written, so that a sync cut in the middle goes on with this space and no other.
+        self.link_space(&root, merged.space.as_deref())
+            .map_err(failed)?;
+        let mut session = session.about(self.linked_space());
         let (received, removed, conflicts) = self
             .apply(
                 &root,
@@ -1211,6 +1234,17 @@ impl Engine {
             recorded,
             notes,
         })
+    }
+
+    /// Opens a conversation with the Mac about the space this phone holds.
+    pub(super) async fn session(
+        &self,
+        identity: &Identity,
+        target: &MacTarget,
+    ) -> Result<Session, ClientError> {
+        Ok(Session::open(identity, target)
+            .await?
+            .about(self.linked_space()))
     }
 
     /// What this phone says to the Mac: what changed here since the Mac's last state, and the versions the Mac lacks.

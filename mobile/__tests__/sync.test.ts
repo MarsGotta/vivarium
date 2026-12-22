@@ -12,6 +12,7 @@ import {
   sheetItem,
   startsFirstCopy,
   syncLine,
+  syncProblemOf,
   type ConflictView,
   type Names,
   type Situation,
@@ -58,6 +59,33 @@ describe('the line Ajustes shows', () => {
   it('uses the connection words when the Mac is out of reach and nothing waits for her', () => {
     expect(line({ link: offline })).toEqual({ kind: 'offline', text: 'Sin conexión' });
     expect(line({ link: offline, state: state({ conflicts: [conflict()] }) }).kind).toBe('choose');
+  });
+  it('says why nothing passes when the Mac is slow, has another version or does not know the phone', () => {
+    expect(line({ link: { kind: 'slow' } }).detail).toContain('tarda en contestar');
+    expect(line({ link: { kind: 'version' } }).detail).toContain('otra versión');
+    expect(line({ link: { kind: 'forgotten' } }).detail).toContain('ya no conoce');
+    expect(line({ link: { kind: 'otherSpace' } }).detail).toContain('otro espacio');
+  });
+  it('says why the last sync did not finish, whatever waits, and lets a choice of hers go first', () => {
+    const failed = line({ problem: 'otherCopy', state: state({ files: 2 }) });
+    expect(failed).toEqual({ kind: 'problem', text: 'Cambios sin pasar', detail: expect.stringContaining('otra copia') });
+    expect(line({ problem: 'dropped', running: true }).kind).toBe('running');
+    expect(line({ problem: 'dropped', state: state({ conflicts: [conflict()] }) }).kind).toBe('choose');
+    expect(line({ problem: null }).kind).toBe('upToDate');
+  });
+});
+
+describe('why a sync did not finish', () => {
+  const refused = (reason: string) => Object.assign(new Error('LinkError.Refused'), { tag: 'Refused', inner: { reason } });
+  it('keeps the word the Mac gave, and says that something failed for one it does not know', () => {
+    for (const reason of ['otherSpace', 'otherCopy', 'noSpace', 'noVersions', 'tooBig', 'path', 'busy'] as const) expect(syncProblemOf(refused(reason))).toBe(reason);
+    expect(syncProblemOf(refused('something new'))).toBe('failed');
+  });
+  it('tells a cut and a text that changed meanwhile, and leaves to the link what is about the Mac', () => {
+    expect(syncProblemOf(new Error('LinkError.Dropped'))).toBe('dropped');
+    expect(syncProblemOf(new Error('LinkError.Changed'))).toBe('changed');
+    expect(syncProblemOf(new Error('LinkError.Failed'))).toBe('failed');
+    for (const about of ['Unreachable', 'NotPaired', 'Version', 'Slow', 'WrongMac']) expect(syncProblemOf(new Error(`LinkError.${about}`))).toBeNull();
   });
 });
 

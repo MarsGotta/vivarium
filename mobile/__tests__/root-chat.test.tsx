@@ -11,7 +11,7 @@ const PART = 'branches/ep4-the-storm/ch-07-iris/part-1.md';
 const mockUseChat = jest.fn();
 const controller = { standing: 'ready', conversations: [], current: null, trouble: null, deciding: null, lost: false, load: jest.fn(async () => undefined), send: jest.fn(async () => true), decide: jest.fn(), stop: jest.fn(), pick: jest.fn(), running: false, conversationId: null } as unknown as ChatController;
 
-jest.mock('expo-router', () => ({ router: { navigate: jest.fn(), push: jest.fn() } }));
+jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: jest.fn() } }));
 jest.mock('../src/review/use-chat', () => ({ useChat: (...args: unknown[]) => mockUseChat(...args) }));
 jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: {} }) }));
 jest.mock('../src/lib/ai-context', () => ({ useAi: () => ({ queue: [], client: null, refresh: jest.fn(), standing: 'ready' }) }));

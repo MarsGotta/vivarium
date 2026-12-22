@@ -22,9 +22,10 @@ import { DictationStore } from '../../state/dictation.store';
 import { ChatStore } from '../../state/chat.store';
 import { ListenStore } from '../../state/listen.store';
 import { ReviewStore } from '../../state/review.store';
-import { WorkStore } from '../../state/work.store';
+import { type PlaceRequest, WorkStore } from '../../state/work.store';
 import { MapPanel } from '../../state/map-panel';
 import { WorkspaceViews } from '../../state/workspace-views';
+import { leaveField, questionOpen } from '../../shared/leave-field';
 import { WorkMap } from '../maps';
 import { WorkCalendar } from '../calendar';
 import { WorkTimeline } from '../timeline';
@@ -120,7 +121,7 @@ export class Workspace {
       this.store.openRequest.set(null);
       // The place asked for is where the author goes next: the cycle close standing over the work gives way, as «Atrás» does.
       this.cycleClose.set(null);
-      void ('place' in request ? this.openPlace(request.place) : this.openViewRoot(request.rootId));
+      void this.openAsked(request);
     });
   });
   /** Whatever opens a branch, a root or the notebook in the centre takes the place of a view that stood there. */
@@ -388,7 +389,8 @@ export class Workspace {
 
   /** «Atrás»: the screen the author was on before this one; with none to go back to, one level up the trail. */
   protected async goBack(): Promise<void> {
-    if (this.moving || this.publication()) return;
+    if (this.moving || this.publication() || questionOpen()) return;
+    leaveField();
     if (this.authorPage()) {
       this.closeAuthorPages();
       return;
@@ -414,7 +416,8 @@ export class Workspace {
 
   /** «Adelante»: the screen «Atrás» came from, when there is one. */
   protected async goForward(): Promise<void> {
-    if (this.moving || this.publication() || this.cycleClose()) return;
+    if (this.moving || this.publication() || this.cycleClose() || questionOpen()) return;
+    leaveField();
     this.moving = true;
     this.walking += 1;
     try {
@@ -677,6 +680,17 @@ export class Workspace {
     if (place.kind === 'entry') await this.store.openNotebook(place.id);
     else await this.store.openBranch(place.id);
     this.closeViewsForPlace();
+  }
+
+  private async openAsked(request: PlaceRequest): Promise<void> {
+    if ('rootId' in request) return this.openViewRoot(request.rootId);
+    if ('place' in request) return this.openPlace(request.place);
+    if ('form' in request) {
+      await request.form();
+      return this.closeViewsForPlace();
+    }
+    await this.openPlace({ kind: 'branch', id: request.close });
+    await this.openCycleClose();
   }
 
   protected async openViewRoot(id: string): Promise<void> {

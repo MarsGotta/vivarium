@@ -11,12 +11,11 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
-use super::chat::ChatTap;
-use super::{DraftAction, Engine, lock};
+use super::{DraftAction, Engine, lock, outside};
 use crate::ai::chat::{ChatAction, ChatRequest, ChatStage, Conversation};
 use crate::error::EngineError;
 use crate::hub::{ClientError, Identity, MacTarget, Session};
@@ -27,6 +26,11 @@ use crate::store;
 pub(super) const WATCH: Duration = Duration::from_secs(6);
 /// How long after the editor last said the author was typing the Mac's part is hers and a phone's request waits.
 const TYPING: Duration = Duration::from_secs(30);
+/// How long the desktop's editor is given to take a change to its own open part before a phone's request about it waits.
+const TAKEN_IN: Duration = Duration::from_secs(2);
+const LOOK_AGAIN: Duration = Duration::from_millis(50);
+/// Why a request waits while the desktop is somewhere else.
+const ELSEWHERE: &str = "the desktop has another part open";
 /// How many requests the Mac remembers having started.
 const REMEMBERED: usize = 500;
 /// How many runs the Mac keeps the last news of.
@@ -51,6 +55,8 @@ pub(crate) struct PhoneAi {
     pub(super) syncing: tokio::sync::Mutex<()>,
     /// The canon attributions the Mac runs for phones.
     pub(super) attributions: super::phone_entries::Attributions,
+    /// The proposals for a folder being brought in that the Mac runs for phones.
+    pub(super) proposals: super::phone_bring_in::Proposals,
 }
 
 struct Followed {
@@ -63,13 +69,18 @@ pub(super) fn guard<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Whether the last reply of a conversation is still being written.
+fn being_written(conversation: &Conversation) -> bool {
+    conversation
+        .turns
+        .last()
+        .is_some_and(|turn| turn.stage == ChatStage::Thinking)
+}
+
 impl PhoneAi {
     /// A conversation changed: the news a `Watch` waits for.
-    fn publish(&self, conversation: &Conversation) {
-        let done = conversation
-            .turns
-            .last()
-            .is_none_or(|turn| turn.stage != ChatStage::Thinking);
+    pub(super) fn publish(&self, conversation: &Conversation) {
+        let done = !being_written(conversation);
         let mut runs = guard(&self.runs);
         let version = runs
             .get(&conversation.id)
@@ -106,11 +117,13 @@ fn busy(why: &str) -> AiReply {
 }
 
 /// What the Mac's engine holds open now, as far as a request is concerned.
-struct Here {
+pub(super) struct Here {
     /// The work is the one served.
     served: bool,
     /// The part asked for is the open one.
     open: bool,
+    /// The part asked for is the one the desktop itself has open.
+    pub(super) desktops: bool,
     /// The request is about the work and no part.
     whole_work: bool,
     /// The author typed lately.
@@ -126,6 +139,14 @@ impl Here {
     }
 }
 
+/// How the engine says that a run is under way, for which a request waits.
+const RUNNING: [&str; 4] = [
+    "another editorial run",
+    "still being written",
+    "still preparing",
+    "run is already active",
+];
+
 /// The word the phone is told for a refusal, and what the engine said.
 pub(super) fn refusal(error: &EngineError) -> AiReply {
     let reason = match error {
@@ -133,13 +154,7 @@ pub(super) fn refusal(error: &EngineError) -> AiReply {
         EngineError::NotFound(_) => "notFound",
         EngineError::ExternalEditConflict | EngineError::StaleComment => "stale",
         EngineError::Locked => "locked",
-        EngineError::Invalid(why)
-            if why.contains("another editorial run")
-                || why.contains("still being written")
-                || why.contains("run is already active") =>
-        {
-            "busy"
-        }
+        EngineError::Invalid(why) if RUNNING.iter().any(|run| why.contains(run)) => "busy",
         EngineError::Invalid(_) => "invalid",
         _ => "bad",
     };
@@ -197,6 +212,36 @@ impl Engine {
     /// Answers one request of a phone for the Mac's editorial team.
     #[must_use]
     pub fn serve_phone_ai(&self, context: &AiContext<'_>, call: AiCall) -> AiReply {
+        let here = match self.about_this_space(context.space) {
+            Ok(held) => held,
+            Err(reason) => return AiReply::refused(reason),
+        };
+        // What waits, or writes nothing in the space, does not keep her from opening another one.
+        let call = match call {
+            AiCall::DiscussTree {
+                draft, question, ..
+            } => {
+                drop(here);
+                return self.phone_discuss_tree(*draft, question);
+            }
+            waits @ (AiCall::Watch { .. } | AiCall::Attribution { .. }) => {
+                drop(here);
+                self.wait_for_news(&waits);
+                waits
+            }
+            call => {
+                let reply = self.answer_phone_ai(context, call);
+                drop(here);
+                return reply;
+            }
+        };
+        match self.about_this_space(context.space) {
+            Ok(_here) => self.answer_phone_ai(context, call),
+            Err(reason) => AiReply::refused(reason),
+        }
+    }
+
+    fn answer_phone_ai(&self, context: &AiContext<'_>, call: AiCall) -> AiReply {
         match call {
             AiCall::Send {
                 id,
@@ -232,17 +277,16 @@ impl Engine {
             AiCall::DraftState { work_id, branch_id } => {
                 self.phone_draft_state(&work_id, &branch_id)
             }
-            AiCall::DiscussTree {
-                draft, question, ..
-            } => self.phone_discuss_tree(*draft, question),
-            entry @ (AiCall::Polish { .. }
+            entry @ (AiCall::DiscussTree { .. }
+            | AiCall::Polish { .. }
             | AiCall::Attribute { .. }
             | AiCall::Attribution { .. }
             | AiCall::DecideLine { .. }
             | AiCall::RecordTree { .. }
             | AiCall::Record { .. }
             | AiCall::Models { .. }
-            | AiCall::Spelling { .. }) => self.serve_entry(context, entry),
+            | AiCall::Spelling { .. }
+            | AiCall::Close { .. }) => self.serve_entry(context, entry),
         }
     }
 
@@ -256,10 +300,8 @@ impl Engine {
         }
     }
 
+    /// Stops a reply. One that is being written is written in the work served, so nothing has to be opened to stop it.
     fn phone_stop(&self, work_id: &str, conversation_id: &str) -> AiReply {
-        if let Err(reply) = self.serving(work_id, None, false) {
-            return reply;
-        }
         self.stop_chat(work_id, conversation_id);
         AiReply::Stopped
     }
@@ -275,8 +317,10 @@ impl Engine {
     }
 
     /// Makes the work the one the Mac's engine serves, and the part its open one, so that a run starts on the Mac's own copy.
-    /// The author is never moved from a part she is typing in: then the request waits (`busy`). Nothing is opened for a request
-    /// while another run is under way when it would start one.
+    ///
+    /// The engine has one open work and one open part, and the desktop's save, autosave and proposals act on them, so the desktop's
+    /// own always win: a request that would move them waits (`busy`), and so does one that would move her while she types. What only
+    /// a phone's request opened keeps nobody waiting, unless a run is under way in it.
     pub(super) fn serving(
         &self,
         work_id: &str,
@@ -284,63 +328,141 @@ impl Engine {
         starts: bool,
     ) -> Result<(), AiReply> {
         let here = self.what_is_open(work_id, branch);
-        // The engine has one open work and one open part, and the desktop's save, autosave and proposals act on them: a phone request
-        // never moves them. While the desktop holds another work or part, the request waits.
         if here.elsewhere {
-            return Err(busy("the desktop has another part open"));
+            return Err(busy(ELSEWHERE));
         }
         if here.typing && !here.undisturbed() {
             return Err(busy("the author is typing"));
         }
-        if starts && lock(&self.server).agent_active() {
+        if (starts || !here.undisturbed()) && lock(&self.server).agent_active() {
             return Err(busy("a run is under way"));
         }
         self.open_for(work_id, branch, &here)
+    }
+
+    /// Opens the work, and the part read again from its file (the sync may have changed it) unless it is the desktop's own.
+    fn open_for(&self, work_id: &str, branch: Option<&str>, here: &Here) -> Result<(), AiReply> {
+        if !here.served {
+            self.serve_for_phone(work_id)?;
+        }
+        match branch {
+            Some(_) if here.desktops => self.desktop_took_it_in(),
+            Some(part) => self.open_part_for_phone(work_id, part),
+            None => Ok(()),
+        }
+    }
+
+    /// Serves a work for a phone's request while the desktop serves none of its own.
+    fn serve_for_phone(&self, work_id: &str) -> Result<(), AiReply> {
+        let mut moved = false;
+        let opened = self.open_work_and(work_id, |server, directory| {
+            // Looked at again now that nobody else can move it: the desktop may have opened one of its own meanwhile.
+            moved = server.work_id.is_some() && !server.for_phone;
+            if moved {
+                return Err(EngineError::Invalid(ELSEWHERE.to_owned()));
+            }
+            self.put_in_service(server, work_id.to_owned(), directory, true);
+            Ok(())
+        });
+        match opened {
+            Ok(_) => Ok(()),
+            Err(_) if moved => Err(busy(ELSEWHERE)),
+            Err(error) => Err(refusal(&error)),
+        }
+    }
+
+    /// Opens a part for a phone's request while the desktop has none of its own open.
+    fn open_part_for_phone(&self, work_id: &str, part: &str) -> Result<(), AiReply> {
+        let mut state = lock(&self.state);
+        if state.open.as_ref().is_some_and(|open| !open.for_phone) {
+            return Err(busy(ELSEWHERE));
+        }
+        self.open_branch_in(&mut state, work_id, part, true)
+            .map(|_| ())
             .map_err(|error| refusal(&error))
     }
 
-    /// Opens the work, and the part read again from its file (the sync may have changed it) unless she is typing in it now.
-    fn open_for(
-        &self,
-        work_id: &str,
-        branch: Option<&str>,
-        here: &Here,
-    ) -> Result<(), EngineError> {
-        if !here.served {
-            self.open_work(work_id)?;
-            self.serve_work(work_id);
-        }
-        match branch {
-            Some(part) if !(here.typing && here.open) => {
-                self.open_branch(work_id, part).map(|_| ())
+    /// The desktop's own open part is never read again under its editor, which holds what she sees and may hold words that are not
+    /// saved. When its file changed (the phone's last sync did, say) the desktop is told, as of any outside change, and the request
+    /// goes on once the editor took it in; while she has not decided which text to keep, it waits.
+    pub(super) fn desktop_took_it_in(&self) -> Result<(), AiReply> {
+        let until = Instant::now() + TAKEN_IN;
+        loop {
+            let (current, change) = {
+                let mut state = lock(&self.state);
+                let current = state.open.as_ref().is_none_or(|open| {
+                    fs::read(&open.path).map_or(true, |bytes| store::hash(&bytes) == open.hash)
+                });
+                (current, state.outside_change())
+            };
+            if current {
+                return Ok(());
             }
-            _ => Ok(()),
+            if let Some(change) = change {
+                let state = Arc::downgrade(&self.state);
+                outside::tell(&state, &self.recording, &self.events, &self.now, change);
+            }
+            if Instant::now() >= until {
+                return Err(busy("the desktop has not taken in a change to the part"));
+            }
+            std::thread::sleep(LOOK_AGAIN);
         }
     }
 
-    fn what_is_open(&self, work_id: &str, branch: Option<&str>) -> Here {
+    pub(super) fn what_is_open(&self, work_id: &str, branch: Option<&str>) -> Here {
         let server = lock(&self.server);
         let state = lock(&self.state);
+        let open = state.open.as_ref();
+        let asked = open.filter(|open| {
+            open.work_id == work_id && branch.is_none_or(|part| open.branch_id == part)
+        });
+        let served = server.work_id.as_deref();
         Here {
-            served: server.work_id.as_deref() == Some(work_id) && server.vivarium.is_some(),
-            open: state.open.as_ref().is_some_and(|open| {
-                open.work_id == work_id && branch.is_none_or(|part| open.branch_id == part)
-            }),
+            served: served == Some(work_id) && server.vivarium.is_some(),
+            open: asked.is_some(),
+            desktops: asked.is_some_and(|open| !open.for_phone),
             whole_work: branch.is_none(),
             typing: state.store.typed_within(TYPING),
-            elsewhere: server
-                .work_id
-                .as_deref()
-                .is_some_and(|served| served != work_id)
-                || state.open.as_ref().is_some_and(|open| {
-                    open.work_id != work_id || branch.is_some_and(|part| open.branch_id != part)
-                }),
+            elsewhere: (!server.for_phone && served.is_some_and(|served| served != work_id))
+                || open.is_some_and(|open| !open.for_phone && asked.is_none()),
         }
+    }
+
+    /// The word for a request that could not be carried out: it waits when the desktop opened something else meanwhile.
+    pub(super) fn refusal_here(
+        &self,
+        error: &EngineError,
+        work_id: &str,
+        branch: Option<&str>,
+    ) -> AiReply {
+        if self.what_is_open(work_id, branch).elsewhere {
+            return busy(ELSEWHERE);
+        }
+        refusal(error)
+    }
+
+    /// The conversations of a work as they are saved, read without opening it: reading them moves nobody.
+    fn read_conversations(&self, work_id: &str) -> Result<Vec<Conversation>, EngineError> {
+        let work = self.work(work_id)?;
+        if work != self.root()?.join(work_id) {
+            return Err(EngineError::NotFound(work_id.to_owned()));
+        }
+        let work = store::Directory::open(&work)?;
+        let answering = self.answering(work_id);
+        Ok(crate::ai::chat::list(&work, answering.as_deref())?)
+    }
+
+    /// The conversation of the work a reply is being written for now.
+    fn answering(&self, work_id: &str) -> Option<String> {
+        let server = lock(&self.server);
+        server
+            .active_conversation()
+            .filter(|_| server.work_id.as_deref() == Some(work_id))
+            .map(str::to_owned)
     }
 
     fn saved_conversation(&self, work_id: &str, id: &str) -> Result<Conversation, AiReply> {
-        self.serving(work_id, None, false)?;
-        self.conversations(work_id)
+        self.read_conversations(work_id)
             .map_err(|error| refusal(&error))?
             .into_iter()
             .find(|conversation| conversation.id == id)
@@ -348,10 +470,7 @@ impl Engine {
     }
 
     fn phone_conversations(&self, work_id: &str) -> AiReply {
-        if let Err(reply) = self.serving(work_id, None, false) {
-            return reply;
-        }
-        match self.conversations(work_id) {
+        match self.read_conversations(work_id) {
             Ok(items) => {
                 json(&items).map_or_else(|reply| reply, |items| AiReply::Conversations { items })
             }
@@ -380,10 +499,7 @@ impl Engine {
         if let Err(reply) = self.serving(work_id, branch.as_deref(), true) {
             return reply;
         }
-        let followed = Arc::clone(&self.phone_ai);
-        let tap: ChatTap =
-            Arc::new(move |conversation: &Conversation| followed.publish(conversation));
-        match self.start_chat_with(work_id.to_owned(), request, Some(tap)) {
+        match self.start_chat(work_id.to_owned(), request) {
             Ok(conversation_id) => {
                 remember(context.folder, id, &conversation_id);
                 AiReply::Started {
@@ -391,7 +507,7 @@ impl Engine {
                     repeated: false,
                 }
             }
-            Err(error) => refusal(&error),
+            Err(error) => self.refusal_here(&error, work_id, branch.as_deref()),
         }
     }
 
@@ -409,39 +525,64 @@ impl Engine {
         }
     }
 
+    /// Waits a few seconds for news of the run a request follows.
+    fn wait_for_news(&self, call: &AiCall) {
+        match call {
+            AiCall::Watch {
+                work_id,
+                conversation_id,
+                seen,
+            } => {
+                if self.answering(work_id).as_deref() != Some(conversation_id) {
+                    return;
+                }
+                let _ = self.phone_ai.news.wait_timeout_while(
+                    guard(&self.phone_ai.runs),
+                    WATCH,
+                    |runs| {
+                        runs.get(conversation_id)
+                            .is_some_and(|run| run.version <= *seen)
+                    },
+                );
+            }
+            AiCall::Attribution {
+                work_id,
+                document,
+                seen,
+            } => self.phone_ai.attributions.wait(work_id, document, *seen),
+            _ => {}
+        }
+    }
+
+    /// How a conversation stands: with the words of its reply so far while the Mac writes one, whoever asked for it, and as saved
+    /// when it does not, for she may have gone on with it or decided on its proposals since.
     fn phone_watch(&self, work_id: &str, conversation_id: &str, seen: u64) -> AiReply {
-        let runs = guard(&self.phone_ai.runs);
-        let (runs, _) = self
-            .phone_ai
-            .news
-            .wait_timeout_while(runs, WATCH, |runs| {
-                runs.get(conversation_id)
-                    .is_some_and(|run| run.version <= seen && !run.done)
-            })
-            .unwrap_or_else(PoisonError::into_inner);
-        if let Some(run) = runs.get(conversation_id) {
-            return match json(&run.conversation) {
-                Ok(conversation) => AiReply::Progress {
-                    version: run.version,
-                    conversation,
-                    done: run.done,
-                },
-                Err(reply) => reply,
-            };
-        }
-        drop(runs);
-        // Nothing is followed (the Mac was closed since): the conversation as saved is what there is, and no more will come.
-        match self.saved_conversation(work_id, conversation_id) {
-            Ok(conversation) => json(&conversation).map_or_else(
-                |reply| reply,
-                |conversation| AiReply::Progress {
-                    version: seen + 1,
-                    conversation,
-                    done: true,
-                },
-            ),
-            Err(reply) => reply,
-        }
+        let answering = self.answering(work_id).as_deref() == Some(conversation_id);
+        let (version, live) = {
+            let runs = guard(&self.phone_ai.runs);
+            let run = runs.get(conversation_id);
+            (
+                run.map_or(seen + 1, |run| run.version),
+                run.filter(|run| answering && !run.done)
+                    .map(|run| run.conversation.clone()),
+            )
+        };
+        let conversation = match live.map_or_else(
+            || self.saved_conversation(work_id, conversation_id),
+            Ok::<_, AiReply>,
+        ) {
+            Ok(conversation) => conversation,
+            Err(reply) => return reply,
+        };
+        let done = !being_written(&conversation);
+        json(&conversation).map_or_else(
+            |reply| reply,
+            |conversation| AiReply::Progress {
+                version,
+                conversation,
+                done,
+            },
+        )
     }
 
     fn phone_decide(
@@ -492,7 +633,7 @@ impl Engine {
                 }
                 json(&state).map_or_else(|reply| reply, |state| AiReply::Draft { state })
             }
-            Err(error) => refusal(&error),
+            Err(error) => self.refusal_here(&error, work_id, Some(branch_id)),
         }
     }
 }
@@ -737,12 +878,11 @@ impl Engine {
         if waiting.is_empty() {
             return Ok(report);
         }
-        self.sync_with_mac(identity, target, device, progress)
-            .await?;
-        let mut session = Session::open(identity, target).await?;
+        let synced = self.sync_with_mac(identity, target, device, progress).await;
+        self.or_all_wait(&root, &waiting, synced)?;
+        let mut session = self.session(identity, target).await?;
         for (index, item) in waiting.iter().enumerate() {
-            let taken = self.send_queued(&root, &mut session, item).await?;
-            match taken {
+            match self.send_queued(&root, &mut session, item).await? {
                 Taken::Started(one) => report.sent.push(one),
                 Taken::Refused => {}
                 Taken::Busy => {
@@ -754,6 +894,22 @@ impl Engine {
             }
         }
         Ok(report)
+    }
+
+    /// Lets these requests go on after the sync they need. When the Mac is there and did not take it, they wait and say why.
+    fn or_all_wait<T>(
+        &self,
+        root: &Path,
+        waiting: &[Queued],
+        synced: Result<T, super::SyncError>,
+    ) -> Result<(), super::SyncError> {
+        if let Err(super::SyncError::Refused(reason)) = &synced {
+            for item in waiting {
+                self.settle(root, &item.id, Some(("waiting", reason)))
+                    .map_err(unwritten)?;
+            }
+        }
+        synced.map(|_| ())
     }
 
     /// Asks the Mac for one queued request and settles it in the queue by what the Mac said.
@@ -772,20 +928,8 @@ impl Engine {
             | AiReply::Attribution { .. }
             | AiReply::Models { .. }
             | AiReply::Spelling { .. }) => self.taken_entry(&reply),
-            AiReply::Refused { reason, detail } if reason == "busy" => {
-                // It stays in the queue, and says why: the Mac is in use or running something.
-                self.settle(
-                    root,
-                    &item.id,
-                    Some(("waiting", &format!("busy: {detail}"))),
-                )
-                .map_err(unwritten)?;
-                return Ok(Taken::Busy);
-            }
-            AiReply::Refused { reason, .. } => {
-                self.settle(root, &item.id, Some(("refused", &reason)))
-                    .map_err(unwritten)?;
-                return Ok(Taken::Refused);
+            AiReply::Refused { reason, detail } => {
+                return self.not_taken(root, &item.id, &reason, &detail);
             }
             _ => return Err(super::SyncError::Link(ClientError::Protocol)),
         };
@@ -796,6 +940,27 @@ impl Engine {
             work_id: item.work_id.clone(),
             branch_id: item.branch_id.clone(),
         }))
+    }
+
+    /// Settles a request the Mac did not take: it stays in the queue and says why, and one the Mac will not do is not sent again.
+    fn not_taken(
+        &self,
+        root: &Path,
+        id: &str,
+        reason: &str,
+        detail: &str,
+    ) -> Result<Taken, super::SyncError> {
+        let busy = format!("busy: {detail}");
+        let (state, why, taken) = match reason {
+            // The Mac is in use or running something.
+            "busy" => ("waiting", busy.as_str(), Taken::Busy),
+            // The Mac opened another space since: it waits for this one.
+            super::phone_space::OTHER_SPACE => ("waiting", reason, Taken::Busy),
+            _ => ("refused", reason, Taken::Refused),
+        };
+        self.settle(root, id, Some((state, why)))
+            .map_err(unwritten)?;
+        Ok(taken)
     }
 
     /// Asks the Mac one thing that is not kept in the queue (following a run, reading conversations, deciding on a proposal),
@@ -811,11 +976,12 @@ impl Engine {
         call: AiCall,
         sync_first: bool,
     ) -> Result<AiReply, super::SyncError> {
-        if sync_first {
+        // A phone that does not know which space it holds learns it by a sync.
+        if sync_first || self.linked_space().is_none() {
             self.sync_with_mac(identity, target, device, &|_| {})
                 .await?;
         }
-        let mut session = Session::open(identity, target).await?;
+        let mut session = self.session(identity, target).await?;
         let reply = session.ai(call).await?;
         self.keep_from_mac(&reply);
         Ok(reply)

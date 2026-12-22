@@ -7,6 +7,8 @@ export interface Meeting {
   readonly discover: (fingerprint: string) => Promise<FoundMac[]>;
   /** One `hello` through one attempt's addresses. */
   readonly hello: (mac: SavedMac, attempt: Attempt) => Promise<HelloOutcome>;
+  /** The id of the Mac's author space the phone holds, once it has met one. */
+  readonly held?: string | null;
 }
 
 export interface Met {
@@ -15,25 +17,28 @@ export interface Met {
   readonly updated: SavedMac | null;
 }
 
+/** Which of two failed tries says more about the Mac: one that was slow is there, and something else at its address is not it. */
+const says = (outcome: HelloOutcome): number => (outcome.kind === 'slow' ? 2 : outcome.kind === 'wrongMac' ? 1 : 0);
+
 export async function meet(saved: SavedMac, meeting: Meeting): Promise<Met> {
   const found = await meeting.discover(saved.fingerprint).catch((): FoundMac[] => []);
-  let outcome: HelloOutcome = { kind: 'unreachable' };
-  let impostor = false;
+  let failed: HelloOutcome = { kind: 'unreachable' };
   for (const attempt of attemptsFor(saved, found)) {
-    outcome = await meeting.hello(saved, attempt);
+    const outcome = await meeting.hello(saved, attempt);
     if (outcome.kind === 'answered') {
       const known = new Set(saved.addresses);
       const fresh = attempt.addresses.filter((address) => !known.has(address));
       const changed = attempt.port !== saved.port || fresh.length > 0;
       return {
-        reading: readingOf(outcome),
+        reading: readingOf(outcome, meeting.held),
         updated: changed ? { ...saved, name: outcome.facts.name, port: attempt.port, addresses: [...attempt.addresses, ...saved.addresses.filter((a) => !attempt.addresses.includes(a))] } : null,
       };
     }
     // Bonjour only hints: something else may answer at an address it gave, and that says nothing about the others. Only the pinned
-    // Mac itself can say it no longer knows the phone (the channel reports `notPaired` only after the pinned certificate matched).
-    if (outcome.kind === 'notPaired') break;
-    impostor ||= outcome.kind === 'wrongMac';
+    // Mac itself can say that it no longer knows the phone or that it has another version (the channel reports them only after the
+    // pinned certificate matched).
+    if (outcome.kind === 'notPaired' || outcome.kind === 'version') return { reading: readingOf(outcome), updated: null };
+    if (says(outcome) >= says(failed)) failed = outcome;
   }
-  return { reading: readingOf(outcome.kind === 'unreachable' && impostor ? { kind: 'wrongMac' } : outcome), updated: null };
+  return { reading: readingOf(failed), updated: null };
 }

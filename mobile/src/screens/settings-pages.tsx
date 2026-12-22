@@ -1,7 +1,7 @@
 // The pages Ajustes opens from its rows: «Qué modelo hace cada tarea», «Ortografía y norma», «Apariencia» and «Letra y tamaño». The
 // first two are the Mac's settings: shown as the Mac last said them, changed through the hub, and what she asked while the Mac is away
 // waits under its row. The other two are this device's look, kept in the space's settings by the desktop's own functions.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import type { Appearance, Font, SpellingEdit, SpellingSettings, Task } from '@engine/bindings';
 import { es } from '@ui/copy/es';
@@ -11,6 +11,7 @@ import { useHub } from '../lib/hub-context';
 import { useLook } from '../lib/look-context';
 import { attempt } from '../lib/review-bridge';
 import { useSpace } from '../lib/space-context';
+import { useEngine, useFresh } from '../lib/use-fresh';
 import {
   APPEARANCES,
   FONTS,
@@ -69,6 +70,8 @@ function useMacModels() {
   }, [port]);
   const [routes, setRoutes] = useState(read);
   const reload = useCallback(() => setRoutes(read()), [read]);
+  const fresh = useFresh();
+  useEffect(reload, [reload, ...fresh]);
   const connected = link.kind === 'connected';
   // What the Mac keeps is asked when the page opens and the Mac answers; the phone keeps the answer.
   useEffect(() => {
@@ -220,12 +223,11 @@ export function SpellingSettingsPage({ launch }: { launch?: PageLaunch }) {
   const [changed, setChanged] = useState(0);
   const [failed, setFailed] = useState(false);
   // The Mac's answer reaches the phone's own settings when they meet: what the page shows is read again as the queue moves.
-  const settings = useMemo(() => {
+  const settings = useEngine(() => {
     if (!port) return null;
     const out = attempt<SpellingSettings>(() => port.spellingSettings(undefined));
     return out.kind === 'done' ? out.value : null;
-    // `changed` and `queue` are when to read again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // `changed` and `queue` are also when to read again.
   }, [port, queue, changed]);
   const change = useCallback(
     (edit: SpellingEdit): boolean => {

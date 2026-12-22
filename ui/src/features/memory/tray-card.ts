@@ -4,7 +4,10 @@ import { es, fill } from '../../copy/es';
 import type { TrayItem } from '../../engine/bindings';
 import { chipOf, drawnLineByLine, sourceText, titleOf } from '../../rules/tray';
 import { ChatStore } from '../../state/chat.store';
+import { heldForm } from '../../state/held-forms';
+import { MemoryStore } from '../../state/memory.store';
 import { TrayStore } from '../../state/tray.store';
+import { WorkStore } from '../../state/work.store';
 import { TrayActions } from './tray-actions';
 
 /** One proposal of the tray: what it is, what it says now and what it would say, and where the idea came from. */
@@ -20,6 +23,13 @@ export class TrayCard {
   private readonly chat = inject(ChatStore);
   protected readonly copy = es.tray;
   readonly item = input.required<TrayItem>();
+  private readonly memory = inject(MemoryStore);
+  private readonly work = inject(WorkStore);
+  /** Her words for the proposal, while she edits it before accepting it. */
+  protected readonly editing = heldForm<string | null>(() => `tray/${this.item().id}`, () => {
+    const work = this.work.work()?.id;
+    return { name: es.unsaved.where.tray, show: () => work && this.chat.showPanel(work, () => this.memory.showTray()) };
+  }, null);
   protected readonly chip = computed(() => this.copy.kinds[chipOf(this.item())]);
   protected readonly title = computed(() => titleOf(this.item()));
   protected readonly tone = computed(() => (this.item().operation === 'invalidate' ? 'warning' : 'neutral'));

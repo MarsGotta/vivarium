@@ -554,22 +554,26 @@ fn voice(ctx: &Ctx<'_>) -> Result<serde_json::Value, String> {
         .and_then(|text| serde_json::from_str(&text).map_err(|error| error.to_string()))
 }
 
-/// The date, as `YYYY-MM-DD`, of a moment given in seconds since 1970.
-pub(super) fn day(seconds: u64) -> String {
-    let days = i64::try_from(seconds / 86_400).unwrap_or(0) + 719_468;
-    let era = days.div_euclid(146_097);
-    let of_era = days - era * 146_097;
-    let year_of_era = (of_era - of_era / 1_460 + of_era / 36_524 - of_era / 146_096) / 365;
-    let day_of_year = of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    let month_index = (5 * day_of_year + 2) / 153;
-    let day = day_of_year - (153 * month_index + 2) / 5 + 1;
-    let month = if month_index < 10 {
-        month_index + 3
-    } else {
-        month_index - 9
+/// The day, as `YYYY-MM-DD`, of a moment given in seconds since 1970, on the calendar of the author whose
+/// clock says `now`.
+pub(super) fn day(seconds: u64, now: &str) -> String {
+    let seconds = i64::try_from(seconds).unwrap_or(0);
+    vivarium_core::CalendarDay::of_moment(seconds, offset_of(now)).iso()
+}
+
+/// The seconds east of UTC an ISO 8601 instant is written in: `+01:00` at its end, or none.
+fn offset_of(now: &str) -> i32 {
+    let read = || {
+        let offset = now.get(now.len().checked_sub(6)?..)?;
+        let sign = match offset.get(..1)? {
+            "+" => 1,
+            "-" => -1,
+            _ => return None,
+        };
+        let (hours, minutes) = offset.get(1..)?.split_once(':')?;
+        Some(sign * (hours.parse::<i32>().ok()? * 3_600 + minutes.parse::<i32>().ok()? * 60))
     };
-    let year = year_of_era + era * 400 + i64::from(month <= 2);
-    format!("{year:04}-{month:02}-{day:02}")
+    read().unwrap_or(0)
 }
 
 /// The first `limit` characters of `text`, and whether it was longer.
@@ -577,4 +581,18 @@ pub(super) fn clip(text: &str, limit: usize) -> (String, bool) {
     let mut chars = text.chars();
     let kept: String = chars.by_ref().take(limit).collect();
     (kept, chars.next().is_some())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_moment_is_told_with_the_day_of_the_authors_calendar() {
+        // 2026-12-11T23:30:00Z is half past midnight of the 12th in Madrid.
+        let moment = 1_797_031_800;
+        assert_eq!(day(moment, "2026-12-12T09:00:00+01:00"), "2026-12-12");
+        assert_eq!(day(moment, "2026-12-12T03:00:00-05:00"), "2026-12-11");
+        assert_eq!(day(moment, "2026-12-12T08:00:00Z"), "2026-12-11");
+    }
 }

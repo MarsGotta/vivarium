@@ -33,6 +33,8 @@ const CONFLICTS: &str = ".vivarium/phone/conflicts.json";
 const AI_QUEUE: &str = ".vivarium/phone/ai-queue.json";
 const TREE_DRAFTS: &str = ".vivarium/phone/new-trees.json";
 const TREE_RECORDS: &str = ".vivarium/phone/tree-records.json";
+/// The id of the Mac's author space the phone holds.
+pub(crate) const SPACE_ID: &str = ".vivarium/phone/space";
 /// What the phone last agreed with the Mac of each part's notes, the notes both changed, and the records that wait for the Mac.
 pub(crate) const NOTES_BASE: &str = ".vivarium/phone/notes-base.json";
 pub(crate) const NOTE_CONFLICTS: &str = ".vivarium/phone/note-conflicts.json";
@@ -416,6 +418,17 @@ pub(crate) fn bytes_of(root: &Path, id: &str, file: &Path) -> Option<Vec<u8>> {
         .read(&Path::new(VERSIONS).join(id).join("files").join(&path))
         .ok()?;
     (hash(&bytes) == wanted).then_some(bytes)
+}
+
+/// The size of a file as a snapshot holds it; none when the snapshot has no such file.
+pub(crate) fn size_of(root: &Path, id: &str, file: &Path) -> Option<u64> {
+    if !plain_id(id) {
+        return None;
+    }
+    let held = Path::new(VERSIONS).join(id).join("files");
+    let space = Directory::open(root).ok()?;
+    let file = space.open_regular(&held.join(within(root, file)?)).ok()?;
+    Some(file.metadata().ok()?.len())
 }
 
 /// The snapshots in the space, any order. A folder without a readable manifest is not one.

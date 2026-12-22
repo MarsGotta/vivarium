@@ -5,11 +5,13 @@ import {
   draftView,
   proposalView,
   queueState,
+  refusalText,
   sendCall,
   standingLine,
   standingOf,
   turnView,
 } from '../src/model/ai';
+import { sync } from '../src/model/copy';
 import type { ChatProposal, ChatTurn, Conversation, DraftState } from '@engine/bindings';
 
 const proposal = (over: Partial<ChatProposal> = {}): ChatProposal => ({
@@ -86,6 +88,9 @@ describe('how the Mac stands', () => {
     expect(standingLine(standingOf({ kind: 'offline' }, null))).toContain('no responde');
     expect(standingLine(standingOf({ kind: 'connected', route: 'wifi' }, { name: 'M', claude: false, codex: false }))).toContain('ni Codex');
     expect(standingLine(standingOf({ kind: 'connected', route: 'wifi' }, { name: 'M', claude: true, codex: false }))).toBeNull();
+    expect(standingLine(standingOf({ kind: 'connected', route: 'wifi' }, { name: 'M', claude: null, codex: null }))).toBeNull();
+    expect(standingLine(standingOf({ kind: 'slow' }, null))).toContain('tarda en contestar');
+    expect(standingLine(standingOf({ kind: 'version' }, null))).toContain('otra versión');
   });
 });
 
@@ -162,6 +167,13 @@ describe('the queue', () => {
     const stranger = new AiClient({ ...space, aiAsk: async () => { throw new Error('NotPaired'); } }, async () => [link, { ...link, port: 2 }]);
     expect(await stranger.ask('{}', false)).toEqual({ kind: 'away' });
   });
+  it('is not away when the Mac is there and does not take the sync the step needs: its reason is the answer', async () => {
+    const refused = Object.assign(new Error('LinkError.Refused'), { tag: 'Refused', inner: { reason: 'otherCopy' } });
+    const client = new AiClient({ ...fakeSpace([], async () => '{}'), aiAsk: async () => { throw refused; } }, async () => [link]);
+    const answer = await client.ask('{}', true);
+    expect(answer).toEqual({ kind: 'reply', reply: { type: 'refused', reason: 'otherCopy', detail: '' } });
+    expect(refusalText('otherCopy')).toContain('otra copia');
+  });
   it('reports away when there is no Mac at all', async () => {
     const client = new AiClient(fakeSpace([], async () => '{}'), async () => null);
     expect(await client.ask('{}', true)).toEqual({ kind: 'away' });
@@ -173,5 +185,8 @@ describe('what waits while the Mac is in use', () => {
   it('says so, and goes on waiting', () => {
     const item = { id: 'r', at: 'x', workId: 'w', branchId: 'b', kind: 'chat', text: 'x', state: 'waiting', reason: 'busy: a run is under way' } as const;
     expect(queueState(item)).toBe('Tu Mac está ocupado. Se enviará en cuanto pueda.');
+    expect(queueState({ ...item, reason: 'otherSpace' })).toBe('Tu Mac tiene abierto otro espacio.');
+    expect(queueState({ ...item, reason: 'noVersions' })).toBe(sync.problems.noVersions);
+    expect(queueState({ ...item, reason: null })).toBe('Esperando a tu Mac');
   });
 });

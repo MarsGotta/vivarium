@@ -5,8 +5,8 @@
 //! model: the comments the AI answers and the proposals it prepares wait for the Mac.
 
 use vivarium_engine::{
-    BlockEdit, CloseDecision, CommentAction, CommentEditState, CommentPlacement, EngineError,
-    IgnoreEdit, MentionParagraph, NormSlip, RootEdits,
+    BlockEdit, CommentAction, CommentEditState, CommentPlacement, EngineError, IgnoreEdit,
+    MentionParagraph, NormSlip, RootEdits,
 };
 
 use super::{MobileError, Space};
@@ -191,30 +191,9 @@ impl Space {
         ))
     }
 
-    /// What the close of a part holds now (`CycleClose`): the proposals saved by an earlier run, with what the author decided.
+    /// What this device's own files say of the close of a part (`CycleClose`). The proposals wait on the Mac, which the phone asks
+    /// for them and for what she decides (`ai_ask` with a `close` step).
     pub fn cycle_close(&self, work_id: String, part_id: String) -> Reviewed {
         reviewed(self.engine.cycle_close(&work_id, &part_id))
-    }
-
-    /// Applies or rejects one proposal of the close through the store (`CloseDecision` as JSON).
-    pub fn decide_cycle_close(
-        &self,
-        work_id: String,
-        part_id: String,
-        proposal_id: String,
-        choice_json: String,
-    ) -> Result<Reviewed, MobileError> {
-        let choice: CloseDecision = decoded(&choice_json)?;
-        Ok(reviewed(self.engine.decide_cycle_close(
-            &work_id,
-            &part_id,
-            &proposal_id,
-            choice,
-        )))
-    }
-
-    /// Saves the close's version: on the phone a snapshot of the files the close changed, which waits for the Mac.
-    pub fn finish_cycle_close(&self, work_id: String, part_id: String) -> Reviewed {
-        reviewed(self.engine.finish_cycle_close(&work_id, &part_id))
     }
 }

@@ -2,8 +2,8 @@
 // the navigation bar, the part's name, its meta line, the folded Preparar line, the text and the toolbar on the keyboard; the iPad
 // draws the sidebar beside it (the shell), a bar over the text and a column of text 620 points wide. The author's words are saved
 // as the desktop saves them (two seconds after the last edit) through the engine's store, and never over a file that changed.
-import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type RefObject } from 'react';
 import { Animated, AppState, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { es, agree, fill } from '@ui/copy/es';
 import { outsideBody, outsideTitle } from '@ui/rules/phrases';
@@ -97,11 +97,12 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
   const [prefill, setPrefill] = useState<string | null>(null);
   const [askingDraft, setAskingDraft] = useState(false);
 
-  const open = useCallback(() => {
+  /** Opens the part of the route, or `held`, the one the editor holds while the route has moved on. */
+  const open = useCallback((held?: { work: string; part: string } | null) => {
     if (!space) return null;
     try {
       // The part's blocks come from the engine, which also holds the bytes: the screen never turns the file into a string.
-      return parsePart(space.openPart(work, partId));
+      return parsePart(space.openPart(held?.work ?? work, held?.part ?? partId));
     } catch (error) {
       setOpened({ failure: String(error) });
       return null;
@@ -179,20 +180,33 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
     router.back();
   }, []);
 
+  /** Shows the file as it is now in place of the editor's text: her choice, or a page that no longer holds any. */
   const seeTheirs = useCallback(() => {
-    const next = open();
+    const next = open(opening.current);
     if (!next) return;
     setOpened({ part: next });
     saver.current?.reread(next.revision);
     setTheirsAt(null);
   }, [open]);
 
+  const { reread, lookAgain } = useOutsideWrites(space, saver, opening, seeTheirs);
+  // Leaving the screen saves what waits; coming back, or a sync that read the space again, looks at the file.
+  const look = useRef(lookAgain);
+  look.current = lookAgain;
+  useFocusEffect(
+    useCallback(() => {
+      void look.current();
+      return () => void saver.current?.flush();
+    }, []),
+  );
+  useEffect(() => void look.current(), [reading]);
+
   // The review of the part: comments, the checks without a model, the names of the roots and publishing. Each reads and changes the part
   // through the engine over the revision she saved.
   const spelling = useSpelling({ space, work, part: partId, editor: handle });
   const marked = useRef<readonly string[]>([]);
   marked.current = spelling.words;
-  const ports = useMemo<ReviewPorts>(() => ({ space, work, part: partId, editor: handle, saver, reread: seeTheirs, flagged: () => marked.current }), [space, work, partId, seeTheirs]);
+  const ports = useMemo<ReviewPorts>(() => ({ space, work, part: partId, editor: handle, saver, reread, flagged: () => marked.current }), [space, work, partId, reread]);
   const comments = useComments(ports);
   const check = useCheck(ports);
   const publish = usePublish(ports);
@@ -266,7 +280,6 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
   /** Comments' «Responder» and «Mandar a la IA», Comprobar's model parts and the close's «Preparar con la IA» all ask through the chat. */
   const askTheMac = useCallback(
     (text: string, mode: 'send' | 'edit', quote?: Quoted | null) => {
-      setClosing(false);
       setTab('chat');
       setPanel('comments');
       setQuoted(quote ?? null);
@@ -401,6 +414,8 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
         }}
         onSpellEdited={spelling.edited}
         onSpellMenu={spelling.open}
+        // iOS took the page away with whatever was typed and not yet saved: it is loaded again from the file.
+        onLost={seeTheirs}
       />
     );
 
@@ -446,14 +461,13 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
   const cycle = (
     <CycleClose
       visible={closing}
-      space={space}
       work={work}
       part={partId}
       label={label}
       gender={part?.gender ?? 'feminine'}
       published={published}
+      saver={saver}
       onClose={() => setClosing(false)}
-      onAsk={(text) => askTheMac(text, 'send')}
     />
   );
 
@@ -499,6 +513,39 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
       {asking}
     </View>
   );
+}
+
+/**
+ * The file of the part can be written behind the editor: a sync, a view of the work, the Mac accepting what she asked, the part
+ * marked published. `reread` saves what she typed first and loads the file only when nothing of hers waits; a save that finds
+ * another file leaves her text on screen with the usual question. `lookAgain` does it only when the file is not the one she has.
+ */
+function useOutsideWrites(
+  space: ReturnType<typeof useSpace>['space'],
+  saver: RefObject<PartSaver | null>,
+  opening: RefObject<{ work: string; part: string } | null>,
+  follow: () => void,
+) {
+  const reread = useCallback(async () => {
+    const current = saver.current;
+    if (!current) return;
+    await current.flush();
+    // Another part by now, or words of hers the file does not hold: the editor keeps what it has.
+    if (saver.current !== current || current.state === 'unsaved' || current.changedOutside) return;
+    follow();
+  }, [saver, follow]);
+  const lookAgain = useCallback(async () => {
+    const held = opening.current;
+    const current = saver.current;
+    if (!space || !held || !current || current.changedOutside) return;
+    try {
+      if (space.partStamp(held.work, held.part).revision === current.revision) return;
+    } catch {
+      return; // The file is not there to be read: her text stays, and a save will say so.
+    }
+    await reread();
+  }, [space, saver, opening, reread]);
+  return { reread, lookAgain };
 }
 
 /** The folded Preparar line of the desktop's rules, and the three lines it unfolds to. */

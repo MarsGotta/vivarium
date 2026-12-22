@@ -13,7 +13,7 @@ use tokio_rustls::client::TlsStream;
 use super::identity::Identity;
 use super::offer::PairingPayload;
 use super::tls;
-use super::wire::{self, MAX_FRAME, PROTOCOL, Request, Response, SYNC_FRAME};
+use super::wire::{self, MAX_FRAME, PROTOCOL, Request, Response, SYNC_FRAME, WireError};
 use crate::mac_ai::{AiCall, AiReply};
 use crate::mac_bring_in::{BringInCall, BringInReply};
 use crate::sync::{Call, Reply};
@@ -43,9 +43,18 @@ pub enum ClientError {
     /// The Mac said something this build does not understand.
     #[error("the Mac spoke another protocol")]
     Protocol,
+    /// The Mac has another version of Vivarium, which speaks another way.
+    #[error("the Mac has another version of Vivarium")]
+    Version,
     /// The connection broke in the middle of a conversation.
     #[error("the connection was lost")]
     Dropped,
+    /// The Mac answers, but took too long over this.
+    #[error("the Mac took too long to answer")]
+    Slow,
+    /// What was asked, or its answer, does not fit in one message.
+    #[error("too big for one message")]
+    TooBig,
 }
 
 /// Where a Mac is, as the phone remembers it.
@@ -77,6 +86,10 @@ pub struct HelloReply {
     pub claude: bool,
     /// Codex is connected on the Mac.
     pub codex: bool,
+    /// Whether the Mac knew how Claude and Codex stand: when not, the two above say nothing.
+    pub known: bool,
+    /// The id of the author space the Mac has open; none when it has none open.
+    pub space: Option<String>,
     /// The address that answered.
     pub via: String,
 }
@@ -115,8 +128,8 @@ async fn connect(
     })
 }
 
-/// Sends one request and reads the answer. In TLS 1.3 the Mac's refusal of the phone's certificate arrives here, as a closed
-/// connection, not at the handshake.
+/// Sends one request and reads the answer. In TLS 1.3 the Mac's refusal of the phone's certificate arrives here, not at the handshake.
+/// Only the Mac says that it does not know the phone: a connection that breaks and a Mac that takes too long say nothing of it.
 async fn ask(
     stream: &mut TlsStream<TcpStream>,
     request: &Request,
@@ -130,12 +143,21 @@ async fn ask(
     } else {
         MAX_FRAME
     };
-    let sent = wire::write(stream, request).await;
-    let read = timeout(patience, wire::read::<_, Response>(stream, limit)).await;
-    match (sent, read) {
-        (_, Ok(Ok(response))) => Ok(response),
-        (_, Ok(Err(wire::WireError::Malformed))) => Err(ClientError::Protocol),
-        _ => Err(ClientError::NotPaired),
+    match wire::write(stream, request).await {
+        Err(WireError::TooBig) => return Err(ClientError::TooBig),
+        Err(WireError::Stalled) => return Err(ClientError::Slow),
+        // What the Mac said before it hung up is still there to be read.
+        _ => {}
+    }
+    let read = timeout(patience, wire::read::<_, Response>(stream, limit));
+    match read.await {
+        Ok(Ok(Response::Unpaired) | Err(WireError::Refused)) => Err(ClientError::NotPaired),
+        Ok(Ok(Response::Unknown)) => Err(ClientError::Version),
+        Ok(Ok(Response::TooBig)) => Err(ClientError::TooBig),
+        Ok(Ok(response)) => Ok(response),
+        Ok(Err(WireError::Malformed | WireError::TooBig)) => Err(ClientError::Protocol),
+        Ok(Err(_)) => Err(ClientError::Dropped),
+        Err(_) => Err(ClientError::Slow),
     }
 }
 
@@ -172,15 +194,20 @@ pub async fn pair(
 pub async fn hello(identity: &Identity, target: &MacTarget) -> Result<HelloReply, ClientError> {
     let (mut stream, via) = connect(identity, target).await?;
     match ask(&mut stream, &Request::Hello, ANSWER).await? {
+        Response::Hello { protocol, .. } if protocol != PROTOCOL => Err(ClientError::Version),
         Response::Hello {
-            protocol,
             name,
             claude,
             codex,
-        } if protocol == PROTOCOL => Ok(HelloReply {
+            known,
+            space,
+            ..
+        } => Ok(HelloReply {
             name,
             claude,
             codex,
+            known,
+            space,
             via,
         }),
         _ => Err(ClientError::Protocol),
@@ -204,7 +231,9 @@ pub struct Session {
     stream: TlsStream<TcpStream>,
     /// The address that answered.
     pub via: String,
-    spoke: bool,
+    space: Option<String>,
+    /// A step failed: an answer that comes late would be taken for the next step's, so there is no next step.
+    over: bool,
 }
 
 impl Session {
@@ -217,8 +246,32 @@ impl Session {
         Ok(Self {
             stream,
             via,
-            spoke: false,
+            space: None,
+            over: false,
         })
+    }
+
+    /// The conversation is about the author space with this id: the Mac answers nothing about another.
+    #[must_use]
+    pub fn about(mut self, space: Option<String>) -> Self {
+        self.space = space;
+        self
+    }
+
+    async fn step(
+        &mut self,
+        request: Request,
+        patience: Duration,
+    ) -> Result<Response, ClientError> {
+        if self.over {
+            return Err(ClientError::Dropped);
+        }
+        let answer = ask(&mut self.stream, &request, patience).await;
+        // What did not fit was never sent, or was answered in its place: the next step is still in time.
+        self.over = answer
+            .as_ref()
+            .is_err_and(|error| *error != ClientError::TooBig);
+        answer
     }
 
     /// Asks the Mac one step of the sync.
@@ -231,14 +284,10 @@ impl Session {
         } else {
             ANSWER
         };
-        let answer = ask(&mut self.stream, &Request::Sync { call }, patience).await;
-        let first = !self.spoke;
-        self.spoke = true;
-        match answer {
-            Ok(Response::Sync { reply }) => Ok(reply),
-            Ok(_) | Err(ClientError::Protocol) => Err(ClientError::Protocol),
-            Err(_) if first => Err(ClientError::NotPaired),
-            Err(_) => Err(ClientError::Dropped),
+        let space = self.space.clone();
+        match self.step(Request::Sync { space, call }, patience).await? {
+            Response::Sync { reply } => Ok(reply),
+            _ => Err(ClientError::Protocol),
         }
     }
 
@@ -252,14 +301,10 @@ impl Session {
             AiCall::DiscussTree { .. } => TREE_ANSWER,
             _ => AI_ANSWER,
         };
-        let answer = ask(&mut self.stream, &Request::Ai { call }, patience).await;
-        let first = !self.spoke;
-        self.spoke = true;
-        match answer {
-            Ok(Response::Ai { reply }) => Ok(reply),
-            Ok(_) | Err(ClientError::Protocol) => Err(ClientError::Protocol),
-            Err(_) if first => Err(ClientError::NotPaired),
-            Err(_) => Err(ClientError::Dropped),
+        let space = self.space.clone();
+        match self.step(Request::Ai { space, call }, patience).await? {
+            Response::Ai { reply } => Ok(reply),
+            _ => Err(ClientError::Protocol),
         }
     }
 
@@ -268,19 +313,11 @@ impl Session {
     /// # Errors
     /// When the connection breaks, or the Mac does not know the request.
     pub async fn bring_in(&mut self, call: BringInCall) -> Result<BringInReply, ClientError> {
-        let answer = ask(
-            &mut self.stream,
-            &Request::BringIn { call },
-            BRING_IN_ANSWER,
-        )
-        .await;
-        let first = !self.spoke;
-        self.spoke = true;
-        match answer {
-            Ok(Response::BringIn { reply }) => Ok(reply),
-            Ok(_) | Err(ClientError::Protocol) => Err(ClientError::Protocol),
-            Err(_) if first => Err(ClientError::NotPaired),
-            Err(_) => Err(ClientError::Dropped),
+        let space = self.space.clone();
+        let request = Request::BringIn { space, call };
+        match self.step(request, BRING_IN_ANSWER).await? {
+            Response::BringIn { reply } => Ok(reply),
+            _ => Err(ClientError::Protocol),
         }
     }
 }

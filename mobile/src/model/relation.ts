@@ -5,7 +5,7 @@ import { initials } from '@ui/rules/connections';
 import { fill } from '@ui/copy/es';
 
 import { roots as words } from './copy';
-import { barsOf, type AppearanceBar } from './root-card';
+import { barsOf, relationSummary, type AppearanceBar } from './root-card';
 
 export interface Member {
   readonly id: string;
@@ -80,11 +80,7 @@ export function relationModel(input: {
     names: members ? `${members[0].name} · ${members[1].name}` : view.summary.name,
     bars: barsOf(nodes, new Set(shown.map((item) => item.part.branchId))),
     tally: together.scenes
-      ? fill(words.relation.scenes, {
-          count: String(together.scenes),
-          groups: String(together.groups),
-          group: together.groups === 1 ? together.noun : together.plural,
-        })
+      ? relationSummary(together.scenes, together.groups, together.noun, together.plural)
       : '',
     latest,
     canon: last ? fill(words.relation.canon, { document: last }) : null,
