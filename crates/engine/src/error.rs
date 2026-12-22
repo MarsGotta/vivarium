@@ -44,6 +44,18 @@ pub enum EngineError {
     /// Branches hold prose only.
     #[error("branches hold prose only")]
     MediaInBranch,
+    /// A folder picked on the phone is more than travels to the Mac: nothing was copied.
+    #[error("the folder is too big to travel: {bytes} bytes in {files} files")]
+    FolderTooBig {
+        /// What its files weigh.
+        bytes: u64,
+        /// How many files the author space would hold with it.
+        files: usize,
+        /// The most a folder may weigh.
+        most_bytes: u64,
+        /// The most files the author space may hold.
+        most_files: usize,
+    },
 }
 
 impl EngineError {
@@ -60,16 +72,25 @@ impl EngineError {
             EngineError::SaveFailed(why) => (ErrorCode::SaveFailed, Some(why.clone())),
             EngineError::Invalid(why) => (ErrorCode::Invalid, Some(why.clone())),
             EngineError::Io(why) => (ErrorCode::Io, Some(why.clone())),
-            EngineError::MediaHeic
+            EngineError::FolderTooBig { .. }
+            | EngineError::MediaHeic
             | EngineError::MediaUnsupported
             | EngineError::MediaTooBig
-            | EngineError::MediaInBranch => (self.media_code(), None),
+            | EngineError::MediaInBranch => self.refused_files(),
         };
         ApiError { code, detail }
     }
 }
 
 impl EngineError {
+    /// The code and details of a refusal of a media file or of a folder of them.
+    fn refused_files(&self) -> (ErrorCode, Option<String>) {
+        if let EngineError::FolderTooBig { .. } = self {
+            return (ErrorCode::Invalid, Some(self.to_string()));
+        }
+        (self.media_code(), None)
+    }
+
     /// The code of a refusal of a media file.
     fn media_code(&self) -> ErrorCode {
         match self {

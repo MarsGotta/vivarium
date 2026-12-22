@@ -1,8 +1,12 @@
 import { Injectable, inject, signal } from '@angular/core';
-import type { BlockEdit, GuideViewAction, PracticeGuide, SpaceDocument, SpaceDocumentView } from '../engine/bindings';
+import type { ProseEditor } from '../editor/prose-editor';
+import type { GuideViewAction, PracticeGuide, SpaceDocument, SpaceDocumentView } from '../engine/bindings';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { AUTOSAVE_MS } from '../rules/autosave';
+
+/** The editor that shows the document: what it holds, and the paragraph of it that is being written where the Vista draws it. */
+type DocumentEditor = Pick<ProseEditor, 'edits' | 'acknowledge' | 'load' | 'paragraphFits' | 'letParagraphGo'>;
 
 /**
  * The author's practice guide and its log: two documents of the author space, outside any work. The screen that
@@ -14,8 +18,10 @@ export class PracticeStore {
   private readonly engine = inject(Engine);
   private timer: ReturnType<typeof setTimeout> | undefined;
   private saving: Promise<void> = Promise.resolve();
-  private editor: { edits: () => BlockEdit[]; acknowledge: (edits: readonly BlockEdit[]) => void } | null = null;
+  private editor: DocumentEditor | null = null;
   private changes = 0;
+  /** The bytes the file held since the document was read: the editor numbers its blocks the same way since then. */
+  private readonly held = new Set<string>();
 
   /** Whether the screen of the documents is open. */
   readonly open = signal(false);
@@ -83,7 +89,7 @@ export class PracticeStore {
    * Saves what is typed and says whether nothing is left unsaved. A key pressed while the save was on its way is saved
    * in a second pass. With no editor attached there is nothing it could still save.
    */
-  private async settle(): Promise<boolean> {
+  async settle(): Promise<boolean> {
     await this.flush();
     if (this.dirty() && !this.failed() && !this.conflict()) await this.flush();
     return !this.dirty() || this.editor === null;
@@ -107,13 +113,16 @@ export class PracticeStore {
   /**
    * «Dar por asentado» or a tick of the list before publishing, from the guide's Vista or from Revisar: one write of the guide
    * through the engine over `base`, the bytes the view was read from, or over what the open guide saved last. What is typed
-   * is saved first and the guide is read again after. False when nothing was written.
+   * is saved first and the guide is read again after. False when nothing was written, as when the guide was read again since
+   * `base`: its paragraphs are numbered anew, and the one the author pressed may go by another name.
    */
   async guideAction(base: string, action: GuideViewAction): Promise<boolean> {
     let written = false;
     try {
       const done = await this.changeSaved(async () => {
-        const revision = this.open() && this.document() === 'practiceGuide' ? (this.view()?.revision ?? base) : base;
+        const shown = this.open() && this.document() === 'practiceGuide' ? this.view()?.revision : undefined;
+        if (shown !== undefined && !this.heldSinceRead(base)) return;
+        const revision = shown ?? base;
         await this.engine.guideViewAction(revision, action);
         written = true;
       });
@@ -133,7 +142,7 @@ export class PracticeStore {
   }
 
   /** The editor that shows the document: what it holds now as edits, and the receipt of a save it must know. */
-  attach(editor: { edits: () => BlockEdit[]; acknowledge: (edits: readonly BlockEdit[]) => void }): () => void {
+  attach(editor: DocumentEditor): () => void {
     this.editor = editor;
     return () => {
       if (this.editor === editor) this.editor = null;
@@ -159,6 +168,7 @@ export class PracticeStore {
   async followOutside(): Promise<void> {
     this.dirty.set(false);
     this.conflict.set(false);
+    this.editor?.letParagraphGo();
     await this.load(this.document());
   }
 
@@ -177,23 +187,59 @@ export class PracticeStore {
     try {
       const receipt = await this.engine.saveSpaceDocumentEdits(view.document, edits, view.revision, keepMine);
       editor.acknowledge(edits);
+      this.held.add(receipt.revision);
       this.view.set({ ...view, revision: receipt.revision });
       this.failed.set(false);
       this.conflict.set(false);
       if (seen === this.changes) this.dirty.set(false);
       else this.edited();
     } catch (error) {
-      if (error instanceof EngineError && error.code === 'externalEditConflict') this.conflict.set(true);
-      else this.failed.set(true);
+      await this.refused(error, view, editor);
     }
   }
 
+  private async refused(error: unknown, view: SpaceDocumentView, editor: DocumentEditor): Promise<void> {
+    if (!(error instanceof EngineError) || error.code !== 'externalEditConflict') this.failed.set(true);
+    else if (!await this.followParagraph(view, editor)) this.conflict.set(true);
+  }
+
+  /**
+   * The file changed while the author writes a paragraph where the Vista draws it: when that is all there is to save and the paragraph
+   * has one sure place in the file as it is now, the editor shows the file and her words go there, to be saved. False when it is not sure.
+   */
+  private async followParagraph(view: SpaceDocumentView, editor: DocumentEditor): Promise<boolean> {
+    try {
+      const theirs = await this.engine.peekSpaceDocument(view.document);
+      if (!editor.paragraphFits(theirs.blocks)) return false;
+      const fresh = await this.engine.openSpaceDocument(view.document);
+      if (this.view() !== view || !editor.paragraphFits(fresh.blocks)) return false;
+      this.held.clear();
+      this.held.add(fresh.revision);
+      this.view.set(fresh);
+      this.dirty.set(false);
+      // Putting the words back is an edit: the document is to be saved again.
+      editor.load(fresh.blocks);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Whether the file held these bytes since the document was read, by the author's own saves and no other change. */
+  heldSinceRead(revision: string): boolean {
+    return this.held.has(revision);
+  }
+
   private async load(document: SpaceDocument): Promise<void> {
+    if (document !== this.document()) this.editor?.letParagraphGo();
     this.document.set(document);
     this.dirty.set(false);
     this.conflict.set(false);
     try {
-      this.view.set(await this.engine.openSpaceDocument(document));
+      const view = await this.engine.openSpaceDocument(document);
+      this.held.clear();
+      this.held.add(view.revision);
+      this.view.set(view);
       this.loadSerial.update((serial) => serial + 1);
       this.failed.set(false);
     } catch {

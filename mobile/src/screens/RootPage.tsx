@@ -3,11 +3,12 @@
 // chat with the Mac's team over the card, as the desktop's root page opens its chat beside it.
 import { es, fill } from '@ui/copy/es';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { ActionSheetIOS, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
 import type { BranchNode, RootCatalogue } from '@engine/bindings';
 
+import { useEngine } from '../lib/use-fresh';
 import { useReads } from '../lib/use-roots';
 import { useSpace } from '../lib/space-context';
 import { ai as aiWords, roots as copy } from '../model/copy';
@@ -80,7 +81,7 @@ function usePage(): { page: Page; work: string | null } {
   const reads = useReads();
   const { reading } = useSpace();
   const nodes = work && reading ? (reading.views[work]?.nodes ?? []) : [];
-  const page = useMemo<Page>(() => (reads && work && root ? pageOf(reads, work, root, nodes) : { kind: 'missing' }), [reads, work, root, nodes]);
+  const page = useEngine<Page>(() => (reads && work && root ? pageOf(reads, work, root, nodes) : { kind: 'missing' }), [reads, work, root]);
   return { page, work: work ?? null };
 }
 
@@ -185,12 +186,7 @@ function CardPhone({ model, work, tones }: { model: RootCardModel; work: string;
     <PhoneScreen testID="raiz">
       <NavBar
         back={{ label: model.back, onPress: () => router.back() }}
-        actions={
-          <>
-            <IconButton name="pencil" label={copy.edit} disabled />
-            <IconButton name="ellipsis" label={copy.more} onPress={() => showMore(model.name, asking.part, () => asking.setOpen(true))} testID="root-more" />
-          </>
-        }
+        actions={<IconButton name="ellipsis" label={copy.more} onPress={() => showMore(model.name, asking.part, () => asking.setOpen(true))} testID="root-more" />}
       />
       <PhoneBody>
         <Hero initials={model.initials} name={model.name} line={model.subtitle} toneAt={toneOf(model, tones)} />
@@ -240,7 +236,6 @@ function CardWide({ model, work, tones }: { model: RootCardModel; work: string; 
       <DetailBar crumb={model.back} title={model.name}>
         <BarButton label={copy.card.seeOnMap} icon="waypoints" onPress={() => seeOnMap(work, model.id)} testID="bar-map" />
         <BarButton label={es.roots.askAi} icon="sparkles" disabled={asking.part === null} onPress={() => asking.setOpen(!asking.open)} testID="bar-ask" />
-        <BarButton label={copy.edit} icon="pencil" disabled testID="bar-edit" />
       </DetailBar>
       <View style={{ flex: 1, flexDirection: 'row' }}>
         <CardColumns model={model} work={work} tones={tones} columns={columns} />
@@ -295,7 +290,7 @@ function RelationBody({ model, work, tones }: { model: RelationModel; work: stri
             {model.latest.map((scene) => (
               <Row key={scene.key} title={scene.title} meta={scene.state} onPress={() => router.push({ pathname: '/escribir', params: { work, part: scene.branchId, title: scene.title } })} testID={`latest-${scene.key}`} />
             ))}
-            {model.canon ? <Row icon="tv" title={model.canon} meta={copy.relation.inSeries} inert testID="relation-canon" /> : null}
+            {model.canon ? <Row icon="tv" title={model.canon} meta={copy.relation.inSeries} testID="relation-canon" /> : null}
           </Group>
         </>
       ) : null}
@@ -309,7 +304,6 @@ function RelationPhone({ model, work, tones }: { model: RelationModel; work: str
       <NavBar
         back={{ label: model.back, onPress: () => router.back() }}
         title={<BarTitle>{model.name}</BarTitle>}
-        actions={<IconButton name="pencil" label={copy.edit} disabled />}
       />
       <PhoneBody>
         <RelationBody model={model} work={work} tones={tones} />
@@ -321,9 +315,7 @@ function RelationPhone({ model, work, tones }: { model: RelationModel; work: str
 function RelationWide({ model, work, tones }: { model: RelationModel; work: string; tones: readonly string[] }) {
   return (
     <Detail tone="window" testID="relacion">
-      <DetailBar crumb={model.back} title={model.name}>
-        <BarButton label={copy.edit} icon="pencil" disabled testID="bar-edit" />
-      </DetailBar>
+      <DetailBar crumb={model.back} title={model.name} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 24 }}>
         <View style={{ maxWidth: 720, width: '100%', alignSelf: 'center' }}>
           <RelationBody model={model} work={work} tones={tones} />
@@ -337,7 +329,7 @@ function RelationWide({ model, work, tones }: { model: RelationModel; work: stri
 function useTones(): readonly string[] {
   const reads = useReads();
   const { current } = useSpace();
-  return useMemo(() => {
+  return useEngine(() => {
     const catalogue = reads && current ? attempt(() => readCatalogue(reads, current.id)) : null;
     const people = new Set(catalogue?.types.filter((type) => type.relationMember).map((type) => type.id));
     return (catalogue?.roots ?? []).filter((root) => people.has(root.typeId)).map((root) => root.id);

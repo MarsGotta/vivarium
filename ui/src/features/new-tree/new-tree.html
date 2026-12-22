@@ -4,9 +4,9 @@
       <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
       <span class="wizard-bar-title">{{ copy.title }}</span>
     </header>
-    <main vv-tree-details [kits]="options()?.kits ?? []" [kit]="kit()" (kitChosen)="chooseKit($event)" [(name)]="name" [(form)]="form"
+    <main vv-tree-details [kits]="options()?.kits ?? []" [kit]="kit()" (kitChosen)="chooseKit($event)" [name]="name()" (nameChange)="change({ name: $event })" [form]="form()" (formChange)="change({ form: $event })"
       [error]="error()" [ready]="ready()" [connected]="connections.available()"
-      (cancelled)="closed.emit()" (advanced)="next()"></main>
+      (cancelled)="done()" (advanced)="next()"></main>
   } @else if (conversation(); as draft) {
     <header class="wizard-bar conversation-bar" data-tauri-drag-region>
       <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
@@ -14,7 +14,7 @@
       <span class="step">{{ draft.details.name }} · {{ copy.stepTwo }}</span>
       <span class="wizard-grow" data-tauri-drag-region></span>
       @if (manual()) {
-        <ki-button variant="quaternary" size="sm" [disabled]="saving()" (click)="closed.emit()">{{ copy.cancel }}</ki-button>
+        <ki-button variant="quaternary" size="sm" [disabled]="saving()" (click)="done()">{{ copy.cancel }}</ki-button>
       } @else {
         <ki-button variant="quaternary" size="sm" [disabled]="sending() || saving()" (click)="saveForLater()">{{ copy.save }}</ki-button>
         <ki-button variant="primary" size="sm" [disabled]="sending() || !hasZeed()" [loading]="saving()" (click)="create()">{{ copy.create }}</ki-button>
@@ -69,7 +69,7 @@
             <ki-prompt-input #messageField class="composer" [label]="copy.yourReply" [placeholder]="copy.placeholder"
               [value]="message()" [status]="sending() ? 'submitted' : 'idle'"
               [disabled]="!connections.available()" [sendLabel]="copy.send" [writingMessage]="copy.thinking"
-              (input)="message.set(messageField.value ?? '')" (ki-submit)="send()">
+              (input)="change({ message: messageField.value ?? '' })" (ki-submit)="send()">
               <span slot="tools" class="vv-meta">{{ service() }}</span>
               <vv-dictate-button slot="tools" />
             </ki-prompt-input>

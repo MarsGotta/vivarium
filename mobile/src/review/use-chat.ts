@@ -35,6 +35,9 @@ export function useChat(ports: ReviewPorts, panel = 'chat') {
   const live = useRef(0);
   const currentId = useRef<string | null>(null);
   currentId.current = current?.id ?? null;
+  /** Where the screen is now: an answer about the place it left changes nothing of what it shows. */
+  const here = useRef('');
+  here.current = `${work}/${part}`;
 
   const follow = useCallback(
     async (id: string) => {
@@ -59,6 +62,7 @@ export function useChat(ports: ReviewPorts, panel = 'chat') {
   const load = useCallback(async () => {
     if (!client) return;
     const answer = await client.ask(call({ type: 'conversations', workId: work }), false);
+    if (here.current !== `${work}/${part}`) return;
     if (answer.kind === 'away') return setLost(true);
     if (answer.reply.type !== 'conversations') return;
     const items = answer.reply.items;
@@ -73,6 +77,9 @@ export function useChat(ports: ReviewPorts, panel = 'chat') {
 
   useEffect(() => () => void ++live.current, []);
   useEffect(() => {
+    live.current += 1;
+    setDeciding(null);
+    setLost(false);
     setCurrent(null);
     setConversations([]);
     setTrouble(null);
@@ -97,7 +104,7 @@ export function useChat(ports: ReviewPorts, panel = 'chat') {
       const body = sendCall({ workId: work, branchId: part, text, conversationId: currentId.current, selection, panel });
       const sent = await client.submit(body, part);
       refresh();
-      if (sent.kind === 'sent') await follow(sent.conversationId);
+      if (sent.kind === 'sent' && here.current === `${work}/${part}`) await follow(sent.conversationId);
       return true;
     },
     [client, saver, work, part, panel, refresh, follow],
@@ -109,18 +116,23 @@ export function useChat(ports: ReviewPorts, panel = 'chat') {
       if (!client || !current) return;
       setDeciding(view.id);
       setTrouble(null);
+      // What she typed is in the file, and so on the Mac, before it writes.
+      await saver.current?.flush();
       const answer = await client.ask(decideCall(work, current.id, view, choice), true);
+      const written = answer.kind === 'reply' && answer.reply.type === 'conversation';
+      // The Mac wrote it; a read after a sync brings the change here, whatever part is on screen by now.
+      const bring = () => client.ask(call({ type: 'conversation', workId: work, conversationId: current.id }), true);
+      if (here.current !== `${work}/${part}`) return void (written && (await bring()));
       if (answer.kind === 'away') setTrouble(words.decisionNeedsMac);
       else if (answer.reply.type === 'conversation') {
         setCurrent(answer.reply.conversation);
-        // The Mac wrote it; a read after a sync brings the change here.
-        await client.ask(call({ type: 'conversation', workId: work, conversationId: current.id }), true);
+        await bring();
         reload();
         if (choice === 'apply' && view.proposal.target.endsWith(part)) ports.reread();
       } else setTrouble(answer.reply.type === 'refused' ? refusalText(answer.reply.reason) : words.decisionFailed);
       setDeciding(null);
     },
-    [client, current, work, part, reload, ports],
+    [client, current, work, part, saver, reload, ports],
   );
 
   const stop = useCallback(async () => {

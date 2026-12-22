@@ -9,8 +9,3 @@ export function acceptedEntry(text: string, day: string): string {
   if (end < 0 || /\nverified:/.test(text.slice(0, end))) return text;
   return `${text.slice(0, end)}\nverified: { by: "human:author", at: "${day}" }${text.slice(end)}`;
 }
-
-/** The day the engine stamps an acceptance with: its clock's calendar day, in UTC. */
-export function stampDay(now: Date): string {
-  return now.toISOString().slice(0, 10);
-}

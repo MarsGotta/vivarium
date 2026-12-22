@@ -61,12 +61,16 @@ pub(crate) use root_move::stop_after_the_root;
 pub(crate) use side::use_files_side;
 pub(crate) use versions::files::{
     Base as PhoneBase, Held, Unsent, ai_queue, base as phone_base, held, keep_mac_text, mac_text,
-    mark_sent, set_ai_queue, set_base as set_phone_base, set_held, unsent,
+    mark_sent, set_ai_queue, set_base as set_phone_base, set_held, size_of, unsent,
 };
-pub(crate) use versions::files::{NOTE_CONFLICTS, NOTES_BASE, RECORDS, phone_file, set_phone_file};
+pub(crate) use versions::files::{
+    NOTE_CONFLICTS, NOTES_BASE, RECORDS, SPACE_ID, phone_file, set_phone_file,
+};
 pub(crate) use versions::files::{set_tree_drafts, tree_drafts};
 pub(crate) use versions::files::{set_tree_records, tree_records};
-pub(crate) use versions::phone::{Bytes, Intake, Taken, head_commit, record_intake, text_at};
+pub(crate) use versions::phone::{
+    Bytes, Intake, Taken, head_commit, knows_commit, record_intake, text_at,
+};
 
 /// Merges two texts that both changed `base`, line by line, as `git merge-file` does.
 pub(crate) fn merge_texts(root: &Path, ours: &[u8], base: &[u8], theirs: &[u8]) -> Option<Merge> {
@@ -1154,6 +1158,15 @@ pub(crate) fn signal_publish_hold(path: &Path) -> io::Result<()> {
 /// Makes a file with these bytes when nothing is there; what is there is left as it is.
 pub(crate) fn create_if_absent(path: &Path, bytes: &[u8]) -> io::Result<()> {
     match create_new(CWD, path, bytes) {
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(()),
+        other => other,
+    }
+}
+
+/// The same for a file of `directory`, whose folders are made and opened without following links.
+pub(crate) fn create_in(directory: &Directory, relative: &Path, bytes: &[u8]) -> io::Result<()> {
+    let (parent, name) = destination(directory, relative, true)?;
+    match create_new(parent.as_fd(), name, bytes) {
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(()),
         other => other,
     }

@@ -26,6 +26,7 @@
       }
     </ki-select>
     <span class="vv-meta">{{ copy.note }}</span>
+    <span class="vv-meta" role="status" [hidden]="!unsure()">{{ copy.unsure }}</span>
     <div class="actions">
       <ki-button type="button" variant="primary" size="sm" [disabled]="!dirty() || busy()" (click)="save()">{{ copy.save }}</ki-button>
       @if (canJoin()) {

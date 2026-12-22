@@ -178,5 +178,5 @@ export function rootCard(input: {
 
 /** «14 escenas juntas» etc. are said by `scenesTogether`; this says where a relation row opens. */
 export function relationSummary(count: number, groups: number, noun: string, plural: string): string {
-  return fill(words.relation.scenes, { count: String(count), groups: String(groups), group: groups === 1 ? noun : plural });
+  return fill(count === 1 ? words.relation.sceneIn : words.relation.scenes, { count: String(count), groups: String(groups), group: groups === 1 ? noun : plural });
 }

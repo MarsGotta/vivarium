@@ -166,7 +166,8 @@ export class DictationStore {
   private insert(text: string): void {
     const field = this.target();
     if (!field) return;
-    if (this.bridge.editor && field.closest('.vv-prose')) this.bridge.editor.insertDictation(text);
+    // The caret may be in another text drawn as prose, such as a paragraph open in its Vista or a root: the words go there.
+    if (this.bridge.editor?.dom().contains(field)) this.bridge.editor.insertDictation(text);
     else if (isInput(field)) insertIntoInput(field, text);
     else if (isEditable(field)) {
       field.focus();

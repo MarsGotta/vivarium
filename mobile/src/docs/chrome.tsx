@@ -118,8 +118,6 @@ export function DocFrame({
         </Text>
         <View style={{ flex: 1 }} />
         {switcher(switchWidth ?? 180)}
-        <IconButton name="sparkles" label="Preguntar a la IA" disabled />
-        <IconButton name="ellipsis" label="Más" disabled />
       </View>
       {/* The Escaleta's board fills the rest of the screen, as its columns do on the Mac. */}
       <ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: 32 }}>{children}</ScrollView>

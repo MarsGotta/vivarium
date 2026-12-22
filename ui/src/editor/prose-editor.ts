@@ -13,10 +13,11 @@ import { DocAttrStep } from '@tiptap/pm/transform';
 import { DecorationSet } from '@tiptap/pm/view';
 import type { Block, BlockEdit, DraftCursor, CommentCard, CommentEditState, CommentPlacement, CommentRange, MentionDraft, MentionParagraph, MentionRow, NormSlip, SpellingRange } from '../engine/bindings';
 import { textOffset } from '../engine/offsets';
-import { BLOCK_ID, FIXED, PARAGRAPH, type DocJson, docTexts, knownFixedOf, knownIdsOf, toDocJson, toEdits } from '../rules/blocks';
+import { BLOCK_ID, FIXED, PARAGRAPH, type DocJson, blockKey, blockOfEdit, docTexts, knownFixedOf, knownIdsOf, toDocJson, toEdits } from '../rules/blocks';
 import { joinDictation } from '../rules/dictation';
 import { tidyRanges } from '../rules/quote';
 import { newBlockId } from '../rules/ids';
+import { HeldParagraph, type ParagraphChange, type ParagraphPlace } from '../rules/held-paragraph';
 import { DRAFT_SLOT, DraftSlot, afterBlockWidget, draftWidget } from './draft-slot';
 import { type CanonRunOptions, CanonRuns } from './canon-runs';
 import { CHAT_SELECTION, ChatSelection } from './chat-selection';
@@ -134,6 +135,14 @@ function blockHandlesOptions(options: ProseEditorOptions): Partial<BlockHandlesO
   };
 }
 
+/** The small editor in which a paragraph of this document is being written, in the document's Vista. */
+export interface ParagraphWriter {
+  /** The document can, or cannot, be typed into now: neither can the paragraph. */
+  editable: (on: boolean) => void;
+  /** The paragraph is no longer in the document, or its place is not sure: there is nothing to write it into. */
+  lost: () => void;
+}
+
 export class ProseEditor {
   private readonly editor: Editor;
   private readonly element: HTMLElement;
@@ -151,6 +160,10 @@ export class ProseEditor {
   private readonly listen: ProseEditorOptions['listen'];
   private readonly spelling: ProseEditorOptions['spelling'];
   private readonly spellingChanges = new SpellingChanges();
+  /** The paragraph being written where the Vista draws it, and the small editor it is written in. */
+  private paragraph: { held: HeldParagraph; writer: ParagraphWriter } | null = null;
+  /** The blocks as the file held them when they were read or last saved. */
+  private inFile: readonly (Block | BlockEdit)[] = [];
 
   constructor(options: ProseEditorOptions) {
     this.element = options.element;
@@ -364,6 +377,7 @@ export class ProseEditor {
     this.spelling?.edited(true);
     this.selectionChanged();
     this.mentionsChanged?.();
+    this.followParagraph(blocks);
   }
 
   /**
@@ -391,6 +405,7 @@ export class ProseEditor {
     this.knownFixed = knownFixedOf(blocks);
     this.setMentionBase(blocks);
     this.selectionChanged();
+    this.followParagraph(blocks);
   }
 
   /** Undoes or redoes the editor's own history, with the focus in the text; whether there was a step. */
@@ -487,32 +502,83 @@ export class ProseEditor {
     if (!node) return null;
     const known = new Set([blockId]);
     const [edit] = toEdits({ type: 'doc', content: [node] }, known, newBlockId);
-    return edit ? blockOfEdit(edit) : null;
+    return edit ? blockOfEdit(edit, newBlockId) : null;
   }
 
   /** Every block as the editor holds it now, as the engine names blocks: what a paragraph edited in place hands back. */
   heldBlocks(): Block[] {
     return this.edits().flatMap((edit) => {
-      const block = blockOfEdit(edit);
+      const block = blockOfEdit(edit, newBlockId);
       return block ? [block] : [];
     });
   }
 
   /**
-   * Puts `blocks` in place of the block `replace`, or after the block `after` (at the end with null), as one edit of the
-   * author's: the history can undo it, and the document saves it as it saves typing. False when the block is not there.
+   * Opens the paragraph at `place` to be written in the small editor of the document's Vista. What is written there is an edit of
+   * this document at once, so it is saved as typing is. False when the text has no such block, or another one is open.
    */
-  putBlocks(blocks: readonly Block[], at: { replace: string } | { after: string | null }): boolean {
+  openParagraph(place: ParagraphPlace, writer: ParagraphWriter): boolean {
+    const held = this.paragraph ? null : HeldParagraph.at(this.heldBlocks(), place, newBlockId);
+    if (held) this.paragraph = { held, writer };
+    return held !== null;
+  }
+
+  /** What the small editor holds now, or null while it reads as it did when it opened. */
+  writeParagraph(words: readonly Block[] | null): void {
+    this.changeParagraph(this.paragraph?.held.write(words) ?? null);
+  }
+
+  /** The small editor closed: what it wrote is the document's. */
+  closeParagraph(): void {
+    this.paragraph = null;
+  }
+
+  /** The author let what she wrote go: the small editor closes with it. */
+  letParagraphGo(): void {
+    const writer = this.paragraph?.writer;
+    this.paragraph = null;
+    writer?.lost();
+  }
+
+  /** Whether the author wrote something in the paragraph that is open in the Vista. */
+  paragraphWritten(): boolean {
+    return this.paragraph?.held.written ?? false;
+  }
+
+  /**
+   * Whether the paragraph open in the Vista is all that this document has over the file, and has one sure place in `blocks`,
+   * what the file holds since another program changed it: its words can go there with no question.
+   */
+  paragraphFits(blocks: readonly Block[]): boolean {
+    const held = this.paragraph?.held;
+    if (!held?.fits(blocks)) return false;
+    const rest = (all: readonly (Block | BlockEdit)[]): string => JSON.stringify(all.flatMap((one) => {
+      if (one.kind === 'removed') return [one.id];
+      const block = blockOfEdit(one, newBlockId);
+      return block && !held.owns(block.id) ? [block.id, blockKey(block)] : [];
+    }));
+    return rest(this.edits()) === rest(this.inFile);
+  }
+
+  /** The document was read again: the open paragraph is found in it by what it said, and gets what was written over it back. */
+  private followParagraph(blocks: readonly Block[]): void {
+    const held = this.paragraph?.held;
+    if (!held) return;
+    if (held.follow(blocks)) this.changeParagraph(held.again());
+    else this.letParagraphGo();
+  }
+
+  private changeParagraph(change: ParagraphChange | null): void {
+    if (!change) return;
     const { state, view } = this.editor;
-    const target = 'replace' in at ? at.replace : at.after;
-    const found = target === null ? null : blockRange(state.doc, target);
-    if (target !== null && !found) return false;
-    const content = ProseNode.fromJSON(this.editor.schema, toDocJson(blocks, newBlockId)).content;
-    const tr = 'replace' in at && found
-      ? state.tr.replaceWith(found.from, found.to, content)
-      : state.tr.insert(found ? found.to : state.doc.content.size, content);
-    view.dispatch(tr);
-    return true;
+    const at = changeRange(state.doc, change);
+    if (!at) return;
+    if (!change.blocks.length) {
+      view.dispatch(state.tr.delete(at.from, at.to));
+      return;
+    }
+    const content = ProseNode.fromJSON(this.editor.schema, toDocJson(change.blocks, newBlockId)).content;
+    view.dispatch(state.tr.replaceWith(at.from, at.to, content));
   }
 
   /** The engine now knows these blocks. */
@@ -527,9 +593,11 @@ export class ProseEditor {
       if (edit.kind === 'fixed' || edit.kind === 'newFixed') this.knownFixed.add(edit.id);
     }
     this.setMentionBase(edits);
+    this.paragraph?.held.wasSaved(edits);
   }
 
   private setMentionBase(blocks: readonly (Block | BlockEdit)[]): void {
+    this.inFile = blocks;
     if (!this.mentionBase) return;
     this.mentionBase.clear();
     for (const block of blocks) {
@@ -650,6 +718,7 @@ export class ProseEditor {
   /** A local store operation keeps its editor revision still until the receipt arrives. */
   setEditable(editable: boolean): void {
     this.editor.setEditable(editable, false);
+    this.paragraph?.writer.editable(editable);
   }
 
   /** Mirrors one accepted splice as one history transaction; the store already saved it. */
@@ -677,6 +746,7 @@ export class ProseEditor {
     this.known = knownIdsOf(blocks);
     this.knownFixed = knownFixedOf(blocks);
     this.setMentionBase(blocks);
+    this.followParagraph(blocks);
     view.focus();
   }
 
@@ -817,21 +887,15 @@ function blockRange(doc: ProseNode, blockId: string): { from: number; to: number
   return found;
 }
 
-/** The block the engine would send for what the editor saves of one block. */
-function blockOfEdit(edit: BlockEdit): Block | null {
-  switch (edit.kind) {
-    case 'paragraph':
-      return { kind: 'paragraph', id: edit.id ?? newBlockId(), runs: edit.runs };
-    case 'rich':
-      return { kind: 'rich', id: edit.id ?? newBlockId(), node: edit.node };
-    case 'media':
-      return { kind: 'media', id: edit.id, fileKind: edit.fileKind, text: edit.text, path: edit.path };
-    case 'fixed':
-    case 'newFixed':
-      return { kind: 'fixed', id: edit.id, text: edit.text, rule: false };
-    default:
-      return null;
+/** Where a change to the paragraph written in the Vista goes in the document: over the blocks it had, or after the one it follows. */
+function changeRange(doc: ProseNode, change: ParagraphChange): { from: number; to: number } | null {
+  const { before, replaced } = change;
+  if (replaced.length > 0) {
+    const [first, last] = [replaced[0], replaced.at(-1)].map((id) => blockRange(doc, id ?? ''));
+    return first && last ? { from: first.from, to: last.to } : null;
   }
+  const at = before === 'start' ? 0 : before === 'end' ? doc.content.size : blockRange(doc, before.id)?.to;
+  return at === undefined ? null : { from: at, to: at };
 }
 
 /** The text of the top-level block with this id. */

@@ -21,13 +21,13 @@
         <ki-button variant="quaternary" size="sm" [disabled]="chat.blocked()" (click)="reject()">{{ copy.retry }}</ki-button>
       } @else if (reason() !== null) {
         <ki-button variant="secondary" size="sm" [disabled]="chat.blocked()" (click)="reject()">{{ copy.rejectConfirm }}</ki-button>
-        <ki-button variant="quaternary" size="sm" (click)="reason.set(null)">{{ copy.cancel }}</ki-button>
+        <ki-button variant="quaternary" size="sm" (click)="reason.drop()">{{ copy.cancel }}</ki-button>
       } @else {
         <ki-button variant="primary" size="sm" [disabled]="chat.blocked() || !placed()" (click)="accept()">{{ edited() === null ? copy.accept : copy.acceptEdited }}</ki-button>
         @if (edited() === null) {
-          <ki-button variant="secondary" size="sm" [disabled]="chat.blocked() || !placed()" (click)="edited.set(replacement())">{{ copy.edit }}</ki-button>
+          <ki-button variant="secondary" size="sm" [disabled]="chat.blocked() || !placed()" (click)="edited.begin(replacement())">{{ copy.edit }}</ki-button>
         } @else {
-          <ki-button variant="secondary" size="sm" (click)="edited.set(null)">{{ copy.cancel }}</ki-button>
+          <ki-button variant="secondary" size="sm" (click)="edited.drop()">{{ copy.cancel }}</ki-button>
         }
         <ki-button variant="quaternary" size="sm" [disabled]="chat.blocked()" (click)="reject()">{{ copy.reject }}</ki-button>
       }

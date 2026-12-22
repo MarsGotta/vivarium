@@ -186,7 +186,7 @@ export function Donde({ model, onWrite, onOutline, onDecisions, onPractice }: Do
             <Sec>{copy.pending}</Sec>
             <View testID="where-pending" style={{ backgroundColor: p.raised, borderRadius: 12, overflow: 'hidden' }}>
               {rows.map((row, at) => (
-                <Pressable key={row.key} accessibilityRole="button" accessibilityState={{ disabled: !row.onPress }} disabled={!row.onPress} onPress={row.onPress} testID={`pending-${row.key}`} style={{ minHeight: 44, paddingVertical: 10, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <Pressable key={row.key} accessibilityRole={row.onPress ? 'button' : undefined} disabled={!row.onPress} onPress={row.onPress} testID={`pending-${row.key}`} style={{ minHeight: 44, paddingVertical: 10, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                   {at > 0 ? <View style={{ position: 'absolute', top: 0, left: 52, right: 0, height: 1, backgroundColor: p.line }} /> : null}
                   <Icon name={row.icon} size={22} color={p.moss} />
                   <Text style={{ flex: 1, fontSize: 17, lineHeight: 22, color: p.ink }}>{row.title}</Text>
@@ -237,7 +237,7 @@ export function Donde({ model, onWrite, onOutline, onDecisions, onPractice }: Do
           {model.since ? <Since since={model.since} /> : null}
           <View style={{ flex: 1, gap: 8 }}>
             {rows.map((row) => (
-              <Pressable key={row.key} accessibilityRole="button" accessibilityState={{ disabled: !row.onPress }} disabled={!row.onPress} onPress={row.onPress} testID={`pending-${row.key}`} style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start', padding: 12, paddingHorizontal: 14, borderRadius: 10, backgroundColor: p.panel }}>
+              <Pressable key={row.key} accessibilityRole={row.onPress ? 'button' : undefined} disabled={!row.onPress} onPress={row.onPress} testID={`pending-${row.key}`} style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start', padding: 12, paddingHorizontal: 14, borderRadius: 10, backgroundColor: p.panel }}>
                 <View style={{ marginTop: 2 }}>
                   <Icon name={row.icon} size={16} color={p.ink3} />
                 </View>

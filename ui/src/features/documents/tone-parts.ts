@@ -126,7 +126,7 @@ export class ToneDial {
     }
     this.busy = true;
     this.dragging.set(value);
-    this.failed.set(!(await this.views.act(this.documentId(), { kind: 'dial', blockId, value })));
+    this.failed.set(!(await this.views.act(this.documentId(), { kind: 'dial', blockId, value }, this.paragraphs.seen())));
     this.dragging.set(null);
     this.busy = false;
   }

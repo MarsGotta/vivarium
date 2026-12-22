@@ -11,7 +11,7 @@ import { SpellingStore } from '../../state/spelling.store';
 import { WorkStore } from '../../state/work.store';
 import { DocumentFrame, ViewToggle } from '../documents';
 import { type DocumentMode, DocumentViewsStore, modeKey } from '../../state/document-views.store';
-import type { ParagraphHost } from '../../state/paragraph-host';
+import { openInEditor, type ParagraphHost } from '../../state/paragraph-host';
 
 /**
  * The practice guide and its log, as documents of the author space: written in the editor of every document, with real
@@ -63,11 +63,7 @@ export class PracticeScreen {
   /** The guide's paragraphs edited in place in its Vista go through its own editor, saved as its typing is. */
   protected readonly guideParagraphs: ParagraphHost = {
     block: (blockId) => this.prose?.blockOf(blockId) ?? null,
-    put: async (blocks, at) => {
-      if (!this.prose?.putBlocks(blocks, at)) return false;
-      await this.practice.flush();
-      return !this.practice.dirty() && !this.practice.failed() && !this.practice.conflict();
-    },
+    open: (place, writer) => openInEditor(this.prose, place, writer, () => this.practice.settle()),
     editable: () => this.prose !== null && !this.practice.conflict(),
   };
 
@@ -126,7 +122,7 @@ export class PracticeScreen {
       });
       this.prose = prose;
       this.shownIn = element;
-      this.detach = this.practice.attach({ edits: () => prose.edits(), acknowledge: (edits) => prose.acknowledge(edits) });
+      this.detach = this.practice.attach(prose);
     }
     this.prose.load(view.blocks);
   }

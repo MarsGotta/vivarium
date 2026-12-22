@@ -23,7 +23,7 @@ const mockReload = jest.fn();
 const mockSyncNow = jest.fn();
 jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: mockSpace, reload: mockReload }) }));
 jest.mock('../src/lib/use-sync', () => ({ useSync: () => ({ now: mockSyncNow }) }));
-jest.mock('expo-router', () => ({ router: { navigate: jest.fn(), push: jest.fn(), back: jest.fn(), canGoBack: () => true }, useLocalSearchParams: () => ({}) }));
+jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: jest.fn(), back: jest.fn(), canGoBack: () => true }, useLocalSearchParams: () => ({}) }));
 let mockWidth = 1180;
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,

@@ -27,6 +27,7 @@ const mockSubmit = jest.fn(async () => ({ kind: 'waiting' as const }));
 const mockBack = jest.fn();
 
 jest.mock('expo-router', () => ({
+  useFocusEffect: () => undefined,
   router: { back: (...args: unknown[]) => mockBack(...args), canGoBack: () => true, replace: jest.fn(), push: jest.fn(), navigate: jest.fn() },
   useLocalSearchParams: () => mockParams,
 }));

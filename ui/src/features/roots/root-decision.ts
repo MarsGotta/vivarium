@@ -9,7 +9,7 @@ import { DecisionChanges } from './decision-changes';
 import { DecisionPlaces } from './decision-places';
 import { ConnectionsStore } from '../../state/connections.store';
 import { RootStore } from '../../state/root.store';
-import { WorkStore } from '../../state/work.store';
+import { type PlaceRequest, WorkStore } from '../../state/work.store';
 
 /**
  * A decision's own page: every place of the work that still tells what it replaced, with its quote, and the
@@ -69,6 +69,7 @@ export class RootDecision {
     loader: ({ params }) => this.engine.propagation(params.work, params.root),
   });
 
+  protected readonly page = computed<PlaceRequest>(() => (this.revision() === null ? { rootId: this.rootId() } : { place: { kind: 'entry', id: this.rootId() } }));
   protected readonly decision = computed(() => (this.report.hasValue() ? this.report.value()?.decision ?? null : null));
   protected readonly places = computed(() => this.found() ?? (this.report.hasValue() ? this.report.value()?.places ?? [] : []));
   protected readonly listed = computed(() => (this.proposals.hasValue() ? this.proposals.value() : []));

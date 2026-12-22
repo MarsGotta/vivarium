@@ -54,6 +54,20 @@ pub(super) fn keep_outside(
     }
 }
 
+/// Keeps what another program left in the open branch, before anything reloads it, and tells the desktop. Whether anybody hears.
+pub(super) fn tell(
+    state: &Weak<Mutex<State>>,
+    recording: &Mutex<()>,
+    events: &Sender<EngineEvent>,
+    now: &Now,
+    change: OutsideChange,
+) -> bool {
+    keep_outside(state, recording, events, now, &change);
+    events
+        .send(EngineEvent::BranchChangedOutside(change))
+        .is_ok()
+}
+
 impl Engine {
     /// Puts the author's unsaved text into a version, without writing the file. The author is being
     /// asked which version to keep, and the one not picked must not be lost.

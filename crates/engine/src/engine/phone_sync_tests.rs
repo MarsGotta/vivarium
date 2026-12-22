@@ -11,7 +11,7 @@ use std::sync::{Arc, mpsc};
 use std::time::{Duration, SystemTime};
 
 use super::{Engine, EngineEvent, Moment, SyncChoice, SyncError, SyncReport};
-use crate::hub::{Agents, Hub, HubConfig, Identity, MacTarget, Session, pair};
+use crate::hub::{Agents, Hub, HubConfig, Identity, MacTarget, pair};
 use crate::store;
 use crate::sync::{Call, Reply, SyncContext, SyncHost};
 
@@ -560,7 +560,7 @@ async fn choosing_the_macs_text_replaces_hers_and_nothing_more_travels() -> Test
 
 /// What the phone asks for a Mac that knows nothing of paths but the rules.
 async fn ask(world: &World, call: Call) -> Result<Reply, Box<dyn Error>> {
-    let mut session = Session::open(&world.me, &world.target).await?;
+    let mut session = world.phone.engine.session(&world.me, &world.target).await?;
     Ok(session.call(call).await?)
 }
 
@@ -621,7 +621,7 @@ async fn assert_links_are_not_followed(world: &World, outside: &Path, hash: &str
     )
     .await?;
     assert_eq!(read, Reply::refused("path"));
-    let mut session = Session::open(&world.me, &world.target).await?;
+    let mut session = world.phone.engine.session(&world.me, &world.target).await?;
     let put = Call::Put {
         hash: hash.to_owned(),
         offset: 0,
@@ -648,7 +648,7 @@ async fn assert_links_are_not_followed(world: &World, outside: &Path, hash: &str
 
 /// Sizes are bounded.
 async fn assert_sizes_are_bounded(world: &World) -> Test {
-    let mut session = Session::open(&world.me, &world.target).await?;
+    let mut session = world.phone.engine.session(&world.me, &world.target).await?;
     let big = Call::Put {
         hash: store::hash(b"x"),
         offset: 0,
@@ -668,7 +668,7 @@ async fn assert_sizes_are_bounded(world: &World) -> Test {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn paths_that_leave_the_space_are_refused_on_the_mac() -> Test {
-    let world = world().await?;
+    let world = world_synced().await?;
     let outside = tempfile::tempdir()?;
     fs::write(outside.path().join("secret.md"), "fuera")?;
     std::os::unix::fs::symlink(outside.path(), world.mac.path("work/link"))?;
@@ -704,6 +704,7 @@ impl SyncHost for Hostile {
                     ],
                     conflicts: Vec::new(),
                     taken: 0,
+                    space: None,
                 },
             },
             Call::Read { .. } => Reply::Chunk {
@@ -986,3 +987,33 @@ async fn a_tree_created_on_the_phone_reaches_the_mac_with_its_files_and_is_recor
     assert_eq!((state.files, state.snapshots), (0, 0));
     Ok(())
 }
+
+/// Asks the Mac's team one thing, as the phone's screens do.
+async fn ask_ai(
+    world: &World,
+    call: crate::mac_ai::AiCall,
+    sync_first: bool,
+) -> Result<crate::mac_ai::AiReply, SyncError> {
+    world
+        .phone
+        .engine
+        .ask_mac(
+            &world.me,
+            &world.target,
+            "iPhone de prueba",
+            call,
+            sync_first,
+        )
+        .await
+}
+
+#[path = "phone_close_tests.rs"]
+mod close;
+#[path = "phone_desk_tests.rs"]
+mod desk;
+#[path = "phone_quit_tests.rs"]
+mod quit;
+#[path = "phone_room_tests.rs"]
+mod room;
+#[path = "phone_space_tests.rs"]
+mod space;

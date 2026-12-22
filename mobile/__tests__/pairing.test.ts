@@ -124,7 +124,7 @@ describe('meeting the Mac again', () => {
     const forgotten = await meet(saved, { discover: async () => [{ port: 50000, addresses: ['192.168.1.99'] }], hello: async () => { calls += 1; return { kind: 'notPaired' }; } });
     expect(calls).toBe(1);
     expect(forgotten.reading.state).toEqual({ kind: 'forgotten' });
-    expect(stateText(forgotten.reading.state)).toBe('Sin conexión');
+    expect(stateText(forgotten.reading.state)).toBe('Sin emparejar');
     const wrong = await meet(saved, { discover: async () => [], hello: async () => ({ kind: 'wrongMac' }) });
     expect(wrong.reading.state).toEqual({ kind: 'offline' });
   });
@@ -167,6 +167,26 @@ describe('meeting the Mac again', () => {
     expect(met.reading.state).toEqual({ kind: 'forgotten' });
   });
 
+  it('tells a slow Mac and one of another version from one that is not there', async () => {
+    const from = (kinds: readonly ('unreachable' | 'wrongMac' | 'slow' | 'version')[]) => {
+      let at = 0;
+      return meet(saved, { discover: async () => [{ port: 50000, addresses: ['192.168.1.99'] }], hello: async () => ({ kind: kinds[at++] ?? 'unreachable' }) });
+    };
+    expect((await from(['slow', 'unreachable'])).reading.state).toEqual({ kind: 'slow' });
+    expect((await from(['slow', 'wrongMac'])).reading.state).toEqual({ kind: 'slow' });
+    expect((await from(['version', 'unreachable'])).reading.state).toEqual({ kind: 'version' });
+    expect((await from(['unreachable', 'wrongMac'])).reading.state).toEqual({ kind: 'offline' });
+  });
+
+  it('says that the Mac has another space open, and is connected when the Mac has the one the phone holds or none yet', async () => {
+    const on = async (space: string | null, held: string | null) =>
+      (await meet(saved, { held, discover: async () => [], hello: async () => ({ kind: 'answered', route: 'wifi', facts: { ...facts, space } }) })).reading.state.kind;
+    expect(await on('space-two', 'space-one')).toBe('otherSpace');
+    expect(await on('space-one', 'space-one')).toBe('connected');
+    expect(await on(null, 'space-one')).toBe('connected');
+    expect(await on('space-two', null)).toBe('connected');
+  });
+
   it('survives a Bonjour that fails', async () => {
     const met = await meet(saved, { discover: () => Promise.reject(new Error('no local network')), hello: async () => ({ kind: 'answered', route: 'wifi', facts }) });
     expect(met.reading.state.kind).toBe('connected');
@@ -175,6 +195,8 @@ describe('meeting the Mac again', () => {
   it('reads an outcome as a state', () => {
     expect(readingOf({ kind: 'unreachable' }).state).toEqual({ kind: 'offline' });
     expect(stateText({ kind: 'checking' })).toBe('Comprobando…');
+    const said = (['offline', 'slow', 'version', 'forgotten'] as const).map((kind) => stateText({ kind }));
+    expect(said).toEqual(['Sin conexión', 'Tarda en contestar', 'Con otra versión', 'Sin emparejar']);
   });
 });
 
@@ -184,6 +206,9 @@ describe('what the bridge says went wrong', () => {
     expect(problemOfError(new Error('the Mac did not answer (Unreachable)'))).toBe('unreachable');
     expect(problemOfError(new Error('TokenRefused'))).toBe('refused');
     expect(problemOfError(new Error('NotPaired'))).toBe('refused');
+    expect(problemOfError(new Error('LinkError.Version'))).toBe('otherVersion');
+    expect(problemOfError(new Error('LinkError.Slow'))).toBe('slow');
+    expect(problemOfError(new Error('LinkError.Dropped'))).toBe('dropped');
     expect(problemOfError(new Error('something else'))).toBe('failed');
     expect(problemOfError('text')).toBe('failed');
   });

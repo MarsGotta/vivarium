@@ -16,15 +16,17 @@ import { RulesStore } from '../state/rules.store';
 import { VoiceStore } from '../state/voice.store';
 import { NotASpace } from '../features/not-a-space';
 import { AuthorPage, Workspace } from '../features/workspace';
+import { HeldForms } from '../state/held-forms';
 import { SpaceStore } from '../state/space.store';
 import { WorkStore } from '../state/work.store';
+import { UnsavedDialog } from './unsaved-dialog';
 
 type Screen = 'loading' | 'library' | 'notASpace' | 'voice' | 'workspace' | 'authorSpace' | 'newTree';
 
 @Component({
   selector: 'vv-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AuthorSpace, BringIn, Connections, Library, NewTree, NotASpace, AuthorPage, Workspace],
+  imports: [AuthorSpace, BringIn, Connections, Library, NewTree, NotASpace, AuthorPage, UnsavedDialog, Workspace],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
@@ -63,6 +65,7 @@ export class App {
     // Another folder became the author space: whatever was open belongs to the one it left.
     const engine = inject(Engine);
     const pages = inject(AuthorPages);
+    inject(HeldForms).holdForSettings();
     void engine.onSpaceChanged(() => {
       pages.dropAll();
       void this.work.closeWork();

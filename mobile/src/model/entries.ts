@@ -8,7 +8,7 @@ import { es, fill } from '@ui/copy/es';
 
 import { ai } from './copy';
 import { voiceCopy } from './notebook-copy';
-import type { AiReply, Queued, Standing } from './ai';
+import { waitingWord, type AiReply, type Queued, type Standing } from './ai';
 
 /** What a queued request the Mac took started, when it is no conversation of the chat. */
 const NOT_CONVERSATIONS: readonly string[] = ['draft', 'polish', 'canon', 'models', 'spelling'];
@@ -54,8 +54,7 @@ export function polishPress(row: PolishRow): { readonly kind: 'discard'; readonl
 }
 
 function queueStateWord(item: Queued): string {
-  if (item.state === 'waiting') return item.reason?.startsWith('busy') ? ai.busy : ai.waiting;
-  return ai.refused;
+  return item.state === 'waiting' ? waitingWord(item) : ai.refused;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -143,7 +142,7 @@ export function canonEntry(input: {
   const waiting = queue.find((item) => item.kind === 'canon' && item.call?.document === id) ?? null;
   const view = theirs?.view ?? mine;
   const open = view ? view.lines.some((line) => line.speaker === null) : false;
-  const ready = standing === 'ready' || standing === 'away';
+  const ready = standing !== 'none' && standing !== 'noAgent';
   return { view, note: attributionNote(theirs, waiting), waiting, canAttribute: ready && open && waiting === null && !theirs?.running };
 }
 

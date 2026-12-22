@@ -7,7 +7,7 @@ use std::sync::mpsc;
 
 use super::phone_sync_tests::{Test, World, a_new_tree, git, world_synced};
 use super::{Engine, TreeRecord};
-use crate::hub::{MacTarget, Session};
+use crate::hub::MacTarget;
 use crate::mac_ai::{AiCall, AiReply};
 use crate::store;
 
@@ -125,7 +125,7 @@ async fn a_tree_created_while_the_mac_is_away_has_its_decisions_written_in_the_m
 
 /// Asks the Mac to write a record, as the phone's sync does.
 async fn send(world: &World, id: &str, record: &TreeRecord) -> Result<AiReply, Box<dyn Error>> {
-    let mut session = Session::open(&world.me, &world.target).await?;
+    let mut session = world.phone.engine.session(&world.me, &world.target).await?;
     let call = AiCall::RecordTree {
         id: id.to_owned(),
         record: record.clone(),

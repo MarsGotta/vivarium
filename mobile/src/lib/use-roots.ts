@@ -1,10 +1,9 @@
 // The reads of the Raíces screens, taken from the open space once for each thing they ask for.
-import { useMemo } from 'react';
-
 import type { CanonDocument, RootCatalogue } from '@engine/bindings';
 
 import { attempt, readCanonDocuments, readCatalogue, type RootsReads } from '../model/roots-reads';
 import { useSpace } from './space-context';
+import { useEngine } from './use-fresh';
 
 /** The space as the Raíces reads see it: the bridge's handle holds the methods the reads name. */
 export function useReads(): RootsReads | null {
@@ -17,7 +16,7 @@ export function useCatalogue(): { catalogue: RootCatalogue | null; canon: CanonD
   const reads = useReads();
   const { current } = useSpace();
   const workId = current?.id ?? null;
-  return useMemo(() => {
+  return useEngine(() => {
     if (!reads || !workId) return { catalogue: null, canon: [], workId };
     return { catalogue: attempt(() => readCatalogue(reads, workId)), canon: attempt(() => readCanonDocuments(reads, workId)) ?? [], workId };
   }, [reads, workId]);

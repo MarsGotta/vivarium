@@ -1,7 +1,7 @@
 // Keeping the phone and its Mac the same, without the phone: what Ajustes says about it in few words, how a text both sides changed is
 // laid out for the sheet, when a sync runs and when the first copy starts. Pure, so Jest can run it.
 import { hub, sync as words } from './copy';
-import type { LinkState } from './link';
+import { problemOfError, refusalOf, type LinkState } from './link';
 
 /** One passage both sides changed (`Hunk` in the engine). */
 export interface Hunk {
@@ -77,11 +77,26 @@ export function parseProgress(json: string | undefined): Progress | null {
 const fill = (text: string, values: object): string => text.replace(/\{(\w+)\}/g, (_, key: string) => String((values as Record<string, unknown>)[key] ?? ''));
 
 /** What the line under the Mac's row says. */
-export type SyncKind = 'none' | 'offline' | 'upToDate' | 'pending' | 'running' | 'choose';
+export type SyncKind = 'none' | 'offline' | 'upToDate' | 'pending' | 'running' | 'choose' | 'problem';
+
+/** Why the last sync did not finish, in the words of `sync.problems`. */
+export type SyncProblem = keyof typeof words.problems;
+
+/** What a failed sync tells her. Null when it is about the Mac itself (away, slow, another version, not paired): the link says that. */
+export function syncProblemOf(error: unknown): SyncProblem | null {
+  const reason = refusalOf(error);
+  if (reason !== null) return reason in words.problems ? (reason as SyncProblem) : 'failed';
+  const problem = problemOfError(error);
+  if (problem === 'dropped') return 'dropped';
+  if (problem !== 'failed') return null;
+  return /\bChanged\b/.test(String(error)) ? 'changed' : 'failed';
+}
 
 export interface SyncLine {
   readonly kind: SyncKind;
   readonly text: string;
+  /** Why nothing passes and what she can do, below the text. */
+  readonly detail?: string;
 }
 
 export interface Standing {
@@ -89,6 +104,8 @@ export interface Standing {
   readonly running: boolean;
   readonly progress: Progress | null;
   readonly link: LinkState;
+  /** Why the last sync did not finish, until one does. */
+  readonly problem?: SyncProblem | null;
 }
 
 export const chooseText = (count: number): string => fill(count === 1 ? words.choose.one : words.choose.many, { count });
@@ -109,11 +126,13 @@ export function progressText(progress: Progress | null): string {
 }
 
 /** The one line of Ajustes › Conexiones: a text that waits for her comes first, then a sync that runs, then what is left to pass. */
-export function syncLine({ state, running, progress, link }: Standing): SyncLine {
+export function syncLine({ state, running, progress, link, problem }: Standing): SyncLine {
   if (link.kind === 'none') return { kind: 'none', text: '' };
   if (running) return { kind: 'running', text: progressText(progress) };
   if (state.conflicts.length > 0) return { kind: 'choose', text: chooseText(state.conflicts.length) };
-  if (link.kind === 'offline' || link.kind === 'forgotten') return { kind: 'offline', text: hub.state.offline };
+  if (link.kind === 'offline') return { kind: 'offline', text: hub.state.offline };
+  if (link.kind !== 'connected' && link.kind !== 'checking') return { kind: 'offline', text: words.notPassed, detail: words.link[link.kind] };
+  if (problem) return { kind: 'problem', text: words.notPassed, detail: words.problems[problem] };
   if (state.files > 0 || state.snapshots > 0) return { kind: 'pending', text: words.pending };
   return { kind: 'upToDate', text: words.upToDate };
 }
@@ -269,15 +288,18 @@ export interface Beginning {
   readonly based: boolean;
   readonly running: boolean;
   readonly link: LinkState;
+  /** The last try did not finish: the next one is hers, or the next time the app comes forward. */
+  readonly failed?: boolean;
 }
 
 /** A phone with no works that has a paired Mac asks it for its author space by itself. */
 export function startsFirstCopy(now: Beginning): boolean {
-  return mayRun(now) && now.works === 0 && !now.based;
+  return mayRun(now) && now.works === 0 && !now.based && !now.failed;
 }
 
 /** While it runs the library says so quietly, and does not push her to start a tree. */
-export function firstCopyLine(now: { paired: boolean; works: number; running: boolean; progress: Progress | null }): string | null {
-  if (!now.paired || now.works > 0 || !now.running) return null;
+export function firstCopyLine(now: { paired: boolean; works: number; running: boolean; progress: Progress | null; problem?: SyncProblem | null }): string | null {
+  if (!now.paired || now.works > 0) return null;
+  if (!now.running) return now.problem ? words.problems[now.problem] : null;
   return now.progress?.stage === 'receiving' && now.progress.total > 0 ? progressText(now.progress) : words.firstCopy;
 }

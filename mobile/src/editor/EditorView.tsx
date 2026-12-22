@@ -41,18 +41,26 @@ interface Props {
   /** The author pressed a marked word. */
   readonly onSpellMenu?: (target: SpellingTarget) => void;
   readonly onError?: (message: string) => void;
+  /** The page's process was ended and its text is gone: the screen gives `blocks` as the file holds them now. */
+  readonly onLost?: () => void;
   readonly testID?: string;
 }
 
+/** Something asked of the page, waiting for its answer. */
+interface Waiting<T> {
+  readonly resolve: (value: T) => void;
+  readonly reject: (error: Error) => void;
+}
+
 export const EditorView = forwardRef<EditorHandle, Props>(function EditorView(props, ref) {
-  const { blocks, verse = false, scheme, backgroundColor, onLoaded, onEdit, onEdits, onFocus, onLeaf, onSpellEdited, onSpellMenu, onError, editable = true, testID } = props;
+  const { blocks, verse = false, scheme, backgroundColor, onLoaded, onEdit, onEdits, onFocus, onLeaf, onSpellEdited, onSpellMenu, onError, onLost, editable = true, testID } = props;
   const web = useRef<WebView<object>>(null);
   const ready = useRef(false);
   const queue = useRef<ToEditor[]>([]);
-  const requests = useRef(new Map<number, (reply: { edits: BlockEdit[]; typed: number; review: CommentEditState }) => void>());
-  const questions = useRef(new Map<number, (answer: Answer) => void>());
+  const requests = useRef(new Map<number, Waiting<{ edits: BlockEdit[]; typed: number; review: CommentEditState }>>());
+  const questions = useRef(new Map<number, Waiting<Answer>>());
   const counter = useRef(0);
-  const loads = useRef<(() => void)[]>([]);
+  const loads = useRef<Waiting<void>[]>([]);
   const { text } = useLook();
   const latest = useRef({ blocks, verse, scheme, text });
   latest.current = { blocks, verse, scheme, text };
@@ -67,20 +75,20 @@ export const EditorView = forwardRef<EditorHandle, Props>(function EditorView(pr
     () => ({
       send,
       load: (next, nextVerse = false) =>
-        new Promise<void>((resolve) => {
-          loads.current.push(resolve);
+        new Promise<void>((resolve, reject) => {
+          loads.current.push({ resolve, reject });
           send({ type: 'load', blocks: [...next], verse: nextVerse });
         }),
       edits: () =>
-        new Promise((resolve) => {
+        new Promise((resolve, reject) => {
           counter.current += 1;
-          requests.current.set(counter.current, resolve);
+          requests.current.set(counter.current, { resolve, reject });
           send({ type: 'request', request: counter.current });
         }),
       ask: (question) =>
-        new Promise((resolve) => {
+        new Promise((resolve, reject) => {
           counter.current += 1;
-          questions.current.set(counter.current, resolve as (answer: Answer) => void);
+          questions.current.set(counter.current, { resolve: resolve as (answer: Answer) => void, reject });
           send({ type: 'ask', request: counter.current, question });
         }),
     }),
@@ -110,13 +118,13 @@ export const EditorView = forwardRef<EditorHandle, Props>(function EditorView(pr
           break;
         }
         case 'loaded':
-          loads.current.shift()?.();
+          loads.current.shift()?.resolve();
           onLoaded?.(message.blocks);
           break;
         case 'edits': {
           if (message.request === null) onEdits?.(message.edits, message.typed);
           else {
-            requests.current.get(message.request)?.({ edits: message.edits, typed: message.typed, review: message.review });
+            requests.current.get(message.request)?.resolve({ edits: message.edits, typed: message.typed, review: message.review });
             requests.current.delete(message.request);
           }
           break;
@@ -125,7 +133,7 @@ export const EditorView = forwardRef<EditorHandle, Props>(function EditorView(pr
           onFocus?.(message.focused);
           break;
         case 'answer':
-          questions.current.get(message.request)?.(message.answer);
+          questions.current.get(message.request)?.resolve(message.answer);
           questions.current.delete(message.request);
           break;
         case 'leaf':
@@ -148,6 +156,20 @@ export const EditorView = forwardRef<EditorHandle, Props>(function EditorView(pr
     [onEdit, onEdits, onFocus, onLeaf, onSpellEdited, onSpellMenu, onError, onLoaded],
   );
 
+  /** The process is gone: nothing asked of it will be answered, and nothing waiting to be sent to it is about its next page. */
+  const lost = useCallback(() => {
+    ready.current = false;
+    queue.current = [];
+    const gone = new Error('the editor page was closed by the system');
+    const waiting = [...requests.current.values(), ...questions.current.values(), ...loads.current];
+    requests.current.clear();
+    questions.current.clear();
+    loads.current = [];
+    for (const { reject } of waiting) reject(gone);
+    onLost?.();
+    web.current?.reload();
+  }, [onLost]);
+
   return (
     <WebView<object>
       ref={web}
@@ -156,10 +178,7 @@ export const EditorView = forwardRef<EditorHandle, Props>(function EditorView(pr
       originWhitelist={['about:*']}
       onMessage={onMessage}
       // iOS ends a WebView's web process when memory runs short: the page comes back empty, so it is loaded again.
-      onContentProcessDidTerminate={() => {
-        ready.current = false;
-        web.current?.reload();
-      }}
+      onContentProcessDidTerminate={lost}
       hideKeyboardAccessoryView
       keyboardDisplayRequiresUserAction={false}
       automaticallyAdjustContentInsets={false}

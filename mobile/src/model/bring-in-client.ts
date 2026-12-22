@@ -3,7 +3,7 @@
 // here it is a port, so Jest runs it.
 import type { Migration, MigrationOffer } from '@engine/bindings';
 
-import type { LinkParts, LinkSource } from './ai-client';
+import { refusedSync, type LinkParts, type LinkSource } from './ai-client';
 import { parseReply, type BringInReply, type CopiedFolder } from './bring-in';
 import { problemOfError } from './link';
 
@@ -75,7 +75,7 @@ export class BringInClient {
     if (!options) return { kind: 'away' };
     for (const link of options) {
       try {
-        return { kind: 'reply', reply: parseReply(await this.space.bringInAsk(link, JSON.stringify(call), syncFirst)) };
+        return { kind: 'reply', reply: await this.space.bringInAsk(link, JSON.stringify(call), syncFirst).then(parseReply, refusedSync) };
       } catch (error) {
         this.lastError = String(error);
         if (problemOfError(error) !== 'unreachable') return { kind: 'away' };

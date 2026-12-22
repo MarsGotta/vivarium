@@ -22,7 +22,7 @@ jest.mock('../src/screens/Health', () => ({
   useHealth: () => ({ rows: Array.from({ length: mockWarnings }, (_unused, at) => ({ key: String(at), text: 'aviso' })), reload: () => undefined, meta: undefined }),
 }));
 let mockParams: Record<string, string> = {};
-jest.mock('expo-router', () => ({ router: { navigate: jest.fn(), push: jest.fn() }, useLocalSearchParams: () => mockParams }));
+jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: jest.fn() }, useLocalSearchParams: () => mockParams }));
 // What the bridge reads for the pages: the Mac's models as the phone keeps them, her settings, her voice.
 const mockReads = {
   voice: () => JSON.stringify(voice),
@@ -98,8 +98,24 @@ describe('Ajustes › Conexiones', () => {
     expect(rows()[3]).toBe('Conectar');
     mockHub = { mac, state: { kind: 'forgotten' }, facts: null, refresh: async () => undefined };
     const [macRow, , , connect] = rows();
-    expect(macRow).toContain('Sin conexión');
+    expect(macRow).toContain('Sin emparejar');
     expect(connect).toBe('Conectar');
+  });
+
+  it('tells a slow Mac and one of another version apart, and offers no new pairing for them', () => {
+    mockHub = { mac, state: { kind: 'slow' }, facts: null, refresh: async () => undefined };
+    expect(rows()[0]).toContain('Tarda en contestar');
+    expect(rows()[3]).toBe('');
+    mockHub = { mac, state: { kind: 'version' }, facts: null, refresh: async () => undefined };
+    expect(rows()[0]).toContain('Con otra versión');
+    expect(rows()[3]).toBe('');
+  });
+
+  it('says nothing of Claude and Codex while the Mac has not heard from them', () => {
+    mockHub = { mac, state: { kind: 'connected', route: 'wifi' }, facts: { name: 'Mac de prueba', claude: null, codex: null }, refresh: async () => undefined };
+    const [, claude, codex] = rows();
+    expect(claude).toContain('—');
+    expect(codex).toContain('—');
   });
 });
 

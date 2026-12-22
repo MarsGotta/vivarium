@@ -1,8 +1,32 @@
-import { ChangeDetectionStrategy, Component, type ElementRef, afterRenderEffect, computed, effect, inject, linkedSignal, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, type ElementRef, afterRenderEffect, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { KiButton, KiDialog, KiInput, KiOption, KiSelect } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
+import type { SceneInfo } from '../../engine/bindings';
 import { presentText, sceneChanged, sceneData } from '../../rules/scenes';
+import { HeldForms, heldForm } from '../../state/held-forms';
 import { SceneStore } from '../../state/scenes.store';
+import { WorkStore } from '../../state/work.store';
+
+interface SceneFields {
+  readonly when: string;
+  readonly place: string;
+  readonly present: string;
+  readonly kind: string;
+}
+
+/** What she has typed about a scene and not saved, with what tells the scene from the others of its part. */
+interface SceneWords {
+  readonly fields: Partial<SceneFields>;
+  readonly seen: SceneFields;
+  readonly excerpt: string;
+  readonly scenes: number;
+}
+
+const FIELDS = ['when', 'place', 'present', 'kind'] as const;
+
+function fieldsOf(scene: SceneInfo | null): SceneFields {
+  return { when: scene?.when ?? '', place: scene?.place ?? '', present: presentText(scene?.present ?? []), kind: scene?.kind ?? '' };
+}
 
 /**
  * The small popover that hangs from a scene's divider: what the author says about the scene (when it
@@ -15,7 +39,7 @@ import { SceneStore } from '../../state/scenes.store';
   imports: [KiButton, KiDialog, KiInput, KiOption, KiSelect],
   templateUrl: './scene-popover.html',
   styleUrl: './scene-popover.css',
-  host: { '(document:keydown.escape)': 'close()', '(document:pointerdown)': 'outside($event)' },
+  host: { '(document:keydown.escape)': 'cancel()', '(document:pointerdown)': 'outside($event)' },
 })
 export class ScenePopover {
   protected readonly scenes = inject(SceneStore);
@@ -31,14 +55,27 @@ export class ScenePopover {
     return open ? this.scenes.open().find((scene) => scene.index === open.index) ?? null : null;
   });
   protected readonly title = computed(() => fill(this.copy.dialog, { n: String((this.scene()?.index ?? 0) + 1) }));
-  protected readonly fields = linkedSignal(() => {
-    const scene = this.scene();
-    return {
-      when: scene?.when ?? '',
-      place: scene?.place ?? '',
-      present: presentText(scene?.present ?? []),
-      kind: scene?.kind ?? '',
-    };
+  private readonly work = inject(WorkStore);
+  private readonly forms = inject(HeldForms);
+  private readonly part = computed(() => this.work.current()?.id ?? null);
+  /** A scene has a name of its own only when something refers to it; the others go by their place in the part. */
+  private readonly heldKey = computed(() => `scene/${this.work.work()?.id ?? ''}/${this.work.current()?.id ?? ''}/${this.scene()?.id ?? this.at()?.index ?? ''}`);
+  /** Her words stay when the popover closes over them: Escape lets them go. */
+  private readonly words = heldForm<SceneWords | null>(this.heldKey, () => {
+    const [work, id] = [this.work.work()?.id, this.work.current()?.id];
+    return { name: es.unsaved.where.scene, show: () => work && id && this.work.openRequested(work, { place: { kind: 'branch', id } }) };
+  }, null);
+  protected readonly fields = computed<SceneFields>(() => ({ ...fieldsOf(this.scene()), ...this.words()?.fields }));
+  /**
+   * Whether she has to look before she saves: the words may be another scene's (the part has more scenes or fewer than when she wrote
+   * them, and this one starts otherwise), or the file says something else now where she typed.
+   */
+  protected readonly unsure = computed(() => {
+    const [words, scene] = [this.words(), this.scene()];
+    if (!words || !scene) return false;
+    const now = fieldsOf(scene);
+    return (words.scenes !== this.scenes.open().length && words.excerpt !== scene.excerpt)
+      || FIELDS.some((field) => words.fields[field] !== undefined && words.seen[field] !== now[field]);
   });
   protected readonly dirty = computed(() => {
     const scene = this.scene();
@@ -63,6 +100,9 @@ export class ScenePopover {
   constructor() {
     afterRenderEffect({ write: () => this.form()?.nativeElement.showPopover() });
     effect(() => {
+      if (this.part() !== null) untracked(() => this.close());
+    });
+    effect(() => {
       const open = this.at();
       untracked(() => {
         if (open) void this.scenes.suggest(open.index);
@@ -70,12 +110,21 @@ export class ScenePopover {
     });
   }
 
+  private change(typed: Partial<SceneFields>): void {
+    const scene = this.scene();
+    if (!scene) return;
+    const now = this.words() ?? { fields: {}, seen: fieldsOf(scene), excerpt: scene.excerpt, scenes: this.scenes.open().length };
+    const fields = { ...now.fields, ...typed };
+    if (sceneChanged(scene, { ...fieldsOf(scene), ...fields })) this.words.set({ ...now, fields });
+    else this.words.drop();
+  }
+
   protected usePlace(name: string): void {
-    this.fields.update((fields) => ({ ...fields, place: name }));
+    this.change({ place: name });
   }
 
   protected addPresent(name: string): void {
-    this.fields.update((fields) => ({ ...fields, present: presentText([...fields.present.split(',').map((one) => one.trim()).filter(Boolean), name]) }));
+    this.change({ present: presentText([...this.fields().present.split(',').map((one) => one.trim()).filter(Boolean), name]) });
   }
 
   protected useLabel(name: string): string {
@@ -86,17 +135,20 @@ export class ScenePopover {
     return fill(this.suggest.add, { name });
   }
 
-  protected set(field: 'when' | 'place' | 'present' | 'kind', event: Event): void {
+  protected set(field: keyof SceneFields, event: Event): void {
     const target = event.target;
     if (target instanceof HTMLElement && 'value' in target && typeof target.value === 'string') {
-      const value = target.value;
-      this.fields.update((fields) => ({ ...fields, [field]: value }));
+      this.change({ [field]: target.value });
     }
   }
 
   protected chooseKind(event: Event): void {
-    const value = (event.currentTarget as HTMLSelectElement).value;
-    this.fields.update((fields) => ({ ...fields, kind: value }));
+    this.change({ kind: (event.currentTarget as HTMLSelectElement).value });
+  }
+
+  protected cancel(): void {
+    if (this.at() && !this.busy()) this.words.drop();
+    this.close();
   }
 
   protected close(): void {
@@ -115,7 +167,12 @@ export class ScenePopover {
   protected async save(): Promise<void> {
     const open = this.at();
     if (!open || this.busy() || !this.dirty()) return;
-    await this.run(() => this.scenes.save(open.index, sceneData(this.fields())));
+    const key = this.heldKey();
+    await this.run(async () => {
+      const saved = await this.scenes.save(open.index, sceneData(this.fields()));
+      if (saved) this.forms.drop(key);
+      return saved;
+    });
   }
 
   protected async join(): Promise<void> {

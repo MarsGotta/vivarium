@@ -14,8 +14,8 @@
         @if (roots.draft()) {
           <form (submit)="create($event)">
             <h1><input #nameInput [attr.aria-label]="copy.name" [attr.title]="copy.confirmName" [placeholder]="copy.menu"
-              [value]="roots.name()" [readOnly]="roots.busy()" (input)="roots.name.set(nameInput.value)"
-              (keydown.escape)="roots.busy() ? null : roots.leave()" spellcheck="false" autocorrect="off" autocapitalize="off" required /></h1>
+              [value]="roots.name()" [readOnly]="roots.busy()" (input)="roots.changeName(nameInput.value)"
+              (keydown.escape)="roots.busy() ? null : roots.cancelDraft()" spellcheck="false" autocorrect="off" autocapitalize="off" required /></h1>
           </form>
         } @else if (relation() && !renamed()) {
           <vv-root-relation-head />

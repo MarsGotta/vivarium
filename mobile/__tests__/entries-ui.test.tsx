@@ -46,7 +46,7 @@ const mockSpace = {
   reload: jest.fn(),
 };
 
-jest.mock('expo-router', () => ({ router: { navigate: jest.fn(), push: jest.fn(), back: jest.fn(), canGoBack: () => true }, useLocalSearchParams: () => mockParams }));
+jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: jest.fn(), back: jest.fn(), canGoBack: () => true }, useLocalSearchParams: () => mockParams }));
 jest.mock('../src/lib/ai-context', () => ({
   useAi: () => ({ standing: mockStanding, queue: mockQueue, client: mockClient, refresh: jest.fn(), flush: jest.fn(), onSent: () => () => undefined }),
 }));

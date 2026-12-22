@@ -8,24 +8,55 @@ import { TypingSignal } from '../rules/typing-signal';
 import { ancestorsOf, placeToResume, visibleNodes } from '../rules/tree';
 import { NOW, versionName, versionRows, type VersionRow } from '../rules/versions';
 import { EditorBridge } from './editor-bridge';
+import { HeldForms } from './held-forms';
+import { PracticeStore } from './practice.store';
 import { RootStore } from './root.store';
 import { SpaceStore } from './space.store';
 import { bytesOf } from '../engine/media-bytes';
 import { documentName } from '../rules/outline-views';
+import { leaveField } from '../shared/leave-field';
 
 export type SaveState = 'saved' | 'unsaved';
 type ReviewResult = 'done' | 'stale' | 'failed' | 'pending';
 
 /** A branch shown in the editor; a new object each time it is loaded, so the editor knows to show it. */
-export interface Loaded {
-  view: BranchView;
-  revision: string;
-  readingMinutes: WritableSignal<number>;
+export class Loaded {
+  readonly view: BranchView;
+  readonly readingMinutes: WritableSignal<number>;
   /** The planned delivery day of the branch, as the engine last wrote or read it. */
-  planned: WritableSignal<string | null>;
+  readonly planned: WritableSignal<string | null>;
   /** The header image above the part's text: no part of the prose, so it can change on any part. */
-  cover: WritableSignal<PartCoverView | null>;
+  readonly cover: WritableSignal<PartCoverView | null>;
+  private readonly held: Set<string>;
+  private now: string;
+
+  constructor(view: BranchView) {
+    this.view = view;
+    this.readingMinutes = signal(view.readingMinutes);
+    this.planned = signal(view.planned);
+    this.cover = signal(view.cover);
+    this.held = new Set([view.revision]);
+    this.now = view.revision;
+  }
+
+  /** A token for the bytes the file holds, as this branch was last read or saved. */
+  get revision(): string {
+    return this.now;
+  }
+
+  set revision(revision: string) {
+    this.now = revision;
+    this.held.add(revision);
+  }
+
+  /** Whether the file held these bytes since the branch was loaded: the editor numbers its blocks the same way since then. */
+  heldSinceRead(revision: string): boolean {
+    return this.held.has(revision);
+  }
 }
+
+/** What the workspace is asked to put in its centre: a place of the work, a root, the close of a part's cycle, or whatever holds a form she left half filled in. */
+export type PlaceRequest = { place: { kind: PlaceKind; id: string } } | { rootId: string } | { close: string } | { form: () => Promise<unknown> };
 
 /** The author's text and the file disagree: another program changed the file. */
 export interface Conflict {
@@ -81,6 +112,8 @@ export class WorkStore {
   readonly roots = inject(RootStore);
   private readonly space = inject(SpaceStore);
   private readonly bridge = inject(EditorBridge);
+  private readonly practice = inject(PracticeStore);
+  private readonly forms = inject(HeldForms);
   private readonly scheduler = new SaveScheduler(() => this.saveNow(), WINDOW_TIMERS);
   /** Tells the engine she is still typing, lightly, so a version waits for her pause. */
   private readonly typing = new TypingSignal(() => void this.engine.stillTyping().catch(() => undefined));
@@ -94,6 +127,8 @@ export class WorkStore {
   private keptTyping = -1;
   private editorTransition: Promise<void> | null = null;
   private readonly changingEditor = signal(false);
+  /** An operation holds the text: nothing can be typed until it ends. */
+  private frozen = false;
   readonly editorBusy = this.changingEditor.asReadonly();
   private readonly branchStatus = signal<BranchStatus | null>(null);
   /** The part whose approved or published text the author unlocked, for as long as it stays open. */
@@ -134,7 +169,7 @@ export class WorkStore {
   /** Counts the author's edits, so a check can notice the text changed after it read. */
   readonly editSerial = signal(0);
   /** A place or a root the Settings window asked for, once its work is open: the workspace opens it and clears this. */
-  readonly openRequest = signal<{ place: { kind: PlaceKind; id: string } } | { rootId: string } | null>(null);
+  readonly openRequest = signal<PlaceRequest | null>(null);
   readonly mentionDestination = signal<{ loaded: Loaded; row: MentionRow } | null>(null);
   readonly commentCards = signal<CommentCard[] | null>(null);
   readonly activeComment = signal<string | null>(null);
@@ -179,6 +214,10 @@ export class WorkStore {
 
   constructor() {
     this.engine.onBranchChangedOutside((change) => void this.onOutside(change)).catch(() => undefined);
+    this.roots.comeBackTo = (work, { kind, group, word }) => this.openRequested(work, { form: () => this.enterRoots(() => {
+      this.roots.prepare(kind, group, word);
+      return Promise.resolve();
+    }) });
     this.engine.onCloseRequested(() => void this.closeApp()).catch(() => undefined);
     this.engine.onVersionsChanged(() => {
       void this.loadVersions();
@@ -321,9 +360,11 @@ export class WorkStore {
     }
   }
 
-  /** Opens what the Settings window asked for in `workId`: that work first when another is open or none is, then the place. */
-  async openRequested(workId: string, request: { place: { kind: PlaceKind; id: string } } | { rootId: string }): Promise<void> {
+  /** Opens what the Settings window, or the question on closing, asked for in `workId`: that work first when another is open or none is, then the place. */
+  async openRequested(workId: string, request: PlaceRequest): Promise<void> {
     if (this.work()?.id !== workId) {
+      // The practice guide stands in the workspace this work takes with it: what she typed there is saved first.
+      if (!await this.practice.settle()) return;
       if (this.work()) await this.closeWork();
       await this.openWork(workId);
     }
@@ -1075,7 +1116,7 @@ export class WorkStore {
   private async refreshAfterWriteConflict(workId: string, branchId: string): Promise<void> {
     const loaded = this.loadedBranch(workId, branchId);
     if (!loaded) return;
-    if (this.scheduler.unsaved) this.askWhichToKeep(nowInSeconds());
+    if (this.scheduler.unsaved && !this.writingParagraph()) this.askWhichToKeep(nowInSeconds());
     else await this.reloadOutside(workId, loaded, undefined, true).catch(() => undefined);
   }
 
@@ -1095,6 +1136,7 @@ export class WorkStore {
     if (!work || !view) return;
     const fresh = await this.engine.openBranch(work.id, view.id);
     this.conflict.set(null);
+    this.bridge.editor?.letParagraphGo();
     this.show(fresh);
   }
 
@@ -1138,11 +1180,22 @@ export class WorkStore {
     this.conflict.update((open) => (open ? { ...open, differences: shown } : open));
   }
 
-  /** The app is closing: what is unsaved is saved first, and the window stays open when it cannot be. */
-  private async closeApp(): Promise<void> {
+  /**
+   * Closes the app once everything she wrote is saved. When something could not be saved the app stays open with its notice, and
+   * with a form half filled in it stays on that form and asks, unless she has said to close without it.
+   */
+  async closeApp(withoutForms = false): Promise<void> {
+    leaveField();
     await this.workOpening;
     await this.editorTransition?.catch(() => undefined);
-    await this.withSettledEditor(() => this.engine.confirmClose());
+    await this.roots.mediaSettled();
+    if (!await this.practice.settle()) return;
+    let unsaved = false;
+    await this.withSettledEditor(async () => {
+      unsaved = !await this.forms.settle() && !withoutForms;
+      if (!unsaved) await this.engine.confirmClose();
+    });
+    if (unsaved) this.forms.ask();
   }
 
   /** Serializes branch operations. Metadata changes can hold autosave while editing continues. */
@@ -1172,8 +1225,10 @@ export class WorkStore {
     const editor = this.bridge.editor;
     // Turning the text read-only takes the caret out of it: it goes back where it was when the text opens again.
     const focused = editor?.hasFocus() ?? false;
+    this.frozen = true;
     editor?.setEditable(false);
     return () => {
+      this.frozen = false;
       if (this.bridge.editor !== editor) return;
       editor?.setEditable(!this.locked());
       if (focused && !this.locked()) editor?.focusCaret();
@@ -1213,15 +1268,20 @@ export class WorkStore {
   /** Shows a branch in the editor. `keepHistory` is for a change the engine made to the part already in it: what was typed stays undoable. */
   private show(view: BranchView, keepHistory = false): void {
     this.mentionDestination.set(null);
-    if (this.loaded()?.view.id !== view.id) this.versions.set(null);
+    if (this.loaded()?.view.id !== view.id) {
+      this.versions.set(null);
+      this.bridge.editor?.letParagraphGo();
+    }
     this.scheduler.reset();
     this.saveState.set('saved');
+    // Read before the text is: a paragraph written in its Vista puts its words back in it, which is an edit to save.
+    const stamp = this.editSerial();
     // Load the prose and its revision together before another action can take an editor snapshot.
     if (this.loaded()?.view.id !== view.id) this.activeComment.set(null);
     this.putInEditor(view, keepHistory);
     this.setCommentCards(view.comments);
-    this.savedEditSerial.set(this.editSerial());
-    this.loaded.set({ view, revision: view.revision, readingMinutes: signal(view.readingMinutes), planned: signal(view.planned), cover: signal(view.cover) });
+    this.savedEditSerial.set(stamp);
+    this.loaded.set(new Loaded(view));
     this.showBranchStatus(view, view.status);
     this.followLock(view);
     const nodes = this.work()?.nodes ?? [];
@@ -1306,7 +1366,7 @@ export class WorkStore {
       loaded.revision = receipt.revision;
       loaded.readingMinutes.set(receipt.readingMinutes);
     } catch (error) {
-      return this.saveRefused(error);
+      return this.saveRefused(error, work.id, loaded);
     }
     editor.acknowledge(edits);
     this.savedEditSerial.set(stamp);
@@ -1316,8 +1376,10 @@ export class WorkStore {
     return 'saved';
   }
 
-  private saveRefused(error: unknown): SaveResult {
+  private async saveRefused(error: unknown, workId: string, loaded: Loaded): Promise<SaveResult> {
     if (error instanceof EngineError && error.code === 'externalEditConflict') {
+      // The words went with their paragraph into the text as the file holds it now: they are an edit of it, still to be saved.
+      if (await this.followParagraph(workId, loaded)) return 'saved';
       this.askWhichToKeep(nowInSeconds());
       return 'conflict';
     }
@@ -1335,19 +1397,58 @@ export class WorkStore {
     const work = this.work();
     const loaded = this.loaded();
     if (!work || !loaded || change.workId !== work.id || change.branchId !== loaded.view.id) return;
-    if (this.conflict()) {
-      // The question is open and the file changed again: the question presents the newer version.
-      await this.present(change.modifiedAt);
+    // With the question open and the file changed again, the question presents the newer version.
+    if (this.conflict()) await this.present(change.modifiedAt);
+    else if (this.wroteElsewhere()) this.askWhichToKeep(change.modifiedAt);
+    else await this.reloadOutside(work.id, loaded, change.modifiedAt);
+  }
+
+  /** Whether the editor has words to save that are not only those of a paragraph open where its Vista draws it. */
+  private wroteElsewhere(): boolean {
+    return this.scheduler.unsaved && !this.writingParagraph();
+  }
+
+  /** Whether the author has written in a paragraph that is open where its Vista draws it. */
+  private writingParagraph(): boolean {
+    return this.bridge.editor?.paragraphWritten() ?? false;
+  }
+
+  /**
+   * The file changed while the author writes a paragraph where its Vista draws it. When that paragraph is all she has unsaved and it
+   * has one sure place in the file as it is now, the editor shows the file and her words go to that place. False when it is not sure:
+   * the editor keeps what it had, and she has to be asked.
+   */
+  private async followParagraph(workId: string, loaded: Loaded): Promise<boolean> {
+    const editor = this.bridge.editor;
+    if (!editor || !this.writingParagraph()) return false;
+    const theirs = await this.engine.peekBranch(workId, loaded.view.id).catch(() => null);
+    if (this.loaded() !== loaded) return true;
+    if (!theirs || !editor.paragraphFits(theirs.blocks)) return false;
+    const fresh = await this.engine.openBranch(workId, loaded.view.id);
+    if (this.loaded() !== loaded) return true;
+    if (!editor.paragraphFits(fresh.blocks)) return false;
+    this.show(fresh);
+    if (this.frozen) editor.setEditable(false);
+    return true;
+  }
+
+  /** What `followParagraph` does for a change that no save ran into yet; asks which text to keep when it cannot. */
+  private async followOrAsk(workId: string, loaded: Loaded, modifiedAt: number): Promise<void> {
+    await this.scheduler.idle();
+    if (this.loaded() !== loaded || this.conflict()) return;
+    if (this.editorBusy()) {
+      this.deferredOutside.hold({ workId, branchId: loaded.view.id, modifiedAt });
       return;
     }
-    if (this.scheduler.unsaved) {
-      this.askWhichToKeep(change.modifiedAt);
-      return;
-    }
-    await this.reloadOutside(work.id, loaded, change.modifiedAt);
+    if (await this.followParagraph(workId, loaded) || this.conflict()) return;
+    this.askWhichToKeep(modifiedAt);
   }
 
   private async reloadOutside(workId: string, loaded: Loaded, modifiedAt?: number, afterRefusal = false): Promise<void> {
+    if (this.writingParagraph()) {
+      await this.followOrAsk(workId, loaded, modifiedAt ?? nowInSeconds());
+      return;
+    }
     const revision = loaded.revision;
     const fresh = await this.engine.openBranch(workId, loaded.view.id);
     if (this.loaded() !== loaded || loaded.revision !== revision || (this.publishing && !afterRefusal)) return;
@@ -1359,7 +1460,8 @@ export class WorkStore {
       this.deferredOutside.hold({ workId, branchId: loaded.view.id, modifiedAt });
       return;
     }
-    if (this.scheduler.unsaved || this.scheduler.waitingForConflict) {
+    const unsaved = this.scheduler.unsaved && !this.bridge.editor?.paragraphFits(fresh.blocks);
+    if (unsaved || this.scheduler.waitingForConflict) {
       this.askWhichToKeep(modifiedAt);
     } else if (loaded.revision !== fresh.revision) {
       this.show(fresh);
@@ -1398,7 +1500,9 @@ export class WorkStore {
   private keepTypedText(workId: string, branchId: string): void {
     const editor = this.bridge.editor;
     const serial = this.editSerial();
-    if (!editor || serial === this.savedEditSerial() || this.keptTyping === serial) return;
+    // A paragraph being written in its Vista may be saved already: the other program's file has it no more.
+    const typed = serial !== this.savedEditSerial() || this.writingParagraph();
+    if (!editor || !typed || this.keptTyping === serial) return;
     this.keptTyping = serial;
     void this.engine.keepUnsavedText(workId, branchId, editor.edits()).catch(() => undefined);
   }

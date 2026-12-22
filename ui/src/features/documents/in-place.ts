@@ -15,11 +15,12 @@ import {
 import { es } from '../../copy/es';
 import { ProseEditor } from '../../editor/prose-editor';
 import type { Block } from '../../engine/bindings';
-import { type NewParagraph, PARAGRAPH_HOST } from '../../state/paragraph-host';
-import { plainOf } from '../../rules/document-views';
+import { blockKey } from '../../rules/blocks';
+import { type NewParagraph, type OpenParagraph, PARAGRAPH_HOST } from '../../state/paragraph-host';
 
+/** What the blocks say, marks included: the same words made bold are a change too. */
 function textOf(blocks: readonly Block[]): string {
-  return blocks.map((block) => (block.kind === 'paragraph' ? plainOf(block.runs) : JSON.stringify(block))).join('\n');
+  return JSON.stringify(blocks.map(blockKey));
 }
 
 /**
@@ -29,13 +30,14 @@ function textOf(blocks: readonly Block[]): string {
  *   <article class="card" [vvInPlace]="card.blockId">…</article>
  *
  * A double click on the element opens the paragraph in place, in a small editor of the same kind as the document's (TipTap,
- * with bold, italic and lists; no Markdown is shown), with the caret at its end. Escape, or a click outside, saves and closes:
- * the paragraph goes back to the document's editor (provided as `PARAGRAPH_HOST`), which saves it as a block edit of that
- * paragraph through the engine's store, with the revision check of every save; another program's change brings the usual
- * question. Nothing is saved when the text did not change.
+ * with bold, italic and lists; no Markdown is shown), with the caret at its end. Each change goes at once to the document's
+ * editor (provided as `PARAGRAPH_HOST`), which saves it as it saves typing: on a pause, and before the author leaves the
+ * document, the work or the app, as a block edit through the engine's store, with the revision check of every save. When another
+ * program changed the file the words follow their paragraph to where it is now, and the usual question comes only when that
+ * place is not sure. Escape, or a click outside, saves and closes; when the save is refused the paragraph stays open.
  *
  * For a paragraph that does not exist yet («Añadir»), give an empty id and `vvInPlaceNew`: the editor opens at once with
- * `start`, and what the author writes goes after `after`. `closed` says, when the editor closes, whether the text was saved.
+ * `start`, and what the author writes goes after `after`. `closed` says, when the editor closes, whether the author changed the text.
  */
 @Component({
   selector: '[vvInPlace]',
@@ -76,7 +78,7 @@ export class InPlace {
   readonly vvInPlace = input.required<string>();
   /** A new paragraph, opened at once. */
   readonly vvInPlaceNew = input<NewParagraph | null>(null);
-  /** The editor closed: whether the text was saved. */
+  /** The editor closed: whether the author changed the text. */
   readonly closed = output<boolean>();
   protected readonly copy = es.docViews;
   protected readonly editing = signal(false);
@@ -85,80 +87,116 @@ export class InPlace {
   private readonly injector = inject(Injector);
   private readonly editorHost = viewChild<ElementRef<HTMLElement>>('editor');
   private prose: ProseEditor | null = null;
+  /** The paragraph in the document's editor, from the double click until the small editor closes. */
+  private paragraph: OpenParagraph | null = null;
   private before = '';
+  private written = false;
   private closing = false;
+  /** Whether the caret was here when the text was held for a moment: it comes back when the text opens again. */
+  private focused = false;
   private readonly outside = (event: PointerEvent): void => {
-    if (event.target instanceof Node && !this.element.contains(event.target)) void this.commit();
+    if (event.target instanceof Node && !this.element.contains(event.target)) void this.leave();
   };
 
   constructor() {
     afterNextRender(() => {
       if (this.vvInPlaceNew()) this.open();
     });
-    inject(DestroyRef).onDestroy(() => this.stop());
+    // Whatever takes the view away, what was typed is in the document's editor already, which saves it.
+    inject(DestroyRef).onDestroy(() => this.release());
   }
 
   /** Opens the paragraph in place. */
   open(event?: Event): void {
-    if (this.editing() || !this.host.editable()) return;
+    if (this.editing()) return;
     const fresh = this.vvInPlaceNew();
     const block = fresh ? fresh.start : this.host.block(this.vvInPlace());
-    if (!block) return;
+    if (!block || !this.host.editable()) {
+      if (fresh) this.closed.emit(false);
+      return;
+    }
     event?.preventDefault();
     // A paragraph drawn inside another's card (a head's example inside the head) opens alone.
     event?.stopPropagation();
     window.getSelection()?.removeAllRanges();
-    this.editing.set(true);
-    afterNextRender(() => this.start(block), { injector: this.injector });
+    void this.begin(fresh);
   }
 
   protected key(event: KeyboardEvent): void {
     if (event.key !== 'Escape' || !this.editing()) return;
     event.preventDefault();
     event.stopPropagation();
-    void this.commit();
+    void this.leave();
+  }
+
+  private async begin(fresh: NewParagraph | null): Promise<void> {
+    // The paragraph the author comes from is being saved: this one opens once that one closed.
+    await this.host.free();
+    if (this.editing()) return;
+    const place = fresh ? { after: fresh.after } : { replace: this.vvInPlace() };
+    const block = fresh ? fresh.start : this.host.block(this.vvInPlace());
+    this.paragraph = block && this.host.open(place, { editable: (on) => this.hold(!on), lost: () => this.close() });
+    if (!block || !this.paragraph) {
+      if (fresh) this.closed.emit(false);
+      return;
+    }
+    this.editing.set(true);
+    afterNextRender(() => this.start(block), { injector: this.injector });
   }
 
   private start(block: Block): void {
     const element = this.editorHost()?.nativeElement;
-    if (!element) return;
+    if (!element || !this.paragraph) return;
     const prose = new ProseEditor({
       element,
       label: this.copy.editorLabel,
       placeholder: this.copy.editorPlaceholder,
       blocks: false,
-      onEdit: () => undefined,
+      onEdit: () => this.typed(),
       onSelection: () => undefined,
       onComment: () => undefined,
     });
     prose.load([block]);
     this.prose = prose;
     this.before = textOf(prose.heldBlocks());
-    this.closing = false;
     document.addEventListener('pointerdown', this.outside, true);
     prose.focus();
   }
 
-  /** Saves what changed and closes. */
-  private async commit(): Promise<void> {
-    const prose = this.prose;
-    if (!prose || this.closing) return;
-    this.closing = true;
-    const blocks = prose.heldBlocks();
-    const text = textOf(blocks);
-    const fresh = this.vvInPlaceNew();
-    const wrote = text !== this.before && text.trim() !== '';
-    let saved = false;
-    if (wrote) {
-      saved = await this.host.put(blocks, fresh ? { after: fresh.after } : { replace: this.vvInPlace() });
-    }
-    this.stop();
-    this.editing.set(false);
-    this.closed.emit(saved);
+  private typed(): void {
+    const blocks = this.prose?.heldBlocks() ?? [];
+    this.written = textOf(blocks) !== this.before;
+    this.paragraph?.write(this.written ? blocks : null);
   }
 
-  private stop(): void {
+  /** The document cannot be typed into for a moment, and then can again. */
+  private hold(held: boolean): void {
+    if (held && this.prose?.hasFocus()) this.focused = true;
+    this.prose?.setEditable(!held);
+    if (held || !this.focused) return;
+    this.focused = false;
+    this.prose?.focusCaret();
+  }
+
+  /** Saves what was typed and closes; when it cannot be saved, the paragraph stays open with its words. */
+  private async leave(): Promise<void> {
+    if (!this.paragraph || this.closing) return;
+    this.closing = true;
+    const saved = await this.paragraph.save().catch(() => false);
+    this.closing = false;
+    if (saved && this.paragraph) this.close();
+  }
+
+  private close(): void {
+    this.release();
+    this.editing.set(false);
+    this.closed.emit(this.written);
+  }
+
+  private release(): void {
     document.removeEventListener('pointerdown', this.outside, true);
+    this.paragraph?.close();
+    this.paragraph = null;
     this.prose?.destroy();
     this.prose = null;
   }

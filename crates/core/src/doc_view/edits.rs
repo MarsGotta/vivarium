@@ -133,22 +133,31 @@ pub fn decide(
     ))
 }
 
-/// The document's text without paragraph `index` and the blank line that set it apart.
+/// The document's text without paragraph `index` and the blank line that set it apart. When the paragraph
+/// was written right under the block before it, the blank line that stays is the one after it: without it,
+/// two quotes or a title and the line above it would be read as one block.
 ///
 /// # Errors
 /// When there is no such paragraph.
 pub fn discard(document: &Document, index: usize) -> Result<String, ViewEditError> {
     let block = paragraph(document, index)?;
     let blocks = document.blocks();
+    let source = document.source();
+    let set_apart = |gap: Range<usize>| source[gap].matches('\n').count() > 1;
     let range = match (
         blocks.get(index + 1),
         index.checked_sub(1).and_then(|at| blocks.get(at)),
     ) {
+        (Some(next), Some(previous))
+            if !set_apart(previous.span.end..block.span.start)
+                && set_apart(block.span.end..next.span.start) =>
+        {
+            previous.span.end..block.span.end
+        }
         (Some(next), _) => block.span.start..next.span.start,
         (None, Some(previous)) => previous.span.end..block.span.end,
         (None, None) => block.span.clone(),
     };
-    let source = document.source();
     Ok(format!(
         "{}{}",
         &source[..range.start],

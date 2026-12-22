@@ -9,6 +9,7 @@ import { emptyQuery, isAsked } from '@ui/rules/canon';
 
 import { es } from '@ui/copy/es';
 
+import { useEngine } from '../lib/use-fresh';
 import { useReads } from '../lib/use-roots';
 import { useSpace } from '../lib/space-context';
 import { episodeRows, hitRow, reader, resultsLine, type LineRow } from '../model/canon';
@@ -93,14 +94,13 @@ function useLaunchPresses(ctl: AttributionController): void {
 
 function useCanon() {
   const reads = useReads();
-  // A sync that brought the Mac's text of a document (a line she confirmed) reads the canon again.
-  const { current, reading } = useSpace();
+  const { current } = useSpace();
   const { work, doc } = useLocalSearchParams<{ work?: string; doc?: string }>();
   const id = work ?? current?.id ?? '';
-  const documents = useMemo(() => (reads && id && reading ? (attempt(() => readCanonDocuments(reads, id)) ?? []) : []), [reads, id, reading]);
+  const documents = useEngine(() => (reads && id ? (attempt(() => readCanonDocuments(reads, id)) ?? []) : []), [reads, id]);
   const [chosen, choose] = useState<string | null>(doc ?? null);
   const open = documents.find((item) => item.id === chosen) ?? documents.find((item) => item.attributed < item.lines) ?? documents.at(-1) ?? null;
-  const view = useMemo(() => (reads && id && open ? attempt(() => readCanonDocument(reads, id, open.id)) : null), [reads, id, open]);
+  const view = useEngine(() => (reads && id && open ? attempt(() => readCanonDocument(reads, id, open.id)) : null), [reads, id, open?.id]);
   return { reads, id, documents, open, view, choose };
 }
 
@@ -114,7 +114,7 @@ export function CanonScreen() {
   const proposals = useMemo(() => (view ? proposalsOf(view) : new Map<string, ProposalLine>()), [view]);
   const [words, setWords] = useState('');
   const asked = { ...emptyQuery(), words: words.trim() };
-  const found = useMemo(() => (reads && id && isAsked(asked) ? attempt(() => readCanonSearch(reads, id, asked)) : null), [reads, id, words]);
+  const found = useEngine(() => (reads && id && isAsked(asked) ? attempt(() => readCanonSearch(reads, id, asked)) : null), [reads, id, words]);
   const model = view ? reader(view) : null;
   const wide = shellFor(width) === 'sidebar';
   // An iPad held upright leaves the detail too narrow for the list beside the lines: the list then goes over them.
@@ -152,7 +152,6 @@ export function CanonScreen() {
     return (
       <Detail tone="paper" testID="canon">
         <DetailBar title={copy.canonTitle}>
-          <BarButton label={copy.canon.import} icon="file-down" disabled testID="bar-import" />
           <BarButton label={copy.canon.attributeAi} icon="sparkles" disabled={!ai.canAttribute} onPress={() => void ai.attribute()} testID="bar-attribute" />
         </DetailBar>
         {documents.length ? (

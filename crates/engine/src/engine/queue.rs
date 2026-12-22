@@ -109,6 +109,7 @@ struct Handle {
     now: crate::ai::Now,
     claude: Weak<crate::ai::claude::Jobs>,
     migrating: Weak<Mutex<std::collections::BTreeSet<String>>>,
+    space_gate: Weak<super::phone_space::SpaceGate>,
     phone: bool,
     phone_ai: Weak<super::phone_ai::PhoneAi>,
 }
@@ -126,6 +127,7 @@ impl Handle {
             now: self.now.clone(),
             claude: self.claude.upgrade()?,
             migrating: self.migrating.upgrade()?,
+            space_gate: self.space_gate.upgrade()?,
             phone: self.phone,
             phone_ai: self.phone_ai.upgrade()?,
         })
@@ -145,6 +147,7 @@ impl Engine {
             now: self.now.clone(),
             claude: Arc::downgrade(&self.claude),
             migrating: Arc::downgrade(&self.migrating),
+            space_gate: Arc::downgrade(&self.space_gate),
             phone: self.phone,
             phone_ai: Arc::downgrade(&self.phone_ai),
         }

@@ -116,7 +116,7 @@ export class Chat {
   }
 
   protected prompt(text: string): void {
-    this.chat.setText(text);
+    this.chat.suggest(text);
     this.composer()?.focus();
   }
 }

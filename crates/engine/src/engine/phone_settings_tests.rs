@@ -65,9 +65,11 @@ fn the_mac_makes_her_spelling_changes_in_order_once_and_answers_how_they_are() -
     let root = space()?;
     let hub = tempfile::tempdir()?;
     let engine = mac(root.path())?;
+    let id = crate::space::keep_id(root.path(), None)?;
     let context = AiContext {
         folder: hub.path(),
         device: "iPhone de prueba",
+        space: Some(&id),
     };
     let edits = vec![
         add("Tidewater"),
@@ -99,9 +101,11 @@ fn a_spelling_read_changes_nothing_and_a_change_the_desktop_refuses_is_refused()
     let root = space()?;
     let hub = tempfile::tempdir()?;
     let engine = mac(root.path())?;
+    let id = crate::space::keep_id(root.path(), None)?;
     let context = AiContext {
         folder: hub.path(),
         device: "iPhone de prueba",
+        space: Some(&id),
     };
     let read = settings_of(&engine.serve_phone_ai(&context, spelling("phone-2", Vec::new())))?;
     assert_eq!(read, SpellingSettings::default());

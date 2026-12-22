@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
+import { type HeldPlace, heldForm } from '../../state/held-forms';
 import { withPhrase, withoutPhrase } from './notebook-rules';
 
 /** The retired phrases of an entry as chips, each with the way to take it away, and a field to add one. */
@@ -32,9 +33,11 @@ import { withPhrase, withoutPhrase } from './notebook-rules';
 })
 export class NotebookPhrases {
   readonly phrases = input.required<readonly string[]>();
+  /** The entry they are for, and the way back to it. */
+  readonly heldAt = input.required<{ readonly key: string; readonly place: HeldPlace }>();
   readonly changed = output<readonly string[]>();
   protected readonly copy = es.notebook.entry;
-  protected readonly draft = signal('');
+  protected readonly draft = heldForm(() => `entry-phrase/${this.heldAt().key}`, () => this.heldAt().place, '');
 
   protected typed(event: Event): void {
     this.draft.set((event.currentTarget as HTMLInputElement).value);
@@ -43,7 +46,7 @@ export class NotebookPhrases {
   protected add(event: Event): void {
     event.preventDefault();
     this.changed.emit(withPhrase(this.phrases(), this.draft()));
-    this.draft.set('');
+    this.draft.drop();
   }
 
   protected remove(phrase: string): void {

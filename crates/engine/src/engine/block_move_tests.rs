@@ -38,6 +38,26 @@ fn with_note(run: &Run) -> Result<(String, String), Box<dyn std::error::Error>> 
     Ok((view.revision, id))
 }
 
+/// Two neighbours leave together and what follows them stays whole, down to the last byte.
+#[test]
+fn neighbouring_blocks_move_together_and_the_text_after_them_stays() -> Test {
+    let run = opened()?;
+    let paragraphs = "Una.\n\nDos, algo más larga.\n\nTres.\n\nCuatro.\n";
+    let front = "---\ntype: Branch\n---\n\n";
+    fs::write(path(&run, PART_2), format!("{front}{paragraphs}"))?;
+    let view = run.engine.open_branch(WORK, PART_2)?;
+    let ids: Vec<String> = view.blocks.iter().map(|b| b.id().to_owned()).collect();
+    run.engine
+        .move_blocks(WORK, PART_2, CHAPTER, &ids[..2], &view.revision)?;
+    assert_eq!(source(&run, PART_2)?, format!("{front}Tres.\n\nCuatro.\n"));
+    assert!(
+        source(&run, CHAPTER)?
+            .trim_end()
+            .ends_with("Una.\n\nDos, algo más larga.")
+    );
+    Ok(())
+}
+
 #[test]
 fn a_comment_moves_to_the_other_part_with_its_bytes_and_both_files_change_together() -> Test {
     let run = opened()?;

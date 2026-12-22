@@ -1,5 +1,6 @@
 import { es, fill } from '../copy/es';
 import type { Conversation, TrayItem } from '../engine/bindings';
+import { dayOf as localDay } from './calendar';
 
 /** «una», «dos»… for a small count; a bigger one is written in digits. */
 export function countWord(count: number): string {
@@ -33,9 +34,9 @@ export function drawnLineByLine(item: TrayItem): boolean {
   return item.operation === 'update' && item.current !== null && (item.kind === 'memory' || item.kind === 'skill');
 }
 
-/** «12 dic» from the day a proposal was made. */
+/** «12 dic» from the moment a proposal was made: her day, also when the moment is written in UTC. */
 export function dayOf(created: string): string {
-  const [, month, day] = /^\d{4}-(\d{2})-(\d{2})/.exec(created) ?? [];
+  const [, month, day] = /^\d{4}-(\d{2})-(\d{2})/.exec(created.endsWith('Z') ? localDay(new Date(created)) : created) ?? [];
   const name = es.tray.months[Number(month) - 1];
   return name && day ? `${Number(day)} ${name}` : '';
 }

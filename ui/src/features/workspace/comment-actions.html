@@ -8,7 +8,7 @@
     } @else if (privateNote()) {
       <ki-button variant="secondary" size="xs" [disabled]="review.busy() || chat.running()" (click)="send(null)">{{ copy.sendToAi }}</ki-button>
     } @else {
-      <ki-button variant="secondary" [size]="actionSize()" [disabled]="review.busy() || chat.running()" (click)="composing.set(true)">{{ copy.reply }}</ki-button>
+      <ki-button variant="secondary" [size]="actionSize()" [disabled]="review.busy() || chat.running()" (click)="replying.begin('')">{{ copy.reply }}</ki-button>
     }
   }
   @if (item().author === 'ai' || item().proposal !== null) {
@@ -19,11 +19,11 @@
   }
 </div>
 @if (composing()) {
-  <textarea #replyText [attr.aria-label]="copy.reply" rows="2" spellcheck="false" autocorrect="off" autocapitalize="off"
-    (keydown.escape)="composing.set(false)"></textarea>
+  <textarea #replyText [attr.aria-label]="copy.reply" [value]="replying()" (input)="replying.set(replyText.value)" rows="2" spellcheck="false" autocorrect="off" autocapitalize="off"
+    (keydown.escape)="replying.drop()"></textarea>
   <div class="review-actions">
-    <ki-button variant="quaternary" size="xs" (click)="composing.set(false)">{{ copy.cancel }}</ki-button>
-    <ki-button variant="secondary" size="xs" [disabled]="!review.canDiscuss() || review.busy() || chat.running()" (click)="send(replyText.value)">{{ copy.send }}</ki-button>
+    <ki-button variant="quaternary" size="xs" (click)="replying.drop()">{{ copy.cancel }}</ki-button>
+    <ki-button variant="secondary" size="xs" [disabled]="!review.canDiscuss() || review.busy() || chat.running()" (click)="send(replying())">{{ copy.send }}</ki-button>
   </div>
 }
 @if (waiting()) {

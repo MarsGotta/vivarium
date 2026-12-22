@@ -99,9 +99,16 @@ export class NotebookStore {
     this.creating.set(kind);
   }
 
-  async create(kind: string, title: string, about: string | null): Promise<void> {
+  /** Opens the page of a kind with its new entry being started. */
+  async showNewEntry(kind: string): Promise<void> {
+    await this.work.openNotebook(null, kind);
+    this.startEntry(kind);
+  }
+
+  /** Creates the entry and opens it. False when it could not be created. */
+  async create(kind: string, title: string, about: string | null): Promise<boolean> {
     const work = this.work.work()?.id;
-    if (!work || this.busy() || !title.trim()) return;
+    if (!work || this.busy() || !title.trim()) return false;
     this.busy.set(true);
     this.issue.set(null);
     try {
@@ -109,8 +116,10 @@ export class NotebookStore {
       this.creating.set(null);
       this.selected.set(made.id);
       this.reload();
+      return true;
     } catch {
       this.issue.set('create');
+      return false;
     } finally {
       this.busy.set(false);
     }

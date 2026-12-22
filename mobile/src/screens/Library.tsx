@@ -79,8 +79,8 @@ function useCards(): { cards: LibraryCard[]; ready: boolean; open: (id: string) 
 function useFirstCopyLine(): string | null {
   const { mac } = useHub();
   const { reading } = useSpace();
-  const { running, progress } = useSync();
-  return firstCopyLine({ paired: mac !== null, works: reading?.works.length ?? 0, running, progress });
+  const { running, progress, problem } = useSync();
+  return firstCopyLine({ paired: mac !== null, works: reading?.works.length ?? 0, running, progress, problem });
 }
 
 function FirstCopy({ line }: { line: string | null }) {

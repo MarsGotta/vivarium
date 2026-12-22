@@ -5,6 +5,7 @@
 //! block after its last one, parted by one blank line.
 
 use std::collections::HashSet;
+use std::ops::Range;
 
 use crate::document::{BlockKind, Document};
 use crate::error::EditError;
@@ -40,19 +41,24 @@ impl Document {
             .map(|&at| self.text_of(&self.blocks()[at]).to_owned())
             .collect();
         let mut source = self.source().to_owned();
-        for &at in gone.iter().rev() {
-            let span = self.blocks()[at].span.clone();
-            // The block goes with the blank line that follows it, or, for the last block, with the one before it.
-            let next = (at + 1..self.blocks().len()).find(|n| !gone.contains(n));
-            let before = (0..at).rev().find(|n| !gone.contains(n));
-            let range = match (next, before) {
-                (Some(next), _) => span.start..self.blocks()[next].span.start,
-                (None, Some(before)) => self.blocks()[before].span.end..span.end,
-                (None, None) => span,
-            };
-            source.replace_range(range, "");
+        // Neighbours that leave together go as one piece: each cut is made from the end of the file, so it never moves
+        // the bytes a later cut names.
+        for run in gone.chunk_by(|a, b| a + 1 == *b).rev() {
+            source.replace_range(self.leaving(run), "");
         }
         Ok((source, texts))
+    }
+
+    /// The bytes that go with a run of neighbouring blocks: the run and the blank line that follows it, or, for the last
+    /// blocks, the one before it.
+    fn leaving(&self, run: &[usize]) -> Range<usize> {
+        let blocks = self.blocks();
+        let (first, last) = (run[0], run[run.len() - 1]);
+        match (blocks.get(last + 1), first.checked_sub(1)) {
+            (Some(next), _) => blocks[first].span.start..next.span.start,
+            (None, Some(before)) => blocks[before].span.end..blocks[last].span.end,
+            (None, None) => blocks[first].span.start..blocks[last].span.end,
+        }
     }
 
     /// The file's text with `texts` after its last block, each parted from the one before by one blank line.
@@ -129,6 +135,34 @@ mod tests {
             target.with_blocks_appended(&moved),
             "---\ntype: Branch\n---\n\nAlfa.\n\nUno.\n\nTres.\r\n"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn any_choice_of_blocks_leaves_every_other_block_with_its_bytes() -> Result<(), EditError> {
+        let words = [
+            "Uno.",
+            "Dos,\ncon dos líneas.",
+            "Tres.",
+            "Cuatro.",
+            "Cinco.",
+        ];
+        for (gap, end) in [("\n\n", "\n"), ("\n\n\n", ""), ("\r\n\r\n", "\r\n")] {
+            let front = "---\ntype: Branch\n---\n\n";
+            let document = Document::parse(format!("{front}{}{end}", words.join(gap)));
+            for choice in 1u32..1 << words.len() {
+                let (gone, stay): (Vec<_>, Vec<_>) =
+                    (0..words.len()).partition(|n| choice & (1 << n) != 0);
+                let named: Vec<String> = gone
+                    .iter()
+                    .map(|&n| document.blocks()[n].id.clone())
+                    .collect();
+                let (left, moved) = document.without_blocks(&named)?;
+                let kept: Vec<&str> = stay.iter().map(|&n| words[n]).collect();
+                assert_eq!(moved, gone.iter().map(|&n| words[n]).collect::<Vec<_>>());
+                assert_eq!(left, format!("{front}{}{end}", kept.join(gap)), "{gone:?}");
+            }
+        }
         Ok(())
     }
 

@@ -29,7 +29,9 @@ jest.mock('expo-router', () => {
     return React.createElement(React.Fragment, null, tabBar({ state: { index: 0, routes: [{ name: mockRoute }] } }), children);
   }
   Tabs.Screen = () => null;
-  return { Tabs, router: { navigate: jest.fn(), replace: jest.fn() }, useSegments: () => ['(shell)', mockRoute] };
+  return {
+    useFocusEffect: () => undefined,
+    Tabs, router: { navigate: jest.fn(), replace: jest.fn() }, useSegments: () => ['(shell)', mockRoute] };
 });
 jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ reading: { author: 'Autora' } }) }));
 jest.mock('../src/screens/Branches', () => ({ SidebarBranches: () => null }));

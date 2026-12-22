@@ -372,29 +372,63 @@ fn space_slips(text: &str, offset: usize, dash_end: usize) -> Vec<RawSlip> {
 }
 
 /// Each pair of straight double quotes becomes «»; an unpaired quote is left alone. The pairs are made
-/// over the whole block, so a quotation that a hard-wrapped line splits is still one pair. A backslash-escaped
-/// quote is not a slip: the bytes `\"` in the source show a plain `"` character, not an opening or closing one,
-/// and neither is a quote inside an inline code span.
+/// over the whole block, so a quotation that a hard-wrapped line splits is still one pair, and where each quote
+/// stands says whether it opens or closes, so one that is missing never turns the pairs after it round. A
+/// backslash-escaped quote is not a slip: the bytes `\"` in the source show a plain `"` character, not an opening
+/// or closing one, and neither is a quote inside an inline code span.
 fn quote_slips(source: &str, code: &[Range<usize>]) -> Vec<RawSlip> {
-    let quotes: Vec<usize> = source
+    let mut out = Vec::new();
+    let mut opened: Option<usize> = None;
+    let quotes = source
         .char_indices()
-        .filter(|(at, c)| *c == '"' && !is_escaped(source, *at) && outside_code(code, *at))
-        .map(|(at, _)| at)
-        .collect();
-    quotes
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .map(|&[open, close]| RawSlip {
-            kind: SlipKind::Quotes,
-            mark: open..close + 1,
-            pieces: vec![
-                (open..open + 1, "«".to_owned()),
-                (close..close + 1, "»".to_owned()),
-            ],
-        })
-        .collect()
+        .filter(|(at, c)| *c == '"' && !is_escaped(source, *at) && outside_code(code, *at));
+    for (at, _) in quotes {
+        opened = match (quote_side(source, at), opened) {
+            (QuoteSide::Opens, _) | (QuoteSide::Either, None) => Some(at),
+            (QuoteSide::Closes, None) => None,
+            (QuoteSide::Closes | QuoteSide::Either, Some(open)) => {
+                out.push(RawSlip {
+                    kind: SlipKind::Quotes,
+                    mark: open..at + 1,
+                    pieces: vec![
+                        (open..open + 1, "«".to_owned()),
+                        (at..at + 1, "»".to_owned()),
+                    ],
+                });
+                None
+            }
+        };
+    }
+    out
 }
+
+/// What a straight quote can be, from the characters beside it.
+#[derive(Clone, Copy)]
+enum QuoteSide {
+    /// A word starts after it and none ends before it.
+    Opens,
+    /// Something ends right before it and no word starts after it.
+    Closes,
+    /// Its neighbours do not tell (`" hola "`).
+    Either,
+}
+
+fn quote_side(source: &str, at: usize) -> QuoteSide {
+    let before = source[..at].chars().next_back();
+    let after = source[at + 1..].chars().next();
+    let word_starts = after.is_some_and(|c| c.is_alphanumeric() || BEFORE_QUOTED.contains(&c));
+    let nothing_ends = before.is_none_or(|c| c.is_whitespace() || BEFORE_WORD.contains(&c));
+    if word_starts && nothing_ends {
+        QuoteSide::Opens
+    } else if !word_starts && before.is_some_and(|c| !c.is_whitespace()) {
+        QuoteSide::Closes
+    } else {
+        QuoteSide::Either
+    }
+}
+
+/// What may stand between an opening quote and its first word.
+const BEFORE_QUOTED: &[char] = &['¿', '¡', '«', '“', '‘', '(', '[', '—', '…', '*', '_'];
 
 /// The characters that may follow a closing `?` or `!`: what closes a quote, a bracket or an emphasis,
 /// and the punctuation after them. A mark followed by a letter (a link's query, `¿Qué?no`) is not one.
@@ -961,6 +995,38 @@ mod tests {
             fixed(&source, &slips),
             format!("{FRONT}Nora dijo «el faro está\nlejos» y calló.\n")
         );
+    }
+
+    #[test]
+    fn a_missing_quote_never_turns_the_pairs_after_it_round() {
+        for (written, want) in [
+            (
+                "Dijo \"uno y calló.\n\"Dos\", respondió.",
+                "Dijo \"uno y calló.\n«Dos», respondió.",
+            ),
+            (
+                "Dijo uno\" y calló.\n\"Dos\", respondió.",
+                "Dijo uno\" y calló.\n«Dos», respondió.",
+            ),
+            (
+                "Dijo \"uno y luego \"dos\" y \"tres\".",
+                "Dijo \"uno y luego «dos» y «tres».",
+            ),
+            (
+                "\"¿Uno?\", y *\"dos\"* (\"tres\").",
+                "«¿Uno?», y *«dos»* («tres»).",
+            ),
+            ("\"*Uno*\" y \"…dos…\".", "«*Uno*» y «…dos…»."),
+            ("Dijo \" uno \" y calló.", "Dijo « uno » y calló."),
+        ] {
+            let source = format!("{FRONT}{written}\n");
+            let slips = check(&Document::parse(source.clone()));
+            let quotes: Vec<Slip> = slips
+                .into_iter()
+                .filter(|slip| slip.kind == SlipKind::Quotes)
+                .collect();
+            assert_eq!(fixed(&source, &quotes), format!("{FRONT}{want}\n"));
+        }
     }
 
     #[test]

@@ -125,7 +125,7 @@ function Layers({ model, onVoice }: { model: ToneModel; onVoice: () => void }) {
       {model.layers.map((layer, at) => {
         const current = layer.key === 'work';
         return (
-          <Pressable key={layer.key} accessibilityRole="button" accessibilityState={{ selected: current, disabled: layer.key !== 'voice' }} disabled={layer.key !== 'voice'} onPress={onVoice} testID={`layer-${layer.key}`} style={{ minHeight: 44, paddingVertical: 10, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: current ? p.mossTint : 'transparent' }}>
+          <Pressable key={layer.key} accessibilityRole={layer.key === 'voice' ? 'button' : undefined} accessibilityState={{ selected: current }} disabled={layer.key !== 'voice'} onPress={onVoice} testID={`layer-${layer.key}`} style={{ minHeight: 44, paddingVertical: 10, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: current ? p.mossTint : 'transparent' }}>
             {at > 0 ? <View style={{ position: 'absolute', top: 0, left: 52, right: 0, height: 1, backgroundColor: p.line }} /> : null}
             <Icon name={icons[layer.key]} size={22} color={p.moss} />
             <Text style={{ flex: 1, fontSize: 17, color: p.ink }}>{layer.title}</Text>
@@ -167,7 +167,7 @@ function Head({ head, wide }: { head: HeadModel; wide: boolean }) {
       {head.example ? (
         <Text style={[prose(false), { marginTop: wide ? 'auto' : 4, padding: wide ? 8 : 8, paddingHorizontal: 10, borderRadius: 6, backgroundColor: p.panel, fontSize: wide ? 13 : 14, lineHeight: wide ? 19 : 20, color: p.inkSoft, overflow: 'hidden' }]}>{head.example}</Text>
       ) : (
-        <Text accessibilityRole="button" accessibilityState={{ disabled: true }} style={{ marginTop: 4, fontSize: 12, color: p.ink4 }}>{`${copy.propose} · ${docCopy.waitsForMac.toLocaleLowerCase('es')}`}</Text>
+        <Text style={{ marginTop: 4, fontSize: 12, color: p.ink4 }}>{`${copy.propose} · ${docCopy.waitsForMac.toLocaleLowerCase('es')}`}</Text>
       )}
     </View>
   );

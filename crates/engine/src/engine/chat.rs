@@ -25,15 +25,12 @@ use crate::settings::Task;
 use crate::store::{self, Directory, Moment, review::Sidecar};
 use crate::{random, tree};
 
-/// What follows a conversation's updates while its reply is written.
-pub(super) type ChatTap = std::sync::Arc<dyn Fn(&Conversation) + Send + Sync>;
-
-/// The channel a run publishes on: the app's own, or, when somebody follows the run, one that shows each chat update to `tap`
-/// before it goes on to the app's.
-fn tapped(events: &Sender<EngineEvent>, tap: Option<ChatTap>) -> Sender<EngineEvent> {
-    let Some(tap) = tap else {
-        return events.clone();
-    };
+/// The channel a run publishes on: each update of its conversation is shown to the phones that follow it before it goes on to the
+/// app's own channel, whoever started the run.
+fn tapped(
+    events: &Sender<EngineEvent>,
+    phones: std::sync::Arc<super::phone_ai::PhoneAi>,
+) -> Sender<EngineEvent> {
     let (sender, receiver) = std::sync::mpsc::channel::<EngineEvent>();
     let onward = events.clone();
     let spawned = std::thread::Builder::new()
@@ -41,7 +38,7 @@ fn tapped(events: &Sender<EngineEvent>, tap: Option<ChatTap>) -> Sender<EngineEv
         .spawn(move || {
             for event in receiver {
                 if let EngineEvent::ChatUpdated(update) = &event {
-                    tap(&update.conversation);
+                    phones.publish(&update.conversation);
                 }
                 let _ = onward.send(event);
             }
@@ -66,6 +63,15 @@ pub(super) struct RunningChat {
 }
 
 impl RunningChat {
+    /// A reply that is being written, for the tests of what follows one and what makes way for it.
+    #[cfg(test)]
+    pub(super) fn in_progress_for_test(id: &str) -> Self {
+        Self {
+            id: id.to_owned(),
+            worker: AgentRun::in_progress_for_test(),
+        }
+    }
+
     pub(super) fn active(&self) -> bool {
         self.worker.active()
     }
@@ -92,20 +98,6 @@ impl Engine {
     /// # Errors
     /// If another run is still active, the branch has changed, or the question cannot be saved.
     pub fn start_chat(&self, work_id: String, request: ChatRequest) -> Result<String, EngineError> {
-        self.start_chat_with(work_id, request, None)
-    }
-
-    /// Starts a chat reply as `start_chat` does, and lets `tap` see every update of the conversation as the engine publishes it:
-    /// the way a phone's run is followed from the hub. Every event still goes where it went.
-    ///
-    /// # Errors
-    /// As `start_chat`.
-    pub(super) fn start_chat_with(
-        &self,
-        work_id: String,
-        request: ChatRequest,
-        tap: Option<ChatTap>,
-    ) -> Result<String, EngineError> {
         let mut server = lock(&self.server);
         // Her question comes first: a run that only proposes a preference waits for the reply.
         server.yield_lessons();
@@ -134,10 +126,12 @@ impl Engine {
             before: serde_json::to_value(conversation.turns.last().ok_or_else(missing_turn)?)
                 .map_err(std::io::Error::other)?,
         };
+        // A phone that follows the conversation knows from now on that it is being answered, before its first words.
+        self.phone_ai.publish(&conversation);
         let worker = chat::start(
             tools,
             agent,
-            tapped(&self.events, tap),
+            tapped(&self.events, self.phone_ai.clone()),
             conversation,
             chat::Turn {
                 audit,

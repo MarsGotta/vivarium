@@ -9,6 +9,7 @@ import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
 import type { MapEdgeDetail, MapView, RelationScenes } from '@engine/bindings';
 import { es, fill } from '@ui/copy/es';
 
+import { useEngine } from '../lib/use-fresh';
 import { useReads } from '../lib/use-roots';
 import { useSpace } from '../lib/space-context';
 import { roots as copy } from '../model/copy';
@@ -256,7 +257,7 @@ function useDetail(
   selection: Selection,
   around: (id: string) => void,
 ): DetailModel | null {
-  return useMemo(() => {
+  return useEngine(() => {
     if (!reads || !view || !drawing || !selection) return null;
     const names = new Map(view.nodes.map((node) => [node.root.id, node.root.name] as const));
     const nodes = new Map(drawing.nodes.map((node) => [node.id, node] as const));
@@ -440,7 +441,7 @@ export function MapScreen() {
   const [filters, setFilters] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [filterOpen, setFilterOpen] = useState(false);
   const [room, setRoom] = useState({ width: 0, height: 0 });
-  const view = useMemo(() => (reads && work ? attempt(() => readMap(reads, work, mode === 'chapter' ? group : null)) : null), [reads, work, mode, group]);
+  const view = useEngine(() => (reads && work ? attempt(() => readMap(reads, work, mode === 'chapter' ? group : null)) : null), [reads, work, mode, group]);
   // A new centre asked for by the route (from a root's card) replaces the one chosen before.
   useEffect(() => {
     if (params.centre) {

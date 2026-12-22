@@ -18,7 +18,7 @@ import { TrayStore } from '../../state/tray.store';
           <span class="vv-meta">{{ entry() }}</span>
         </div>
         @if (tray.count() || !quietWhenEmpty()) {
-        <ki-button id="memory-tray-open" variant="quaternary" size="xs" [attr.aria-label]="copy.openLabel" (click)="memory.view.set({ kind: 'tray' })">{{ copy.open }}</ki-button>
+        <ki-button id="memory-tray-open" variant="quaternary" size="xs" [attr.aria-label]="copy.openLabel" (click)="memory.showTray()">{{ copy.open }}</ki-button>
         }
       </div>
     </section>

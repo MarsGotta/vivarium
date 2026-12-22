@@ -204,6 +204,7 @@ export class Engine {
   readonly menuState = client.menuState;
   readonly onAppMenu = client.onAppMenu;
   readonly openSpaceDocument = client.openSpaceDocument;
+  readonly peekSpaceDocument = client.peekSpaceDocument;
   readonly saveSpaceDocument = client.saveSpaceDocument;
   readonly saveSpaceDocumentEdits = client.saveSpaceDocumentEdits;
   readonly createSpaceDocument = client.createSpaceDocument;
@@ -313,6 +314,12 @@ export class Engine {
   readonly onBranchChangedOutside = client.onBranchChangedOutside;
   readonly onCommentCreated = client.onCommentCreated;
   readonly onCloseRequested = client.onCloseRequested;
+  readonly settingsForms = client.settingsForms;
+  readonly onSettingsForms = client.onSettingsForms;
+  readonly askSettingsForms = client.askSettingsForms;
+  readonly onSettingsFormsAsked = client.onSettingsFormsAsked;
+  readonly returnSettingsForms = client.returnSettingsForms;
+  readonly onSettingsFormsReturned = client.onSettingsFormsReturned;
   readonly documentView = client.documentView;
   readonly guideView = client.guideView;
   readonly documentViewAction = client.documentViewAction;

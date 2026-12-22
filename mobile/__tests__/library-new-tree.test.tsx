@@ -32,7 +32,7 @@ const mockState = { space: mockSpace, reading: mockReading, choose: jest.fn(), r
 jest.mock('../src/lib/space-context', () => ({ useSpace: () => mockState }));
 jest.mock('../src/lib/hub-context', () => ({ useHub: () => ({ mac: null }) }));
 jest.mock('../src/lib/use-sync', () => ({ useSync: () => ({ running: false, progress: null }) }));
-jest.mock('expo-router', () => ({ router: { navigate: jest.fn(), push: (...args: unknown[]) => mockPush(...args) } }));
+jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: (...args: unknown[]) => mockPush(...args) } }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: () => ({ width: mockWidth, height: 852, scale: 3, fontScale: 1 }),

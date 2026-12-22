@@ -389,6 +389,34 @@ fn discarding_takes_away_the_paragraph_and_keeps_every_other_byte() -> Result<()
 }
 
 #[test]
+fn discarding_a_paragraph_written_right_under_a_block_does_not_join_its_neighbours()
+-> Result<(), ViewEditError> {
+    for (source, at, without) in [
+        (
+            "> Una carta.\nFuera.\n\n> Otra carta.\n",
+            1,
+            "> Una carta.\n\n> Otra carta.\n",
+        ),
+        (
+            "# Semilla\nFuera.\n\nLas dos\n---\n",
+            1,
+            "# Semilla\n\nLas dos\n---\n",
+        ),
+        ("Uno.\n\nFuera.\n\nDos.\n", 1, "Uno.\n\nDos.\n"),
+    ] {
+        let document = Document::parse(source.to_owned());
+        let left = discard(&document, at)?;
+        assert_eq!(left, without);
+        assert_eq!(
+            Document::parse(left).blocks().len(),
+            document.blocks().len() - 1,
+            "{source}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
 fn the_marker_decidir_writes_reads_back_as_decided_that_day() {
     let today = Day {
         year: Some(2026),

@@ -177,6 +177,16 @@ describe('the copy of the picked folder', () => {
     expect(copyingLine({ done: 3, total: 12 })).toBe('3 de 12 archivos');
     expect(copyingLine(null)).toBe('Copiando la carpeta…');
     expect(copyFailure(new Error('invalid request: not a folder to bring in'))).toMatch(/no sabe traerla/);
+    // As the bridge throws it: the message names the kind of error and the reason is inside.
+    const thrown = Object.assign(new Error('MobileError.Failed'), { tag: 'Failed', inner: { detail: 'invalid request: not a folder to bring in' } });
+    expect(copyFailure(thrown)).toMatch(/no sabe traerla/);
+  });
+
+  it('says what a folder that cannot travel weighs or holds, and the most there may be', () => {
+    const tooBig = (bytes: bigint, files: bigint) =>
+      Object.assign(new Error('MobileError.FolderTooBig'), { tag: 'FolderTooBig', inner: { bytes, files, mostBytes: 1_073_741_824n, mostFiles: 20_000n } });
+    expect(copyFailure(tooBig(1_400_000_000n, 40n))).toMatch(/ocupa 1,4 GB y a tu Mac pueden viajar 1,07 GB como mucho\. No se ha copiado nada/);
+    expect(copyFailure(tooBig(640_000_000n, 21_300n))).toMatch(/tendrías 21[.\s]300 archivos y a tu Mac pueden viajar 20[.\s]000 como mucho/);
   });
 });
 

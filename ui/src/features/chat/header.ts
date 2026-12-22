@@ -72,7 +72,7 @@ export class ChatHeader {
 
   /** Opens what is waiting to be reviewed, in the memory panel. */
   protected openTray(): void {
-    this.memory.view.set({ kind: 'tray' });
+    this.memory.showTray();
     this.chat.memoryOpen.set(true);
   }
 }

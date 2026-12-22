@@ -15,7 +15,7 @@ import { Icon } from '../ui/Icon';
 import { Btn, Eyebrow } from '../ui/kit';
 import { AppModal } from '../ui/modal';
 import { useInsets } from '../ui/insets';
-import { useHeldText } from '../lib/held-text';
+import { heldText, useHeldText } from '../lib/held-text';
 
 /** `.vm-msg`: her words in moss on the right, the conversation's on a raised bubble on the left. */
 export function Bubble({ mine, dimmed, children, testID }: { mine?: boolean; dimmed?: boolean; children: string; testID?: string }) {
@@ -190,6 +190,8 @@ export function Composer({ onSend, disabled, focusRef, hold }: { onSend: (text: 
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   focusRef.current = { focus: () => input.current?.focus() };
   const ready = text.trim() !== '' && !disabled;
+  // Sent, her words leave the field; what she added while they were on their way stays.
+  const send = () => void onSend(text).then((sent) => sent && heldText(hold) === text && setText(''));
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingLeft: 16, paddingRight: 6, borderRadius: 22, backgroundColor: p.raised, boxShadow: `0 0 0 1px ${p.line2}` }}>
       <TextInput
@@ -208,7 +210,7 @@ export function Composer({ onSend, disabled, focusRef, hold }: { onSend: (text: 
           testID="tree-send"
           accessibilityRole="button"
           accessibilityLabel={es.newTree.send}
-          onPress={() => void onSend(text).then((sent) => sent && setText(''))}
+          onPress={send}
           style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: p.moss }}
         >
           <Icon name="arrow-up" size={20} color={p.onAccent} />

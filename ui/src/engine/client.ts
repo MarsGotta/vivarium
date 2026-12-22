@@ -253,6 +253,14 @@ function speechControl(control: SpeechControl): Promise<void> {
   return request;
 }
 
+/** A form half filled in, as one window of the app hands it to another. */
+export interface HandedForm {
+  readonly key: string;
+  readonly name: string;
+  readonly value: unknown;
+  readonly begun: unknown;
+}
+
 export const client = {
   importMedia,
   importPartCover,
@@ -577,6 +585,7 @@ export const client = {
   /** What the author practises now, read from the practice guide. */
   /** A document the author keeps in the space itself, outside any work: the practice guide or its log. */
   openSpaceDocument: (document: SpaceDocument) => call<SpaceDocumentView>('open_space_document', { document }),
+  peekSpaceDocument: (document: SpaceDocument) => call<SpaceDocumentView>('peek_space_document', { document }),
   saveSpaceDocument: (document: SpaceDocument, text: string, base: string) =>
     call<SpaceDocumentView>('save_space_document', { document, text, base }),
   saveSpaceDocumentEdits: (document: SpaceDocument, edits: readonly BlockEdit[], base: string, keepMine: boolean) =>
@@ -752,6 +761,16 @@ export const client = {
   publishInfo: (workId: string, branchId: string) => call<PublishInfo>('publish_info', { workId, branchId }),
   publishBranch: (workId: string, branchId: string, target: { edits: readonly BlockEdit[] | null; base: string; review: CommentEditState | null }) =>
     call<PublishReceipt>('publish_branch', { workId, branchId, blocks: target.edits, base: target.base, review: target.review }),
+  /** What is half filled in the window of Ajustes goes to the main one, which stays when that one closes. */
+  settingsForms: (forms: readonly HandedForm[]) => emit('settings-forms', forms),
+  onSettingsForms: (handler: (forms: readonly HandedForm[]) => void): Promise<() => void> =>
+    listen<readonly HandedForm[]>('settings-forms', (event) => handler(event.payload)),
+  /** The window of Ajustes has opened and asks for what was left half filled in it; the main one answers with it. */
+  askSettingsForms: () => emit('settings-forms-wanted'),
+  onSettingsFormsAsked: (handler: () => void): Promise<() => void> => listen('settings-forms-wanted', () => handler()),
+  returnSettingsForms: (forms: readonly HandedForm[]) => emit('settings-forms-kept', forms),
+  onSettingsFormsReturned: (handler: (forms: readonly HandedForm[]) => void): Promise<() => void> =>
+    listen<readonly HandedForm[]>('settings-forms-kept', (event) => handler(event.payload)),
   /** Calls `handler` each time the window or the app is asked to close. Returns how to stop. */
   onCloseRequested: (handler: () => void): Promise<() => void> => listen('close-requested', () => handler()),
   /** Calls `handler` each time the engine sees the open branch change on disk. Returns how to stop. */

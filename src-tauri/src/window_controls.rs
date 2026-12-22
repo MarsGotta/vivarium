@@ -154,8 +154,9 @@ mod mac {
 
     /// Puts the three buttons back whenever AppKit moves any of them or the bar that holds them.
     pub(super) fn watch(window: *mut AnyObject) {
-        // SAFETY: see `button`. The notification centre keeps the blocks, and the window outlives the views
-        // it posts for, which are the only reason a block runs.
+        // SAFETY: see `button`. The notification centre keeps the blocks when the window is gone, and a view of
+        // another window can have the address of one of these: the watched window is only used when the view
+        // that moved is in it now, so it is alive.
         unsafe {
             if window.is_null() {
                 return;
@@ -173,8 +174,12 @@ mod mac {
                 container,
             ];
             for view in views.into_iter().filter(|view| !view.is_null()) {
-                let block = RcBlock::new(move |_notification: *mut AnyObject| {
-                    place(window_address as *mut AnyObject);
+                let block = RcBlock::new(move |notification: *mut AnyObject| {
+                    let moved: *mut AnyObject = msg_send![notification, object];
+                    let holder: *mut AnyObject = msg_send![moved, window];
+                    if holder as usize == window_address {
+                        place(holder);
+                    }
                 });
                 let nil: *mut AnyObject = std::ptr::null_mut();
                 let _: *mut AnyObject = msg_send![

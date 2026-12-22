@@ -3,7 +3,9 @@ import type { ChatStage, DraftAction, DraftCursor, DraftState, DraftUpdate, Mode
 import { Engine } from '../engine/engine.service';
 import { ChatStore } from './chat.store';
 import { CommentsStore } from './comments.store';
+import { es } from '../copy/es';
 import { EditorBridge } from './editor-bridge';
+import { heldForm } from './held-forms';
 import { ModelsStore } from './models.store';
 import { SecondReadingStore } from './second-reading.store';
 import { type Loaded, WorkStore } from './work.store';
@@ -16,7 +18,6 @@ interface Target {
 interface Request {
   target: Target;
   cursor: DraftCursor | null;
-  direction: string;
 }
 
 interface DraftEdit {
@@ -49,6 +50,15 @@ export class DraftStore {
   private writing: Promise<boolean> | null = null;
 
   readonly requestDialog = signal<Request | null>(null);
+  /** What she asks of the draft, for the part it is for: kept until it is asked for or cancelled. */
+  readonly direction = heldForm(() => `draft/${this.target()?.work ?? ''}/${this.target()?.loaded.view.id ?? ''}`, () => {
+    const [work, branch] = [this.target()?.work, this.target()?.loaded.view.id];
+    const show = () => work && branch && this.work.openRequested(work, { form: async () => {
+      await this.work.openBranch(branch);
+      await this.openRequest();
+    } });
+    return { name: es.unsaved.where.draft, show };
+  }, '');
   readonly notice = signal<'discarded' | 'stale' | 'error' | null>(null);
   /** Claude stopped the draft at its usage limit: the editor says so and how to carry on. */
   readonly limit = signal(false);
@@ -138,18 +148,27 @@ export class DraftStore {
     const cursor = this.bridge.editor?.draftCursor() ?? null;
     try {
       const direction = await this.engine.draftDirection(target.work, target.loaded.view.id);
-      if (target === this.target()) this.requestDialog.set({ target, cursor, direction });
+      if (target !== this.target()) return;
+      if (!this.direction.typed()) this.direction.begin(direction);
+      this.requestDialog.set({ target, cursor });
     } catch {
       if (target === this.target()) this.notice.set('error');
     }
   }
 
-  async requestDraft(direction: string): Promise<void> {
+  cancelRequest(): void {
+    this.direction.drop();
+    this.requestDialog.set(null);
+  }
+
+  async requestDraft(): Promise<void> {
     const request = this.requestDialog();
+    const direction = this.direction();
     this.requestDialog.set(null);
     if (!request || request.target !== this.target()) return;
     if (await this.work.flushPending() && request.target === this.target()) {
-      await this.generate({ kind: 'request', cursor: request.cursor, direction, model: null }, request.target);
+      const started = await this.generate({ kind: 'request', cursor: request.cursor, direction, model: null }, request.target);
+      if (started && request.target === this.target()) this.direction.drop();
     }
   }
 
@@ -160,8 +179,8 @@ export class DraftStore {
     }
   }
 
-  private async generate(action: DraftAction, target: Target): Promise<void> {
-    if (this.busy() || this.changing()) return;
+  private async generate(action: DraftAction, target: Target): Promise<boolean> {
+    if (this.busy() || this.changing()) return false;
     this.notice.set(null);
     this.limit.set(false);
     this.comments.tab.set('versiones');
@@ -171,6 +190,7 @@ export class DraftStore {
     this.lastRun = { action, target };
     const started = await this.change(target, action);
     if (!started && this.generation() === run) this.generation.set(null);
+    return started;
   }
 
   /** Writes the draft that stopped at Claude's limit with Codex, this time only. */

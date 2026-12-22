@@ -417,6 +417,37 @@ pub(crate) fn appearance(
         .unwrap_or_default())
 }
 
+/// Where the author space keeps its id, in a folder of its own that git passes over: it is no text of hers, so it is in no version and
+/// her repository does not show it as something left to record.
+const ID: &str = ".vivarium/space/id";
+const ID_IGNORED: &str = ".vivarium/space/.gitignore";
+
+/// Whether a text can be the id of an author space.
+pub(crate) fn is_id(text: &str) -> bool {
+    (8..=64).contains(&text.len()) && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+}
+
+/// The lasting id of the author space, when it has one: it goes with the folder wherever it is copied or moved.
+pub(crate) fn id(root: &Path) -> Option<String> {
+    let kept = store::Directory::open(root)
+        .ok()?
+        .read(Path::new(ID))
+        .ok()?;
+    String::from_utf8(kept).ok().filter(|id| is_id(id))
+}
+
+/// Gives the space its id, once: the one it has stays, and otherwise it takes `wanted` or a new one.
+pub(crate) fn keep_id(root: &Path, wanted: Option<&str>) -> std::io::Result<String> {
+    let made = match wanted.filter(|id| is_id(id)) {
+        Some(wanted) => wanted.to_owned(),
+        None => crate::random::uuid()?,
+    };
+    let space = store::Directory::open(root)?;
+    store::create_in(&space, Path::new(ID_IGNORED), b"*\n")?;
+    store::create_in(&space, Path::new(ID), made.as_bytes())?;
+    id(root).ok_or_else(|| std::io::Error::other("the space has no readable id"))
+}
+
 const VERSIONS_KEY: &str = "versions";
 const DECLINED: &str = "declined";
 

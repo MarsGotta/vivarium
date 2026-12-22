@@ -29,9 +29,10 @@ export default function ShellLayout() {
   const { width } = useWindowDimensions();
   const wide = shellFor(width) === 'sidebar';
   const here = lastSegment(useSegments());
-  const { reading } = useSpace();
+  const { reading, freshen } = useSpace();
   const scheme = useScheme();
   const mode = wide ? sidebarMode(here) : null;
+  useEffect(() => freshen?.(), [here, freshen]);
   // The iPad has no «Tú» tab: its menu is the foot of the sidebar.
   useEffect(() => {
     if (wide && here === 'tu') router.replace('/ramas');

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { KiIcon } from '@kimen/angular';
 import { es } from '../../copy/es';
+import { HeldForms } from '../../state/held-forms';
 import { SpaceStore } from '../../state/space.store';
 import { AppearanceSettings } from './appearance-settings';
 import { ConnectionsSettings } from './connections-settings';
@@ -58,5 +59,6 @@ export class Settings {
 
   constructor() {
     void inject(SpaceStore).load();
+    void inject(HeldForms).shareAsSettings().catch(() => undefined);
   }
 }

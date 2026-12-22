@@ -47,9 +47,8 @@ describe('Raíces, the list', () => {
   const list = rootsList(catalogue, tide, documents);
 
   it('draws the views the work has, and the canon counted in episodes', () => {
-    expect(list.views.map((row) => row.id)).toEqual(['map', 'chronology', 'knows', 'canon']);
+    expect(list.views.map((row) => row.id)).toEqual(['map', 'chronology', 'canon']);
     expect(list.views.find((row) => row.id === 'canon')?.meta).toBe('3 episodios');
-    expect(list.views.find((row) => row.id === 'knows')?.inert).toBe(true);
   });
 
   it('groups the roots by type as the Mac does, with the glyphs of the boards and the people open', () => {
@@ -192,7 +191,7 @@ describe('the map', () => {
 
   it('says what a line is in the sheet: its words and the scenes the two share', () => {
     expect(edgeSummary('amigos', 6)).toBe('amigos · 6 escenas juntas');
-    expect(edgeSummary(null, 1)).toBe('1 escena juntas');
+    expect(edgeSummary(null, 1)).toBe('1 escena en común');
     expect(edgeSummary('amigos', null)).toBe('amigos');
   });
 });

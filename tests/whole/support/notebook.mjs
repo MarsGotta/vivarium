@@ -21,7 +21,7 @@ export async function inNotebook(run, options) {
   try {
     app = await launchApp(space, options);
     await openWork(app.browser);
-    return await run({ browser: app.browser, space });
+    return await run({ app, browser: app.browser, space });
   } finally {
     try {
       await app?.close();

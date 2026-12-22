@@ -19,8 +19,8 @@ export const read = (space, relative) => readFileSync(path.join(space, relative)
 export const lines = (space, relative) => read(space, relative).split('\n').filter(Boolean).map((line) => JSON.parse(line));
 
 /** A chat space with the fake Claude, the app open on Part 2 and the chat panel showing. */
-export async function withTeam({ review = 'success', seed = () => {}, appearance, env = {} } = {}, body) {
-  const space = makeChatSpace([['skills', 'skills']]);
+export async function withTeam({ review = 'success', seed = () => {}, additions = [], appearance, env = {} } = {}, body) {
+  const space = makeChatSpace([['skills', 'skills'], ...additions]);
   seed(space);
   const claude = fakeClaude({ review });
   let app;

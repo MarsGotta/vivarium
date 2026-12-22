@@ -182,16 +182,15 @@ async fn pair(hub: &Hub, me: &DeviceIdentity) -> Result<String, Box<dyn std::err
     Ok(linked?.fingerprint)
 }
 
-fn mac() -> Result<(tempfile::TempDir, tempfile::TempDir, Hub), Box<dyn std::error::Error>> {
-    let mac_space = mac_space()?;
+/// Vivarium opened on the Mac: a new engine on the space, and the hub with what it keeps in its own folder.
+fn open_mac(mac_space: &Path, hub_folder: &Path) -> Result<Hub, Box<dyn std::error::Error>> {
     let (events, _events) = std::sync::mpsc::channel();
     let engine = Engine::start(events, || "2026-12-21T10:00:00Z".to_owned())?;
-    engine.open_space(mac_space.path());
+    engine.open_space(mac_space);
     let home = std::env::var("HOME")?;
     engine.set_cache_dir(&Path::new(&home).join("Library/Caches/vivarium-mobile-bring-in-test"));
-    let hub_folder = tempfile::tempdir()?;
-    let hub = Hub::open(HubConfig {
-        folder: hub_folder.path().join("hub"),
+    Ok(Hub::open(HubConfig {
+        folder: hub_folder.join("hub"),
         name: "Mac de prueba".to_owned(),
         agents: Arc::new(|| Agents {
             claude: true,
@@ -200,8 +199,7 @@ fn mac() -> Result<(tempfile::TempDir, tempfile::TempDir, Hub), Box<dyn std::err
         clock: Arc::new(SystemTime::now),
         on_change: Arc::new(|| {}),
         sync: Some(Arc::new(engine)),
-    })?;
-    Ok((mac_space, hub_folder, hub))
+    })?)
 }
 
 /// A phone's own author space, empty.
@@ -222,7 +220,8 @@ fn picked_folder() -> Result<tempfile::TempDir, Box<dyn std::error::Error>> {
 
 /// A Mac paired with a phone that made its first copy, and an invented folder picked in Files.
 async fn world() -> Result<World, Box<dyn std::error::Error>> {
-    let (mac_space, hub_folder, hub) = mac()?;
+    let (mac_space, hub_folder) = (mac_space()?, tempfile::tempdir()?);
+    let hub = open_mac(mac_space.path(), hub_folder.path())?;
     let me = new_device_identity(NAME.to_owned())?;
     let fingerprint = pair(&hub, &me).await?;
     let (phone_folder, space) = phone_space()?;
@@ -241,6 +240,15 @@ async fn world() -> Result<World, Box<dyn std::error::Error>> {
 }
 
 impl World {
+    /// The author quits Vivarium on the Mac and opens it again.
+    fn mac_opened_again(self) -> Result<Self, Box<dyn std::error::Error>> {
+        drop(self.hub);
+        let hub = open_mac(self._mac_space.path(), self._hub_folder.path())?;
+        let mut link = self.link;
+        link.port = hub.port().ok_or("no port")?;
+        Ok(Self { hub, link, ..self })
+    }
+
     async fn sync(&self) -> Tested {
         let link = self.link.clone();
         let (key, certificate) = (link.key_der, link.certificate_der);
@@ -458,5 +466,23 @@ async fn while_the_mac_is_away_the_copy_stays_and_is_read_on_the_phone() -> Test
     assert_eq!(offers[0]["folder"], FOLDER);
     let from: Value = serde_json::from_str(&space.brought_from()?)?;
     assert_eq!(from[FOLDER], "iCloud Drive › tidewater");
+    Ok(())
+}
+
+/// The answer to «Proponer» was lost and the Mac quit since: the same request, asked again, does not run the AI a second time.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_proposal_the_mac_was_asked_for_is_not_run_again_after_it_quits() -> Tested {
+    let _turn = TURNS.lock().await;
+    configure_migration(fake_claude()?)?;
+    let world = world().await?;
+    copied_and_proposed(&world).await?;
+    let world = world.mac_opened_again()?;
+    let propose = json!({ "type": "propose", "id": "phone-1", "folder": FOLDER });
+    let again = world.ask(propose, true).await?;
+    assert_eq!(again["type"], "started", "{again}");
+    assert_eq!(again["repeated"], true, "{again}");
+    let view = world.view().await?;
+    assert_eq!(view["migration"]["stage"], "proposal");
+    assert_eq!(view["asking"]["running"], false, "{view}");
     Ok(())
 }

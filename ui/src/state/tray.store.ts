@@ -13,8 +13,6 @@ export class TrayStore {
   /** What went wrong with the author's last decision. */
   readonly issue = signal(false);
   readonly busy = signal(false);
-  /** The proposal being edited before it is accepted, and her words so far. */
-  readonly editing = signal<{ id: string; text: string } | null>(null);
   /** The offer the engine made at a natural close, until she opens it or leaves it for later. */
   readonly offer = signal<TrayOffer | null>(null);
   /** «Preparar el equipo»: idle, the conversation that prepares it is answering, it has answered, or its turn ended without an answer (refused, stopped, failed). */
@@ -47,25 +45,18 @@ export class TrayStore {
     }
   }
 
-  edit(id: string | null): void {
-    const item = this.items().find((one) => one.id === id);
-    this.editing.set(item ? { id: item.id, text: item.text } : null);
-  }
-
-  type(text: string): void {
-    this.editing.update((now) => (now ? { ...now, text } : now));
-  }
-
-  async decide(id: string, decision: TrayDecision): Promise<void> {
-    if (this.busy()) return;
+  /** Records her decision on a proposal. False when it could not be. */
+  async decide(id: string, decision: TrayDecision): Promise<boolean> {
+    if (this.busy()) return false;
     this.busy.set(true);
     this.issue.set(false);
     try {
       this.items.set(await this.engine.decideTray(this.work(), id, decision));
-      this.editing.set(null);
+      return true;
     } catch {
       this.issue.set(true);
       void this.refresh();
+      return false;
     } finally {
       this.busy.set(false);
     }

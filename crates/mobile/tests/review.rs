@@ -423,46 +423,14 @@ fn it_marks_a_part_published_in_one_write() -> Tested {
     Ok(())
 }
 
-/// Accepts every proposal of the close but the second, which it rejects.
-fn decide_the_proposals(space: &Space, proposals: &[Value]) -> Tested {
-    for (index, proposal) in proposals.iter().enumerate() {
-        let choice = if index == 1 {
-            json!({"kind": "reject", "reason": null})
-        } else {
-            json!({"kind": "accept", "edited": null})
-        };
-        done(space.decide_cycle_close(
-            WORK.to_owned(),
-            PART.to_owned(),
-            proposal["id"].as_str().ok_or("id")?.to_owned(),
-            choice.to_string(),
-        )?)?;
-    }
-    Ok(())
-}
-
+/// The decisions are the Mac's to carry out (`ai_ask` with a `close` step), so this device only reads a close.
 #[test]
-fn it_decides_the_proposals_of_a_close_and_keeps_a_snapshot_when_it_ends() -> Tested {
-    let (dir, space) = opened()?;
+fn it_reads_a_close_with_its_proposals() -> Tested {
+    let (_dir, space) = opened()?;
     open(&space, PART)?;
     let close = done(space.cycle_close(WORK.to_owned(), PART.to_owned()))?;
     assert_eq!(close["prepared"], true);
     assert_eq!(close["keepsVersions"], true);
-    let proposals = close["proposals"].as_array().ok_or("proposals")?;
-    assert_eq!(proposals.len(), 3);
-    let blocked = space.finish_cycle_close(WORK.to_owned(), PART.to_owned());
-    assert!(matches!(blocked, Reviewed::Failed { .. }));
-    decide_the_proposals(&space, proposals)?;
-    let marta = fs::read_to_string(dir.path().join(WORK).join("roots/characters/marta.md"))?;
-    assert!(marta.contains("Marta barrió el muelle cada mañana hasta el día dos"));
-    let faro = fs::read_to_string(dir.path().join(WORK).join("roots/places/el-faro.md"))?;
-    assert!(!faro.contains("espigón donde Tomás espera"));
-    done(space.finish_cycle_close(WORK.to_owned(), PART.to_owned()))?;
-    let versions = space.part_versions(WORK.to_owned(), PART.to_owned())?;
-    assert!(
-        versions
-            .iter()
-            .any(|version| version.name.starts_with("Ciclo cerrado"))
-    );
+    assert_eq!(close["proposals"].as_array().map(Vec::len), Some(3));
     Ok(())
 }

@@ -37,11 +37,11 @@
       @switch (active?.kind) {
         @case ('accept') {
           <ki-button variant="secondary" size="xs" [disabled]="busy()" (click)="choose('accept')">{{ copy.accept }}</ki-button>
-          <ki-button variant="quaternary" size="xs" (click)="form.set(null)">{{ copy.cancel }}</ki-button>
+          <ki-button variant="quaternary" size="xs" (click)="form.drop()">{{ copy.cancel }}</ki-button>
         }
         @case ('reject') {
           <ki-button variant="secondary" size="xs" [disabled]="busy()" (click)="choose('reject')">{{ copy.reject }}</ki-button>
-          <ki-button variant="quaternary" size="xs" (click)="form.set(null)">{{ copy.cancel }}</ki-button>
+          <ki-button variant="quaternary" size="xs" (click)="form.drop()">{{ copy.cancel }}</ki-button>
         }
         @default {
           <ki-button variant="secondary" size="xs" [disabled]="busy()" (click)="choose('accept')">{{ copy.accept }}</ki-button>

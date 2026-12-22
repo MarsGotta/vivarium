@@ -10,12 +10,23 @@ pub(crate) fn now() -> u32 {
     fixed().unwrap_or_else(system)
 }
 
-/// The moment it is, as an ISO 8601 instant in UTC: the system's, or the one the debug build was
-/// told to read. The engine is handed this and never asks for the time itself.
+/// The moment it is, as an ISO 8601 instant written in the author's own time: the system's, or the one the
+/// debug build was told to read. The engine is handed this and never asks for the time itself. Its first ten
+/// characters are the day on her calendar, which is the day the engine writes in her files: in UTC, what she
+/// decides just after midnight would carry the day before.
 pub(crate) fn iso_now() -> String {
-    chrono::DateTime::from_timestamp(i64::from(now()), 0).map_or_else(String::new, |at| {
-        at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
-    })
+    let seconds = i64::from(now());
+    iso(seconds, offset_at(seconds))
+}
+
+/// `seconds` since 1970 as an instant written `offset` seconds east of UTC.
+fn iso(seconds: i64, offset: i32) -> String {
+    chrono::DateTime::from_timestamp(seconds, 0)
+        .zip(chrono::FixedOffset::east_opt(offset))
+        .map_or_else(String::new, |(at, zone)| {
+            at.with_timezone(&zone)
+                .to_rfc3339_opts(chrono::SecondsFormat::Secs, false)
+        })
 }
 
 /// The author's offset from UTC, in seconds east, at `seconds` since 1970: her Mac's time zone, or the offset
@@ -142,4 +153,18 @@ fn utc_offset(offset: &str) -> Option<i64> {
     let (hours, minutes) = offset.get(1..)?.split_once(':')?;
     let (hours, minutes): (i64, i64) = (hours.parse().ok()?, minutes.parse().ok()?);
     Some(sign * (hours * 3600 + minutes * 60))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_moment_is_written_with_the_day_on_the_authors_calendar() {
+        // 2026-12-11T23:30:00Z: half past midnight of the 12th in Madrid, the evening of the 11th in Bogotá.
+        let moment = 1_797_031_800;
+        assert_eq!(iso(moment, 3_600), "2026-12-12T00:30:00+01:00");
+        assert_eq!(iso(moment, 0), "2026-12-11T23:30:00+00:00");
+        assert_eq!(iso(moment, -18_000), "2026-12-11T18:30:00-05:00");
+    }
 }

@@ -676,7 +676,7 @@ fn list_branches(server: &Vivarium) -> CallToolResult {
     let Some(work) = server.work_dir() else {
         return refused("no work is open");
     };
-    let listing = story::branches_listing(work, &server.kit, &server.work);
+    let listing = story::branches_listing(work, &server.kit, &server.work, &(server.now)());
     if !work.is_current() {
         return refused("the open work has moved");
     }

@@ -32,12 +32,10 @@ export interface TypeRow {
 }
 
 export interface ViewRow {
-  readonly id: 'map' | 'chronology' | 'knows' | 'canon';
+  readonly id: 'map' | 'chronology' | 'canon';
   readonly label: string;
   readonly icon: string;
   readonly meta: string | null;
-  /** Drawn as the board draws it; the screen it opens comes in a later wave. */
-  readonly inert: boolean;
 }
 
 export interface WorkDocRow {
@@ -94,10 +92,9 @@ export function rootsList(catalogue: RootCatalogue, view: WorkView | undefined, 
     views: searching
       ? []
       : [
-          { id: 'map', label: words.mapTitle, icon: 'waypoints', meta: null, inert: false },
-          ...(view?.storyTime ? [{ id: 'chronology' as const, label: words.chronologyTitle, icon: 'calendar-range', meta: null, inert: false }] : []),
-          { id: 'knows', label: words.knows, icon: 'key-round', meta: null, inert: true },
-          { id: 'canon', label: words.canonTitle, icon: 'tv', meta: canonCount(canon), inert: false },
+          { id: 'map', label: words.mapTitle, icon: 'waypoints', meta: null },
+          ...(view?.storyTime ? [{ id: 'chronology' as const, label: words.chronologyTitle, icon: 'calendar-range', meta: null }] : []),
+          { id: 'canon', label: words.canonTitle, icon: 'tv', meta: canonCount(canon) },
         ],
     types,
   };
@@ -108,7 +105,7 @@ export function typePlural(catalogue: RootCatalogue, root: RootSummary): string 
   return catalogue.types.find((type) => type.id === root.typeId)?.plural ?? words.other;
 }
 
-/** «1 escena juntas» / «14 escenas juntas». */
+/** «1 escena en común» / «14 escenas juntas». */
 export function scenesTogether(count: number): string {
   return fill(count === 1 ? words.card.scenesTogether.one : words.card.scenesTogether.many, { count: String(count) });
 }

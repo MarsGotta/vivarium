@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { KiButton, KiIcon, KiTextarea } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { CloseDecision, CloseProposal } from '../../engine/bindings';
-import { closeDiff, restoreLineEndings } from '../../rules/close-proposal';
+import { closeDiff } from '../../rules/close-proposal';
+import { closeForm, withText } from '../../state/close-form';
+import { WorkStore } from '../../state/work.store';
 import { CloseUndo } from './close-undo';
 
 @Component({
@@ -34,14 +36,18 @@ export class CloseProposalCard {
     return lead && !/\s$/.test(lead) && !removed && /^\n\n\S/.test(added) ? added.slice(2) : null;
   });
   protected readonly voiceQuote = computed(() => fill(this.copy.voiceQuote, { quote: this.proposal().quote }));
-  protected readonly form = signal<{ kind: 'accept' | 'reject'; text: string } | null>(null);
+  private readonly work = inject(WorkStore);
+  protected readonly form = closeForm(this.proposal, () => {
+    const [work, branch] = [this.work.work()?.id, this.work.current()?.id];
+    return { name: es.unsaved.where.close, show: () => work && branch && this.work.openRequested(work, { close: branch }) };
+  });
   protected readonly detail = computed(() => {
     const { rootType, section } = this.proposal();
     return [rootType, section].filter(Boolean).join(es.titleBar.crumbSeparator);
   });
 
   protected edit(): void {
-    this.form.set({ kind: 'accept', text: this.proposal().replacement });
+    this.form.begin({ kind: 'accept', text: this.proposal().replacement });
   }
 
   protected choose(kind: 'accept' | 'reject'): void {
@@ -51,19 +57,18 @@ export class CloseProposalCard {
     } else if (form?.kind === 'reject') {
       this.decision.emit({ kind, reason: form.text });
     } else {
-      this.form.set({ kind, text: '' });
+      this.form.begin({ kind, text: '' });
     }
   }
 
   protected setText(value: string): void {
-    this.form.update((form) => form && {
-      ...form, text: form.kind === 'accept' ? restoreLineEndings(form.text, value) : value,
-    });
+    const form = this.form();
+    if (form) this.form.set(withText(form, value));
   }
 
   protected cancel(event: Event): void {
     if (!this.form()) return;
     event.stopPropagation();
-    this.form.set(null);
+    this.form.drop();
   }
 }

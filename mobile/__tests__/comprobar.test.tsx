@@ -12,7 +12,7 @@ import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme'
 import normJson from './payloads/review/norm.json';
 import namesJson from './payloads/review/unknown-names.json';
 
-jest.mock('expo-router', () => ({ router: { navigate: jest.fn(), push: jest.fn() } }));
+jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: jest.fn() } }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: () => ({ width: 393, height: 852, scale: 3, fontScale: 1 }),

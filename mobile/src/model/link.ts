@@ -140,13 +140,23 @@ export type LinkState =
   | { readonly kind: 'checking' }
   | { readonly kind: 'connected'; readonly route: Route }
   | { readonly kind: 'offline' }
+  /** The Mac is there, but takes too long to answer. */
+  | { readonly kind: 'slow' }
+  /** The Mac has another version of Vivarium: neither understands the other. */
+  | { readonly kind: 'version' }
+  /** The Mac has another author space open: nothing passes until it opens the one this phone holds. */
+  | { readonly kind: 'otherSpace' }
+  /** The Mac answers and does not know this phone any more. */
   | { readonly kind: 'forgotten' };
 
 /** What the Mac told the phone when they last met. */
 export interface MacFacts {
   readonly name: string;
-  readonly claude: boolean;
-  readonly codex: boolean;
+  /** Null while the Mac has not heard from Claude, or from Codex, itself. */
+  readonly claude: boolean | null;
+  readonly codex: boolean | null;
+  /** The id of the author space it has open; null when it has none open or has not given it one yet. */
+  readonly space?: string | null;
 }
 
 /** What a `hello` brought, or how it failed. */
@@ -154,6 +164,8 @@ export type HelloOutcome =
   | { readonly kind: 'answered'; readonly route: Route; readonly facts: MacFacts }
   | { readonly kind: 'unreachable' }
   | { readonly kind: 'notPaired' }
+  | { readonly kind: 'slow' }
+  | { readonly kind: 'version' }
   | { readonly kind: 'wrongMac' };
 
 export interface LinkReading {
@@ -161,20 +173,31 @@ export interface LinkReading {
   readonly facts: MacFacts | null;
 }
 
-/** What the phone knows once a try is over. A Mac that answered something else is as good as not there. */
-export function readingOf(outcome: HelloOutcome): LinkReading {
+/** What the phone knows once a try is over, holding the space `held` of its Mac. A Mac that answered something else is as good as not
+ * there. */
+export function readingOf(outcome: HelloOutcome, held: string | null = null): LinkReading {
   switch (outcome.kind) {
     case 'answered':
+      if (held && outcome.facts.space && outcome.facts.space !== held) return { state: { kind: 'otherSpace' }, facts: outcome.facts };
       return { state: { kind: 'connected', route: outcome.route }, facts: outcome.facts };
     case 'notPaired':
       return { state: { kind: 'forgotten' }, facts: null };
+    case 'slow':
+    case 'version':
+      return { state: { kind: outcome.kind }, facts: null };
     default:
       return { state: { kind: 'offline' }, facts: null };
   }
 }
 
 /** The ways out of a refused pairing, in words the sheet shows. */
-export type PairProblem = CodeProblem | 'unreachable' | 'wrongMac' | 'refused' | 'failed';
+export type PairProblem = CodeProblem | 'unreachable' | 'wrongMac' | 'refused' | 'otherVersion' | 'slow' | 'dropped' | 'failed';
+
+/** The word the Mac gave when it did not take a sync (`LinkError.Refused`), or null when the error is another. */
+export function refusalOf(error: unknown): string | null {
+  const { tag, inner } = (error ?? {}) as { readonly tag?: unknown; readonly inner?: { readonly reason?: unknown } };
+  return tag === 'Refused' && typeof inner?.reason === 'string' ? inner.reason : null;
+}
 
 /** The Rust bridge's link errors, as the app names them. */
 export function problemOfError(error: unknown): PairProblem {
@@ -184,5 +207,8 @@ export function problemOfError(error: unknown): PairProblem {
   if (/Unreachable/.test(text)) return 'unreachable';
   if (/TokenRefused|NotPaired/.test(text)) return 'refused';
   if (/BadCode/.test(text)) return 'damaged';
+  if (/\bVersion\b/.test(text)) return 'otherVersion';
+  if (/\bSlow\b/.test(text)) return 'slow';
+  if (/\bDropped\b/.test(text)) return 'dropped';
   return 'failed';
 }

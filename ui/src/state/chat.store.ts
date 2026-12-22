@@ -6,6 +6,7 @@ import { EngineError, type PrepareTeamAnswer } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { CommentsStore } from './comments.store';
 import { ConnectionsStore } from './connections.store';
+import { heldForm } from './held-forms';
 import { ModelsStore } from './models.store';
 import { ReviewStore } from './review.store';
 import { WorkStore } from './work.store';
@@ -16,11 +17,6 @@ interface Selection {
   quote: string;
   ranges: CommentRange[];
 }
-interface Draft {
-  text: string;
-  selection: Selection | null;
-}
-
 export interface ChatProseCard {
   id: string;
   branch: string;
@@ -50,7 +46,13 @@ export class ChatStore {
     this.served();
     return undefined;
   });
-  private readonly drafts = linkedSignal<ReadonlyMap<string, Draft>>(() => {
+  /** What she is writing in the open conversation: it is there when she comes back to it, or to its work. */
+  private readonly words = heldForm<string>(() => `chat/${this.served()?.id ?? ''}/${this.selectedId() ?? ''}`, () => {
+    const [work, conversation] = [this.served()?.id, this.selectedId()];
+    return { name: es.unsaved.where.chat, show: () => work && this.showPanel(work).then(() => this.selected.set(conversation)) };
+  }, '');
+  /** The fragment each next question is about. */
+  private readonly selections = linkedSignal<ReadonlyMap<string, Selection | null>>(() => {
     this.served();
     return new Map();
   });
@@ -64,7 +66,7 @@ export class ChatStore {
     for (const [id, row] of this.updates()) rows.set(id, row);
     const gone = this.removed();
     return [...rows.values()].filter((row) => !gone.has(row.id))
-      .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt) || left.id.localeCompare(right.id));
+      .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt) || left.id.localeCompare(right.id));
   });
   readonly selectedId = computed(() => this.selected() === undefined ? this.rows()[0]?.id ?? null : this.selected() ?? null);
   readonly current = computed(() => this.rows().find((row) => row.id === this.selectedId()) ?? null);
@@ -95,7 +97,7 @@ export class ChatStore {
   readonly running = computed(() => this.rows().some((row) => row.turns.at(-1)?.stage === 'thinking'));
   readonly busy = signal(false);
   readonly blocked = computed(() => this.busy() || this.running() || this.review.busy() || this.work.editorBusy());
-  readonly draft = computed(() => this.drafts().get(this.selectedId() ?? '') ?? { text: '', selection: null });
+  readonly draft = computed(() => ({ text: this.words(), selection: this.selections().get(this.selectedId() ?? '') ?? null }));
   readonly branch = computed(() => this.draft().selection?.branch ?? this.work.current());
   /** The fragment a comment is being written on, while the text is as it was when it was chosen. */
   private readonly noteRanges = computed(() => {
@@ -162,7 +164,7 @@ export class ChatStore {
     this.issue.set(null);
     this.closeSelected(id);
     this.selected.set(id);
-    if (id === null) this.saveDraft({ text: '', selection: null });
+    if (id === null) this.dropQuote();
   }
 
   /** Leaving a conversation closes it: the engine ends the AI process it kept for it. */
@@ -172,18 +174,24 @@ export class ChatStore {
     if (work && leaving && leaving !== next) void this.engine.closeChat(work.id, leaving).catch(() => undefined);
   }
 
-  private saveDraft(draft: Draft): void {
-    this.drafts.update((drafts) => new Map(drafts).set(this.selectedId() ?? '', draft));
+  setText(text: string): void {
+    this.words.set(text);
   }
 
-  setText(text: string): void {
-    this.saveDraft({ ...this.draft(), text });
+  /** Starts the next question for her. What she had already written stays, with the words after it. */
+  suggest(text: string): void {
+    if (this.words.typed()) this.words.set(`${this.words().trimEnd()}\n${text}`);
+    else this.words.begin(text);
+  }
+
+  private quote(selection: Selection | null): void {
+    this.selections.update((all) => new Map(all).set(this.selectedId() ?? '', selection));
   }
 
   ask(quote: string, ranges: CommentRange[]): void {
     const branch = this.work.loaded()?.view;
     if (!branch) return;
-    this.saveDraft({ ...this.draft(), selection: { branch, serial: this.work.editSerial(), quote: tidyQuote(quote), ranges } });
+    this.quote({ branch, serial: this.work.editSerial(), quote: tidyQuote(quote), ranges });
     this.work.backToNow();
     this.work.resume.set(null);
     this.comments.tab.set('chat');
@@ -191,14 +199,25 @@ export class ChatStore {
 
   /** Takes the quoted fragment off the draft: the next question goes without it. */
   dropQuote(): void {
-    this.saveDraft({ ...this.draft(), selection: null });
+    this.quote(null);
   }
 
   /** Opens the chat with the root named in the composer. Nothing is sent. */
   askAboutRoot(name: string): void {
-    this.setText(fill(es.roots.aboutRoot, { name }));
+    this.suggest(fill(es.roots.aboutRoot, { name }));
     this.comments.tab.set('chat');
     this.work.rootPanel.set(true);
+  }
+
+  /** Takes her back to a form she left half filled in this panel, in its work: the chat, or the memory of the team over it. */
+  async showPanel(work: string, memory: (() => void) | null = null): Promise<void> {
+    await this.work.openRequested(work, { form: async () => {
+      this.comments.tab.set('chat');
+      this.work.panelShown.set(true);
+      this.work.rootPanel.set(true);
+      this.memoryOpen.set(memory !== null);
+      memory?.();
+    } });
   }
 
   async send(): Promise<void> {
@@ -292,7 +311,8 @@ export class ChatStore {
           else captures.delete(id);
           return captures;
         });
-        this.saveDraft({ text: '', selection: null });
+        this.words.drop();
+        this.quote(null);
       }
       this.selected.set(id);
       // A quick result can arrive before IPC returns. Keep that event and refresh the disk snapshot.
