@@ -256,7 +256,8 @@ test('discuss-4 · a voice-only review cannot save a norm comment', () => visit(
     }
   });
   await page(browser, 'click', 'Revisar', 'dialog');
-  await waitForText(browser, 'Reintentar', 'panel');
+  // The comment is refused with its reason and the review goes on: one refusal does not spoil the rest.
+  await waitForText(browser, 'Revisión terminada');
   assert.equal(JSON.parse(fake.read('unchecked-lens')), true);
   assert.deepEqual(JSON.parse(fake.read('criteria')), { voice: true, norm: false });
   assert.deepEqual(leaves(space).map(({ label }) => label), ['voz']);
