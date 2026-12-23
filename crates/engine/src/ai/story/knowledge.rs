@@ -91,15 +91,9 @@ fn at_branch(ctx: &Ctx<'_>, branch: &str) -> Result<Value, String> {
         .ok()
         .and_then(|bytes| String::from_utf8(bytes).ok())
         .ok_or_else(|| "the branch cannot be read".to_owned())?;
-    let mentioned = roots::review_graph(ctx.work, &markdown_prose(split(&source).body))
-        .map(|graph| graph["mentions"].clone())
-        .unwrap_or_default();
-    let ids = mentioned
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .collect::<Vec<_>>();
+    let mentioned =
+        roots::mentioned_ids(ctx.work, &markdown_prose(split(&source).body)).unwrap_or_default();
+    let ids = mentioned.iter().map(String::as_str).collect::<Vec<_>>();
     let mut found = Vec::new();
     for id in ids.iter().take(MAX_ROOTS) {
         found.push(of_branch_root(ctx, id, &inside)?);

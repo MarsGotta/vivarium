@@ -20,7 +20,7 @@ mod order;
 mod preparation;
 mod relations;
 mod retire;
-pub(crate) use graph::{link_path, review_graph};
+pub(crate) use graph::{RootGraph, link_path, mentioned_ids};
 pub(crate) use groups::{create_group, move_to_group};
 pub(crate) use links::{
     DISMISSED_LINKS, HIDDEN_LINKS, LINKS, LinkChange, add_link, change_link, change_relation_end,

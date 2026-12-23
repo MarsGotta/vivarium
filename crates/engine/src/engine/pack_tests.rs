@@ -415,9 +415,43 @@ fn a_scene_narrows_the_pack_to_who_is_there_and_the_rules_of_its_kind() -> Test 
     Ok(())
 }
 
+/// The part before made a draft again: something a review of the second part may not read.
+fn unpublish_the_part_before(run: &Run) -> Test {
+    let before = source(run, PART_1)?;
+    fs::write(
+        path(run, PART_1),
+        before.replace("status: stable", "status: draft"),
+    )?;
+    Ok(())
+}
+
+#[test]
+fn a_review_is_given_the_end_of_the_published_part_before() -> Test {
+    let run = packed()?;
+    let vivarium = lock(&run.engine.server)
+        .vivarium
+        .clone()
+        .ok_or("no serving work")?;
+    let review = vivarium.reviewing(PART_2).ok_or("no review server")?;
+    let asked = json!({"task": "review", "branch": PART_2});
+    let answer = review.try_tool(
+        "read_task_context",
+        asked.as_object().cloned().unwrap_or_default(),
+    );
+    let pack: Value = serde_json::from_str(&text(&answer))?;
+    assert!(
+        pack["previousPart"]["part"]["end"]
+            .as_str()
+            .is_some_and(|end| end.contains("La parte publicada.")),
+        "{pack}"
+    );
+    Ok(())
+}
+
 #[test]
 fn what_a_scoped_run_may_not_read_is_never_put_in_its_pack() -> Test {
     let run = packed()?;
+    unpublish_the_part_before(&run)?;
     let vivarium = lock(&run.engine.server)
         .vivarium
         .clone()
@@ -596,6 +630,7 @@ fn the_pack_writes_nothing() -> Test {
 #[test]
 fn a_review_run_is_given_no_text_of_a_part_it_cannot_read_by_any_tool() -> Test {
     let run = packed()?;
+    unpublish_the_part_before(&run)?;
     let other = source(&run, PART_1)?;
     let sentences: Vec<&str> = other
         .lines()

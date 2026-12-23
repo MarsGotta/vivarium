@@ -25,6 +25,8 @@ pub use phone_bring_in::{CopiedFolder, LeftFile, LeftWhy};
 mod archived_roots_tests;
 #[cfg(test)]
 mod bring_in_harness;
+#[cfg(test)]
+mod graph_search_tests;
 mod links;
 #[cfg(test)]
 mod links_tests;

@@ -434,6 +434,14 @@ mod tests {
     }
 
     #[test]
+    fn a_review_that_reads_other_parts_still_comments_only_on_its_own() {
+        let scope = scope(false);
+        scope.record_tool("read_branch", true, false);
+        assert!(scope.permits_write(Path::new("part.md")));
+        assert!(!scope.permits_write(Path::new("published.md")));
+    }
+
+    #[test]
     fn a_refused_proposal_still_voids_an_ordinary_review() {
         let scope = scope(false);
         scope.record_tool("read_branch", true, false);

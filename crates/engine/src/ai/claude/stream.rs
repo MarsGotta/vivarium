@@ -309,6 +309,7 @@ const CONTEXT_READS: &[&str] = &[
     "list_skills",
     "read_skill",
     "query_graph",
+    "search_work",
     "read_paragraphs",
     "read_memory",
     "search_memory",
