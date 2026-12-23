@@ -66,14 +66,25 @@ fn content<'a>(text: &'a str, line: &Line) -> &'a str {
     text[line.start..line.end].trim_end_matches(['\n', '\r'])
 }
 
+/// Whether a line opens or closes a fenced block of code.
+pub(crate) fn is_fence(line: &str) -> bool {
+    let line = line.trim_start();
+    line.starts_with("```") || line.starts_with("~~~")
+}
+
+/// How many `#` open a line, when it is a heading.
+pub(crate) fn heading_depth(line: &str) -> Option<usize> {
+    let hashes = line.len() - line.trim_start_matches('#').len();
+    (hashes > 0 && hashes <= 6 && line[hashes..].starts_with(' ')).then_some(hashes)
+}
+
 /// The lines of a text with a mark of whether each one is inside a fenced block of code.
 fn fenced(text: &str, lines: &[Line]) -> Vec<bool> {
     let mut inside = false;
     lines
         .iter()
         .map(|line| {
-            let trimmed = content(text, line).trim_start();
-            if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
+            if is_fence(content(text, line)) {
                 inside = !inside;
                 return true;
             }
@@ -741,8 +752,7 @@ pub fn sections(text: &str, depth: usize) -> Vec<Section> {
     let inside = fenced(text, &lines);
     let marks = |line: &Line| {
         let line = content(text, line);
-        let hashes = line.len() - line.trim_start_matches('#').len();
-        (hashes > 0 && hashes <= 6 && line[hashes..].starts_with(' ')).then(|| {
+        heading_depth(line).map(|hashes| {
             (
                 hashes,
                 line[hashes..]
@@ -1127,6 +1137,17 @@ mod tests {
         assert_eq!(nodes[0].children[1].point_of_view, None);
         // The comment stays in the prose of the chapter: nothing the author wrote leaves it.
         assert!(text_of(text, &nodes[0].children[0].body).contains("punto de vista"));
+        Ok(())
+    }
+
+    #[test]
+    fn a_note_before_the_label_does_not_hide_who_tells_the_chapter() -> Test {
+        let kit = kit();
+        let text = "# Episodio 1 · A\n\n## Capítulo 3 · Greta\n<!-- nota: acortar -->\n<!-- vivarium: punto de vista = Greta Fletcher -->\n\nTexto.\n\n### Parte I\n\nTexto.\n";
+        let nodes = split_manuscript(text, &kit).ok_or("an episode file")?;
+        let chapter = &nodes[0].children[0];
+        assert_eq!(chapter.point_of_view.as_deref(), Some("Greta Fletcher"));
+        assert_eq!(chapter.children[0].point_of_view, None);
         Ok(())
     }
 

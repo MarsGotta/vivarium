@@ -72,6 +72,13 @@ const mediaBlocks = (browser) =>
     })),
   );
 
+/**
+ * What the Escape key does to an open modal dialog. The keys of the WebDriver are events made by the page, and since macOS 27.3 WebKit
+ * closes a dialog only with a key the author presses: this asks the dialog to close the way that key does, with its own `cancel` event.
+ */
+const escapeDialog = (browser, selector) =>
+  browser.execute((selector) => document.querySelector(selector).shadowRoot.querySelector('dialog').requestClose(), selector);
+
 const note = (browser) => browser.execute(() => document.querySelector('.vv-media-note')?.textContent ?? null);
 
 test('media-5 media-6 media-10 media-13 · a root shows its picture, sound and missing file; the description is the alt text; a click opens the viewer', async () => {
@@ -116,7 +123,7 @@ test('media-5 media-6 media-10 media-13 · a root shows its picture, sound and m
     await browser.execute(() => document.querySelector('.vv-media-open').click());
     await eventually(() => browser.execute(() => Boolean(document.querySelector('.vv-media-viewer-image'))), Boolean, { message: 'the viewer opening' });
     assert.equal(await browser.execute(() => document.querySelector('ki-dialog.vv-media-viewer').getAttribute('heading')), 'Nora en la ventana');
-    await browser.keys(['Escape']);
+    await escapeDialog(browser, '.vv-media-viewer');
     await eventually(() => browser.execute(() => Boolean(document.querySelector('.vv-media-viewer'))), (open) => !open, { message: 'the viewer closing with Escape' });
   } finally {
     await app.close();

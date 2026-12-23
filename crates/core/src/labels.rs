@@ -1,11 +1,11 @@
 //! The labels an author puts in her own files to say what they are, so that bringing a folder in does
-//! not have to guess: a `vivarium:` block in a file's front matter, and a comment right under a heading.
+//! not have to guess: a `vivarium:` block in a file's front matter, and a comment in the text of a section.
 //! Nothing here reads a file, and a label never changes the text it sits in: every result is a value read
 //! from the text or a range of it.
 
 use saphyr::{LoadableYamlNode, Yaml};
 
-use crate::bring_in::{Section, Span};
+use crate::bring_in::{Section, Span, heading_depth, is_fence};
 use crate::frontmatter::{split, yaml_between_fences};
 use crate::kit::LinkLabel;
 
@@ -160,7 +160,7 @@ fn others(block: &Yaml<'_>) -> Vec<(String, Vec<String>)> {
         .collect()
 }
 
-/// What the author says a section is, in a comment right under its heading.
+/// What the author says a section is, in a comment under its heading.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Marker {
     /// `<!-- vivarium: personajes -->`: every row of its table, or every bullet, is a character.
@@ -175,15 +175,23 @@ pub enum Marker {
     PointOfView(String),
 }
 
-/// The text inside the first comment of the text that follows a heading, when nothing but blank lines
-/// comes before it: `vivarium: personajes` and the range of the comment.
+/// The comment that opens at `start`: the text inside it and its range.
+fn comment_at(text: &str, start: usize, to: usize) -> Option<(String, Span)> {
+    let after = text[start..to].strip_prefix("<!--")?;
+    let end = after.find("-->")?;
+    Some((after[..end].trim().to_owned(), (start, start + 4 + end + 3)))
+}
+
+/// The first comment of the text that follows a heading, when nothing but blank lines comes before it:
+/// `vivarium: personajes` and the range of the comment.
 fn comment_after(text: &str, from: usize, to: usize) -> Option<(String, Span)> {
     let rest = &text[from..to];
-    let lead = rest.len() - rest.trim_start().len();
-    let after = rest[lead..].strip_prefix("<!--")?;
-    let end = after.find("-->")?;
-    let start = from + lead;
-    Some((after[..end].trim().to_owned(), (start, start + 4 + end + 3)))
+    comment_at(text, from + rest.len() - rest.trim_start().len(), to)
+}
+
+/// Where the line that holds `at` ends, its line break included.
+fn line_end(text: &str, at: usize, to: usize) -> usize {
+    text[at..to].find('\n').map_or(to, |n| at + n + 1)
 }
 
 fn fold(word: &str) -> String {
@@ -225,7 +233,7 @@ fn marker_of(comment: &str) -> Option<Marker> {
     }
 }
 
-/// The marker right under the heading of a section: its first non-blank line is the comment.
+/// The marker of a section: right under its heading, or on a line of its own before the next heading.
 #[must_use]
 pub fn section_marker(text: &str, section: &Section) -> Option<Marker> {
     marker_after(text, section.body.0, section.body.1).map(|(marker, _)| marker)
@@ -234,8 +242,44 @@ pub fn section_marker(text: &str, section: &Section) -> Option<Marker> {
 /// The marker in the text that follows a heading, from `from` to `to`, and the range of its comment.
 #[must_use]
 pub fn marker_after(text: &str, from: usize, to: usize) -> Option<(Marker, Span)> {
-    let (comment, span) = comment_after(text, from, to)?;
-    marker_of(&comment).map(|marker| (marker, span))
+    comment_after(text, from, to)
+        .and_then(|(comment, span)| marker_of(&comment).map(|marker| (marker, span)))
+        .or_else(|| marker_on_its_line(text, from, to))
+}
+
+/// Where a comment opens in a line that opens with one. A line four spaces in is code.
+fn comment_opens(line: &str) -> Option<usize> {
+    let indent = line.len() - line.trim_start().len();
+    (indent < 4 && line[indent..].starts_with("<!--")).then_some(indent)
+}
+
+/// The first marker written on a line of its own, whatever the author wrote before it. The text under the
+/// next heading is another section's, and what is in a block of code or inside another comment, or in the
+/// middle of a sentence, is not a marker.
+fn marker_on_its_line(text: &str, from: usize, to: usize) -> Option<(Marker, Span)> {
+    let (mut at, mut in_code) = (from, false);
+    while at < to {
+        let end = line_end(text, at, to);
+        let line = &text[at..end];
+        let fence = is_fence(line);
+        in_code ^= fence;
+        if in_code || fence {
+            at = end;
+        } else if heading_depth(line).is_some() {
+            return None;
+        } else if let Some(indent) = comment_opens(line) {
+            // A comment that is never closed takes the rest of the text.
+            let (comment, span) = comment_at(text, at + indent, to)?;
+            at = line_end(text, span.1, to);
+            let marker = marker_of(&comment).filter(|_| text[span.1..at].trim().is_empty());
+            if let Some(marker) = marker {
+                return Some((marker, span));
+            }
+        } else {
+            at = end;
+        }
+    }
+    None
 }
 
 /// A person or a thing listed in a table or in bullets: its name, and what the other columns say.
@@ -461,6 +505,46 @@ mod tests {
             ]))
         );
         assert_eq!(section_marker(text, &found[2]), None);
+    }
+
+    /// What the first section of a text is marked as.
+    fn first_marker(text: &str) -> Option<Marker> {
+        section_marker(text, sections(text, 0).first()?)
+    }
+
+    #[test]
+    fn a_label_on_a_line_of_its_own_marks_its_section_wherever_it_is_written() {
+        for before in [
+            "Un aviso delante.\n",
+            "\nUn aviso delante.\n\nY otro.\n\n",
+            "<!-- una nota mía -->\n",
+            "<!-- una nota mía\nde dos líneas -->\n\n",
+            "```\n<!-- vivarium: ignorar -->\n```\n",
+            "Un aviso.\n<!--\n<!-- vivarium: ignorar\n-->\n",
+        ] {
+            let text = format!("## T\n{before}<!-- vivarium: referencia -->\n\nTexto.\n");
+            assert_eq!(first_marker(&text), Some(Marker::Reference), "{text}");
+        }
+        // The first one written counts, and the lines may end as Windows ends them.
+        let text =
+            "## T\r\nAviso.\r\n<!-- vivarium: ignorar -->\r\n<!-- vivarium: referencia -->\r\n";
+        assert_eq!(first_marker(text), Some(Marker::Ignore));
+    }
+
+    #[test]
+    fn a_label_that_is_not_the_sections_own_does_not_mark_it() {
+        for body in [
+            "Se escribe así: <!-- vivarium: ignorar -->\n",
+            "Texto.\n<!-- vivarium: ignorar --> y sigue la frase.\n",
+            "```\n<!-- vivarium: ignorar -->\n```\n",
+            "    <!-- vivarium: ignorar -->\n",
+            "> <!-- vivarium: ignorar -->\n",
+            "Texto.\n\n### Otra\n<!-- vivarium: ignorar -->\n",
+            "Texto.\n\n<!-- vivarium: ignorar\n",
+        ] {
+            let text = format!("## T\nTexto.\n{body}");
+            assert_eq!(first_marker(&text), None, "{text}");
+        }
     }
 
     #[test]
