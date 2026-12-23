@@ -200,13 +200,9 @@ fn the_background_passes_run_where_their_row_says_with_its_effort() -> Test {
 }
 
 #[test]
-fn codex_is_refused_for_a_task_it_cannot_do_or_while_it_is_away() -> Test {
+fn codex_is_refused_only_while_it_is_away() -> Test {
     let run = opened()?;
-    for (task, connected) in [
-        (Task::Close, true),
-        (Task::Migration, true),
-        (Task::Review, false),
-    ] {
+    for (task, connected) in [(Task::Close, false), (Task::Review, false)] {
         let refused =
             run.engine
                 .choose_agent_model(task, Some("codex".to_owned()), None, connected);
@@ -293,18 +289,17 @@ fn a_works_own_settings_move_a_task_between_claude_and_codex_over_the_spaces() -
 }
 
 #[test]
-fn a_task_codex_cannot_do_stays_with_claude_whatever_the_work_says() -> Test {
+fn the_close_and_the_migration_go_to_codex_when_the_work_says_so() -> Test {
     let run = opened()?;
     let work = Directory::open(&run.space.path().join(WORK))?;
     put(
         run.space.path(),
         &format!("{WORK}/.vivarium/agent/settings.json"),
-        r#"{"version":1,"models":{"close":"codex"}}"#,
+        r#"{"version":1,"models":{"close":"codex","migration":"codex"}}"#,
     )?;
-    assert_eq!(
-        run.engine.model_for_work(Task::Close, &work)?,
-        Model::Claude
-    );
+    for task in [Task::Close, Task::Migration] {
+        assert_eq!(run.engine.model_for_work(task, &work)?, Model::Codex);
+    }
     Ok(())
 }
 

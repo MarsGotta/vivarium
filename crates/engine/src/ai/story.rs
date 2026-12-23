@@ -245,7 +245,7 @@ pub(super) fn run_branch(server: &Vivarium) -> Option<String> {
 pub(super) fn state_tool() -> Tool {
     read_tool(
         READ_STORY_STATE,
-        "One deterministic snapshot of where the story stands: the ordered tree with title, type, status, words and last-saved date; the current part and the open plan around it; «Dónde estamos» and whether it is older than the latest published branch; open comments by label; pending proposals; the health findings that affect the story; and what was planted and has not returned, and the threads the story has left open. Call it first. Takes no arguments.",
+        "Use this first to see where the story stands: the tree with status and words, the current part and its open plan, «Dónde estamos» and whether it is out of date, open comments, pending proposals, health findings, what was planted and has not returned, and the open threads. Takes no arguments.",
         empty_schema(),
     )
 }
@@ -256,37 +256,37 @@ pub(super) fn context_tools() -> Option<Vec<Tool>> {
     let mut tools = vec![
         read_tool(
             READ_VOICE,
-            "Reads the author's voice: how they write today, the ideal voice with their marked passages (work and place), the gaps between them with an example quote and part each, what they confirmed or declined of the voice comments, the practice guide's current line, and whether polish is on. Takes no arguments.",
+            "Use this before you write or judge the author's style. Gives how they write today, the ideal voice with marked passages, the gaps between them with examples, what they confirmed or declined, the practice guide's current line and whether polish is on. Takes no arguments.",
             empty_schema(),
         ),
         read_tool(
             READ_WORK_DOCUMENT,
-            "Reads the work's own documents: the tone (with the position of each of its dials, from 0 to its scale, when the tone writes one: keep to them in what you propose), the Semilla or Zeed, the outline (Escaleta) and the plan around the current part. Takes an optional document: tone, seed, outline or plan.",
+            "Use this for what the author planned: the tone (keep to its dials, when it writes them, in what you propose), the Semilla or Zeed, the outline (Escaleta) and the plan around the current part. Takes an optional document: tone, seed, outline or plan.",
             schema::<WorkDocument>()?,
         ),
         read_tool(
             READ_KNOWLEDGE,
-            "Who knows what, computed from the roots' declarations and the branch order, with what is known only through an unpublished draft marked. Takes a branch (who knows what at that point) or a root (what it knows, or who knows it, scope after scope).",
+            "Use this before you let anyone say or know something: who knows what, computed from the roots and the branch order, with what is known only through an unpublished draft marked. Takes a branch (at that point), a root (what it knows or who knows it) or a scene.",
             schema::<KnowledgeArgs>()?,
         ),
         read_tool(
             READ_DECISIONS,
-            "What the author already accepted or rejected of comments and proposals, newest first and capped, and the plot decisions they recorded: each with when and who decided it, what it replaced, the retired phrases that told the replaced version and the places that still tell it. Do not propose again what they refused, and never write a retired phrase. Takes no arguments.",
+            "Use this before you propose anything or assert what happens: what the author accepted or rejected of comments and proposals, and the plot decisions in force, with the retired phrases of the versions they replaced. Never propose again what was refused, nor write a retired phrase. Takes no arguments.",
             empty_schema(),
         ),
         read_tool(
             READ_NOTEBOOK,
-            "The work's notebook, its working memory apart from the roots the text names: the decisions the author took (what holds now, what it replaced, its retired phrases), the dated notes on revisions of its parts, and whatever else the kit keeps there (for narrative, who knows what). Newest first and capped. Takes an optional kind to read only one.",
+            "Use this for the author's own notes on the work: the decisions taken, the dated notes on revisions of its parts and whatever else the kit keeps there, such as who knows what. Newest first. Takes an optional kind to read only one.",
             schema::<NotebookArgs>()?,
         ),
         read_tool(
             READ_CRAFT_METRICS,
-            "The craft numbers of one part (sentence rhythm, flat stretches, repeated and tracked words, dialogue) next to the author's baseline over their earlier published parts. Takes a branch of the publishable level.",
+            "Use this when rhythm or repetition matters: sentence rhythm, flat stretches, repeated and tracked words and dialogue of one part, next to the author's baseline over earlier published parts. Takes a branch of the publishable level.",
             schema::<CraftArgs>()?,
         ),
         read_tool(
             READ_TIMELINE,
-            "The story's events in story time: each with its in-story time in the author's words, whether its place came from those words or from the author's arrangement, and the parts that tell it (drafts marked), capped and summarised. Takes no arguments.",
+            "Use this when the question is about when something happened: the events in story time, each with its time in the author's words and the parts that tell it, drafts marked. Takes no arguments.",
             empty_schema(),
         ),
     ];
@@ -300,42 +300,42 @@ fn scene_style_tools() -> Option<Vec<Tool>> {
     Some(vec![
         read_tool(
             LIST_SCENES,
-            "The scenes inside the parts: for each part, its scenes in order with the id the marker gives (none until the author refers to the scene), what the author said about each (when it happens in the story, where, who is present, what kind of scene it is) and its first words. Takes an optional branch to list only one part.",
+            "Use this to find a scene: the scenes of each part in order, each with its id (none until the author refers to it), when and where it happens, who is present, its kind and its first words. Takes an optional branch.",
             schema::<ListScenesArgs>()?,
         ),
         read_tool(
             READ_SCENE,
-            "One scene's prose and data, capped. Takes the scene's id from list_scenes, or a branch and the scene's index when it has no id yet. Also says which scenes come before and after it.",
+            "Use this to read one scene: its prose, its data and the scenes before and after it. Takes the scene's id from list_scenes, or a branch and the scene's index when it has no id yet.",
             schema::<ReadSceneArgs>()?,
         ),
         read_tool(
             READ_STYLE,
-            "The author's style caps for this work (mean sentence length, uses of «como», chained «y», forbidden forms, words with a limit per part), the dialect of the work's dialogue, and, for a branch, where it goes past a cap, the dialogue forms outside the dialect (voseo or vosotros) and what the work repeats across parts (phrases told in several, a trait given to several characters). Computed by Vivarium: trust it, and propose changes for the author to decide. Takes an optional branch.",
+            "Use this to check a text against the author's limits: the caps, the dialect of the dialogue and, for a branch, where it goes past them, forms outside the dialect and what the work repeats across parts. Computed by Vivarium, so trust it. Takes an optional branch.",
             schema::<StyleArgs>()?,
         ),
         read_tool(
             READ_PREFERENCES,
-            "The author's preference rules, each with a before and an after example and the kind of scene it applies to. Call it with the kind of scene you are writing, drafting or reviewing and follow what it returns: they are what the author corrected before. Takes an optional scene.",
+            "Use this before you write, draft or review a scene: the author's preference rules, each with a before and an after example, from what they corrected before. Takes an optional kind of scene.",
             schema::<PreferencesArgs>()?,
         ),
         read_tool(
             SEARCH_CANON,
-            "Searches the work's canon (transcripts and sources the work is built upon) for who said what to whom and where: each line comes with its anchor, speaker, addressee, words, source and scene. Check canon with this before you assert what a character said, to whom or in which source. Takes any of a speaker, an addressee, words, a scene and a document.",
+            "Use this before you assert what a character said, to whom or in which source: it searches the canon and gives each line with its anchor, speaker, addressee, source and scene. Takes any of a speaker, an addressee, words, a scene and a document.",
             schema::<SearchCanonArgs>()?,
         ),
         read_tool(
             READ_CANON,
-            "Reads the work's canon documents: with no arguments, the list; with a document, its scenes and a run of its lines with their anchors (narrow it with a scene or start at a line). Lines whose speaker is unknown say so; never fill them in from memory.",
+            "Use this to read the canon in order: with no arguments, the list of documents; with a document, its scenes and a run of its lines with their anchors (narrow it with a scene or start at a line). A line with no known speaker says so; never fill it in from memory.",
             schema::<ReadCanonArgs>()?,
         ),
         read_tool(
             READ_SCENE_CHECKS,
-            "The scenes in story order (by the time the author wrote in each scene) and the deterministic warnings Vivarium raises about them: a scene told after another that happens before it, an opening that contradicts the scene's time, a text outside the days the span around it covers, a character who says a nickname only others use, and one who refers to something before the scene where they learn it. Each warning has the quote, the place and a proposed fix. Takes an optional branch.",
+            "Use this when checking continuity: the scenes in story order and Vivarium's warnings about them (told out of order, a time or nickname that does not fit, something known too early), each with its quote and a proposed fix. Takes an optional branch.",
             schema::<SceneChecksArgs>()?,
         ),
         read_tool(
             READ_TASK_CONTEXT,
-            "The context pack of one task, in one call: what a run needs before it writes, reviews, plans or closes, and no more. Takes the task (write, review, plan, close or chat), the part's branch and, to narrow it to one scene, the scene's id. It gathers, capped and summarised and each with the read that gives it whole: the part and its scenes, the plan around the part and the outline slice, the end of the part before it, who knows what at that point, the open threads and what was planted and has not come back, the plot decisions in force with the phrases to avoid, the author's rules for the kind of scene, the caps and the dialect, the voice, and the canon lines of the characters present. Call it first.",
+            "Call this first, before you write, review, plan or close a part: one capped answer with what the task needs around it, each piece naming the read that gives it whole. Takes the task (write, review, plan, close or chat), the part's branch and, optionally, a scene id.",
             schema::<pack::TaskContextArgs>()?,
         ),
     ])

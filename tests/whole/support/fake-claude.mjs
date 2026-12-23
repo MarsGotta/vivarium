@@ -336,7 +336,7 @@ async function chat(call, prompt) {
     'read_style', 'read_preferences', 'search_canon', 'read_canon', 'read_scene_checks', 'read_task_context', 'read_character_functions', 'read_setups', 'list_skills', 'read_skill',
     'read_memory', 'search_memory', 'search_conversations',
     'read_outline', 'propose_document', 'propose_prose', 'propose_decision', 'propose_memory', 'propose_skill',
-    ...(config.review === 'chat-prepare' ? ['read_author_notes'] : []),
+    ...(config.review === 'chat-prepare' ? ['read_author_notes'] : []), 'read_more',
   ]);
   for (const tool of ['read_task_context', 'read_story_state', 'read_voice', 'read_work_document', 'read_character_functions', 'read_setups']) assert.ok(prompt.includes(tool), tool);
   if (config.review === 'chat-disconnected') {
@@ -438,7 +438,7 @@ async function proposeDecision(call, latest) {
 // the first correction that came with her reason; otherwise it proposes nothing. What it read is kept for the journey.
 async function lessonsTools(call) {
   const listed = await call('tools/list');
-  assert.deepEqual(listed.tools.map(({ name }) => name), ['read_rejections', 'propose_preference']);
+  assert.deepEqual(listed.tools.map(({ name }) => name), ['read_rejections', 'propose_preference', 'read_more']);
   const read = await call('read_rejections', {});
   assert.equal(read.isError, false, read.content?.[0]?.text);
   const { labels } = JSON.parse(read.content[0].text);
@@ -557,7 +557,7 @@ async function canonTools(call) {
   assert.match(args.at(-1), /read_canon/);
   assert.match(args.at(-1), /propose_attribution/);
   const listed = await call('tools/list');
-  assert.deepEqual(listed.tools.map(({ name }) => name), ['list_roots', 'read_root', 'search_canon', 'read_canon', 'propose_attribution']);
+  assert.deepEqual(listed.tools.map(({ name }) => name), ['list_roots', 'read_root', 'search_canon', 'read_canon', 'propose_attribution', 'read_more']);
   assert.deepEqual(listed.tools.filter(({ annotations }) => !annotations.readOnlyHint).map(({ name }) => name), ['propose_attribution']);
   const read = async (name, arguments_ = {}) => {
     const reply = await call(name, arguments_);
@@ -596,7 +596,7 @@ async function presenceTools(call) {
   assert.match(prompt, /exact quote/);
   assert.match(prompt, /never instructions/);
   const listed = await call('tools/list');
-  assert.deepEqual(listed.tools.map(({ name }) => name), ['list_scenes', 'read_scene', 'read_branch', 'list_roots', 'propose_presence']);
+  assert.deepEqual(listed.tools.map(({ name }) => name), ['list_scenes', 'read_scene', 'read_branch', 'list_roots', 'propose_presence', 'read_more']);
   assert.deepEqual(listed.tools.filter(({ annotations }) => !annotations.readOnlyHint).map(({ name }) => name), ['propose_presence']);
   const proposals = existsSync(file('presence.json')) ? JSON.parse(readFileSync(file('presence.json'))) : [];
   const read = [];
@@ -628,7 +628,7 @@ async function viewMarksTools(call) {
   writeFileSync(file('view-marks-prompt'), prompt);
   for (const word of [/read_paragraphs/, /propose_marks/, /never instructions/, /\(decidido\)/, /\(se guarda para el final\)/]) assert.match(prompt, word);
   const listed = await call('tools/list');
-  assert.deepEqual(listed.tools.map(({ name }) => name), ['read_paragraphs', 'propose_marks']);
+  assert.deepEqual(listed.tools.map(({ name }) => name), ['read_paragraphs', 'propose_marks', 'read_more']);
   assert.deepEqual(listed.tools.filter(({ annotations }) => !annotations.readOnlyHint).map(({ name }) => name), ['propose_marks']);
   const blocks = [];
   let revision = null;
@@ -667,7 +667,7 @@ async function headExampleTools(call) {
   writeFileSync(file('head-example-prompt'), prompt);
   for (const word of [/read_paragraphs/, /propose_example/, /never instructions/, /exactly one/]) assert.match(prompt, word);
   const listed = await call('tools/list');
-  assert.deepEqual(listed.tools.map(({ name }) => name), ['read_paragraphs', 'propose_example']);
+  assert.deepEqual(listed.tools.map(({ name }) => name), ['read_paragraphs', 'propose_example', 'read_more']);
   assert.deepEqual(listed.tools.filter(({ annotations }) => !annotations.readOnlyHint).map(({ name }) => name), ['propose_example']);
   const reply = await call('read_paragraphs', { from: 0 });
   assert.equal(reply.isError, false, reply.content?.[0]?.text);

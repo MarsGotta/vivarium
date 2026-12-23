@@ -4616,6 +4616,8 @@ mod tests {
 }
 
 #[cfg(test)]
+mod agent_contract_tests;
+#[cfg(test)]
 mod agent_models_tests;
 #[cfg(test)]
 mod agent_tests;
@@ -4623,6 +4625,8 @@ mod agent_tests;
 mod block_move_tests;
 #[cfg(test)]
 mod canon_tests;
+#[cfg(test)]
+mod codex_runs_tests;
 #[cfg(test)]
 mod comment_marks_tests;
 #[cfg(test)]

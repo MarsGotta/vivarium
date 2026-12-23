@@ -332,11 +332,6 @@ fn presence_9_accepting_in_the_open_part_goes_through_the_editor_and_keeps_its_t
     Ok(())
 }
 
-#[test]
-fn presence_10_the_check_is_for_the_models_task_and_codex_can_do_it() {
-    assert!(crate::settings::Task::Presence.runs_on_codex());
-}
-
 /// The server as the check sees it for part 2, with a call helper that says whether the call was refused.
 fn scoped(
     space: &tempfile::TempDir,

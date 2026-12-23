@@ -44,14 +44,6 @@ impl Task {
         Task::Light,
     ];
 
-    /// Whether a run of this task can be done by Codex: the chat, the draft, the review and the
-    /// consistency check (owner decision of 2026-12-11), the presence check and the background
-    /// passes; the close and the migration are Claude's.
-    #[must_use]
-    pub const fn runs_on_codex(self) -> bool {
-        !matches!(self, Task::Close | Task::Migration)
-    }
-
     /// The key of the task in the `models` block of the agent's `settings.json`. «Consistency» keeps
     /// the name `scene` it has always had there, so a file written before the two lists became one
     /// reads the same.
@@ -112,11 +104,8 @@ pub struct ModelSettings {
 
 /// The model that does `task`: the one the author chose when it is connected, otherwise the default.
 /// Everything goes to Claude by default, except the consistency check, which goes to Codex when
-/// Codex is connected. A task Codex cannot do goes to Claude whatever was saved.
+/// Codex is connected. Every task can be done by either.
 pub(crate) fn resolve(stored: Option<Model>, task: Task, codex_connected: bool) -> Model {
-    if !task.runs_on_codex() {
-        return Model::Claude;
-    }
     match stored {
         Some(Model::Claude) => Model::Claude,
         Some(Model::Codex) if codex_connected => Model::Codex,
@@ -164,11 +153,7 @@ pub(crate) fn models_in(
                     task,
                     codex_connected,
                 ),
-                offers: connected
-                    .iter()
-                    .copied()
-                    .filter(|model| *model == Model::Claude || task.runs_on_codex())
-                    .collect(),
+                offers: connected.to_vec(),
             }
         })
         .collect())
@@ -461,10 +446,7 @@ mod tests {
             };
             assert_eq!(choice.model, expected);
             let codex_offered = choice.offers.contains(&Model::Codex);
-            assert_eq!(
-                codex_offered,
-                !matches!(choice.task, Task::Close | Task::Migration)
-            );
+            assert!(codex_offered);
         }
         Ok(())
     }
@@ -488,8 +470,8 @@ mod tests {
         );
         assert_eq!(
             model_of(&connected, Task::Close),
-            Some(Model::Claude),
-            "the close is Claude's whatever the file says"
+            Some(Model::Codex),
+            "the close goes to whoever the file says, as every task does"
         );
         let dropped = models(space.path(), &[Model::Claude])?;
         assert_eq!(model_of(&dropped, Task::Review), Some(Model::Claude));

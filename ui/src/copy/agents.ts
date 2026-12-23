@@ -115,6 +115,7 @@ export const agentsCopy = {
     mcpUnavailable: 'Claude no pudo conectar con las herramientas de Vivarium.',
     unreadable: 'No se pudo leer la parte que se revisaba. Vuelve a intentarlo en un momento.',
     usageLimit: 'Claude llegó a su límite de uso.',
+    usageLimitCodex: 'Codex llegó a su límite de uso.',
     lensCount: '{lens} {count}',
     unfinishedLens: '{lens} · sin terminar',
     keptOne: 'El comentario ya creado se queda.',

@@ -161,7 +161,7 @@ test('presence-7 · when Codex is chosen for the task it checks at low effort wi
   assert.match(codex.prompt(), /^Check who is present/);
   // Codex writes its last answer once its second proposal is answered, which can come after the first card is on screen.
   await eventually(() => fake.saw('codex-presence'), Boolean, { message: 'Codex finishing its proposals' });
-  assert.deepEqual(JSON.parse(fake.read('codex-presence-tools')), ['list_scenes', 'read_scene', 'read_branch', 'list_roots', 'propose_presence']);
+  assert.deepEqual(JSON.parse(fake.read('codex-presence-tools')), ['list_scenes', 'read_scene', 'read_branch', 'list_roots', 'propose_presence', 'read_more']);
   assert.deepEqual(JSON.parse(fake.read('codex-presence')), [false, true]);
   assert.ok(!fake.saw('presence-prompt'), 'Claude was not run');
 }, {

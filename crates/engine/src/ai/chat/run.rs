@@ -213,6 +213,12 @@ impl Scope {
         }
     }
 
+    /// What the author has been told was read, for the tests.
+    #[cfg(test)]
+    pub(in crate::ai) fn read_so_far(&self) -> Vec<String> {
+        lock(&self.live).reading.clone()
+    }
+
     /// The message of this reply carries `receipts`: the tools take them for read.
     pub(in crate::ai) fn give(&self, receipts: Vec<Receipt>) {
         *lock(&self.given) = receipts;

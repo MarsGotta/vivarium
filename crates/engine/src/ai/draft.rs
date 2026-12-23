@@ -42,7 +42,7 @@ pub(super) fn definition() -> Option<Tool> {
     Some(
         Tool::new(
             PROPOSE,
-            "Submit one editable draft with a note. The author decides whether to use it.",
+            "Use this once, to hand over the draft you wrote: editable prose with a note of what it moves forward, invents and decides. The author decides whether to use it.",
             schema::<Proposal>()?,
         )
         .with_annotations(ToolAnnotations::new().read_only(false).destructive(false)),

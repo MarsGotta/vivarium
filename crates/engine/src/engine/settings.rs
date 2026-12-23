@@ -66,9 +66,6 @@ impl Engine {
         requested: Option<Model>,
     ) -> Result<Model, EngineError> {
         if let Some(model) = requested {
-            if model == Model::Codex && !task.runs_on_codex() {
-                return Err(EngineError::Invalid("Codex cannot do this task".to_owned()));
-            }
             return Ok(model);
         }
         let chosen = settings::models_in(root, work, &[Model::Claude, Model::Codex])?;
