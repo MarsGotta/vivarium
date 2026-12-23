@@ -77,8 +77,9 @@ pub use agent::{
     SentContext, TaskRoute, TrayDecision, TrayItem, TrayKind, TrayOffer, TrayOperation,
 };
 pub use ai::chat::{
-    ChatAction, ChatBranch, ChatDecision, ChatPending, ChatProposal, ChatRequest, ChatStage,
-    ChatTurn, ChatUpdate, Conversation, UndoScope,
+    ChatAction, ChatBranch, ChatCitation, ChatDecision, ChatPending, ChatPlace, ChatPlaceKind,
+    ChatProposal, ChatRequest, ChatScreen, ChatStage, ChatTurn, ChatUpdate, Conversation,
+    UndoScope,
 };
 pub use ai::draft::DraftNote;
 pub use archived_roots::{

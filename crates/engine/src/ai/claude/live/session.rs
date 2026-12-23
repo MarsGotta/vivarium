@@ -176,6 +176,7 @@ impl Live {
         let Some(tools) = &self.tools else {
             return false;
         };
+        tools.slot.forget();
         let started = Process::spawn(
             &job.launch,
             tools.running.address,

@@ -80,7 +80,8 @@ fn prepare_view_2_the_run_reads_each_block_with_its_place_and_the_revision() -> 
         server.offered(),
         vec![
             ("read_paragraphs".to_owned(), true),
-            ("propose_marks".to_owned(), false)
+            ("propose_marks".to_owned(), false),
+            ("read_more".to_owned(), true)
         ],
         "one read and one proposal, nothing that writes"
     );

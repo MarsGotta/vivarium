@@ -533,9 +533,7 @@ fn note_reading(server: &Vivarium, name: &str) {
         READ_TIMELINE => "Cronología",
         _ => scene_style_label(name),
     };
-    if let Some(chat) = server.chat() {
-        chat.reading([label.to_owned()]);
-    }
+    server.note([label.to_owned()]);
 }
 
 fn voice(ctx: &Ctx<'_>) -> Result<serde_json::Value, String> {

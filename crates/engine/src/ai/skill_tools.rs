@@ -67,9 +67,7 @@ pub(super) fn call(server: &Vivarium, name: &str, arguments: JsonObject) -> Call
         asked.offset.unwrap_or(0),
     ) {
         Ok(page) => {
-            if let Some(chat) = server.chat() {
-                chat.reading([page.skill]);
-            }
+            server.note([page.skill]);
             answer(page.text)
         }
         Err(error) => refused(error.to_string()),

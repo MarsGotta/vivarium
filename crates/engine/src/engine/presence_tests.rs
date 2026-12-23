@@ -373,7 +373,8 @@ fn presence_11_the_check_offers_only_reads_and_one_proposal_tool() -> Test {
             "read_scene",
             "read_branch",
             "list_roots",
-            "propose_presence"
+            "propose_presence",
+            "read_more"
         ]
     );
     let writes: Vec<&str> = offered

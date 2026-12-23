@@ -69,7 +69,8 @@ pub(in crate::ai) fn call(server: &Vivarium, name: &str, arguments: JsonObject) 
                 .and_then(|bytes| String::from_utf8(bytes).ok())
             {
                 Some(source) => {
-                    scope.reading(["Escaleta".to_owned()]);
+                    server.note(["Escaleta".to_owned()]);
+                    server.note_file(documents::OUTLINE, &source);
                     answer(split(&source).body)
                 }
                 None => refused("the Outline cannot be read"),
@@ -188,7 +189,7 @@ pub(in crate::ai) fn graph(server: &Vivarium, scope: &Scope) -> CallToolResult {
     let Some(context) = roots::review_graph(work, &text) else {
         return refused("the open work has moved");
     };
-    scope.reading(
+    server.note(
         context["roots"]
             .as_array()
             .into_iter()

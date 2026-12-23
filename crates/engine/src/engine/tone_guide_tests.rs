@@ -376,7 +376,8 @@ fn an_example_is_kept_only_as_one_paragraph_right_after_its_head() -> Test {
         server.offered(),
         vec![
             ("read_paragraphs".to_owned(), true),
-            ("propose_example".to_owned(), false)
+            ("propose_example".to_owned(), false),
+            ("read_more".to_owned(), true)
         ],
         "one read and one proposal of an example, nothing that writes"
     );

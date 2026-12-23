@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 
 use vivarium_core::{RootHeader, Status, markdown_prose, split};
 
-use super::{Scope, documents};
+use super::{ChatScreen, Scope, documents};
 use crate::agent::{Events, TurnPiece};
 use crate::ai::{Vivarium, story};
 use crate::{roots, tree};
@@ -21,7 +21,7 @@ const QUOTE: usize = 400;
 pub(in crate::ai) fn compute(
     server: &Vivarium,
     scope: &Scope,
-    panel: Option<&str>,
+    (panel, screen): (Option<&str>, Option<&ChatScreen>),
     events: &Events,
 ) -> String {
     let mut lines = vec!["Where you are, worked out by Vivarium for this message:".to_owned()];
@@ -36,6 +36,9 @@ pub(in crate::ai) fn compute(
         }
         if let Some(panel) = panel.and_then(panel_name) {
             lines.push(format!("- Open panel: {panel}"));
+        }
+        if let Some(screen) = screen {
+            lines.extend(on_screen(screen));
         }
     }
     if events.sends(TurnPiece::Threads) {
@@ -52,6 +55,34 @@ pub(in crate::ai) fn compute(
         }
     }
     lines.join("\n")
+}
+
+/// What she has on the screen, as the app says it: words of hers are cut short and stay data.
+fn on_screen(screen: &ChatScreen) -> Vec<String> {
+    let mut lines = Vec::new();
+    if let Some(view) = panel_name(&screen.view) {
+        let open = screen
+            .open
+            .as_deref()
+            .map(one_line)
+            .filter(|open| !open.is_empty());
+        lines.push(match open {
+            Some(open) => format!("- On her screen: {view}, with {} open", clip(&open, 160)),
+            None => format!("- On her screen: {view}"),
+        });
+    }
+    for (what, text) in [
+        ("She has selected", &screen.selected),
+        ("She is looking near", &screen.near),
+    ] {
+        let words = text
+            .as_deref()
+            .map(|text| one_line(&roots::words_for_a_model(text)));
+        if let Some(words) = words.filter(|words| !words.is_empty()) {
+            lines.push(format!("- {what}: «{}»", clip(&words, QUOTE)));
+        }
+    }
+    lines
 }
 
 /// The branch with what the tree says of it: its label, its type and where its text stands.
@@ -263,7 +294,7 @@ mod tests {
             )?;
         }
         let scope = Scope::for_test(PART_2, "turn");
-        Ok(compute(&server, &scope, Some("memory"), events))
+        Ok(compute(&server, &scope, (Some("memory"), None), events))
     }
 
     #[test]

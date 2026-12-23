@@ -9,13 +9,14 @@ use std::{
 use tokio_util::sync::CancellationToken;
 
 use super::{
-    ChatAnchor, ChatBranch, ChatProposal, ChatStage, ChatTurn, ChatUpdate, Conversation, LivePlan,
-    orient,
+    ChatAnchor, ChatBranch, ChatProposal, ChatScreen, ChatStage, ChatTurn, ChatUpdate,
+    Conversation, LivePlan, orient,
 };
 use crate::agent::{self, AgentLayer, Assembly, Layers, SentContext, Stored};
 use crate::ai::{
     self, Vivarium,
     claude::{Agent, ChatOutput, LiveTurn},
+    desk::Receipt,
     draft::DraftProposal,
     review::{self, AgentRun},
 };
@@ -47,6 +48,8 @@ pub(in crate::ai) struct Scope {
     by: &'static str,
     /// The author asked the team to prepare itself: this turn reads her notes and proposes its identity.
     pub(in crate::ai) prepare: bool,
+    /// What the message of this reply already carries.
+    given: Mutex<Vec<Receipt>>,
     live: Mutex<Live>,
 }
 
@@ -132,6 +135,7 @@ impl Scope {
             prepare: false,
             stop: CancellationToken::new(),
             connected: CancellationToken::new(),
+            given: Mutex::default(),
             live: Mutex::default(),
         }
     }
@@ -189,14 +193,33 @@ impl Scope {
             .collect()
     }
 
+    /// The team read `names`: the author is told each once, and no more that it was read in part.
     pub(in crate::ai) fn reading(&self, names: impl IntoIterator<Item = String>) {
         let mut live = lock(&self.live);
         for name in names {
-            if !live.reading.contains(&name) {
-                live.reading.push(name);
-                live.sequence += 1;
+            let part = partly(&name);
+            live.reading.retain(|read| *read != part);
+            live.note_reading(name);
+        }
+    }
+
+    /// The team has begun to read `names`, which did not fit in one answer.
+    pub(in crate::ai) fn reading_partly(&self, names: &[String]) {
+        let mut live = lock(&self.live);
+        for name in names {
+            if !live.reading.contains(name) {
+                live.note_reading(partly(name));
             }
         }
+    }
+
+    /// The message of this reply carries `receipts`: the tools take them for read.
+    pub(in crate::ai) fn give(&self, receipts: Vec<Receipt>) {
+        *lock(&self.given) = receipts;
+    }
+
+    pub(in crate::ai) fn was_given(&self, receipt: &Receipt) -> bool {
+        lock(&self.given).contains(receipt)
     }
 
     pub(in crate::ai) fn stage_document(&self, proposal: ChatProposal) {
@@ -245,7 +268,19 @@ impl Scope {
     }
 }
 
+/// How the author is told that something was read only in part.
+fn partly(name: &str) -> String {
+    format!("{name} (en parte)")
+}
+
 impl Live {
+    fn note_reading(&mut self, name: String) {
+        if !self.reading.contains(&name) {
+            self.reading.push(name);
+            self.sequence += 1;
+        }
+    }
+
     /// What a reply held before its process was lost is not kept: the reply is asked again.
     fn restart(&mut self) {
         *self = Self {
@@ -269,6 +304,7 @@ pub(crate) struct Turn {
     pub(crate) audit: Arc<ReviewIntegrity>,
     pub(crate) root_types: Arc<[RootType]>,
     pub(crate) panel: Option<String>,
+    pub(crate) screen: Option<ChatScreen>,
 }
 
 /// What the engine puts around the question: the stable pieces for the system prompt, and the
@@ -279,14 +315,14 @@ struct Fixed {
     orientation: String,
 }
 
-fn fixed(server: &Vivarium, scope: &Scope, panel: Option<&str>) -> Fixed {
+fn fixed(server: &Vivarium, scope: &Scope, screen: (Option<&str>, Option<&ChatScreen>)) -> Fixed {
     let layers = Layers::open(server.directory()).ok();
     let assembly = layers.as_ref().map_or_else(Assembly::none, agent::assemble);
     let events = layers
         .as_ref()
         .map(agent::resolve_events)
         .unwrap_or_default();
-    let orientation = orient::compute(server, scope, panel, &events);
+    let orientation = orient::compute(server, scope, screen, &events);
     let place = agent::where_piece(&orientation, assembly.caps.turn_context);
     let orientation = if place.cut {
         format!("{}\n[Cut here: this is longer than its limit.]", place.text)
@@ -325,6 +361,7 @@ pub(crate) fn start(
         audit,
         root_types,
         panel,
+        screen,
     } = context;
     let scope = Arc::new(Scope::new(turn, root_types, (&conversation.id, by)));
     let work_id = server.work.clone();
@@ -334,7 +371,7 @@ pub(crate) fn start(
         move |running, runtime| {
             publish(&events, &work_id, conversation.clone());
             // Worked out here and not before the run starts, so a long work never holds the author up.
-            let fixed = fixed(&server, &scope, panel.as_deref());
+            let fixed = fixed(&server, &scope, (panel.as_deref(), screen.as_ref()));
             if let Some(turn) = conversation.turns.last_mut() {
                 turn.sent = Some(fixed.sent);
             }
@@ -724,6 +761,9 @@ mod tests {
                 selection: None,
                 anchor: None,
                 sent: None,
+                given: Vec::new(),
+                citations: Vec::new(),
+                opens: None,
                 prepare: false,
             }],
         }

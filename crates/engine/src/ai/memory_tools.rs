@@ -133,7 +133,7 @@ pub(super) fn call(server: &Vivarium, name: &str, arguments: JsonObject) -> Call
     match name {
         PROPOSE_MEMORY => propose_memory(server, work, &scope, arguments),
         PROPOSE_SKILL => propose_skill(server, work, &scope, arguments),
-        _ if scope.prepare && arguments.is_empty() => notes(work, &scope),
+        _ if scope.prepare && arguments.is_empty() => notes(server, work),
         _ => refused("that tool is not available now"),
     }
 }
@@ -315,7 +315,7 @@ fn folder_notes(space: &Directory, folder: &str) -> Vec<serde_json::Value> {
         .collect()
 }
 
-fn notes(work: &Directory, scope: &Scope) -> CallToolResult {
+fn notes(server: &Vivarium, work: &Directory) -> CallToolResult {
     let Ok(layers) = Layers::open(work) else {
         return refused("the author's layers cannot be opened");
     };
@@ -330,7 +330,7 @@ fn notes(work: &Directory, scope: &Scope) -> CallToolResult {
         .chain(&voice)
         .chain(&practice)
         .filter_map(|note| note["path"].as_str().map(str::to_owned));
-    scope.reading(read);
+    server.note(read);
     answer(
         serde_json::json!({ "agents": agents, "voice": voice, "practice": practice }).to_string(),
     )

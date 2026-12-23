@@ -121,9 +121,7 @@ fn read_memory(
     for layer in order {
         match agent::read_memory(&layers, layer, &asked.slug) {
             Ok(view) => {
-                if let Some(chat) = server.chat() {
-                    chat.reading([format!("memoria {}", view.slug)]);
-                }
+                server.note([format!("memoria {}", view.slug)]);
                 return answer(
                     serde_json::json!({ "layer": view.layer, "slug": view.slug, "text": view.text })
                         .to_string(),

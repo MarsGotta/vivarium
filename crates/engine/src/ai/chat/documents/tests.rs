@@ -58,6 +58,9 @@ impl Fixture {
                 selection: None,
                 anchor: None,
                 sent: None,
+                given: Vec::new(),
+                citations: Vec::new(),
+                opens: None,
                 prepare: false,
             }],
         };
@@ -237,6 +240,9 @@ fn root_conversation(proposal: &ChatProposal) -> Conversation {
             selection: None,
             anchor: None,
             sent: None,
+            given: Vec::new(),
+            citations: Vec::new(),
+            opens: None,
             prepare: false,
         }],
     }

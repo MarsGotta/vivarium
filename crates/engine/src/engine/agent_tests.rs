@@ -425,6 +425,9 @@ fn turn(id: &str, question: &str, answer: &str) -> ChatTurn {
         selection: None,
         anchor: None,
         sent: None,
+        given: Vec::new(),
+        citations: Vec::new(),
+        opens: None,
         prepare: false,
     }
 }

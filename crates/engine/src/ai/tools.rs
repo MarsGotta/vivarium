@@ -703,13 +703,14 @@ fn read_branch(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
                     .into_iter()
                     .find(|node| node.id == asked.branch)
                     .map_or_else(|| asked.branch.clone(), |node| node.label);
-                chat.reading([name]);
+                server.note([name]);
                 if chat.branch.id == asked.branch
                     && let Some(quote) = &chat.quote
                 {
                     return answer(quote.clone());
                 }
             }
+            server.note_file(&asked.branch, &source);
             branch_passage(server, &asked.branch, source)
         }
         Err(refusal) => refusal,
@@ -888,11 +889,9 @@ fn read_root(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
         .and_then(|work| roots::agent_root(work, &asked.root))
     {
         Some(source) => {
-            if let Some(chat) = server.chat() {
-                let name =
-                    vivarium_core::field(split(&source).front, "title").unwrap_or(asked.root);
-                chat.reading([name]);
-            }
+            server.note_file(&asked.root, &source);
+            server
+                .note([vivarium_core::field(split(&source).front, "title").unwrap_or(asked.root)]);
             answer(roots::for_the_model(&source))
         }
         None => refused("that root cannot be read in this work"),
@@ -920,9 +919,7 @@ fn read_where_we_are(server: &Vivarium) -> CallToolResult {
     };
     match roots::where_we_are_prose(work) {
         Some(prose) => {
-            if let Some(chat) = server.chat() {
-                chat.reading(["Dónde estamos".to_owned()]);
-            }
+            server.note(["Dónde estamos".to_owned()]);
             answer(prose)
         }
         // A work that has none yet is a fact, not a failure: an error here would end the whole run.
