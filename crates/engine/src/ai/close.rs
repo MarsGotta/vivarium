@@ -16,6 +16,9 @@ pub(crate) struct Change {
     pub(crate) path: String,
     pub(crate) quote: String,
     pub(crate) replacement: String,
+    /// The warning Vivarium puts on the card; never the agent's to write.
+    #[serde(skip)]
+    pub(crate) note: Option<String>,
 }
 
 /// A voice change the agent proposes, quoting an exact passage of the part.

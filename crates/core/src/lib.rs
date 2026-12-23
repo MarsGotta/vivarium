@@ -132,7 +132,7 @@ pub use legacy::{
     BranchSpec, LegacyPart, RootSpec, after_heading, branch_file, document_file, heading,
     index_file, numbered, read_part, relative, root_file, slug, work_title,
 };
-pub use markdown_context::{LinkRepairs, markdown_links, markdown_prose};
+pub use markdown_context::{LinkRepairs, markdown_links, markdown_prose, unlink};
 pub use media::{
     MAX_MEDIA_BYTES, MediaKind, MediaLine, Refusal as MediaRefusal, assets_folder, check_import,
     is_showable, media_kind, media_line, media_stand_in, mime_type, names_a_media_file,

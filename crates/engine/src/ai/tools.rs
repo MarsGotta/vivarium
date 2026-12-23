@@ -12,7 +12,7 @@ use serde::Deserialize;
 use vivarium_core::split;
 
 use super::{
-    agent_tools, chat, draft, graph_tools, memory_tools, review::Discussion, search_tools,
+    agent_tools, chat, draft, faults, graph_tools, memory_tools, review::Discussion, search_tools,
     server::Vivarium, skill_tools, story,
 };
 use crate::comments::{CommentLabel, Proposal};
@@ -441,7 +441,7 @@ fn call_work(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolRe
         BEGIN_LENS => begin_lens(server, arguments),
         draft::PROPOSE => server.chat().map_or_else(
             || refused("no draft was requested"),
-            |scope| draft::propose(&scope, arguments),
+            |scope| draft::propose(server, &scope, arguments),
         ),
         other => chat::call(server, other, arguments),
     }
@@ -566,7 +566,7 @@ fn call_close_plan(server: &Vivarium, name: &str, arguments: JsonObject) -> Call
 }
 
 fn propose_change(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
-    let (Some(scope), Some(work), Ok(change)) = (
+    let (Some(scope), Some(work), Ok(mut change)) = (
         &server.close,
         server.work_dir(),
         parse::<super::close::Change>(arguments),
@@ -575,6 +575,16 @@ fn propose_change(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
             "propose_change needs an active close, a path, an exact quote and a replacement",
         );
     };
+    if !server.propagating {
+        let check = faults::decided(work, &server.kit).added(&change.quote, &change.replacement);
+        match server
+            .asked
+            .judge(&change.path, &change.replacement, &check)
+        {
+            Ok(warning) => change.note = warning,
+            Err(why) => return refused(why),
+        }
+    }
     match (scope.write)(work, change) {
         Ok(id) => answer(serde_json::json!({ "id": id, "status": "pending" }).to_string()),
         Err(error) => refused(error.to_string()),
@@ -909,7 +919,7 @@ fn read_where_we_are(server: &Vivarium) -> CallToolResult {
 }
 
 fn propose_comment(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
-    let Ok(asked) = parse::<ProposeComment>(arguments) else {
+    let Ok(mut asked) = parse::<ProposeComment>(arguments) else {
         return refused(
             "propose_comment takes a branch, the exact quote, a label, a rationale, an optional proposal and a root id required for continuidad",
         );
@@ -924,6 +934,10 @@ fn propose_comment(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
     if let Err(message) = validate_comment_root(work, &asked) {
         return refused(message);
     }
+    let note = match check_comment(server, work, &mut asked) {
+        Ok(note) => note,
+        Err(refusal) => return refusal,
+    };
     if let Some(scope) = &server.scope
         && let Some(revision) = &scope.consistency_revision
     {
@@ -946,7 +960,7 @@ fn propose_comment(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
             };
             let kept = serde_json::json!({ "id": comment.id, "status": comment.status });
             emit_comment(server, asked.branch, comment);
-            answer(kept.to_string())
+            answer(faults::noted(&kept.to_string(), &note))
         }
         Err(error) => {
             // A quote that is not there is the agent's to correct; a file that cannot be written is not.
@@ -959,6 +973,34 @@ fn propose_comment(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
             refused(error.to_string())
         }
     }
+}
+
+/// Holds a comment whose suggested text adds what the author ruled out, or warns her in its rationale;
+/// what is left for the agent to weigh comes back.
+fn check_comment(
+    server: &Vivarium,
+    work: &crate::store::Directory,
+    asked: &mut ProposeComment,
+) -> Result<faults::Check, CallToolResult> {
+    let Some(replacement) = asked.proposal.as_deref() else {
+        return Ok(faults::Check::default());
+    };
+    let verse = crate::tree::is_verse(work.path(), &asked.branch);
+    let whole = branch_source(work, &asked.branch).ok().and_then(|source| {
+        let next = faults::spliced(&source, verse, &asked.quote, replacement)?;
+        Some((source, next))
+    });
+    let check = match &whole {
+        Some((before, after)) => faults::prose(work, &server.kit).added(before, after),
+        // A quote that is nowhere is refused further on; its words alone can still be checked.
+        None => faults::decided(work, &server.kit).added(&asked.quote, replacement),
+    };
+    let warning = server
+        .asked
+        .judge(&asked.branch, replacement, &check)
+        .map_err(refused)?;
+    asked.rationale = faults::warned(&asked.rationale, warning);
+    Ok(check)
 }
 
 /// The work and the branch file a comment is for, or what to tell the agent.

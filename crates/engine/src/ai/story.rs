@@ -22,6 +22,7 @@ mod style;
 mod timeline;
 mod withheld;
 
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -62,9 +63,7 @@ pub(super) fn open_thread_lines(server: &Vivarium) -> Vec<String> {
     let Ok(ctx) = Ctx::new(server) else {
         return Vec::new();
     };
-    let mut threads = timeline::open_threads(&ctx);
-    withheld::take_out(&mut threads, &withheld::ids(ctx.work));
-    threads["open"]
+    timeline::open_threads(&ctx)["open"]
         .as_array()
         .into_iter()
         .flatten()
@@ -104,6 +103,9 @@ pub(super) struct Ctx<'a> {
     pub(super) work: &'a Directory,
     pub(super) host: &'a Host,
     pub(super) space: PathBuf,
+    /// The roots the author set to never go to the team. What is derived from one is left out where it is
+    /// read, before its id is lost, and `call` looks once more at what goes out.
+    pub(super) never: BTreeSet<String>,
 }
 
 impl<'a> Ctx<'a> {
@@ -125,6 +127,7 @@ impl<'a> Ctx<'a> {
             work,
             host,
             space,
+            never: withheld::ids(work),
         })
     }
 }
@@ -415,11 +418,10 @@ pub(super) fn call(server: &Vivarium, name: &str, arguments: JsonObject) -> Call
     }
     match result {
         Ok(mut value) => {
-            let never = withheld::ids(ctx.work);
-            if withheld::is_about(&value, &never) {
+            if withheld::is_about(&value, &ctx.never) {
                 return refused("the author set that root to never go to the team");
             }
-            withheld::take_out(&mut value, &never);
+            withheld::take_out(&mut value, &ctx.never);
             note_reading(server, name);
             answer(value.to_string())
         }

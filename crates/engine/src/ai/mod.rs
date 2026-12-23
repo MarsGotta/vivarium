@@ -9,6 +9,7 @@ pub(crate) mod codex;
 mod context;
 mod desk;
 pub(crate) mod draft;
+mod faults;
 mod graph_tools;
 pub(crate) mod lessons;
 mod memory_tools;

@@ -23,7 +23,7 @@ use tokio_util::sync::CancellationToken;
 use vivarium_core::Kit;
 
 use super::desk::{self, Desk, Handed, Receipt};
-use super::{CommentWriter, Now, chat, needs, review::Scope, story, tools};
+use super::{CommentWriter, Now, chat, faults, needs, review::Scope, story, tools};
 use crate::engine::{EngineEvent, lock};
 use crate::{store::Directory, tree};
 
@@ -59,6 +59,10 @@ pub(crate) struct Vivarium {
     desk: Arc<Desk>,
     /// What the call being answered hands over, until all of it has gone out.
     handed: Arc<Mutex<Handed>>,
+    /// The proposals this run has already been asked to look at again.
+    pub(super) asked: faults::Seen,
+    /// Whether the run tells a decision's new version place by place, which its writer checks itself.
+    pub(super) propagating: bool,
 }
 
 impl Vivarium {
@@ -90,6 +94,8 @@ impl Vivarium {
             calls: Arc::default(),
             desk: Arc::default(),
             handed: Arc::default(),
+            asked: faults::Seen::default(),
+            propagating: false,
         })
     }
 
@@ -169,6 +175,34 @@ impl Vivarium {
         self.for_chat(Arc::new(scope))
     }
 
+    /// The server as a draft of `branch` sees it, for the tests of what it may propose.
+    #[cfg(test)]
+    pub(crate) fn drafting(self, branch: &str) -> Option<Self> {
+        let mut scope = chat::Scope::for_test(branch, "turn");
+        scope.drafting = true;
+        self.for_chat(Arc::new(scope))
+    }
+
+    /// The server as a close of `branch` sees it, or a propagation, which keeps what it is given
+    /// through `write`, for the tests of what it may propose.
+    #[cfg(test)]
+    pub(crate) fn closing(
+        self,
+        branch: &str,
+        write: super::close::Writer,
+        propagation: bool,
+    ) -> Option<Self> {
+        let scope = Arc::new(super::close::Scope {
+            write,
+            ..super::close::Scope::for_test(branch, CancellationToken::new())
+        });
+        if propagation {
+            self.for_propagation(scope)
+        } else {
+            self.for_close(scope)
+        }
+    }
+
     /// The server as the chat of «Preparar el equipo» sees it, for the tests of its one extra read.
     #[cfg(test)]
     pub(crate) fn preparing(self, branch: &str, turn_id: &str) -> Option<Self> {
@@ -193,6 +227,7 @@ impl Vivarium {
     pub(super) fn for_propagation(mut self, scope: Arc<super::close::Scope>) -> Option<Self> {
         self.desk = Arc::default();
         self.close = Some(scope);
+        self.propagating = true;
         self.tools = offer(tools::for_propagation()?)?;
         Some(self)
     }
@@ -280,6 +315,20 @@ impl Vivarium {
         self.chat()
             .map(|chat| chat.staged_documents())
             .unwrap_or_default()
+    }
+
+    /// The rationales of the prose the chat's reply proposes, for the tests of what the tools say.
+    #[cfg(test)]
+    pub(crate) fn held_prose(&self) -> Vec<String> {
+        self.chat()
+            .map(|chat| chat.held_prose())
+            .unwrap_or_default()
+    }
+
+    /// The kit the tools read, for the tests of what reads it beside them.
+    #[cfg(test)]
+    pub(crate) fn kit(&self) -> &Kit {
+        &self.kit
     }
 
     /// The tools this server offers: each name with whether it only reads, for the tests of a scope.
@@ -518,7 +567,12 @@ fn read_archive(asked: bool, result: &CallToolResult) -> bool {
 }
 
 /// The keys under which a read names the file a piece of what it returns comes from.
-const SOURCE_KEYS: [&str; 5] = ["id", "path", "file", "source", "resource"];
+const SOURCE_KEYS: [&str; 11] = [
+    "id", "path", "file", "source", "resource", "root", "branch", "arcId", "speaker", "target",
+    "document",
+];
+/// The folder a bring-in keeps the originals in, as a read whose items carry only names says it.
+pub(super) const ARCHIVE: &str = "roots/archive";
 
 /// Whether a read returned text it says comes from a file below an `archive` folder, whatever it was
 /// asked: a search or a bundle can bring an original of the bring-in without being given its path.

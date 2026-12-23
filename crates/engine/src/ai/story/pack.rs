@@ -11,6 +11,7 @@ use vivarium_core::{fold_name, rules_for, split};
 
 use super::facts::{BranchFact, branch_facts};
 use super::{Ctx, clip, run_branch};
+use crate::ai::server::{ARCHIVE, names_archive};
 use crate::ai::tools::can_read;
 use crate::canon::{self, CanonSearchQuery};
 use crate::engine::preferences_file;
@@ -313,10 +314,9 @@ fn build(ctx: &Ctx<'_>, asked: &TaskContextArgs) -> Result<Built, String> {
     pack.insert("branch".to_owned(), json!(asked.branch));
     pack.insert("scene".to_owned(), json!(asked.scene));
     let mut kept: Vec<Piece> = pieces(asked.task).to_vec();
-    let never = super::withheld::ids(ctx.work);
     for piece in &kept {
         let mut value = (TABLE[*piece as usize].2)(&env);
-        super::withheld::take_out(&mut value, &never);
+        super::withheld::take_out(&mut value, &ctx.never);
         pack.insert(piece.key().to_owned(), value);
     }
     let omitted = fit(&mut pack, &mut kept);
@@ -659,6 +659,8 @@ fn knowledge(env: &Env<'_, '_>) -> Value {
         })
         .collect();
     json!({
+        // The names lose the files they come from: an original of the bring-in among them is said here.
+        "source": names_archive(&found).then_some(ARCHIVE),
         "roots": roots,
         "rootsTotal": listed.len(),
         "scopedToScene": narrowed.is_some(),
@@ -693,7 +695,7 @@ fn decisions(env: &Env<'_, '_>) -> Value {
     let Some(config) = crate::kit::decisions(&ctx.server.kit) else {
         return json!({ "inForce": [], "avoidPhrases": [] });
     };
-    let found = crate::decisions::plot_decisions(ctx.work, &config);
+    let found = super::decisions::plot_decisions(ctx, &config);
     let in_force: Vec<_> = found.iter().filter(|decision| !decision.retired).collect();
     let phrases: Vec<String> = in_force
         .iter()

@@ -84,7 +84,7 @@ fn decided(run: &Run) -> Test {
         run,
         ".vivarium/decisions.jsonl",
         &[
-            json!({"date": "2026-12-01", "branch": PART_2, "kind": "acceptComment", "commentId": "c3", "quote": "faro", "proposal": "luz", "proposedBy": "ai", "decidedBy": "author"}),
+            json!({"date": "2026-12-01", "branch": PART_2, "kind": "acceptComment", "commentId": "c3", "quote": "fanal", "proposal": "faro", "proposedBy": "ai", "decidedBy": "author"}),
             json!({"date": "2026-12-02", "branch": PART_2, "kind": "rejectComment", "commentId": "c4", "quote": "agua", "reason": "estilo", "decidedBy": "author"}),
         ]
         .map(|line| line.to_string())
@@ -203,7 +203,7 @@ fn the_voice_comes_with_its_examples_evidence_and_practice() -> Test {
     assert_eq!(distance["title"], "Explicar después del gesto");
     assert_eq!(distance["quote"], "con las manos hundidas, y Nora contaba");
     assert_eq!(distance["place"], "Ep. 3 · Cap. 5");
-    assert_eq!(voice["evidence"]["confirmed"][0]["becameText"], "luz");
+    assert_eq!(voice["evidence"]["confirmed"][0]["becameText"], "faro");
     assert_eq!(voice["evidence"]["rejected"][0]["quote"], "agua");
     assert_eq!(voice["practiceNow"], "Cortar los adverbios.");
     Ok(())
@@ -751,5 +751,89 @@ fn an_object_the_kit_tracks_runs_as_a_thread_from_the_part_that_plants_it() -> T
         .ok_or("the object the story plants has no thread")?;
     assert!(thread.open_ended, "nothing closes it yet");
     assert_eq!(thread.start, Some(0), "it starts in the part that names it");
+    Ok(())
+}
+
+/// A thread, a secret Nora knows and a plot decision, each set to never go to the team: neither what the
+/// engine puts in a message by itself nor what it derives from them in any other read says a word of them.
+#[test]
+fn what_is_set_to_never_is_in_no_read_nor_in_what_is_derived_from_it() -> Test {
+    let run = started()?;
+    narrative(&run)?;
+    let never = "x-vivarium-context: never\n";
+    let kept = [
+        ("threads", "Thread", "La deuda", ""),
+        (
+            "secrets",
+            "Secret",
+            "El sobre",
+            "x-vivarium-known-by:\n  - who: \"/roots/characters/nora.md\"\n    since: \"always\"\n",
+        ),
+    ];
+    let root = |folder: &str, title: &str| {
+        format!(
+            "roots/{folder}/{}.md",
+            title.to_lowercase().replace(' ', "-")
+        )
+    };
+    write(
+        &run,
+        "roots/characters/nora.md",
+        "---\ntype: Character\ntitle: Nora\n---\n\nNora.\n",
+    )?;
+    say(&run, PART_2, "Nora miró El sobre. La deuda seguía ahí.")?;
+    let reads = [
+        (
+            "read_task_context",
+            json!({ "task": "chat", "branch": PART_2 }),
+        ),
+        ("read_story_state", json!({})),
+        ("read_timeline", json!({})),
+        ("read_knowledge", json!({ "branch": PART_2 })),
+        ("read_knowledge", json!({ "branch": PART_2, "index": 0 })),
+    ];
+    // What a read says of a root is a value of its answer: the part's own text may name it.
+    fn values(value: &Value, found: &mut Vec<String>) {
+        match value {
+            Value::String(text) => found.push(text.clone()),
+            Value::Array(items) => items.iter().for_each(|item| values(item, found)),
+            Value::Object(fields) => fields.values().for_each(|item| values(item, found)),
+            _ => {}
+        }
+    }
+    let said = |run: &Run| -> Result<Vec<String>, Box<dyn std::error::Error>> {
+        let mut found = Vec::new();
+        for (name, arguments) in &reads {
+            values(&ask(run, name, arguments.clone())?, &mut found);
+        }
+        Ok(found)
+    };
+    for hidden in [false, true] {
+        for (folder, kind, title, extra) in kept {
+            let extra = format!("{extra}{}", if hidden { never } else { "" });
+            story_root(&run, folder, kind, title, &extra)?;
+        }
+        run.open_work()?;
+        let found = said(&run)?;
+        for (folder, _, title, _) in kept {
+            let there = found
+                .iter()
+                .any(|text| text == title || *text == root(folder, title));
+            assert_eq!(there, !hidden, "{title}, hidden: {hidden}: {found:?}");
+        }
+    }
+    let refused = lock(&run.engine.server)
+        .vivarium
+        .clone()
+        .ok_or("no serving work")?
+        .try_tool(
+            "read_knowledge",
+            json!({ "root": root("secrets", "El sobre") })
+                .as_object()
+                .cloned()
+                .unwrap_or_default(),
+        );
+    assert_eq!(refused.is_error, Some(true));
+    assert!(text(&refused).contains("never"));
     Ok(())
 }
