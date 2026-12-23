@@ -348,6 +348,10 @@ fn an_acceptance_she_took_back_is_told_as_undone_and_one_written_over_as_changed
             .as_str()
             .is_some_and(|today| today.contains("olía a sal y"))
     );
+    // A review of another part is told it was undone, and not what that part says today.
+    let other = decisions(&server.clone().reviewing(PART_1).ok_or("no review")?)?;
+    assert_eq!(other["decision"], "accepted and then undone by the author");
+    assert_eq!(other["today"], Value::Null);
 
     fs::write(
         &part,

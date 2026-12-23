@@ -837,3 +837,26 @@ fn what_is_set_to_never_is_in_no_read_nor_in_what_is_derived_from_it() -> Test {
     assert!(text(&refused).contains("never"));
     Ok(())
 }
+
+/// What someone knows comes to the pack as names: when the file of one is an original of the bring-in, the
+/// pack says so, and the reply that starts with it is marked.
+#[test]
+fn a_name_that_comes_from_an_original_says_so_in_the_pack() -> Test {
+    let run = started()?;
+    narrative(&run)?;
+    let knows =
+        "x-vivarium-known-by:\n  - who: \"/roots/characters/nora.md\"\n    since: \"always\"\n";
+    story_root(&run, "characters", "Character", "Nora", "")?;
+    say(&run, PART_2, "Nora miró al suelo.")?;
+    for (folder, expected) in [
+        ("secrets", Value::Null),
+        ("archive", json!("roots/archive")),
+    ] {
+        story_root(&run, folder, "Secret", "El sobre", knows)?;
+        run.open_work()?;
+        let asked = json!({ "task": "chat", "branch": PART_2 });
+        let pack = ask(&run, "read_task_context", asked)?;
+        assert_eq!(pack["whoKnowsWhat"]["source"], expected, "{pack}");
+    }
+    Ok(())
+}
