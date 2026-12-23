@@ -38,7 +38,7 @@ pub(in crate::ai) fn compute(
             lines.push(format!("- Open panel: {panel}"));
         }
         if let Some(screen) = screen {
-            lines.extend(on_screen(screen));
+            lines.extend(on_screen(server, screen));
         }
     }
     if events.sends(TurnPiece::Threads) {
@@ -57,13 +57,20 @@ pub(in crate::ai) fn compute(
     lines.join("\n")
 }
 
-/// What she has on the screen, as the app says it: words of hers are cut short and stay data.
-fn on_screen(screen: &ChatScreen) -> Vec<String> {
+/// What she has on the screen, as the app says it: words of hers are cut short and stay data. A root she
+/// keeps from the team is not named.
+fn on_screen(server: &Vivarium, screen: &ChatScreen) -> Vec<String> {
+    let kept_back = |id: &str| {
+        let work = server.work_dir();
+        work.and_then(|work| roots::agent_root(work, id))
+            .is_some_and(|source| roots::withheld(&source))
+    };
     let mut lines = Vec::new();
     if let Some(view) = panel_name(&screen.view) {
         let open = screen
             .open
             .as_deref()
+            .filter(|open| !kept_back(open))
             .map(one_line)
             .filter(|open| !open.is_empty());
         lines.push(match open {
@@ -206,6 +213,45 @@ fn clip(text: &str, limit: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn her_screen_is_told_with_her_words_and_without_a_root_she_keeps_back()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let run = crate::engine::tool_server_tests::opened()?;
+        let server = run.tools().ok_or("no server")?;
+        let id = "roots/objects/diario.md";
+        let file = server.directory().path().join(id);
+        std::fs::create_dir_all(file.parent().ok_or("no folder")?)?;
+        for (state, named) in [("detected", true), ("never", false)] {
+            std::fs::write(
+                &file,
+                format!(
+                    "---\ntype: Object\ntitle: El diario\nx-vivarium-context: {state}\n---\n\nCalla.\n"
+                ),
+            )?;
+            let lines = on_screen(
+                &server,
+                &ChatScreen {
+                    view: "raiz".to_owned(),
+                    open: Some(id.to_owned()),
+                    ..ChatScreen::default()
+                },
+            );
+            assert_eq!(lines.len(), 1, "{lines:?}");
+            assert_eq!(lines[0].contains(id), named, "{lines:?}");
+        }
+        let lines = on_screen(
+            &server,
+            &ChatScreen {
+                view: "editor".to_owned(),
+                open: Some("branches/part-2.md".to_owned()),
+                selected: Some("sal y\ngasóleo".to_owned()),
+                near: None,
+            },
+        );
+        assert_eq!(lines[1], "- She has selected: «sal y gasóleo»");
+        Ok(())
+    }
 
     #[test]
     fn a_roots_header_says_how_it_goes_to_the_team() {

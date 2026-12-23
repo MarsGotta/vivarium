@@ -175,6 +175,13 @@ export const agentsCopy = {
     empty: 'La IA sabe en qué rama estás y lee las raíces que aparecen en ella. Pide ideas, un plan o un cambio.',
     branchPrompt: { masculine: '¿Qué toca en este {noun}?', feminine: '¿Qué toca en esta {noun}?' },
     outlinePrompt: 'Revisa la Escaleta',
+    places: {
+      found: 'Dónde está',
+      goTo: 'Ir a {label}',
+      missing: 'Vivarium no encuentra estas palabras en la obra:',
+      gone: '«{label}» ya no está en la obra.',
+      moved: 'Esas palabras ya no están en «{label}».',
+    },
     outline: 'Escaleta',
     model: 'Claude',
     modelLabel: 'Modelo de esta conversación',

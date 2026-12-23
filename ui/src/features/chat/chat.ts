@@ -5,12 +5,14 @@ import {
 import { agree, es, fill } from '../../copy/es';
 import type { ChatTurn } from '../../engine/bindings';
 import { clockOf, daysBefore } from '../../rules/time';
+import { ChatPlacesStore } from '../../state/chat-places.store';
 import { versionDay } from '../../rules/versions';
 import { ChatStore } from '../../state/chat.store';
 import { WorkStore } from '../../state/work.store';
 import { ChatComposer } from './composer';
 import { ChatHeader } from './header';
 import { ChatNotice } from './notice';
+import { ChatAnswerPlaces } from './places';
 import { ChatProposalCard } from './proposal';
 
 const NARROW = 480;
@@ -20,7 +22,7 @@ const NARROW = 480;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     KiButton, KiConversation, KiIcon, KiIconButton, KiMarkdown, KiMenu, KiMenuItem, KiMessage, KiProgress, KiSuggestion, KiSuggestions,
-    ChatComposer, ChatHeader, ChatNotice, ChatProposalCard,
+    ChatAnswerPlaces, ChatComposer, ChatHeader, ChatNotice, ChatProposalCard,
   ],
   templateUrl: './chat.html',
   styleUrl: './chat.css',
@@ -29,6 +31,7 @@ const NARROW = 480;
 export class Chat {
   protected readonly chat = inject(ChatStore);
   protected readonly work = inject(WorkStore);
+  private readonly places = inject(ChatPlacesStore);
   protected readonly copy = es.chat;
   protected readonly scrolled = signal(false);
   /** The panel is as narrow as Main draws it (340): the list of conversations becomes a menu. */
@@ -96,6 +99,17 @@ export class Chat {
   protected choose(event: MouseEvent, id: string): void {
     event.preventDefault();
     this.chat.choose(id);
+  }
+
+  /**
+   * A link inside an answer never moves the window: an id of the work opens in the app, and nothing else is followed.
+   * The link lives in Kimen's shadow tree, so it is read from the event's path.
+   */
+  protected followLink(event: Event, turnId: string): void {
+    const link = event.composedPath().find((target): target is HTMLAnchorElement => target instanceof HTMLAnchorElement);
+    if (!link) return;
+    event.preventDefault();
+    if (event.type === 'click') this.places.openLink(turnId, link.getAttribute('href') ?? '');
   }
 
   /** «Acciones de “La campana”»: the name of a conversation's «⋯». */

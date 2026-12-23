@@ -42,6 +42,8 @@ import { NORM_KEY, NormMarks, fixTransaction, normChange, normDecorations } from
 import { closeHistory, undoDepth } from '@tiptap/pm/history';
 import { COMMENT_KEY, CommentMarks, mapAnchor, placementsOf, positionOf, quoteIn, rangesOf, readAnchors } from './comment-marks';
 import { hasWords, positionOfOffset, wordsOf } from './block-text';
+import type { EditorWords } from '../rules/screen';
+import { editorWords, selectQuote } from './screen-words';
 
 import { UNKNOWN_NAME_KEY, UnknownNameMarks, unknownNameDecorations } from './unknown-name-marks';
 import { SPELLING_KEY, SpellingChanges, SpellingMarks, spellingTargets, type PositionedParagraph, type SpellingTarget } from './spelling-marks';
@@ -290,6 +292,15 @@ export class ProseEditor {
       this.editor.view.focus();
       this.editor.view.dispatch(this.editor.state.tr.scrollIntoView());
     });
+  }
+
+  /** Her words on the screen, for the team: what she has selected and where she is. */
+  screenWords(): EditorWords | null {
+    return editorWords(this.editor, this.element);
+  }
+
+  goToQuote(quote: string): boolean {
+    return selectQuote(this.editor, quote);
   }
 
   showMentions(groups: readonly MentionGroup[]): void {

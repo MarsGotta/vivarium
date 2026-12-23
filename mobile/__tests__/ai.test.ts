@@ -195,3 +195,19 @@ describe('what waits while the Mac is in use', () => {
     expect(queueState({ ...item, reason: null })).toBe('Esperando a tu Mac');
   });
 });
+
+describe('what an answer quotes', () => {
+  const place = { kind: 'branch' as const, id: 'b', label: 'Parte (II)', quote: 'La campana suena' };
+  const quoted = turn({ citations: [{ quote: 'La campana suena', place }, { quote: 'Lena no volvió', place: null }] });
+
+  it('names the place of each quote and keeps apart the words the work does not hold', () => {
+    const view = turnView(quoted);
+    expect(view.places).toEqual([{ quote: 'La campana suena', label: 'Parte (II)' }]);
+    expect(view.missing).toEqual(['Lena no volvió']);
+  });
+
+  it('says nothing while the answer is being written, or when nothing was checked', () => {
+    expect(turnView({ ...quoted, stage: 'thinking' })).toMatchObject({ places: [], missing: [] });
+    expect(turnView(turn())).toMatchObject({ places: [], missing: [] });
+  });
+});

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Injector, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
 import { KiIcon, KiIconButton, KiKbd } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { BranchView, PlaceKind, RevealTarget, ReviewStage } from '../../engine/bindings';
@@ -16,6 +16,8 @@ import { NotebookStore } from '../../state/notebook.store';
 import { ShellActions } from '../../state/shell-actions';
 import { DraftStore } from '../../state/draft.store';
 import { matchesShortcut } from '../../rules/dictation';
+import type { AuthorPage as ShownPage, Place as ScreenPlace } from '../../rules/screen';
+import { DocumentViewsStore, modeKey } from '../../state/document-views.store';
 import { type Place, type ViewName, samePlace } from '../../rules/history';
 import { ScreenHistory } from '../../state/screen-history';
 import { DictationStore } from '../../state/dictation.store';
@@ -72,6 +74,8 @@ export class Workspace {
   protected readonly branchDialogs = inject(BranchDialogs);
   private readonly engine = inject(Engine);
   private readonly bridge = inject(EditorBridge);
+  private readonly injector = inject(Injector);
+  private readonly documentViews = inject(DocumentViewsStore);
   protected readonly focusCopy = es.focus;
   protected readonly focused = signal(false);
 
@@ -119,6 +123,7 @@ export class Workspace {
     if (!request || !this.store.work()) return;
     untracked(() => {
       this.store.openRequest.set(null);
+      if ('passage' in request && request.byItself && this.covered() !== null) return;
       // The place asked for is where the author goes next: the cycle close standing over the work gives way, as «Atrás» does.
       this.cycleClose.set(null);
       void this.openAsked(request);
@@ -685,6 +690,7 @@ export class Workspace {
   private async openAsked(request: PlaceRequest): Promise<void> {
     if ('rootId' in request) return this.openViewRoot(request.rootId);
     if ('place' in request) return this.openPlace(request.place);
+    if ('passage' in request) return this.openPassage(request);
     if ('form' in request) {
       await request.form();
       return this.closeViewsForPlace();
@@ -692,6 +698,55 @@ export class Workspace {
     await this.openPlace({ kind: 'branch', id: request.close });
     await this.openCycleClose();
   }
+
+  /**
+   * A place the team's answer points at. The chat she came from stays beside it, where the place would fold the panel.
+   * Without her click, nothing moves while a cycle's close or a publication stands over the work.
+   */
+  private async openPassage({ passage, missed }: Extract<PlaceRequest, { passage: unknown }>): Promise<void> {
+    const beside = this.panelOpen();
+    if (passage.kind === 'root') await this.openViewRoot(passage.id);
+    else {
+      const work = this.store.work();
+      if (work && passage.kind === 'document' && passage.quote !== null) this.documentViews.choose(modeKey(work.id, passage.id), 'text');
+      await this.store.openBranchAtQuote(passage.id, passage.quote, missed);
+      if (this.store.current()?.id === passage.id) this.closeViewsForPlace();
+    }
+    if (beside) afterNextRender(() => this.keepPanel(), { injector: this.injector });
+  }
+
+  private keepPanel(): void {
+    this.store.rootPanel.set(true);
+    this.panelShown.set(true);
+  }
+
+  /** Where she is, for what she writes to the team. */
+  private currentPlace(): ScreenPlace {
+    const roots = this.store.roots;
+    const current = this.store.current()?.id ?? null;
+    return {
+      page: this.authorPageShown(),
+      view: this.openViewName(),
+      notebook: roots.notebookOpen(),
+      root: roots.view()?.summary.id ?? null,
+      newRoot: roots.draft() !== null,
+      branch: current,
+      document: this.store.work()?.documents.find((document) => document.id === current)?.kind ?? null,
+    };
+  }
+
+  private authorPageShown(): ShownPage | null {
+    if (this.practice.open()) return 'practice';
+    if (this.rules.open()) return this.rules.page() === 'caps' ? 'caps' : 'preferences';
+    return this.voice.open() ? 'voice' : null;
+  }
+
+  /** The chat asks the workspace where she is when she sends. */
+  private readonly screenShared = (() => {
+    const place = (): ScreenPlace => this.currentPlace();
+    this.bridge.place = place;
+    inject(DestroyRef).onDestroy(() => { if (this.bridge.place === place) this.bridge.place = null; });
+  })();
 
   protected async openViewRoot(id: string): Promise<void> {
     await this.store.openMentionRoot(id);
