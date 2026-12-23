@@ -126,7 +126,10 @@ pub(crate) fn waiting(work: &Directory) -> (Vec<Group>, Vec<String>) {
         let Some(id) = line["id"].as_str().filter(|id| !read.contains(id)) else {
             continue;
         };
-        if line["kept"].is_string() && taken.contains(id) {
+        let kept_back = line["part"]
+            .as_str()
+            .is_some_and(|part| crate::roots::kept_from_team(work, part));
+        if kept_back || (line["kept"].is_string() && taken.contains(id)) {
             continue;
         }
         let text = |key: &str| line[key].as_str().map(str::to_owned);
@@ -239,6 +242,28 @@ mod tests {
         let file =
             std::fs::read_to_string(folder.path().join(".vivarium/agent/corrections.jsonl"))?;
         assert_eq!(file.lines().count(), 3, "the file only ever grows");
+        Ok(())
+    }
+
+    #[test]
+    fn words_of_a_root_kept_from_the_team_are_not_sent() -> Result<(), Box<dyn std::error::Error>> {
+        let folder = tempfile::tempdir()?;
+        let work = Directory::open(folder.path())?;
+        let mut store = Store::default();
+        std::fs::create_dir_all(folder.path().join("roots"))?;
+        for (name, line) in [("nora", ""), ("theo", "x-vivarium-context: never\n")] {
+            let id = format!("roots/{name}.md");
+            std::fs::write(
+                folder.path().join(&id),
+                format!("---\ntype: Character\ntitle: {name}\n{line}---\n"),
+            )?;
+            let made = Correction {
+                part: Some(&id),
+                ..correction(name, Some("No es así"), None)
+            };
+            keep(&mut store, &work, &made);
+        }
+        assert_eq!(waiting(&work).1, ["nora"]);
         Ok(())
     }
 }

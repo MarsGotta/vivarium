@@ -434,6 +434,12 @@ async function chat(call, prompt) {
     assert.equal((await call('open_in_app', { place: NORA, quote: 'palabras que no están' })).isError, true);
     assert.equal((await call('open_in_app', { place: NORA })).isError, false);
   }
+  if (config.review === 'chat-open-quote') {
+    await waitFor('finish');
+    const PART = 'branches/ep3-harvest-festival/ch-05-iris/part-1.md';
+    const there = { place: PART, quote: 'Iris dejó el farol junto a la verja' };
+    assert.equal((await call('open_in_app', there)).isError, false);
+  }
   chatText('La campana ');
   chatText('marca la salida.');
   out({ type: 'assistant', message: { content: [{ type: 'text', text: 'La campana marca la salida.' }] } });

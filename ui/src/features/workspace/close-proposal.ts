@@ -35,6 +35,11 @@ export class CloseProposalCard {
     const { lead, removed, added } = this.changes();
     return lead && !/\s$/.test(lead) && !removed && /^\n\n\S/.test(added) ? added.slice(2) : null;
   });
+  /** What Vivarium says of a change to a root, below it. */
+  protected readonly remark = computed(() => {
+    const { kind, quote, note } = this.proposal();
+    return kind === 'root' && quote ? note : null;
+  });
   protected readonly voiceQuote = computed(() => fill(this.copy.voiceQuote, { quote: this.proposal().quote }));
   private readonly work = inject(WorkStore);
   protected readonly form = closeForm(this.proposal, () => {

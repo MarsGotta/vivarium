@@ -325,12 +325,18 @@ fn decisions(server: &Vivarium) -> Result<Value, Box<dyn Error>> {
     Ok(serde_json::from_str::<Value>(&text(&answer))?["decisions"][0].clone())
 }
 
+/// The open part's file and what it said before anything was accepted in it.
+fn original(run: &Run) -> Result<(std::path::PathBuf, String), Box<dyn Error>> {
+    let part = run.space.path().join(WORK).join(PART_2);
+    let source = fs::read_to_string(&part)?;
+    Ok((part, source))
+}
+
 #[test]
-fn an_acceptance_she_took_back_is_told_as_undone_and_one_written_over_as_changed() -> Test {
+fn an_acceptance_she_took_back_is_told_as_undone() -> Test {
     let run = opened()?;
     let server = serving(&run)?;
-    let part = run.space.path().join(WORK).join(PART_2);
-    let original = fs::read_to_string(&part)?;
+    let (part, original) = original(&run)?;
     let revision = accepted(&run, &server)?;
     assert_eq!(decisions(&server)?["decision"], "accepted");
 
@@ -348,11 +354,28 @@ fn an_acceptance_she_took_back_is_told_as_undone_and_one_written_over_as_changed
             .as_str()
             .is_some_and(|today| today.contains("olía a sal y"))
     );
-    // A review of another part is told it was undone, and not what that part says today.
-    let other = decisions(&server.clone().reviewing(PART_1).ok_or("no review")?)?;
+    Ok(())
+}
+
+#[test]
+fn a_run_on_another_part_is_told_of_the_undoing_and_not_what_the_part_says() -> Test {
+    let run = opened()?;
+    let server = serving(&run)?;
+    let (part, original) = original(&run)?;
+    accepted(&run, &server)?;
+    fs::write(&part, original)?;
+    let other = decisions(&server.reviewing(PART_1).ok_or("no review")?)?;
     assert_eq!(other["decision"], "accepted and then undone by the author");
     assert_eq!(other["today"], Value::Null);
+    Ok(())
+}
 
+#[test]
+fn an_acceptance_written_over_is_told_as_changed() -> Test {
+    let run = opened()?;
+    let server = serving(&run)?;
+    let (part, original) = original(&run)?;
+    accepted(&run, &server)?;
     fs::write(
         &part,
         original.replace("olía a sal y a gasóleo", "olía a algas y a brea"),

@@ -16,6 +16,32 @@ struct Fixture {
     proposal: ChatProposal,
 }
 
+fn turn_with(proposal: ChatProposal) -> ChatTurn {
+    ChatTurn {
+        id: "turn".to_owned(),
+        branch: ChatBranch {
+            id: String::new(),
+            label: String::new(),
+        },
+        quote: None,
+        question: String::new(),
+        model: None,
+        reading: Vec::new(),
+        answer: String::new(),
+        stage: ChatStage::Done,
+        reset_at: None,
+        proposals: vec![proposal],
+        branch_proposals: Vec::new(),
+        selection: None,
+        anchor: None,
+        sent: None,
+        given: Vec::new(),
+        citations: Vec::new(),
+        opens: None,
+        prepare: false,
+    }
+}
+
 impl Fixture {
     fn open() -> Result<Self, Box<dyn std::error::Error>> {
         let folder = tempfile::tempdir()?;
@@ -40,29 +66,7 @@ impl Fixture {
             id: ID.to_owned(),
             title: "Escaleta".to_owned(),
             updated_at: AT.to_owned(),
-            turns: vec![ChatTurn {
-                id: "turn".to_owned(),
-                branch: ChatBranch {
-                    id: String::new(),
-                    label: String::new(),
-                },
-                quote: None,
-                question: String::new(),
-                model: None,
-                reading: Vec::new(),
-                answer: String::new(),
-                stage: ChatStage::Done,
-                reset_at: None,
-                proposals: vec![proposal.clone()],
-                branch_proposals: Vec::new(),
-                selection: None,
-                anchor: None,
-                sent: None,
-                given: Vec::new(),
-                citations: Vec::new(),
-                opens: None,
-                prepare: false,
-            }],
+            turns: vec![turn_with(proposal.clone())],
         };
         Ok(Self {
             _folder: folder,

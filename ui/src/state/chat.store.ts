@@ -39,7 +39,7 @@ export class ChatStore {
   private readonly places = inject(ChatPlacesStore);
   private readonly bridge = inject(EditorBridge);
   /** The replies seen being written in this session: only one of these may move her screen. */
-  private readonly replying = new Set<string>();
+  private readonly replying = new Map<string, number>();
   private readonly served = this.work.servedWork;
   private readonly read = resource({
     params: () => this.served() ?? undefined,
@@ -173,10 +173,13 @@ export class ChatStore {
     const turn = conversation.turns.at(-1);
     if (!turn) return;
     if (turn.stage === 'thinking') {
-      this.replying.add(turn.id);
+      if (!this.replying.has(turn.id)) this.replying.set(turn.id, this.work.editSerial());
       return;
     }
-    if (!this.replying.delete(turn.id) || turn.stage !== 'done' || !turn.opens || !asksToGo(turn.question)) return;
+    const written = this.replying.get(turn.id);
+    this.replying.delete(turn.id);
+    // What she has written meanwhile says she is at work where she is: the place stays offered below the answer.
+    if (written !== this.work.editSerial() || turn.stage !== 'done' || !turn.opens || !asksToGo(turn.question)) return;
     // A new conversation has no id until the engine answers with it: she is still in it.
     const here = this.selectedId() === conversation.id || (this.busy() && this.selected() === null);
     if (here) this.places.open(turn.id, turn.opens, true);

@@ -25,7 +25,8 @@ pub(super) fn read(ctx: &Ctx<'_>, kind: Option<&str>) -> Result<Value, String> {
             names.join(", ")
         ));
     }
-    let entries = crate::notebook::read_entries(ctx.work, &config);
+    let mut entries = crate::notebook::read_entries(ctx.work, &config);
+    entries.retain(|entry| !ctx.never.contains(&entry.id));
     let kinds = known
         .iter()
         .filter(|known| kind.is_none_or(|kind| kind == known.id))

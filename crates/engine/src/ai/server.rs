@@ -57,8 +57,6 @@ pub(crate) struct Vivarium {
     desk: Arc<Desk>,
     /// What the call being answered hands over, until all of it has gone out.
     handed: Arc<Mutex<Handed>>,
-    /// The proposals this run has already been asked to look at again.
-    pub(super) asked: faults::Seen,
     /// Whether the run tells a decision's new version place by place, which its writer checks itself.
     pub(super) propagating: bool,
 }
@@ -92,7 +90,6 @@ impl Vivarium {
             calls: Arc::default(),
             desk: Arc::default(),
             handed: Arc::default(),
-            asked: faults::Seen::default(),
             propagating: false,
         })
     }
@@ -152,6 +149,13 @@ impl Vivarium {
         self.desk = slot.desk();
         self.chat = Some(slot);
         Some(self)
+    }
+
+    /// Whether the review under way may comment on `branch` yet, for the tests of what it has read.
+    #[cfg(test)]
+    pub(crate) fn may_comment_on(&self, branch: &str) -> bool {
+        let scope = self.scope.as_ref();
+        scope.is_some_and(|scope| scope.permits_write(std::path::Path::new(branch)))
     }
 
     /// The server as a chat answering the turn `turn_id` sees it, for the tests of what it may read.
@@ -464,6 +468,11 @@ impl Vivarium {
         self.tools.iter().any(|tool| tool.name == name)
     }
 
+    /// The proposals this run has already been asked to look at again.
+    pub(super) fn asked(&self) -> &faults::Seen {
+        &self.desk.asked
+    }
+
     /// Puts in front of the model what its first message already carries, before it asks for anything.
     pub(super) fn give(&self, receipts: impl IntoIterator<Item = Receipt>) {
         self.desk.deliver(receipts);
@@ -524,6 +533,7 @@ impl Vivarium {
                 scope.fail();
             }
         }
+        handed.target = read_target;
         handed.receipts.push(Receipt::read(name));
         handed.archive = archive;
         self.hand_over(result, handed)
@@ -550,6 +560,9 @@ impl Vivarium {
     }
 
     fn received(&self, handed: Handed) {
+        if let Some(scope) = self.scope.as_ref().filter(|_| handed.target) {
+            scope.read_whole();
+        }
         self.desk.deliver(handed.receipts);
         if let Some(chat) = self.chat() {
             chat.reading(handed.labels);
@@ -557,14 +570,10 @@ impl Vivarium {
     }
 
     fn read_more(&self, arguments: rmcp::model::JsonObject) -> CallToolResult {
-        let page = self.desk.more(arguments);
-        // The page may go out in a later reply than the one that asked for the answer: it is this reply
-        // that reads the archive now.
         if let Some(chat) = self.chat() {
-            let archive = page.as_ref().is_ok_and(|page| page.archive);
-            chat.tool_called(desk::READ_MORE, archive);
+            chat.tool_called(desk::READ_MORE, false);
         }
-        match page {
+        match self.desk.more(arguments) {
             Ok(page) => {
                 if let Some(handed) = page.whole {
                     self.received(handed);

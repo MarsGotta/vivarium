@@ -14,6 +14,8 @@ use crate::store::{Directory, review};
 const PASSAGE: usize = 240;
 /// How much of the words around a comment must still be there for a match to be the same passage.
 const CONTEXT: usize = 8;
+/// The fewest words that tell a passage by themselves, when what stood around them is not known.
+const TELLING: usize = 4;
 
 /// What became of an acceptance.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -74,21 +76,30 @@ fn standing(
     entry: &Value,
     texts: &mut BTreeMap<String, Option<String>>,
 ) -> Option<Standing> {
-    let accepted = match entry["kind"].as_str()? {
-        "acceptComment" => entry["proposal"].as_str()?,
-        "acceptChatProposal" => entry["accepted"].as_str()?,
-        _ => return None,
-    };
+    let accepted = accepted(entry)?;
     let (quote, file) = (entry["quote"].as_str()?, entry["branch"].as_str()?);
     let text = texts
         .entry(file.to_owned())
-        .or_insert_with(|| {
-            let source = String::from_utf8(work.read(Path::new(file)).ok()?).ok()?;
-            Some(plain(split(&source).body))
-        })
+        .or_insert_with(|| words_of(work, file))
         .as_deref()?;
     let around = id_of(entry).map_or_else(Default::default, |id| context(work, file, id));
     judge(text, &plain(quote), &plain(accepted), &around)
+}
+
+/// The words an entry says went into the text, when it is an acceptance.
+fn accepted(entry: &Value) -> Option<&str> {
+    let words = match entry["kind"].as_str()? {
+        "acceptComment" => &entry["proposal"],
+        "acceptChatProposal" => &entry["accepted"],
+        _ => return None,
+    };
+    words.as_str()
+}
+
+/// The words of a file of the work, without its header.
+fn words_of(work: &Directory, file: &str) -> Option<String> {
+    let source = String::from_utf8(work.read(Path::new(file)).ok()?).ok()?;
+    Some(plain(split(&source).body))
 }
 
 /// The words around the comment's quote, when the comment is still on the branch.
@@ -158,27 +169,46 @@ fn best(text: &str, words: &str, (prefix, suffix): &(String, String)) -> Option<
         .max_by_key(|(score, at)| (*score, std::cmp::Reverse(*at)))
 }
 
-/// Whether the original words are back where the accepted ones were, or the passage is another now.
+/// An acceptance undone, with what the paragraph at `at` says now.
+fn undone_at(text: &str, at: usize) -> Standing {
+    let start = text[..at].rfind('\n').map_or(0, |found| found + 1);
+    let paragraph = text[start..].lines().next().unwrap_or_default();
+    Standing::Undone(paragraph.chars().take(PASSAGE).collect())
+}
+
+/// Whether the original words are back where the accepted ones were, or the passage is another now. A
+/// card keeps nothing of what stood around its words: a few that are common may be in another place, and
+/// then nothing says that she took it back.
 fn judge(text: &str, quote: &str, accepted: &str, around: &(String, String)) -> Option<Standing> {
     let old = best(text, quote, around);
-    let new = best(text, accepted, around);
-    let undone = |at: usize| {
-        let start = text[..at].rfind('\n').map_or(0, |found| found + 1);
-        let paragraph = text[start..].lines().next().unwrap_or_default();
-        Standing::Undone(paragraph.chars().take(PASSAGE).collect())
-    };
-    match (old, new) {
-        (None, _) if quote.is_empty() => None,
+    let sure = tells(quote, around);
+    if accepted.is_empty() {
         // A deletion stands while the words it took away are not back.
-        (old, _) if accepted.is_empty() => old.map(|(_, at)| undone(at)),
-        // Where both read, the closer surroundings tell, and then the longer of the two.
-        (Some((score, at)), Some((other, _))) => (score > other
-            || (score == other && quote.contains(accepted) && quote != accepted))
-            .then(|| undone(at)),
-        (Some((_, at)), None) => Some(undone(at)),
-        (None, Some(_)) => None,
-        (None, None) => Some(Standing::Changed),
+        return old.filter(|_| sure).map(|(_, at)| undone_at(text, at));
     }
+    match (old, best(text, accepted, around)) {
+        (Some((score, at)), Some((other, _))) => {
+            let back = score > other || (score == other && reads_longer(text, quote, accepted));
+            back.then(|| undone_at(text, at))
+        }
+        (Some((_, at)), None) if sure => Some(undone_at(text, at)),
+        (_, None) if !quote.is_empty() => Some(Standing::Changed),
+        _ => None,
+    }
+}
+
+/// Whether finding `quote` says which passage it is.
+fn tells(quote: &str, (before, after): &(String, String)) -> bool {
+    let known = !(before.is_empty() && after.is_empty());
+    known || quote.split_whitespace().count() >= TELLING
+}
+
+/// Whether the accepted words are there only as part of the longer original ones.
+fn reads_longer(text: &str, quote: &str, accepted: &str) -> bool {
+    quote != accepted
+        && quote.contains(accepted)
+        && text.matches(accepted).count()
+            <= text.matches(quote).count() * quote.matches(accepted).count()
 }
 
 #[cfg(test)]
@@ -232,6 +262,23 @@ mod tests {
         assert_eq!(
             told("Nora vio el faro.", "el faro viejo", "el faro", "", ""),
             None
+        );
+    }
+
+    #[test]
+    fn a_common_word_elsewhere_does_not_take_back_a_card_with_nothing_around_it() {
+        let rewritten = "La barca verde esperaba. La casa roja seguía.";
+        assert_eq!(
+            told(rewritten, "roja", "azul", "", ""),
+            Some(Standing::Changed)
+        );
+        assert_eq!(told(rewritten, "roja", "", "", ""), None);
+        let stands = "Nora vio el faro. Iris recordaba el faro viejo.";
+        assert_eq!(told(stands, "el faro viejo", "el faro", "", ""), None);
+        let back = "La casa roja seguía allí.";
+        assert_eq!(
+            told(back, "La casa roja seguía", "Nada", "", ""),
+            undone(back)
         );
     }
 

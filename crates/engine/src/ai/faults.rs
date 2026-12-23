@@ -5,7 +5,7 @@
 //! through, since she may have asked for exactly that, and she is told on the card.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 
 use rmcp::model::{CallToolResult, ContentBlock};
 use vivarium_core::{
@@ -14,19 +14,21 @@ use vivarium_core::{
 };
 
 use crate::engine::lock;
-use crate::store::Directory;
+use crate::roots;
+use crate::store::{Directory, hash};
 
 /// How the refusal of a first attempt starts: it is no failure of the run, which may send it again.
 const ASKS_AGAIN: &str = "Check before proposing: ";
 
-/// The proposals a run has been warned about once.
-#[derive(Clone, Default)]
-pub(super) struct Seen(Arc<Mutex<BTreeSet<String>>>);
+/// The proposals a run has been warned about once, by the hash of what each says and where.
+#[derive(Default)]
+pub(super) struct Seen(Mutex<BTreeSet<String>>);
 
 /// What the author has ruled out in a work.
 pub(super) struct Rules {
-    /// The plot decisions in force: each name with the phrases of the version it replaced.
-    decisions: Vec<(String, Vec<String>)>,
+    /// The plot decisions in force: each name with the phrases of the version it replaced. One the author
+    /// keeps from the team has no name here.
+    decisions: Vec<(Option<String>, Vec<String>)>,
     /// Her caps, when the text is prose of a part.
     caps: Option<Caps>,
 }
@@ -41,7 +43,8 @@ pub(super) struct Check {
 enum Fault {
     Retired {
         phrase: String,
-        decision: String,
+        /// None when the author keeps the decision from the team.
+        decision: Option<String>,
     },
     Forbidden(String),
     Dialect {
@@ -56,12 +59,15 @@ enum Fault {
 }
 
 impl Fault {
-    /// For the model, in English.
-    fn said(&self) -> String {
-        match self {
-            Self::Retired { phrase, decision } => format!(
-                "«{phrase}» is told in the version that decision «{decision}» replaced; tell the version that holds"
-            ),
+    /// For the model, in English. Nothing of a decision the author keeps from the team.
+    fn said(&self) -> Option<String> {
+        Some(match self {
+            Self::Retired { phrase, decision } => {
+                let decision = decision.as_ref()?;
+                format!(
+                    "«{phrase}» is told in the version that decision «{decision}» replaced; tell the version that holds"
+                )
+            }
             Self::Forbidden(word) => format!("«{word}» is a form the author forbids; leave it out"),
             Self::Dialect { form, instead } => {
                 let instead = instead
@@ -74,15 +80,20 @@ impl Fault {
             Self::Limit { word, count, most } => format!(
                 "«{word}» would be used {count} times in the part and her limit is {most}; use it less"
             ),
-        }
+        })
     }
 
     /// For the author, on the card.
     fn told(&self) -> String {
         match self {
-            Self::Retired { phrase, decision } => {
-                format!("«{phrase}» cuenta la versión que la decisión «{decision}» sustituyó")
-            }
+            Self::Retired {
+                phrase,
+                decision: Some(decision),
+            } => format!("«{phrase}» cuenta la versión que la decisión «{decision}» sustituyó"),
+            // The card's words can come back to the team: they do not name the decision.
+            Self::Retired { phrase, .. } => format!(
+                "«{phrase}» cuenta una versión que ya cambiaste, en una decisión que no va al equipo"
+            ),
             Self::Forbidden(word) => format!("«{word}» está entre las formas que prohíbes"),
             Self::Dialect { form, .. } => {
                 format!("«{form}» queda fuera del dialecto de los diálogos de esta obra")
@@ -92,10 +103,6 @@ impl Fault {
             }
         }
     }
-}
-
-fn joined(faults: &[Fault], say: fn(&Fault) -> String) -> String {
-    faults.iter().map(say).collect::<Vec<_>>().join("; ")
 }
 
 /// Whether a refusal only asks the agent to look again.
@@ -115,19 +122,28 @@ impl Seen {
         text: &str,
         check: &Check,
     ) -> Result<Option<String>, String> {
-        if check.faults.is_empty() {
-            return Ok(None);
-        }
-        if lock(&self.0).insert(format!("{target}\0{}", text.trim())) {
+        let said: Vec<String> = check.faults.iter().filter_map(Fault::said).collect();
+        let proposal = hash(format!("{target}\0{}", text.trim()).as_bytes());
+        if !said.is_empty() && lock(&self.0).insert(proposal) {
             return Err(format!(
                 "{ASKS_AGAIN}the text adds what the author has ruled out: {}. Correct it and propose again. If the author asked for exactly this text, send the same text again and she will be warned.",
-                joined(&check.faults, Fault::said)
+                said.join("; ")
             ));
         }
-        Ok(Some(format!(
-            "Ojo: {}.",
-            joined(&check.faults, Fault::told)
-        )))
+        Ok(check.warning())
+    }
+
+    /// Another process starts: it has been told nothing yet.
+    pub(super) fn clear(&self) {
+        lock(&self.0).clear();
+    }
+}
+
+impl Check {
+    /// What the author is told on the card, if anything.
+    fn warning(&self) -> Option<String> {
+        let told: Vec<String> = self.faults.iter().map(Fault::told).collect();
+        (!told.is_empty()).then(|| format!("Ojo: {}.", told.join("; ")))
     }
 }
 
@@ -154,7 +170,10 @@ pub(super) fn decided(work: &Directory, kit: &Kit) -> Rules {
         crate::decisions::plot_decisions(work, &config)
             .into_iter()
             .filter(|found| !found.retired && !found.retired_phrases.is_empty())
-            .map(|found| (found.name, found.retired_phrases))
+            .map(|found| {
+                let kept_back = roots::kept_from_team(work, &found.id);
+                ((!kept_back).then_some(found.name), found.retired_phrases)
+            })
             .collect()
     });
     Rules {
@@ -301,7 +320,7 @@ mod tests {
     fn rules() -> Rules {
         Rules {
             decisions: vec![(
-                "Nora espera sola".to_owned(),
+                Some("Nora espera sola".to_owned()),
                 vec!["Iris esperaba con Nora".to_owned()],
             )],
             caps: Some(Caps {
@@ -315,7 +334,7 @@ mod tests {
     }
 
     fn said(before: &str, after: &str) -> String {
-        joined(&rules().added(before, after).faults, Fault::told)
+        rules().added(before, after).warning().unwrap_or_default()
     }
 
     #[test]
@@ -347,6 +366,20 @@ mod tests {
         );
         assert!(check.faults.is_empty());
         assert!(noted("staged", &check).contains("mean sentence has 13 words"));
+    }
+
+    #[test]
+    fn a_decision_kept_from_the_team_warns_her_and_says_nothing_to_the_agent() {
+        let mut rules = rules();
+        rules.decisions[0].0 = None;
+        let check = rules.added("", "Iris esperaba con Nora.");
+        let judged = Seen::default().judge("a", "Iris esperaba con Nora.", &check);
+        let warning = judged.unwrap_or_else(Some).unwrap_or_default();
+        assert!(
+            warning.starts_with("Ojo: «Iris esperaba con Nora»"),
+            "{warning}"
+        );
+        assert!(!warning.contains("Nora espera sola"), "{warning}");
     }
 
     #[test]

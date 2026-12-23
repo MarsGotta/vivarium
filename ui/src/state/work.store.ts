@@ -172,7 +172,7 @@ export class WorkStore {
   readonly openRequest = signal<PlaceRequest | null>(null);
   readonly mentionDestination = signal<{ loaded: Loaded; row: MentionRow } | null>(null);
   /** Words the editor is asked to select once it shows the part; `missed` is told when it does not say them. */
-  readonly quoteDestination = signal<{ loaded: Loaded; quote: string; missed: () => void } | null>(null);
+  readonly quoteDestination = signal<{ loaded: Loaded; quote: string; byItself: boolean; missed: () => void } | null>(null);
   readonly commentCards = signal<CommentCard[] | null>(null);
   readonly activeComment = signal<string | null>(null);
   readonly current = computed(() => {
@@ -384,12 +384,12 @@ export class WorkStore {
     });
   }
 
-  /** Opens a part or a document and takes the editor to the words `quote`, when it has one. */
-  async openBranchAtQuote(id: string, quote: string | null, missed: () => void): Promise<void> {
+  /** Opens a part or a document and takes the editor to the words `quote`, when it has one: `byItself` without her click. */
+  async openBranchAtQuote(id: string, quote: string | null, byItself: boolean, missed: () => void): Promise<void> {
     await this.openBranch(id);
     const loaded = this.loaded();
     if (quote === null || loaded?.view.id !== id || this.roots.active()) return;
-    this.quoteDestination.set({ loaded, quote, missed });
+    this.quoteDestination.set({ loaded, quote, byItself, missed });
   }
 
   metricsDraft(): MetricsDraft | null {

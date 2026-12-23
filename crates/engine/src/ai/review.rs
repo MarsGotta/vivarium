@@ -450,7 +450,7 @@ fn briefed(tools: &Vivarium, scope: &Scope) -> String {
     let briefing = context::gather(tools, &scope.branch, Some(task));
     tools.give(briefing.receipts());
     if briefing.whole_part {
-        scope.record_tool("read_branch", true, false);
+        scope.read_whole();
     }
     briefing.whole()
 }

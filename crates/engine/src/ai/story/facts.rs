@@ -129,20 +129,21 @@ pub(in crate::ai) fn roots_listing(ctx: &Ctx<'_>) -> Value {
     let metrics = work_metrics(ctx);
     let sources = roots::root_sources(ctx.work);
     let catalogue = roots::catalogue(ctx.work.path(), &ctx.host.root_types).ok();
-    // The ones she set to never go to the team are not named to it.
-    let never: BTreeSet<String> = sources
+    // The ones she set to never go to the team are not named to it, nor one that cannot be read to know.
+    let goes: BTreeSet<&str> = sources
         .iter()
-        .filter(|source| roots::withheld(&source.source))
-        .map(|source| source.id.clone())
+        .filter(|source| !roots::withheld(&source.source))
+        .map(|source| source.id.as_str())
         .collect();
     let total = catalogue.as_ref().map_or(0, |found| {
-        let named = found.roots.iter().filter(|root| !never.contains(&root.id));
+        let named = found.roots.iter();
+        let named = named.filter(|root| goes.contains(root.id.as_str()));
         named.count()
     });
     let listed = catalogue
         .iter()
         .flat_map(|found| found.roots.iter())
-        .filter(|root| !never.contains(&root.id))
+        .filter(|root| goes.contains(root.id.as_str()))
         .take(MAX_ROOTS)
         .map(|root| {
             let status = sources

@@ -754,35 +754,20 @@ fn an_object_the_kit_tracks_runs_as_a_thread_from_the_part_that_plants_it() -> T
     Ok(())
 }
 
-/// A thread, a secret Nora knows and a plot decision, each set to never go to the team: neither what the
-/// engine puts in a message by itself nor what it derives from them in any other read says a word of them.
-#[test]
-fn what_is_set_to_never_is_in_no_read_nor_in_what_is_derived_from_it() -> Test {
-    let run = started()?;
-    narrative(&run)?;
-    let never = "x-vivarium-context: never\n";
-    let kept = [
-        ("threads", "Thread", "La deuda", ""),
-        (
-            "secrets",
-            "Secret",
-            "El sobre",
-            "x-vivarium-known-by:\n  - who: \"/roots/characters/nora.md\"\n    since: \"always\"\n",
-        ),
-    ];
-    let root = |folder: &str, title: &str| {
-        format!(
-            "roots/{folder}/{}.md",
-            title.to_lowercase().replace(' ', "-")
-        )
-    };
-    write(
-        &run,
-        "roots/characters/nora.md",
-        "---\ntype: Character\ntitle: Nora\n---\n\nNora.\n",
-    )?;
-    say(&run, PART_2, "Nora miró El sobre. La deuda seguía ahí.")?;
-    let reads = [
+/// What a read says of a root is a value of its answer: the part's own text may name it.
+fn values(value: &Value, found: &mut Vec<String>) {
+    match value {
+        Value::String(text) => found.push(text.clone()),
+        Value::Array(items) => items.iter().for_each(|item| values(item, found)),
+        Value::Object(fields) => fields.values().for_each(|item| values(item, found)),
+        _ => {}
+    }
+}
+
+/// Every value of the reads that name roots, for the draft part of the work.
+fn said_of_roots(run: &Run) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    let mut found = Vec::new();
+    for (name, arguments) in [
         (
             "read_task_context",
             json!({ "task": "chat", "branch": PART_2 }),
@@ -791,48 +776,120 @@ fn what_is_set_to_never_is_in_no_read_nor_in_what_is_derived_from_it() -> Test {
         ("read_timeline", json!({})),
         ("read_knowledge", json!({ "branch": PART_2 })),
         ("read_knowledge", json!({ "branch": PART_2, "index": 0 })),
-    ];
-    // What a read says of a root is a value of its answer: the part's own text may name it.
-    fn values(value: &Value, found: &mut Vec<String>) {
-        match value {
-            Value::String(text) => found.push(text.clone()),
-            Value::Array(items) => items.iter().for_each(|item| values(item, found)),
-            Value::Object(fields) => fields.values().for_each(|item| values(item, found)),
-            _ => {}
-        }
+    ] {
+        values(&ask(run, name, arguments)?, &mut found);
     }
-    let said = |run: &Run| -> Result<Vec<String>, Box<dyn std::error::Error>> {
-        let mut found = Vec::new();
-        for (name, arguments) in &reads {
-            values(&ask(run, name, arguments.clone())?, &mut found);
-        }
-        Ok(found)
-    };
-    for hidden in [false, true] {
-        for (folder, kind, title, extra) in kept {
-            let extra = format!("{extra}{}", if hidden { never } else { "" });
-            story_root(&run, folder, kind, title, &extra)?;
-        }
-        run.open_work()?;
-        let found = said(&run)?;
-        for (folder, _, title, _) in kept {
+    Ok(found)
+}
+
+const DEBT: (&str, &str) = ("La deuda", "roots/threads/la-deuda.md");
+const ENVELOPE: (&str, &str) = ("El sobre", "roots/secrets/el-sobre.md");
+
+/// A thread, and a secret Nora has always known, with one more line in each header.
+fn debt_and_envelope(run: &Run, line: &str) -> Test {
+    let known =
+        "x-vivarium-known-by:\n  - who: \"/roots/characters/nora.md\"\n    since: \"always\"\n";
+    story_root(run, "threads", "Thread", DEBT.0, line)?;
+    story_root(
+        run,
+        "secrets",
+        "Secret",
+        ENVELOPE.0,
+        &format!("{known}{line}"),
+    )?;
+    run.open_work()
+}
+
+/// Neither what the engine puts in a message by itself nor what it derives in any other read says a word
+/// of a root set to never go to the team.
+#[test]
+fn what_is_set_to_never_is_in_no_read_nor_in_what_is_derived_from_it() -> Test {
+    let run = started()?;
+    narrative(&run)?;
+    write(
+        &run,
+        "roots/characters/nora.md",
+        "---\ntype: Character\ntitle: Nora\n---\n\nNora.\n",
+    )?;
+    say(&run, PART_2, "Nora miró El sobre. La deuda seguía ahí.")?;
+    for (line, told) in [("", true), ("x-vivarium-context: never\n", false)] {
+        debt_and_envelope(&run, line)?;
+        let found = said_of_roots(&run)?;
+        for (title, id) in [DEBT, ENVELOPE] {
             let there = found
                 .iter()
-                .any(|text| text == title || *text == root(folder, title));
-            assert_eq!(there, !hidden, "{title}, hidden: {hidden}: {found:?}");
+                .any(|text| [title, id].contains(&text.as_str()));
+            assert_eq!(there, told, "{title}: {found:?}");
         }
     }
-    let refused = lock(&run.engine.server)
-        .vivarium
-        .clone()
-        .ok_or("no serving work")?
-        .try_tool(
-            "read_knowledge",
-            json!({ "root": root("secrets", "El sobre") })
-                .as_object()
-                .cloned()
-                .unwrap_or_default(),
-        );
+    Ok(())
+}
+
+/// How many things each read says there are, for the reads that count roots.
+fn counted(run: &Run) -> Result<[Value; 4], Box<dyn std::error::Error>> {
+    Ok([
+        ask(run, "read_setups", json!({}))?["itemsTotal"].take(),
+        ask(run, "list_roots", json!({}))?["total"].take(),
+        ask(run, "read_character_functions", json!({}))?["charactersTotal"].take(),
+        ask(run, "read_decisions", json!({}))?["total"].take(),
+    ])
+}
+
+/// A total that goes down by one when a root is kept back would still say that it is there.
+#[test]
+fn what_is_set_to_never_is_not_counted_and_its_decided_words_do_not_go() -> Test {
+    let run = started()?;
+    narrative(&run)?;
+    say(&run, PART_2, "Nora miró al faro.")?;
+    say(&run, PART_1, "La deuda seguía ahí.")?;
+    let line = json!({
+        "date": "2026-12-03", "kind": "acceptClose", "branch": PART_2, "target": DEBT.1,
+        "quote": "Nadie la paga.", "proposal": "La pagan en la verja.",
+    });
+    write(&run, ".vivarium/decisions.jsonl", &format!("{line}\n"))?;
+    let nora = |line: &str| format!("---\ntype: Character\ntitle: Nora\n{line}---\n\nNora.\n");
+    let never = "x-vivarium-context: never\n";
+    write(&run, "roots/characters/nora.md", &nora(""))?;
+    debt_and_envelope(&run, "")?;
+    let before = counted(&run)?;
+    let told = ask(&run, "read_decisions", json!({}))?.to_string();
+    assert!(told.contains("La pagan en la verja."), "{told}");
+
+    write(&run, "roots/characters/nora.md", &nora(never))?;
+    debt_and_envelope(&run, never)?;
+    let after = counted(&run)?;
+    assert_eq!(before, [json!(1), json!(3), json!(1), json!(1)]);
+    assert_eq!(after, [json!(0), json!(0), json!(0), json!(0)]);
+    Ok(())
+}
+
+/// A header that cannot be read cannot say that its root may go.
+#[test]
+fn a_root_whose_header_cannot_be_read_is_not_named() -> Test {
+    let run = started()?;
+    narrative(&run)?;
+    write(
+        &run,
+        "roots/threads/la-deuda.md",
+        "---\ntype: Thread\ntitle: [La deuda\nx-vivarium-context: never\n---\n\nNadie la paga.\n",
+    )?;
+    run.open_work()?;
+    let said = ask(&run, "list_roots", json!({}))?.to_string();
+    assert!(!said.contains("deuda"), "{said}");
+    Ok(())
+}
+
+#[test]
+fn who_knows_a_root_set_to_never_is_refused_by_name() -> Test {
+    let run = started()?;
+    narrative(&run)?;
+    debt_and_envelope(&run, "x-vivarium-context: never\n")?;
+    let server = lock(&run.engine.server).vivarium.clone();
+    let asked = json!({ "root": ENVELOPE.1 });
+    let refused = server.ok_or("no serving work")?.try_tool(
+        "read_knowledge",
+        asked.as_object().cloned().unwrap_or_default(),
+    );
     assert_eq!(refused.is_error, Some(true));
     assert!(text(&refused).contains("never"));
     Ok(())

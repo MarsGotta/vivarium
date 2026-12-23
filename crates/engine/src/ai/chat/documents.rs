@@ -452,7 +452,7 @@ impl DocumentDecision<'_> {
                 id: &proposal.id,
                 kind: "chat",
                 label: &proposal.label,
-                part: None,
+                part: Some(&proposal.target),
                 quote: &proposal.quote,
                 proposed: &proposal.replacement,
                 kept: pending.replacement.as_deref(),

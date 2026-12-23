@@ -40,6 +40,7 @@ pub(crate) fn settle(work: &Directory, kit: &Kit, conversation: &mut Conversatio
     if quotes.is_empty() {
         return;
     }
+    let quotes = without_the_title(work, quotes);
     turn.citations = cited(
         &Corpus::read(work, &nodes, turn),
         turn,
@@ -47,6 +48,18 @@ pub(crate) fn settle(work: &Directory, kit: &Kit, conversation: &mut Conversatio
         cards,
         quotes,
     );
+}
+
+/// The quotes that are more than what the work's own page says of it, such as its title.
+fn without_the_title(work: &Directory, mut quotes: Vec<String>) -> Vec<String> {
+    let page = work.read(Path::new("index.md")).unwrap_or_default();
+    let said = String::from_utf8(page).unwrap_or_default();
+    let said: Vec<String> = split(&said).front.lines().map(folded).collect();
+    quotes.retain(|quote| {
+        let parts = segments(quote);
+        !said.iter().any(|line| in_order(line, &parts).is_some())
+    });
+    quotes
 }
 
 /// Whether a link's destination stays: anything that is not a file of the work, or one that is there.
@@ -149,6 +162,13 @@ fn trimmed(quote: &str) -> &str {
         .trim_matches(|c: char| c.is_whitespace() || "«»“”\"*_.,;:".contains(c))
 }
 
+/// The mark that closes a quotation opened by `c`, when `c` opens one.
+fn closing(c: char) -> Option<char> {
+    [('«', '»'), ('“', '”'), ('"', '"')]
+        .into_iter()
+        .find_map(|(open, close)| (open == c).then_some(close))
+}
+
 /// What a paragraph of the answer holds between quotation marks, outermost first.
 fn marked(paragraph: &str, found: &mut Vec<String>) {
     let mut open: Option<(char, usize)> = None;
@@ -156,13 +176,8 @@ fn marked(paragraph: &str, found: &mut Vec<String>) {
     for (at, c) in paragraph.char_indices() {
         match open {
             None => {
-                let close = match c {
-                    '«' => '»',
-                    '“' => '”',
-                    '"' => '"',
-                    _ => continue,
-                };
-                (open, depth) = (Some((close, at + c.len_utf8())), 0);
+                open = closing(c).map(|close| (close, at + c.len_utf8()));
+                depth = 0;
             }
             Some((close, from)) if c == close && depth == 0 => {
                 found.push(paragraph[from..at].to_owned());
@@ -175,19 +190,27 @@ fn marked(paragraph: &str, found: &mut Vec<String>) {
     }
 }
 
-/// How one character compares: without case or accents, every quotation mark and dash alike.
+/// How one character compares: without case or accents, every quotation mark and dash alike, and the
+/// stroke between two lines of verse as the space it stands for.
 fn fold(c: char) -> Option<char> {
     Some(match c {
         '«' | '»' | '“' | '”' | '‘' | '’' | '\'' | '"' => '"',
         '‐' | '‑' | '–' | '—' | '―' => '-',
-        '*' | '_' | '`' | '~' | '[' | ']' => return None,
-        c if c.is_whitespace() => ' ',
+        '*' | '_' | '`' | '~' | '[' | ']' | '\\' => return None,
+        c if c.is_whitespace() || c == '/' => ' ',
         c => c
             .nfd()
             .find(|part| !is_combining_mark(*part))?
             .to_lowercase()
             .next()?,
     })
+}
+
+/// Where the destination of a link ends, when one opens at `end`, just after its words.
+fn past_destination(source: &str, end: usize) -> usize {
+    let rest = &source[end..];
+    let close = rest.starts_with('(').then(|| rest.find(')')).flatten();
+    close.map_or(0, |close| end + close + 1)
 }
 
 /// A text as it is compared, with where each of its characters was.
@@ -206,22 +229,26 @@ impl Folded {
         for (at, c) in source.char_indices() {
             let end = at + c.len_utf8();
             // A link's destination is not words, nor are the marks that open a heading or a quote.
-            if c == ']' && source[end..].starts_with('(') {
-                skip = source[end..].find(')').map_or(0, |close| end + close + 1);
+            if c == ']' {
+                skip = past_destination(source, end);
             }
             let opening = line_start && matches!(c, '#' | '>');
             line_start = c == '\n' || (line_start && (c.is_whitespace() || opening));
-            if at < skip || opening {
-                continue;
+            if at >= skip && !opening {
+                out.push(c, (at, end));
             }
-            let Some(c) = fold(c) else { continue };
-            if c == ' ' && (out.text.is_empty() || out.text.ends_with(' ')) {
-                continue;
-            }
-            out.from.push((out.text.len(), at, end));
-            out.text.push(c);
         }
         out
+    }
+
+    /// Adds a character of the source, when it counts: spaces are told once, and never first.
+    fn push(&mut self, c: char, (at, end): (usize, usize)) {
+        let Some(c) = fold(c) else { return };
+        if c == ' ' && (self.text.is_empty() || self.text.ends_with(' ')) {
+            return;
+        }
+        self.from.push((self.text.len(), at, end));
+        self.text.push(c);
     }
 
     /// The bytes of the source that a range of the folded text stands for.
@@ -291,6 +318,8 @@ struct Paragraph {
 struct Corpus {
     places: Vec<(ChatPlaceKind, String, String)>,
     paragraphs: Vec<Paragraph>,
+    /// What a place is called and the rest its header says of it, which its text does not show.
+    names: Vec<(usize, String)>,
 }
 
 impl Corpus {
@@ -309,6 +338,7 @@ impl Corpus {
             if Some(at) != open {
                 corpus.file(work, (ChatPlaceKind::Branch, &node.id, label(at)));
             }
+            corpus.named((ChatPlaceKind::Branch, &node.id, label(at)), &node.label);
         }
         corpus.roots(work);
         for (file, name) in DOCUMENTS {
@@ -325,6 +355,7 @@ impl Corpus {
         for root in roots::root_sources(work) {
             let parts = split(&root.source);
             let place = (ChatPlaceKind::Root, root.id.as_str(), root.name.clone());
+            self.named(place.clone(), &root.name);
             self.text(place.clone(), parts.body);
             // A root's text fields are words the author reads too.
             for line in parts.front.lines() {
@@ -339,8 +370,19 @@ impl Corpus {
             .ok()
             .and_then(|bytes| String::from_utf8(bytes).ok());
         if let Some(source) = source {
-            self.text(place, split(&source).body);
+            let parts = split(&source);
+            self.named(place.clone(), parts.front);
+            self.named(place.clone(), &place.2);
+            self.text(place, parts.body);
         }
+    }
+
+    /// Lines that name a place: words found in one open it, at no sentence.
+    fn named(&mut self, (kind, id, label): (ChatPlaceKind, &str, String), lines: &str) {
+        let place = self.places.len();
+        self.places.push((kind, id.to_owned(), label));
+        let lines = lines.lines().map(|line| (place, folded(line)));
+        self.names.extend(lines);
     }
 
     fn text(&mut self, (kind, id, label): (ChatPlaceKind, &str, String), body: &str) {
@@ -364,17 +406,78 @@ impl Corpus {
     }
 
     fn find(&self, parts: &[String]) -> Option<ChatPlace> {
-        self.paragraphs.iter().find_map(|paragraph| {
-            let (start, end) = in_order(&paragraph.folded.text, parts)?;
-            let (start, end) = paragraph.folded.source_of(start, end)?;
-            let (kind, id, label) = self.places.get(paragraph.place)?;
-            Some(ChatPlace {
-                kind: *kind,
-                id: id.clone(),
-                label: label.clone(),
-                quote: Some(paragraph.source.get(start..end)?.to_owned()),
+        self.paragraphs
+            .iter()
+            .find_map(|paragraph| {
+                let (start, end) = in_order(&paragraph.folded.text, parts)?;
+                self.at(paragraph.place, Some(paragraph.words(start, end)?))
             })
+            .or_else(|| self.across(parts))
+            .or_else(|| {
+                let (place, _) = self
+                    .names
+                    .iter()
+                    .find(|(_, name)| in_order(name, parts).is_some())?;
+                self.at(*place, None)
+            })
+    }
+
+    fn at(&self, place: usize, quote: Option<String>) -> Option<ChatPlace> {
+        let (kind, id, label) = self.places.get(place)?;
+        Some(ChatPlace {
+            kind: *kind,
+            id: id.clone(),
+            label: label.clone(),
+            quote,
         })
+    }
+
+    /// A quote with nothing left out may run over paragraphs that follow each other, as a dialogue does.
+    /// It opens at the longest of its pieces, the easiest to tell from the rest.
+    fn across(&self, parts: &[String]) -> Option<ChatPlace> {
+        let [quote] = parts else { return None };
+        self.paragraphs
+            .chunk_by(|one, next| one.place == next.place)
+            .find_map(|text| {
+                let (joined, starts) = in_a_row(text);
+                let from = whole(&joined, quote, 0)?;
+                let to = from + quote.len();
+                let (paragraph, start, end) = text
+                    .iter()
+                    .zip(starts)
+                    .map(|(paragraph, start)| {
+                        let end = to.min(start + paragraph.folded.text.len());
+                        (
+                            paragraph,
+                            from.max(start) - start,
+                            end.saturating_sub(start),
+                        )
+                    })
+                    .max_by_key(|(_, start, end)| end.saturating_sub(*start))?;
+                self.at(paragraph.place, Some(paragraph.words(start, end)?))
+            })
+    }
+}
+
+/// The paragraphs of one text as a single line, with where each of them starts in it.
+fn in_a_row(text: &[Paragraph]) -> (String, Vec<usize>) {
+    let mut joined = String::new();
+    let mut starts = Vec::new();
+    for paragraph in text {
+        if !joined.is_empty() && !joined.ends_with(' ') {
+            joined.push(' ');
+        }
+        starts.push(joined.len());
+        joined.push_str(&paragraph.folded.text);
+    }
+    (joined, starts)
+}
+
+impl Paragraph {
+    /// The words of the file that a range of the folded text stands for.
+    fn words(&self, start: usize, end: usize) -> Option<String> {
+        let (start, end) = self.folded.source_of(start, end)?;
+        Some(self.source.get(start..end)?.trim().to_owned())
     }
 }
 
@@ -405,8 +508,44 @@ mod tests {
             Some("Iris caminaba delante, con las manos hundidas".to_owned())
         );
         assert_eq!(found(body, "las manos hundidas... no dijo nada"), None);
-        assert_eq!(found(body, "las manos hundidas. Después no dijo"), None);
         assert_eq!(found(body, "ris caminaba delante con"), None);
+    }
+
+    #[test]
+    fn a_quote_over_several_paragraphs_opens_at_its_longest_piece() {
+        let body = "—¿Vienes?\n\n—No, me quedo aquí.\n\n***\n\nIris se fue sola.\n";
+        assert_eq!(
+            found(body, "—¿Vienes? —No, me quedo aquí."),
+            Some("—No, me quedo aquí".to_owned())
+        );
+        assert_eq!(
+            found(body, "me quedo aquí. Iris se fue"),
+            Some("me quedo aquí.".to_owned())
+        );
+        assert_eq!(found(body, "—¿Vienes? Iris se fue sola"), None);
+    }
+
+    #[test]
+    fn verse_quoted_in_one_line_is_found_across_its_lines_and_stanzas() {
+        let body = "Sube la marea  \nsin preguntar\\\npor nadie\n\nni por el faro\n";
+        assert_eq!(
+            found(body, "Sube la marea / sin preguntar / por nadie"),
+            Some("Sube la marea  \nsin preguntar\\\npor nadie".to_owned())
+        );
+        assert!(found(body, "por nadie // ni por el faro").is_some());
+    }
+
+    #[test]
+    fn a_title_is_found_and_opens_its_place_at_no_sentence() {
+        let mut corpus = Corpus::default();
+        let place = (ChatPlaceKind::Branch, "part.md", "Parte".to_owned());
+        corpus.named(place, "type: part\ntitle: \"Un largo invierno solo\"\n");
+        let place = corpus.find(&segments("un largo invierno solo"));
+        assert_eq!(
+            place.map(|place| (place.id, place.quote)),
+            Some(("part.md".to_owned(), None))
+        );
+        assert!(corpus.find(&segments("un largo verano solo")).is_none());
     }
 
     #[test]

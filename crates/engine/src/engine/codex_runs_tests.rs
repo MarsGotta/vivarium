@@ -6,14 +6,13 @@ use std::collections::BTreeSet;
 use std::error::Error;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
-use std::path::Path;
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
 use super::Engine;
 use super::relation_scenes_tests::tidewater;
-use super::tool_server_tests::{PART_1, PART_2, Run, Test, WORK, started};
+use super::tool_server_tests::{PART_2, Run, Test, WORK, started};
 use crate::PresenceScope;
 use crate::ai::chat::ChatRequest;
 use crate::ai::test_runs;

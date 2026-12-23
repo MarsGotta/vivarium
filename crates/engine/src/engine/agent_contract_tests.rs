@@ -221,34 +221,52 @@ fn servers(run: &Run) -> Result<Vec<(&'static str, Vivarium)>, Box<dyn std::erro
 
 /// What each read is asked with. A read that is not here is asked with nothing.
 fn asked(run: &str, tool: &str, canon: &str) -> Vec<Value> {
-    let nothing = json!({});
-    match tool {
-        "read_branch" => vec![json!({ "branch": LONG })],
-        "read_root" if run == "discussion" => vec![json!({ "root": "roots/objects/campana-2.md" })],
-        "read_root" => vec![json!({ "root": "roots/characters/nora-0.md" })],
-        "read_work_document" => vec![nothing, json!({ "document": "outline" })],
-        "read_knowledge" => vec![
-            json!({ "branch": LONG }),
-            json!({ "root": "roots/characters/nora-0.md" }),
-        ],
-        "read_craft_metrics" => vec![json!({ "branch": LONG })],
-        "read_scene" => vec![json!({ "branch": LONG, "index": 0 })],
-        "read_style" => vec![nothing, json!({ "branch": LONG })],
-        "search_canon" => vec![json!({ "words": "marea" })],
-        "search_work" => vec![
-            json!({ "words": "marea" }),
+    let nora = "roots/characters/nora-0.md";
+    let root = if run == "discussion" {
+        "roots/objects/campana-2.md"
+    } else {
+        nora
+    };
+    let mut asked = vec![
+        ("read_branch", json!({ "branch": LONG })),
+        ("read_root", json!({ "root": root })),
+        ("read_work_document", json!({})),
+        ("read_work_document", json!({ "document": "outline" })),
+        ("read_knowledge", json!({ "branch": LONG })),
+        ("read_knowledge", json!({ "root": nora })),
+        ("read_craft_metrics", json!({ "branch": LONG })),
+        ("read_scene", json!({ "branch": LONG, "index": 0 })),
+        ("read_style", json!({})),
+        ("read_style", json!({ "branch": LONG })),
+        ("search_canon", json!({ "words": "marea" })),
+        ("search_work", json!({ "words": "marea" })),
+        (
+            "search_work",
             json!({ "words": "marea", "in": "roots", "limit": 30 }),
-        ],
-        "query_graph" => vec![nothing, json!({ "root": "roots/characters/nora-0.md" })],
-        "read_canon" => vec![nothing, json!({ "document": canon })],
-        "read_task_context" => ["write", "review", "plan", "close", "chat"]
-            .map(|task| json!({ "task": task, "branch": LONG }))
-            .to_vec(),
-        "read_skill" => vec![json!({ "name": "oficio" })],
-        "read_memory" => vec![json!({ "slug": "marea", "layer": "space" })],
-        "search_memory" | "search_conversations" => vec![json!({ "query": "marea" })],
-        "read_legacy_file" => vec![json!({ "path": "bible/notas.md" })],
-        _ => vec![nothing],
+        ),
+        ("query_graph", json!({})),
+        ("query_graph", json!({ "root": nora })),
+        ("read_canon", json!({})),
+        ("read_canon", json!({ "document": canon })),
+        ("read_skill", json!({ "name": "oficio" })),
+        ("read_memory", json!({ "slug": "marea", "layer": "space" })),
+        ("search_memory", json!({ "query": "marea" })),
+        ("search_conversations", json!({ "query": "marea" })),
+        ("read_legacy_file", json!({ "path": "bible/notas.md" })),
+    ];
+    asked.extend(
+        ["write", "review", "plan", "close", "chat"]
+            .map(|task| ("read_task_context", json!({ "task": task, "branch": LONG }))),
+    );
+    let mine: Vec<Value> = asked
+        .into_iter()
+        .filter(|(name, _)| *name == tool)
+        .map(|(_, arguments)| arguments)
+        .collect();
+    if mine.is_empty() {
+        vec![json!({})]
+    } else {
+        mine
     }
 }
 
@@ -327,6 +345,26 @@ fn read_whole(server: &Vivarium, tool: &str, arguments: &Value, space: &Path, wh
         "{what}: read to the end and not noted"
     );
     pages
+}
+
+/// The end of a long part is on its last page: a review that stops at the first has not read it.
+#[test]
+fn a_review_of_a_long_part_has_read_it_only_with_its_last_page() -> Test {
+    let run = large()?;
+    let review = run.tools().ok_or("no tools")?.reviewing(LONG);
+    let review = review.ok_or("no review")?;
+    let asked = json!({ "branch": LONG });
+    let (mut answer, _) = review.call_as_agent("read_branch", object(&asked));
+    let mut page = 1;
+    while let (_, Some(name)) = page_of(&text(&answer)) {
+        assert!(!review.may_comment_on(LONG), "page {page} is not all of it");
+        page += 1;
+        let next = json!({ "answer": name, "page": page });
+        (answer, _) = review.call_as_agent("read_more", object(&next));
+    }
+    assert!(page > 1, "the part is long enough to be paged");
+    assert!(review.may_comment_on(LONG));
+    Ok(())
 }
 
 /// Every read one kind of run offers, each to its last page. Says which tools paged and how many

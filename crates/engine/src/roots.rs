@@ -17,9 +17,9 @@ pub(crate) use concepts::{
     DISMISSED_LINKS, HIDDEN_LINKS, LINKS, LinkChange, OpenRoot, RootGraph, RootSource, add_link,
     agent_root, catalogue, change_link, change_relation_end, change_relation_label, create,
     create_group, create_relation, delete, dismiss_suggestion, edit_text, hide_text_link,
-    is_root_file, link_path, live_id, mentioned_ids, move_to_group, preparation_roots, preview,
-    reference_path, relation_pairs, removal, remove_link, reorder, repair_link, root_files,
-    root_sources, stamp_verified, withheld,
+    is_root_file, kept_from_team, link_path, live_id, mentioned_ids, move_to_group,
+    preparation_roots, preview, reference_path, relation_pairs, removal, remove_link, reorder,
+    repair_link, root_files, root_sources, stamp_verified, withheld,
 };
 pub(crate) use fill::{clean as clean_fill, passages, prompt as fill_prompt};
 pub use media::{RootMedia, RootMediaEdit, RootMediaItem, RootMediaKind};

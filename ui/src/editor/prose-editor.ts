@@ -43,7 +43,8 @@ import { closeHistory, undoDepth } from '@tiptap/pm/history';
 import { COMMENT_KEY, CommentMarks, mapAnchor, placementsOf, positionOf, quoteIn, rangesOf, readAnchors } from './comment-marks';
 import { hasWords, positionOfOffset, wordsOf } from './block-text';
 import type { EditorWords } from '../rules/screen';
-import { editorWords, selectQuote } from './screen-words';
+import { editorWords, markQuote, selectQuote } from './screen-words';
+import { PassageMark } from './passage-mark';
 
 import { UNKNOWN_NAME_KEY, UnknownNameMarks, unknownNameDecorations } from './unknown-name-marks';
 import { SPELLING_KEY, SpellingChanges, SpellingMarks, spellingTargets, type PositionedParagraph, type SpellingTarget } from './spelling-marks';
@@ -224,6 +225,7 @@ export class ProseEditor {
       OutlineMarks,
       ...(listen ? [ListenMarks.configure({ jump: listen.jump })] : []),
       ChatSelection,
+      PassageMark,
       DraftSlot,
       ...(options.canonRuns ? [CanonRuns.configure({ run: options.canonRuns })] : []),
       CommentMarks.configure({ select: options.onComment }),
@@ -299,8 +301,9 @@ export class ProseEditor {
     return editorWords(this.editor, this.element);
   }
 
-  goToQuote(quote: string): boolean {
-    return selectQuote(this.editor, quote);
+  /** Takes her to a quote: selected at her click; only marked when the screen moves `byItself`. */
+  goToQuote(quote: string, byItself: boolean): boolean {
+    return byItself ? markQuote(this.editor, quote) : selectQuote(this.editor, quote);
   }
 
   showMentions(groups: readonly MentionGroup[]): void {

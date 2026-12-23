@@ -60,6 +60,8 @@ struct Live {
     model: Option<String>,
     answer: String,
     reading: Vec<String>,
+    /// What the reply starts with, as the author is told it was read.
+    carried: Vec<String>,
     reset_at: Option<u64>,
     documents: Vec<ChatProposal>,
     prose: Vec<ProseProposal>,
@@ -174,6 +176,12 @@ impl Scope {
             None => live.tools.push((name.to_owned(), 1)),
         }
         live.archive |= archive;
+    }
+
+    /// The message of the reply carries `names`: they are read, however often the reply starts again.
+    fn carries(&self, names: &[String]) {
+        lock(&self.live).carried = names.to_vec();
+        self.reading(names.iter().cloned());
     }
 
     /// What the reply starts with holds a file of the archive: it marks it as reading one would.
@@ -330,9 +338,12 @@ impl Live {
     }
 
     /// What a reply held before its process was lost is not kept: the reply is asked again. The message it
-    /// starts with is the same, so an original of the archive in it still marks the reply.
+    /// starts with is the same, so what it carries is still read and an original of the archive in it
+    /// still marks the reply.
     fn restart(&mut self) {
         *self = Self {
+            reading: self.carried.clone(),
+            carried: std::mem::take(&mut self.carried),
             archive: self.archive,
             sequence: self.sequence,
             model: self.model.take(),
@@ -460,7 +471,7 @@ fn briefed(server: &Vivarium, scope: &Arc<Scope>) -> Option<Briefing> {
     let tools = server.clone().for_chat(scope.clone())?;
     let task = if scope.drafting { "write" } else { "chat" };
     let briefing = context::gather(&tools, &scope.branch.id, Some(task));
-    scope.reading(briefing.labels.iter().cloned());
+    scope.carries(&briefing.labels);
     scope.give(briefing.receipts());
     if briefing.archive {
         scope.started_from_archive();
@@ -911,6 +922,17 @@ mod tests {
                 prepare: false,
             }],
         }
+    }
+
+    #[test]
+    fn a_reply_that_starts_again_still_reads_what_its_message_carries() {
+        let scope = Scope::for_test("branches/part-2.md", "turn");
+        scope.carries(&["Parte (II)".to_owned()]);
+        scope.reading(["Nora Vance".to_owned()]);
+        scope.output(ChatOutput::Restart);
+        assert_eq!(scope.read_so_far(), ["Parte (II)"]);
+        scope.output(ChatOutput::Restart);
+        assert_eq!(scope.read_so_far(), ["Parte (II)"], "as often as it starts");
     }
 
     fn written(orientation: &str) -> String {

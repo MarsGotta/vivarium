@@ -767,6 +767,13 @@ pub(crate) fn withheld(source: &str) -> bool {
     RootHeader::read(split(source).front).is_none_or(|header| header.context() == "never")
 }
 
+/// Whether `id` names a root that does not go to the team, or one that cannot be read to know it may.
+pub(crate) fn kept_from_team(work: &store::Directory, id: &str) -> bool {
+    let id = id.trim_start_matches('/');
+    Path::new(id).starts_with(DIRECTORY)
+        && agent_root(work, id).is_none_or(|source| withheld(&source))
+}
+
 pub(crate) fn agent_root(work: &store::Directory, id: &str) -> Option<String> {
     read_root_source(work, &live_id(work, id)?).map(|root| root.source)
 }

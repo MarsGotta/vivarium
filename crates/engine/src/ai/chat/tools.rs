@@ -64,23 +64,7 @@ pub(in crate::ai) fn call(server: &Vivarium, name: &str, arguments: JsonObject) 
         return refused("no conversation is open");
     };
     match name {
-        READ_OUTLINE if arguments.is_empty() => {
-            if documents::label(work, &server.kit, documents::OUTLINE).is_none() {
-                return refused("this work has no Outline");
-            }
-            match work
-                .read(Path::new(documents::OUTLINE))
-                .ok()
-                .and_then(|bytes| String::from_utf8(bytes).ok())
-            {
-                Some(source) => {
-                    server.note(["Escaleta".to_owned()]);
-                    server.note_file(documents::OUTLINE, &source);
-                    answer(split(&source).body)
-                }
-                None => refused("the Outline cannot be read"),
-            }
-        }
+        READ_OUTLINE if arguments.is_empty() => read_outline(server, work),
         opens::OPEN_IN_APP => opens::call(server, work, &scope, arguments),
         PROPOSE_DOCUMENT => propose_document(server, work, &scope, arguments),
         PROPOSE_DECISION => propose_decision(server, work, &scope, arguments),
@@ -92,6 +76,21 @@ pub(in crate::ai) fn call(server: &Vivarium, name: &str, arguments: JsonObject) 
             result
         }
         _ => refused("unknown chat tool or arguments"),
+    }
+}
+
+fn read_outline(server: &Vivarium, work: &store::Directory) -> CallToolResult {
+    if documents::label(work, &server.kit, documents::OUTLINE).is_none() {
+        return refused("this work has no Outline");
+    }
+    let bytes = work.read(Path::new(documents::OUTLINE)).ok();
+    match bytes.and_then(|bytes| String::from_utf8(bytes).ok()) {
+        Some(source) => {
+            server.note(["Escaleta".to_owned()]);
+            server.note_file(documents::OUTLINE, &source);
+            answer(split(&source).body)
+        }
+        None => refused("the Outline cannot be read"),
     }
 }
 
@@ -109,7 +108,7 @@ fn propose_document(
             let check =
                 faults::decided(work, &server.kit).added(&proposal.quote, &proposal.replacement);
             let judged = server
-                .asked
+                .asked()
                 .judge(&proposal.target, &proposal.replacement, &check);
             match judged {
                 Ok(warning) => proposal.rationale = faults::warned(&proposal.rationale, warning),
@@ -182,7 +181,7 @@ fn propose_prose(
     };
     let check = faults::prose(work, &server.kit).added(&source, next.source());
     let warning = match server
-        .asked
+        .asked()
         .judge(&scope.branch.id, &input.replacement, &check)
     {
         Ok(warning) => warning,

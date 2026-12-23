@@ -439,11 +439,18 @@ fn call_work(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolRe
         search_tools::SEARCH_WORK => search_tools::call(server, arguments),
         PROPOSE_COMMENT => propose_comment(server, arguments),
         BEGIN_LENS => begin_lens(server, arguments),
-        draft::PROPOSE => server.chat().map_or_else(
-            || refused("no draft was requested"),
-            |scope| draft::propose(server, &scope, arguments),
-        ),
-        other => chat::call(server, other, arguments),
+        other => call_chat(server, other, arguments),
+    }
+}
+
+/// The tools of a chat, and of the draft it may be asked for.
+fn call_chat(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolResult {
+    if name != draft::PROPOSE {
+        return chat::call(server, name, arguments);
+    }
+    match server.chat() {
+        Some(scope) => draft::propose(server, &scope, arguments),
+        None => refused("no draft was requested"),
     }
 }
 
@@ -578,7 +585,7 @@ fn propose_change(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
     if !server.propagating {
         let check = faults::decided(work, &server.kit).added(&change.quote, &change.replacement);
         match server
-            .asked
+            .asked()
             .judge(&change.path, &change.replacement, &check)
         {
             Ok(warning) => change.note = warning,
@@ -954,16 +961,24 @@ fn propose_comment(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
         &at,
     );
     match (server.write)(work, &file, &[proposal], server.scope.as_deref()) {
-        Ok(comments) => {
-            let Some(comment) = comments.into_iter().next() else {
-                return refused("the comment was not saved");
-            };
-            let kept = serde_json::json!({ "id": comment.id, "status": comment.status });
-            emit_comment(server, asked.branch, comment);
-            answer(faults::noted(&kept.to_string(), &note))
-        }
+        Ok(comments) => left(server, asked.branch, comments, &note),
         Err(error) => not_kept(server, &error),
     }
+}
+
+/// Tells the app of the comment that was kept, and the agent its id with what is worth a look in it.
+fn left(
+    server: &Vivarium,
+    branch: String,
+    comments: Vec<crate::comments::Comment>,
+    note: &faults::Check,
+) -> CallToolResult {
+    let Some(comment) = comments.into_iter().next() else {
+        return refused("the comment was not saved");
+    };
+    let kept = serde_json::json!({ "id": comment.id, "status": comment.status });
+    emit_comment(server, branch, comment);
+    answer(faults::noted(&kept.to_string(), note))
 }
 
 /// A quote that is not there is the agent's to correct; a file that cannot be written is not.
@@ -998,7 +1013,7 @@ fn check_comment(
         None => faults::decided(work, &server.kit).added(&asked.quote, replacement),
     };
     let warning = server
-        .asked
+        .asked()
         .judge(&asked.branch, replacement, &check)
         .map_err(refused)?;
     asked.rationale = faults::warned(&asked.rationale, warning);

@@ -39,6 +39,7 @@ impl Slot {
 
     /// From now on the tools answer for `scope`: the reply that starts.
     pub(in crate::ai) fn set(&self, scope: Arc<Scope>) {
+        self.desk.turn();
         *self
             .scope
             .write()

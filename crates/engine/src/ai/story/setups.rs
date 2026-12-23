@@ -11,7 +11,10 @@ const MAX_ITEMS: usize = 40;
 const QUOTE_CHARS: usize = 240;
 
 pub(super) fn read(ctx: &Ctx<'_>) -> Value {
-    let found = setups::read(ctx.work, &ctx.server.kit, &ctx.host.root_types);
+    let mut found = setups::read(ctx.work, &ctx.server.kit, &ctx.host.root_types);
+    found
+        .items
+        .retain(|item| !ctx.never.contains(&item.root_id));
     if !found.supported {
         return json!({ "supported": false, "items": [] });
     }

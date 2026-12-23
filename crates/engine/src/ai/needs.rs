@@ -153,14 +153,21 @@ fn the_file(server: &Vivarium, id: &str) -> Option<String> {
     if server.has_file(id, &source) {
         return None;
     }
-    let call = match id {
-        OUTLINE => "call read_outline".to_owned(),
-        _ if id.starts_with("roots/") => format!("call read_root with root {id:?}"),
-        _ => format!("call read_branch with branch {id:?}"),
-    };
+    let call = the_call(id);
     Some(if server.had(id) {
         format!("{call}: its text has changed since you read it")
     } else {
         format!("{call}: you have not read it whole")
     })
+}
+
+/// The call that reads the file `id`.
+fn the_call(id: &str) -> String {
+    if id == OUTLINE {
+        "call read_outline".to_owned()
+    } else if id.starts_with("roots/") {
+        format!("call read_root with root {id:?}")
+    } else {
+        format!("call read_branch with branch {id:?}")
+    }
 }

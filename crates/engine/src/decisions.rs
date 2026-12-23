@@ -5,6 +5,7 @@
 //! deterministic: it looks for the phrases a decision retired in the work's branches, roots and
 //! documents and says where, with the quote. Nothing here asks a model or writes a file.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use serde::Serialize;
@@ -173,10 +174,53 @@ pub(crate) fn places(
     config: &DecisionsConfig,
     decision: &PlotDecision,
 ) -> Vec<RetiredPlace> {
-    if decision.retired || decision.retired_phrases.is_empty() {
+    telling(work, kit, config, watched_phrases(decision))
+}
+
+/// [`places`] of each decision, in the same order. The work is read once, however many decisions there
+/// are: only a text that tells a phrase of any of them is looked at again for each.
+pub(crate) fn places_of_each(
+    work: &Directory,
+    kit: &Kit,
+    config: &DecisionsConfig,
+    decisions: &[PlotDecision],
+) -> Vec<Vec<RetiredPlace>> {
+    let every: BTreeSet<&String> = decisions.iter().flat_map(watched_phrases).collect();
+    let every: Vec<String> = every.into_iter().cloned().collect();
+    let told = telling(work, kit, config, &every);
+    let of_one = |decision: &PlotDecision| {
+        told.iter()
+            .filter_map(|place| {
+                let hits = hits_in(work, &place.id, watched_phrases(decision))?;
+                (!hits.is_empty()).then(|| RetiredPlace {
+                    hits,
+                    ..place.clone()
+                })
+            })
+            .collect()
+    };
+    decisions.iter().map(of_one).collect()
+}
+
+/// The phrases of a decision that no text should tell: none when it is retired.
+fn watched_phrases(decision: &PlotDecision) -> &[String] {
+    if decision.retired {
+        &[]
+    } else {
+        &decision.retired_phrases
+    }
+}
+
+/// The branches, the documents and the roots that tell one of `phrases`, the decisions left out.
+fn telling(
+    work: &Directory,
+    kit: &Kit,
+    config: &DecisionsConfig,
+    phrases: &[String],
+) -> Vec<RetiredPlace> {
+    if phrases.is_empty() {
         return Vec::new();
     }
-    let phrases = &decision.retired_phrases;
     let mut found = Vec::new();
     let nodes = tree::scan_open(work, kit);
     for at in 0..nodes.len() {

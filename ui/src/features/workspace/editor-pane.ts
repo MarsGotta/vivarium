@@ -430,7 +430,7 @@ export class EditorPane {
       const to = this.store.quoteDestination();
       if (!this.editorReady() || !to || to.loaded !== this.store.loaded()) return;
       untracked(() => {
-        if (this.prose && !this.prose.goToQuote(to.quote)) to.missed();
+        if (this.prose && !this.prose.goToQuote(to.quote, to.byItself)) to.missed();
         this.store.quoteDestination.set(null);
       });
     });

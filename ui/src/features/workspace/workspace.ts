@@ -703,13 +703,13 @@ export class Workspace {
    * A place the team's answer points at. The chat she came from stays beside it, where the place would fold the panel.
    * Without her click, nothing moves while a cycle's close or a publication stands over the work.
    */
-  private async openPassage({ passage, missed }: Extract<PlaceRequest, { passage: unknown }>): Promise<void> {
+  private async openPassage({ passage, byItself, missed }: Extract<PlaceRequest, { passage: unknown }>): Promise<void> {
     const beside = this.panelOpen();
     if (passage.kind === 'root') await this.openViewRoot(passage.id);
     else {
       const work = this.store.work();
       if (work && passage.kind === 'document' && passage.quote !== null) this.documentViews.choose(modeKey(work.id, passage.id), 'text');
-      await this.store.openBranchAtQuote(passage.id, passage.quote, missed);
+      await this.store.openBranchAtQuote(passage.id, passage.quote, byItself, missed);
       if (this.store.current()?.id === passage.id) this.closeViewsForPlace();
     }
     if (beside) afterNextRender(() => this.keepPanel(), { injector: this.injector });

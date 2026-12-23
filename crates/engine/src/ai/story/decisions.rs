@@ -6,8 +6,9 @@ use serde_json::{Value, json};
 use super::state::sidecar;
 use super::{Ctx, clip};
 use crate::ai::tools::can_read;
-use crate::decisions::PlotDecision;
+use crate::decisions::{PlotDecision, RetiredPlace};
 use crate::kit::DecisionsConfig;
+use crate::roots;
 use crate::taken_back::{self, Standing};
 
 /// The most decisions the tool names, newest first.
@@ -42,6 +43,7 @@ pub(super) fn read(ctx: &Ctx<'_>) -> Value {
         .lines()
         .rev()
         .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .filter(|entry| !about_one_kept_back(ctx, entry))
         .filter_map(|entry| {
             let (decision, kind) = classify(entry["kind"].as_str()?)?;
             Some((decision, kind, entry))
@@ -75,6 +77,14 @@ pub(super) fn read(ctx: &Ctx<'_>) -> Value {
     })
 }
 
+/// Whether a decision was about a root the author keeps from the team: its words are that root's.
+fn about_one_kept_back(ctx: &Ctx<'_>, entry: &Value) -> bool {
+    ["target", "branch"]
+        .iter()
+        .filter_map(|key| entry[*key].as_str())
+        .any(|id| roots::kept_from_team(ctx.work, id))
+}
+
 /// Says an acceptance that no longer stands, so the change is not taken to be in the text.
 fn say_standing(told: &mut Value, standing: &Standing, may: bool) {
     match standing {
@@ -99,6 +109,19 @@ pub(super) fn plot_decisions(ctx: &Ctx<'_>, config: &DecisionsConfig) -> Vec<Plo
     found
 }
 
+/// Where each decision's replaced version is still told, without the roots the author keeps from the team.
+pub(super) fn still_told(
+    ctx: &Ctx<'_>,
+    config: &DecisionsConfig,
+    decisions: &[PlotDecision],
+) -> Vec<Vec<RetiredPlace>> {
+    let mut each = crate::decisions::places_of_each(ctx.work, &ctx.server.kit, config, decisions);
+    for places in &mut each {
+        places.retain(|place| !ctx.never.contains(&place.id));
+    }
+    each
+}
+
 /// What the author decided about the plot, with how the replaced version was told and where it is still
 /// told, and the phrases of every decision in force.
 fn plot(ctx: &Ctx<'_>) -> (Vec<Value>, Vec<String>) {
@@ -111,11 +134,11 @@ fn plot(ctx: &Ctx<'_>) -> (Vec<Value>, Vec<String>) {
         .filter(|decision| !decision.retired)
         .flat_map(|decision| decision.retired_phrases.iter().cloned())
         .collect();
-    let plot = found
+    let listed = &found[..found.len().min(MAX_PLOT)];
+    let plot = listed
         .iter()
-        .take(MAX_PLOT)
-        .map(|decision| {
-            let places = crate::decisions::places(ctx.work, &ctx.server.kit, &config, decision);
+        .zip(still_told(ctx, &config, listed))
+        .map(|(decision, places)| {
             json!({
                 "id": decision.id, "name": decision.name, "decidedOn": decision.decided_on,
                 "decidedBy": decision.decided_by, "decision": decision.decision,

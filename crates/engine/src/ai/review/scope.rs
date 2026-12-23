@@ -143,11 +143,11 @@ impl Scope {
     }
 
     /// Takes note of a call. A refused one is told to the model, which goes on: only a refused read of the
-    /// branch under review is counted.
+    /// branch under review is counted. One that is answered counts when all of it has gone out.
     pub(in crate::ai) fn record_tool(&self, name: &str, read_target: bool, refused: bool) {
         let mut activity = lock(&self.activity);
-        if read_target {
-            self.read_of_the_branch(&mut activity, refused);
+        if read_target && refused {
+            self.refused_the_branch(&mut activity);
         }
         if name == "propose_comment"
             && !refused
@@ -163,13 +163,14 @@ impl Scope {
         lock(&self.activity).failed |= self.discussion.is_none();
     }
 
-    /// A read of the branch under review. One that is refused is told to the model, which may read it
-    /// once more; a second refusal stops the run, for the author to be told the part could not be read.
-    fn read_of_the_branch(&self, activity: &mut Activity, refused: bool) {
-        if !refused {
-            activity.read = true;
-            return;
-        }
+    /// The model has the branch under review whole: from its message, or with the last page of its read.
+    pub(in crate::ai) fn read_whole(&self) {
+        lock(&self.activity).read = true;
+    }
+
+    /// A read of the branch under review was refused. The model is told, and may read it once more; a
+    /// second refusal stops the run, for the author to be told the part could not be read.
+    fn refused_the_branch(&self, activity: &mut Activity) {
         if self.discussion.is_some() {
             return;
         }
@@ -433,7 +434,7 @@ mod tests {
     fn a_refused_proposal_does_not_void_a_consistency_run() {
         let scope = scope(true);
         assert!(scope.begin_lens("continuity"));
-        scope.record_tool("read_branch", true, false);
+        scope.read_whole();
         scope.record_tool("propose_comment", false, false);
         scope.record_tool("propose_comment", false, true);
         assert_eq!(scope.outcome(ReviewStage::Done, false), ReviewStage::Done);
@@ -463,7 +464,7 @@ mod tests {
             ReviewStage::Unreadable,
             "a run that never read the part says so"
         );
-        scope.record_tool("read_branch", true, false);
+        scope.read_whole();
         assert!(scope.begin_lens(&scope.lenses[0].lens.id));
         assert_eq!(scope.outcome(ReviewStage::Done, false), ReviewStage::Done);
     }
@@ -471,7 +472,7 @@ mod tests {
     #[test]
     fn a_review_that_reads_other_parts_still_comments_only_on_its_own() {
         let scope = scope(false);
-        scope.record_tool("read_branch", true, false);
+        scope.read_whole();
         assert!(scope.permits_write(Path::new("part.md")));
         assert!(!scope.permits_write(Path::new("published.md")));
     }
@@ -481,7 +482,7 @@ mod tests {
     #[test]
     fn a_refused_proposal_is_no_failure_and_one_that_could_not_be_written_is() {
         let scope = scope(false);
-        scope.record_tool("read_branch", true, false);
+        scope.read_whole();
         assert!(scope.begin_lens("continuity"));
         scope.record_tool("propose_comment", false, true);
         scope.record_tool("read_root", false, true);

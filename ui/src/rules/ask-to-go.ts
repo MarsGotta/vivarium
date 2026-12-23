@@ -16,7 +16,8 @@ const ASKS: readonly RegExp[] = [
   new RegExp(`${START}(?:puedes|podrias) (?:abrir(?:me|nos)?|llevar(?:me|nos)|ensenar(?:me|nos)|mostrar(?:me|nos))\\b(?! (?:como|por que)\\b)`),
   new RegExp(`${START}me (?:puedes|podrias) (?:abrir|llevar|ensenar|mostrar)\\b(?! (?:como|por que)\\b)`),
   new RegExp(`${START}me (?:abres|llevas|ensenas|muestras)\\b(?! (?:como|por que)\\b)`),
-  new RegExp(`${IMPERATIVE_START}abre\\b(?! (?:con|bien|mal|asi)\\b)`),
+  // «Abre el capítulo con una imagen más fuerte» is about how it begins, not about going there.
+  new RegExp(`${IMPERATIVE_START}abre\\b(?! (?:bien|mal|asi)\\b)(?![^.!?;:\\n]*\\bcon\\b)`),
   new RegExp(`${IMPERATIVE_START}(?:ve|vete|vamos) ${SOMEWHERE}`),
 ];
 

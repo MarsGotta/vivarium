@@ -22,9 +22,7 @@
     } @else {
       <span class="state-change" [class.verbatim]="preserveWhitespace()" [title]="markdown()">{{ diff.lead }}@if (diff.removed) {<span class="vv-del">{{ diff.removed }}</span>{{ ' ' }}}@if (diff.added) {<span class="vv-add">{{ diff.added }}</span>}</span>
     }
-    @if (proposal().kind === 'root' && proposal().quote && proposal().note) {
-      <span class="vv-meta">{{ proposal().note }}</span>
-    }
+    @if (remark(); as said) { <span class="vv-meta">{{ said }}</span> }
     @if (active && proposal().status === 'pending') {
       <ki-textarea #field class="form" spellcheck="false" [label]="active.kind === 'accept' ? copy.replacement : copy.reason"
         [rows]="3" [value]="active.text" (input)="setText(field.value)" />

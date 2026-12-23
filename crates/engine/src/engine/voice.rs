@@ -395,22 +395,20 @@ fn evidence(
     let chapter = node.parent?;
     let log = std::fs::read_to_string(work.join(".vivarium/decisions.jsonl")).ok()?;
     let (mut accepted, mut decided) = (0, 0);
-    // An acceptance she took back says nothing about her voice.
     let taken =
         Directory::open(work).map_or_else(|_| Default::default(), |work| taken_back::undone(&work));
     for line in log.lines() {
         let entry: serde_json::Value = serde_json::from_str(line).unwrap_or_default();
-        let kind = entry["kind"].as_str();
+        let Some(yes) = decided_as(&entry, &taken) else {
+            continue;
+        };
         let branch = entry["branch"].as_str().unwrap_or_default();
         let same_chapter = nodes
             .iter()
             .any(|other| other.id == branch && other.parent == Some(chapter));
         let said = entry["quote"].as_str().unwrap_or_default();
         let touches = touches(said, quote, cut);
-        if matches!(kind, Some("acceptComment" | "rejectComment"))
-            && !(kind == Some("acceptComment")
-                && taken_back::id_of(&entry).is_some_and(|id| taken.contains(id)))
-            && same_chapter
+        if same_chapter
             && touches
             && comment_is_voice(
                 work,
@@ -419,7 +417,7 @@ fn evidence(
             )
         {
             decided += 1;
-            accepted += u32::from(kind == Some("acceptComment"));
+            accepted += u32::from(yes);
         }
     }
     (decided > 0).then(|| crate::payload::VoiceEvidence {
@@ -428,6 +426,22 @@ fn evidence(
         level: crate::payload::TypeInfo::from(&nodes[chapter].level),
         number: nodes[chapter].number,
     })
+}
+
+/// Whether the entry is a comment she accepted or one she rejected; nothing for any other, nor for an
+/// acceptance she took back, which says nothing about her voice.
+fn decided_as(
+    entry: &serde_json::Value,
+    taken: &std::collections::BTreeSet<String>,
+) -> Option<bool> {
+    match entry["kind"].as_str()? {
+        "rejectComment" => Some(false),
+        "acceptComment" => {
+            let back = taken_back::id_of(entry).is_some_and(|id| taken.contains(id));
+            (!back).then_some(true)
+        }
+        _ => None,
+    }
 }
 
 /// Whether a decided comment's quote is about the same passage as the proposal: its cut when it has one,

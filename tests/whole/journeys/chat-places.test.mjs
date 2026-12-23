@@ -9,7 +9,7 @@ import { fakeClaude, waitForText } from '../support/claude-review.mjs';
 import { openComments } from '../support/review-comments.mjs';
 import { removeSpace } from '../support/space.mjs';
 import { makeChatSpace, sendChat } from '../support/chat.mjs';
-import { eventually, page } from '../support/ui.mjs';
+import { eventually, page, type, typeAtEnd } from '../support/ui.mjs';
 
 const PART_1 = 'branches/ep3-harvest-festival/ch-05-iris/part-1.md';
 const PART_2 = 'branches/ep3-harvest-festival/ch-05-iris/part-2.md';
@@ -144,6 +144,36 @@ test('places · she is taken there only when her question asked for it', async (
     const folder = path.join(space, 'tidewater/.vivarium/conversations');
     const [first] = JSON.parse(readFileSync(path.join(folder, readdirSync(folder)[0]), 'utf8')).turns;
     assert.equal(first.opens.id, NORA);
+  });
+});
+
+/** What is marked in the text without being selected, and whether the text would take her next key. */
+const mark = (browser) => browser.execute(() => ({
+  words: [...document.querySelectorAll('vv-editor-pane .vv-select')].map((element) => element.textContent).join(''),
+  typing: Boolean(document.querySelector('vv-editor-pane .ProseMirror')?.contains(document.activeElement)),
+}));
+
+test('places · the sentence she asked for is marked and never left selected for her next key', async () => {
+  await withChat('chat-open-quote', async (browser, _space, fake) => {
+    await sendChat(browser, 'Llévame a donde Iris dejó el farol');
+    fake.write('finish', '');
+    await shows(browser, 'the published part, asked for', (now) => now.part.includes('Parte (I)') && now.chat);
+    const marked = await eventually(() => mark(browser), ({ words }) => words !== '', { message: 'the sentence marked' });
+    assert.deepEqual(marked, { words: PUBLISHED, typing: false });
+    assert.equal((await screen(browser)).selected, '');
+  });
+});
+
+test('places · if she goes on writing while it answers, her screen stays and the place is offered', async () => {
+  await withChat('chat-open-quote', async (browser, _space, fake) => {
+    await sendChat(browser, 'Llévame a donde Iris dejó el farol');
+    await typeAtEnd(browser, 1, ' Nora sigue aquí.');
+    fake.write('finish', '');
+    await waitForText(browser, 'Ir a Parte (I)', 'panel');
+    const now = await screen(browser);
+    assert.ok(now.part.includes('Parte (II)'), now.part);
+    await type(browser, ' Y no se mueve.');
+    await eventually(() => page(browser, 'editor'), ({ text }) => text?.includes('Nora sigue aquí. Y no se mueve.'), { message: 'her words, one after the other' });
   });
 });
 

@@ -6,9 +6,10 @@ use std::path::Path;
 use serde_json::{Value, json};
 use vivarium_core::split;
 
+use super::decisions::{plot_decisions, still_told};
 use super::facts::{BranchFact, branch_facts, work_metrics};
 use super::timeline::open_threads;
-use super::{Ctx, clip, day};
+use super::{Ctx, clip, day, withheld};
 use crate::index::HealthIndex;
 use crate::roots;
 use crate::store::review;
@@ -56,10 +57,11 @@ fn not_propagated(ctx: &Ctx<'_>) -> Value {
     let Some(config) = crate::kit::decisions(&ctx.server.kit) else {
         return json!([]);
     };
-    let told: Vec<Value> = crate::decisions::plot_decisions(ctx.work, &config)
+    let decisions = plot_decisions(ctx, &config);
+    let told: Vec<Value> = decisions
         .iter()
-        .filter_map(|decision| {
-            let places = crate::decisions::places(ctx.work, &ctx.server.kit, &config, decision);
+        .zip(still_told(ctx, &config, &decisions))
+        .filter_map(|(decision, places)| {
             (!places.is_empty()).then(
                 || json!({ "id": decision.id, "name": decision.name, "places": places.len() }),
             )
@@ -212,12 +214,14 @@ fn health(ctx: &Ctx<'_>) -> Value {
     let found = HealthIndex::default()
         .query(ctx.work, &ctx.host.root_types)
         .unwrap_or_default();
-    let listed = found
+    let mut found: Vec<Value> = found
         .iter()
-        .take(MAX_LISTED)
         .filter_map(|finding| serde_json::to_value(finding).ok())
-        .collect::<Vec<_>>();
-    json!({ "count": found.len(), "findings": listed })
+        .filter(|finding| !withheld::is_about(finding, &ctx.never))
+        .collect();
+    let count = found.len();
+    found.truncate(MAX_LISTED);
+    json!({ "count": count, "findings": found })
 }
 
 /// What the story has left open (its threads), and what was planted in one part and has not come

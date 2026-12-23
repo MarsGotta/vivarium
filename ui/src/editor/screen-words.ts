@@ -4,6 +4,7 @@ import type { Node as ProseNode } from '@tiptap/pm/model';
 import { findQuote } from '../rules/find-quote';
 import type { EditorWords } from '../rules/screen';
 import { hasWords, positionOfOffset, wordsOf } from './block-text';
+import { PASSAGE_MARK } from './passage-mark';
 
 interface Placed {
   node: ProseNode;
@@ -48,17 +49,36 @@ export function editorWords(editor: Editor, element: HTMLElement): EditorWords |
   return { selected: from < to ? editor.state.doc.textBetween(from, to, ' ') : null, near: nearWords(editor, element) };
 }
 
-/** Selects the words an answer quotes and brings them into sight; false when the text does not say them any more. */
-export function selectQuote(editor: Editor, quote: string): boolean {
+/** Where the text says the words an answer quotes; null when it does not say them any more. */
+function placeOf(editor: Editor, quote: string): { from: number; to: number } | null {
   const blocks = topBlocks(editor);
   const spot = findQuote(blocks.map(({ node }) => (hasWords(node) ? wordsOf(node).text : null)), quote);
   const block = spot ? blocks[spot.index] : undefined;
-  if (!spot || !block) return false;
-  editor.commands.setTextSelection({
+  if (!spot || !block) return null;
+  return {
     from: positionOfOffset(block.node, block.pos, spot.start),
     to: positionOfOffset(block.node, block.pos, spot.end),
-  });
+  };
+}
+
+/** Selects the words she asked for with a click and brings them into sight; false when they are not there. */
+export function selectQuote(editor: Editor, quote: string): boolean {
+  const place = placeOf(editor, quote);
+  if (!place) return false;
+  editor.commands.setTextSelection(place);
   editor.view.focus();
   editor.view.dispatch(editor.state.tr.scrollIntoView());
+  return true;
+}
+
+/**
+ * Marks the words and brings them into sight when the screen moves without her click: she may be typing, so nothing
+ * is left selected for her next key to replace and the focus stays where she has it.
+ */
+export function markQuote(editor: Editor, quote: string): boolean {
+  const place = placeOf(editor, quote);
+  if (!place) return false;
+  editor.commands.setTextSelection(place.to);
+  editor.view.dispatch(editor.state.tr.setMeta(PASSAGE_MARK, place).scrollIntoView());
   return true;
 }

@@ -354,6 +354,36 @@ fn read_decisions_names_the_plot_decisions_and_their_retired_phrases() -> Test {
     Ok(())
 }
 
+/// The work is read once for all of them: each decision is still told only in its own places.
+#[test]
+fn several_decisions_keep_each_its_own_places() -> Test {
+    let run = told()?;
+    let other = decision(&["esperaban juntas", "El faro se apaga"], "decidida");
+    write(&run, "roots/decisions/faro.md", &other)?;
+    write(
+        &run,
+        "roots/decisions/vieja.md",
+        &decision(&["Iris esperaba con Nora"], "retirada"),
+    )?;
+    let said = ask(&run, "read_decisions")?;
+    let plot = said["plotDecisions"].as_array().ok_or("no decisions")?;
+    assert_eq!(plot.len(), 3);
+    for told in plot {
+        let id = told["id"].as_str().ok_or("no id")?;
+        let places = run.engine.decision_report(WORK, id)?.places;
+        assert_eq!(told["stillToldIn"], places.len(), "{id}");
+        let named: Vec<_> = places.iter().map(|place| place.id.as_str()).collect();
+        let listed: Vec<_> = told["places"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|place| place["id"].as_str())
+            .collect();
+        assert_eq!(listed, named, "{id}");
+    }
+    Ok(())
+}
+
 #[test]
 fn a_retired_decision_adds_no_phrase_to_avoid() -> Test {
     let run = told()?;

@@ -61,7 +61,7 @@ pub(super) fn propose(server: &Vivarium, scope: &Scope, arguments: JsonObject) -
     let check = checked(server, scope, proposal.document.source());
     let branch = &scope.branch.id;
     match server
-        .asked
+        .asked()
         .judge(branch, proposal.document.source(), &check)
     {
         Ok(warning) => proposal.note.decided = faults::warned(&proposal.note.decided, warning),

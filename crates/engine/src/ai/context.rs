@@ -199,27 +199,38 @@ fn fenced<'a>(sections: impl Iterator<Item = &'a Section>) -> String {
 }
 
 /// What each piece of the context is, said to the model.
+const TITLES: [(&str, &str); 15] = [
+    ("part", "Where the part stands, and its scenes"),
+    ("episodePlan", "The plan around the part"),
+    ("outline", "What the outline says of it"),
+    ("previousPart", "How the part before it ends"),
+    ("whoKnowsWhat", "Who knows what at this point"),
+    (
+        "threads",
+        "What the story has left open, and what was planted and has not come back",
+    ),
+    (
+        "decisions",
+        "The author's plot decisions in force, and the phrases of the versions they replaced",
+    ),
+    ("preferences", "The author's rules for this kind of scene"),
+    (
+        "caps",
+        "The author's style caps and the dialect of the dialogue",
+    ),
+    ("voice", "The author's voice"),
+    ("canon", "What the canon has those present say"),
+    ("whereWeAre", "Where the work stands"),
+    ("sceneChecks", "The warnings about the scenes"),
+    ("setups", "What was planted and paid"),
+    ("characterFunctions", "What each one moves"),
+];
+
 fn title(name: &str) -> &str {
-    match name {
-        "part" => "Where the part stands, and its scenes",
-        "episodePlan" => "The plan around the part",
-        "outline" => "What the outline says of it",
-        "previousPart" => "How the part before it ends",
-        "whoKnowsWhat" => "Who knows what at this point",
-        "threads" => "What the story has left open, and what was planted and has not come back",
-        "decisions" => {
-            "The author's plot decisions in force, and the phrases of the versions they replaced"
-        }
-        "preferences" => "The author's rules for this kind of scene",
-        "caps" => "The author's style caps and the dialect of the dialogue",
-        "voice" => "The author's voice",
-        "canon" => "What the canon has those present say",
-        "whereWeAre" => "Where the work stands",
-        "sceneChecks" => "The warnings about the scenes",
-        "setups" => "What was planted and paid",
-        "characterFunctions" => "What each one moves",
-        other => other,
-    }
+    TITLES
+        .iter()
+        .find(|(piece, _)| *piece == name)
+        .map_or(name, |(_, title)| title)
 }
 
 /// A value as lines a person could read: no quotes to escape, so that words can be quoted as they are.
@@ -239,6 +250,13 @@ fn write_plain(out: &mut String, key: &str, value: &Value) {
                 out.push_str(&format!("- {}\n", inline(item)));
             }
         }
+        _ => write_one(out, key, value),
+    }
+}
+
+/// A value that is not made of others: on its own line, or below its name when it has several.
+fn write_one(out: &mut String, key: &str, value: &Value) {
+    match value {
         Value::String(text) if text.contains('\n') => {
             out.push_str(&format!("{key}:\n{}\n", text.trim_end()));
         }

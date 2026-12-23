@@ -10,6 +10,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use vivarium_core::split;
 
+use super::faults::Seen;
 use super::tools::{parse, read_tool, schema};
 use crate::engine::lock;
 use crate::store::hash;
@@ -61,8 +62,10 @@ pub(super) struct Handed {
     /// What the author is told the team read.
     pub(super) labels: Vec<String>,
     pub(super) receipts: Vec<Receipt>,
-    /// Whether it comes from the brought-in archive: every page marks the reply that reads it.
+    /// Whether it comes from the brought-in archive, which marks the reply that reads it.
     pub(super) archive: bool,
+    /// Whether it is the branch under review, which a review has to have whole.
+    pub(super) target: bool,
     /// Whether the engine failed to write what the call proposed.
     pub(super) broke: bool,
 }
@@ -70,7 +73,6 @@ pub(super) struct Handed {
 /// One page of a long answer, as `read_more` gives it.
 pub(super) struct Page {
     pub(super) text: String,
-    pub(super) archive: bool,
     /// What the whole answer hands over, with the last page that was missing.
     pub(super) whole: Option<Handed>,
 }
@@ -93,7 +95,11 @@ struct Held {
 
 /// What the model of one run, or of one live conversation, has in front of it.
 #[derive(Default)]
-pub(super) struct Desk(Mutex<Held>);
+pub(super) struct Desk {
+    held: Mutex<Held>,
+    /// The proposals the model has already been asked to look at again.
+    pub(super) asked: Seen,
+}
 
 /// What `read_more` takes.
 #[derive(Deserialize, JsonSchema)]
@@ -116,31 +122,38 @@ pub(super) fn definition() -> Option<Tool> {
 impl Desk {
     /// Forgets everything: the process that had it is gone.
     pub(super) fn clear(&self) {
-        let mut held = lock(&self.0);
+        let mut held = lock(&self.held);
         held.answers.clear();
         held.has.clear();
+        self.asked.clear();
+    }
+
+    /// Another reply starts. The pages still to go out belong to the one before: the author may have
+    /// changed since then what goes to the team, so what is wanted is read again.
+    pub(super) fn turn(&self) {
+        lock(&self.held).answers.clear();
     }
 
     pub(super) fn deliver(&self, receipts: impl IntoIterator<Item = Receipt>) {
-        let mut held = lock(&self.0);
+        let mut held = lock(&self.held);
         for receipt in receipts {
             held.has.insert(receipt.what, receipt.revision);
         }
     }
 
     pub(super) fn has(&self, receipt: &Receipt) -> bool {
-        lock(&self.0).has.get(&receipt.what) == Some(&receipt.revision)
+        lock(&self.held).has.get(&receipt.what) == Some(&receipt.revision)
     }
 
     /// Whether the model was handed `what`, in this revision or in another.
     pub(super) fn had(&self, what: &str) -> bool {
-        lock(&self.0).has.contains_key(what)
+        lock(&self.held).has.contains_key(what)
     }
 
     /// Keeps a long answer for its next pages and gives the first one.
     pub(super) fn hold(&self, text: &str, handed: Handed) -> String {
         let pages = pages(text);
-        let mut held = lock(&self.0);
+        let mut held = lock(&self.held);
         held.count += 1;
         let answer = Answer {
             id: format!("a{}", held.count),
@@ -160,7 +173,7 @@ impl Desk {
     pub(super) fn more(&self, arguments: JsonObject) -> Result<Page, String> {
         let asked = parse::<More>(arguments)
             .map_err(|_| "read_more takes the name of an answer and a page".to_owned())?;
-        let mut held = lock(&self.0);
+        let mut held = lock(&self.held);
         let answer = held
             .answers
             .iter_mut()
@@ -187,7 +200,6 @@ impl Desk {
         let whole = before < answer.pages.len() && answer.seen.len() == answer.pages.len();
         Ok(Page {
             text: answer.show(index),
-            archive: answer.handed.archive,
             whole: whole.then(|| answer.handed.clone()),
         })
     }
@@ -305,19 +317,16 @@ mod tests {
     }
 
     #[test]
-    fn every_page_of_an_answer_from_the_archive_says_so() -> Result<(), String> {
+    fn the_pages_of_an_answer_go_with_the_reply_that_asked_for_it() -> Result<(), String> {
         let desk = Desk::default();
-        let _ = desk.hold(
-            &long(),
-            Handed {
-                archive: true,
-                ..Handed::default()
-            },
-        );
+        let receipt = Receipt::read("list_roots");
+        desk.deliver([receipt.clone()]);
         let _ = desk.hold(&long(), Handed::default());
-        assert!(desk.more(arguments("a1", 2))?.archive);
-        assert!(desk.more(arguments("a1", 2))?.archive, "read again too");
-        assert!(!desk.more(arguments("a2", 2))?.archive);
+        desk.more(arguments("a1", 2))?;
+        desk.turn();
+        let gone = desk.more(arguments("a1", 2)).err().ok_or("still there")?;
+        assert!(gone.contains("call its tool again"), "{gone}");
+        assert!(desk.has(&receipt), "what it has whole stays");
         Ok(())
     }
 
