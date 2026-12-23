@@ -93,7 +93,7 @@ fn a_prose_proposal_needs_the_part_and_the_decisions_and_says_what_is_missing() 
 }
 
 #[test]
-fn what_the_message_carries_counts_as_read_until_the_author_changes_it() -> Test {
+fn what_the_message_carries_counts_as_read_while_the_words_quoted_are_still_there() -> Test {
     let (_run, server) = work()?;
     let chat = server.chatting(PART_2, "turn").ok_or("no chat")?;
     let material = briefed(&chat, "chat")?;
@@ -103,7 +103,14 @@ fn what_the_message_carries_counts_as_read_until_the_author_changes_it() -> Test
     let (refused, said) = call(&chat, "propose_prose", &prose());
     assert!(!refused, "{said}");
 
+    // She goes on writing in another paragraph while the model thinks: its proposal still holds.
     append(&chat, PART_2, "Nora cerró la puerta.")?;
+    let (refused, said) = call(&chat, "propose_prose", &prose());
+    assert!(!refused, "{said}");
+
+    // She changes the very words: it has to read them again.
+    let source = fs::read_to_string(file(&chat, PART_2))?;
+    write(&chat, PART_2, &source.replace(LINE, "Al dar las diez"))?;
     refused_for(
         &chat,
         "propose_prose",

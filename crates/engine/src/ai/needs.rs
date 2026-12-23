@@ -35,14 +35,26 @@ type Needs = Vec<Option<String>>;
 
 fn of_a_chat(server: &Vivarium, name: &str, arguments: &JsonObject) -> Needs {
     match name {
-        "propose_prose" | "propose_draft" => {
+        "propose_prose" => {
             let branch = server.chat().map(|chat| chat.branch.id.clone());
             vec![
-                branch.and_then(|branch| the_file(server, &branch)),
+                branch.and_then(|branch| the_quoted(server, &branch, arguments)),
                 the_decisions(server),
             ]
         }
-        "propose_document" => vec![said(arguments, "target").and_then(|id| the_file(server, id))],
+        // A draft quotes nothing: the author may go on writing while it is made.
+        "propose_draft" => {
+            let branch = server.chat().map(|chat| chat.branch.id.clone());
+            vec![
+                branch
+                    .filter(|branch| !server.had(branch))
+                    .and_then(|branch| the_file(server, &branch)),
+                the_decisions(server),
+            ]
+        }
+        "propose_document" => {
+            vec![said(arguments, "target").and_then(|id| the_quoted(server, id, arguments))]
+        }
         "propose_decision" => vec![the_read(server, "read_decisions")],
         _ => Vec::new(),
     }
@@ -74,7 +86,7 @@ fn of_a_close(server: &Vivarium, name: &str, arguments: &JsonObject) -> Needs {
             if path == WHERE_WE_ARE {
                 the_read(server, "read_where_we_are")
             } else {
-                the_file(server, path)
+                the_quoted(server, path, arguments)
             }
         })],
         "propose_plan" => vec![
@@ -111,6 +123,24 @@ fn the_decisions(server: &Vivarium) -> Option<String> {
     (!known).then(|| {
         "call read_decisions, which has the phrases that must not be told any more".to_owned()
     })
+}
+
+/// The file `id`, for a proposal that quotes the words it changes. The author may be writing while the
+/// model thinks: when the file was read and those words are still there, what she added elsewhere does
+/// not send the model back to the start.
+fn the_quoted(server: &Vivarium, id: &str, arguments: &JsonObject) -> Option<String> {
+    let still_there = said(arguments, "quote").is_some_and(|quote| {
+        let source = server
+            .work_dir()
+            .and_then(|work| work.read(Path::new(id)).ok());
+        source
+            .and_then(|bytes| String::from_utf8(bytes).ok())
+            .is_some_and(|source| source.contains(quote))
+    });
+    if still_there && server.had(id) {
+        return None;
+    }
+    the_file(server, id)
 }
 
 /// The file `id` of the work as it is saved now. An id that names no file of the work needs nothing

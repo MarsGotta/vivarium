@@ -22,7 +22,7 @@ const RATIONALE = 'En la parte (I) solo Nora conoce la señal.';
 const PROPOSAL = 'Cuando sonó la campana';
 const ROOT = 'roots/objects/campana.md';
 // tools-5: four reads, read_story_state among them, and one comment.
-const TOOLS = ['list_branches', 'read_branch', 'read_where_we_are', 'read_story_state', 'propose_comment'];
+const TOOLS = ['list_branches', 'read_branch', 'read_where_we_are', 'read_story_state', 'propose_comment', 'read_more'];
 
 function post(url, message, headers = {}) {
   return fetch(url, {
