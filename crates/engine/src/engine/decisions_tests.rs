@@ -374,6 +374,18 @@ fn a_root_kept_from_the_team_is_no_place_of_the_run_that_proposes_the_changes() 
     let prompt = told_to_the_run(&run)?;
     assert!(!prompt.contains("hasta que salía el ferry"), "{prompt}");
     assert!(prompt.contains("sin decir nada"), "{prompt}");
+    let refused = |place: &str| {
+        let quote = "En el muelle, Iris esperaba con Nora hasta que salía el ferry.";
+        let answer = propose(&run, place, quote, "En el muelle, Nora esperaba sola.");
+        answer.err().map(|error| error.to_string())
+    };
+    let kept_back = refused("roots/characters/iris.md");
+    assert!(kept_back.is_some());
+    assert_eq!(
+        kept_back,
+        refused("roots/characters/nobody.md"),
+        "as if it were not there"
+    );
     let report = run.engine.decision_report(WORK, DECISION)?;
     assert_eq!(report.places.len(), 3, "she still sees every place");
     Ok(())

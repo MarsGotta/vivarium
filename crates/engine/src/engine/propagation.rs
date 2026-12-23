@@ -106,14 +106,7 @@ impl Engine {
         let vivarium = server.vivarium.clone().ok_or_else(missing)?;
         let work = vivarium.directory().clone();
         self.known_decision(&work, decision_id)?;
-        let mut report = decisions::report(&work, kit, &config, decision_id).ok_or_else(missing)?;
-        // The run names each place with its sentences: a root the author keeps from the team is not one,
-        // and a decision kept from it has none.
-        let kept_back = |id: &str| crate::roots::kept_from_team(&work, id);
-        let whole = kept_back(&report.decision.id);
-        report
-            .places
-            .retain(|place| !whole && !kept_back(&place.id));
+        let report = told(&work, kit, &config, decision_id).ok_or_else(missing)?;
         Ok((vivarium, work, report, config))
     }
 
@@ -187,8 +180,7 @@ impl Engine {
             if !work.is_current() {
                 return Err(missing());
             }
-            let report =
-                decisions::report(work, &kit, &config, &decision_id).ok_or_else(missing)?;
+            let report = told(work, &kit, &config, &decision_id).ok_or_else(missing)?;
             let place = report
                 .places
                 .iter()
@@ -270,6 +262,22 @@ impl Engine {
         }
         Ok(())
     }
+}
+
+/// The report of a decision as the run has it, to ask and to be answered: it names each place with its
+/// sentences, so a root the author keeps from the team is not one, and a decision kept from it has none.
+fn told(
+    work: &store::Directory,
+    kit: &vivarium_core::Kit,
+    config: &DecisionsConfig,
+    decision: &str,
+) -> Option<DecisionReport> {
+    let mut report = decisions::report(work, kit, config, decision)?;
+    let kept_back = |id: &str| crate::roots::kept_from_team(work, id);
+    let whole = kept_back(&report.decision.id);
+    let goes = |place: &decisions::RetiredPlace| !whole && !kept_back(&place.id);
+    report.places.retain(goes);
+    Some(report)
 }
 
 /// What the agent is asked: the decision, how it told the old version and each place with its sentences.

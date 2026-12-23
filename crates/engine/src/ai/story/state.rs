@@ -214,14 +214,22 @@ fn pending(ctx: &Ctx<'_>, facts: &[BranchFact]) -> Value {
 /// A root whose header cannot be read cannot say that it may go, so its finding is only for her.
 fn goes(finding: &HealthFinding, never: &BTreeSet<String>, names: &BTreeSet<String>) -> bool {
     match finding {
-        HealthFinding::MalformedRoot { .. } => false,
+        // What waits in the archive comes with its headers, and only she can bring it back.
+        HealthFinding::MalformedRoot { .. } | HealthFinding::ArchivedRoots { .. } => false,
         HealthFinding::RepeatedAlias { root_ids, .. } => {
             !root_ids.iter().any(|id| never.contains(id))
         }
         HealthFinding::AliasInName { names: others, .. } => {
             !others.iter().any(|name| names.contains(name))
         }
-        _ => true,
+        // These name at most one root, by its id, which is looked at apart.
+        HealthFinding::MissingFile { .. }
+        | HealthFinding::BrokenLink { .. }
+        | HealthFinding::ConnectionDown { .. }
+        | HealthFinding::DictationModelPartial { .. }
+        | HealthFinding::IgnoredType { .. }
+        | HealthFinding::IndexStale { .. }
+        | HealthFinding::LinksNowhere { .. } => true,
     }
 }
 

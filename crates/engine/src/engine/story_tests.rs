@@ -892,6 +892,28 @@ fn sharing_an_alias(run: &Run, line: &str) -> Test {
     run.open_work()
 }
 
+/// A root that cannot be read, one that another replaced and a note that waits in the archive.
+const KEPT_BACK: [(&str, &str); 3] = [
+    (
+        "roots/characters/diario.md",
+        "---\ntype: [Character\ntitle: Diario\n---\n",
+    ),
+    (
+        "roots/characters/theodor.md",
+        "---\ntype: Character\ntitle: Theodor\nstatus: deprecated\nsuperseded_by: theo.md\nx-vivarium-context: never\n---\n\nVea a [Nadie](nadie.md).\n",
+    ),
+    (
+        "archive/marejada.md",
+        "---\ntype: Character\ntitle: Marejada\nx-vivarium-context: never\n---\n",
+    ),
+];
+
+fn write_all(run: &Run, files: &[(&str, &str)]) -> Test {
+    files
+        .iter()
+        .try_for_each(|(file, source)| write(run, file, source))
+}
+
 /// What the health of the work says of several roots at once names none that is kept back.
 #[test]
 fn the_health_the_team_reads_names_no_root_kept_from_it() -> Test {
@@ -903,12 +925,19 @@ fn the_health_the_team_reads_names_no_root_kept_from_it() -> Test {
         told.contains("Lena") && told.contains("Nora Faro"),
         "{told}"
     );
-    let bad = "---\ntype: [Character\ntitle: Diario\n---\n";
-    write(&run, "roots/characters/diario.md", bad)?;
+    write_all(&run, &KEPT_BACK)?;
     sharing_an_alias(&run, "x-vivarium-context: never\n")?;
     let health = ask(&run, "read_story_state", json!({}))?["health"].take();
     let told = health.to_string();
-    for name in ["Lena", "Nora Faro", "lena", "nora-faro", "diario"] {
+    for name in [
+        "Lena",
+        "Nora Faro",
+        "lena",
+        "nora-faro",
+        "diario",
+        "Theodor",
+        "Marejada",
+    ] {
         assert!(!told.contains(name), "{name}: {told}");
     }
     let listed = health["findings"].as_array().map(Vec::len);

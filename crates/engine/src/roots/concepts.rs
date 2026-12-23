@@ -812,6 +812,39 @@ fn read_root_source(work: &store::Directory, id: &str) -> Option<RootSource> {
     })
 }
 
+/// The id and the name of every root that does not go to the team, by the rule of [`kept_from_team`]: the
+/// replaced ones and the ones that cannot be read are here too, though no list of roots shows them.
+pub(crate) fn kept_back(work: &store::Directory) -> Vec<(String, String)> {
+    let mut found = Vec::new();
+    scan_kept_back(work, Path::new(DIRECTORY), &mut found);
+    found
+}
+
+fn scan_kept_back(work: &store::Directory, folder: &Path, found: &mut Vec<(String, String)>) {
+    for (name, directory) in work.entries(folder).unwrap_or_default() {
+        if !visible_component(Component::Normal(&name)) {
+            continue;
+        }
+        let path = folder.join(name);
+        if directory {
+            scan_kept_back(work, &path, found);
+        } else if let Some(id) = path.to_str().filter(|_| concept(&path))
+            && kept_from_team(work, id)
+        {
+            found.push((id.to_owned(), name_of(work, id)));
+        }
+    }
+}
+
+/// What a root file is called, whatever its state.
+fn name_of(work: &store::Directory, id: &str) -> String {
+    let source = work.read(Path::new(id)).ok();
+    let source = source.and_then(|source| String::from_utf8(source).ok());
+    let source = source.unwrap_or_default();
+    let header = RootHeader::read(split(&source).front);
+    summary(id, header.as_ref(), &[], String::new()).name
+}
+
 pub(crate) fn root_sources(work: &store::Directory) -> Vec<RootSource> {
     let mut roots = Vec::new();
     scan_root_sources(work, Path::new(DIRECTORY), &mut roots);
