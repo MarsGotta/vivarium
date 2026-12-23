@@ -417,7 +417,7 @@ async function chat(call, prompt) {
   if (config.review === 'chat-graph') {
     assert.match(prompt, /¿Cómo podría Theo descubrir el plan/);
     const changed = graph.roots.find(({ id }) => id === 'roots/relationships/nora-iris.md');
-    assert.match(changed.source, /x-vivarium-label: "El recuerdo las une"/);
+    assert.equal(changed.says, 'El recuerdo las une');
     assert.ok(graph.links.some(({ from, to }) => from === changed.id && to === 'roots/characters/iris-calloway.md'));
     out({ type: 'result', subtype: 'success', is_error: false, result: 'La relación ahora se llama El recuerdo las une.' });
     return true;
@@ -548,6 +548,11 @@ async function proposeDocuments(call, graph, branches) {
   const outline = await call('read_outline', {});
   assert.equal(outline.isError, false);
   const plan = branches.find(({ id }) => id.endsWith('ch-05-iris/branch.md')).id;
+  // A document it has not read is not proposed on: the engine says which read is missing.
+  const unread = await call('propose_document', { target: plan, quote: 'Ninguna de las dos nombra las cartas.', replacement: 'x', rationale: 'x' });
+  assert.equal(unread.isError, true);
+  assert.match(unread.content[0].text, /First call read_branch/);
+  assert.equal((await call('read_branch', { branch: plan })).isError, false);
   const proposals = [
     [relationship, 'La marea entre ellas', 'El recuerdo las separa', 'x-vivarium-label'],
     ['outline.md', 'La salida se prepara en el muelle.', 'La salida se prepara en la plaza.'],
@@ -947,10 +952,10 @@ async function reviewTools(call) {
   if (config.review === 'hold') await waitFor('resume');
   // The real model asks for «Dónde estamos» even where the work has none; that is an answer, not an error.
   assert.equal((await tool('read_where_we_are', {})).isError, false);
-  assert.ok(asked.includes('read_task_context') && asked.includes('read_story_state') && asked.includes('read_decisions'));
+  assert.ok(asked.includes('--- BEGIN THE WORK\'S MATERIAL ---') && asked.includes('read_story_state') && asked.includes('read_decisions'));
   await storyTools(tool, 'review');
-  // It also looks at another part for context; the review refuses it and goes on.
-  assert.equal((await tool('read_branch', { branch: branch.replace('part-2', 'part-1') })).isError, true);
+  // It also looks at another part for context: a published one is established fact, and the review gives it.
+  assert.equal((await tool('read_branch', { branch: branch.replace('part-2', 'part-1') })).isError, false);
   const lenses = asked.match(/Review these lenses in order: ([a-z, ]+)\./)[1].split(', ');
   writeFileSync(file('lenses'), JSON.stringify(lenses));
   const active = config.review === 'continuity' ? 'continuity' : lenses[0];
@@ -1029,19 +1034,21 @@ async function discussionTools(call) {
 }
 
 async function checkGraph(tool) {
-  assert.match(asked, /Call query_graph/);
+  assert.match(asked, /query_graph with a root/);
   const response = await tool('query_graph', {});
   assert.equal(response.isError, false);
-  const { mentions, links, roots } = JSON.parse(response.content[0].text);
+  const { links, roots } = JSON.parse(response.content[0].text);
+  const mentions = roots.filter(({ namedInPassage }) => namedInPassage).map(({ id }) => id).sort();
   const expectedMentions = [config.MENTIONED_ROOT];
   if (config.review === 'continuity') expectedMentions.push(config.OUTSIDE_SELECTION_ROOT);
   assert.deepEqual(mentions, expectedMentions.sort());
-  assert.deepEqual(links, [
+  const ends = links.map(({ from, to }) => ({ from, to })).sort((one, other) => one.from.localeCompare(other.from));
+  assert.deepEqual(ends, [
     { from: config.INCOMING_ROOT, to: config.MENTIONED_ROOT },
     { from: config.MENTIONED_ROOT, to: config.ROOT },
-  ]);
-  assert.deepEqual(roots.map(({ id }) => id), [...expectedMentions, config.ROOT, config.INCOMING_ROOT].sort());
-  assert.match(roots.find(({ id }) => id === config.ROOT).source, /La campana señala la salida\./);
+  ].sort((one, other) => one.from.localeCompare(other.from)));
+  assert.deepEqual(roots.map(({ id }) => id).sort(), [...expectedMentions, config.ROOT, config.INCOMING_ROOT].sort());
+  assert.match(roots.find(({ id }) => id === config.ROOT).summary, /La campana señala la salida\./);
 }
 
 async function readRoot(tool) {

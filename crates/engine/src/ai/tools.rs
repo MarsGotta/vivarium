@@ -962,17 +962,19 @@ fn propose_comment(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
             emit_comment(server, asked.branch, comment);
             answer(faults::noted(&kept.to_string(), &note))
         }
-        Err(error) => {
-            // A quote that is not there is the agent's to correct; a file that cannot be written is not.
-            if matches!(
-                error,
-                crate::EngineError::Io(_) | crate::EngineError::SaveFailed(_)
-            ) {
-                server.broke();
-            }
-            refused(error.to_string())
-        }
+        Err(error) => not_kept(server, &error),
     }
+}
+
+/// A quote that is not there is the agent's to correct; a file that cannot be written is not.
+fn not_kept(server: &Vivarium, error: &crate::EngineError) -> CallToolResult {
+    if matches!(
+        error,
+        crate::EngineError::Io(_) | crate::EngineError::SaveFailed(_)
+    ) {
+        server.broke();
+    }
+    refused(error.to_string())
 }
 
 /// Holds a comment whose suggested text adds what the author ruled out, or warns her in its rationale;
