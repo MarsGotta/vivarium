@@ -698,17 +698,12 @@ fn read_branch(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
     });
     match read {
         Ok(source) => {
-            if let Some(chat) = server.chat() {
+            if server.chat().is_some() {
                 let name = tree::scan_open(work, &server.kit)
                     .into_iter()
                     .find(|node| node.id == asked.branch)
                     .map_or_else(|| asked.branch.clone(), |node| node.label);
                 server.note([name]);
-                if chat.branch.id == asked.branch
-                    && let Some(quote) = &chat.quote
-                {
-                    return answer(quote.clone());
-                }
             }
             server.note_file(&asked.branch, &source);
             branch_passage(server, &asked.branch, source)
@@ -967,7 +962,16 @@ fn propose_comment(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
             emit_comment(server, asked.branch, comment);
             answer(kept.to_string())
         }
-        Err(error) => refused(error.to_string()),
+        Err(error) => {
+            // A quote that is not there is the agent's to correct; a file that cannot be written is not.
+            if matches!(
+                error,
+                crate::EngineError::Io(_) | crate::EngineError::SaveFailed(_)
+            ) {
+                server.broke();
+            }
+            refused(error.to_string())
+        }
     }
 }
 

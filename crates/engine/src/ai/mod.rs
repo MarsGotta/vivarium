@@ -6,11 +6,15 @@ pub(crate) mod chat;
 pub(crate) mod claude;
 pub(crate) mod close;
 pub(crate) mod codex;
+mod context;
 mod desk;
 pub(crate) mod draft;
 pub(crate) mod lessons;
 mod memory_tools;
 pub(crate) mod migration;
+mod needs;
+#[cfg(test)]
+mod needs_tests;
 pub(crate) mod presence;
 pub(crate) mod propagate;
 pub(crate) mod review;

@@ -65,8 +65,11 @@ async fn chatting(run: &Run) -> Result<Chat, Box<dyn Error>> {
         address: running.address,
         token: running.token.to_string(),
     };
+    let client = connect(&config).await?;
+    // A decision is proposed by whoever knows the ones there are.
+    call(&client, "read_decisions", json!({})).await?;
     Ok(Chat {
-        client: connect(&config).await?,
+        client,
         server,
         _running: running,
     })

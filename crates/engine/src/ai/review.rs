@@ -15,7 +15,7 @@ use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
 use super::claude::ResetAt;
-use super::{Vivarium, claude};
+use super::{Vivarium, claude, context};
 use crate::comments::CommentRange;
 use crate::engine::EngineEvent;
 use crate::kit::ReviewCriterion;
@@ -337,21 +337,25 @@ impl Session {
         if self.audit.check(&scope.stop).is_err() {
             return interrupted_baseline(&scope.stop);
         }
-        let Some(server) = self
-            .server
-            .clone()
-            .for_review(scope.clone())
-            .and_then(super::start)
-        else {
+        let Some(tools) = self.server.clone().for_review(scope.clone()) else {
             return ReviewStage::McpUnavailable;
         };
-        let stage = self.watch(scope, &server, route).await;
+        let prompt = scope.prompt(&briefed(&tools, scope));
+        let Some(server) = super::start(tools) else {
+            return ReviewStage::McpUnavailable;
+        };
+        let stage = self.watch(scope, &server, (&prompt, route)).await;
         drop(server);
         self.finish(scope, stage)
     }
 
-    async fn watch(&self, scope: &Scope, server: &super::Running, route: Route) -> ReviewStage {
-        let request = self.request(scope, server, route);
+    async fn watch(
+        &self,
+        scope: &Scope,
+        server: &super::Running,
+        asked: (&str, Route),
+    ) -> ReviewStage {
+        let request = self.request(scope, server, asked);
         tokio::pin!(request);
         tokio::select! {
             biased;
@@ -364,8 +368,12 @@ impl Session {
         }
     }
 
-    async fn request(&self, scope: &Scope, server: &super::Running, route: Route) -> ReviewStage {
-        let prompt = scope.prompt();
+    async fn request(
+        &self,
+        scope: &Scope,
+        server: &super::Running,
+        (prompt, route): (&str, Route),
+    ) -> ReviewStage {
         let task = if self.target.consistency {
             Task::Consistency
         } else {
@@ -384,7 +392,7 @@ impl Session {
                 .check(
                     server.address,
                     &server.token,
-                    &prompt,
+                    prompt,
                     (&tuning, layer),
                     &scope.stop,
                 )
@@ -396,7 +404,7 @@ impl Session {
             .claude
             .run_editorial(
                 server,
-                &prompt,
+                prompt,
                 &scope.stop,
                 |stage| {
                     if stage == ReviewStage::ReadingBranch {
@@ -404,9 +412,7 @@ impl Session {
                     }
                     self.report(scope, stage, route);
                 },
-                // A discussion only counts when its reply is saved, so a refused read along the way
-                // (the model often tries to read the branch) must not end the run.
-                scope.discussion.is_some(),
+                false,
                 &self.reset,
                 (&tuning, layer),
             )
@@ -434,6 +440,19 @@ impl Session {
         }
         stage
     }
+}
+
+/// The work's material for the message of a run, given to its tools as read; nothing for a discussion.
+fn briefed(tools: &Vivarium, scope: &Scope) -> String {
+    let Some(task) = scope.task() else {
+        return String::new();
+    };
+    let briefing = context::gather(tools, &scope.branch, Some(task));
+    tools.give(briefing.receipts());
+    if briefing.whole_part {
+        scope.record_tool("read_branch", true, false);
+    }
+    briefing.whole()
 }
 
 /// Claude Code and the flags of the task it is asked for.

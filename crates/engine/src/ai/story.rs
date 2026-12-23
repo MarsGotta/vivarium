@@ -75,6 +75,19 @@ pub(super) fn open_thread_lines(server: &Vivarium) -> Vec<String> {
         .collect()
 }
 
+/// What the author is told was read when a message carries the context of its task.
+pub(super) const TASK_CONTEXT_LABEL: &str = "Contexto de la tarea";
+
+/// The context of `task` on `branch`, in pieces, for the message that starts a run.
+pub(super) fn task_pieces(
+    server: &Vivarium,
+    task: &str,
+    branch: &str,
+) -> Result<pack::TaskPieces, String> {
+    let ctx = Ctx::new(server).map_err(|_| "the story is not available".to_owned())?;
+    pack::in_pieces(&ctx, task, branch)
+}
+
 /// What the engine lends the tools: the kit's data they cannot reach from the work's folder.
 #[derive(Clone)]
 pub(crate) struct Host {
@@ -516,7 +529,7 @@ fn scene_style_label(name: &str) -> &'static str {
         READ_CHARACTER_FUNCTIONS | READ_SETUPS => "Personajes y desenlaces",
         READ_STYLE => "Topes y dialecto",
         READ_PREFERENCES => "Preferencias",
-        READ_TASK_CONTEXT => "Contexto de la tarea",
+        READ_TASK_CONTEXT => TASK_CONTEXT_LABEL,
         _ => "Oficio",
     }
 }

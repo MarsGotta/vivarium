@@ -145,7 +145,7 @@ fn mentioned(server: &Vivarium, scope: &Scope) -> (Vec<String>, Vec<String>) {
     let named = sources
         .iter()
         .filter(|source| ids.contains(&source.id) && state_of(&source.source) != "never")
-        .map(|source| one_line(&source.name))
+        .map(|source| format!("{} (id {})", one_line(&source.name), source.id))
         .collect();
     let always = sources
         .iter()

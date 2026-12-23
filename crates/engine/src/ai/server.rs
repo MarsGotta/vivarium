@@ -23,7 +23,7 @@ use tokio_util::sync::CancellationToken;
 use vivarium_core::Kit;
 
 use super::desk::{self, Desk, Handed, Receipt};
-use super::{CommentWriter, Now, agent_tools, chat, review::Scope, skill_tools, story, tools};
+use super::{CommentWriter, Now, chat, needs, review::Scope, story, tools};
 use crate::engine::{EngineEvent, lock};
 use crate::{store::Directory, tree};
 
@@ -54,7 +54,8 @@ pub(crate) struct Vivarium {
     pub(super) view_marks: Option<Arc<super::view_marks::Scope>>,
     /// How many tool calls have reached this server since it started, whatever it answered.
     pub(super) calls: Arc<AtomicUsize>,
-    /// What the model of this run has been handed whole. A live conversation's is in its slot.
+    /// What the model of this run has been handed whole: each run starts with nothing. A live
+    /// conversation's is in its slot.
     desk: Arc<Desk>,
     /// What the call being answered hands over, until all of it has gone out.
     handed: Arc<Mutex<Handed>>,
@@ -103,6 +104,7 @@ impl Vivarium {
     }
 
     pub(super) fn for_review(mut self, scope: Arc<Scope>) -> Option<Self> {
+        self.desk = Arc::default();
         self.tools = offer(if scope.discussion.is_some() {
             tools::discussion_tools()?
         } else {
@@ -181,6 +183,7 @@ impl Vivarium {
     }
 
     pub(super) fn for_close(mut self, scope: Arc<super::close::Scope>) -> Option<Self> {
+        self.desk = Arc::default();
         self.close = Some(scope);
         self.tools = offer(tools::for_close()?)?;
         Some(self)
@@ -188,30 +191,35 @@ impl Vivarium {
 
     /// A run that proposes, place by place, the change that tells a replaced version no more.
     pub(super) fn for_propagation(mut self, scope: Arc<super::close::Scope>) -> Option<Self> {
+        self.desk = Arc::default();
         self.close = Some(scope);
         self.tools = offer(tools::for_propagation()?)?;
         Some(self)
     }
 
     pub(super) fn for_migration(mut self, scope: Arc<super::migration::Scope>) -> Option<Self> {
+        self.desk = Arc::default();
         self.migration = Some(scope);
         self.tools = offer(tools::for_migration()?)?;
         Some(self)
     }
 
     pub(super) fn for_canon(mut self, scope: Arc<super::canon::Scope>) -> Option<Self> {
+        self.desk = Arc::default();
         self.canon = Some(scope);
         self.tools = offer(tools::for_canon()?)?;
         Some(self)
     }
 
     pub(super) fn for_presence(mut self, scope: Arc<super::presence::Scope>) -> Option<Self> {
+        self.desk = Arc::default();
         self.presence = Some(scope);
         self.tools = offer(tools::for_presence()?)?;
         Some(self)
     }
 
     pub(super) fn for_lessons(mut self, scope: Arc<super::lessons::Scope>) -> Option<Self> {
+        self.desk = Arc::default();
         self.lessons = Some(scope);
         self.tools = offer(tools::for_lessons()?)?;
         Some(self)
@@ -219,6 +227,7 @@ impl Vivarium {
 
     /// A run on one document of the author's that proposes the marks its view recognises.
     pub(super) fn for_view_marks(mut self, scope: Arc<super::view_marks::Scope>) -> Option<Self> {
+        self.desk = Arc::default();
         self.tools = offer(super::view_marks::tools(&scope.ask)?)?;
         self.view_marks = Some(scope);
         Some(self)
@@ -324,6 +333,49 @@ impl Vivarium {
         lock(&self.handed).receipts.push(Receipt::file(id, source));
     }
 
+    /// What the read called `name` answers, for the message that starts a run, with what it hands over.
+    pub(super) fn ahead(
+        &self,
+        name: &str,
+        arguments: &serde_json::Value,
+    ) -> Result<(String, Handed), String> {
+        let call = self.for_one_call();
+        let result = tools::call(
+            &call,
+            name,
+            arguments.as_object().cloned().unwrap_or_default(),
+        );
+        let handed = std::mem::take(&mut *lock(&call.handed));
+        let text = match result.content.as_slice() {
+            [ContentBlock::Text(text)] => text.text.clone(),
+            _ => return Err(format!("{name} did not answer with text")),
+        };
+        if result.is_error == Some(true) {
+            Err(text)
+        } else {
+            Ok((text, handed))
+        }
+    }
+
+    /// The server for one call: what that call hands over is its own, whatever else is being answered.
+    fn for_one_call(&self) -> Self {
+        Self {
+            handed: Arc::default(),
+            ..self.clone()
+        }
+    }
+
+    /// Says that the engine could not write what a proposal asked for: no fault of the agent's, and the
+    /// run cannot be taken for finished.
+    pub(super) fn broke(&self) {
+        lock(&self.handed).broke = true;
+    }
+
+    /// Whether this run may call the tool `name`.
+    pub(super) fn offers(&self, name: &str) -> bool {
+        self.tools.iter().any(|tool| tool.name == name)
+    }
+
     /// Puts in front of the model what its first message already carries, before it asks for anything.
     pub(super) fn give(&self, receipts: impl IntoIterator<Item = Receipt>) {
         self.desk.deliver(receipts);
@@ -339,44 +391,53 @@ impl Vivarium {
         self.has(&Receipt::read(tool))
     }
 
+    /// Whether the model was handed `what`, as it is now or as it was.
+    pub(super) fn had(&self, what: &str) -> bool {
+        self.desk.had(what) || self.chat().is_some_and(|chat| chat.had_been_given(what))
+    }
+
     fn has(&self, receipt: &Receipt) -> bool {
         self.desk.has(receipt) || self.chat().is_some_and(|chat| chat.was_given(receipt))
     }
 
     fn run_tool(&self, name: &str, arguments: rmcp::model::JsonObject) -> CallToolResult {
-        if !self.tools.iter().any(|tool| tool.name == name) {
+        if !self.offers(name) {
             return tools::refused(format!("there is no tool called {name}"));
         }
         if name == desk::READ_MORE {
             return self.read_more(arguments);
+        }
+        if let Some(missing) = needs::missing(self, name, &arguments) {
+            if let Some(chat) = self.chat() {
+                chat.tool_called(name, false);
+            }
+            return tools::refused(missing);
         }
         let read_target = self.scope.as_ref().is_some_and(|scope| {
             name == "read_branch"
                 && arguments.get("branch").and_then(serde_json::Value::as_str)
                     == Some(&scope.branch)
         });
-        // A refused read, other than the read of the branch under review, is told to the agent, which
-        // goes on with what it has: it is no failure of the run (a bad root, another branch, a skill that
-        // is not there). A refused proposal, or a refused read of the branch itself, still is.
-        let outside_read = !read_target && is_read(name);
         let asked = reads_archive(name, &arguments);
-        // What this call hands over is its own, whatever other calls are being answered.
-        let call = Self {
-            handed: Arc::default(),
-            ..self.clone()
-        };
+        let call = self.for_one_call();
         let result = tools::call(&call, name, arguments);
         let archive = read_archive(asked, &result);
         // tool:after — the engine's own event: the chat's turn counts the call for its journal.
         if let Some(chat) = self.chat() {
             chat.tool_called(name, archive && result.is_error != Some(true));
         }
-        if let Some(scope) = &self.scope {
-            let failed = result.is_error == Some(true) && !outside_read;
-            scope.record_tool(name, read_target, failed);
-        }
         let mut handed = std::mem::take(&mut *lock(&call.handed));
+        // A refusal is told to the agent, which goes on with what it has: a bad root, a quote that is not
+        // there or an argument it got wrong is no failure of the run. What the engine could not write is.
+        if let Some(scope) = &self.scope {
+            let refused = result.is_error == Some(true);
+            scope.record_tool(name, read_target, refused);
+            if handed.broke {
+                scope.fail();
+            }
+        }
         handed.receipts.push(Receipt::read(name));
+        handed.archive = archive;
         self.hand_over(result, handed)
     }
 
@@ -408,15 +469,19 @@ impl Vivarium {
     }
 
     fn read_more(&self, arguments: rmcp::model::JsonObject) -> CallToolResult {
+        let page = self.desk.more(arguments);
+        // The page may go out in a later reply than the one that asked for the answer: it is this reply
+        // that reads the archive now.
         if let Some(chat) = self.chat() {
-            chat.tool_called(desk::READ_MORE, false);
+            let archive = page.as_ref().is_ok_and(|page| page.archive);
+            chat.tool_called(desk::READ_MORE, archive);
         }
-        match self.desk.more(arguments) {
-            Ok((page, handed)) => {
-                if let Some(handed) = handed {
+        match page {
+            Ok(page) => {
+                if let Some(handed) = page.whole {
                     self.received(handed);
                 }
-                CallToolResult::success(vec![ContentBlock::text(page)])
+                CallToolResult::success(vec![ContentBlock::text(page.text)])
             }
             Err(why) => tools::refused(why),
         }
@@ -436,14 +501,6 @@ impl Vivarium {
 fn offer(mut tools: Vec<Tool>) -> Option<Arc<Vec<Tool>>> {
     tools.push(desk::definition()?);
     Some(Arc::new(tools))
-}
-
-/// Whether a tool only reads, so that a refusal of it is told to the agent and is no failure of the run.
-fn is_read(name: &str) -> bool {
-    name.starts_with("read_")
-        || name.starts_with("list_")
-        || skill_tools::handles(name)
-        || agent_tools::handles(name)
 }
 
 /// Whether a read asks for a file below an `archive` folder, where a bring-in keeps the originals.

@@ -13,7 +13,7 @@ pub use documents::ChatPending;
 pub(crate) use documents::DocumentDecision;
 pub(super) use live::Plan as LivePlan;
 pub(super) use run::Scope;
-pub(crate) use run::{Kept, ProseProposal, Turn, TurnRecord, start, start_draft};
+pub(crate) use run::{DraftAsk, Kept, ProseProposal, Turn, TurnRecord, start, start_draft};
 pub(crate) use selection::ChatAnchor;
 pub(super) use slot::Slot;
 pub(super) use tools::{call, definitions, graph, outline_tool};

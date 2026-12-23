@@ -61,6 +61,18 @@ pub(super) struct Handed {
     /// What the author is told the team read.
     pub(super) labels: Vec<String>,
     pub(super) receipts: Vec<Receipt>,
+    /// Whether it comes from the brought-in archive: every page marks the reply that reads it.
+    pub(super) archive: bool,
+    /// Whether the engine failed to write what the call proposed.
+    pub(super) broke: bool,
+}
+
+/// One page of a long answer, as `read_more` gives it.
+pub(super) struct Page {
+    pub(super) text: String,
+    pub(super) archive: bool,
+    /// What the whole answer hands over, with the last page that was missing.
+    pub(super) whole: Option<Handed>,
 }
 
 /// A long answer whose pages are still going out.
@@ -144,8 +156,8 @@ impl Desk {
         first
     }
 
-    /// The page asked for and, with the last one that was missing, what the whole answer hands over.
-    pub(super) fn more(&self, arguments: JsonObject) -> Result<(String, Option<Handed>), String> {
+    /// The page asked for.
+    pub(super) fn more(&self, arguments: JsonObject) -> Result<Page, String> {
         let asked = parse::<More>(arguments)
             .map_err(|_| "read_more takes the name of an answer and a page".to_owned())?;
         let mut held = lock(&self.0);
@@ -173,7 +185,11 @@ impl Desk {
         let before = answer.seen.len();
         answer.seen.insert(index);
         let whole = before < answer.pages.len() && answer.seen.len() == answer.pages.len();
-        Ok((answer.show(index), whole.then(|| answer.handed.clone())))
+        Ok(Page {
+            text: answer.show(index),
+            archive: answer.handed.archive,
+            whole: whole.then(|| answer.handed.clone()),
+        })
     }
 }
 
@@ -270,20 +286,38 @@ mod tests {
             Handed {
                 labels: vec!["Raíces".to_owned()],
                 receipts: vec![receipt.clone()],
+                ..Handed::default()
             },
         );
         assert!(first.contains("answer \"a1\", page 2"));
         let total = pages(&long()).len();
         for page in 2..total {
-            let (_, whole) = desk.more(arguments("a1", page))?;
-            assert!(whole.is_none(), "page {page} is not all of it");
+            let page = desk.more(arguments("a1", page))?;
+            assert!(page.whole.is_none(), "it is not all of it yet");
         }
-        let (last, whole) = desk.more(arguments("a1", total))?;
-        assert!(last.contains("the last one"));
-        let whole = whole.ok_or("the last page hands all of it over")?;
+        let last = desk.more(arguments("a1", total))?;
+        assert!(last.text.contains("the last one"));
+        let whole = last.whole.ok_or("the last page hands all of it over")?;
         assert_eq!(whole.receipts, [receipt]);
-        let (_, again) = desk.more(arguments("a1", total))?;
-        assert!(again.is_none(), "it is handed over once");
+        let again = desk.more(arguments("a1", total))?;
+        assert!(again.whole.is_none(), "it is handed over once");
+        Ok(())
+    }
+
+    #[test]
+    fn every_page_of_an_answer_from_the_archive_says_so() -> Result<(), String> {
+        let desk = Desk::default();
+        let _ = desk.hold(
+            &long(),
+            Handed {
+                archive: true,
+                ..Handed::default()
+            },
+        );
+        let _ = desk.hold(&long(), Handed::default());
+        assert!(desk.more(arguments("a1", 2))?.archive);
+        assert!(desk.more(arguments("a1", 2))?.archive, "read again too");
+        assert!(!desk.more(arguments("a2", 2))?.archive);
         Ok(())
     }
 
