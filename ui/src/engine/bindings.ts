@@ -6143,7 +6143,11 @@ size: number, cap: number,
  */
 cut: boolean, }
 
-export interface SentContext { pieces: Piece[], whereText: string, }
+export interface SentContext { pieces: Piece[], whereText: string,
+/**
+ * What of the work the message put in front of the model, as the author is told it was read.
+ */
+material: string[], }
 
 export type NoticeKind = "invalid" | "newer" | "unreadable";
 
