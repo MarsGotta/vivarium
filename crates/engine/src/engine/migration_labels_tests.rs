@@ -171,6 +171,38 @@ fn a_section_marker_says_what_its_section_is() -> Test {
 }
 
 #[test]
+fn a_label_after_a_paragraph_of_its_section_still_says_what_the_section_is() -> Test {
+    let (_dir, space, engine) = started("labelled-space")?;
+    let cast = space.join(FOLDER).join("biblia/08-reparto.md");
+    let before = fs::read_to_string(&cast)?;
+    fs::write(
+        &cast,
+        format!(
+            "{before}\n## En el segundo invierno\n\n**Aviso.** Manda la escaleta.\n<!-- vivarium: referencia -->\n\nLo decidido para cada vecino.\n\n| Personaje | Decidido |\n| --- | --- |\n| Marta Beltrán | Se queda en el puerto |\n| Lena Vidal | Vuelve a la barca |\n"
+        ),
+    )?;
+    converted(&engine, &space, FOLDER)?;
+    let files = files(&space)?;
+    let name = "en-el-segundo-invierno.md".to_owned();
+    assert!(!roots(&files, "characters").contains(&name));
+    let root = text(&files, &format!("noria/roots/references/{name}"))?;
+    assert!(root.contains("type: Reference\n"), "{root}");
+    assert!(
+        root.contains("**Aviso.** Manda la escaleta.")
+            && root.contains("Lo decidido para cada vecino."),
+        "{root}"
+    );
+    // As with a label right under the heading, what its table says of a character is in her own file.
+    let marta = text(&files, "noria/roots/characters/marta-beltran.md")?;
+    assert!(
+        marta.contains("## En el segundo invierno")
+            && marta.contains("**Decidido.** Se queda en el puerto"),
+        "{marta}"
+    );
+    Ok(())
+}
+
+#[test]
 fn the_state_of_each_part_comes_from_the_words_and_the_dates_of_the_guide() -> Test {
     let files = novel()?;
     let part = |chapter: &str, n: u32| {
