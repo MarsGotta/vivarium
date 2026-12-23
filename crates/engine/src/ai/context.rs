@@ -5,7 +5,7 @@
 use serde_json::{Value, json};
 
 use super::desk::Receipt;
-use super::server::Vivarium;
+use super::server::{Vivarium, names_archive};
 use super::story;
 use crate::store::hash;
 
@@ -35,6 +35,8 @@ pub(super) struct Briefing {
     pub(super) labels: Vec<String>,
     /// Whether the part is in it to its last word.
     pub(super) whole_part: bool,
+    /// Whether some of it comes from a file of the archive, as a read of one would.
+    pub(super) archive: bool,
     /// The pieces that did not fit, by the read that gives them.
     left_out: Vec<&'static str>,
 }
@@ -55,6 +57,7 @@ impl Briefing {
         let Ok((text, handed)) = server.ahead("read_branch", &json!({ "branch": branch })) else {
             return;
         };
+        self.archive |= handed.archive;
         let name = handed
             .labels
             .first()
@@ -109,6 +112,7 @@ impl Briefing {
         self.labels.push(story::TASK_CONTEXT_LABEL.to_owned());
         self.left_out = context.left_out;
         for found in context.pieces {
+            self.archive |= names_archive(&found.value);
             let mut text = String::new();
             write_plain(&mut text, "", &found.value);
             if text.trim().is_empty() {

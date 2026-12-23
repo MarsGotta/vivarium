@@ -174,6 +174,11 @@ impl Scope {
         live.archive |= archive;
     }
 
+    /// What the reply starts with holds a file of the archive: it marks it as reading one would.
+    fn started_from_archive(&self) {
+        lock(&self.live).archive = true;
+    }
+
     /// Whether the reply has read a file of the archive, for the tests of the tools.
     #[cfg(test)]
     pub(in crate::ai) fn reads_archive(&self) -> bool {
@@ -420,6 +425,9 @@ fn briefed(server: &Vivarium, scope: &Arc<Scope>) -> Option<Briefing> {
     let briefing = context::gather(&tools, &scope.branch.id, Some(task));
     scope.reading(briefing.labels.iter().cloned());
     scope.give(briefing.receipts());
+    if briefing.archive {
+        scope.started_from_archive();
+    }
     Some(briefing)
 }
 

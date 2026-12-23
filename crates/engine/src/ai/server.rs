@@ -340,12 +340,11 @@ impl Vivarium {
         arguments: &serde_json::Value,
     ) -> Result<(String, Handed), String> {
         let call = self.for_one_call();
-        let result = tools::call(
-            &call,
-            name,
-            arguments.as_object().cloned().unwrap_or_default(),
-        );
-        let handed = std::mem::take(&mut *lock(&call.handed));
+        let arguments = arguments.as_object().cloned().unwrap_or_default();
+        let asked = reads_archive(name, &arguments);
+        let result = tools::call(&call, name, arguments);
+        let mut handed = std::mem::take(&mut *lock(&call.handed));
+        handed.archive = read_archive(asked, &result);
         let text = match result.content.as_slice() {
             [ContentBlock::Text(text)] => text.text.clone(),
             _ => return Err(format!("{name} did not answer with text")),
@@ -524,25 +523,27 @@ const SOURCE_KEYS: [&str; 5] = ["id", "path", "file", "source", "resource"];
 /// Whether a read returned text it says comes from a file below an `archive` folder, whatever it was
 /// asked: a search or a bundle can bring an original of the bring-in without being given its path.
 fn returns_archive(result: &CallToolResult) -> bool {
-    fn names_archive(value: &serde_json::Value) -> bool {
-        match value {
-            serde_json::Value::Object(fields) => fields.iter().any(|(key, value)| {
-                let source = SOURCE_KEYS.contains(&key.as_str())
-                    && value.as_str().is_some_and(|path| {
-                        path.len() <= 300 && path.split('/').any(|part| part == "archive")
-                    });
-                source || names_archive(value)
-            }),
-            serde_json::Value::Array(items) => items.iter().any(names_archive),
-            _ => false,
-        }
-    }
     result.is_error != Some(true)
         && result.content.iter().any(|block| match block {
             ContentBlock::Text(text) => serde_json::from_str::<serde_json::Value>(&text.text)
                 .is_ok_and(|value| names_archive(&value)),
             _ => false,
         })
+}
+
+/// Whether something in what a read returned says it comes from a file of the archive.
+pub(super) fn names_archive(value: &serde_json::Value) -> bool {
+    match value {
+        serde_json::Value::Object(fields) => fields.iter().any(|(key, value)| {
+            let source = SOURCE_KEYS.contains(&key.as_str())
+                && value.as_str().is_some_and(|path| {
+                    path.len() <= 300 && path.split('/').any(|part| part == "archive")
+                });
+            source || names_archive(value)
+        }),
+        serde_json::Value::Array(items) => items.iter().any(names_archive),
+        _ => false,
+    }
 }
 
 impl ServerHandler for Vivarium {

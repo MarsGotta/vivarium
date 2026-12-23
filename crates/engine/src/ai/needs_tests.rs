@@ -254,3 +254,48 @@ fn the_last_page_of_an_original_marks_the_reply_that_reads_it() -> Test {
     assert!(second.reads_archive());
     Ok(())
 }
+
+const THREAD: &str = "---\ntype: Thread\ntitle: La carta\nx-vivarium-state: abierto\n";
+
+/// «No se envía nunca» holds for what the engine puts in the message by itself, and for what it derives
+/// from the root in every other read.
+#[test]
+fn a_root_set_to_never_is_not_in_the_message_nor_in_what_is_derived_from_it() -> Test {
+    let (_run, server) = work()?;
+    let secret = "roots/threads/la-carta.md";
+    write(&server, secret, &format!("{THREAD}---\n\nLa abre Iris.\n"))?;
+    let chat = server.clone().chatting(PART_2, "turn").ok_or("no chat")?;
+    assert!(briefed(&chat, "chat")?.contains("La carta"));
+
+    let kept = format!("{THREAD}x-vivarium-context: never\n---\n\nLa abre Iris.\n");
+    write(&server, secret, &kept)?;
+    let chat = server.clone().chatting(PART_2, "other").ok_or("no chat")?;
+    assert!(!briefed(&chat, "chat")?.contains("La carta"));
+    for read in ["read_story_state", "read_timeline", "read_setups"] {
+        let (refused, said) = call(&chat, read, &json!({}));
+        assert!(!refused && !said.contains("La carta"), "{read}: {said}");
+    }
+    let (refused, said) = call(&chat, "read_knowledge", &json!({ "root": secret }));
+    assert!(refused && said.contains("never"), "{said}");
+    Ok(())
+}
+
+/// What the engine puts in the message can come from an original of the bring-in: the reply is marked as
+/// if it had read it.
+#[test]
+fn a_message_that_carries_an_original_is_marked_as_one_that_read_it() -> Test {
+    let (_run, server) = work()?;
+    let plain = context::gather(&server, PART_2, Some("chat"));
+    assert!(!plain.archive);
+    let original = "roots/archive/la-carta.md";
+    write(
+        &server,
+        original,
+        &format!("{THREAD}---\n\nLa abre Iris.\n"),
+    )?;
+    let chat = server.chatting(PART_2, "turn").ok_or("no chat")?;
+    let marked = context::gather(&chat, PART_2, Some("chat"));
+    assert_eq!(marked.archive, marked.whole().contains("La carta"));
+    assert!(marked.archive);
+    Ok(())
+}

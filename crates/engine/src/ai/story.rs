@@ -20,6 +20,7 @@ mod setups;
 mod state;
 mod style;
 mod timeline;
+mod withheld;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -61,7 +62,9 @@ pub(super) fn open_thread_lines(server: &Vivarium) -> Vec<String> {
     let Ok(ctx) = Ctx::new(server) else {
         return Vec::new();
     };
-    timeline::open_threads(&ctx)["open"]
+    let mut threads = timeline::open_threads(&ctx);
+    withheld::take_out(&mut threads, &withheld::ids(ctx.work));
+    threads["open"]
         .as_array()
         .into_iter()
         .flatten()
@@ -411,7 +414,12 @@ pub(super) fn call(server: &Vivarium, name: &str, arguments: JsonObject) -> Call
         return refused("the open work has moved");
     }
     match result {
-        Ok(value) => {
+        Ok(mut value) => {
+            let never = withheld::ids(ctx.work);
+            if withheld::is_about(&value, &never) {
+                return refused("the author set that root to never go to the team");
+            }
+            withheld::take_out(&mut value, &never);
             note_reading(server, name);
             answer(value.to_string())
         }

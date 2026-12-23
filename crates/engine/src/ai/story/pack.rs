@@ -313,8 +313,11 @@ fn build(ctx: &Ctx<'_>, asked: &TaskContextArgs) -> Result<Built, String> {
     pack.insert("branch".to_owned(), json!(asked.branch));
     pack.insert("scene".to_owned(), json!(asked.scene));
     let mut kept: Vec<Piece> = pieces(asked.task).to_vec();
+    let never = super::withheld::ids(ctx.work);
     for piece in &kept {
-        pack.insert(piece.key().to_owned(), (TABLE[*piece as usize].2)(&env));
+        let mut value = (TABLE[*piece as usize].2)(&env);
+        super::withheld::take_out(&mut value, &never);
+        pack.insert(piece.key().to_owned(), value);
     }
     let omitted = fit(&mut pack, &mut kept);
     Ok((pack, kept, omitted))
