@@ -149,6 +149,20 @@ fn splice(
     Ok(format!("{}{front}{}", parts.bom, parts.body))
 }
 
+/// Whether what a proposal quotes is still in a text that has changed since: a field with the value it had,
+/// or words of the body that say which passage they are.
+fn stands(source: &str, proposal: &ChatProposal) -> bool {
+    match (&proposal.kind, &proposal.field) {
+        (ChatProposalKind::Decision, _) => false,
+        (_, Some(key)) => RootHeader::read(split(source).front)
+            .is_some_and(|header| header.text(key).unwrap_or_default() == proposal.quote),
+        (_, None) => {
+            vivarium_core::tells_its_passage(&proposal.quote)
+                && replace_body_quote(source, &proposal.quote, "").is_some()
+        }
+    }
+}
+
 fn bad_quote() -> EngineError {
     EngineError::Invalid(
         "the quote must identify one change in the document body or root field".to_owned(),
@@ -297,9 +311,12 @@ impl DocumentDecision<'_> {
         Ok(())
     }
 
+    /// What the decision would write. The text around the quote may have changed since the reply: another card
+    /// of the same document was accepted, or the author wrote in it. The change stands while its words are
+    /// there once and say which passage they are; it is then made on the text as it is now.
     fn prepare(
         &self,
-        proposal: &ChatProposal,
+        proposal: &mut ChatProposal,
         replacement: Option<String>,
         at: String,
     ) -> Result<ChatPending, EngineError> {
@@ -316,10 +333,13 @@ impl DocumentDecision<'_> {
             .as_deref()
             .map(|text| {
                 let source = self.read(proposal)?;
-                if hash(source.as_bytes()) != proposal.revision {
+                let now = hash(source.as_bytes());
+                let same = now == proposal.revision;
+                if !same && !stands(&source, proposal) {
                     return Err(EngineError::ExternalEditConflict);
                 }
                 let changed = accepted(self.types, &source, proposal, text, &at)?;
+                proposal.revision = now;
                 Ok(hash(changed.as_bytes()))
             })
             .transpose()?;

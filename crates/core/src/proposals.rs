@@ -28,6 +28,16 @@ pub fn proposal_section(body: &str, at: usize) -> (Option<String>, usize, Range<
     section
 }
 
+/// The fewest words that say by themselves which passage a quote is.
+const TELLING: usize = 4;
+
+/// Whether a quote found once in a text that has changed around it is surely the same passage. A shorter one
+/// could be the same words said somewhere else.
+#[must_use]
+pub fn tells_its_passage(quote: &str) -> bool {
+    quote.split_whitespace().count() >= TELLING
+}
+
 /// Finds one unambiguous quote in the Markdown body. A whole-body proposal quotes everything
 /// except the leading and trailing whitespace, which is kept with the original document.
 #[must_use]

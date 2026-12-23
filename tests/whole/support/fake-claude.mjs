@@ -842,6 +842,10 @@ async function closeTools(call) {
   const section = third ? '## Notas\n\nSin cambios.' : config.review === 'close-sentence' ? 'Iris guardó el farol.' : '## Hechos\n\nIris guardó el farol.';
   const gap = config.review === 'close-inline' ? '' : '\n\n';
   assert.equal((await propose(root, section, `${section}${gap}${fact}`)).isError, false);
+  if (config.review === 'close-siblings') {
+    // Another change of the same root, in the same section as the first.
+    assert.equal((await propose(root, 'Iris guardó el farol.', 'Iris guardó el farol en la barca.')).isError, false);
+  }
   writeFileSync(file('first-proposal'), '');
   if (config.review === 'close-hold') await waitFor('finish');
   if (config.review === 'close-outside') {

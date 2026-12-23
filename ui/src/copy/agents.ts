@@ -156,7 +156,7 @@ export const agentsCopy = {
     replacement: 'Texto de la propuesta',
     markdown: 'Markdown original {before} · Markdown propuesto {after}',
     reason: 'Motivo (opcional)',
-    stale: 'El texto cambió desde esta propuesta; no se ha aplicado.',
+    stale: 'El texto cambió desde esta propuesta; no se ha aplicado. Si aún la quieres, cambia el texto tú y recházala aquí.',
     decisionFailed: 'No se pudo guardar la decisión. Puedes intentarlo de nuevo.',
     versionFailed: 'No se pudo guardar la versión. Puedes intentarlo de nuevo.',
     undoChanged: 'El texto cambió desde que aceptaste la propuesta; no se ha deshecho nada. Puedes verlo en Versiones.',

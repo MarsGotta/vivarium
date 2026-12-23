@@ -14,8 +14,6 @@ use crate::store::{Directory, review};
 const PASSAGE: usize = 240;
 /// How much of the words around a comment must still be there for a match to be the same passage.
 const CONTEXT: usize = 8;
-/// The fewest words that tell a passage by themselves, when what stood around them is not known.
-const TELLING: usize = 4;
 
 /// What became of an acceptance.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -200,7 +198,7 @@ fn judge(text: &str, quote: &str, accepted: &str, around: &(String, String)) -> 
 /// Whether finding `quote` says which passage it is.
 fn tells(quote: &str, (before, after): &(String, String)) -> bool {
     let known = !(before.is_empty() && after.is_empty());
-    known || quote.split_whitespace().count() >= TELLING
+    known || vivarium_core::tells_its_passage(quote)
 }
 
 /// Whether the accepted words are there only as part of the longer original ones.

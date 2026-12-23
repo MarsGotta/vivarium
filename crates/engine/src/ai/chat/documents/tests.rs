@@ -290,3 +290,58 @@ fn history_1_accepting_a_proposal_on_a_root_marks_it_confirmed_that_day() -> Tes
     );
     Ok(())
 }
+
+/// Two cards of one reply on the same document: accepting the first changes it, and the second still stands
+/// when its words say which passage they are. Too few words do not.
+#[test]
+fn two_changes_of_one_document_can_both_be_accepted() -> Test {
+    let body = "La salida es hoy.\n\nEl faro se apaga por la noche.\n\nHay luna.\n";
+    let folder = tempfile::tempdir()?;
+    let header = "---\ntype: Outline\ntitle: Escaleta\n---\n\n";
+    fs::write(folder.path().join(OUTLINE), format!("{header}{body}"))?;
+    let work = Directory::open(folder.path())?;
+    let kit = crate::kit::default_kit()?.kit;
+    let changes = [
+        ("La salida es hoy.", "La salida es el lunes."),
+        ("El faro se apaga por la noche.", "El faro sigue encendido."),
+        ("Hay luna.", "No hay luna."),
+    ];
+    let cards = changes.map(|(quote, replacement)| {
+        let asked = DocumentProposal {
+            target: OUTLINE.to_owned(),
+            quote: quote.to_owned(),
+            replacement: replacement.to_owned(),
+            rationale: "Otro día.".to_owned(),
+            field: None,
+        };
+        proposal(&work, &kit, &[], asked)
+    });
+    let mut store = Store::default();
+    let mut decision = DocumentDecision {
+        work: &work,
+        kit: &kit,
+        types: &[],
+        store: &mut store,
+    };
+    for (at, (card, (_, replacement))) in cards.into_iter().zip(changes).enumerate() {
+        let card = card?;
+        let mut conversation = Conversation {
+            model: None,
+            version: 1,
+            id: ID.to_owned(),
+            title: "Escaleta".to_owned(),
+            updated_at: AT.to_owned(),
+            turns: vec![turn_with(card.clone())],
+        };
+        let mut file = super::super::file(&work, ID)?;
+        let id = card.id.clone();
+        let action = accept(card, replacement);
+        let done = decision.decide(&mut conversation, &mut file, &id, action, AT.to_owned());
+        assert_eq!(done.is_ok(), at < 2, "{replacement}: {done:?}");
+    }
+    assert_eq!(
+        source(&work, OUTLINE)?,
+        format!("{header}La salida es el lunes.\n\nEl faro sigue encendido.\n\nHay luna.\n")
+    );
+    Ok(())
+}

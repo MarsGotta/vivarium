@@ -19,6 +19,8 @@ export class CloseProposalCard {
   readonly proposal = input.required<CloseProposal>();
   readonly busy = input(false);
   readonly decision = output<CloseDecision>();
+  /** Why the last decision on it could not be done. */
+  readonly issue = input<string | null>(null);
   /** Accepted in this session, so that the acceptance can still be taken back. */
   readonly undoable = input(false);
   readonly undone = output();

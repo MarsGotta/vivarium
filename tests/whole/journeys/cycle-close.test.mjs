@@ -138,6 +138,26 @@ test('close-3, close-16 · accepting the fact splices its section and survives a
   assert.equal(claude.read('pid'), pid);
 }));
 
+/** What a card says under its own text, when it is on screen: a notice she would have to scroll to is no notice. */
+const saidOnCard = (browser, target) => browser.execute((card) => {
+  const proposal = [...document.querySelectorAll('vv-cycle-close .vv-prop')].find((item) => item.textContent.includes(card));
+  const issue = proposal?.querySelector('.issue');
+  const box = issue?.getBoundingClientRect();
+  return box && box.height > 0 && box.bottom <= innerHeight ? issue.textContent.trim() : null;
+}, target);
+
+test('close-3 · two changes of the same root are both accepted, whichever goes first', () => withClose({ review: 'close-siblings' }, async ({ browser, space }) => {
+  await publish(browser);
+  await waitForText(browser, '0 de 3 aceptadas');
+  await waitForText(browser, 'Claude · listo');
+  await accept(browser, FACT);
+  await waitForText(browser, '1 de 3 aceptadas');
+  await accept(browser, 'en la barca');
+  await waitForText(browser, '2 de 3 aceptadas');
+  const root = text(space, ROOT_FILE);
+  assert.ok(root.includes(FACT) && root.includes('Iris guardó el farol en la barca.'), root);
+}));
+
 test('close-19 · a quote moved to another root section stays pending', () => withClose({ review: 'close-sentence' }, async ({ browser, space }) => {
   await publish(browser);
   await ready(browser);
@@ -147,6 +167,7 @@ test('close-19 · a quote moved to another root section stays pending', () => wi
   writeFileSync(path.join(space, ROOT_FILE), changed);
   await accept(browser, rootTarget);
   await waitForText(browser, 'El texto cambió desde esta propuesta; no se ha aplicado.');
+  assert.match(await saidOnCard(browser, rootTarget) ?? '', /^El texto cambió desde esta propuesta/);
   assert.equal(text(space, ROOT_FILE), changed);
   assert.deepEqual(statuses(space), ['pending', 'pending']);
   assert.deepEqual(decisions(space), []);

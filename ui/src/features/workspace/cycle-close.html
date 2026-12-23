@@ -32,23 +32,21 @@
                   }
                 </div>
                 @for (proposal of group.items; track proposal.id) {
-                  <vv-close-proposal [proposal]="proposal" [busy]="saving()" [undoable]="accepted().has(proposal.id)"
+                  <vv-close-proposal [proposal]="proposal" [busy]="saving()" [issue]="issues().get(proposal.id) ?? null" [undoable]="accepted().has(proposal.id)"
                     (decision)="choose(proposal.id, $event)" (undone)="undo(proposal.id)" />
                 }
               </section>
             }
           }
         </div>
-        <vv-close-side [proposals]="sideProposals()" [planLabel]="view()?.planLabel ?? null" [busy]="saving()" [accepted]="accepted()" (decision)="choose($event.id, $event.choice)" (undone)="undo($event)" />
+        <vv-close-side [proposals]="sideProposals()" [planLabel]="view()?.planLabel ?? null" [busy]="saving()" [issues]="issues()" [accepted]="accepted()" (decision)="choose($event.id, $event.choice)" (undone)="undo($event)" />
       </div>
-    }
-    @if (notice(); as message) {
-      <p class="message" role="status">{{ message }}</p>
     }
   </div>
 </main>
 <div class="finish">
   <div class="finish-row">
+    <p class="message notice" role="status" [hidden]="!notice()">{{ notice() }}</p>
     @if (!loading() && view()?.proposals?.length) {
       <span class="vv-meta">{{ count() }}</span>
     }

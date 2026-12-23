@@ -170,7 +170,7 @@ pub use preferences::{
     replace_preference, rules_for, same_scene,
 };
 pub use presence::{Evidence, Together, Why, scenes_together};
-pub use proposals::{proposal_section, quoted_body_range, splice_quoted_body};
+pub use proposals::{proposal_section, quoted_body_range, splice_quoted_body, tells_its_passage};
 pub use publish::{is_published, mark_published};
 pub use publishing::PublishingCopy;
 pub use relation::relation_title;
