@@ -40,6 +40,11 @@ export class CloseProposalCard {
     const { kind, quote, note } = this.proposal();
     return kind === 'root' && quote ? note : null;
   });
+  /** Whether she can change the words before accepting: not those of the voice, nor a remark with no text of its own. */
+  protected readonly editable = computed(() => {
+    const { voice, quote, note } = this.proposal();
+    return !voice && (!!quote || !note);
+  });
   protected readonly voiceQuote = computed(() => fill(this.copy.voiceQuote, { quote: this.proposal().quote }));
   private readonly work = inject(WorkStore);
   protected readonly form = closeForm(this.proposal, () => {

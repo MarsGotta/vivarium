@@ -471,4 +471,22 @@ fn presence_12_the_prompt_treats_the_text_as_material_and_asks_only_for_quoted_p
     Ok(())
 }
 
+/// A character the author keeps from the team is named in no check, and a relationship with one has
+/// nothing to look for.
+#[test]
+fn presence_13_a_character_kept_from_the_team_is_not_looked_for() -> Test {
+    let (space, engine) = tidewater(FIRST, SECOND)?;
+    let named = engine.presence_plan(WORK, &part())?.prompt(&[]);
+    assert!(named.contains(IRIS) && named.contains(NORA), "{named}");
+    let file = space.path().join(WORK).join(IRIS);
+    let source = fs::read_to_string(&file)?;
+    let never = source.replacen("type:", "x-vivarium-context: never\ntype:", 1);
+    fs::write(&file, never)?;
+    let named = engine.presence_plan(WORK, &part())?.prompt(&[]);
+    assert!(!named.contains(IRIS) && named.contains(NORA), "{named}");
+    let preview = engine.presence_preview(WORK, &relation())?;
+    assert_eq!((preview.scenes, preview.characters), (0, 0));
+    Ok(())
+}
+
 const FRONT_DRAFT: &str = "---\ntype: Branch\nx-vivarium-level: part\ntitle: La verja\nstatus: draft\nx-vivarium-order: 1\n---\n\n";

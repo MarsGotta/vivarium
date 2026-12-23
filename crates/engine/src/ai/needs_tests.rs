@@ -228,10 +228,10 @@ fn a_part_with_a_quoted_passage_is_still_read_whole() -> Test {
     Ok(())
 }
 
-/// A long original of the bring-in read in one reply and finished in the next: the second reply reads the
-/// archive too, so what it proposes says so.
+/// A long original of the bring-in begun in one reply and wanted in the next: its pages went with the first
+/// reply, so the second reads it again, and what it proposes says that it read the archive.
 #[test]
-fn the_last_page_of_an_original_marks_the_reply_that_reads_it() -> Test {
+fn an_original_is_read_again_in_the_next_reply_and_marks_it() -> Test {
     let (_run, server) = work()?;
     let original = "roots/archive/vieja.md";
     write(
@@ -256,7 +256,11 @@ fn the_last_page_of_an_original_marks_the_reply_that_reads_it() -> Test {
     let second = Arc::new(chat::Scope::for_test(PART_2, "second"));
     slot.set(second.clone());
     assert!(!second.reads_archive());
-    let (refused, said) = call(&chat, "read_more", &json!({ "answer": answer, "page": 2 }));
+    let next = json!({ "answer": answer, "page": 2 });
+    let (refused, said) = call(&chat, "read_more", &next);
+    assert!(refused && said.contains("call its tool again"), "{said}");
+    assert!(!second.reads_archive());
+    let (refused, said) = call(&chat, "read_root", &json!({ "root": original }));
     assert!(!refused, "{said}");
     assert!(second.reads_archive());
     Ok(())

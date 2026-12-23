@@ -711,9 +711,15 @@ fn supersession<'a>(header: &'a RootHeader<'_>) -> Option<&'a str> {
 }
 
 pub(crate) fn live_id(directory: &store::Directory, id: &str) -> Option<String> {
+    succession(directory, id)?.pop()
+}
+
+/// The root `id` and each one that replaced the one before it, up to the live one, which is the last.
+fn succession(directory: &store::Directory, id: &str) -> Option<Vec<String>> {
     let mut current = id.to_owned();
-    let mut visited = std::collections::BTreeSet::new();
-    while visited.insert(current.clone()) {
+    let mut visited = Vec::new();
+    while !visited.contains(&current) {
+        visited.push(current.clone());
         let path = Path::new(&current);
         if !path.starts_with(DIRECTORY)
             || !concept(path)
@@ -730,7 +736,7 @@ pub(crate) fn live_id(directory: &store::Directory, id: &str) -> Option<String> 
             });
         match target {
             Some(target) => current = target.to_str()?.to_owned(),
-            None => return Some(current),
+            None => return Some(visited),
         }
     }
     None
@@ -768,10 +774,18 @@ pub(crate) fn withheld(source: &str) -> bool {
 }
 
 /// Whether `id` names a root that does not go to the team, or one that cannot be read to know it may.
+/// A root that was replaced is still what it was: it does not go if it, or any that came after, does not.
 pub(crate) fn kept_from_team(work: &store::Directory, id: &str) -> bool {
     let id = id.trim_start_matches('/');
     Path::new(id).starts_with(DIRECTORY)
-        && agent_root(work, id).is_none_or(|source| withheld(&source))
+        && succession(work, id).is_none_or(|roots| {
+            roots.iter().any(|root| {
+                let source = work.read(Path::new(root)).ok();
+                source
+                    .and_then(|source| String::from_utf8(source).ok())
+                    .is_none_or(|source| withheld(&source))
+            })
+        })
 }
 
 pub(crate) fn agent_root(work: &store::Directory, id: &str) -> Option<String> {

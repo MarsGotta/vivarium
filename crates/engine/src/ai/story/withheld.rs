@@ -10,11 +10,17 @@ use crate::store::Directory;
 
 /// The ids of the roots that never go.
 pub(super) fn ids(work: &Directory) -> BTreeSet<String> {
-    roots::root_sources(work)
-        .into_iter()
-        .filter(|source| roots::withheld(&source.source))
-        .map(|source| source.id)
-        .collect()
+    kept_back(work).map(|source| source.id).collect()
+}
+
+/// Their names, for what names a root without its id.
+pub(super) fn names(work: &Directory) -> BTreeSet<String> {
+    kept_back(work).map(|source| source.name).collect()
+}
+
+fn kept_back(work: &Directory) -> impl Iterator<Item = roots::RootSource> {
+    let all = roots::root_sources(work).into_iter();
+    all.filter(|source| roots::withheld(&source.source))
 }
 
 /// Takes out of `value` every item that is about a root in `never`: one that names it by its id.

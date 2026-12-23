@@ -46,7 +46,7 @@
         }
         @default {
           <ki-button variant="secondary" size="xs" [disabled]="busy()" (click)="choose('accept')">{{ copy.accept }}</ki-button>
-          @if (!proposal().voice && (proposal().quote || !proposal().note)) {
+          @if (editable()) {
             <ki-button variant="quaternary" size="xs" [disabled]="busy()" (click)="edit()">{{ copy.edit }}</ki-button>
           }
           <ki-button variant="quaternary" size="xs" [disabled]="busy()" (click)="choose('reject')">{{ copy.reject }}</ki-button>

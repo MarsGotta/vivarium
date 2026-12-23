@@ -835,6 +835,13 @@ fn counted(run: &Run) -> Result<[Value; 4], Box<dyn std::error::Error>> {
     ])
 }
 
+/// A character, a thread and an object, each with `line` in its header.
+fn three_roots(run: &Run, line: &str) -> Test {
+    let nora = format!("---\ntype: Character\ntitle: Nora\n{line}---\n\nNora.\n");
+    write(run, "roots/characters/nora.md", &nora)?;
+    debt_and_envelope(run, line)
+}
+
 /// A total that goes down by one when a root is kept back would still say that it is there.
 #[test]
 fn what_is_set_to_never_is_not_counted_and_its_decided_words_do_not_go() -> Test {
@@ -847,19 +854,65 @@ fn what_is_set_to_never_is_not_counted_and_its_decided_words_do_not_go() -> Test
         "quote": "Nadie la paga.", "proposal": "La pagan en la verja.",
     });
     write(&run, ".vivarium/decisions.jsonl", &format!("{line}\n"))?;
-    let nora = |line: &str| format!("---\ntype: Character\ntitle: Nora\n{line}---\n\nNora.\n");
-    let never = "x-vivarium-context: never\n";
-    write(&run, "roots/characters/nora.md", &nora(""))?;
-    debt_and_envelope(&run, "")?;
+    three_roots(&run, "")?;
     let before = counted(&run)?;
-    let told = ask(&run, "read_decisions", json!({}))?.to_string();
-    assert!(told.contains("La pagan en la verja."), "{told}");
-
-    write(&run, "roots/characters/nora.md", &nora(never))?;
-    debt_and_envelope(&run, never)?;
+    three_roots(&run, "x-vivarium-context: never\n")?;
     let after = counted(&run)?;
     assert_eq!(before, [json!(1), json!(3), json!(1), json!(1)]);
     assert_eq!(after, [json!(0), json!(0), json!(0), json!(0)]);
+    Ok(())
+}
+
+/// Two characters with one alias, and a place whose alias is in the name of a third; one of the two and
+/// the third have `line` in their header.
+fn sharing_an_alias(run: &Run, line: &str) -> Test {
+    write(
+        run,
+        "roots/places/el-faro.md",
+        "---\ntype: Place\ntitle: El faro viejo\nx-vivarium-alias: [Faro]\n---\n\nUna torre.\n",
+    )?;
+    for (file, name, line) in [
+        ("theo", "Theo", ""),
+        ("lena", "Lena", line),
+        ("nora-faro", "Nora Faro", line),
+    ] {
+        let alias = if file == "nora-faro" {
+            "Capi"
+        } else {
+            "Vigía"
+        };
+        write(
+            run,
+            &format!("roots/characters/{file}.md"),
+            &format!(
+                "---\ntype: Character\ntitle: {name}\nx-vivarium-alias: [{alias}]\n{line}---\n\n{name}.\n"
+            ),
+        )?;
+    }
+    run.open_work()
+}
+
+/// What the health of the work says of several roots at once names none that is kept back.
+#[test]
+fn the_health_the_team_reads_names_no_root_kept_from_it() -> Test {
+    let run = started()?;
+    narrative(&run)?;
+    sharing_an_alias(&run, "")?;
+    let told = ask(&run, "read_story_state", json!({}))?["health"].to_string();
+    assert!(
+        told.contains("Lena") && told.contains("Nora Faro"),
+        "{told}"
+    );
+    let bad = "---\ntype: [Character\ntitle: Diario\n---\n";
+    write(&run, "roots/characters/diario.md", bad)?;
+    sharing_an_alias(&run, "x-vivarium-context: never\n")?;
+    let health = ask(&run, "read_story_state", json!({}))?["health"].take();
+    let told = health.to_string();
+    for name in ["Lena", "Nora Faro", "lena", "nora-faro", "diario"] {
+        assert!(!told.contains(name), "{name}: {told}");
+    }
+    let listed = health["findings"].as_array().map(Vec::len);
+    assert_eq!(health["count"], listed.unwrap_or_default());
     Ok(())
 }
 

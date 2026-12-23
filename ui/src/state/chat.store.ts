@@ -28,6 +28,9 @@ export interface ChatProseCard {
   card: CommentCard;
 }
 
+/** Whether the reply ended well and its question asked to be taken there. */
+const askedToGo = (turn: Conversation['turns'][number]): boolean => turn.stage === 'done' && asksToGo(turn.question);
+
 @Injectable({ providedIn: 'root' })
 export class ChatStore {
   private readonly engine = inject(Engine);
@@ -179,7 +182,7 @@ export class ChatStore {
     const written = this.replying.get(turn.id);
     this.replying.delete(turn.id);
     // What she has written meanwhile says she is at work where she is: the place stays offered below the answer.
-    if (written !== this.work.editSerial() || turn.stage !== 'done' || !turn.opens || !asksToGo(turn.question)) return;
+    if (written !== this.work.editSerial() || !turn.opens || !askedToGo(turn)) return;
     // A new conversation has no id until the engine answers with it: she is still in it.
     const here = this.selectedId() === conversation.id || (this.busy() && this.selected() === null);
     if (here) this.places.open(turn.id, turn.opens, true);

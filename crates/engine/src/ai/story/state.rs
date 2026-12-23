@@ -1,6 +1,6 @@
 //! `read_story_state`: one snapshot of where the story stands, from the files and the index.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use serde_json::{Value, json};
@@ -10,7 +10,7 @@ use super::decisions::{plot_decisions, still_told};
 use super::facts::{BranchFact, branch_facts, work_metrics};
 use super::timeline::open_threads;
 use super::{Ctx, clip, day, withheld};
-use crate::index::HealthIndex;
+use crate::index::{HealthFinding, HealthIndex};
 use crate::roots;
 use crate::store::review;
 
@@ -210,12 +210,29 @@ fn pending(ctx: &Ctx<'_>, facts: &[BranchFact]) -> Value {
 
 /// The findings that change what the story says: a missing document, a root that cannot be read, a
 /// broken link, the same alias for two roots.
+/// Whether a finding names no root the author keeps from the team, in what it says of several at once.
+/// A root whose header cannot be read cannot say that it may go, so its finding is only for her.
+fn goes(finding: &HealthFinding, never: &BTreeSet<String>, names: &BTreeSet<String>) -> bool {
+    match finding {
+        HealthFinding::MalformedRoot { .. } => false,
+        HealthFinding::RepeatedAlias { root_ids, .. } => {
+            !root_ids.iter().any(|id| never.contains(id))
+        }
+        HealthFinding::AliasInName { names: others, .. } => {
+            !others.iter().any(|name| names.contains(name))
+        }
+        _ => true,
+    }
+}
+
 fn health(ctx: &Ctx<'_>) -> Value {
     let found = HealthIndex::default()
         .query(ctx.work, &ctx.host.root_types)
         .unwrap_or_default();
+    let names = withheld::names(ctx.work);
     let mut found: Vec<Value> = found
         .iter()
+        .filter(|finding| goes(finding, &ctx.never, &names))
         .filter_map(|finding| serde_json::to_value(finding).ok())
         .filter(|finding| !withheld::is_about(finding, &ctx.never))
         .collect();

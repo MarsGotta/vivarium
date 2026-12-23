@@ -82,7 +82,7 @@ impl Engine {
     }
 
     /// What a run needs before it starts: the serving work, the decision and where its old version is told.
-    fn ready(
+    pub(super) fn ready(
         &self,
         server: &super::WorkServer,
         work_id: &str,
@@ -106,7 +106,14 @@ impl Engine {
         let vivarium = server.vivarium.clone().ok_or_else(missing)?;
         let work = vivarium.directory().clone();
         self.known_decision(&work, decision_id)?;
-        let report = decisions::report(&work, kit, &config, decision_id).ok_or_else(missing)?;
+        let mut report = decisions::report(&work, kit, &config, decision_id).ok_or_else(missing)?;
+        // The run names each place with its sentences: a root the author keeps from the team is not one,
+        // and a decision kept from it has none.
+        let kept_back = |id: &str| crate::roots::kept_from_team(&work, id);
+        let whole = kept_back(&report.decision.id);
+        report
+            .places
+            .retain(|place| !whole && !kept_back(&place.id));
         Ok((vivarium, work, report, config))
     }
 
@@ -266,7 +273,7 @@ impl Engine {
 }
 
 /// What the agent is asked: the decision, how it told the old version and each place with its sentences.
-fn prompt(report: &DecisionReport) -> String {
+pub(super) fn prompt(report: &DecisionReport) -> String {
     let PlotDecision {
         id,
         name,

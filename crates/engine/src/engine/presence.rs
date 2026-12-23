@@ -247,15 +247,24 @@ impl Engine {
             kit: kit.into_owned(),
             parts,
         };
+        // A character the author keeps from the team is not looked for: the check would name it.
+        let goes = |found: &Character| !crate::roots::kept_from_team(&directory, &found.id);
         match scope {
-            PresenceScope::Part { branch } => reading.part(characters(&catalogue), branch),
+            PresenceScope::Part { branch } => {
+                let mut characters = characters(&catalogue);
+                characters.retain(goes);
+                reading.part(characters, branch)
+            }
             PresenceScope::Relation { root } => {
                 let members = self.relation_members(&work, &directory, root)?;
-                let both = members
+                let both: Vec<Character> = members
                     .iter()
                     .filter_map(|member| catalogue.roots.iter().find(|root| root.id == *member))
                     .map(character)
                     .collect();
+                if !both.iter().all(goes) {
+                    return Ok(reading.plan(Vec::new()));
+                }
                 Ok(reading.relation(both, &members))
             }
         }

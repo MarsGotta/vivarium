@@ -354,6 +354,31 @@ fn read_decisions_names_the_plot_decisions_and_their_retired_phrases() -> Test {
     Ok(())
 }
 
+/// What a run that proposes the changes is told, with its places.
+fn told_to_the_run(run: &Run) -> Result<String, Box<dyn std::error::Error>> {
+    let (_, _, report, _) = run
+        .engine
+        .ready(&super::lock(&run.engine.server), WORK, DECISION)?;
+    Ok(super::propagation::prompt(&report))
+}
+
+#[test]
+fn a_root_kept_from_the_team_is_no_place_of_the_run_that_proposes_the_changes() -> Test {
+    let run = told()?;
+    assert!(told_to_the_run(&run)?.contains("hasta que salía el ferry"));
+    write(
+        &run,
+        "roots/characters/iris.md",
+        "---\ntype: Character\ntitle: Iris\nx-vivarium-context: never\n---\n\nEn el muelle, Iris esperaba con Nora hasta que salía el ferry.\n",
+    )?;
+    let prompt = told_to_the_run(&run)?;
+    assert!(!prompt.contains("hasta que salía el ferry"), "{prompt}");
+    assert!(prompt.contains("sin decir nada"), "{prompt}");
+    let report = run.engine.decision_report(WORK, DECISION)?;
+    assert_eq!(report.places.len(), 3, "she still sees every place");
+    Ok(())
+}
+
 /// The work is read once for all of them: each decision is still told only in its own places.
 #[test]
 fn several_decisions_keep_each_its_own_places() -> Test {

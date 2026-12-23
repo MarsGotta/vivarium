@@ -264,6 +264,10 @@ mod tests {
             keep(&mut store, &work, &made);
         }
         assert_eq!(waiting(&work).1, ["nora"]);
+        // What she said of a root stays kept back when another one that may go takes its place.
+        let replaced = "---\ntype: Character\ntitle: Theo\nstatus: deprecated\nsuperseded_by: nora.md\nx-vivarium-context: never\n---\n";
+        std::fs::write(folder.path().join("roots/theo.md"), replaced)?;
+        assert_eq!(waiting(&work).1, ["nora"]);
         Ok(())
     }
 }
