@@ -6,8 +6,9 @@ use super::{Engine, lock};
 use crate::ai;
 use crate::error::EngineError;
 use crate::payload::{VoiceChange, VoiceSkillReceipt, VoiceToward, VoiceView};
+use crate::store::Directory;
 use crate::tree::{self, Node};
-use crate::{store, voice};
+use crate::{store, taken_back, voice};
 
 /// Which of the two voices the author edits by hand.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -394,6 +395,9 @@ fn evidence(
     let chapter = node.parent?;
     let log = std::fs::read_to_string(work.join(".vivarium/decisions.jsonl")).ok()?;
     let (mut accepted, mut decided) = (0, 0);
+    // An acceptance she took back says nothing about her voice.
+    let taken =
+        Directory::open(work).map_or_else(|_| Default::default(), |work| taken_back::undone(&work));
     for line in log.lines() {
         let entry: serde_json::Value = serde_json::from_str(line).unwrap_or_default();
         let kind = entry["kind"].as_str();
@@ -404,6 +408,8 @@ fn evidence(
         let said = entry["quote"].as_str().unwrap_or_default();
         let touches = touches(said, quote, cut);
         if matches!(kind, Some("acceptComment" | "rejectComment"))
+            && !(kind == Some("acceptComment")
+                && taken_back::id_of(&entry).is_some_and(|id| taken.contains(id)))
             && same_chapter
             && touches
             && comment_is_voice(

@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 use super::state::sidecar;
 use super::{Ctx, clip};
 use crate::ai::tools::can_read;
+use crate::taken_back::{self, Standing};
 
 /// The most decisions the tool names, newest first.
 const MAX_DECISIONS: usize = 40;
@@ -34,6 +35,7 @@ pub(super) fn read(ctx: &Ctx<'_>) -> Value {
         .ok()
         .and_then(|bytes| String::from_utf8(bytes).ok())
         .unwrap_or_default();
+    let taken = taken_back::read(ctx.work);
     let decided: Vec<(&str, Value)> = journal
         .lines()
         .rev()
@@ -42,7 +44,15 @@ pub(super) fn read(ctx: &Ctx<'_>) -> Value {
             let (decision, kind) = classify(entry["kind"].as_str()?)?;
             Some((decision, kind, entry))
         })
-        .map(|(decision, kind, entry)| (kind, describe(ctx, decision, kind, &entry)))
+        .map(|(decision, kind, entry)| {
+            let mut told = describe(ctx, decision, kind, &entry);
+            if decision == "accepted"
+                && let Some(standing) = taken_back::id_of(&entry).and_then(|id| taken.get(id))
+            {
+                say_standing(&mut told, standing);
+            }
+            (kind, told)
+        })
         .collect();
     let total = decided.len();
     let listed = decided
@@ -57,6 +67,19 @@ pub(super) fn read(ctx: &Ctx<'_>) -> Value {
         "retiredPhrases": retired,
         "retiredPhrasesNote": "Never write, keep or propose a sentence that tells one of these retired phrases: the author replaced that version.",
     })
+}
+
+/// Says an acceptance that no longer stands, so the change is not taken to be in the text.
+fn say_standing(told: &mut Value, standing: &Standing) {
+    match standing {
+        Standing::Undone(today) => {
+            told["decision"] = json!("accepted and then undone by the author");
+            told["today"] = json!((!today.is_empty()).then_some(today));
+        }
+        Standing::Changed => {
+            told["decision"] = json!("accepted, and the passage has changed since");
+        }
+    }
 }
 
 /// The most plot decisions the tool names, and the places it names for each.

@@ -84,7 +84,7 @@ fn decided(run: &Run) -> Test {
         run,
         ".vivarium/decisions.jsonl",
         &[
-            json!({"date": "2026-12-01", "branch": PART_2, "kind": "acceptComment", "commentId": "c3", "quote": "faro", "proposal": "luz", "proposedBy": "ai", "decidedBy": "author"}),
+            json!({"date": "2026-12-01", "branch": PART_2, "kind": "acceptComment", "commentId": "c3", "quote": "fanal", "proposal": "faro", "proposedBy": "ai", "decidedBy": "author"}),
             json!({"date": "2026-12-02", "branch": PART_2, "kind": "rejectComment", "commentId": "c4", "quote": "agua", "reason": "estilo", "decidedBy": "author"}),
         ]
         .map(|line| line.to_string())
@@ -203,7 +203,7 @@ fn the_voice_comes_with_its_examples_evidence_and_practice() -> Test {
     assert_eq!(distance["title"], "Explicar después del gesto");
     assert_eq!(distance["quote"], "con las manos hundidas, y Nora contaba");
     assert_eq!(distance["place"], "Ep. 3 · Cap. 5");
-    assert_eq!(voice["evidence"]["confirmed"][0]["becameText"], "luz");
+    assert_eq!(voice["evidence"]["confirmed"][0]["becameText"], "faro");
     assert_eq!(voice["evidence"]["rejected"][0]["quote"], "agua");
     assert_eq!(voice["practiceNow"], "Cortar los adverbios.");
     Ok(())

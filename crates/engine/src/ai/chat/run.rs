@@ -10,7 +10,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::{
     ChatAnchor, ChatBranch, ChatProposal, ChatScreen, ChatStage, ChatTurn, ChatUpdate,
-    Conversation, LivePlan, orient,
+    Conversation, LivePlan, citations, orient,
 };
 use crate::agent::{self, AgentLayer, Assembly, Layers, SentContext, Stored};
 use crate::ai::{
@@ -177,6 +177,16 @@ impl Scope {
     #[cfg(test)]
     pub(in crate::ai) fn held_tray(&self) -> Vec<(AgentLayer, Stored)> {
         lock(&self.live).tray.clone()
+    }
+
+    /// The rationales of the prose held for the branch, for the tests of the tools.
+    #[cfg(test)]
+    pub(in crate::ai) fn held_prose(&self) -> Vec<String> {
+        lock(&self.live)
+            .prose
+            .iter()
+            .map(|card| card.rationale.clone())
+            .collect()
     }
 
     /// Holds a proposal for the review tray until the reply is kept.
@@ -385,15 +395,34 @@ pub(crate) fn start(
                 live: plan.as_ref(),
                 task: Task::Chat,
             };
+            let cited = server.clone();
             let stage = runtime.block_on(run(server, &agent, &scope, &ask, || {
                 publish(&events, &work_id, update(&conversation, &lock(&scope.live)));
             }));
             let kept = complete(&scope, &mut conversation, stage);
+            look_up(&cited, &mut conversation, &kept);
             keep(&mut conversation, kept);
             running.store(false, std::sync::atomic::Ordering::Release);
             publish(&events, &work_id, conversation);
         },
     )
+}
+
+/// Looks up what a reply that ended well quotes, before it is kept.
+fn look_up(server: &Vivarium, conversation: &mut Conversation, kept: &Kept) {
+    if conversation
+        .turns
+        .last()
+        .is_none_or(|turn| turn.stage != ChatStage::Done)
+    {
+        return;
+    }
+    let cards: Vec<&str> = kept
+        .prose
+        .iter()
+        .map(|card| card.replacement.as_str())
+        .collect();
+    citations::settle(server.directory(), &server.kit, conversation, &cards);
 }
 
 /// What one run asks of the agent: the audit that watches it, the message and the system prompt.

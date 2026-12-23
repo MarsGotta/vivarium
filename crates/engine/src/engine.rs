@@ -4624,6 +4624,8 @@ mod block_move_tests;
 #[cfg(test)]
 mod canon_tests;
 #[cfg(test)]
+mod checks_tests;
+#[cfg(test)]
 mod comment_marks_tests;
 #[cfg(test)]
 mod continuity_tests;

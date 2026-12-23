@@ -8,6 +8,7 @@ pub(crate) mod close;
 pub(crate) mod codex;
 mod desk;
 pub(crate) mod draft;
+mod faults;
 pub(crate) mod lessons;
 mod memory_tools;
 pub(crate) mod migration;

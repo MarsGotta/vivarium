@@ -438,6 +438,7 @@ fn pending_1_a_root_lists_what_the_ai_proposed_for_it_and_nobody_decided() -> Te
             path: NORA.to_owned(),
             quote: "Nora guardó la llave.".to_owned(),
             replacement: "Nora guardó la llave del faro.".to_owned(),
+            note: None,
         },
         engine.default_root_types(),
     )?;

@@ -23,7 +23,9 @@ use tokio_util::sync::CancellationToken;
 use vivarium_core::Kit;
 
 use super::desk::{self, Desk, Handed, Receipt};
-use super::{CommentWriter, Now, agent_tools, chat, review::Scope, skill_tools, story, tools};
+use super::{
+    CommentWriter, Now, agent_tools, chat, faults, review::Scope, skill_tools, story, tools,
+};
 use crate::engine::{EngineEvent, lock};
 use crate::{store::Directory, tree};
 
@@ -58,6 +60,10 @@ pub(crate) struct Vivarium {
     desk: Arc<Desk>,
     /// What the call being answered hands over, until all of it has gone out.
     handed: Arc<Mutex<Handed>>,
+    /// The proposals this run has already been asked to look at again.
+    pub(super) asked: faults::Seen,
+    /// Whether the run tells a decision's new version place by place, which its writer checks itself.
+    pub(super) propagating: bool,
 }
 
 impl Vivarium {
@@ -89,6 +95,8 @@ impl Vivarium {
             calls: Arc::default(),
             desk: Arc::default(),
             handed: Arc::default(),
+            asked: faults::Seen::default(),
+            propagating: false,
         })
     }
 
@@ -167,6 +175,31 @@ impl Vivarium {
         self.for_chat(Arc::new(scope))
     }
 
+    /// The server as a draft of `branch` sees it, for the tests of what it may propose.
+    #[cfg(test)]
+    pub(crate) fn drafting(self, branch: &str) -> Option<Self> {
+        let mut scope = chat::Scope::for_test(branch, "turn");
+        scope.drafting = true;
+        self.for_chat(Arc::new(scope))
+    }
+
+    /// The server as a close of `branch` sees it, or a propagation, which keeps what it is given
+    /// through `write`, for the tests of what it may propose.
+    #[cfg(test)]
+    pub(crate) fn closing(
+        self,
+        branch: &str,
+        write: super::close::Writer,
+        propagation: bool,
+    ) -> Option<Self> {
+        let scope = Arc::new(super::close::Scope::for_test(branch, write));
+        if propagation {
+            self.for_propagation(scope)
+        } else {
+            self.for_close(scope)
+        }
+    }
+
     /// The server as the chat of «Preparar el equipo» sees it, for the tests of its one extra read.
     #[cfg(test)]
     pub(crate) fn preparing(self, branch: &str, turn_id: &str) -> Option<Self> {
@@ -189,6 +222,7 @@ impl Vivarium {
     /// A run that proposes, place by place, the change that tells a replaced version no more.
     pub(super) fn for_propagation(mut self, scope: Arc<super::close::Scope>) -> Option<Self> {
         self.close = Some(scope);
+        self.propagating = true;
         self.tools = offer(tools::for_propagation()?)?;
         Some(self)
     }
@@ -271,6 +305,20 @@ impl Vivarium {
         self.chat()
             .map(|chat| chat.staged_documents())
             .unwrap_or_default()
+    }
+
+    /// The rationales of the prose the chat's reply proposes, for the tests of what the tools say.
+    #[cfg(test)]
+    pub(crate) fn held_prose(&self) -> Vec<String> {
+        self.chat()
+            .map(|chat| chat.held_prose())
+            .unwrap_or_default()
+    }
+
+    /// The kit the tools read, for the tests of what reads it beside them.
+    #[cfg(test)]
+    pub(crate) fn kit(&self) -> &Kit {
+        &self.kit
     }
 
     /// The tools this server offers: each name with whether it only reads, for the tests of a scope.
@@ -371,7 +419,10 @@ impl Vivarium {
         if let Some(chat) = self.chat() {
             chat.tool_called(name, archive && result.is_error != Some(true));
         }
-        if let Some(scope) = &self.scope {
+        // A proposal held for a second look is neither done nor failed.
+        if let Some(scope) = &self.scope
+            && !faults::asks_again(&result)
+        {
             let failed = result.is_error == Some(true) && !outside_read;
             scope.record_tool(name, read_target, failed);
         }

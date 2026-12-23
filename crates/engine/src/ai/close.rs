@@ -16,6 +16,9 @@ pub(crate) struct Change {
     pub(crate) path: String,
     pub(crate) quote: String,
     pub(crate) replacement: String,
+    /// The warning Vivarium puts on the card; never the agent's to write.
+    #[serde(skip)]
+    pub(crate) note: Option<String>,
 }
 
 /// A voice change the agent proposes, quoting an exact passage of the part.
@@ -136,6 +139,27 @@ pub(crate) struct Scope {
     /// Branches besides the run's own that it may read: the places a propagation looks at.
     pub(super) readable: Vec<String>,
     pub(super) function: FunctionWriter,
+}
+
+impl Scope {
+    /// A close that records nothing but the changes it is handed, for the tests of what a tool lets
+    /// through.
+    #[cfg(test)]
+    pub(super) fn for_test(branch: &str, write: Writer) -> Self {
+        let refused = || EngineError::Invalid("not in this test".to_owned());
+        Self {
+            branch: branch.to_owned(),
+            stop: CancellationToken::new(),
+            write,
+            voice: Box::new(move |_, _| Err(refused())),
+            read_voice: Box::new(move |_| Err(refused())),
+            plan: None,
+            practice: None,
+            decision: Box::new(move |_, _| Err(refused())),
+            readable: Vec::new(),
+            function: Box::new(move |_, _| Err(refused())),
+        }
+    }
 }
 
 pub(crate) fn start(

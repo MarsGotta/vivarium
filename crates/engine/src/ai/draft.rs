@@ -7,7 +7,9 @@ use ts_rs::TS;
 use vivarium_core::{BlockKind, Document};
 
 use super::{
+    Vivarium,
     chat::Scope,
+    faults,
     tools::{answer, parse, refused, schema},
 };
 
@@ -49,18 +51,41 @@ pub(super) fn definition() -> Option<Tool> {
     )
 }
 
-pub(super) fn propose(scope: &Scope, arguments: JsonObject) -> CallToolResult {
+pub(super) fn propose(server: &Vivarium, scope: &Scope, arguments: JsonObject) -> CallToolResult {
     let Ok(input) = parse::<Proposal>(arguments) else {
         return refused("provide the prose and the three parts of the note");
     };
-    let Some(proposal) = input.validate() else {
+    let Some(mut proposal) = input.validate() else {
         return refused("provide editable paragraphs and a complete note");
     };
+    let check = checked(server, scope, proposal.document.source());
+    let branch = &scope.branch.id;
+    match server
+        .asked
+        .judge(branch, proposal.document.source(), &check)
+    {
+        Ok(warning) => proposal.note.decided = faults::warned(&proposal.note.decided, warning),
+        Err(why) => return refused(why),
+    }
     if scope.stage_draft(proposal) {
-        answer("draft staged for the author")
+        answer(faults::noted("draft staged for the author", &check))
     } else {
         refused("only one draft is allowed per request")
     }
+}
+
+/// What the draft would add to the part: it goes after what is written.
+fn checked(server: &Vivarium, scope: &Scope, prose: &str) -> faults::Check {
+    let Some(work) = server.work_dir() else {
+        return faults::Check::default();
+    };
+    let before = work
+        .read(std::path::Path::new(&scope.branch.id))
+        .ok()
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+        .unwrap_or_default();
+    let after = format!("{}\n\n{prose}\n", before.trim_end());
+    faults::prose(work, &server.kit).added(&before, &after)
 }
 
 impl Proposal {

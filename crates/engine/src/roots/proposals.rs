@@ -840,7 +840,10 @@ fn proposal(
     let parts = split(text);
     let is_root = change.path != WHERE_WE_ARE;
     let Change {
-        quote, replacement, ..
+        quote,
+        replacement,
+        note,
+        ..
     } = change;
     let range = quoted_body_range(text, &quote, !is_root).ok_or_else(invalid)?;
     if quote == replacement || replacement.trim().is_empty() {
@@ -869,7 +872,7 @@ fn proposal(
             status: CloseStatus::Pending,
             voice: None,
             kind: CloseKind::Root,
-            note: None,
+            note,
         },
         target,
     ))

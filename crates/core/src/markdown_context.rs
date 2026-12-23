@@ -32,6 +32,40 @@ pub fn markdown_links(body: &str) -> impl Iterator<Item = String> {
     })
 }
 
+/// `markdown` with every link whose destination `stays` refuses left as the words it shows.
+#[must_use]
+pub fn unlink(markdown: &str, stays: impl Fn(&str) -> bool) -> String {
+    let mut gone: Vec<(std::ops::Range<usize>, std::ops::Range<usize>)> = Vec::new();
+    let mut open: Option<(std::ops::Range<usize>, Option<std::ops::Range<usize>>)> = None;
+    for (event, span) in Parser::new(markdown).into_offset_iter() {
+        match event {
+            Event::Start(Tag::Link { dest_url, .. }) if !stays(&dest_url) => {
+                open = Some((span, None));
+            }
+            Event::End(TagEnd::Link) => {
+                if let Some((link, words)) = open.take() {
+                    let words = words.unwrap_or(link.start..link.start);
+                    gone.push((link, words));
+                }
+            }
+            _ => {
+                if let Some((_, words)) = &mut open {
+                    let start = words.as_ref().map_or(span.start, |found| found.start);
+                    let end = words
+                        .as_ref()
+                        .map_or(span.end, |found| found.end.max(span.end));
+                    *words = Some(start.min(span.start)..end);
+                }
+            }
+        }
+    }
+    let mut out = markdown.to_owned();
+    for (link, words) in gone.into_iter().rev() {
+        out.replace_range(link, &markdown[words]);
+    }
+    out
+}
+
 impl Document {
     /// Body links and whether their destination is in an editable prose block.
     pub fn body_links(&self) -> impl Iterator<Item = (String, bool)> + '_ {
@@ -140,7 +174,17 @@ impl Document {
 
 #[cfg(test)]
 mod tests {
-    use super::markdown_prose;
+    use super::{markdown_prose, unlink};
+
+    #[test]
+    fn a_refused_link_is_left_as_its_words_and_every_other_byte_stays() {
+        let source =
+            "Ve a [**la** torre](torre.md) y a [Nora](nora.md), [](nada.md) `[x](torre.md)`.";
+        assert_eq!(
+            unlink(source, |target| target == "nora.md"),
+            "Ve a **la** torre y a [Nora](nora.md),  `[x](torre.md)`."
+        );
+    }
 
     #[test]
     fn prose_reads_a_picture_as_its_alt_text_in_brackets_and_never_its_file() {

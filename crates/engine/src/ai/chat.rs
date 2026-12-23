@@ -1,5 +1,6 @@
 //! Work-owned chat history and the data exchanged with the desktop.
 
+mod citations;
 mod decision;
 mod documents;
 mod live;
@@ -9,6 +10,8 @@ mod selection;
 mod slot;
 mod tools;
 
+#[cfg(test)]
+pub(crate) use citations::settle as settle_citations;
 pub use documents::ChatPending;
 pub(crate) use documents::DocumentDecision;
 pub(super) use live::Plan as LivePlan;

@@ -206,6 +206,7 @@ fn propose(
             path: path.to_owned(),
             quote: quote.to_owned(),
             replacement: replacement.to_owned(),
+            note: None,
         },
     )
 }
