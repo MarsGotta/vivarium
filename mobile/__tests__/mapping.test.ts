@@ -147,6 +147,27 @@ describe('Ramas', () => {
     expect(ramasModel(tide, { ...summary, followed: null }, tideResume, new Set()).follow).toBeNull();
   });
 
+  it('says which text waits for her choice, on its row or on the closed branch that hides it', () => {
+    const part = 'branches/ep1-first-tide/ch-01-nora/part-1.md';
+    const [chapter, episode] = ancestorsOf(tide.nodes, part) as [string, string];
+    const marked = (open: ReadonlySet<string>, waiting = part) =>
+      visibleRows(tide.nodes, open, unitOf(tide), (id) => id === waiting)
+        .filter((row) => row.waits)
+        .map((row) => [row.id, row.meta]);
+    expect(marked(new Set())).toEqual([[episode, 'Hay que elegir']]);
+    expect(marked(new Set([episode]))).toEqual([[chapter, 'Hay que elegir']]);
+    expect(marked(new Set([episode, chapter]))).toEqual([[part, 'Hay que elegir']]);
+    // A branch whose own text waits says so open too: no row inside it would.
+    expect(marked(new Set([episode]), episode)).toEqual([[episode, 'Hay que elegir']]);
+    expect(visibleRows(tide.nodes, new Set(), unitOf(tide)).some((row) => row.waits)).toBe(false);
+  });
+
+  it('says the outline waits when both devices changed it', () => {
+    const model = ramasModel(tide, summary, tideResume, new Set(), (id) => id === 'outline.md');
+    expect(model.outline?.waits).toBe(true);
+    expect(model.rows.some((row) => row.waits)).toBe(false);
+  });
+
   it('says a branch that holds nothing is still to write', () => {
     const empty = tide.nodes.map((node) => (node.label === 'Capítulo 7' ? { ...node, container: true } : node));
     const trimmed = empty.filter((node) => node.parentId !== empty.find((other) => other.label === 'Capítulo 7')?.id);

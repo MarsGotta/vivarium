@@ -64,6 +64,7 @@ export function SideRow({
   chevron,
   current,
   warn,
+  mark,
   onPress,
   testID,
 }: {
@@ -75,6 +76,8 @@ export function SideRow({
   current?: boolean;
   /** Something asks to be put right: the quiet 8 point dot at the end, never red. */
   warn?: boolean;
+  /** What waits for her, in words after the same dot: under the title, which keeps the width of the narrow sidebar. */
+  mark?: string;
   onPress?: () => void;
   testID?: string;
 }) {
@@ -85,7 +88,7 @@ export function SideRow({
     <Pressable
       testID={testID}
       accessibilityRole="button"
-      accessibilityLabel={[title, meta].filter(Boolean).join(', ')}
+      accessibilityLabel={[title, mark, meta].filter(Boolean).join(', ')}
       accessibilityState={{ selected: current ?? false, disabled: onPress === undefined }}
       disabled={onPress === undefined}
       onPress={onPress}
@@ -102,9 +105,17 @@ export function SideRow({
       })}
     >
       {icon ? <Icon name={icon} size={20} color={p.moss} /> : null}
-      <Text numberOfLines={1} style={{ flexShrink: 1, flexGrow: 1, fontSize: indent ? 14 : 15, lineHeight: 22, color: ink, fontWeight: current ? '600' : '400' }}>
-        {title}
-      </Text>
+      <View style={{ flexShrink: 1, flexGrow: 1 }}>
+        <Text numberOfLines={1} style={{ fontSize: indent ? 14 : 15, lineHeight: 22, color: ink, fontWeight: current ? '600' : '400' }}>
+          {title}
+        </Text>
+        {mark ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: p.warn }} />
+            <Text style={{ fontSize: 13, lineHeight: 18, color: p.ink3 }}>{mark}</Text>
+          </View>
+        ) : null}
+      </View>
       {warn ? <View testID={testID ? `${testID}-warn` : undefined} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: p.warn }} /> : null}
       {meta || chevron ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
