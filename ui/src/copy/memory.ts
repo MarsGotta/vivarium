@@ -30,6 +30,7 @@ export const memoryCopy = {
     lastNone: 'Todavía no has enviado ningún mensaje en esta obra.',
     lastPieces: 'Piezas del último mensaje',
     whereHeading: 'Dónde estás, tal como se envió',
+    materialHeading: 'De tu obra, delante del equipo desde el principio',
     memories: 'Recuerdos',
     memoriesIntro: 'Acuerdos y preferencias que guardas. Solo tú los borras.',
     memoriesEmpty: 'Todavía no hay recuerdos guardados.',

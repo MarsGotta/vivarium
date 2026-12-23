@@ -73,6 +73,9 @@ pub struct Piece {
 pub struct SentContext {
     pub pieces: Vec<Piece>,
     pub where_text: String,
+    /// What of the work the message put in front of the model, as the author is told it was read.
+    #[serde(default)]
+    pub material: Vec<String>,
 }
 
 /// What the author is told about her own files, calmly.

@@ -364,6 +364,7 @@ fn fixed(server: &Vivarium, scope: &Scope, screen: (Option<&str>, Option<&ChatSc
         sent: SentContext {
             pieces,
             where_text: orientation.clone(),
+            material: Vec::new(),
         },
         stable: assembly.stable,
         orientation,
@@ -459,6 +460,9 @@ fn material(
         return Default::default();
     };
     turn.given = briefing.receipts();
+    if let Some(sent) = &mut turn.sent {
+        sent.material.clone_from(&briefing.labels);
+    }
     let known = before.last().map_or(&[][..], |turn| turn.given.as_slice());
     (briefing.whole(), briefing.since(known))
 }

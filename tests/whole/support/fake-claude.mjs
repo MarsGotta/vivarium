@@ -12,6 +12,8 @@ const file = (name) => new URL(name, folder);
 let config = JSON.parse(readFileSync(file('config.json')));
 const args = process.argv.slice(2);
 class Interrupted extends Error {}
+// What the editorial run was asked, as it came on stdin.
+let asked = '';
 
 // The state of a conversation's live process: what its stdin said and whether the reply under way was interrupted.
 let live = null;
@@ -179,9 +181,6 @@ async function storyTools(tool, run) {
   story.sceneChecks = await answer('read_scene_checks', config.BRANCH.includes('/part-') ? { branch: config.BRANCH } : {});
   writeFileSync(file(`story-${run}`), JSON.stringify(story));
 }
-
-// What the editorial run was asked, as it came on stdin.
-let asked = '';
 
 async function review() {
   loadProjectConfig();

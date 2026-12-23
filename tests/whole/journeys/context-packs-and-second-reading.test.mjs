@@ -57,8 +57,9 @@ test('packs-1, packs-2, packs-3, packs-5, packs-8 · a review begins from the pa
     assert.equal(pack.part.published, false);
     assert.ok(pack.decisions && pack.preferences && pack.whoKnowsWhat && pack.caps && pack.threads);
     assert.equal(pack.outline, undefined, 'a review does not plan');
-    assert.equal(pack.previousPart.part.withheld, true, 'the review reads only its own part');
-    assert.equal(pack.previousPart.part.end, undefined);
+    assert.equal(pack.previousPart.part.withheld, undefined, 'what is published is established fact, and a review is given it');
+    assert.equal(pack.previousPart.part.draft, false);
+    assert.ok(pack.previousPart.part.end.length > 0);
     for (const piece of Object.keys(pack).filter((key) => !['task', 'branch', 'scene', 'omitted', 'fullReads', 'note'].includes(key))) {
       assert.ok(pack.fullReads[piece], `${piece} names the read that gives it whole`);
     }

@@ -542,6 +542,7 @@ fn the_panel_lists_the_pieces_the_memories_and_what_the_last_turn_sent() -> Test
     sent.sent = Some(agent::SentContext {
         pieces: context.pieces.clone(),
         where_text: "Where you are".to_owned(),
+        material: vec!["Parte (II)".to_owned()],
     });
     put_conversation(&run, vec![sent])?;
     let last = run
