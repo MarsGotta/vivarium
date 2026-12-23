@@ -215,6 +215,12 @@ async fn run(
     if audit.check(&scope.stop).is_err() {
         return ReviewStage::IntegrityError;
     }
+    // The close opens by itself when a part is published: with nobody to prepare it, nothing is read for it.
+    if let Some(claude) = agent.claude()
+        && !claude.installed(&scope.stop).await
+    {
+        return ReviewStage::Missing;
+    }
     let Some(tools) = vivarium.for_close(scope.clone()) else {
         return ReviewStage::McpUnavailable;
     };

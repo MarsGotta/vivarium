@@ -97,6 +97,11 @@ impl Claude {
         Ok(launch)
     }
 
+    /// Whether Claude Code is on this Mac: asked before anything is worked out for it.
+    pub(super) async fn installed(&self, stop: &CancellationToken) -> bool {
+        !matches!(self.launch(stop).await, Err(error) if error.kind() == io::ErrorKind::NotFound)
+    }
+
     pub(super) async fn status(&self, stop: &CancellationToken) -> ClaudeStatus {
         let mut command = match self.command(stop).await {
             Ok(command) => command,
