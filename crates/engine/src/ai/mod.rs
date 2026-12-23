@@ -10,7 +10,9 @@ mod context;
 mod desk;
 pub(crate) mod draft;
 mod faults;
+mod fence;
 mod graph_tools;
+mod instructions;
 pub(crate) mod lessons;
 mod memory_tools;
 pub(crate) mod migration;
@@ -26,6 +28,8 @@ mod skill_tools;
 mod story;
 #[cfg(all(debug_assertions, feature = "e2e-webdriver"))]
 pub(crate) mod test_agent;
+#[cfg(test)]
+pub(crate) mod test_runs;
 mod tools;
 pub(crate) mod view_marks;
 #[cfg(test)]

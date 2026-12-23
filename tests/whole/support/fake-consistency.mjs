@@ -7,9 +7,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 const file = (name) => new URL(name, import.meta.url);
 const cli = path.basename(process.argv[1]);
 const args = process.argv.slice(2);
-// Both read what they are asked from stdin. Codex gets the task first and the fixed layer after it, fenced.
+// Both read what they are asked from stdin. Codex gets the fixed layer first, fenced, and the task after it.
 const asksOnStdin = args.at(-1) === '-' || args[0] === '-p';
-const prompt = asksOnStdin ? readFileSync(0, 'utf8').split('\n\n--- BEGIN THE AUTHOR\'S MATERIAL ---')[0] : '';
+const said = asksOnStdin ? readFileSync(0, 'utf8') : '';
+const prompt = cli === 'codex' ? said.split('\n--- END THE AUTHOR\'S MATERIAL ---\n\n').at(-1) : said;
 const config = JSON.parse(readFileSync(file('consistency.json')));
 const log = (event) => console.log(JSON.stringify(event));
 const run = args.includes('exec') || args[0] === '-p';

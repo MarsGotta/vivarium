@@ -30,7 +30,11 @@ struct ProseArgs {
 }
 
 pub(in crate::ai) fn outline_tool() -> Tool {
-    read_tool(READ_OUTLINE, "Reads the work's Outline.", empty_schema())
+    read_tool(
+        READ_OUTLINE,
+        "Use this to read the work's Outline, the Escaleta.",
+        empty_schema(),
+    )
 }
 
 pub(in crate::ai) fn definitions() -> Option<[Tool; 5]> {
@@ -38,17 +42,17 @@ pub(in crate::ai) fn definitions() -> Option<[Tool; 5]> {
         outline_tool(),
         Tool::new(
             PROPOSE_DOCUMENT,
-            "Offer a card to replace an exact Markdown quote in the body of a root, a branch plan or the Outline, or to change a kit-defined text field of a root. Read the document first. The card waits for the author.",
+            "Use this to offer a change to a root, a branch plan or the Outline: a card that replaces an exact Markdown quote, or changes a text field the kit defines for a root. Read the document first. It waits for the author.",
             schema::<documents::DocumentProposal>()?,
         ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)),
         Tool::new(
             PROPOSE_PROSE,
-            "Offer an exact replacement on the active branch, only if the author requests a prose fix. With a selection, the change must fall inside the quote.",
+            "Use this only when the author asks to fix prose: it offers an exact replacement on the open part. With a selection, the change must fall inside it.",
             schema::<ProseArgs>()?,
         ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)),
         Tool::new(
             PROPOSE_DECISION,
-            "Offer a card to record a plot decision the author has just taken while talking the story through: what holds from now on, the version it replaced and the phrases that told that version. The card shows the whole entry and waits for the author; nothing is recorded unless she accepts it. Only for something she decided, never for a detail, and never one read_decisions lists as decided or refused.",
+            "Use this when the author has just decided something about the plot while talking it through, never for a detail: a card with what holds from now on, the version it replaces and the phrases that told it. Nothing is recorded unless she accepts it.",
             schema::<DecisionProposal>()?,
         ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)),
         opens::definition()?,

@@ -64,14 +64,8 @@ pub(crate) fn start(
         }),
         readable,
     });
-    let tuning = agent.tuning(Task::Close);
     review::spawn("vivarium-propagate", stop, move |running, runtime| {
-        let mut stage = match agent.claude() {
-            Some(claude) => {
-                runtime.block_on(run(vivarium, (claude, &tuning), &scope, &prompt, &audit))
-            }
-            None => ReviewStage::Error,
-        };
+        let mut stage = runtime.block_on(run(vivarium, &agent, &scope, &prompt, &audit));
         if stage == ReviewStage::Done && complete().is_err() {
             stage = ReviewStage::Error;
         }
@@ -82,7 +76,7 @@ pub(crate) fn start(
 
 async fn run(
     vivarium: Vivarium,
-    claude: review::Tuned<'_>,
+    agent: &claude::Agent,
     scope: &Arc<close::Scope>,
     prompt: &str,
     audit: &Arc<store::ReviewIntegrity>,
@@ -98,13 +92,10 @@ async fn run(
     };
     review::audited_run(
         server,
-        claude,
-        None,
-        prompt,
+        (agent, Task::Close),
+        (None, prompt),
         &scope.stop,
         audit,
-        &|_| {},
-        true,
     )
     .await
 }

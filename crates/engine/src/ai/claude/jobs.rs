@@ -123,6 +123,12 @@ impl Jobs {
         }
     }
 
+    /// Has the runs of a test start the `codex` found in `folder`.
+    #[cfg(test)]
+    pub(crate) fn codex_found_in(&self, folder: &std::path::Path) {
+        self.codex.found_in(folder);
+    }
+
     /// Tells the runs where the app keeps its cache, for the files their fixed layer waits in.
     pub(crate) fn use_cache(&self, folder: std::path::PathBuf) {
         self.claude.use_cache(folder);
@@ -230,8 +236,7 @@ impl Agent {
         }
     }
 
-    /// The Claude Code to run with, when the model is Claude. A run for a model that cannot do
-    /// its task does not start.
+    /// The Claude Code to run with, when the model is Claude.
     pub(crate) fn claude(&self) -> Option<&Claude> {
         match self.model {
             Model::Claude => Some(&self.jobs.claude),

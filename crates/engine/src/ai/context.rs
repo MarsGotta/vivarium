@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use super::desk::Receipt;
 use super::server::{Vivarium, names_archive};
-use super::story;
+use super::{fence, story};
 use crate::store::hash;
 
 const BEGIN: &str = "--- BEGIN THE WORK'S MATERIAL ---";
@@ -194,10 +194,8 @@ fn fenced<'a>(sections: impl Iterator<Item = &'a Section>) -> String {
     let inside = sections
         .map(|section| format!("# {}\n\n{}", section.title, section.text.trim_end()))
         .collect::<Vec<_>>()
-        .join("\n\n")
-        .replace(BEGIN, "--- begin ---")
-        .replace(END, "--- end ---");
-    format!("{BEGIN}\n{inside}\n{END}")
+        .join("\n\n");
+    fence::fenced((BEGIN, END), &inside)
 }
 
 /// What each piece of the context is, said to the model.

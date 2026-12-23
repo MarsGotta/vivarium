@@ -108,7 +108,7 @@ pub(super) struct More {
 pub(super) fn definition() -> Option<Tool> {
     Some(read_tool(
         READ_MORE,
-        "The next page of a long answer of any other tool. An answer that did not fit says so, with its name and how many pages it has. Read on to the last page before you rely on it: what is on a page you did not read, you do not know.",
+        "Use this whenever an answer says it is not all of it: gives its next page, by the answer's name and the page number. Read on to the last page before you rely on it: what is on a page you did not read, you do not know.",
         schema::<More>()?,
     ))
 }

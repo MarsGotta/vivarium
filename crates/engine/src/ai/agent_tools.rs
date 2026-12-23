@@ -46,17 +46,17 @@ pub(super) fn definitions() -> Option<[Tool; 3]> {
     Some([
         read_tool(
             READ_MEMORY,
-            "Reads one memory the author keeps (an agreement of work, a preference, an open question, a path dropped or a reference), in full, with its front matter. Takes the name the memory index gives.",
+            "Use this to read in full one memory named in the memory index: an agreement of work, a preference, an open question, a path dropped or a reference.",
             schema::<ReadMemory>()?,
         ),
         read_tool(
             SEARCH_MEMORY,
-            "Searches the memories of the author space and of this work for the words given. Gives each match with its name, its kind and status, and the line that matched; open one with read_memory.",
+            "Use this to find what the author agreed or prefers about something: searches the memories of the space and of this work. Gives each match with its name, kind, status and matching line; open one with read_memory.",
             schema::<Search>()?,
         ),
         read_tool(
             SEARCH_CONVERSATIONS,
-            "Searches the author's earlier conversations in this work, word for word. Gives the literal messages that hold the words, each with its conversation, its turn and who said it. Nothing is summarized.",
+            "Use this when the author refers to something said before: searches earlier conversations of this work and gives the literal messages, with their conversation, turn and speaker.",
             schema::<Search>()?,
         ),
     ])

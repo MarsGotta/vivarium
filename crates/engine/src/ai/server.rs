@@ -23,14 +23,12 @@ use tokio_util::sync::CancellationToken;
 use vivarium_core::Kit;
 
 use super::desk::{self, Desk, Handed, Receipt};
-use super::{CommentWriter, Now, chat, faults, needs, review::Scope, story, tools};
+use super::{CommentWriter, Now, chat, faults, instructions, needs, review::Scope, story, tools};
 use crate::engine::{EngineEvent, lock};
 use crate::{store::Directory, tree};
 
 /// The path the tools are served on.
 pub(super) const PATH: &str = "/mcp";
-
-const INSTRUCTIONS: &str = "Vivarium's tools for the work the author has open. Read it with list_branches, read_branch and read_where_we_are, and leave what you notice with propose_comment. Nothing here writes the author's text.";
 
 /// What a tool call works on: the open work, the tools it may call, and the channel the app listens to.
 #[derive(Clone)]
@@ -347,6 +345,48 @@ impl Vivarium {
             .collect()
     }
 
+    /// The same work's tools for a run of their own: with nothing handed to it yet.
+    #[cfg(test)]
+    pub(crate) fn apart(&self) -> Self {
+        Self {
+            desk: Arc::default(),
+            handed: Arc::default(),
+            ..self.clone()
+        }
+    }
+
+    /// Whether the model was handed the whole answer of the read called `tool`, for the tests.
+    #[cfg(test)]
+    pub(crate) fn handed_whole(&self, tool: &str) -> bool {
+        self.has_read(tool)
+    }
+
+    /// What the author has been told the team read so far, when this server is a chat's.
+    #[cfg(test)]
+    pub(crate) fn told_as_read(&self) -> Vec<String> {
+        self.chat()
+            .map(|chat| chat.read_so_far())
+            .unwrap_or_default()
+    }
+
+    /// What the run tells the model it is for.
+    #[cfg(test)]
+    pub(crate) fn told_at_start(&self) -> &'static str {
+        instructions::of(self)
+    }
+
+    /// The descriptions of the tools this run offers, each with its tool.
+    #[cfg(test)]
+    pub(crate) fn descriptions(&self) -> Vec<(String, String)> {
+        self.tools
+            .iter()
+            .map(|tool| {
+                let said = tool.description.as_deref().unwrap_or_default();
+                (tool.name.to_string(), said.to_owned())
+            })
+            .collect()
+    }
+
     /// Runs a tool without asking whether the run may call it, for the tests of what it answers.
     #[cfg(test)]
     pub(crate) fn try_tool(
@@ -603,25 +643,7 @@ pub(super) fn names_archive(value: &serde_json::Value) -> bool {
 impl ServerHandler for Vivarium {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
-            .with_instructions(if let Some(scope) = &self.view_marks {
-                scope.instructions()
-            } else if self.lessons.is_some() {
-                "Read what the author rejected with read_rejections. Submit a preference with her before and after with propose_preference, for her decision."
-            } else if self.presence.is_some() {
-                "Read the scenes with list_scenes, read_scene and read_branch, and the characters with list_roots. Submit who is present in a scene, with a quote that shows it, with propose_presence for the author's decision."
-            } else if self.canon.is_some() {
-                "Read the work's canon with read_canon and search_canon. Submit who speaks each line with propose_attribution for the author's decision."
-            } else if self.migration.is_some() {
-                "Read the author's existing folder with Vivarium's tools. Submit the relationships and the secrets with propose_group for the author's decision."
-            } else if self.close.is_some() {
-                "Read the work with Vivarium's tools. Submit root and state changes with propose_change, and voice changes with propose_voice, for the author's decision."
-            } else if self.chat.is_some() {
-                "Vivarium's read-only work context and proposal tools. Proposals await the author's decision."
-            } else if self.scope.as_ref().is_some_and(|scope| scope.discussion.is_some()) {
-                "Read the active conversation with read_thread and answer it with reply_to_comment."
-            } else {
-                INSTRUCTIONS
-            })
+            .with_instructions(instructions::of(self))
     }
 
     async fn list_tools(

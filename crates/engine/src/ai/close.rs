@@ -193,20 +193,10 @@ pub(crate) fn start(
         readable: Vec::new(),
         function,
     });
-    let tuning = agent.tuning(Task::Close);
     review::spawn("vivarium-close", stop, move |running, runtime| {
         // The close gets the fixed layer the chat gets, worked out before the run starts.
         let layer = crate::agent::fixed_layer(vivarium.directory());
-        let mut stage = match agent.claude() {
-            Some(claude) => runtime.block_on(run(
-                vivarium,
-                (claude, &tuning),
-                layer.as_deref(),
-                &scope,
-                &audit,
-            )),
-            None => ReviewStage::Error,
-        };
+        let mut stage = runtime.block_on(run(vivarium, &agent, layer.as_deref(), &scope, &audit));
         if stage == ReviewStage::Done && complete().is_err() {
             stage = ReviewStage::Error;
         }
@@ -217,7 +207,7 @@ pub(crate) fn start(
 
 async fn run(
     vivarium: Vivarium,
-    claude: review::Tuned<'_>,
+    agent: &claude::Agent,
     layer: Option<&str>,
     scope: &Arc<Scope>,
     audit: &Arc<store::ReviewIntegrity>,
@@ -236,19 +226,16 @@ async fn run(
     };
     review::audited_run(
         server,
-        claude,
-        layer,
-        &prompt,
+        (agent, Task::Close),
+        (layer, &prompt),
         &scope.stop,
         audit,
-        &|_| {},
-        true,
     )
     .await
 }
 
 /// What a close is asked, around the material of the part.
-fn prompt(scope: &Scope, material: &str) -> String {
+pub(super) fn prompt(scope: &Scope, material: &str) -> String {
     let plan = scope.plan.as_ref().map_or_else(String::new, |(path, _)| {
         format!(
             "\n- The plan around this part is the branch {path:?}: read it with read_branch and, only if the part \

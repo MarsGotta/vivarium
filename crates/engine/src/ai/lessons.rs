@@ -12,9 +12,9 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use tokio_util::sync::CancellationToken;
 
-use super::{Vivarium, claude, codex, review};
+use super::{Vivarium, claude, review};
 use crate::agent::Group;
-use crate::payload::{CodexStatus, ReviewStage};
+use crate::payload::ReviewStage;
 use crate::settings::Task;
 use crate::{error::EngineError, store};
 
@@ -145,66 +145,14 @@ async fn run(
     let Some(server) = vivarium.for_lessons(scope.clone()).and_then(super::start) else {
         return ReviewStage::McpUnavailable;
     };
-    if let Some(codex) = agent.codex() {
-        let tuning = agent.tuning(Task::Light);
-        return with_codex(codex, server, (prompt, &tuning), scope, audit).await;
-    }
-    let Some(claude) = agent.claude() else {
-        return ReviewStage::Error;
-    };
-    let tuning = agent.tuning(Task::Light);
     review::audited_run(
         server,
-        (claude, &tuning),
-        None,
-        prompt,
+        (agent, Task::Light),
+        (None, prompt),
         &scope.stop,
         audit,
-        &|_| {},
-        true,
     )
     .await
-}
-
-/// The same run with Codex, with the flags of the light task.
-async fn with_codex(
-    codex: &codex::Codex,
-    server: super::Running,
-    (prompt, tuning): (&str, &[String]),
-    scope: &Arc<Scope>,
-    audit: &Arc<store::ReviewIntegrity>,
-) -> ReviewStage {
-    match codex.status(&scope.stop).await {
-        CodexStatus::Connected => {}
-        CodexStatus::Missing => return ReviewStage::Missing,
-        CodexStatus::Error => return ReviewStage::Error,
-        CodexStatus::SignedOut | CodexStatus::Expired => return ReviewStage::SignedOut,
-    }
-    let stage = {
-        let run = codex.check(
-            server.address,
-            &server.token,
-            prompt,
-            (tuning, None),
-            &scope.stop,
-        );
-        tokio::pin!(run);
-        tokio::select! {
-            biased;
-            result = review::monitor(audit, &server.stop, &scope.stop) => {
-                scope.stop.cancel();
-                run.await;
-                result
-            }
-            stage = &mut run => stage,
-        }
-    };
-    scope.stop.cancel();
-    drop(server);
-    if audit.check(&CancellationToken::new()).is_err() {
-        return ReviewStage::IntegrityError;
-    }
-    stage
 }
 
 /// The server as a lessons run sees it, for the tests of what it may read and propose.

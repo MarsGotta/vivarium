@@ -28,12 +28,12 @@ pub(super) fn definitions() -> Option<[Tool; 2]> {
     Some([
         read_tool(
             LIST_SKILLS,
-            "The author's skills and her guides of the craft: each with its name, its kind (skill, a folder, or guide, a single file), what it is for, where it comes from (the open work or the space) and whether the author wants it read every turn (always) or when it fits (whenNeeded). Takes no arguments.",
+            "Use this to see which skills and craft guides the author has before you work: each with its name, kind, what it is for, where it comes from and whether she wants it read every turn or when it fits. Takes no arguments.",
             empty_schema(),
         ),
         read_tool(
             READ_SKILL,
-            "Reads one of the author's skills: its SKILL.md, or with path one .md or .txt file inside its folder; or one of her guides, a single file, which takes no path. Nothing is run and nothing is changed. Long files come in parts: follow the offset the answer gives.",
+            "Use this when a skill or guide from list_skills fits the task: reads its SKILL.md, a .md or .txt file inside it (with path), or a guide (no path). Long files come in parts: follow the offset the answer gives. Nothing is run or changed.",
             schema::<ReadSkill>()?,
         ),
     ])

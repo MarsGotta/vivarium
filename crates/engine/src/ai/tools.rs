@@ -82,17 +82,17 @@ pub(super) fn all(review: bool) -> Option<Vec<Tool>> {
     let mut tools = vec![
         read_tool(
             LIST_BRANCHES,
-            "The branches of the open work, in tree order, with its title and type, the status, the words, the day last saved, whether it is published and the branch that holds its plan. Takes no arguments.",
+            "Use this to find the parts of the work and their identifiers. Gives the branches in tree order, each with its title, type, status, words, the day last saved, whether it is published and the branch that holds its plan. Takes no arguments.",
             empty_schema(),
         ),
         read_tool(
             READ_BRANCH,
-            "The saved prose of one branch or the author's selected passage. Takes the branch identifier from list_branches.",
+            "Use this to read the text of a part. Gives the saved prose of one branch, or the passage the author selected. Takes the branch identifier from list_branches.",
             schema::<ReadBranch>()?,
         ),
         read_tool(
             READ_WHERE_WE_ARE,
-            "What «Dónde estamos» says for the open work, exactly as it is saved on disk. Takes no arguments.",
+            "Use this to know where the story stands in the author's own words. Gives «Dónde estamos» exactly as it is saved. Takes no arguments.",
             empty_schema(),
         ),
         story::state_tool(),
@@ -102,7 +102,7 @@ pub(super) fn all(review: bool) -> Option<Vec<Tool>> {
     }
     tools.push(Tool::new(
         PROPOSE_COMMENT,
-        "Leaves a labelled comment on an exact fragment of the review passage. Quote the saved Markdown or the wording as shown in the editor. A continuidad comment requires the contradicted root's id.",
+        "Use this to tell the author something about an exact passage: it leaves a labelled comment on it. Quote the saved Markdown or the wording as the editor shows it. A continuidad comment requires the contradicted root's id.",
         schema::<ProposeComment>()?,
     ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
     Some(tools)
@@ -163,7 +163,7 @@ fn review_tools() -> Option<Vec<Tool>> {
     tools.push(
         Tool::new(
             BEGIN_LENS,
-            "Records which review lens is starting.",
+            "Use this before you review with a lens: it records which one is starting.",
             schema::<BeginLens>()?,
         )
         .with_annotations(ToolAnnotations::new().read_only(false).destructive(false)),
@@ -175,12 +175,12 @@ fn context_tools() -> Option<[Tool; 4]> {
     Some([
         read_tool(
             LIST_ROOTS,
-            "The roots of this work with their type, aliases, status, first and last appearance and how often they appear. Takes no arguments.",
+            "Use this to find who and what the work has on file, with their ids. Gives each root with its type, aliases, status, first and last appearance and how often it appears. Takes no arguments.",
             empty_schema(),
         ),
         read_tool(
             READ_ROOT,
-            "Reads one root as saved Markdown, including its fields. Takes its id from list_roots.",
+            "Use this to read all the work keeps about one root: its fields and its text, as saved Markdown. Takes its id from list_roots.",
             schema::<ReadRoot>()?,
         ),
         graph_tools::definition()?,
@@ -273,37 +273,37 @@ pub(super) fn for_close() -> Option<Vec<Tool>> {
     tools.retain(|tool| !matches!(tool.name.as_ref(), PROPOSE_COMMENT | BEGIN_LENS));
     tools.push(Tool::new(
         "propose_change",
-        "Proposes an exact replacement in the body of a root or where-we-are.md. For an addition, include the original quote in its replacement. An empty quote is allowed only for a missing or empty where-we-are.md.",
+        "Use this to propose a change to a root or to where-we-are.md, for the author to decide: an exact quote of the body and what replaces it. To add something, keep the quote inside the replacement. An empty quote is allowed only when where-we-are.md is missing or empty.",
         schema::<super::close::Change>()?,
     ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
     tools.push(Tool::new(
         "propose_decision",
-        "Proposes to record a decision about the plot that this part settles: what holds from now on, the version it replaced and the phrases that told that version, for the author to accept. The Vivarium work then looks for the replaced version everywhere. Only for something the author decided, never for a detail.",
+        "Use this when the part settles something about the plot that the author decided, never for a detail: it proposes to record what holds from now on, the version it replaces and the phrases that told that version, for her to accept.",
         schema::<super::close::DecisionProposal>()?,
     ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
     tools.push(Tool::new(
         "propose_voice",
-        "Proposes a change to the author's voice for them to decide, quoting an exact passage of the part. Toward current adds a trait of how they write today; toward ideal, which needs polish on, names a gap with an example and the part to cut.",
+        "Use this when the part shows something about how the author writes: it proposes a change to their voice, quoting an exact passage, for them to decide. Toward current adds a trait of how they write today; toward ideal, which needs polish on, names a gap with the part to cut.",
         schema::<super::close::VoiceProposal>()?,
     ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
     tools.push(Tool::new(
         "propose_plan",
-        "Proposes a change to the plan around the part for the author to decide, quoting an exact passage of the plan, with the question that is still open. Only when the part leaves a point of the plan open.",
+        "Use this only when the part leaves a point of its plan open: it proposes a change to the plan for the author to decide, quoting an exact passage of the plan, with the question that is still open.",
         schema::<super::close::PlanProposal>()?,
     ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
     tools.push(Tool::new(
         "propose_function",
-        "Proposes what one character moves in the part that is closing, for the author to accept or edit: the character, the arc it moves when it moves one, and one sentence in Spanish. Call it once for each character that moves something. Call read_character_functions first.",
+        "Use this once for each character that moves something in the part being closed: the character, the arc it moves if any, and one sentence in Spanish, for the author to accept or edit. Call read_character_functions first.",
         schema::<super::close::FunctionProposal>()?,
     ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
     tools.push(read_tool(
         "read_practice_guide",
-        "Reads the author's practice guide: what they practise. Takes no arguments.",
+        "Use this to know what the author is practising: reads their practice guide. Takes no arguments.",
         empty_schema(),
     ));
     tools.push(Tool::new(
         "propose_practice_entry",
-        "Proposes one dated entry for the author's practice log: a short note in Spanish of what this part showed about what the practice guide asks. For the author to decide.",
+        "Use this when the part shows something about what the practice guide asks: it proposes one dated entry for the author's practice log, a short note in Spanish, for them to decide.",
         schema::<super::close::PracticeProposal>()?,
     ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
     Some(tools)
@@ -319,7 +319,7 @@ pub(super) fn for_propagation() -> Option<Vec<Tool>> {
     });
     tools.push(Tool::new(
         "propose_change",
-        "Proposes the change that tells the new version in one place that still tells the replaced one. Path is the place's id; the quote is the exact saved sentence that tells a retired phrase, and the replacement tells the new version without any retired phrase. One proposal for each sentence; the author decides each.",
+        "Use this once for each sentence that still tells a replaced version: path is the place's id, the quote is the exact saved sentence, and the replacement tells the new version with no retired phrase. The author decides each one.",
         schema::<super::close::Change>()?,
     ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
     Some(tools)

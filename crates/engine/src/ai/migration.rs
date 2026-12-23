@@ -97,12 +97,8 @@ pub(crate) fn start(
         stop: stop.clone(),
         write,
     });
-    let tuning = agent.tuning(Task::Migration);
     review::spawn("vivarium-migration", stop, move |running, runtime| {
-        let stage = match agent.claude() {
-            Some(claude) => runtime.block_on(run(vivarium, (claude, &tuning), &scope, &audit)),
-            None => ReviewStage::Error,
-        };
+        let stage = runtime.block_on(run(vivarium, &agent, &scope, &audit));
         running.store(false, Ordering::Release);
         let _ = result.send(stage);
     })
@@ -110,7 +106,7 @@ pub(crate) fn start(
 
 async fn run(
     vivarium: Vivarium,
-    claude: review::Tuned<'_>,
+    agent: &claude::Agent,
     scope: &Arc<Scope>,
     audit: &Arc<store::ReviewIntegrity>,
 ) -> ReviewStage {
@@ -126,13 +122,10 @@ async fn run(
     );
     review::audited_run(
         server,
-        claude,
-        None,
-        &prompt,
+        (agent, Task::Migration),
+        (None, &prompt),
         &scope.stop,
         audit,
-        &|_| {},
-        true,
     )
     .await
 }

@@ -455,33 +455,17 @@ fn briefed(tools: &Vivarium, scope: &Scope) -> String {
     briefing.whole()
 }
 
-/// Claude Code and the flags of the task it is asked for.
-pub(super) type Tuned<'a> = (&'a claude::Claude, &'a [String]);
-
-/// A run of Claude Code watched by the audit, with the flags of its task added to the launch and the
-/// fixed layer, when it has one, as the end of its system prompt.
-#[allow(clippy::too_many_arguments)]
+/// One editorial run that asks for proposals, with the model of `agent`: the flags of its task, the
+/// fixed layer when it has one, and the same stop, integrity check and stages whichever model does it.
 pub(super) async fn audited_run(
     server: super::Running,
-    (claude, tuning): Tuned<'_>,
-    system: Option<&str>,
-    prompt: &str,
+    (agent, task): (&claude::Agent, Task),
+    (layer, prompt): (Option<&str>, &str),
     stop: &CancellationToken,
     audit: &Arc<ReviewIntegrity>,
-    report: &impl Fn(ReviewStage),
-    close: bool,
 ) -> ReviewStage {
     let stage = {
-        let reset = ResetAt::default();
-        let run = claude.run_editorial(
-            &server,
-            prompt,
-            stop,
-            report,
-            close,
-            &reset,
-            (tuning, system),
-        );
+        let run = proposing_run(&server, (agent, task), (layer, prompt), stop);
         tokio::pin!(run);
         tokio::select! {
             biased;
@@ -499,6 +483,41 @@ pub(super) async fn audited_run(
         return ReviewStage::IntegrityError;
     }
     stage
+}
+
+/// Claude Code's run or Codex's, each saying why it did not start when its session is not there.
+async fn proposing_run(
+    server: &super::Running,
+    (agent, task): (&claude::Agent, Task),
+    (layer, prompt): (Option<&str>, &str),
+    stop: &CancellationToken,
+) -> ReviewStage {
+    let tuning = agent.tuning(task);
+    if let Some(codex) = agent.codex() {
+        return match codex.status(stop).await {
+            CodexStatus::Connected => {
+                codex
+                    .check(
+                        server.address,
+                        &server.token,
+                        prompt,
+                        (&tuning, layer),
+                        stop,
+                    )
+                    .await
+            }
+            CodexStatus::Missing => ReviewStage::Missing,
+            CodexStatus::Error => ReviewStage::Error,
+            CodexStatus::SignedOut | CodexStatus::Expired => ReviewStage::SignedOut,
+        };
+    }
+    let Some(claude) = agent.claude() else {
+        return ReviewStage::Error;
+    };
+    let reset = ResetAt::default();
+    claude
+        .run_editorial(server, prompt, stop, |_| {}, true, &reset, (&tuning, layer))
+        .await
 }
 
 fn interrupted_baseline(stop: &CancellationToken) -> ReviewStage {

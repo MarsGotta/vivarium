@@ -142,17 +142,24 @@ export class ReviewStore {
     const retained = kept === 1 ? es.review.keptOne : fill(es.review.keptMany, { count: String(kept) });
     const lenses = run.lenses.map((lens, index) => ({ lens, label: lensName(lens), count: run.commentsByLens[index] ?? 0 }));
     const completed = lenses.filter(({ lens, count }) => lens !== run.lens && count > 0);
-    const codex = this.models.codexConnected();
-    // With Codex to carry on, the notice is as drawn; without it, it says when Claude comes back.
-    const returns = !codex && run.resetAt ? ` ${fill(es.review.returns, { time: clockOf(run.resetAt).time })}` : '';
+    const { limit, codex, returns } = this.limitWords(run);
     return {
       heading,
-      body: `${es.review.usageLimit}${kept ? ` ${retained}` : ''}${returns}`,
+      body: `${limit}${kept ? ` ${retained}` : ''}${returns}`,
       codex,
       action: 'later',
       completed,
       unfinished: run.lens && lensName(run.lens),
     } as const;
+  }
+
+  /** Whose limit it was and how to go on. Codex's own limit leaves no Codex to carry on with. */
+  private limitWords(run: Run) {
+    if (run.model === 'codex' && !run.codexOff) return { limit: es.review.usageLimitCodex, codex: false, returns: '' };
+    const codex = this.models.codexConnected();
+    // With Codex to carry on, the notice is as drawn; without it, it says when Claude comes back.
+    const returns = !codex && run.resetAt ? ` ${fill(es.review.returns, { time: clockOf(run.resetAt).time })}` : '';
+    return { limit: es.review.usageLimit, codex, returns };
   }
 
   constructor() {
