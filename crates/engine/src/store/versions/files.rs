@@ -21,8 +21,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
+use super::ledger::{Ledger, Past, Planned};
 use super::{AUTOMATIC, Outcome, SavedFile, Version, inside};
 use crate::store::{Directory, create_new, hash, write_stamped};
+use crate::sync::{Agreed, Place, Spelling, settled, spelling};
 
 const FOLDER: &str = ".vivarium/phone";
 const VERSIONS: &str = ".vivarium/phone/versions";
@@ -39,6 +41,11 @@ pub(crate) const SPACE_ID: &str = ".vivarium/phone/space";
 pub(crate) const NOTES_BASE: &str = ".vivarium/phone/notes-base.json";
 pub(crate) const NOTE_CONFLICTS: &str = ".vivarium/phone/note-conflicts.json";
 pub(crate) const RECORDS: &str = ".vivarium/phone/records.json";
+/// The id of the sync whose end the phone has not heard, and what the last one left out.
+pub(crate) const OFFER: &str = ".vivarium/phone/offer.json";
+pub(crate) const LEFT_OUT: &str = ".vivarium/phone/left-out.json";
+/// What the sync that runs has written since the base was remembered.
+const LANDED: &str = ".vivarium/phone/landed.jsonl";
 const HELD: &str = ".vivarium/phone/conflicts";
 
 /// What the phone last received from the Mac.
@@ -48,6 +55,19 @@ pub(crate) struct Base {
     pub(crate) commit: String,
     /// The hash of every file it came with, by path inside the space.
     pub(crate) files: BTreeMap<String, String>,
+    /// What waits to be moved, on the phone or on the Mac.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) places: Vec<Place>,
+}
+
+impl Base {
+    /// Counts what both sides hold from now on.
+    pub(crate) fn settle(&mut self, agreed: Agreed) {
+        if let Agreed::Moved { from, .. } = &agreed {
+            settled(&mut self.places, from);
+        }
+        agreed.settle(&mut self.files);
+    }
 }
 
 /// One file of a snapshot: its hash, or none when the snapshot removed it.
@@ -93,19 +113,58 @@ pub(crate) fn keeps(root: &Path) -> bool {
     Directory::open(root).is_ok()
 }
 
-/// The phone's base, empty when it has none.
-pub(crate) fn base(root: &Path) -> Base {
-    Directory::open(root)
-        .ok()
-        .and_then(|space| space.read(Path::new(BASE)).ok())
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .unwrap_or_default()
+/// Whether a path of the space holds, written so, what was going to be put there.
+pub(crate) fn landed(space: &Directory, planned: &Planned) -> bool {
+    match (&planned.after, spelling(space, &planned.at)) {
+        (None, spelled) => spelled == Spelling::Absent,
+        (Some(after), Spelling::Exact) => holds(space, &planned.at).as_ref() == Some(after),
+        _ => false,
+    }
 }
 
-/// Remembers what the Mac sent: its commit and the hash of each file.
+/// What stands for what a folder holds in the note of a move.
+pub(crate) const A_FOLDER: &str = "folder";
+
+/// The hash of what a path of the space holds, or `A_FOLDER` for a folder; none when nothing can be read there.
+pub(crate) fn holds(space: &Directory, path: &str) -> Option<String> {
+    let path = Path::new(path);
+    match space.read(path) {
+        Ok(bytes) => Some(hash(&bytes)),
+        Err(_) => space
+            .directory_metadata(path)
+            .ok()
+            .map(|_| A_FOLDER.to_owned()),
+    }
+}
+
+/// The phone's base, empty when it has none: what was last remembered, and what a sync that was cut had already written since.
+pub(crate) fn base(root: &Path) -> Base {
+    let Ok(space) = Directory::open(root) else {
+        return Base::default();
+    };
+    let Ok(bytes) = space.read(Path::new(BASE)) else {
+        return Base::default();
+    };
+    let mut base: Base = serde_json::from_slice(&bytes).unwrap_or_default();
+    if let Some(past) = Past::read(&space, LANDED).filter(|past| past.is_of(&hash(&bytes))) {
+        for agreed in past.agreed(|planned| landed(&space, planned)) {
+            base.settle(agreed);
+        }
+    }
+    base
+}
+
+/// Remembers what both sides hold: the Mac's commit and the hash of each file.
 pub(crate) fn set_base(root: &Path, base: &Base) -> io::Result<()> {
     let bytes = serde_json::to_vec_pretty(base).map_err(failed)?;
     replace(&Directory::open(root)?, BASE, &bytes)
+}
+
+/// Remembers what both sides hold, and starts the note of what a sync is about to write over it.
+pub(crate) fn set_base_and_note(root: &Path, base: &Base) -> io::Result<Ledger> {
+    set_base(root, base)?;
+    let bytes = serde_json::to_vec_pretty(base).map_err(failed)?;
+    Ledger::start(&Directory::open(root)?, LANDED, &hash(&bytes), None)
 }
 
 /// What the phone asked of the Mac's team and the Mac has not taken yet, as the engine wrote it; empty when there is none.
@@ -164,7 +223,7 @@ pub(crate) fn set_phone_file(root: &Path, name: &'static str, bytes: &[u8]) -> i
 }
 
 /// Puts `bytes` in the phone's own file at `path`: it is created, or replaces the bytes it holds now.
-fn replace(space: &Directory, path: &str, bytes: &[u8]) -> io::Result<()> {
+pub(super) fn replace(space: &Directory, path: &str, bytes: &[u8]) -> io::Result<()> {
     let path = Path::new(path);
     let parent = space.parent_of(path, true)?;
     let leaf = path.file_name().ok_or_else(|| failed("no file name"))?;
@@ -241,8 +300,10 @@ pub(crate) struct Held {
     pub(crate) path: String,
     /// The hash of the Mac's text, which the phone keeps beside this note.
     pub(crate) mac_hash: Option<String>,
+    /// The hash of the text both started from, kept beside this note too; none when nobody knows it.
+    #[serde(default)]
+    pub(crate) base_hash: Option<String>,
     pub(crate) binary: bool,
-    pub(crate) hunks: Vec<crate::sync::Hunk>,
 }
 
 /// The texts waiting for the author's choice.
@@ -260,25 +321,25 @@ pub(crate) fn set_held(root: &Path, held: &[Held]) -> io::Result<()> {
     replace(&Directory::open(root)?, CONFLICTS, &bytes)
 }
 
-/// Keeps the Mac's text of a conflict beside the note, by its hash.
-pub(crate) fn keep_mac_text(root: &Path, mac_hash: &str, bytes: &[u8]) -> io::Result<()> {
+/// Keeps a text of a conflict (the Mac's, or the one both started from) beside the note, by its hash.
+pub(crate) fn keep_text(root: &Path, text_hash: &str, bytes: &[u8]) -> io::Result<()> {
     let space = Directory::open(root)?;
-    let relative = Path::new(HELD).join(mac_hash);
+    let relative = Path::new(HELD).join(text_hash);
     let parent = space.parent_of(&relative, true)?;
-    match create_new(parent.as_fd(), Path::new(mac_hash), bytes) {
+    match create_new(parent.as_fd(), Path::new(text_hash), bytes) {
         Err(error) if error.kind() != io::ErrorKind::AlreadyExists => Err(error),
         _ => Ok(()),
     }
 }
 
-/// The Mac's text of a conflict, when it is kept and still holds what its hash says.
-pub(crate) fn mac_text(root: &Path, mac_hash: &str) -> Option<Vec<u8>> {
-    if !crate::sync::is_hash(mac_hash) {
+/// A text of a conflict, when it is kept and still holds what its hash says.
+pub(crate) fn kept_text(root: &Path, text_hash: &str) -> Option<Vec<u8>> {
+    if !crate::sync::is_hash(text_hash) {
         return None;
     }
     let space = Directory::open(root).ok()?;
-    let bytes = space.read(&Path::new(HELD).join(mac_hash)).ok()?;
-    (hash(&bytes) == mac_hash).then_some(bytes)
+    let bytes = space.read(&Path::new(HELD).join(text_hash)).ok()?;
+    (hash(&bytes) == text_hash).then_some(bytes)
 }
 
 /// Records the files saved since the last pause, when some differ from what the phone last held of them.
@@ -420,15 +481,12 @@ pub(crate) fn bytes_of(root: &Path, id: &str, file: &Path) -> Option<Vec<u8>> {
     (hash(&bytes) == wanted).then_some(bytes)
 }
 
-/// The size of a file as a snapshot holds it; none when the snapshot has no such file.
+/// The size of a file as a snapshot holds it; none when the snapshot has no such file, or holds another text there.
 pub(crate) fn size_of(root: &Path, id: &str, file: &Path) -> Option<u64> {
     if !plain_id(id) {
         return None;
     }
-    let held = Path::new(VERSIONS).join(id).join("files");
-    let space = Directory::open(root).ok()?;
-    let file = space.open_regular(&held.join(within(root, file)?)).ok()?;
-    Some(file.metadata().ok()?.len())
+    Some(bytes_of(root, id, file)?.len() as u64)
 }
 
 /// The snapshots in the space, any order. A folder without a readable manifest is not one.
@@ -484,24 +542,38 @@ fn latest<'a>(
     known
 }
 
-/// Writes the files of a snapshot under its folder, leaving alone one that is there already.
-fn write_snapshot_files(
+/// Writes the files of a snapshot under its folder and says which paths it does not hold: a disk that tells no case apart has room for
+/// one of two names of the same file. The one it has now goes first.
+fn write_snapshot_files<'a>(
     space: &Directory,
     folder: &Path,
-    files: &[(String, Option<Vec<u8>>)],
-) -> io::Result<()> {
-    for (path, bytes) in files {
-        let Some(bytes) = bytes else { continue };
-        let relative = folder.join("files").join(path);
-        refuse_escape(&relative)?;
-        let parent = space.parent_of(&relative, true)?;
-        let leaf = relative.file_name().ok_or_else(|| failed("no file name"))?;
-        match create_new(parent.as_fd(), Path::new(leaf), bytes) {
-            Err(error) if error.kind() != io::ErrorKind::AlreadyExists => return Err(error),
-            _ => {}
+    files: &'a [(String, Option<Vec<u8>>)],
+) -> io::Result<BTreeSet<&'a str>> {
+    let mut left_out = BTreeSet::new();
+    let mut texts: Vec<(&str, &Vec<u8>)> = files
+        .iter()
+        .filter_map(|(path, bytes)| Some((path.as_str(), bytes.as_ref()?)))
+        .collect();
+    texts.sort_by_key(|(path, _)| spelling(space, path) != Spelling::Exact);
+    for (path, bytes) in texts {
+        if !write_snapshot_file(space, &folder.join("files").join(path), bytes)? {
+            left_out.insert(path);
         }
     }
-    Ok(())
+    Ok(left_out)
+}
+
+/// Writes one file of a snapshot, leaving alone one that is there already. Says whether it holds these bytes.
+fn write_snapshot_file(space: &Directory, relative: &Path, bytes: &[u8]) -> io::Result<bool> {
+    refuse_escape(relative)?;
+    let parent = space.parent_of(relative, true)?;
+    let leaf = relative.file_name().ok_or_else(|| failed("no file name"))?;
+    match create_new(parent.as_fd(), Path::new(leaf), bytes) {
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+            Ok(space.read(relative)? == bytes)
+        }
+        written => written.map(|()| true),
+    }
 }
 
 /// Writes one snapshot: its files first, its manifest last.
@@ -515,7 +587,7 @@ fn snapshot(
     files: &[(String, Option<Vec<u8>>)],
 ) -> io::Result<String> {
     let at = now();
-    let entries: Vec<Entry> = files
+    let mut entries: Vec<Entry> = files
         .iter()
         .map(|(path, bytes)| Entry {
             path: path.clone(),
@@ -528,7 +600,8 @@ fn snapshot(
     if space.read(&folder.join(MANIFEST)).is_ok() {
         return Ok(id);
     }
-    write_snapshot_files(space, &folder, files)?;
+    let left_out = write_snapshot_files(space, &folder, files)?;
+    entries.retain(|entry| !left_out.contains(entry.path.as_str()));
     let manifest = Manifest {
         id: id.clone(),
         name: name.to_owned(),

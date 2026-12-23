@@ -2,17 +2,24 @@
 //! travel, and the scan that lists them. The two sides of the exchange are `Engine::serve_sync` on the Mac and
 //! `Engine::sync_with_mac` on the phone; the channel is the hub's.
 //!
-//! A sync in short: the phone sends its base (the Mac's commit and the hash of each file it came with), its snapshots in order and
-//! the files it changed. The Mac takes in what it lacks, merges as git merges and answers with its state; a text changed on both
-//! sides in the same place is a conflict, which the Mac records nothing of and sends back for the author to decide.
+//! A sync in short: the phone sends its base (the Mac's commit and the hash of each file both last held), its snapshots in order and
+//! the files it changed. The Mac takes in what it lacks, joins what both changed (`vivarium_core::join_texts`) and answers with its
+//! state; a text with a passage both changed is a conflict, which the Mac records nothing of and sends back for the author to decide.
+//!
+//! A sync may be cut anywhere. The phone gives each one an id; the Mac notes under it what it takes, file by file, and the phone asks
+//! (`Call::Took`) before it says anything else, so that both start again from what they really hold.
 
 use std::collections::BTreeMap;
-use std::io;
 use std::path::{Component, Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::store::{Directory, hash};
+mod listing;
+mod places;
+pub(crate) use listing::{
+    Found, Listing, Spelling, covers, gone, left_its_place, list, read_one, spelling,
+};
+pub(crate) use places::{Place, Places, settled};
 
 /// The largest file that travels; a bigger one stays where it is.
 pub(crate) const MAX_FILE: u64 = 64 * 1024 * 1024;
@@ -33,10 +40,6 @@ pub(crate) const MAX_SNAPSHOTS: usize = 2_000;
 pub(crate) const MAX_SNAPSHOT_FILES: usize = 4_000;
 /// How many bytes of a file one frame carries.
 pub(crate) const CHUNK: usize = 192 * 1024;
-/// The most conflicting passages the Mac describes for one file.
-pub(crate) const MAX_HUNKS: usize = 40;
-/// The most characters of one side of a conflicting passage.
-pub(crate) const MAX_HUNK_TEXT: usize = 8_000;
 
 /// The files under `.vivarium/` that travel with the space; nothing else hidden does.
 const SHARED_HIDDEN: [&str; 2] = [".vivarium/types.json", ".vivarium/map-pins.json"];
@@ -81,8 +84,60 @@ pub struct Begin {
     pub snapshots: Vec<Snapshot>,
     /// The files whose hash differs from the base, and those removed.
     pub changed: Vec<FileState>,
+    /// The files both sides never had that come in another round, when this one carries removals: one of them may be a file that is
+    /// not at its place any more.
+    #[serde(default)]
+    pub later: Vec<FileState>,
+    /// What waits to be moved on one side, as the last sync left it. The phone tells each by the name both had.
+    #[serde(default)]
+    pub places: Vec<Place>,
     /// The device's own name, for the Mac's version history.
     pub device: String,
+    /// What the phone calls this sync: the Mac notes under it what it takes, for a phone that never heard the answer.
+    #[serde(default)]
+    pub id: String,
+}
+
+/// A file one side leaves out of a sync, and why.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LeftOut {
+    /// The file, or the folder with all it holds; empty for the whole space.
+    pub path: String,
+    /// Why, a word: one of [`LeftOut`]'s.
+    pub reason: String,
+}
+
+impl LeftOut {
+    /// It is bigger than what travels.
+    pub(crate) const BIG: &'static str = "big";
+    /// It is a link, or a file with a second name.
+    pub(crate) const LINKED: &'static str = "linked";
+    /// It could not be read, or the folder could not be listed.
+    pub(crate) const UNREADABLE: &'static str = "unreadable";
+    /// Its name has characters that do not travel, or its path is too long.
+    pub(crate) const NAME: &'static str = "name";
+    /// Another file has the same name but for case or accents.
+    pub(crate) const SAME_NAME: &'static str = "sameName";
+    /// The space holds more files than one sync takes.
+    pub(crate) const MANY: &'static str = "many";
+    /// She is typing in it: it waits for her to stop.
+    pub(crate) const TYPING: &'static str = "typing";
+    /// It moved or was removed on the phone, and it is open on the Mac: it waits until it is not.
+    pub(crate) const OPEN: &'static str = "open";
+    /// It moved on one side and there is more than one it could be: all of them stay.
+    pub(crate) const TWICE: &'static str = "twice";
+    /// It changed while it was being written: the next sync takes it.
+    pub(crate) const AGAIN: &'static str = "again";
+    /// The disk did not take it.
+    pub(crate) const FAILED: &'static str = "failed";
+
+    pub(crate) fn new(path: &str, reason: &str) -> Self {
+        Self {
+            path: path.to_owned(),
+            reason: reason.to_owned(),
+        }
+    }
 }
 
 /// One passage where both sides changed the same lines.
@@ -97,7 +152,7 @@ pub struct Hunk {
     pub phone: String,
 }
 
-/// A text the Mac did not merge: it holds both versions, and the Mac recorded nothing of it.
+/// A text with a passage both sides changed: the Mac recorded nothing of it. The phone works the passages out from the three texts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Conflict {
@@ -105,14 +160,88 @@ pub struct Conflict {
     pub path: String,
     /// The hash of the Mac's version; none when the Mac has no such file.
     pub mac_hash: Option<String>,
+    /// The hash of the text both started from, which the phone asks for (`Call::Read`); none when the Mac does not know it.
+    #[serde(default)]
+    pub base_hash: Option<String>,
     /// Whether it is no text: only one side can be kept whole.
     pub binary: bool,
-    /// The passages that differ, with what both started from.
-    pub hunks: Vec<Hunk>,
+}
+
+/// What both sides hold of a file from now on.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum Agreed {
+    /// The file both had at `from`, or the folder with all it holds, is at `to` on both.
+    Moved {
+        /// Where both had it.
+        from: String,
+        /// Where both have it.
+        to: String,
+    },
+    /// Both hold a text with this one in it; none when neither has the file.
+    Text {
+        /// The file.
+        path: String,
+        /// The hash of the text.
+        hash: Option<String>,
+    },
+    /// Both hold these notes of a part, each with the hash of its record.
+    Notes {
+        /// The part's file.
+        path: String,
+        /// The hash of each note's record by its id.
+        notes: BTreeMap<String, String>,
+    },
+}
+
+/// Where `path` is once `from` (a file, or a folder with all it holds) is at `to`; none when it is not one of its files.
+pub(crate) fn moved_path(path: &str, from: &str, to: &str) -> Option<String> {
+    let rest = path.strip_prefix(from)?;
+    (rest.is_empty() || rest.starts_with('/')).then(|| format!("{to}{rest}"))
+}
+
+/// Gives the entries of a list kept by path the paths they have once `from` is at `to`.
+pub(crate) fn rekey<T>(listed: &mut BTreeMap<String, T>, from: &str, to: &str) {
+    for (path, value) in std::mem::take(listed) {
+        let now = moved_path(&path, from, to).unwrap_or(path);
+        listed.insert(now, value);
+    }
+}
+
+impl Agreed {
+    /// Counts it in what both sides hold of the files.
+    pub(crate) fn settle(self, base: &mut BTreeMap<String, String>) {
+        match self {
+            Agreed::Notes { .. } => {}
+            Agreed::Moved { from, to } => rekey(base, &from, &to),
+            Agreed::Text {
+                path,
+                hash: Some(hash),
+            } => {
+                base.insert(path, hash);
+            }
+            Agreed::Text { path, hash: None } => {
+                base.remove(&path);
+            }
+        }
+    }
+}
+
+/// A file, or a work's folder, that has another place or another spelling on the Mac: the phone takes it there, with what hangs from
+/// it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Moved {
+    /// Where both had it.
+    pub was: String,
+    /// Where the phone has it.
+    pub from: String,
+    /// Where it goes.
+    pub to: String,
 }
 
 /// What the Mac answers when it has taken the phone's changes in.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Merged {
     /// The Mac's commit after the merge; empty when the space keeps no versions.
@@ -123,6 +252,21 @@ pub struct Merged {
     pub conflicts: Vec<Conflict>,
     /// How many of the phone's changes the Mac took in.
     pub taken: u32,
+    /// What both sides hold from now on, in the order it came to be.
+    #[serde(default)]
+    pub agreed: Vec<Agreed>,
+    /// The files the phone has to take to another place.
+    #[serde(default)]
+    pub moved: Vec<Moved>,
+    /// What the Mac left out, each with its reason.
+    #[serde(default)]
+    pub left: Vec<LeftOut>,
+    /// The files, and the folders with all they hold, that this sync leaves as each side has them.
+    #[serde(default)]
+    pub waits: Vec<String>,
+    /// What the phone moved and the Mac cannot move yet.
+    #[serde(default)]
+    pub places: Vec<Place>,
     /// The id of the author space the Mac has open, for the phone to keep.
     #[serde(default)]
     pub space: Option<String>,
@@ -132,7 +276,9 @@ pub struct Merged {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Call {
-    /// The phone's changes; the Mac merges when it holds every file they name.
+    /// The phone's changes; the Mac merges when it holds every file they name. Up to version 6 it was `sync`, and its answer did not
+    /// say what each side left where it was: neither version may take the other's.
+    #[serde(rename = "round")]
     Sync {
         /// The phone's base, snapshots and changed files.
         begin: Begin,
@@ -154,6 +300,17 @@ pub enum Call {
         path: String,
         /// Where the piece starts.
         offset: u64,
+        /// The hash of the text both started from, when it is that one and not the file's own.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        base: Option<String>,
+    },
+    /// What the Mac took of the sync with this id, which the phone never heard the end of.
+    Took {
+        /// The sync's id.
+        id: String,
+        /// The Mac's commit the phone was based on, for a Mac whose space lost its id.
+        #[serde(default)]
+        base: String,
     },
     /// What each of the Mac's parts with notes comes to, in one hash per part.
     NoteDigests,
@@ -176,7 +333,14 @@ pub enum Reply {
     /// The sync is done on the Mac.
     Merged {
         /// What the Mac holds and what needs the author.
-        merged: Merged,
+        merged: Box<Merged>,
+    },
+    /// What the Mac took of a sync that was cut; nothing when it does not know it.
+    Took {
+        /// What both sides hold because of it.
+        agreed: Vec<Agreed>,
+        /// Whether the phone's versions it carried are in the Mac's history.
+        recorded: bool,
     },
     /// How much of a file the Mac holds now; all of it when `have` is the total.
     Stored {
@@ -226,6 +390,8 @@ impl Reply {
 pub struct SyncContext<'a> {
     /// The folder the Mac keeps what phones sent and it has not merged yet, in its own data folder and never in the space.
     pub inbox: &'a Path,
+    /// The file where the Mac notes what it takes of this phone's last sync, in its own data folder.
+    pub noted: &'a Path,
     /// The name the phone gave itself.
     pub device: &'a str,
     /// The id of the author space the phone holds; none when it has not met the Mac's.
@@ -296,72 +462,6 @@ pub(crate) fn relative(path: &str) -> Option<PathBuf> {
         .components()
         .all(|part| matches!(part, Component::Normal(_)))
         .then_some(found)
-}
-
-/// What a scan found of one file.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Found {
-    pub(crate) hash: String,
-    pub(crate) size: u64,
-}
-
-/// The files of a space that travel, with their hashes. Links, hidden folders, files too big and a file with two names are left out.
-pub(crate) fn scan(space: &Directory) -> io::Result<BTreeMap<String, Found>> {
-    let mut found = BTreeMap::new();
-    walk(space, Path::new(""), &mut found)?;
-    for shared in SHARED_HIDDEN {
-        if let Some((path, file)) = read_one(space, shared) {
-            found.insert(path, file);
-        }
-    }
-    Ok(found)
-}
-
-fn walk(space: &Directory, folder: &Path, found: &mut BTreeMap<String, Found>) -> io::Result<()> {
-    let mut entries = space.entries(folder)?;
-    entries.sort();
-    for (name, is_dir) in entries {
-        let Some(name) = name.to_str() else { continue };
-        if !name.starts_with('.') {
-            visit(space, &folder.join(name), is_dir, found)?;
-        }
-    }
-    Ok(())
-}
-
-/// A folder is walked into; a file that travels and fits is read.
-fn visit(
-    space: &Directory,
-    path: &Path,
-    is_dir: bool,
-    found: &mut BTreeMap<String, Found>,
-) -> io::Result<()> {
-    if is_dir {
-        return walk(space, path, found);
-    }
-    if let Some(text) = path.to_str()
-        && travels(text)
-        && found.len() < MAX_FILES
-        && let Some((path, file)) = read_one(space, text)
-    {
-        found.insert(path, file);
-    }
-    Ok(())
-}
-
-fn read_one(space: &Directory, path: &str) -> Option<(String, Found)> {
-    let file = space.open_regular(Path::new(path)).ok()?;
-    if file.metadata().ok()?.len() > MAX_FILE {
-        return None;
-    }
-    let bytes = space.read(Path::new(path)).ok()?;
-    Some((
-        path.to_owned(),
-        Found {
-            hash: hash(&bytes),
-            size: bytes.len() as u64,
-        },
-    ))
 }
 
 const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";

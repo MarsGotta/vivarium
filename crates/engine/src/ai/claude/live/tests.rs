@@ -425,6 +425,30 @@ fn a_conversation_that_goes_quiet_loses_its_process_and_the_next_message_starts_
     Ok(())
 }
 
+/// The next message can come while the process of a quiet conversation is ending: it starts one of its own.
+#[test]
+fn a_message_that_comes_as_a_quiet_conversation_ends_is_answered_by_a_new_process() -> Test {
+    let fixture = fixture(Duration::from_millis(200))?;
+    for turn in 1..=5 {
+        fixture.ask(&format!("t{turn}"), None)?;
+        let held = fingerprint(None, &[]);
+        let after = format!("t{turn}");
+        let until = Instant::now() + Duration::from_secs(20);
+        // Asked as soon as it says it is no longer there, which is before its process has ended.
+        while fixture
+            .sessions
+            .reusable(&key(WORK, CONVERSATION), Some(&after), held)
+        {
+            assert!(Instant::now() < until, "the conversation goes quiet");
+            std::thread::yield_now();
+        }
+        let next = format!("after t{turn}");
+        assert_eq!(fixture.ask(&next, Some(&after))?, done("Respuesta"));
+        fixture.sessions.close(WORK, CONVERSATION);
+    }
+    Ok(())
+}
+
 #[test]
 fn closing_the_conversation_ends_its_process() -> Test {
     let fixture = fixture(IDLE)?;

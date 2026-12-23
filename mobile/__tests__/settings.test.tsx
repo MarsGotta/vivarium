@@ -5,6 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import renderer, { act } from 'react-test-renderer';
 
 import type { LinkState, MacFacts } from '../src/model/link';
+import { NO_SYNC, type LeftOut, type SyncLine, type SyncStateView } from '../src/model/sync';
 import { Settings } from '../src/screens/Settings';
 import models from './payloads/settings/models.json';
 import queued from './payloads/settings/queued.json';
@@ -14,6 +15,11 @@ import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme'
 
 let mockHub: { mac: { name: string } | null; state: LinkState; facts: MacFacts | null; refresh: () => Promise<void> };
 jest.mock('../src/lib/hub-context', () => ({ useHub: () => mockHub }));
+let mockSync: { state: SyncStateView; line: SyncLine } | null = null;
+jest.mock('../src/lib/use-sync', () => {
+  const real = jest.requireActual('../src/lib/use-sync') as typeof import('../src/lib/use-sync');
+  return { ...real, useSync: () => ({ ...real.useSync(), ...mockSync }) };
+});
 jest.mock('../src/screens/PairingSheet', () => ({ PairingSheet: () => null }));
 // The iPad's Ajustes opens Salud from its list of sections, as its board draws it: the project's health is read through the bridge.
 let mockWarnings = 0;
@@ -22,7 +28,8 @@ jest.mock('../src/screens/Health', () => ({
   useHealth: () => ({ rows: Array.from({ length: mockWarnings }, (_unused, at) => ({ key: String(at), text: 'aviso' })), reload: () => undefined, meta: undefined }),
 }));
 let mockParams: Record<string, string> = {};
-jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: jest.fn() }, useLocalSearchParams: () => mockParams }));
+const mockReplace = jest.fn();
+jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: jest.fn(), replace: (to: string) => mockReplace(to) }, useLocalSearchParams: () => mockParams }));
 // What the bridge reads for the pages: the Mac's models as the phone keeps them, her settings, her voice.
 const mockReads = {
   voice: () => JSON.stringify(voice),
@@ -31,8 +38,17 @@ const mockReads = {
   changeSpelling: jest.fn(() => ({ tag: 'Done', inner: { json: JSON.stringify(spelling) } })),
   appearance: () => '"system"',
   textSettings: () => '{"font":"literata","width":"medium","size":18}',
+  linkedSpace: () => mockLinked,
+  leaving: () => JSON.stringify(mockLeaving),
+  startOver: jest.fn((_stamp: string) => mockEnded),
 };
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: mockReads, reading: null, current: null, reload: () => undefined }) }));
+// What this device holds of the Mac's space, and what is only here.
+let mockLinked: string | undefined;
+const nothing = { files: [] as string[], versions: 0, requests: 0, drafts: 0, records: 0, stamp: 's0' };
+let mockLeaving = nothing;
+let mockEnded = 'done';
+const mockRenew = jest.fn((spend: () => string) => spend());
+jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: mockReads, reading: null, current: null, reload: () => undefined, renew: mockRenew }) }));
 let mockQueue: unknown[] = [];
 const mockSubmit = jest.fn(async () => ({ kind: 'waiting' }));
 jest.mock('../src/lib/ai-context', () => ({
@@ -44,8 +60,17 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   default: () => ({ width: mockWidth, height: mockWidth > 700 ? 820 : 852, scale: 3, fontScale: 1 }),
 }));
 
-/** The words the screen shows for each row of the Conexiones group, as one line each. */
-function rows(): string[] {
+/** The words a row shows, as one line. */
+function words(tree: renderer.ReactTestRenderer, id: string): string {
+  const row = tree.root.findAll((node) => node.props.testID === id && typeof node.type === 'string')[0];
+  return (row?.findAll((node) => String(node.type) === 'Text') ?? []).map((text) => text.children.join('')).join(' · ');
+}
+
+// What each test drew leaves with it: a page that reads the Mac a moment later finds no test to log in.
+const drawn: renderer.ReactTestRenderer[] = [];
+afterEach(() => act(() => drawn.splice(0).forEach((tree) => tree.unmount())));
+
+function screen(): renderer.ReactTestRenderer {
   let tree!: renderer.ReactTestRenderer;
   act(() => {
     tree = renderer.create(
@@ -56,11 +81,14 @@ function rows(): string[] {
       </SafeAreaProvider>,
     );
   });
-  const lines = ['mac-row', 'claude-row', 'codex-row'].map((id) => {
-    const row = tree.root.findAll((node) => node.props.testID === id && typeof node.type === 'string')[0];
-    const words = (row?.findAll((node) => String(node.type) === 'Text') ?? []).map((text) => text.children.join(''));
-    return words.join(' · ');
-  });
+  drawn.push(tree);
+  return tree;
+}
+
+/** The words the screen shows for each row of the Conexiones group, as one line each. */
+function rows(): string[] {
+  const tree = screen();
+  const lines = ['mac-row', 'claude-row', 'codex-row'].map((id) => words(tree, id));
   const connect = tree.root.findAll((node) => node.props.testID === 'connect-mac' && typeof node.type === 'string').length;
   return [...lines, connect > 0 ? 'Conectar' : ''];
 }
@@ -116,6 +144,26 @@ describe('Ajustes › Conexiones', () => {
     const [, claude, codex] = rows();
     expect(claude).toContain('—');
     expect(codex).toContain('—');
+  });
+});
+
+describe('what did not travel', () => {
+  const drawn = (left: readonly LeftOut[]) => {
+    mockHub = { mac, state: { kind: 'connected', route: 'wifi' }, facts: null, refresh: async () => undefined };
+    mockSync = { state: { ...NO_SYNC, left }, line: { kind: 'upToDate', text: 'Al día' } };
+    const tree = screen();
+    mockSync = null;
+    return tree;
+  };
+
+  it('is listed under the connections, with its reason and where it is so', () => {
+    const tree = drawn([{ path: 'tidewater/media/faro.mov', reason: 'big', onTheMac: true }]);
+    expect(words(tree, 'left-tidewater/media/faro.mov')).toBe('faro.mov · Pesa más de 64 MB. · En el Mac');
+  });
+
+  it('takes no room when everything did', () => {
+    const tree = drawn([]);
+    expect(tree.root.findAll((node) => node.props.testID === 'sync-left')).toHaveLength(0);
   });
 });
 
@@ -176,12 +224,6 @@ function render(width: number): renderer.ReactTestRenderer {
   return tree;
 }
 
-/** The words of the row with this test id, as one line. */
-function words(tree: renderer.ReactTestRenderer, id: string): string {
-  const row = tree.root.findAll((node) => node.props.testID === id && typeof node.type === 'string')[0];
-  return (row?.findAll((node) => String(node.type) === 'Text') ?? []).map((text) => text.children.join('')).join(' · ');
-}
-
 async function press(tree: renderer.ReactTestRenderer, id: string) {
   const target = tree.root.findAll((node) => node.props.testID === id && typeof node.props.onPress === 'function')[0];
   await act(async () => {
@@ -238,5 +280,83 @@ describe('Ajustes › La IA, Escribir', () => {
     expect(['section-connections', 'section-ai', 'section-write', 'section-appearance', 'section-files', 'open-health'].every((id) => tree.root.findAll((node) => node.props.testID === id).length > 0)).toBe(true);
     await press(tree, 'section-appearance');
     expect(words(tree, 'appearance-system')).toContain('Como el sistema');
+  });
+});
+
+describe('Ajustes › «Empezar con otro espacio»', () => {
+  const pressed = (tree: renderer.ReactTestRenderer, id: string) => {
+    const found = tree.root.findAll((node) => node.props.testID === id && typeof node.props.onPress === 'function')[0];
+    if (!found) throw new Error(`nothing to press: ${id}`);
+    act(() => (found.props.onPress as () => void)());
+  };
+  const there = (tree: renderer.ReactTestRenderer, id: string) => tree.root.findAll((node) => node.props.testID === id).length > 0;
+
+  beforeEach(() => {
+    mockHub = { mac, state: { kind: 'otherSpace' }, facts: { name: 'Mac de prueba', claude: true, codex: false, space: 'otro' } as MacFacts, refresh: async () => undefined };
+    mockSync = null;
+    mockLinked = 'este';
+    mockLeaving = nothing;
+    mockEnded = 'done';
+    mockReads.startOver.mockClear();
+    mockReplace.mockClear();
+  });
+  afterEach(() => {
+    mockLinked = undefined;
+  });
+
+  it('is there only when this device holds the copy of a space of a Mac', () => {
+    expect(there(screen(), 'start-over')).toBe(true);
+    mockLinked = undefined;
+    expect(there(screen(), 'start-over')).toBe(false);
+    mockLinked = 'este';
+    mockHub = { mac: null, state: { kind: 'none' }, facts: null, refresh: async () => undefined };
+    expect(there(screen(), 'start-over')).toBe(false);
+  });
+
+  it('says the Mac has it all, asks once more, and takes off what it showed', () => {
+    const tree = screen();
+    pressed(tree, 'start-over');
+    expect(words(tree, 'start-over-safe') + JSON.stringify(tree.toJSON())).toContain('Todo lo que has escrito aquí ya está en tu Mac.');
+    expect(mockReads.startOver).not.toHaveBeenCalled();
+    pressed(tree, 'start-over-next');
+    expect(mockReads.startOver).not.toHaveBeenCalled();
+    pressed(tree, 'start-over-go');
+    expect(mockReads.startOver).toHaveBeenCalledWith('s0');
+    expect(mockReplace).toHaveBeenCalledWith('/biblioteca');
+  });
+
+  it('names what is only here before she decides and while it asks', () => {
+    mockLeaving = { files: ['mareas/branches/faro.md', 'mareas/branches/puerto.md'], versions: 1, requests: 2, drafts: 0, records: 0, stamp: 's1' };
+    const tree = screen();
+    pressed(tree, 'start-over');
+    const lost = words(tree, 'start-over-lost');
+    for (const line of ['se perdería', '«faro»', '«puerto»', '1 versión sin pasar', '2 peticiones a la IA sin enviar', 'Para conservarlo']) expect(lost).toContain(line);
+    pressed(tree, 'start-over-next');
+    expect(words(tree, 'start-over-lost')).toContain('«faro»');
+    expect(words(tree, 'start-over-go')).toBe('Quitar y perder lo que solo está aquí');
+  });
+
+  it('takes nothing off when what is only here changed: it shows it again and asks again', () => {
+    mockEnded = 'changed';
+    const tree = screen();
+    pressed(tree, 'start-over');
+    pressed(tree, 'start-over-next');
+    mockLeaving = { ...nothing, files: ['mareas/branches/faro.md'], stamp: 's2' };
+    pressed(tree, 'start-over-go');
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(there(tree, 'start-over-go')).toBe(false);
+    expect(words(tree, 'start-over-lost')).toContain('«faro»');
+    expect(words(tree, 'start-over-ended') || JSON.stringify(tree.toJSON())).toContain('Lo que solo está aquí ha cambiado');
+  });
+
+  it('says when the Mac has this very space open, and when it is away', () => {
+    mockHub = { mac, state: { kind: 'connected', route: 'wifi' }, facts: { name: 'Mac de prueba', claude: true, codex: false, space: 'este' } as MacFacts, refresh: async () => undefined };
+    let tree = screen();
+    pressed(tree, 'start-over');
+    expect(JSON.stringify(tree.toJSON())).toContain('Tu Mac tiene abierto este mismo espacio');
+    mockHub = { mac, state: { kind: 'offline' }, facts: null, refresh: async () => undefined };
+    tree = screen();
+    pressed(tree, 'start-over');
+    expect(JSON.stringify(tree.toJSON())).toContain('Ahora no hay conexión con tu Mac');
   });
 });

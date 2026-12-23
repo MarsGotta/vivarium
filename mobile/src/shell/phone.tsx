@@ -114,7 +114,7 @@ export function PhoneScreen({ children, testID, paper }: { children: ReactNode; 
 /** `.vm-body`: the scrolling area with 16 points at the sides. */
 export function PhoneBody({ children, flush }: { children: ReactNode; flush?: boolean }) {
   return (
-    <ScrollView contentContainerStyle={{ paddingHorizontal: flush ? 0 : 16, paddingBottom: 16 }} contentInsetAdjustmentBehavior="never">
+    <ScrollView contentContainerStyle={{ paddingHorizontal: flush ? 0 : 16, paddingTop: flush ? 0 : 2, paddingBottom: 16 }} contentInsetAdjustmentBehavior="never">
       {children}
     </ScrollView>
   );

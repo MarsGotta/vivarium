@@ -43,14 +43,6 @@ pub(crate) struct Writing<'a> {
     pub(crate) date: Option<&'a str>,
 }
 
-/// What merging two changed texts gave.
-pub(crate) enum Merge {
-    /// Both changes fit together: the text with both.
-    Clean(Vec<u8>),
-    /// Some passage was changed by both: the text with diff3 markers.
-    Conflicted(Vec<u8>),
-}
-
 /// Git, pointed at one author space.
 pub(crate) struct Git {
     root: PathBuf,
@@ -102,6 +94,27 @@ impl Git {
             .filter_map(blob_entry)
             .collect::<Vec<_>>()
             .into_iter()
+    }
+
+    /// What the blobs with these ids say, asked of git all at once. One it does not hold is left out.
+    pub(crate) fn blobs(&self, ids: Vec<String>) -> Vec<(String, Vec<u8>)> {
+        if ids.is_empty() || !self.keeps() {
+            return Vec::new();
+        }
+        let mut command = self.command(&["cat-file", "--batch"], &[], Writing::default());
+        command.env("GIT_OPTIONAL_LOCKS", "0").stdin(Stdio::piped());
+        let told = command.spawn().ok().and_then(|mut child| {
+            let mut asks = child.stdin.take()?;
+            let asked = ids.join("\n") + "\n";
+            // Git answers while it is asked: with both ends in one thread each could wait for the other.
+            std::thread::scope(|scope| {
+                scope.spawn(move || asks.write_all(asked.as_bytes()));
+                child.wait_with_output()
+            })
+            .ok()
+        });
+        told.map(|told| blobs_told(&told.stdout))
+            .unwrap_or_default()
     }
 
     /// Whether the space keeps versions: there is a repository at its root.
@@ -177,43 +190,6 @@ impl Git {
         }
         let mut command = self.command(args, paths, writing);
         output(&mut command, writing.input)
-    }
-
-    /// Merges two texts that both changed `base`, as `git merge-file` does: line by line, and a passage both changed differently is
-    /// a conflict. A conflict comes back with git's diff3 markers (`<<<<<<< mac`, `||||||| base`, `=======`, `>>>>>>> phone`).
-    /// None when git could not merge at all.
-    pub(crate) fn merge_file(&self, ours: &[u8], base: &[u8], theirs: &[u8]) -> Option<Merge> {
-        let folder = tempfile::tempdir_in(self.dir()).ok()?;
-        let names = ["ours", "base", "theirs"];
-        for (name, bytes) in names.iter().zip([ours, base, theirs]) {
-            fs::write(folder.path().join(name), bytes).ok()?;
-        }
-        let mut command = self.command(
-            &[
-                "merge-file",
-                "-p",
-                "--diff3",
-                "-L",
-                "mac",
-                "-L",
-                "base",
-                "-L",
-                "phone",
-                "ours",
-                "base",
-                "theirs",
-            ],
-            &[],
-            Writing::default(),
-        );
-        // The files are named relative to the temporary folder, which is where git is run.
-        command.current_dir(folder.path());
-        let finished = command.output().ok()?;
-        match finished.status.code()? {
-            0 => Some(Merge::Clean(finished.stdout)),
-            1..=127 => Some(Merge::Conflicted(finished.stdout)),
-            _ => None,
-        }
     }
 
     /// Locks the destination before confirming the checked-out ref still matches. An OID match
@@ -312,7 +288,28 @@ fn configure_commit(command: &mut Command, writing: Writing<'_>) {
     }
 }
 
-fn blob_entry(line: &[u8]) -> Option<(PathBuf, String)> {
+/// The blobs in what `git cat-file --batch` answers: a line with the id, the type and the size of each, what it says and an end of line.
+fn blobs_told(mut told: &[u8]) -> Vec<(String, Vec<u8>)> {
+    let mut blobs = Vec::new();
+    while let Some(end) = told.iter().position(|byte| *byte == b'\n') {
+        let line = String::from_utf8_lossy(&told[..end]);
+        told = &told[end + 1..];
+        let mut words = line.split(' ');
+        let (id, kind, size) = (words.next(), words.next(), words.next());
+        // One it does not hold is told as missing, and nothing follows.
+        let Some(size) = size.and_then(|size| size.parse::<usize>().ok()) else {
+            continue;
+        };
+        let Some(says) = told.get(..size) else { break };
+        if let (Some(id), Some("blob")) = (id, kind) {
+            blobs.push((id.to_owned(), says.to_vec()));
+        }
+        told = told.get(size + 1..).unwrap_or_default();
+    }
+    blobs
+}
+
+pub(super) fn blob_entry(line: &[u8]) -> Option<(PathBuf, String)> {
     let (meta, path) = std::str::from_utf8(line).ok()?.split_once('\t')?;
     let (kind, oid) = meta.split_once(" blob ")?;
     let path = PathBuf::from(path);
@@ -506,6 +503,37 @@ mod tests {
         fs::write(&temporary, "an object")?;
         fs::hard_link(&temporary, &object)?;
         Ok((space, temporary, object))
+    }
+
+    #[test]
+    fn many_blobs_are_read_at_once_whole_and_without_the_ones_it_does_not_hold() -> Tested {
+        let space = tempfile::tempdir()?;
+        let git = Git::new(space.path());
+        git.init()?;
+        let git = Git::new(space.path());
+        // More than a pipe holds, with lines that look like git's own and one with nothing.
+        let mut texts: Vec<String> = (0..300)
+            .map(|number| format!("{number} blob 7\nñandú {}\n", "así ".repeat(300)))
+            .collect();
+        texts.push(String::new());
+        let mut asked = Vec::new();
+        for text in &texts {
+            let file = space.path().join("text.md");
+            fs::write(&file, text)?;
+            let id = git.write(&["hash-object", "-w", "text.md"], &[], Writing::default());
+            asked.push(String::from_utf8(id.ok_or("no id")?)?.trim().to_owned());
+        }
+        let held = asked.clone();
+        asked.insert(1, "0123456789012345678901234567890123456789".to_owned());
+        let told = git.blobs(asked);
+        let expected: Vec<(String, Vec<u8>)> = held
+            .into_iter()
+            .zip(texts.into_iter().map(String::into_bytes))
+            .collect();
+        assert_eq!(told.len(), expected.len());
+        assert!(told == expected);
+        assert!(git.blobs(Vec::new()).is_empty());
+        Ok(())
     }
 
     #[test]

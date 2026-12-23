@@ -7,8 +7,8 @@ use std::time::{Duration, SystemTime};
 
 use vivarium_engine::{Agents, Engine, Hub, HubConfig, PairingPayload};
 use vivarium_mobile::{
-    DeviceIdentity, LinkedMac, Space, confirmation_digits, new_device_identity, pair_with_mac,
-    sync_progress,
+    DeviceIdentity, LinkedMac, MacLink, Space, confirmation_digits, new_device_identity,
+    pair_with_mac, sync_progress,
 };
 
 type Tested = Result<(), Box<dyn std::error::Error>>;
@@ -157,6 +157,29 @@ impl Phone {
         Ok(serde_json::from_str(&report)?)
     }
 
+    /// Asks the Mac for the work's conversations, and says whether anything came from the Mac meanwhile.
+    async fn ask(&self, hub: &Hub, sync_first: bool) -> Result<bool, Box<dyn std::error::Error>> {
+        let before = self.space.arrivals();
+        let link = MacLink {
+            key_der: self.me.key_der.clone(),
+            certificate_der: self.me.certificate_der.clone(),
+            fingerprint: self.linked.fingerprint.clone(),
+            port: hub.port().unwrap_or(self.linked.port),
+            addresses: vec!["127.0.0.1".to_owned()],
+            device_name: "iPhone de prueba".to_owned(),
+        };
+        let call = r#"{"type":"conversations","workId":"work"}"#;
+        self.space.ai_ask(link, call.to_owned(), sync_first).await?;
+        Ok(self.space.arrivals() != before)
+    }
+
+    /// What tells the passages the sheet of the first conflict shows from any others.
+    fn shown(&self) -> Result<String, Box<dyn std::error::Error>> {
+        let state: serde_json::Value = serde_json::from_str(&self.space.sync_state()?)?;
+        let stamp = state["conflicts"][0]["stamp"].as_str();
+        Ok(stamp.ok_or("nothing waits")?.to_owned())
+    }
+
     fn part(&self) -> Result<String, Box<dyn std::error::Error>> {
         Ok(std::fs::read_to_string(self.dir.path().join(PART))?)
     }
@@ -173,7 +196,7 @@ fn assert_the_conflict_is_told(phone: &Phone) -> Tested {
     assert!(
         phone
             .space
-            .resolve_sync_conflict(PART.to_owned(), "other".to_owned())
+            .resolve_sync_conflict(PART.to_owned(), "other".to_owned(), phone.shown()?)
             .is_err()
     );
     Ok(())
@@ -207,7 +230,7 @@ fn both_change_the_same_paragraph(mac: &Mac, phone: &Phone) -> Tested {
 async fn assert_choosing_the_mac_settles_it(mac: &Mac, phone: &Phone) -> Tested {
     phone
         .space
-        .resolve_sync_conflict(PART.to_owned(), "mac".to_owned())?;
+        .resolve_sync_conflict(PART.to_owned(), "mac".to_owned(), phone.shown()?)?;
     assert_eq!(phone.sync(&mac.hub).await?["conflicts"], 0);
     let macs = std::fs::read_to_string(mac.space.path().join(PART))?;
     assert_eq!(phone.part()?, macs);
@@ -227,4 +250,27 @@ async fn a_phone_with_no_works_gets_the_macs_space_and_a_conflict_is_settled_by_
     assert_eq!(phone.sync(&mac.hub).await?["conflicts"], 1);
     assert_the_conflict_is_told(&phone)?;
     assert_choosing_the_mac_settles_it(&mac, &phone).await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_a_request_brings_from_the_mac_is_counted_whoever_asked_for_it() -> Tested {
+    let mac = start_mac()?;
+    let (me, linked) = pair_phone(&mac.hub).await?;
+    let phone = Phone::open(me, linked)?;
+    // A phone that has met no Mac's space takes it with whatever it asks first.
+    assert!(phone.ask(&mac.hub, false).await?);
+    assert_eq!(phone.space.works()?.len(), 1);
+    // The sync the app starts afterwards has nothing left to bring, so its report alone would leave the screens empty.
+    assert_eq!(phone.sync(&mac.hub).await?["received"], 0);
+    assert!(!phone.ask(&mac.hub, true).await?);
+    assert_a_conflict_is_news_once(&mac, &phone).await
+}
+
+/// What waits for her choice is news the first time a request finds it, and not each time after.
+async fn assert_a_conflict_is_news_once(mac: &Mac, phone: &Phone) -> Tested {
+    both_change_the_same_paragraph(mac, phone)?;
+    assert!(phone.ask(&mac.hub, true).await?);
+    assert_the_conflict_is_told(phone)?;
+    assert!(!phone.ask(&mac.hub, true).await?);
+    Ok(())
 }

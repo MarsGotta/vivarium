@@ -517,7 +517,7 @@ fn free_path(work: &Directory, config: &DecisionsConfig, title: &str) -> String 
     let directory = format!("{}/{folder}", crate::notebook::FOLDER);
     let mut path = format!("{directory}/{stem}.md");
     let mut suffix = 2;
-    while work.read(Path::new(&path)).is_ok() {
+    while work.has_name(Path::new(&path)).unwrap_or(false) {
         path = format!("{directory}/{stem}-{suffix}.md");
         suffix += 1;
     }

@@ -40,7 +40,7 @@ export class RootFields {
   private readonly all = computed(() => (this.roots.view()?.fields ?? []).filter((row) => row.field.key !== SOURCES));
   private readonly filled = (row: RootValue): boolean => row.values.length > 0 || row.records.length > 0;
   protected readonly shown = computed(() => this.all().filter((row) => this.filled(row)
-    || this.opened().has(rowKey(row)) || (row.own === null && this.proposed().has(row.field.key))));
+    || this.opened().has(rowKey(row)) || (row.own === null && (this.proposed().has(row.field.key) || this.roots.changed(row.field.key)))));
   protected readonly hidden = computed(() => this.all().filter((row) => row.editable && !this.shown().includes(row)));
 
   constructor() {

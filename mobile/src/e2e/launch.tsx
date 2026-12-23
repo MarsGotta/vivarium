@@ -10,7 +10,7 @@ import { useSafeAreaInsets, type EdgeInsets } from 'react-native-safe-area-conte
 import { useHub } from '../lib/hub-context';
 import { useSpace } from '../lib/space-context';
 import { useSync } from '../lib/use-sync';
-import { pinClock } from '../model/clock';
+import { nowIso, pinClock, today } from '../model/clock';
 import { Waiting } from '../screens/PairingSheet';
 import { usePalette } from '../theme/palette';
 import { note } from './note';
@@ -36,7 +36,7 @@ export function E2eLaunch() {
   useEffect(() => {
     if (!plan?.notes || !space || notesTaken) return;
     notesTaken = true;
-    const done = runSteps(space, plan.notes, new Date().toISOString().slice(0, 10), new Date().toISOString());
+    const done = runSteps(space, plan.notes, today(), nowIso());
     note('notes-steps.json', { done });
     reload();
     syncNow('manual');

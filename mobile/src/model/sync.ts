@@ -29,8 +29,19 @@ export interface ConflictView {
   readonly binary: boolean;
   readonly hunks: readonly Hunk[];
   readonly hasMac: boolean;
+  /** What tells what is shown from anything else: her choice carries it. */
+  readonly stamp: string;
   /** Set when what both changed is one of the part's notes. */
   readonly note?: NoteConflict;
+}
+
+/** A file, or a folder with all it holds, that did not travel, and why (`LeftView` in the engine). */
+export interface LeftOut {
+  /** Its path in the space; empty for the whole space. */
+  readonly path: string;
+  readonly reason: string;
+  /** Whether it is so on the Mac, and not here. */
+  readonly onTheMac: boolean;
 }
 
 /** What the phone holds that the Mac does not, and what waits for her choice (`SyncState` in the engine). */
@@ -39,6 +50,7 @@ export interface SyncStateView {
   readonly snapshots: number;
   readonly based: boolean;
   readonly conflicts: readonly ConflictView[];
+  readonly left: readonly LeftOut[];
 }
 
 /** How far the sync that runs has got (`SyncProgress` in the engine). */
@@ -48,7 +60,7 @@ export interface Progress {
   readonly total: number;
 }
 
-export const NO_SYNC: SyncStateView = { files: 0, snapshots: 0, based: false, conflicts: [] };
+export const NO_SYNC: SyncStateView = { files: 0, snapshots: 0, based: false, conflicts: [], left: [] };
 
 export function parseSyncState(json: string): SyncStateView {
   try {
@@ -58,6 +70,7 @@ export function parseSyncState(json: string): SyncStateView {
       snapshots: Number(value.snapshots ?? 0),
       based: Boolean(value.based),
       conflicts: Array.isArray(value.conflicts) ? value.conflicts : [],
+      left: Array.isArray(value.left) ? value.left : [],
     };
   } catch {
     return NO_SYNC;
@@ -74,10 +87,11 @@ export function parseProgress(json: string | undefined): Progress | null {
   }
 }
 
-const fill = (text: string, values: object): string => text.replace(/\{(\w+)\}/g, (_, key: string) => String((values as Record<string, unknown>)[key] ?? ''));
+/** Puts values in the `{gaps}` of a phrase. */
+export const fill = (text: string, values: object): string => text.replace(/\{(\w+)\}/g, (_, key: string) => String((values as Record<string, unknown>)[key] ?? ''));
 
 /** What the line under the Mac's row says. */
-export type SyncKind = 'none' | 'offline' | 'upToDate' | 'pending' | 'running' | 'choose' | 'problem';
+export type SyncKind = 'none' | 'offline' | 'upToDate' | 'pending' | 'running' | 'choose' | 'left' | 'problem';
 
 /** Why the last sync did not finish, in the words of `sync.problems`. */
 export type SyncProblem = keyof typeof words.problems;
@@ -134,6 +148,7 @@ export function syncLine({ state, running, progress, link, problem }: Standing):
   if (link.kind !== 'connected' && link.kind !== 'checking') return { kind: 'offline', text: words.notPassed, detail: words.link[link.kind] };
   if (problem) return { kind: 'problem', text: words.notPassed, detail: words.problems[problem] };
   if (state.files > 0 || state.snapshots > 0) return { kind: 'pending', text: words.pending };
+  if (state.left.length > 0) return { kind: 'left', text: fill(state.left.length === 1 ? words.left.one : words.left.many, { count: state.left.length }) };
   return { kind: 'upToDate', text: words.upToDate };
 }
 
@@ -156,6 +171,29 @@ export function conflictName(path: string, names: Names): string {
   return names.partLabel(work, part) ?? (part === 'index.md' ? names.workTitle(work) : undefined) ?? stem(path);
 }
 
+export interface LeftRow {
+  readonly key: string;
+  readonly name: string;
+  readonly why: string;
+  readonly where: string;
+}
+
+/** The most rows Ajustes draws of what did not travel; the rest is said by its number. */
+const LEFT_ROWS = 50;
+
+/** What did not travel, for Ajustes: what each file is called, why, and on which of the two devices it is so. */
+export function leftRows(state: SyncStateView, names: Names): { rows: readonly LeftRow[]; more: string | null } {
+  const why: Readonly<Record<string, string>> = words.left.why;
+  const rows = state.left.slice(0, LEFT_ROWS).map((out) => ({
+    key: out.path,
+    name: out.path ? conflictName(out.path, names) : words.left.everything,
+    why: why[out.reason] ?? words.left.other,
+    where: out.onTheMac ? words.left.onTheMac : words.left.here,
+  }));
+  const more = state.left.length - rows.length;
+  return { rows, more: more > 0 ? fill(words.left.more, { count: more }) : null };
+}
+
 export interface SheetRow {
   readonly key: string;
   readonly mine: string;
@@ -166,6 +204,8 @@ export interface SheetItem {
   readonly path: string;
   /** The note both changed, when it is a note: her choice settles that note. */
   readonly noteId: string | null;
+  /** What her choice carries, so that it settles what she is shown and nothing else. */
+  readonly stamp: string;
   readonly name: string;
   readonly title: string;
   readonly lead: string;
@@ -190,6 +230,7 @@ function noteItem(conflict: ConflictView, note: NoteConflict, name: string): She
   return {
     path: conflict.path,
     noteId: note.id,
+    stamp: conflict.stamp,
     name,
     title: fill(words.sheet.noteTitle, { name }),
     lead: words.sheet.noteLead,
@@ -208,6 +249,7 @@ export function sheetItem(conflict: ConflictView, names: Names): SheetItem {
   return {
     path: conflict.path,
     noteId: null,
+    stamp: conflict.stamp,
     name,
     title: fill(words.sheet.title, { name }),
     lead: words.sheet.lead,
@@ -226,10 +268,19 @@ export function conflictOf(state: SyncStateView, work: string, part: string): Co
 
 // ---- When a sync runs ----
 
-export type Why = 'foreground' | 'saved' | 'choice' | 'first-copy' | 'manual';
+export type Why = 'foreground' | 'saved' | 'choice' | 'first-copy' | 'manual' | 'retry';
 
 /** How long after a save the sync waits, so that typing is not interrupted and several saves go together. */
 export const AFTER_SAVE_MS = 5_000;
+
+/** How often, with the app open, a Mac that was away is looked for and what did not pass is tried again. */
+export const RETRY_MS = 30_000;
+
+/** The Mac was met and nothing can pass now, which may change without the phone doing anything. */
+export const isAway = (link: LinkState): boolean => link.kind === 'offline' || link.kind === 'slow' || link.kind === 'otherSpace';
+
+/** What stopped a sync and passes by itself. The rest waits for her: trying again would find the same. */
+export const isPassing = (problem: SyncProblem | null): boolean => problem === null || ['otherSpace', 'noSpace', 'busy', 'changed', 'dropped'].includes(problem);
 
 export interface Situation {
   readonly running: boolean;
@@ -249,9 +300,11 @@ export interface Clock {
 }
 
 /** Asks for syncs and runs them by the rule: at once when the app comes forward, a few seconds after a save (the last save restarts the
- * wait), and only when `mayRun`. A request that cannot run now is dropped; the next foreground or save asks again. */
+ * wait), and only when `mayRun`. A request that cannot run now is owed: it runs once the sync that is running ends, or the Mac is back. */
 export class SyncSchedule {
   private waiting: unknown = null;
+  private owed = false;
+  private stopped = false;
 
   constructor(
     private readonly run: (why: Why) => void,
@@ -265,12 +318,36 @@ export class SyncSchedule {
       this.cancel();
       this.waiting = this.clock.set(() => {
         this.waiting = null;
-        if (mayRun(this.situation())) this.run('saved');
+        this.start('saved');
       }, this.delay);
       return;
     }
     this.cancel();
-    if (mayRun(this.situation())) this.run(why);
+    this.start(why);
+  }
+
+  private start(why: Why): void {
+    this.owed = !mayRun(this.situation());
+    if (this.owed) return;
+    this.stopped = false;
+    this.run(why);
+  }
+
+  /** The sync that ran ended: well, or stopped by something that passes. What was asked while it ran is run now, unless it was stopped:
+   * then the next try is a later one. */
+  ended(how: 'well' | 'stopped' | 'refused'): void {
+    this.stopped = how === 'stopped';
+    if (how === 'well' && this.owed) this.start('retry');
+  }
+
+  /** The Mac answers: what could not be asked while it was away is asked now. */
+  met(): void {
+    if (this.owed && !this.stopped) this.start('retry');
+  }
+
+  /** Time went by with the app open: what is owed or was stopped is tried again. */
+  again(): void {
+    if ((this.owed || this.stopped) && this.waiting === null) this.start('retry');
   }
 
   cancel(): void {

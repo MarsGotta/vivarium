@@ -6,7 +6,7 @@ mod locations;
 mod reorder;
 pub(crate) use edit::{archive, delete, removal, rename, restore, set_type};
 pub(crate) use locations::{LOCATIONS, Locations};
-pub(crate) use reorder::{landing, movable, move_branch};
+pub(crate) use reorder::{follow_references, landing, movable, move_branch};
 
 use std::ffi::OsString;
 use std::fs;

@@ -120,6 +120,23 @@ impl Engine {
         drop(keep(root, &all));
     }
 
+    /// What waits of a work goes by the name its folder has now.
+    pub(super) fn tree_records_go_by(root: &Path, from: &str, to: &str) {
+        if from.contains('/') {
+            return;
+        }
+        let _kept = guard(&KEPT);
+        let mut all = waiting(root);
+        let of_it = all.iter_mut().filter(|item| item.record.work_id == from);
+        if of_it
+            .map(|item| to.clone_into(&mut item.record.work_id))
+            .count()
+            > 0
+        {
+            drop(keep(root, &all));
+        }
+    }
+
     /// Whether the record of `work_id` can go: the Mac holds the tree as the phone last had it from the Mac, and no text of it waits
     /// for her choice.
     fn record_ready(&self, root: &Path, work_id: &str) -> Ready {

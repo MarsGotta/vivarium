@@ -403,7 +403,7 @@ test('listen-5 · complete playback leaves every file byte-identical and makes n
     await openListenPart(browser, first);
     await network.start(browser);
     const before = snapshot(space, { skipGit: false });
-    const noWrites = watchListenWrites(t, space, ['', ...Object.keys(before)]);
+    const noWrites = watchListenWrites(space, ['', ...Object.keys(before)]);
     await startListening(browser);
     await waitForHighlight(browser, first);
     await waitForHighlight(browser, last);

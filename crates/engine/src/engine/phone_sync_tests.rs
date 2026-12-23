@@ -6,7 +6,7 @@ use std::error::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, SystemTime};
 
@@ -107,7 +107,9 @@ fn mac_side() -> Result<Side, Box<dyn Error>> {
 
 /// A phone with a space and no works.
 fn phone_side() -> Result<Side, Box<dyn Error>> {
-    let root = tempfile::tempdir()?;
+    // A folder on a volume that tells case apart, as an iPhone's does, when one is given.
+    let root = std::env::var_os("VIVARIUM_TEST_PHONE_DIR")
+        .map_or_else(tempfile::tempdir, tempfile::tempdir_in)?;
     write_all(root.path(), &[("vivarium.yml", SPACE.as_bytes().to_vec())])?;
     let (events, receiver) = mpsc::channel();
     let engine = Engine::start_on_phone(events, || "2026-12-21T10:05:00Z".to_owned())?;
@@ -207,6 +209,32 @@ impl World {
             .await
     }
 
+    /// She chooses in the sheet of a text that waits, over what it shows her.
+    pub(super) fn choose(&self, path: &str, choice: SyncChoice) -> Test {
+        let conflicts = self.phone.engine.sync_state()?.conflicts;
+        let shown = conflicts
+            .iter()
+            .find(|one| one.path == path && one.note.is_none())
+            .ok_or("no sheet")?;
+        Ok(self
+            .phone
+            .engine
+            .resolve_sync_conflict(path, choice, &shown.stamp)?)
+    }
+
+    /// She chooses in the sheet of a note that waits, over what it shows her.
+    pub(super) fn choose_note(&self, path: &str, id: &str, choice: SyncChoice) -> Test {
+        let conflicts = self.phone.engine.sync_state()?.conflicts;
+        let shown = conflicts
+            .iter()
+            .find(|one| one.path == path && one.note.as_ref().is_some_and(|note| note.id == id))
+            .ok_or("no sheet")?;
+        Ok(self
+            .phone
+            .engine
+            .resolve_note_conflict(path, id, choice, &shown.stamp)?)
+    }
+
     /// What the phone's engine holds of a part, saved as the author's typing would.
     fn type_in_phone(&self, paragraph: usize, text: &str) -> Test {
         use crate::payload::{Block, BlockEdit, Run};
@@ -231,6 +259,19 @@ impl World {
         self.phone.engine.version(Moment::Now);
         Ok(())
     }
+}
+
+/// Starts the engine of a side again, as after its app was closed.
+fn start_again(side: &mut Side, phone: bool) -> Test {
+    let (events, receiver) = mpsc::channel();
+    side.engine = if phone {
+        Engine::start_on_phone(events, || "2026-12-21T10:05:00Z".to_owned())?
+    } else {
+        Engine::start(events, || "2026-12-21T10:00:00Z".to_owned())?
+    };
+    side.engine.open_space(side.root.path());
+    side._events = receiver;
+    Ok(())
 }
 
 fn tree(root: &Path) -> Result<BTreeMap<String, Vec<u8>>, Box<dyn Error>> {
@@ -481,10 +522,7 @@ fn assert_the_phone_holds_both_versions(world: &World) -> Test {
 
 /// She keeps hers: it is a change like any other and goes at the next sync.
 async fn assert_keeping_hers_goes_at_the_next_sync(world: &World, mine: &[u8]) -> Test {
-    world
-        .phone
-        .engine
-        .resolve_sync_conflict("work/branches/part-1.md", SyncChoice::Mine)?;
+    world.choose("work/branches/part-1.md", SyncChoice::Mine)?;
     assert!(world.phone.engine.sync_state()?.conflicts.is_empty());
     assert_eq!(world.phone.engine.sync_state()?.files, 1);
     let report = world.sync().await?;
@@ -494,43 +532,34 @@ async fn assert_keeping_hers_goes_at_the_next_sync(world: &World, mine: &[u8]) -
     Ok(())
 }
 
-/// The phone and the Mac each rewrite the second paragraph; says the phone's part, the Mac's part and what the Mac's version holds.
-fn both_change_the_second_paragraph(
-    world: &World,
-) -> Result<(Vec<u8>, String, String), Box<dyn Error>> {
+/// The phone and the Mac each rewrite the second paragraph; says the phone's part and the Mac's part.
+fn both_change_the_second_paragraph(world: &World) -> Result<(Vec<u8>, String), Box<dyn Error>> {
     world.type_in_phone(1, "Segunda frase, como la quiere el móvil.")?;
     let mine = world.phone.read("work/branches/part-1.md")?;
     let macs = TEXT.replace("la del medio.", "como la quiere el Mac.");
     fs::write(world.mac.path("work/branches/part-1.md"), &macs)?;
-    let head = git(
-        world.mac.root.path(),
-        &["rev-parse", "HEAD:work/branches/part-1.md"],
-    )?;
-    Ok((mine, macs, head))
+    Ok((mine, macs))
 }
 
-/// Neither side's text changed, and the Mac recorded nothing for the file.
-fn assert_neither_side_changed(world: &World, mine: &[u8], macs: &str, head: &str) -> Test {
+/// Neither side's text changed, and the Mac recorded for the file only its own text, which the phone will be based on once she chooses.
+fn assert_neither_side_changed(world: &World, mine: &[u8], macs: &str) -> Test {
     assert_eq!(world.phone.read("work/branches/part-1.md")?, mine);
     assert_eq!(world.mac.text("work/branches/part-1.md")?, macs);
-    assert_eq!(
-        git(
-            world.mac.root.path(),
-            &["rev-parse", "HEAD:work/branches/part-1.md"]
-        )?,
-        head,
-        "the Mac recorded nothing for that file"
-    );
+    let recorded = git(
+        world.mac.root.path(),
+        &["show", "HEAD:work/branches/part-1.md"],
+    )?;
+    assert_eq!(recorded, macs.trim_end());
     Ok(())
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_same_paragraph_changed_on_both_sides_is_left_to_the_author() -> Test {
     let world = world_synced().await?;
-    let (mine, macs, head) = both_change_the_second_paragraph(&world)?;
+    let (mine, macs) = both_change_the_second_paragraph(&world)?;
     let report = world.sync().await?;
     assert_eq!(report.conflicts, 1);
-    assert_neither_side_changed(&world, &mine, &macs, &head)?;
+    assert_neither_side_changed(&world, &mine, &macs)?;
     assert_the_phone_holds_both_versions(&world)?;
     // Syncing again changes nothing and the choice is still hers.
     let again = world.sync().await?;
@@ -546,10 +575,7 @@ async fn choosing_the_macs_text_replaces_hers_and_nothing_more_travels() -> Test
     let macs = TEXT.replace("la del medio.", "del Mac.");
     fs::write(world.mac.path("work/branches/part-1.md"), &macs)?;
     world.sync().await?;
-    world
-        .phone
-        .engine
-        .resolve_sync_conflict("work/branches/part-1.md", SyncChoice::Mac)?;
+    world.choose("work/branches/part-1.md", SyncChoice::Mac)?;
     assert_eq!(world.phone.text("work/branches/part-1.md")?, macs);
     let report = world.sync().await?;
     assert_eq!((report.conflicts, report.taken), (0, 0));
@@ -574,7 +600,10 @@ fn begin_with(path: &str, hash: &str) -> crate::sync::Begin {
             hash: Some(hash.to_owned()),
             size: 3,
         }],
+        later: Vec::new(),
+        places: Vec::new(),
         device: "iPhone".to_owned(),
+        id: String::new(),
     }
 }
 
@@ -602,6 +631,7 @@ async fn assert_paths_outside_are_refused(world: &World, hash: &str) -> Test {
             Call::Read {
                 path: path.to_owned(),
                 offset: 0,
+                base: None,
             },
         )
         .await?;
@@ -617,6 +647,7 @@ async fn assert_links_are_not_followed(world: &World, outside: &Path, hash: &str
         Call::Read {
             path: "work/leak.md".to_owned(),
             offset: 0,
+            base: None,
         },
     )
     .await?;
@@ -694,18 +725,15 @@ impl SyncHost for Hostile {
         };
         match call {
             Call::Sync { .. } => Reply::Merged {
-                merged: crate::sync::Merged {
-                    commit: String::new(),
+                merged: Box::new(crate::sync::Merged {
                     files: vec![
                         file("../evil.md"),
                         file("/tmp/evil.md"),
                         file(".git/config"),
                         file("work/ok.md"),
                     ],
-                    conflicts: Vec::new(),
-                    taken: 0,
-                    space: None,
-                },
+                    ..Default::default()
+                }),
             },
             Call::Read { .. } => Reply::Chunk {
                 path: String::new(),
@@ -717,7 +745,7 @@ impl SyncHost for Hostile {
             Call::NoteDigests => Reply::NoteDigests {
                 parts: [("../evil.md".to_owned(), store::hash(b"x"))].into(),
             },
-            Call::Notes { .. } => Reply::refused("bad"),
+            Call::Notes { .. } | Call::Took { .. } => Reply::refused("bad"),
         }
     }
 }
@@ -741,31 +769,60 @@ struct Stalls {
     when: fn(&Call) -> bool,
     after: usize,
     seen: AtomicUsize,
+    stalled: Arc<AtomicBool>,
+}
+
+/// A world whose Mac stops answering once, and what says that it has.
+async fn world_that_stalls(
+    when: fn(&Call) -> bool,
+    after: usize,
+) -> Result<(World, Arc<AtomicBool>), Box<dyn Error>> {
+    let stalled = Arc::new(AtomicBool::new(false));
+    let host = |inner| {
+        Arc::new(Stalls {
+            inner,
+            when,
+            after,
+            seen: AtomicUsize::new(0),
+            stalled: Arc::clone(&stalled),
+        }) as Arc<dyn SyncHost>
+    };
+    Ok((world_with(host).await?, Arc::clone(&stalled)))
 }
 
 impl SyncHost for Stalls {
     fn serve(&self, context: &SyncContext<'_>, call: Call) -> Reply {
         if (self.when)(&call) && self.seen.fetch_add(1, Ordering::SeqCst) == self.after {
+            self.stalled.store(true, Ordering::SeqCst);
             std::thread::sleep(Duration::from_secs(2));
         }
         self.inner.serve(context, call)
     }
 }
 
-async fn cut_short(world: &World) -> Result<(), Box<dyn Error>> {
-    let cut = tokio::time::timeout(Duration::from_millis(700), world.sync()).await;
-    assert!(cut.is_err(), "the sync was meant to be cut short");
-    Ok(())
+/// Starts a sync and drops it once the Mac has stopped answering.
+async fn cut_short(world: &World, stalled: &AtomicBool) -> Result<(), Box<dyn Error>> {
+    let stops = async {
+        while !stalled.load(Ordering::SeqCst) {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    tokio::select! {
+        done = world.sync() => Err(format!("the sync was meant to be cut short: {done:?}").into()),
+        () = stops => Ok(()),
+    }
 }
 
-/// Every file the phone has is whole, and its base was not moved on.
-fn assert_the_phone_is_whole_and_not_moved_on(world: &World) -> Test {
-    for (path, bytes) in tree(world.phone.root.path())? {
-        if let Ok(mac) = world.mac.read(&path) {
-            assert_eq!(bytes, mac, "{path} is half written");
-        }
+/// Every file the phone has is whole, and it counts as held by both the ones it has and no other.
+fn assert_the_phone_is_whole_and_counts_what_it_has(world: &World) -> Test {
+    let (_, base) = world.phone.engine.phone_base()?;
+    let there = tree(world.phone.root.path())?;
+    for (path, bytes) in &there {
+        assert_eq!(bytes, &world.mac.read(path)?, "{path} is half written");
+        assert_eq!(base.get(path), Some(&store::hash(bytes)), "{path}");
     }
-    assert_eq!(world.phone.engine.phone_base()?.0, "");
+    assert_eq!(base.len(), there.len());
+    assert!(there.len() < 4, "the copy was cut");
     assert_eq!(tree(world.mac.root.path())?.len(), 4);
     Ok(())
 }
@@ -773,17 +830,9 @@ fn assert_the_phone_is_whole_and_not_moved_on(world: &World) -> Test {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_connection_dropped_while_receiving_leaves_both_sides_whole_and_the_next_sync_finishes()
 -> Test {
-    let world = world_with(|engine| {
-        Arc::new(Stalls {
-            inner: engine,
-            when: |call| matches!(call, Call::Read { .. }),
-            after: 3,
-            seen: AtomicUsize::new(0),
-        })
-    })
-    .await?;
-    cut_short(&world).await?;
-    assert_the_phone_is_whole_and_not_moved_on(&world)?;
+    let (world, stalled) = world_that_stalls(|call| matches!(call, Call::Read { .. }), 3).await?;
+    cut_short(&world, &stalled).await?;
+    assert_the_phone_is_whole_and_counts_what_it_has(&world)?;
     tokio::time::sleep(Duration::from_secs(2)).await;
     world.sync().await?;
     assert_eq!(tree(world.phone.root.path())?, tree(world.mac.root.path())?);
@@ -796,15 +845,7 @@ async fn a_connection_dropped_while_receiving_leaves_both_sides_whole_and_the_ne
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_connection_dropped_while_sending_resumes_and_the_mac_took_nothing_half() -> Test {
-    let world = world_with(|engine| {
-        Arc::new(Stalls {
-            inner: engine,
-            when: |call| matches!(call, Call::Put { .. }),
-            after: 1,
-            seen: AtomicUsize::new(0),
-        })
-    })
-    .await?;
+    let (world, stalled) = world_that_stalls(|call| matches!(call, Call::Put { .. }), 1).await?;
     world.sync().await?;
     // A picture bigger than one piece, changed on the phone.
     let mut changed = media();
@@ -812,7 +853,7 @@ async fn a_connection_dropped_while_sending_resumes_and_the_mac_took_nothing_hal
     changed[400_000] ^= 0xff;
     fs::write(world.phone.path("work/media/cover.bin"), &changed)?;
     let before = tree(world.mac.root.path())?;
-    cut_short(&world).await?;
+    cut_short(&world, &stalled).await?;
     assert_eq!(
         tree(world.mac.root.path())?,
         before,
@@ -854,10 +895,6 @@ async fn what_the_phone_keeps_for_itself_never_enters_the_macs_history() -> Test
 /// Once she stops typing on the Mac, the same change goes in.
 async fn assert_the_change_goes_in_once_she_stops(world: &World) -> Test {
     let mine = world.phone.read("work/branches/part-1.md")?;
-    world
-        .phone
-        .engine
-        .resolve_sync_conflict("work/branches/part-1.md", SyncChoice::Mine)?;
     world.mac.engine.close_work();
     let report = world.sync().await?;
     assert_eq!((report.taken, report.conflicts), (1, 0));
@@ -866,7 +903,7 @@ async fn assert_the_change_goes_in_once_she_stops(world: &World) -> Test {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_part_open_on_the_mac_with_text_being_typed_is_a_conflict_not_a_write() -> Test {
+async fn a_part_open_on_the_mac_with_text_being_typed_waits_and_is_not_a_conflict() -> Test {
     let world = world_synced().await?;
     // The author is typing in the part on the Mac; what she typed is not in the file yet.
     world.mac.engine.open_branch("work", PART)?;
@@ -874,7 +911,8 @@ async fn a_part_open_on_the_mac_with_text_being_typed_is_a_conflict_not_a_write(
     world.type_in_phone(0, "Primera frase, del móvil.")?;
     let before = world.mac.read("work/branches/part-1.md")?;
     let report = world.sync().await?;
-    assert_eq!((report.taken, report.conflicts), (0, 1));
+    // It was asked about as a conflict: but only the phone changed the part, and it may well join with what she is typing.
+    assert_eq!((report.taken, report.conflicts, report.left), (0, 0, 1));
     assert_eq!(world.mac.read("work/branches/part-1.md")?, before);
     assert!(
         world
@@ -988,6 +1026,16 @@ async fn a_tree_created_on_the_phone_reaches_the_mac_with_its_files_and_is_recor
     Ok(())
 }
 
+mod choices;
+mod cuts;
+mod history;
+mod left_out;
+pub(super) mod lossy;
+mod model;
+mod moves;
+mod rounds;
+mod start_over;
+mod waiting;
 /// Asks the Mac's team one thing, as the phone's screens do.
 async fn ask_ai(
     world: &World,

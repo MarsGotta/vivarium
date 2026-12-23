@@ -249,8 +249,8 @@ fn another_mac(said: &'static [u8]) -> Result<(Identity, u16), Box<dyn std::erro
 async fn a_mac_of_another_version_is_told_as_that() -> Tested {
     let mine = phone("Mío")?;
     for said in [
-        br#"{"type":"hello","protocol":5,"name":"Mac","claude":true,"codex":false}"#.as_slice(),
-        br#"{"type":"hello","protocol":7,"name":"Mac","claude":true,"codex":false,"more":1}"#,
+        br#"{"type":"hello","protocol":6,"name":"Mac","claude":true,"codex":false}"#.as_slice(),
+        br#"{"type":"hello","protocol":8,"name":"Mac","claude":true,"codex":false,"more":1}"#,
         br#"{"type":"unknown"}"#,
     ] {
         let (mac, port) = another_mac(said)?;
@@ -261,6 +261,30 @@ async fn a_mac_of_another_version_is_told_as_that() -> Tested {
         };
         assert_eq!(hello(&mine, &target).await, Err(ClientError::Version));
     }
+    Ok(())
+}
+
+/// What a phone of the last version sends to begin a sync, as it was on the wire.
+const LAST_SYNC: &[u8] =
+    br#"{"type":"sync","space":null,"call":{"type":"sync","begin":{"baseCommit":"","base":{},
+    "changed":[{"path":"work/a.md","hash":null,"size":0}],"snapshots":[],"device":"iPhone"}}}"#;
+
+/// A sync of the last version and one of this say other things with the same words: neither side begins the other's, and the phone is
+/// told that one of the two is older.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_sync_with_an_app_of_the_last_version_does_not_begin() -> Tested {
+    let folder = tempfile::tempdir()?;
+    let mac = mac_in(&folder)?;
+    let mine = paired_phone(&mac, "Mío").await?;
+    let port = mac.hub.port().ok_or("no port")?;
+    let mut stream = bare(&mine, port, &mac).await?;
+    let said = says(&mut stream, LAST_SYNC).await?;
+    assert_eq!(said, br#"{"type":"unknown"}"#);
+    // And its Mac does not know how this one begins.
+    let last: serde_json::Value = serde_json::from_slice(LAST_SYNC)?;
+    let begin = serde_json::from_value(last["call"]["begin"].clone())?;
+    let ours = serde_json::to_value(Call::Sync { begin })?;
+    assert_ne!(ours["type"], last["call"]["type"]);
     Ok(())
 }
 

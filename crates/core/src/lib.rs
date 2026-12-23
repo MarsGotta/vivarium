@@ -24,6 +24,7 @@ mod error;
 mod frontmatter;
 mod functions;
 mod inline;
+mod join;
 mod kit;
 mod knowledge;
 mod labels;
@@ -63,6 +64,7 @@ mod scene_time;
 mod scene_title;
 mod scenes;
 mod setups;
+mod similar;
 mod story_time;
 mod style;
 mod view_marks;
@@ -115,6 +117,7 @@ pub use functions::{
     MOVES, Move, PartFacts, QuietRun, StalledArc, quiet_runs, read_moves, stalled_arcs, with_moves,
 };
 pub use inline::{Run, parse_runs};
+pub use join::{Contested, JoinSide, Joined, compare_texts, join_texts};
 pub use kit::{
     BibleHint, BringIn, Gender, GraphType, KindWords, Kit, LegacyMark, LinkLabel, NodeType,
     Numbering, NumberingMode, Numerals, RetiredWords, valid_type_id,
@@ -134,8 +137,8 @@ pub use media::{
     numbered_name, parse_media_line, safe_name, with_media_paths_rewritten, with_media_stand_ins,
 };
 pub use mentions::{
-    Appearance, MentionNames, UnknownName, alias_in_name, fold as normalize_name, same_name,
-    unknown_names,
+    Appearance, MentionNames, UnknownName, alias_in_name, composed, fold as normalize_name,
+    same_name, unknown_names,
 };
 pub use norm::{Piece, Slip, SlipKind, check, fix_rich};
 pub use notebook::{with_list, with_text as with_entry_text};
@@ -149,8 +152,8 @@ pub use outputs::{
     pdf_output_with_cover,
 };
 pub use pace::{
-    Buffer, Day as CalendarDay, Rhythm, WEEK_DAYS, buffer, clock_time, forecast, rhythm,
-    typical_length, week, week_start,
+    Buffer, Day as CalendarDay, Rhythm, WEEK_DAYS, buffer, clock_time, forecast, instant_of,
+    instant_text, rhythm, typical_length, week, week_start,
 };
 pub use paragraph_change::{
     BlockShape, ParagraphError, ParagraphPlace, change_paragraph, holds_paragraphs, shape_of,
@@ -191,6 +194,7 @@ pub use scene_title::scene_title;
 pub use scenes::mark_breaks;
 pub use scenes::{Said, Scene, SceneError, SceneMeta, marker_comment};
 pub use setups::{SetupFinding, SetupGap, SetupSpot, Standing, setup_findings};
+pub use similar::{is_same_text, shares_a_paragraph};
 pub use story_time::{ORDER_SPACE, StoryClock, StoryTime, StoryVocabulary, order_between};
 pub use style::{
     Caps, Dialect, DialectKind, DialectSlip, EVERYWHERE, Motif, PartText, StyleFinding, StyleKind,

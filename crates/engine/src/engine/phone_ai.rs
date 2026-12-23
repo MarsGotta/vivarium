@@ -10,6 +10,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -53,6 +54,8 @@ pub(crate) struct PhoneAi {
     flushing: tokio::sync::Mutex<()>,
     /// Held across a sync of the phone, so that the ones the app starts and the ones a request starts go one after the other.
     pub(super) syncing: tokio::sync::Mutex<()>,
+    /// How many things the syncs of this phone brought from its Mac (`Engine::arrivals`).
+    arrivals: AtomicU64,
     /// The canon attributions the Mac runs for phones.
     pub(super) attributions: super::phone_entries::Attributions,
     /// The proposals for a folder being brought in that the Mac runs for phones.
@@ -961,6 +964,24 @@ impl Engine {
         self.settle(root, id, Some((state, why)))
             .map_err(unwritten)?;
         Ok(taken)
+    }
+
+    /// Something came from the Mac and is on the phone: her screens show what was there before.
+    pub(super) fn arrived(&self) {
+        self.phone_ai.arrivals.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// How many things have come from the Mac since the app opened, by any sync: the ones the app starts, the ones a request for the
+    /// Mac starts and the ones that were cut. When it is not what it was, what the screens read is old.
+    #[must_use]
+    pub fn arrivals(&self) -> u64 {
+        self.phone_ai.arrivals.load(Ordering::Relaxed)
+    }
+
+    /// Keeps the phone from sending or syncing while this is held; nothing while it does either.
+    pub(super) fn phone_is_quiet(&self) -> Option<[tokio::sync::MutexGuard<'_, ()>; 2]> {
+        let sending = self.phone_ai.flushing.try_lock().ok()?;
+        Some([sending, self.phone_ai.syncing.try_lock().ok()?])
     }
 
     /// Asks the Mac one thing that is not kept in the queue (following a run, reading conversations, deciding on a proposal),

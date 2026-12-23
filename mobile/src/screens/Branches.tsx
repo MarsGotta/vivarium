@@ -11,6 +11,7 @@ import { Icon } from '../ui/Icon';
 import { Card, Eyebrow, Group, Row, Sec, prose } from '../ui/kit';
 import { NavBar, PhoneBody, PhoneScreen } from '../shell/phone';
 import { SideRow, SideSec } from '../shell/wide';
+import { NoTree } from './NoTree';
 
 /** What the «Seguir en…» card does: it opens the part she follows, when the engine says which one that is. */
 function followed(follow: FollowCard, write: (row: Pick<BranchRow, 'id' | 'label'>) => void): (() => void) | undefined {
@@ -51,6 +52,33 @@ function useBranches() {
   return { model, toggle, write, writing, openDocument };
 }
 
+/** The part she follows, to go on from there. */
+function Followed({ follow, write }: { follow: FollowCard | null; write: (row: Pick<BranchRow, 'id' | 'label'>) => void }) {
+  const p = usePalette();
+  if (!follow) return null;
+  return (
+    <Card wash onPress={followed(follow, write)} testID="follow" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View style={{ flex: 1 }}>
+        <Eyebrow color={p.moss}>{follow.eyebrow}</Eyebrow>
+        <Text style={[prose(), { fontSize: 20, lineHeight: 26, marginTop: 2, color: p.ink }]}>{follow.title}</Text>
+        {follow.line ? <Text style={{ fontSize: 14, lineHeight: 21, marginTop: 4, color: p.ink2 }}>{follow.line}</Text> : null}
+      </View>
+      <Icon name="chevron-right" size={16} color={p.ink4} />
+    </Card>
+  );
+}
+
+/** The iPad's page while no part is open, beside the sidebar's list. */
+export function BranchesPage() {
+  const { model, write } = useBranches();
+  return (
+    <View style={{ width: '100%', maxWidth: 616, alignSelf: 'center', paddingHorizontal: 28, paddingTop: 12 }}>
+      <NoTree />
+      <Followed follow={model?.follow ?? null} write={write} />
+    </View>
+  );
+}
+
 export function PhoneBranches() {
   const p = usePalette();
   const { model, toggle, write, openDocument } = useBranches();
@@ -73,16 +101,8 @@ export function PhoneBranches() {
         }
       />
       <PhoneBody>
-        {model?.follow ? (
-          <Card wash onPress={followed(model.follow, write)} testID="follow" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={{ flex: 1 }}>
-              <Eyebrow color={p.moss}>{model.follow.eyebrow}</Eyebrow>
-              <Text style={[prose(), { fontSize: 20, lineHeight: 26, marginTop: 2, color: p.ink }]}>{model.follow.title}</Text>
-              {model.follow.line ? <Text style={{ fontSize: 14, lineHeight: 21, marginTop: 4, color: p.ink2 }}>{model.follow.line}</Text> : null}
-            </View>
-            <Icon name="chevron-right" size={16} color={p.ink4} />
-          </Card>
-        ) : null}
+        <NoTree />
+        <Followed follow={model?.follow ?? null} write={write} />
         {model && (model.outline || model.documents.length) ? (
           <Group style={{ marginTop: 14 }}>
             {model.outline ? <Row icon="list-ordered" title={model.outline.name} detail={model.outline.meta} chevron="right" onPress={() => openDocument('outline')} testID="outline" /> : null}
@@ -94,6 +114,7 @@ export function PhoneBranches() {
         {model ? (
           <>
             <Sec>{model.heading}</Sec>
+            {model.rows.length === 0 ? <Text style={{ fontSize: 15, lineHeight: 21, paddingHorizontal: 4, color: p.ink3 }}>{branches.none}</Text> : null}
             <Group testID="branch-rows">
               {model.rows.map((row) => (
                 <Row

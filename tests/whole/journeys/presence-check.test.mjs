@@ -105,7 +105,14 @@ test('presence-4 · Comprobar checks the scenes of the part in the editor and an
   await press(browser, 'Comprobar quién está', panel);
   await eventually(() => within(browser, panel), (text) => text.includes('Leerá 3 escenas de 1 parte.'), { message: 'what it will read' });
   await press(browser, 'Comprobar', panel);
-  await eventually(() => cards(browser, panel), (shown) => shown.length === 1, { message: 'the proposal in the panel', timeout: 30_000 });
+  // Opening Comprobar starts the consistency pass, and only one AI task runs at a time: while it does, the panel asks her to try later.
+  await eventually(async () => {
+    if ((await within(browser, panel)).includes('Hay otra tarea de la IA en marcha')) {
+      await press(browser, 'Comprobar quién está', panel);
+      await press(browser, 'Comprobar', panel);
+    }
+    return cards(browser, panel);
+  }, (shown) => shown.length === 1, { message: 'the proposal in the panel', timeout: 30_000 });
   await press(browser, 'Aceptar', panel);
   await eventually(() => part2(space), (text) => text.includes('present-ai: Iris Calloway'), { message: 'the accepted name in the file', timeout: 30_000 });
   // The editor opened the part again from what was saved: it still shows the prose and nothing is lost.

@@ -24,6 +24,7 @@ import { decisionCount, savedDay, viewDay } from '@ui/rules/document-views';
 import { agreeing, composition, reached, shapeOf, stopDay, storyRange, unitFoot, unitsDone, columnMeta, visibleLines, type Shape } from '@ui/rules/outline-views';
 import { markdownLine } from '@ui/rules/markdown';
 import { richText } from '@ui/rules/rich';
+import { calendarOf } from '@ui/rules/time';
 import { dialPercent, firstName, foundLine, practisedSince, quotedExample, settledLine, settledRange, workedLine } from '@ui/rules/tone-guide';
 import { feedLines, headingDay, lastCloseLine, partLine, planHeading, bufferLine, seasonMeta, publishedLine, forecastLine, weekLine, progressLabel, sinceHeading, stripState, stripTitle, todayHeading, wordsLine, prepareLabel, noteWhen, decisionLine, threadLine, practiceWords, unitOf as whereUnit, type FeedLine, type Unit } from '@ui/rules/where-we-are';
 
@@ -176,7 +177,7 @@ function decisionCard(decision: ZeedDecisionView, index: number, year: number): 
 }
 
 export function zeedModel(zeed: ZeedView, savedAt: number, now: number): ZeedModel {
-  const year = new Date(now * 1000).getUTCFullYear();
+  const year = calendarOf(now).year;
   const links = zeed.links;
   return {
     eyebrow: zeed.label,
@@ -326,7 +327,7 @@ function practiceModel(item: GuideItemView, first: boolean, year: number): Pract
 }
 
 export function guideModel(guide: GuideView, author: string, savedAt: number, now: number): GuideModel {
-  const year = new Date(now * 1000).getUTCFullYear();
+  const year = calendarOf(now).year;
   const [first, ...rest] = guide.now;
   const quote = guide.quote;
   return {

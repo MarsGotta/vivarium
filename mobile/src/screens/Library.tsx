@@ -75,15 +75,16 @@ function useCards(): { cards: LibraryCard[]; ready: boolean; open: (id: string) 
   };
 }
 
-/** The quiet line of the first copy: the phone has no works yet and its Mac is sending them. */
-function useFirstCopyLine(): string | null {
+/** The quiet line in place of the trees: the space could not be read, or the phone has no works yet and its Mac is sending them. */
+export function useFirstCopyLine(): string | null {
   const { mac } = useHub();
-  const { reading } = useSpace();
+  const { reading, failure } = useSpace();
   const { running, progress, problem } = useSync();
+  if (failure) return library.unread;
   return firstCopyLine({ paired: mac !== null, works: reading?.works.length ?? 0, running, progress, problem });
 }
 
-function FirstCopy({ line }: { line: string | null }) {
+export function FirstCopy({ line }: { line: string | null }) {
   const p = usePalette();
   if (!line) return null;
   return (

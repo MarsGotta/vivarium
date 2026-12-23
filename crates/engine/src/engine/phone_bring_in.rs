@@ -11,7 +11,6 @@
 //! converts a file.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
@@ -20,6 +19,8 @@ use serde::{Deserialize, Serialize};
 
 use super::phone_ai::{guard, remember, seen};
 use super::{Engine, SyncError, lock};
+use vivarium_core::normalize_name;
+
 use crate::error::EngineError;
 use crate::hub::{Identity, MacTarget};
 use crate::mac_ai::AiContext;
@@ -264,6 +265,8 @@ pub enum LeftWhy {
     TooBig,
     /// It is in iCloud and not on this device yet.
     NotDownloaded,
+    /// Another one beside it has the same name but for case or accents, and they cannot be together on the Mac.
+    SameName,
     /// It could not be read, or its path is not one that travels.
     Unreadable,
 }
@@ -370,9 +373,12 @@ fn not_downloaded(name: &str) -> Option<&str> {
 fn walk(picked: &Directory, folder: &Path, listing: &mut Listing) -> std::io::Result<()> {
     let mut entries = picked.entries(folder)?;
     entries.sort();
+    let mut names = BTreeSet::new();
     for (name, is_dir) in entries {
         let Some(name) = name.to_str() else { continue };
-        if let Some(waiting) = not_downloaded(name) {
+        if !names.insert(normalize_name(name)) {
+            listing.leave(&folder.join(name), LeftWhy::SameName);
+        } else if let Some(waiting) = not_downloaded(name) {
             listing.leave(&folder.join(waiting), LeftWhy::NotDownloaded);
         } else if name.starts_with('.') {
             continue;
@@ -428,6 +434,8 @@ fn picked_name(source: &Path) -> Result<String, EngineError> {
 
 /// The first name the space has nothing under: the folder's own, then with `-2`, `-3`…
 fn free_name(space: &Path, wanted: &str) -> Option<String> {
+    let space = Directory::open(space).ok()?;
+    let free = |name: &Path| space.has_name(name).is_ok_and(|taken| !taken);
     (1..=NAMES)
         .map(|n| {
             if n == 1 {
@@ -436,11 +444,7 @@ fn free_name(space: &Path, wanted: &str) -> Option<String> {
                 format!("{wanted}-{n}")
             }
         })
-        .find(|name| {
-            travels(name)
-                && fs::symlink_metadata(space.join(name)).is_err()
-                && fs::symlink_metadata(space.join(STAGING).join(name)).is_err()
-        })
+        .find(|name| travels(name) && free(Path::new(name)) && free(&Path::new(STAGING).join(name)))
 }
 
 /// Removes, through the store, what an earlier copy left in the phone's hidden folder.

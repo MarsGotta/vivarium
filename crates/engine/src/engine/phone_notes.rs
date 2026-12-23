@@ -16,13 +16,16 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use vivarium_core::composed;
 
 use super::{Engine, Moment, SyncChoice, lock};
 use crate::comments::{self, Comment};
 use crate::error::EngineError;
 use crate::hub::Session;
-use crate::store::{self, Directory, hash, review};
-use crate::sync::{Call, MAX_FILES, Reply, relative};
+use crate::store::{self, Directory, Ledger, Planned, hash, review};
+use crate::sync::{
+    Agreed, Call, MAX_FILES, Places, Reply, SyncContext, moved_path, rekey, relative,
+};
 
 /// The most notes one part may carry.
 const MAX_NOTES: usize = 2_000;
@@ -54,6 +57,9 @@ pub struct PartNotes {
     pub base: BTreeMap<String, String>,
     /// The notes now.
     pub notes: Vec<Note>,
+    /// The id of the sync they go with, which the Mac notes what it takes under.
+    #[serde(default)]
+    pub sync: String,
 }
 
 /// One part's notes as the Mac holds them once it took the phone's in, and the notes both changed, which it left as it had them.
@@ -80,6 +86,14 @@ pub struct NoteConflict {
     pub mac: Option<Comment>,
 }
 
+impl NoteConflict {
+    /// What tells these two versions from any others: her choice carries it, and settles nothing else.
+    pub(super) fn stamp(&self) -> String {
+        let versions = (&self.mine, &self.mac);
+        hash(&serde_json::to_vec(&versions).unwrap_or_default())
+    }
+}
+
 /// A note that waits for her choice on the phone, with the Mac's version of it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Held {
@@ -104,6 +118,19 @@ fn hashes(notes: &[Note]) -> BTreeMap<String, String> {
 /// What a part's notes come to in one hash, from their ids and hashes.
 fn digest(hashes: &BTreeMap<String, String>) -> String {
     hash(&serde_json::to_vec(hashes).unwrap_or_default())
+}
+
+/// What both sides hold of a part's notes once the Mac took the phone's in and before the phone heard: the ones the phone said and the
+/// Mac has, and what both held before of the others.
+fn met(part: &PartNotes, mac: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    let phone = hashes(&part.notes);
+    let ids: BTreeSet<&String> = phone.keys().chain(mac.keys()).collect();
+    ids.into_iter()
+        .filter_map(|id| {
+            let said = phone.get(id).filter(|said| mac.get(id) == Some(*said));
+            Some((id.clone(), said.or_else(|| part.base.get(id))?.clone()))
+        })
+        .collect()
 }
 
 fn bounded(text: &str) -> bool {
@@ -297,6 +324,14 @@ fn walk(space: &Directory, top: &Path, folder: &Path, work: &str, found: &mut BT
 // Both sides
 // ---------------------------------------------------------------------------------------------------------------------
 
+/// The notes of a part the phone tells the Mac: its place on each side, what both agreed, and what the phone holds.
+struct DueNotes {
+    path: String,
+    on_the_mac: String,
+    base: BTreeMap<String, String>,
+    mine: Vec<Note>,
+}
+
 impl Engine {
     /// The works of the open space by their folders.
     fn work_ids(&self) -> Vec<String> {
@@ -352,7 +387,11 @@ impl Engine {
 
     /// Merges the phone's notes of a part into this side's under one hold of the work, so that nothing the author does meanwhile is
     /// written over: the ids both changed, and whether the notes changed here.
-    fn merge_part(&self, part: &PartNotes) -> Result<(Vec<String>, bool), EngineError> {
+    fn merge_part(
+        &self,
+        part: &PartNotes,
+        noted: &mut Option<Ledger>,
+    ) -> Result<(Vec<String>, bool), EngineError> {
         let (work, branch) =
             part_of(&part.path).ok_or_else(|| EngineError::Invalid(part.path.clone()))?;
         let mut state = lock(&self.state);
@@ -363,8 +402,22 @@ impl Engine {
         let _files = review::lock_at(&directory)?;
         let mac = notes_from(comments::notes_of(&directory, &branch)?);
         let (kept, conflicts) = merge(&part.base, &part.notes, &mac);
-        let wrote = comments::take_notes(&mut state.store, &directory, &branch, listed(kept))?;
-        Ok((conflicts, wrote))
+        let after = hashes(&kept);
+        let planned = Planned {
+            at: part.path.clone(),
+            before: Some(digest(&hashes(&mac))),
+            after: Some(digest(&after)),
+            agreed: vec![Agreed::Notes {
+                path: part.path.clone(),
+                notes: met(part, &after),
+            }],
+        };
+        let number = noted.as_mut().and_then(|note| note.plan([&planned]).ok());
+        let wrote = comments::take_notes(&mut state.store, &directory, &branch, listed(kept));
+        if let (Some(note), Some(number)) = (noted, number) {
+            drop(note.note(number, wrote.is_ok()));
+        }
+        Ok((conflicts, wrote?))
     }
 
     /// The parts of the open space whose leaves hold records.
@@ -398,12 +451,22 @@ impl Engine {
         Reply::NoteDigests { parts }
     }
 
+    /// Whether the notes of a part are the ones that were going to be put, when that is what was planned.
+    pub(super) fn notes_landed(&self, planned: &Planned) -> Option<bool> {
+        let of_notes = |one: &Agreed| matches!(one, Agreed::Notes { .. });
+        planned.agreed.iter().any(of_notes).then(|| {
+            self.part_notes(&planned.at)
+                .is_ok_and(|notes| Some(digest(&hashes(&notes))) == planned.after)
+        })
+    }
+
     /// Takes one part's notes from the phone in, note by note, and answers with what the Mac holds now.
-    pub(super) fn serve_notes(&self, part: PartNotes) -> Reply {
+    pub(super) fn serve_notes(&self, context: &SyncContext<'_>, part: PartNotes) -> Reply {
         if !all_sound(&part.notes) || part.base.len() > MAX_NOTES * 2 {
             return Reply::refused("tooBig");
         }
-        let conflicts = match self.merge_part(&part) {
+        let mut noted = super::phone_sync::go_on(context, &part.sync);
+        let conflicts = match self.merge_part(&part, &mut noted) {
             Ok((conflicts, wrote)) => {
                 if wrote {
                     self.version(Moment::Now);
@@ -493,49 +556,118 @@ fn settled(
 }
 
 impl Engine {
-    /// Sends every part whose notes may differ from the Mac's, takes the Mac's answer in and holds the notes both changed. Runs after
-    /// the texts are merged, on the same connection; what fails waits for the next sync and never fails this one. Says how many
-    /// parts were taken in.
-    pub(super) async fn exchange_notes(&self, root: &Path, session: &mut Session) -> u32 {
-        let Ok(Reply::NoteDigests { parts: theirs }) = session.call(Call::NoteDigests).await else {
-            return 0;
-        };
-        let agreed = bases(root);
-        let on_the_mac = store::phone_base(root).files;
-        let mut paths = self.noted_parts();
-        paths.extend(agreed.keys().cloned());
-        paths.extend(theirs.keys().cloned());
-        let mut taken = 0;
-        for path in paths
-            .into_iter()
-            .filter(|path| on_the_mac.contains_key(path))
-        {
-            let Ok(mine) = self.part_notes(&path) else {
-                continue;
-            };
-            let base = agreed.get(&path).cloned().unwrap_or_default();
-            let (here, was) = (digest(&hashes(&mine)), digest(&base));
-            let there = theirs
-                .get(&path)
-                .cloned()
-                .unwrap_or_else(|| digest(&BTreeMap::new()));
-            if here == was && was == there {
-                continue;
-            }
-            let part = PartNotes {
-                path: path.clone(),
-                base: base.clone(),
-                notes: mine.clone(),
-            };
-            match session.call(Call::Notes { part }).await {
-                Ok(Reply::Notes { merged }) if merged.path == path && all_sound(&merged.notes) => {
-                    taken += u32::from(self.take_merged(root, &mine, &base, merged).is_ok());
-                }
-                Ok(_) => {}
-                Err(_) => break,
+    /// Remembers what both hold of a part's notes.
+    pub(super) fn agree_on_notes(&self, root: &Path, path: &str, notes: &BTreeMap<String, String>) {
+        let mut all = bases(root);
+        all.insert(path.to_owned(), notes.clone());
+        drop(set_bases(root, &all));
+    }
+
+    /// What the phone keeps of a part's notes goes by the place the part has now.
+    pub(super) fn notes_go_by(root: &Path, from: &str, to: &str) {
+        let mut all = bases(root);
+        if all.keys().any(|path| moved_path(path, from, to).is_some()) {
+            rekey(&mut all, from, to);
+            drop(set_bases(root, &all));
+        }
+        let (mut waiting, mut touched) = (held(root), false);
+        for item in &mut waiting {
+            if let Some(path) = moved_path(&item.path, from, to) {
+                (item.path, touched) = (path, true);
             }
         }
-        taken
+        if touched {
+            drop(set_held(root, &waiting));
+        }
+    }
+
+    /// Sends every part whose notes may differ from the Mac's, takes the Mac's answer in and holds the notes both changed. Runs after
+    /// the texts are merged, on the same connection; what fails waits for the next sync and never fails this one. Says how many
+    /// parts were taken in, or nothing when the Mac could not be heard to the end.
+    pub(super) async fn exchange_notes(
+        &self,
+        root: &Path,
+        session: &mut Session,
+        sync: &str,
+    ) -> Result<u32, u32> {
+        let Ok(Reply::NoteDigests { parts }) = session.call(Call::NoteDigests).await else {
+            return Err(0);
+        };
+        let (mut taken, mut heard) = (0, true);
+        for due in self.notes_to_tell(root, &parts) {
+            let part = PartNotes {
+                path: due.on_the_mac.clone(),
+                base: due.base.clone(),
+                notes: due.mine.clone(),
+                sync: sync.to_owned(),
+            };
+            match session.call(Call::Notes { part }).await {
+                Ok(Reply::Notes { mut merged })
+                    if merged.path == due.on_the_mac && all_sound(&merged.notes) =>
+                {
+                    merged.path = due.path;
+                    taken +=
+                        u32::from(self.take_merged(root, &due.mine, &due.base, merged).is_ok());
+                }
+                // The Mac did not take these.
+                Ok(Reply::Refused { reason }) if ["tooBig", "path"].contains(&reason.as_str()) => {}
+                // It may have: the next sync asks.
+                Ok(_) => heard = false,
+                Err(_) => return Err(taken),
+            }
+        }
+        if heard { Ok(taken) } else { Err(taken) }
+    }
+
+    /// The parts whose notes are not on both sides as both last agreed.
+    fn notes_to_tell(&self, root: &Path, theirs: &BTreeMap<String, String>) -> Vec<DueNotes> {
+        let agreed = bases(root);
+        let base = store::phone_base(root);
+        let places = Places(&base.places);
+        // Each side writes the accents of a part's name its own way.
+        let theirs: BTreeMap<String, &String> = theirs
+            .iter()
+            .map(|(path, digest)| (composed(path), digest))
+            .collect();
+        let here = self.noted_parts();
+        let here: BTreeSet<String> = here.iter().map(|path| composed(path)).collect();
+        let none = digest(&BTreeMap::new());
+        let due = |known: &String| {
+            let (on_the_mac, path) = (places.on_mac(known), places.of_known(known));
+            let there = theirs.get(&composed(&on_the_mac));
+            let noted = agreed.contains_key(&path) || here.contains(&composed(&path));
+            if there.is_none() && !noted {
+                return None;
+            }
+            let mine = self.part_notes(&path).ok()?;
+            let base = agreed.get(&path).cloned().unwrap_or_default();
+            let was = digest(&base);
+            let same = digest(&hashes(&mine)) == was && *there.map_or(&none, |there| *there) == was;
+            (!same).then_some(DueNotes {
+                path,
+                on_the_mac,
+                base,
+                mine,
+            })
+        };
+        base.files.keys().filter_map(due).collect()
+    }
+
+    /// The parts whose notes are not what the phone last agreed with the Mac, or wait for her choice, each with what its notes are here.
+    pub(super) fn notes_only_here(&self, root: &Path) -> Vec<(String, String)> {
+        let agreed = bases(root);
+        let waiting: BTreeSet<String> = held(root).into_iter().map(|item| item.path).collect();
+        let parts = self.noted_parts().into_iter().chain(agreed.keys().cloned());
+        parts
+            .chain(waiting.iter().cloned())
+            .collect::<BTreeSet<String>>()
+            .into_iter()
+            .filter_map(|path| {
+                let mine = digest(&hashes(&self.part_notes(&path).unwrap_or_default()));
+                let was = digest(&agreed.get(&path).cloned().unwrap_or_default());
+                (mine != was || waiting.contains(&path)).then_some((path, mine))
+            })
+            .collect()
     }
 
     /// Writes what the Mac holds of a part's notes, keeps her own of the ones both changed, and remembers what both now agree.
@@ -588,17 +720,26 @@ impl Engine {
     }
 
     /// Settles a note both sides changed: hers stays, or the Mac's takes its place by a write like any other. Either way the phone now
-    /// counts the Mac's version as the one both agree on, so that her choice travels at the next sync.
+    /// counts the Mac's version as the one both agree on, so that her choice travels at the next sync. `stamp` is the one of what she
+    /// was shown (`ConflictView`): when either version changed since, nothing is settled and she is shown what there is now.
     ///
     /// # Errors
-    /// When the app was not launched on a space, the note does not wait for her, or it cannot be written.
+    /// When the app was not launched on a space, the note does not wait for her or is not what she was shown, or it cannot be written.
     pub fn resolve_note_conflict(
         &self,
         path: &str,
         id: &str,
         choice: SyncChoice,
+        stamp: &str,
     ) -> Result<(), EngineError> {
         let root = self.phone_root()?;
+        let shown = self.note_conflicts(&root).into_iter();
+        if shown
+            .filter(|(at, note)| at == path && note.id == id)
+            .any(|(_, note)| note.stamp() != stamp)
+        {
+            return Err(EngineError::ExternalEditConflict);
+        }
         let mut waiting = held(&root);
         let at = waiting
             .iter()

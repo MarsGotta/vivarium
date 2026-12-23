@@ -4,10 +4,16 @@ import { tokens as icon } from '@kimen/react-native/theme/onmars/ki-icon';
 import { tokens as progress } from '@kimen/react-native/theme/onmars/ki-progress';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import renderer, { act } from 'react-test-renderer';
+import type { ComponentType } from 'react';
 
-import { library } from '../src/model/copy';
+import Index from '../src/app/index';
+import { branches, library, welcome } from '../src/model/copy';
 import { readSpace, type Reading } from '../src/model/reading';
+import { BranchesPage, PhoneBranches } from '../src/screens/Branches';
+import { useNames } from '../src/screens/ConflictSheet';
+import { Cuaderno } from '../src/screens/Cuaderno';
 import { Library } from '../src/screens/Library';
+import { PhoneRoots, RootsPage } from '../src/screens/Roots';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 import status from './payloads/space-status.json';
 import cuentos from './payloads/work-cuentos.json';
@@ -16,11 +22,13 @@ import tidewater from './payloads/work-tidewater.json';
 import tidewaterResume from './payloads/resume-tidewater.json';
 
 let mockReading: Reading | null;
+let mockFailure: string | null = null;
 let mockWidth = 393;
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ reading: mockReading, choose: jest.fn() }) }));
-jest.mock('../src/lib/hub-context', () => ({ useHub: () => ({ mac: null }) }));
+jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: null, reading: mockReading, failure: mockFailure, current: mockReading?.works.at(-1) ?? null, choose: jest.fn() }) }));
+jest.mock('../src/lib/hub-context', () => ({ useHub: () => ({ mac: null, state: { kind: 'none' } }) }));
+jest.mock('../src/screens/PairingSheet', () => ({ PairingSheet: () => null }));
 jest.mock('../src/lib/use-sync', () => ({ useSync: () => ({ running: false, progress: null }) }));
-jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: jest.fn() } }));
+jest.mock('expo-router', () => ({ Redirect: ({ href }: { href: string }) => `to ${href}`, useFocusEffect: () => undefined, useGlobalSearchParams: () => ({}), router: { navigate: jest.fn(), push: jest.fn() } }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: () => ({ width: mockWidth, height: 852, scale: 3, fontScale: 1 }),
@@ -40,20 +48,20 @@ const filled: Reading = readSpace({
   resume: (id) => none(id === 'tidewater' ? tidewaterResume : cuentosResume),
 });
 
-function screen() {
+function screen(Screen: ComponentType = Library) {
   return (
       <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: mockWidth, height: 852 }, insets: { top: 59, left: 0, right: 0, bottom: 34 } }}>
         <KimenThemeProvider theme={selectVivariumTheme} groups={[button, icon, progress].map(vivariumGroup)}>
-          <Library />
+          <Screen />
         </KimenThemeProvider>
       </SafeAreaProvider>
   );
 }
 
-function shown(): renderer.ReactTestRenderer {
+function shown(Screen?: ComponentType): renderer.ReactTestRenderer {
   let tree!: renderer.ReactTestRenderer;
   act(() => {
-    tree = renderer.create(screen());
+    tree = renderer.create(screen(Screen));
   });
   return tree;
 }
@@ -93,4 +101,104 @@ describe('Biblioteca with no works', () => {
     mockReading = null;
     expect(has(shown(), 'library-empty')).toBe(false);
   });
+});
+
+describe('the tabs about the open tree, with none', () => {
+  beforeEach(() => void (mockWidth = 393));
+  for (const [name, Screen] of [['Ramas', PhoneBranches], ['Raíces', PhoneRoots], ['Cuaderno', Cuaderno]] as const) {
+    it(`${name} says there are none and leads to the library, and says nothing of it once there is one`, () => {
+      mockReading = empty;
+      const tree = shown(Screen);
+      expect(words(tree)).toContain(library.noTrees.title);
+      expect(has(tree, 'no-tree-library')).toBe(true);
+      mockReading = filled;
+      act(() => tree.update(screen(Screen)));
+      expect(has(tree, 'no-tree')).toBe(false);
+    });
+  }
+
+  it('a tree with nothing written says so under its heading', () => {
+    const [work] = filled.works.slice(-1);
+    mockReading = { ...filled, views: { ...filled.views, [work!.id]: { ...filled.views[work!.id]!, nodes: [] } } };
+    expect(words(shown(PhoneBranches))).toContain(branches.none);
+  });
+});
+
+describe('the iPad with no part open', () => {
+  beforeEach(() => void (mockWidth = 1180));
+  it('offers the part she follows, and says there are no trees when there are none', () => {
+    mockReading = filled;
+    const tree = shown(BranchesPage);
+    expect(has(tree, 'follow')).toBe(true);
+    expect(words(tree)).toContain(filled.works.at(-1)!.followed!.short);
+    mockReading = empty;
+    act(() => tree.update(screen(BranchesPage)));
+    expect(has(tree, 'follow')).toBe(false);
+    expect(words(tree)).toContain(library.noTrees.title);
+  });
+});
+
+describe('the pages beside the iPad sidebar, with no tree', () => {
+  beforeEach(() => void (mockWidth = 1180));
+  for (const [name, Screen] of [['Raíces', RootsPage], ['Cuaderno', Cuaderno]] as const) {
+    it(`${name} says there are none, and is only the paper once there is one`, () => {
+      mockReading = empty;
+      const tree = shown(Screen);
+      expect(words(tree)).toContain(library.noTrees.title);
+      mockReading = filled;
+      act(() => tree.update(screen(Screen)));
+      expect(has(tree, 'no-tree')).toBe(false);
+    });
+  }
+});
+
+describe('a space that could not be read', () => {
+  beforeEach(() => {
+    [mockWidth, mockReading, mockFailure] = [393, null, 'the disk said no'];
+  });
+  afterEach(() => void (mockFailure = null));
+  for (const [name, Screen] of [['Biblioteca', Library], ['Ramas', PhoneBranches]] as const) {
+    it(`${name} says so, and does not say there are no trees`, () => {
+      const said = words(shown(Screen));
+      expect(said).toContain(library.unread);
+      expect(said).not.toContain(library.noTrees.title);
+    });
+  }
+});
+
+describe('where the app opens', () => {
+  const opens = (reading: Reading | null, failure: string | null = null) => {
+    [mockWidth, mockReading, mockFailure] = [393, reading, failure];
+    const tree = shown(Index);
+    mockFailure = null;
+    return tree;
+  };
+  it('on the welcome the first time, and the trees that arrive meanwhile do not take it from her', () => {
+    const tree = opens(empty);
+    expect(words(tree)).toContain(welcome.tagline);
+    mockReading = filled;
+    act(() => tree.update(screen(Index)));
+    expect(words(tree)).toContain(welcome.tagline);
+  });
+  it('where she writes, once there is a tree', () => {
+    expect(JSON.stringify(opens(filled).toJSON())).toContain('to /ramas');
+  });
+  it('in the library, which says it, when her space could not be read', () => {
+    expect(JSON.stringify(opens(null, 'the disk said no').toJSON())).toContain('to /biblioteca');
+  });
+});
+
+test('two parts with the same name are told apart by the branch they are in', () => {
+  mockReading = filled;
+  const named: (string | undefined)[] = [];
+  const Named = () => {
+    const names = useNames();
+    const parts = filled.views['tidewater']!.nodes.filter((node) => node.label === 'Parte (I)');
+    named.push(...parts.map((node) => names.partLabel('tidewater', node.id)));
+    return null;
+  };
+  shown(Named);
+  expect(named.length).toBeGreaterThan(1);
+  expect(new Set(named).size).toBe(named.length);
+  expect(named[0]).toMatch(/^Capítulo .+ · Parte \(I\)$/);
 });

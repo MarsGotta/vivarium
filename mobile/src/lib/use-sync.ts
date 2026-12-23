@@ -15,8 +15,9 @@ export interface Sync {
   readonly firstCopy: boolean;
   /** Runs a sync now, if the Mac is reachable and none runs. */
   readonly now: (why?: Why) => void;
-  /** Settles a text both sides changed, or one of its notes when `note` names it, and syncs again. */
-  readonly resolve: (path: string, choice: 'mine' | 'mac', note?: string | null) => void;
+  /** Settles the passages of a text both sides changed, or one of its notes when `note` names it, and syncs again. `stamp` is the one
+   * of what she was shown. False when nothing was settled because it is not what there is now: `state` says what is. */
+  readonly resolve: (path: string, choice: 'mine' | 'mac', stamp: string, note?: string | null) => boolean;
   readonly sheetOpen: boolean;
   readonly openSheet: () => void;
   readonly closeSheet: () => void;
@@ -29,7 +30,7 @@ export const Context = createContext<Sync>({
   line: { kind: 'none', text: '' },
   firstCopy: false,
   now: () => undefined,
-  resolve: () => undefined,
+  resolve: () => false,
   sheetOpen: false,
   openSheet: () => undefined,
   closeSheet: () => undefined,

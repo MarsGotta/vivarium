@@ -1,5 +1,5 @@
 // The phone's side of keeping its space and the Mac's the same, as one piece of state: when a sync runs (the app coming forward, a few
-// seconds after a save, a choice, the first copy), how far it has got, what waits for the author and the sheet where she chooses. The
+// seconds after a save, a choice, the first copy, a Mac that is back), how far it has got, what waits for the author and the sheet where she chooses. The
 // channel, the merge and every rule are the Rust engine's, reached through `Space`; the rules of timing are `model/sync.ts`.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
@@ -8,7 +8,10 @@ import { syncProgress } from 'vivarium-bridge';
 import { attemptsFor, problemOfError } from '../model/link';
 import {
   NO_SYNC,
+  RETRY_MS,
   SyncSchedule,
+  isAway,
+  isPassing,
   parseProgress,
   parseSyncState,
   startsFirstCopy,
@@ -32,7 +35,7 @@ const REREAD_MS = 1_500;
 
 export function SyncProvider({ children }: { children: ReactNode }) {
   const { mac, state: link, refresh } = useHub();
-  const { space, reading, reload } = useSpace();
+  const { space, reading, reload, arrivals } = useSpace();
   const [state, setState] = useState<SyncStateView>(NO_SYNC);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<Progress | null>(null);
@@ -52,6 +55,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     }
   }, [space]);
 
+  const schedule = useRef<SyncSchedule | null>(null);
   const run = useCallback(
     async (why: Why) => {
       if (!space || !mac || live.current.running) return;
@@ -59,17 +63,15 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       setRunning(true);
       const empty = (reading?.works.length ?? 0) === 0;
       setFirstCopy(why === 'first-copy' || (empty && !state.based));
+      let how: 'well' | 'stopped' | 'refused' = 'refused';
       const poll = setInterval(() => setProgress(parseProgress(syncProgress())), POLL_MS);
       try {
         const keys = await ownKeys();
-        let received = false;
         let failed: unknown = null;
         for (const attempt of attemptsFor(mac, [])) {
           try {
             failed = null;
-            const text = await space.syncWithMac(keys.keyDer, keys.certificateDer, mac.fingerprint, attempt.port, [...attempt.addresses], deviceName());
-            const report = JSON.parse(text) as { received: number; removed: number };
-            received = report.received > 0 || report.removed > 0;
+            await space.syncWithMac(keys.keyDer, keys.certificateDer, mac.fingerprint, attempt.port, [...attempt.addresses], deviceName());
             break;
           } catch (error) {
             failed = error;
@@ -77,10 +79,11 @@ export function SyncProvider({ children }: { children: ReactNode }) {
             if (problemOfError(error) !== 'unreachable') break;
           }
         }
-        if (received) reload();
-        setProblem(failed ? syncProblemOf(failed) : null);
-        // The Mac is away, or does not know this device or its version: meeting it again says which.
-        if (failed && !syncProblemOf(failed)) void refresh();
+        const stopped = failed ? syncProblemOf(failed) : null;
+        setProblem(stopped);
+        how = !failed ? 'well' : isPassing(stopped) ? 'stopped' : 'refused';
+        // The Mac is away, or does not know this device or its version, or has another space open: meeting it again says which.
+        if (failed && (!stopped || stopped === 'otherSpace')) void refresh();
       } catch {
         // What was done stays done; the next sync goes on from there.
         setProblem('failed');
@@ -91,12 +94,12 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         setProgress(null);
         setFirstCopy(false);
         readState();
+        schedule.current?.ended(how);
       }
     },
-    [space, mac, reading, state.based, reload, readState, refresh],
+    [space, mac, reading, state.based, readState, refresh],
   );
 
-  const schedule = useRef<SyncSchedule | null>(null);
   const runRef = useRef(run);
   runRef.current = run;
   useEffect(() => {
@@ -110,7 +113,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
 
   const now = useCallback((why: Why = 'manual') => schedule.current?.ask(why), []);
 
-  useEffect(readState, [readState]);
+  // A request for the Mac may have synced too, and brought what waits for her choice.
+  useEffect(readState, [readState, arrivals]);
 
   // The app coming forward: the Mac is met again, and once it answers the sync runs.
   useEffect(() => {
@@ -123,12 +127,26 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   useEffect(() => {
+    // A Mac that comes back may have changed too: it is as if the app came forward.
+    if (isAway(link)) wantForeground.current = true;
     if (link.kind !== 'connected') return;
     if (wantForeground.current) {
       wantForeground.current = false;
       schedule.current?.ask('foreground');
-    }
+    } else schedule.current?.met();
   }, [link]);
+
+  // She may write for hours without leaving the app: a Mac that was away is looked for, and what did not pass is tried again.
+  const again = useRef<() => void>(() => undefined);
+  again.current = () => {
+    if (!mac || AppState.currentState !== 'active') return;
+    if (isAway(link)) void refresh(true);
+    else schedule.current?.again();
+  };
+  useEffect(() => {
+    const timer = setInterval(() => again.current(), RETRY_MS);
+    return () => clearInterval(timer);
+  }, []);
 
   // A phone with no works and a paired Mac asks for the Mac's space by itself.
   const works = reading?.works.length ?? 0;
@@ -151,17 +169,20 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   }, [readState]);
 
   const resolve = useCallback(
-    (path: string, choice: 'mine' | 'mac', note?: string | null) => {
-      if (!space) return;
+    (path: string, choice: 'mine' | 'mac', stamp: string, note?: string | null) => {
+      if (!space) return false;
       try {
-        if (note) space.resolveNoteConflict(path, note, choice);
-        else space.resolveSyncConflict(path, choice);
+        if (note) space.resolveNoteConflict(path, note, choice, stamp);
+        else space.resolveSyncConflict(path, choice, stamp);
       } catch {
-        return;
+        // The text changed since she was shown it: the sheet shows what there is now, and nothing was chosen for her.
+        readState();
+        return false;
       }
       readState();
       reload();
       schedule.current?.ask('choice');
+      return true;
     },
     [space, readState, reload],
   );

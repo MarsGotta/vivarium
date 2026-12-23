@@ -16,6 +16,7 @@ import view from './payloads/work-tidewater.json';
 const mockPush = jest.fn();
 const work = status.works.find((item) => item.id === 'tidewater')!;
 const mockState = { space: {}, reading: { works: [work], views: { tidewater: view }, resumes: { tidewater: resume } }, current: work };
+jest.mock('../src/lib/hub-context', () => ({ useHub: () => ({ mac: null }) }));
 jest.mock('../src/lib/space-context', () => ({ useSpace: () => mockState }));
 jest.mock('expo-router', () => ({
   useFocusEffect: () => undefined,

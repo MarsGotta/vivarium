@@ -21,13 +21,14 @@ interface Conflict {
   readonly note?: { id: string; mine: { rationale: string; status: string }; mac: null };
   readonly binary: boolean;
   readonly hasMac: boolean;
+  readonly stamp: string;
   readonly hunks: readonly { base: string; mac: string; phone: string }[];
 }
 const work = status.works.find((item) => item.id === 'tidewater')!;
 const mockSpace = { notebook: () => JSON.stringify(book), retiredEverywhere: () => JSON.stringify(retired), createDecision: () => '{}' };
 let mockCurrent: { id: string; title: string } = work;
 let mockConflicts: Conflict[] = [];
-const mockResolved: [string, string, string | null | undefined][] = [];
+const mockResolved: [string, string, string, string | null | undefined][] = [];
 
 jest.mock('../src/lib/space-context', () => ({
   useSpace: () => ({ space: mockSpace, reading: { works: [mockCurrent], views: { [mockCurrent.id]: mockView } }, current: mockCurrent }),
@@ -35,11 +36,12 @@ jest.mock('../src/lib/space-context', () => ({
 jest.mock('../src/lib/use-sync', () => ({
   useSync: () => {
     const [list, setList] = jest.requireActual<typeof import('react')>('react').useState(mockConflicts);
-    const resolve = (path: string, choice: string, noteId?: string | null) => {
-      mockResolved.push([path, choice, noteId]);
+    const resolve = (path: string, choice: string, stamp: string, noteId?: string | null) => {
+      mockResolved.push([path, choice, stamp, noteId]);
       setList((all) => all.filter((item) => item.path !== path || (item.note?.id ?? null) !== (noteId ?? null)));
+      return true;
     };
-    return { state: { files: 0, snapshots: 0, based: true, conflicts: list }, sheetOpen: true, closeSheet: jest.fn(), resolve };
+    return { state: { files: 0, snapshots: 0, based: true, conflicts: list, left: [] }, sheetOpen: true, closeSheet: jest.fn(), resolve };
   },
 }));
 jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: jest.fn(), back: jest.fn() } }));
@@ -110,8 +112,8 @@ test('a turn that was sent leaves the field', async () => {
   expect(field(tree, 'tree-input').props.value).toBe('');
 });
 
-const text = (n: number): Conflict => ({ path: `tidewater/p${n}.md`, binary: false, hasMac: true, hunks: [{ base: 'a', mac: `la del Mac ${n}`, phone: `la mía ${n}` }] });
-const note = (n: number): Conflict => ({ path: text(1).path, binary: false, hasMac: true, hunks: [], note: { id: `note-${n}`, mine: { rationale: `Mi nota ${n}.`, status: 'resolved' }, mac: null } });
+const text = (n: number): Conflict => ({ path: `tidewater/p${n}.md`, binary: false, hasMac: true, stamp: `s${n}`, hunks: [{ base: 'a', mac: `la del Mac ${n}`, phone: `la mía ${n}` }] });
+const note = (n: number): Conflict => ({ path: text(1).path, binary: false, hasMac: true, stamp: `n${n}`, hunks: [], note: { id: `note-${n}`, mine: { rationale: `Mi nota ${n}.`, status: 'resolved' }, mac: null } });
 
 test.each([
   ['texts', [text(1), text(2)]],
@@ -122,8 +124,8 @@ test.each([
   press(tree, 'sync-keep-mac');
   press(tree, 'sync-keep-mac');
   press(tree, 'sync-keep-mine');
-  expect(mockResolved).toEqual([[conflicts[0]!.path, 'mac', conflicts[0]!.note?.id ?? null]]);
+  expect(mockResolved).toEqual([[conflicts[0]!.path, 'mac', conflicts[0]!.stamp, conflicts[0]!.note?.id ?? null]]);
   act(() => void jest.advanceTimersByTime(1000));
   press(tree, 'sync-keep-mine');
-  expect(mockResolved[1]).toEqual([conflicts[1]!.path, 'mine', conflicts[1]!.note?.id ?? null]);
+  expect(mockResolved[1]).toEqual([conflicts[1]!.path, 'mine', conflicts[1]!.stamp, conflicts[1]!.note?.id ?? null]);
 });

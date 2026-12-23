@@ -19,7 +19,7 @@ interface Hub {
   /** Pairs with the Mac a scanned code describes. */
   readonly pair: (text: string, onCode?: (digits: string) => void) => Promise<PairResult>;
   /** Meets the remembered Mac again. */
-  readonly refresh: () => Promise<void>;
+  readonly refresh: (quietly?: boolean) => Promise<void>;
 }
 
 const HubContext = createContext<Hub>({
@@ -59,6 +59,9 @@ export async function helloThrough(keys: Keys, mac: SavedMac, attempt: { port: n
   }
 }
 
+const sameLink = (one: LinkState, other: LinkState): boolean =>
+  one.kind === other.kind && (one.kind !== 'connected' || other.kind !== 'connected' || one.route === other.route);
+
 export function HubProvider({ children }: { children: ReactNode }) {
   const [mac, setMac] = useState<SavedMac | null>(null);
   const [state, setState] = useState<LinkState>({ kind: 'none' });
@@ -73,8 +76,11 @@ export function HubProvider({ children }: { children: ReactNode }) {
     }
   }, [space]);
   const meeting = useRef(false);
+  // One more each time she pairs: what a meeting with the Mac of before says is nothing by then.
+  const pairings = useRef(0);
 
-  const refreshFor = useCallback(async (saved: SavedMac | null) => {
+  // `quietly` leaves what the screens say of the Mac until there is something new to say.
+  const refreshFor = useCallback(async (saved: SavedMac | null, quietly = false) => {
     if (!saved) {
       setState({ kind: 'none' });
       setFacts(null);
@@ -82,18 +88,20 @@ export function HubProvider({ children }: { children: ReactNode }) {
     }
     if (meeting.current) return;
     meeting.current = true;
-    setState({ kind: 'checking' });
+    const pairing = pairings.current;
+    if (!quietly) setState({ kind: 'checking' });
     try {
       const keys = await ownKeys();
       const met = await meet(saved, { discover: discoverMac, hello: (known, attempt) => helloThrough(keys, known, attempt), held: held() });
-      setState(met.reading.state);
+      if (pairing !== pairings.current) return;
+      setState((was) => (sameLink(was, met.reading.state) ? was : met.reading.state));
       setFacts(met.reading.facts);
       if (met.updated) {
         await keepMac(met.updated);
         setMac(met.updated);
       }
     } catch {
-      setState({ kind: 'offline' });
+      if (pairing === pairings.current) setState({ kind: 'offline' });
     } finally {
       meeting.current = false;
     }
@@ -117,6 +125,7 @@ export function HubProvider({ children }: { children: ReactNode }) {
         onCode?.(confirmationDigits(keys.certificateDer, text));
         const linked = await pairWithMac(keys.keyDer, keys.certificateDer, text, deviceName());
         const saved: SavedMac = { name: linked.name, fingerprint: linked.fingerprint, port: linked.port, addresses: linked.addresses };
+        pairings.current += 1;
         await keepMac(saved);
         setMac(saved);
         setState({ kind: 'connected', route: routeOf(linked.via) ?? 'wifi' });
@@ -133,7 +142,7 @@ export function HubProvider({ children }: { children: ReactNode }) {
     [held],
   );
 
-  const refresh = useCallback(() => refreshFor(mac), [mac, refreshFor]);
+  const refresh = useCallback((quietly = false) => refreshFor(mac, quietly), [mac, refreshFor]);
   const value = useMemo<Hub>(() => ({ mac, state, facts, pair, refresh }), [mac, state, facts, pair, refresh]);
   return <HubContext.Provider value={value}>{children}</HubContext.Provider>;
 }

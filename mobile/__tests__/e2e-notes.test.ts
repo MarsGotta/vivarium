@@ -26,7 +26,7 @@ describe('the notes of a journey', () => {
   });
 
   it('finds the first note that waits on the sheet, and passes texts by', () => {
-    const text = { path: 'a/b.md', binary: false, hunks: [], hasMac: true };
+    const text = { path: 'a/b.md', binary: false, hunks: [], hasMac: true, stamp: 's' };
     expect(firstNote([text])).toBeNull();
     expect(firstNote([text, { ...text, note: { id: 'n1', mine: null, mac: null } }])).toEqual({ path: 'a/b.md', id: 'n1' });
   });

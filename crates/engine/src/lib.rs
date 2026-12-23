@@ -35,6 +35,9 @@ mod presence;
 /// The most a media file may weigh to be copied in beside a document.
 pub const MAX_MEDIA_BYTES: usize = vivarium_core::MAX_MEDIA_BYTES;
 
+/// A moment as the engine is told it: an ISO 8601 instant on the author's own clock.
+pub use vivarium_core::instant_text;
+
 pub use document_views::{
     DocumentView, DocumentViewAction, DocumentViewData, DocumentViewReceipt, GenericView, ViewCard,
     ViewDay, ViewLinks, ViewMark, ViewSaying, ViewSegment, ZeedDecisionState, ZeedDecisionView,
@@ -103,7 +106,8 @@ pub use engine::TreeRecord;
 pub use engine::UnknownNameCard;
 pub use engine::WhereWeAreView;
 pub use engine::{
-    ConflictView, SyncChoice, SyncError, SyncProgress, SyncReport, SyncStage, SyncState,
+    ConflictView, Leaving, StartedOver, SyncChoice, SyncError, SyncProgress, SyncReport, SyncStage,
+    SyncState,
 };
 pub use engine::{CopiedFolder, LeftFile, LeftWhy};
 pub use engine::{

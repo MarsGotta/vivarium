@@ -76,6 +76,11 @@ describe('the conversation as the screen draws it', () => {
     const rows = conversationRows([conversation({ id: 'a', updatedAt: '2026-12-20T10:00:00Z' }), conversation({ id: 'b' })]);
     expect(rows.map((row) => row.id)).toEqual(['b', 'a']);
   });
+  it('orders them by the moment, whether it is written in UTC or in her own time', () => {
+    const older = conversation({ id: 'older', updatedAt: '2026-12-12T00:10:00+01:00' });
+    const newer = conversation({ id: 'newer', updatedAt: '2026-12-11T23:30:00Z' });
+    expect(conversationRows([older, newer]).map((row) => row.id)).toEqual(['newer', 'older']);
+  });
   it('builds the request with the context the desktop chat sends', () => {
     const call = JSON.parse(sendCall({ workId: 'tidewater', branchId: 'branches/p.md', text: 'Hola', conversationId: null, selection: { revision: 'x', ranges: [] }, panel: 'chat' }));
     expect(call).toMatchObject({ type: 'send', workId: 'tidewater', request: { kind: 'send', branchId: 'branches/p.md', text: 'Hola', panel: 'chat', selection: { revision: 'x' } } });

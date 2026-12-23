@@ -378,19 +378,14 @@ fn keep_local(
 
 /// A name nothing in `canon/` holds yet, made of `stem` and `extension`.
 fn free_name(work: &Directory, folder: &Path, stem: &str, extension: &str) -> String {
-    let taken: Vec<String> = work
-        .entries(folder)
-        .unwrap_or_default()
-        .into_iter()
-        .filter_map(|(name, _)| name.into_string().ok())
-        .collect();
+    let taken = |name: &str| work.has_name(&folder.join(name)).unwrap_or(false);
     let first = format!("{stem}.{extension}");
-    if !taken.contains(&first) {
+    if !taken(&first) {
         return first;
     }
     (2..)
         .map(|number| format!("{stem}-{number}.{extension}"))
-        .find(|candidate| !taken.contains(candidate))
+        .find(|candidate| !taken(candidate))
         .unwrap_or(first)
 }
 

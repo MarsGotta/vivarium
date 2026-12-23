@@ -613,3 +613,51 @@ async fn a_folder_copied_before_the_first_sync_travels_with_it() -> Test {
     drop(world.hub);
     Ok(())
 }
+
+#[test]
+fn of_two_names_that_differ_only_in_case_the_second_stays_and_is_said() -> Test {
+    let phone = phone()?;
+    let (_outside, source) = picked()?;
+    let apart = with_names_in_two_cases(&source)?;
+    let copied = phone.engine.copy_in_folder(&source, "", &|_, _| {})?;
+    let same = copied
+        .left
+        .iter()
+        .filter(|left| left.why == LeftWhy::SameName);
+    let same: Vec<&str> = same.map(|left| left.path.as_str()).collect();
+    // A disk that keeps only one of each has nothing to leave.
+    let expected: &[&str] = if apart {
+        &["bible/nota.md", "notas"]
+    } else {
+        &[]
+    };
+    assert_eq!(same, expected);
+    let folder = phone.root.path().join(FOLDER);
+    assert_eq!(
+        fs::read(folder.join("bible/Nota.md"))?,
+        fs::read(source.join("bible/Nota.md"))?
+    );
+    assert_eq!(folder.join("Notas/b.md").exists(), !apart);
+    Ok(())
+}
+
+/// A note and a folder of notes, each written in two cases. Says whether the disk keeps them apart.
+fn with_names_in_two_cases(source: &Path) -> Result<bool, Box<dyn Error>> {
+    fs::write(source.join("bible/Nota.md"), "Una nota.\n")?;
+    fs::write(source.join("bible/nota.md"), "Otra nota.\n")?;
+    for (folder, file) in [("Notas", "a.md"), ("notas", "b.md")] {
+        fs::create_dir_all(source.join(folder))?;
+        fs::write(source.join(folder).join(file), "Algo.\n")?;
+    }
+    Ok(fs::read(source.join("bible/Nota.md"))? == b"Una nota.\n")
+}
+
+#[test]
+fn a_folder_with_the_name_of_another_but_for_its_case_gets_the_next_free_one() -> Test {
+    let phone = phone()?;
+    fs::create_dir(phone.root.path().join("Tidewater"))?;
+    let (_outside, source) = picked()?;
+    let copied = phone.engine.copy_in_folder(&source, "", &|_, _| {})?;
+    assert_eq!(copied.folder, "tidewater-2");
+    Ok(())
+}

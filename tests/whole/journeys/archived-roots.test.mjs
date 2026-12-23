@@ -38,7 +38,9 @@ test('roots-9 · the archive notes of a type the kit has are one proposal in Sal
     assert.ok(existsSync(path.join(space, GROUP)), 'nothing moves before the button');
     await eventually(() => press(browser, 'Traer a Raíces'), Boolean, { message: 'the button' });
     await eventually(() => existsSync(path.join(space, WORK, 'roots/groups/las-gaviotas.md')), Boolean, { message: 'the group a root' });
-    assert.ok(!existsSync(path.join(space, GROUP)) && !existsSync(path.join(space, MOTIF)), 'they left the archive');
+    // They go one after the other.
+    await eventually(() => existsSync(path.join(space, WORK, 'roots/motifs/la-sal.md')), Boolean, { message: 'the motif a root' });
+    await eventually(() => !existsSync(path.join(space, GROUP)) && !existsSync(path.join(space, MOTIF)), Boolean, { message: 'both gone from the archive' });
     const moved = readFileSync(path.join(space, WORK, 'roots/motifs/la-sal.md'), 'utf8');
     assert.equal(moved, motif.replace('type: Motivo', 'type: "Motif"'), 'only the type changes');
     assert.match(readFileSync(path.join(space, WORK, 'roots/groups/las-gaviotas.md'), 'utf8'), /Siempre llegan antes que la marea\./);

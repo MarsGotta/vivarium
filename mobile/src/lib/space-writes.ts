@@ -43,20 +43,37 @@ export const QUIET: Readonly<Record<string, string>> = {
   discardTreeDraft: 'stays on this device',
   aiEnqueue: 'the queue of requests, sent by its own flush',
   aiDequeue: 'the queue of requests',
-  aiFlush: 'talks to the Mac itself',
-  aiAsk: 'talks to the Mac itself',
-  bringInAsk: 'talks to the Mac itself',
-  syncWithMac: 'is the sync',
+  aiFlush: 'syncs, and is one of `SYNCS`',
+  aiAsk: 'syncs, and is one of `SYNCS`',
+  bringInAsk: 'syncs, and is one of `SYNCS`',
+  syncWithMac: 'is the sync, and one of `SYNCS`',
   resolveSyncConflict: 'the sync asks for itself after her choice',
   resolveNoteConflict: 'the sync asks for itself after her choice',
   stillTyping: 'writes nothing',
+  startOver: 'leaves an empty space, whose first sync is a first copy',
 };
+
+/** The calls that sync with the Mac, or may sync before what they ask. Any of them, even one that failed halfway, may bring files. */
+export const SYNCS: readonly string[] = ['aiFlush', 'aiAsk', 'bringInAsk', 'syncWithMac'];
 
 type Call = (...args: unknown[]) => unknown;
 
-/** The same handle, telling `wrote` after each call of `WRITES` that went through. */
-export function watchWrites<T extends object>(space: T, wrote: () => void): T {
+/** The bridge's count of what came from the Mac. */
+interface Arrivals {
+  arrivals?(): bigint;
+}
+
+/** The same handle, telling `wrote` after each call of `WRITES` that went through, and `arrived` after one of `SYNCS` that brought
+ * something. */
+export function watchWrites<T extends object>(space: T & Arrivals, wrote: () => void, arrived: () => void = () => undefined): T {
   const calls = new Map<PropertyKey, Call>();
+  let seen = space.arrivals?.();
+  const look = () => {
+    const now = space.arrivals?.();
+    if (now === seen) return;
+    seen = now;
+    arrived();
+  };
   return new Proxy(space, {
     get(target, name) {
       const value = Reflect.get(target, name) as unknown;
@@ -66,6 +83,7 @@ export function watchWrites<T extends object>(space: T, wrote: () => void): T {
         const took = typeof name === 'string' && Object.hasOwn(WRITES, name) ? WRITES[name] : undefined;
         call = (...args: unknown[]) => {
           const result = (value as Call).apply(target, args);
+          if (result instanceof Promise && SYNCS.includes(String(name))) return result.finally(look);
           if (!took) return result;
           const tell = (settled: unknown) => {
             if (took(settled)) wrote();

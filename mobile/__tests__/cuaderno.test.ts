@@ -1,6 +1,8 @@
 import type { Calendar, HealthFinding, Notebook, RetiredPlace, VoiceView, WhereWeAreView, WorkMetrics, WorkView } from '@engine/bindings';
 
-import { dayAt, nowSeconds, pinClock, today, zoneSeconds } from '../src/model/clock';
+import { calendarOf, readZoneFrom } from '@ui/rules/time';
+
+import { dayAt, nowIso, nowSeconds, pinClock, today, zoneSeconds } from '../src/model/clock';
 import { dayMonth, decisionCount, decisionRows, decisionTabs, deliveryMonths, filterDecisions, placesOf, unitOf, whereCard } from '../src/model/cuaderno';
 import { healthMeta, healthRows, healthTitle } from '../src/model/health';
 import { craftRows, dormantRows, latestRhythm, mentionBars } from '../src/model/metrics';
@@ -39,6 +41,52 @@ describe('the author’s clock', () => {
   it('reads the device when nothing is pinned or the text is not a moment', () => {
     pinClock('mañana');
     expect(Math.abs(nowSeconds() - Date.now() / 1000)).toBeLessThan(2);
+  });
+
+  it('writes a moment in her own time, so that its first ten characters are her day', () => {
+    pinClock('2026-12-12T00:30:00+01:00');
+    expect(nowIso()).toBe('2026-12-12T00:30:00+01:00');
+    expect(nowIso().slice(0, 10)).toBe(today());
+    pinClock('2026-12-11T20:00:00-03:30');
+    expect(nowIso()).toBe('2026-12-11T20:00:00-03:30');
+  });
+});
+
+describe('the author’s time zone, asked of the device', () => {
+  const at = (iso: string) => jest.useFakeTimers({ now: Date.parse(iso) });
+  afterEach(() => {
+    readZoneFrom(null);
+    jest.useRealTimers();
+  });
+
+  it('is JavaScript’s own before the bridge says it', () => {
+    at('2026-12-11T23:30:00Z');
+    expect(zoneSeconds()).toBe(-new Date().getTimezoneOffset() * 60);
+    expect(today()).toBe(dayAt(nowSeconds(), zoneSeconds()));
+    expect(Date.parse(nowIso())).toBe(Date.now());
+  });
+
+  it('is the one she is in now when she travels with the app open', () => {
+    at('2026-12-11T23:30:00Z');
+    let zone = 3600;
+    readZoneFrom(() => zone);
+    expect(today()).toBe('2026-12-12');
+    expect(nowIso()).toBe('2026-12-12T00:30:00+01:00');
+    zone = -5 * 3600;
+    expect(today()).toBe('2026-12-11');
+    expect(nowIso()).toBe('2026-12-11T18:30:00-05:00');
+    expect(calendarOf(nowSeconds()).day).toBe(11);
+  });
+
+  it('is the one of each moment when summer time starts', () => {
+    // Madrid, on 28 March 2027 at 01:00 UTC.
+    const starts = Date.parse('2027-03-28T01:00:00Z') / 1000;
+    readZoneFrom((seconds) => (seconds < starts ? 3600 : 7200));
+    at('2027-03-27T22:30:00Z');
+    expect(nowIso()).toBe('2027-03-27T23:30:00+01:00');
+    at('2027-03-28T22:30:00Z');
+    expect(today()).toBe('2027-03-29');
+    expect(calendarOf(Date.parse('2027-03-27T22:30:00Z') / 1000).day).toBe(27);
   });
 });
 

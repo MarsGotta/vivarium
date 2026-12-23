@@ -230,8 +230,13 @@ fn every_sync_call() -> Vec<Call> {
         Call::Read {
             path: "vivarium.yml".to_owned(),
             offset: 0,
+            base: None,
         },
         Call::NoteDigests,
+        Call::Took {
+            id: "one".to_owned(),
+            base: String::new(),
+        },
         Call::Put {
             hash: store::hash(b"x"),
             offset: 0,

@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use super::{Engine, EngineEvent, Moment};
 use crate::payload::{Block, BlockEdit, NamedOutcome, Run};
-use crate::store::{self, Outcome};
+use crate::store::{self, Outcome, SavedFile};
 
 type Test = Result<(), Box<dyn Error>>;
 
@@ -484,5 +484,37 @@ fn no_process_is_started_on_the_phone() -> Test {
         "the check can see a git: the Mac's side runs one"
     );
     assert!(!git_was_run(true)?, "the phone's side starts no process");
+    Ok(())
+}
+
+/// A part whose name another app wrote in another case was saved by both names before the pause. A disk that tells no case apart holds
+/// one of the two: the version names only what it holds, and that is the text by the name the part has now.
+#[test]
+fn a_version_names_only_the_texts_it_holds() -> Test {
+    let (old, now) = ("work/branches/nueva.md", "work/branches/Nueva.md");
+    for turned in [false, true] {
+        let phone = Phone::open()?;
+        let root = &phone.engine.root()?;
+        fs::write(root.join(now), "Lo de ahora.\n")?;
+        let mut saved = [(old, "Lo de antes.\n"), (now, "Lo de ahora.\n")]
+            .map(|(path, text)| SavedFile::new(&root.join(path), text.into()));
+        if turned {
+            saved.reverse();
+        }
+        assert!(store::record(root, &saved, false).is_recorded());
+        let mut found = 0;
+        for version in store::unsent(root) {
+            for (path, hash) in version.files {
+                let held = store::bytes_of(root, &version.id, &root.join(&path));
+                let held = held.ok_or_else(|| format!("{path} is not in the version"))?;
+                assert_eq!(Some(store::hash(&held)), hash);
+                if path == now {
+                    assert_eq!(held, b"Lo de ahora.\n");
+                    found += 1;
+                }
+            }
+        }
+        assert_eq!(found, 1, "the text by its name now, saved first: {turned}");
+    }
     Ok(())
 }

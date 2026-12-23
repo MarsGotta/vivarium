@@ -25,7 +25,7 @@ import type {
 
 import type { EditorHandle } from '../editor/EditorView';
 import { attempt } from '../lib/review-bridge';
-import { nowSeconds, today } from '../model/clock';
+import { nowIso, today } from '../model/clock';
 import type { PartSaver } from '../model/saver';
 
 export interface ReviewPorts {
@@ -42,11 +42,6 @@ export interface ReviewPorts {
 
 /** Why a change did not happen: the text moved on, or the folder did not take it. */
 export type Trouble = 'stale' | 'failed';
-
-/** A time as the engine's decision log asks for it, on the author's clock. */
-function nowIso(): string {
-  return new Date(nowSeconds() * 1000).toISOString();
-}
 
 export type CommentsController = ReturnType<typeof useComments>;
 export type CheckController = ReturnType<typeof useCheck>;

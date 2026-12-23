@@ -325,9 +325,11 @@ async fn a_note_both_changed_waits_for_her_choice_and_her_choice_reaches_the_mac
     let world = world().await?;
     changed_on_both(&world).await?;
     let (path, id) = (PATH.to_owned(), BOTH.to_owned());
+    let state: Value = serde_json::from_str(&world.space.sync_state()?)?;
+    let shown = state["conflicts"][0]["stamp"].as_str().ok_or("no stamp")?;
     world
         .space
-        .resolve_note_conflict(path, id, "mine".to_owned())?;
+        .resolve_note_conflict(path, id, "mine".to_owned(), shown.to_owned())?;
     let report = world.sync().await?;
     assert_eq!(report["recorded"], 1, "{report}");
     assert_eq!(world.mac_status(BOTH)?, "rejected", "hers reached the Mac");

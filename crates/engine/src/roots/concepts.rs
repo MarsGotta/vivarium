@@ -49,6 +49,11 @@ pub(crate) struct OpenRoot {
 }
 
 impl OpenRoot {
+    /// The file it is.
+    pub(crate) fn path(&self) -> PathBuf {
+        self.work.join(&self.id)
+    }
+
     pub(crate) fn id(&self) -> &str {
         &self.id
     }
@@ -272,12 +277,15 @@ impl OpenRoot {
         self.work == work && self.id == id
     }
 
+    /// Writes what the author changed, and with it, when she confirmed the root on a day, the stamp that says so. It is one
+    /// write: her words are never in the file while she is told they are not. A header that cannot take the stamp goes without it.
     pub(crate) fn save(
         &mut self,
         store: &mut Store,
         types: &[RootType],
         base: &str,
         changes: RootEdits,
+        confirmed: Option<&str>,
     ) -> Result<RootView, EngineError> {
         let path = root_path(&self.work, &self.id).map_err(|error| match error {
             EngineError::NotFound(_) => EngineError::ExternalEditConflict,
@@ -287,7 +295,13 @@ impl OpenRoot {
         if self.revision != base || store::hash(&bytes) != base {
             return Err(EngineError::ExternalEditConflict);
         }
-        let composed = self.compose(types, changes)?;
+        let mut composed = self.compose(types, changes)?;
+        let stamped = confirmed.and_then(|day| {
+            RootHeader::read(composed.front()).and_then(|header| header.with_verified(day))
+        });
+        if let Some(front) = stamped {
+            composed = composed.with_front(&front);
+        }
         if composed.source() != self.document.source() {
             store
                 .write(&path, composed.source().as_bytes(), base)
@@ -994,12 +1008,16 @@ pub(crate) fn preview(
     group: Option<&str>,
     name: &str,
 ) -> Result<String, EngineError> {
-    let folder = groups::folder_for(&store::Directory::open(work)?, kind, group)?;
+    let directory = store::Directory::open(work)?;
+    let folder = groups::folder_for(&directory, kind, group)?;
     candidates(folder, name)?
-        .find_map(|id| match checked_path(work, &id) {
-            Ok(path) if path.exists() => None,
-            Ok(_) => Some(Ok(id.to_string_lossy().into_owned())),
-            Err(error) => Some(Err(error)),
+        .find_map(|id| {
+            let taken = checked_path(work, &id).and_then(|_| Ok(directory.has_name(&id)?));
+            match taken {
+                Ok(true) => None,
+                Ok(false) => Some(Ok(id.to_string_lossy().into_owned())),
+                Err(error) => Some(Err(error)),
+            }
         })
         .unwrap_or_else(no_filename)
 }
@@ -1118,7 +1136,13 @@ mod tests {
         store.create(&path, source.as_bytes())?;
         let mut root = OpenRoot::read(work.path(), id)?;
         let view = root.view(&types);
-        let saved = root.save(&mut store, &types, &view.revision, root_edits(view.blocks))?;
+        let saved = root.save(
+            &mut store,
+            &types,
+            &view.revision,
+            root_edits(view.blocks),
+            None,
+        )?;
         let expected = source
             .replace("'Vigila el puerto'", "'Custodia el puerto'")
             .replace("Miró el agua.", "Miró el agua. Volvió.");
@@ -1134,7 +1158,7 @@ mod tests {
             aliases: vec!["La vigía".to_owned()],
         };
         assert!(matches!(
-            root.save(&mut store, &types, &saved.revision, alias),
+            root.save(&mut store, &types, &saved.revision, alias, None),
             Err(EngineError::ExternalEditConflict)
         ));
         assert_eq!(fs::read_to_string(path)?, outside);
@@ -1362,7 +1386,7 @@ mod tests {
             }],
             aliases: Vec::new(),
         };
-        root.save(&mut store, &types, &view.revision, edit)?;
+        root.save(&mut store, &types, &view.revision, edit, None)?;
         assert_eq!(
             fs::read_to_string(&path)?,
             OWN_SOURCE.replace("value: \"Rubio\"", "value: \"Rubio, largo\"")

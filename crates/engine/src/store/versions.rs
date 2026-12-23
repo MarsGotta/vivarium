@@ -7,6 +7,7 @@
 mod branch_tests;
 mod chosen;
 pub(super) mod files;
+pub(super) mod ledger;
 mod named;
 pub(super) mod phone;
 mod snapshot;

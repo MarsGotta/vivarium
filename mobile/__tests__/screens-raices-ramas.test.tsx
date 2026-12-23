@@ -24,6 +24,7 @@ const tidewater = status.works.find((item) => item.id === 'tidewater')!;
 let mockCurrent = tidewater;
 let mockViews: Record<string, unknown> = {};
 
+jest.mock('../src/lib/hub-context', () => ({ useHub: () => ({ mac: null }) }));
 jest.mock('../src/lib/space-context', () => ({
   useSpace: () => ({ space: mockSpace, reading: { works: [mockCurrent], views: mockViews, resumes: {} }, current: mockCurrent }),
 }));

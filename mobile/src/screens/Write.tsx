@@ -109,14 +109,14 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
     }
   }, [space, work, partId]);
 
-  // Another part was chosen (the iPad's sidebar stays on screen): what she typed in this one is saved first, while the editor still
+  // Another part was chosen (the iPad's sidebar stays on screen), or a sync took this one to another place: what she typed is saved first, while the editor still
   // holds it, and only then is the other loaded. If it cannot be saved, she stays where her text is.
   useEffect(() => {
     if (!space) return undefined;
     let live = true;
     void (async () => {
       const old = saver.current;
-      if (old && opening.current && (opening.current.work !== work || opening.current.part !== partId)) {
+      if (old && opening.current) {
         await old.flush();
         if (!live) return;
         if (old.state === 'unsaved') {
@@ -139,7 +139,9 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
             return held.edits;
           },
           save: (edits, revision, keepMine) => {
-            const saved = savedFrom(space.savePart(work, partId, JSON.stringify(edits), revision, keepMine, review.current ? JSON.stringify(review.current) : undefined));
+            // A sync may have taken the part to another place while she writes in it: her words go with it.
+            const at = opening.current ?? { work, part: partId };
+            const saved = savedFrom(space.savePart(at.work, at.part, JSON.stringify(edits), revision, keepMine, review.current ? JSON.stringify(review.current) : undefined));
             if (saved.result === 'saved') notifySaved();
             return saved;
           },
@@ -242,7 +244,8 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
   }, [space, work, partId]);
 
   useEffect(() => {
-    if (current?.changedOutside && space) setTheirsAt(space.partStamp(work, partId).modifiedAt);
+    const at = opening.current ?? { work, part: partId };
+    if (current?.changedOutside && space) setTheirsAt(space.partStamp(at.work, at.part).modifiedAt);
   }, [current?.changedOutside, space, work, partId, current?.state]);
 
   const catalogue = mentions.catalogue;
@@ -541,11 +544,27 @@ function useOutsideWrites(
     try {
       if (space.partStamp(held.work, held.part).revision === current.revision) return;
     } catch {
-      return; // The file is not there to be read: her text stays, and a save will say so.
+      const now = placeOf(space);
+      // The file is not there to be read: her text stays, and a save will say so.
+      if (!now || (now.work === held.work && now.part === held.part)) return;
+      // A sync took it to another place: what she typed is saved there, and only then does the screen go to it.
+      opening.current = now;
+      await current.flush();
+      if (saver.current === current && current.state === 'saved') router.setParams(now);
+      return;
     }
     await reread();
   }, [space, saver, opening, reread]);
   return { reread, lookAgain };
+}
+
+/** Where the part the engine holds open for the editor is now. */
+function placeOf(space: NonNullable<ReturnType<typeof useSpace>['space']>): { work: string; part: string } | null {
+  try {
+    return JSON.parse(space.openPlace() ?? 'null') as { work: string; part: string } | null;
+  } catch {
+    return null;
+  }
 }
 
 /** The folded Preparar line of the desktop's rules, and the three lines it unfolds to. */

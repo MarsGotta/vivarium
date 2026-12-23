@@ -8,11 +8,11 @@ import { launchApp } from '../support/app.mjs';
 import { dictationApp, makePartSpace, modelFolder, serveModel } from '../support/dictation.mjs';
 import { fakeClaude } from '../support/claude-review.mjs';
 import { mentionSpace, openMentionApp } from '../support/mentions.mjs';
-import { DUPLICATE, MALFORMED, TONE, metricsFixture, openHealth as openPopover } from '../support/metrics.mjs';
+import { DUPLICATE, MALFORMED, TONE, metricsFixture, openHealth as openPopover, openMetrics } from '../support/metrics.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { installCodex } from '../support/settings.mjs';
 import { git, removeSpace, snapshot, snapshotDiff, splitBranch, text } from '../support/space.mjs';
-import { backToEditor, chooseFromSpaceMenu, eventually, openView, page, pageOnce } from '../support/ui.mjs';
+import { backToEditor, chooseFromSpaceMenu, eventually, page, pageOnce } from '../support/ui.mjs';
 
 const health = (browser) => browser.execute(() => document.querySelector('vv-health-settings')?.innerText.replace(/\s+/g, ' ').trim() ?? '');
 /** Brings a button of the health into view: the one list of the tasks (P15) comes first, so the author scrolls down to it. */
@@ -102,8 +102,10 @@ test('project-health-live-5 · a repeated alias stays in the root the author cho
 test('project-health-live-4 · an index row made from text that has changed is rebuilt from the files', async (t) => {
   const { browser, space } = await metricsFixture(t);
   const cache = path.join(space, 'tidewater/.vivarium/index.sqlite');
-  await openView(browser, 'Métricas');
-  await eventually(() => existsSync(cache), Boolean, { message: 'the index to be written' });
+  await openMetrics(browser);
+  // The cards come once every part is read: a change made before that would be in the index already.
+  await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-metric-cards'))), Boolean, { message: 'the metrics of every part' });
+  assert.ok(existsSync(cache), 'the index is written');
   await backToEditor(browser);
   // The author changes a branch with another program: what the index kept of it is out of date.
   const part = splitBranch(Buffer.from(text(space, PART_2)));
