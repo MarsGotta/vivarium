@@ -6,6 +6,9 @@ use serde_json::{Value, json};
 use super::state::sidecar;
 use super::{Ctx, clip};
 use crate::ai::tools::can_read;
+use crate::decisions::PlotDecision;
+use crate::kit::DecisionsConfig;
+use crate::taken_back::{self, Standing};
 
 /// The most decisions the tool names, newest first.
 const MAX_DECISIONS: usize = 40;
@@ -34,6 +37,7 @@ pub(super) fn read(ctx: &Ctx<'_>) -> Value {
         .ok()
         .and_then(|bytes| String::from_utf8(bytes).ok())
         .unwrap_or_default();
+    let taken = taken_back::read(ctx.work);
     let decided: Vec<(&str, Value)> = journal
         .lines()
         .rev()
@@ -42,7 +46,19 @@ pub(super) fn read(ctx: &Ctx<'_>) -> Value {
             let (decision, kind) = classify(entry["kind"].as_str()?)?;
             Some((decision, kind, entry))
         })
-        .map(|(decision, kind, entry)| (kind, describe(ctx, decision, kind, &entry)))
+        .map(|(decision, kind, entry)| {
+            let mut told = describe(ctx, decision, kind, &entry);
+            if decision == "accepted"
+                && let Some(standing) = taken_back::id_of(&entry).and_then(|id| taken.get(id))
+            {
+                // Today's words are the part's own text: only a run that may read the part gets them.
+                let may = entry["branch"]
+                    .as_str()
+                    .is_some_and(|branch| can_read(ctx.server, ctx.work, branch));
+                say_standing(&mut told, standing, may);
+            }
+            (kind, told)
+        })
         .collect();
     let total = decided.len();
     let listed = decided
@@ -59,9 +75,29 @@ pub(super) fn read(ctx: &Ctx<'_>) -> Value {
     })
 }
 
+/// Says an acceptance that no longer stands, so the change is not taken to be in the text.
+fn say_standing(told: &mut Value, standing: &Standing, may: bool) {
+    match standing {
+        Standing::Undone(today) => {
+            told["decision"] = json!("accepted and then undone by the author");
+            told["today"] = json!((may && !today.is_empty()).then_some(today));
+        }
+        Standing::Changed => {
+            told["decision"] = json!("accepted, and the passage has changed since");
+        }
+    }
+}
+
 /// The most plot decisions the tool names, and the places it names for each.
 const MAX_PLOT: usize = 30;
 const MAX_PLACES: usize = 8;
+
+/// The plot decisions, without the ones the author keeps from the team.
+pub(super) fn plot_decisions(ctx: &Ctx<'_>, config: &DecisionsConfig) -> Vec<PlotDecision> {
+    let mut found = crate::decisions::plot_decisions(ctx.work, config);
+    found.retain(|decision| !ctx.never.contains(&decision.id));
+    found
+}
 
 /// What the author decided about the plot, with how the replaced version was told and where it is still
 /// told, and the phrases of every decision in force.
@@ -69,7 +105,7 @@ fn plot(ctx: &Ctx<'_>) -> (Vec<Value>, Vec<String>) {
     let Some(config) = crate::kit::decisions(&ctx.server.kit) else {
         return (Vec::new(), Vec::new());
     };
-    let found = crate::decisions::plot_decisions(ctx.work, &config);
+    let found = plot_decisions(ctx, &config);
     let retired: Vec<String> = found
         .iter()
         .filter(|decision| !decision.retired)

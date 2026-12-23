@@ -1,59 +1,136 @@
-//! The one-hop root context of a review passage, derived from the work's saved files.
+//! The roots of a work and the typed links between them, as the agents walk them: derived from the
+//! author's saved files each time, with a line for each root and never its whole text.
 
 use std::collections::BTreeSet;
 
-use serde::Serialize;
-use vivarium_core::{MentionNames, RootHeader, markdown_links, split};
+use vivarium_core::{
+    MentionNames, RootHeader, markdown_links, markdown_prose, normalize_name, split,
+};
 
-use super::{DISMISSED_LINKS, HIDDEN_LINKS, RootSource, live_id, reference_path, root_sources};
+use super::{
+    DISMISSED_LINKS, HIDDEN_LINKS, LINKS, RootSource, live_id, reference_path, root_sources,
+    withheld,
+};
+use crate::payload::RootType;
+use crate::roots::words_for_a_model;
 use crate::store::Directory;
 
-#[derive(Serialize)]
-struct Context<'a> {
-    mentions: BTreeSet<String>,
-    links: Vec<Link<'a>>,
-    roots: Vec<&'a RootSource>,
+/// How a link that is only a Markdown link in a root's text is called.
+pub(crate) const TEXT_LINK: &str = "mention in the text";
+/// How a link the author drew without giving it words is called.
+const DRAWN_LINK: &str = "link the author drew";
+/// The longest line that says what a root is.
+const SUMMARY: usize = 140;
+
+/// A root as the graph shows it.
+pub(crate) struct GraphRoot {
+    pub(crate) id: String,
+    pub(crate) name: String,
+    pub(crate) type_id: String,
+    /// The first line of its text, clipped.
+    pub(crate) summary: String,
+    /// The words the author gave the relationship, when the root is one.
+    pub(crate) says: Option<String>,
+    pub(crate) deprecated: bool,
 }
 
-#[derive(PartialEq, Eq, PartialOrd, Ord, Serialize)]
-struct Link<'a> {
-    from: &'a str,
-    to: &'a str,
+/// A link from one root to another, with what it says.
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct GraphLink {
+    pub(crate) from: String,
+    pub(crate) to: String,
+    /// The label the author gave it, or the field's label.
+    pub(crate) kind: String,
+    /// The field that holds it; empty for a link in the text.
+    key: String,
 }
 
-pub(crate) fn review_graph(work: &Directory, passage: &str) -> Option<serde_json::Value> {
-    let roots = root_sources(work);
-    work.is_current()
-        .then(|| serde_json::json!(context(work, &roots, passage)))
+impl GraphLink {
+    /// Whether it is of the kind asked for, by its words or by the field that holds it.
+    pub(crate) fn is(&self, kind: &str) -> bool {
+        let wanted = normalize_name(kind.trim());
+        normalize_name(&self.kind) == wanted || normalize_name(&self.key) == wanted
+    }
 }
 
-fn context<'a>(work: &Directory, roots: &'a [RootSource], passage: &str) -> Context<'a> {
-    let mentions = mentioned_roots(roots, passage);
-    let mut links = BTreeSet::new();
-    for root in roots {
-        let parts = split(&root.source);
-        let Some(header) = RootHeader::read(parts.front) else {
-            continue;
+/// The work's roots and links. A root she set to never go to the team is not in it, nor its links.
+pub(crate) struct RootGraph {
+    pub(crate) roots: Vec<GraphRoot>,
+    pub(crate) links: Vec<GraphLink>,
+    withheld: BTreeSet<String>,
+    mentioned: BTreeSet<String>,
+}
+
+impl RootGraph {
+    /// Reads the graph, with the roots `passage` names; none when the work has moved.
+    pub(crate) fn read(
+        work: &Directory,
+        types: &[RootType],
+        label_key: Option<&str>,
+        passage: &str,
+    ) -> Option<Self> {
+        let sources = root_sources(work);
+        let mut graph = Self {
+            roots: Vec::new(),
+            links: Vec::new(),
+            withheld: BTreeSet::new(),
+            mentioned: mentions_in(&sources, passage),
         };
-        links.extend(root_links(work, roots, root, &header, parts.body));
+        let mut links = BTreeSet::new();
+        for source in &sources {
+            let parts = split(&source.source);
+            let Some(header) = RootHeader::read(parts.front) else {
+                continue;
+            };
+            if withheld(&source.source) {
+                graph.withheld.insert(source.id.clone());
+                continue;
+            }
+            let from = Linker {
+                work,
+                sources: &sources,
+                from: &source.id,
+            };
+            from.declared(types, &header, &mut links);
+            from.in_text(&header, parts.body, &mut links);
+            graph.roots.push(read_one(source, &header, label_key));
+        }
+        graph.links = links
+            .into_iter()
+            .filter(|link| !graph.withheld.contains(&link.to))
+            .collect();
+        graph
+            .mentioned
+            .retain(|id| !graph.withheld.contains(id.as_str()));
+        work.is_current().then_some(graph)
     }
-    let links: Vec<_> = links
-        .into_iter()
-        .filter(|link| mentions.contains(link.from) || mentions.contains(link.to))
-        .collect();
-    let related: BTreeSet<_> = links.iter().flat_map(|link| [link.from, link.to]).collect();
-    let roots = roots
-        .iter()
-        .filter(|root| mentions.contains(root.id.as_str()) || related.contains(root.id.as_str()))
-        .collect();
-    Context {
-        mentions,
-        links,
-        roots,
+
+    pub(crate) fn root(&self, id: &str) -> Option<&GraphRoot> {
+        let at = self
+            .roots
+            .binary_search_by(|root| root.id.as_str().cmp(id))
+            .ok()?;
+        self.roots.get(at)
+    }
+
+    /// Whether she set the root to never go to the team.
+    pub(crate) fn withholds(&self, id: &str) -> bool {
+        self.withheld.contains(id)
+    }
+
+    /// The roots the passage names.
+    pub(crate) fn mentioned(&self) -> &BTreeSet<String> {
+        &self.mentioned
     }
 }
 
-pub(super) fn mentioned_roots(roots: &[RootSource], passage: &str) -> BTreeSet<String> {
+/// The ids of the roots `passage` names, by their names and aliases.
+pub(crate) fn mentioned_ids(work: &Directory, passage: &str) -> Option<BTreeSet<String>> {
+    let found = mentions_in(&root_sources(work), passage);
+    work.is_current().then_some(found)
+}
+
+pub(super) fn mentions_in(roots: &[RootSource], passage: &str) -> BTreeSet<String> {
     let names = MentionNames::new(roots.iter().flat_map(|root| {
         std::iter::once(root.name.as_str())
             .chain(root.aliases.iter().map(String::as_str))
@@ -66,30 +143,128 @@ pub(super) fn mentioned_roots(roots: &[RootSource], passage: &str) -> BTreeSet<S
         .collect()
 }
 
-fn root_links<'a>(
-    work: &Directory,
-    roots: &'a [RootSource],
-    root: &'a RootSource,
-    header: &RootHeader<'_>,
-    body: &str,
-) -> impl Iterator<Item = Link<'a>> {
-    header
-        .field_values_except(&[HIDDEN_LINKS, DISMISSED_LINKS])
-        .into_iter()
-        .chain(markdown_links(body).filter_map(link_path))
-        .filter_map(|path| {
-            let target = reference_path(&root.id, &path)?;
-            let target = target.to_str()?;
-            let index = roots
-                .binary_search_by(|root| root.id.as_str().cmp(target))
+fn read_one(source: &RootSource, header: &RootHeader<'_>, label_key: Option<&str>) -> GraphRoot {
+    let text = words_for_a_model(&source.source);
+    let line = markdown_prose(split(&text).body)
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .map(clip)
+        .unwrap_or_default();
+    GraphRoot {
+        id: source.id.clone(),
+        name: source.name.clone(),
+        type_id: header.text("type").unwrap_or_default().to_owned(),
+        summary: line,
+        says: label_key
+            .and_then(|key| header.text(key))
+            .filter(|words| !words.trim().is_empty())
+            .map(clip),
+        deprecated: header.status() == "deprecated",
+    }
+}
+
+fn clip(text: &str) -> String {
+    let mut chars = text.chars();
+    let mut kept: String = chars.by_ref().take(SUMMARY).collect();
+    if chars.next().is_some() {
+        kept.push('…');
+    }
+    kept
+}
+
+/// The links that start at one root.
+struct Linker<'a> {
+    work: &'a Directory,
+    sources: &'a [RootSource],
+    from: &'a str,
+}
+
+impl Linker<'_> {
+    /// The root a path written in this one leads to, following one that was replaced.
+    fn target(&self, path: &str) -> Option<String> {
+        let target = reference_path(self.from, path)?;
+        let target = target.to_str()?;
+        let find = |id: &str| {
+            self.sources
+                .binary_search_by(|root| root.id.as_str().cmp(id))
                 .ok()
-                .or_else(|| {
-                    let current = live_id(work, target)?;
-                    roots.binary_search_by(|root| root.id.cmp(&current)).ok()
-                })?;
-            let to = roots[index].id.as_str();
-            (root.id != to).then_some(Link { from: &root.id, to })
-        })
+        };
+        let at = find(target).or_else(|| find(&live_id(self.work, target)?))?;
+        let id = self.sources.get(at)?.id.clone();
+        (id != self.from).then_some(id)
+    }
+
+    fn link(&self, to: String, kind: &str, key: &str) -> GraphLink {
+        GraphLink {
+            from: self.from.to_owned(),
+            to,
+            kind: kind.to_owned(),
+            key: key.to_owned(),
+        }
+    }
+
+    /// The links its header holds: the ones she drew and the ones its fields name.
+    fn declared(
+        &self,
+        types: &[RootType],
+        header: &RootHeader<'_>,
+        links: &mut BTreeSet<GraphLink>,
+    ) {
+        let kind = types
+            .iter()
+            .find(|kind| header.text("type") == Some(kind.id.as_str()));
+        for key in header.keys() {
+            if key == HIDDEN_LINKS || key == DISMISSED_LINKS {
+                continue;
+            }
+            if key == LINKS {
+                self.drawn(header, links);
+                continue;
+            }
+            let label = kind
+                .and_then(|kind| kind.fields.iter().find(|field| field.key == key))
+                .map_or(key, |field| field.label.as_str());
+            for value in header.values(key) {
+                if let Some(to) = self.target(&value) {
+                    links.insert(self.link(to, label, key));
+                }
+            }
+        }
+    }
+
+    fn drawn(&self, header: &RootHeader<'_>, links: &mut BTreeSet<GraphLink>) {
+        let columns = ["to".to_owned(), "label".to_owned()];
+        for row in header.records(LINKS, &columns) {
+            let [Some(path), words] = row.as_slice() else {
+                continue;
+            };
+            let words = words.map(str::trim).filter(|words| !words.is_empty());
+            if let Some(to) = self.target(path) {
+                links.insert(self.link(to, &clip(words.unwrap_or(DRAWN_LINK)), LINKS));
+            }
+        }
+    }
+
+    /// The Markdown links of its text, but those she hid and those a field already says.
+    fn in_text(&self, header: &RootHeader<'_>, body: &str, links: &mut BTreeSet<GraphLink>) {
+        let hidden: BTreeSet<String> = header
+            .values(HIDDEN_LINKS)
+            .iter()
+            .filter_map(|path| self.target(path))
+            .collect();
+        for path in markdown_links(body).filter_map(link_path) {
+            let Some(to) = self.target(&path) else {
+                continue;
+            };
+            let said = links
+                .iter()
+                .any(|link| link.from == self.from && link.to == to);
+            if !said && !hidden.contains(&to) {
+                links.insert(self.link(to, TEXT_LINK, ""));
+            }
+        }
+    }
 }
 
 pub(crate) fn link_path(link: String) -> Option<String> {

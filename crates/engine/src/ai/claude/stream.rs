@@ -1,6 +1,6 @@
 //! Only the protocol fields Vivarium needs. Model text is never shown or logged.
 
-use std::collections::HashMap;
+use std::collections::HashSet;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::Duration;
 
@@ -69,7 +69,7 @@ impl Stream {
         close: bool,
         (reset, calls): (&AtomicU64, &AtomicUsize),
     ) -> ReviewStage {
-        let mut pending = HashMap::new();
+        let mut pending = HashSet::new();
         while let Some(event) = self.next().await {
             match event["type"].as_str() {
                 Some("result") => return finish_result(&event, &pending),
@@ -87,7 +87,7 @@ impl Stream {
                         .count();
                     calls.fetch_add(called, Ordering::AcqRel);
                 }
-                Some("user") if !tool_results(&event, &mut pending, close) => {
+                Some("user") if !tool_results(&event, &mut pending) => {
                     return ReviewStage::McpUnavailable;
                 }
                 _ => {}
@@ -97,7 +97,7 @@ impl Stream {
     }
 }
 
-fn finish_result(event: &Value, pending: &HashMap<String, bool>) -> ReviewStage {
+fn finish_result(event: &Value, pending: &HashSet<String>) -> ReviewStage {
     let stage = result(event);
     if stage == ReviewStage::Done && !pending.is_empty() {
         ReviewStage::McpUnavailable
@@ -112,7 +112,7 @@ pub(super) fn content(event: &Value) -> impl Iterator<Item = &Value> {
 
 fn register_tools(
     event: &Value,
-    pending: &mut HashMap<String, bool>,
+    pending: &mut HashSet<String>,
     report: &mut impl FnMut(ReviewStage),
     close: bool,
 ) -> bool {
@@ -126,37 +126,20 @@ fn register_tools(
                 return false;
             };
             report(stage);
-            // A read the server refuses (the model looks at another branch for context, or asks for a
-            // skill that is not there) is answered with the refusal and the run goes on; the scope
-            // still demands the reviewed branch read.
-            pending.insert(id.to_owned(), may_be_refused(part["name"].as_str()));
+            pending.insert(id.to_owned());
             true
         })
 }
 
-/// The reads whose refusal is told to the model and is no failure of the run.
-fn may_be_refused(name: Option<&str>) -> bool {
-    matches!(
-        name,
-        Some(
-            "mcp__vivarium__read_branch"
-                | "mcp__vivarium__list_skills"
-                | "mcp__vivarium__read_skill"
-                | "mcp__vivarium__read_memory"
-                | "mcp__vivarium__search_memory"
-                | "mcp__vivarium__search_conversations"
-        )
-    )
-}
-
-fn tool_results(event: &Value, pending: &mut HashMap<String, bool>, close: bool) -> bool {
+/// Takes the answers the event carries off the calls still waiting; an answer to no call is a broken run.
+/// A refusal is an answer like any other: the model is told why and goes on.
+fn tool_results(event: &Value, pending: &mut HashSet<String>) -> bool {
     content(event)
         .filter(|part| part["type"] == "tool_result")
         .all(|part| {
-            let read = part["tool_use_id"]
+            part["tool_use_id"]
                 .as_str()
-                .and_then(|id| pending.remove(id));
-            read.is_some_and(|read| close || read || part["is_error"] != true)
+                .is_some_and(|id| pending.remove(id))
         })
 }
 
@@ -309,10 +292,12 @@ const CONTEXT_READS: &[&str] = &[
     "list_skills",
     "read_skill",
     "query_graph",
+    "search_work",
     "read_paragraphs",
     "read_memory",
     "search_memory",
     "search_conversations",
+    "read_more",
 ];
 
 /// The tools that propose a change for the author to decide, offered to a close and the runs like it.
@@ -452,7 +437,7 @@ mod tests {
     #[test]
     fn a_consistency_run_that_reads_a_skill_is_not_cut() {
         let mut stages = Vec::new();
-        let mut pending = HashMap::new();
+        let mut pending = HashSet::new();
         let call = json!({ "message": { "content": [named("list_skills"), {
             "type": "tool_use", "id": "t2", "name": "mcp__vivarium__read_skill" }] } });
         assert!(register_tools(
@@ -466,16 +451,16 @@ mod tests {
         let refused = json!({ "message": { "content": [
             { "type": "tool_result", "tool_use_id": "t1", "is_error": false },
             { "type": "tool_result", "tool_use_id": "t2", "is_error": true }] } });
-        assert!(tool_results(&refused, &mut pending, false));
+        assert!(tool_results(&refused, &mut pending));
         assert!(pending.is_empty());
     }
 
     // agent-run-layer-5
     #[test]
-    fn a_memory_read_the_server_refuses_is_no_failure_of_a_review() {
-        let mut pending = HashMap::new();
+    fn a_call_the_server_refuses_is_no_failure_of_a_review_and_an_answer_to_no_call_is() {
+        let mut pending = HashSet::new();
         let call = json!({ "message": { "content": [
-            { "type": "tool_use", "id": "m1", "name": "mcp__vivarium__read_memory" },
+            { "type": "tool_use", "id": "m1", "name": "mcp__vivarium__propose_comment" },
             { "type": "tool_use", "id": "m2", "name": "mcp__vivarium__search_memory" },
             { "type": "tool_use", "id": "m3", "name": "mcp__vivarium__search_conversations" }] } });
         assert!(register_tools(&call, &mut pending, &mut |_| {}, false));
@@ -483,12 +468,13 @@ mod tests {
             { "type": "tool_result", "tool_use_id": "m1", "is_error": true },
             { "type": "tool_result", "tool_use_id": "m2", "is_error": true },
             { "type": "tool_result", "tool_use_id": "m3", "is_error": true }] } });
-        assert!(tool_results(&refused, &mut pending, false));
+        assert!(tool_results(&refused, &mut pending));
+        assert!(!tool_results(&refused, &mut pending));
     }
 
     #[test]
     fn a_tool_without_a_stage_is_still_cut() {
-        let mut pending = HashMap::new();
+        let mut pending = HashSet::new();
         let call = json!({ "message": { "content": [named("delete_everything")] } });
         assert!(!register_tools(&call, &mut pending, &mut |_| {}, false));
     }

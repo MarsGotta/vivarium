@@ -28,7 +28,8 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use serde::Deserialize;
-use tokio::process::{Child, Command};
+use tokio::io::AsyncWriteExt;
+use tokio::process::{Child, ChildStdin, Command};
 use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 
@@ -181,9 +182,9 @@ impl Claude {
                 directory.path(),
                 server.address,
                 &server.token,
-                prompt,
                 (tuning, layer.as_ref().map(PromptFile::path)),
             ),
+            prompt,
             stop,
             report,
             close,
@@ -264,22 +265,17 @@ pub(crate) fn setup() -> io::Result<()> {
 }
 
 #[cfg(test)]
-fn review_command(
-    command: Command,
-    directory: &Path,
-    address: SocketAddr,
-    token: &str,
-    prompt: &str,
-) -> Command {
-    review_command_with(command, directory, address, token, prompt, (&[], None))
+fn review_command(command: Command, directory: &Path, address: SocketAddr, token: &str) -> Command {
+    review_command_with(command, directory, address, token, (&[], None))
 }
 
+/// The launch of an editorial run. What it asks goes on stdin: nothing of the author's is ever on a
+/// command line, which any program of the computer can read.
 fn review_command_with(
     command: Command,
     directory: &Path,
     address: SocketAddr,
     token: &str,
-    prompt: &str,
     (tuning, system): (&[String], Option<&Path>),
 ) -> Command {
     let mut command = agent_command(command, directory, address, token);
@@ -287,7 +283,6 @@ fn review_command_with(
     if let Some(file) = system {
         command.arg("--append-system-prompt-file").arg(file);
     }
-    command.args(["--", prompt]);
     command
 }
 
@@ -350,6 +345,7 @@ pub(super) fn debug_log(line: &str) {
 
 async fn observe(
     mut command: Command,
+    prompt: &str,
     stop: &CancellationToken,
     report: impl FnMut(ReviewStage),
     close: bool,
@@ -366,18 +362,28 @@ async fn observe(
             command.stderr(file);
         }
     }
-    let Ok(mut child) = process::spawn(command.stdout(Stdio::piped()), stop) else {
+    command.stdin(Stdio::piped()).stdout(Stdio::piped());
+    let Ok(mut child) = process::spawn(&mut command, stop) else {
         return ReviewStage::Error;
     };
+    let asked = feed(child.stdin.take(), prompt);
     let stage = tokio::select! {
         biased;
         () = stop.cancelled() => ReviewStage::Cancelled,
-        stage = read_review(&mut child, report, close, counts) => stage,
+        (stage, ()) = async { tokio::join!(read_review(&mut child, report, close, counts), asked) } => stage,
     };
     if stage != ReviewStage::Done {
         process::terminate(&mut child).await;
     }
     stage
+}
+
+/// Gives the child what it is asked, and closes its stdin. One that will not take it ends without a
+/// result, and the run says so.
+async fn feed(input: Option<ChildStdin>, prompt: &str) {
+    if let Some(mut input) = input {
+        let _ = input.write_all(prompt.as_bytes()).await;
+    }
 }
 
 async fn read_review(

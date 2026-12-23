@@ -894,9 +894,10 @@ fn a_refused_skill_read_does_not_void_the_run() -> Test {
     let (other, outcome) = reviewing.call_as_agent("read_root", serde_json::Map::new());
     assert_eq!(other.is_error, Some(true));
     assert_eq!(outcome, Some(crate::payload::ReviewStage::Error));
-    // ...while a refused proposal still voids it.
-    let (_, proposal) = reviewing.call_as_agent("propose_comment", serde_json::Map::new());
-    assert_eq!(proposal, Some(crate::payload::ReviewStage::McpUnavailable));
+    // ...and so is a proposal with something wrong in it: the model corrects it and goes on.
+    let (wrong, proposal) = reviewing.call_as_agent("propose_comment", serde_json::Map::new());
+    assert_eq!(wrong.is_error, Some(true));
+    assert_eq!(proposal, Some(crate::payload::ReviewStage::Error));
     Ok(())
 }
 

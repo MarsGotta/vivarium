@@ -9,7 +9,6 @@ fn review_argv_is_the_read_only_contract_with_inline_mcp() {
         directory,
         SocketAddr::from(([127, 0, 0, 1], 32123)),
         "fixture-token",
-        "review prompt",
     );
     let args: Vec<_> = command.as_std().get_args().collect();
     let expected = [
@@ -30,8 +29,6 @@ fn review_argv_is_the_read_only_contract_with_inline_mcp() {
         "--permission-mode",
         "dontAsk",
         "--no-session-persistence",
-        "--",
-        "review prompt",
     ];
     assert_eq!(args, expected);
     assert!(
@@ -52,7 +49,6 @@ fn only_the_environment_allowlist_is_set() {
         std::path::Path::new("/private/tmp/review-fixture"),
         SocketAddr::from(([127, 0, 0, 1], 32123)),
         "fixture",
-        "review",
     );
     for (name, value) in command.as_std().get_envs() {
         assert!(
@@ -80,7 +76,6 @@ fn automatic_memory_is_off_in_every_launch() {
         std::path::Path::new("/private/tmp/review-fixture"),
         SocketAddr::from(([127, 0, 0, 1], 32123)),
         "fixture",
-        "review",
     );
     let set: Vec<_> = command
         .as_std()
@@ -155,6 +150,7 @@ async fn each_run_keeps_its_own_usage_limit_reset() {
     let stop = CancellationToken::new();
     let stage = observe(
         run(format!("'{limit}'")),
+        "prompt",
         &stop,
         |_| {},
         false,
@@ -164,6 +160,7 @@ async fn each_run_keeps_its_own_usage_limit_reset() {
     assert_eq!(stage, ReviewStage::UsageLimit);
     let stage = observe(
         run(String::new()),
+        "prompt",
         &stop,
         |_| {},
         false,
@@ -175,14 +172,42 @@ async fn each_run_keeps_its_own_usage_limit_reset() {
     assert_eq!(quiet.get(), None);
 }
 
-/// The arguments of a launch with `tuning` flags before the prompt.
+// What a run asks carries the author's text now, so it goes to the child's stdin and not to its command line.
+#[tokio::test]
+async fn an_editorial_run_is_asked_on_its_stdin() {
+    let folder = tempfile::tempdir().unwrap_or_else(|_| unreachable!());
+    let asked = folder.path().join("asked");
+    let init = r#"{"type":"system","subtype":"init","mcp_servers":[{"name":"vivarium","status":"connected"}]}"#;
+    let done = r#"{"type":"result","subtype":"success","is_error":false}"#;
+    let mut command = Command::new("/bin/sh");
+    command
+        .args([
+            "-c",
+            &format!("cat > \"$ASKED\"; printf '%s\\n' '{init}' '{done}'"),
+        ])
+        .env("ASKED", &asked);
+    // Longer than a pipe holds, so that a child that answers late is still given all of it.
+    let prompt = "Nora subió a la barca. ".repeat(10_000);
+    let stage = observe(
+        command,
+        &prompt,
+        &CancellationToken::new(),
+        |_| {},
+        false,
+        (&ResetAt::default().0, &AtomicUsize::new(0)),
+    )
+    .await;
+    assert_eq!(stage, ReviewStage::Done);
+    assert_eq!(std::fs::read_to_string(asked).ok(), Some(prompt));
+}
+
+/// The arguments of a launch with `tuning` flags.
 fn launched_with(tuning: &[String]) -> Vec<String> {
     review_command_with(
         process::command("/fixture/bin/claude", std::ffi::OsStr::new("/fixture/bin")),
         std::path::Path::new("/private/tmp/review-fixture"),
         SocketAddr::from(([127, 0, 0, 1], 32123)),
         "fixture-token",
-        "check prompt",
         (tuning, None),
     )
     .as_std()
@@ -217,7 +242,7 @@ fn the_fast_launch_asks_for_haiku_with_sonnet_as_the_fallback_at_low_effort() {
     }
 }
 
-// ...and nothing is taken away: the same arguments, plus the three flags, before the prompt.
+// ...and nothing is taken away: the same arguments, plus the three flags.
 #[test]
 fn the_fast_launch_keeps_every_restriction_of_a_review() {
     let (plain, fast) = (launched_with(&[]), launched_with(&fast_flags()));
@@ -241,7 +266,6 @@ fn the_fast_launch_keeps_every_restriction_of_a_review() {
         Some("mcp__vivarium__*")
     );
     assert_eq!(flag(&fast, "--permission-mode").as_deref(), Some("dontAsk"));
-    assert_eq!(fast.last().map(String::as_str), Some("check prompt"));
 }
 
 // The launch check of `system/init`: Vivarium's own server, no plugin, and no tool that touches files, commands,
@@ -358,16 +382,15 @@ fn isolated(init: &serde_json::Value) -> bool {
     matches!(stream::verdict(init.clone()), stream::Init::Ready(_))
 }
 
-/// agent-review-and-close-layer: a review or a close carries the fixed layer as a file, before the prompt.
+/// agent-review-and-close-layer: a review or a close carries the fixed layer as a file, at the end.
 #[test]
-fn a_review_with_a_fixed_layer_asks_for_its_file_after_the_restrictions_and_before_the_prompt() {
+fn a_review_with_a_fixed_layer_asks_for_its_file_after_the_restrictions() {
     let file = std::path::Path::new("/private/tmp/review-fixture/system-prompt.md");
     let command = review_command_with(
         process::command("/fixture/bin/claude", std::ffi::OsStr::new("/fixture/bin")),
         std::path::Path::new("/private/tmp/review-fixture"),
         SocketAddr::from(([127, 0, 0, 1], 32123)),
         "fixture-token",
-        "review prompt",
         (&[], Some(file)),
     );
     let args: Vec<_> = command
@@ -375,14 +398,12 @@ fn a_review_with_a_fixed_layer_asks_for_its_file_after_the_restrictions_and_befo
         .get_args()
         .map(|arg| arg.to_string_lossy().into_owned())
         .collect();
-    let tail = &args[args.len() - 4..];
+    let tail = &args[args.len() - 2..];
     assert_eq!(
         tail,
         [
             "--append-system-prompt-file",
             "/private/tmp/review-fixture/system-prompt.md",
-            "--",
-            "review prompt"
         ]
     );
     assert!(!args.iter().any(|arg| arg == "--add-dir" || arg == "--bare"));

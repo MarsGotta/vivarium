@@ -103,7 +103,7 @@ async function presence() {
 async function draft(prompt) {
   const url = args.find((item) => item.startsWith('mcp_servers=')).match(/url="([^"]+)"/)[1];
   const call = await connect(url, process.env.VIVARIUM_MCP_TOKEN);
-  const branch = prompt.match(/read_branch for "([^"]+)"/)[1];
+  const branch = prompt.match(/branch id "([^"]+)"/)[1];
   await call('tools/list');
   await readStory(call, 'draft', branch);
   await call('tools/call', { name: 'read_branch', arguments: { branch } });

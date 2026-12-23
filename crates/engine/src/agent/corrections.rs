@@ -120,10 +120,15 @@ pub(crate) fn waiting(work: &Directory) -> (Vec<Group>, Vec<String>) {
         .collect();
     let mut by_label: BTreeMap<String, Vec<Rejection>> = BTreeMap::new();
     let mut ids = Vec::new();
+    // Words she kept and then took back are no preference of hers.
+    let taken = crate::taken_back::undone(work);
     for line in &all {
         let Some(id) = line["id"].as_str().filter(|id| !read.contains(id)) else {
             continue;
         };
+        if line["kept"].is_string() && taken.contains(id) {
+            continue;
+        }
         let text = |key: &str| line[key].as_str().map(str::to_owned);
         let label = text("label")
             .filter(|label| !label.is_empty())

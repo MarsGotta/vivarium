@@ -1,5 +1,6 @@
 //! Work-owned chat history and the data exchanged with the desktop.
 
+mod citations;
 mod decision;
 mod documents;
 mod live;
@@ -10,14 +11,16 @@ mod selection;
 mod slot;
 mod tools;
 
+#[cfg(test)]
+pub(crate) use citations::settle as settle_citations;
 pub use documents::ChatPending;
 pub(crate) use documents::DocumentDecision;
 pub(super) use live::Plan as LivePlan;
 pub(super) use run::Scope;
-pub(crate) use run::{Kept, ProseProposal, Turn, TurnRecord, start, start_draft};
+pub(crate) use run::{DraftAsk, Kept, ProseProposal, Turn, TurnRecord, start, start_draft};
 pub(crate) use selection::ChatAnchor;
 pub(super) use slot::Slot;
-pub(super) use tools::{call, definitions, graph, outline_tool};
+pub(super) use tools::{call, definitions, outline_tool};
 
 use std::io;
 use std::path::Path;

@@ -20,7 +20,7 @@ mod order;
 mod preparation;
 mod relations;
 mod retire;
-pub(crate) use graph::{link_path, review_graph};
+pub(crate) use graph::{RootGraph, link_path, mentioned_ids};
 pub(crate) use groups::{create_group, move_to_group};
 pub(crate) use links::{
     DISMISSED_LINKS, HIDDEN_LINKS, LINKS, LinkChange, add_link, change_link, change_relation_end,
@@ -761,6 +761,12 @@ impl RootSource {
 }
 
 /// Reads a root through the held work directory and validates its concept header.
+/// Whether the author set the root to never go to the team, asked of its file as it is saved. A header
+/// that cannot be read cannot say it may go, so it does not.
+pub(crate) fn withheld(source: &str) -> bool {
+    RootHeader::read(split(source).front).is_none_or(|header| header.context() == "never")
+}
+
 pub(crate) fn agent_root(work: &store::Directory, id: &str) -> Option<String> {
     read_root_source(work, &live_id(work, id)?).map(|root| root.source)
 }

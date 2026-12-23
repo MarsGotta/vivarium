@@ -20,7 +20,9 @@ mod setups;
 mod state;
 mod style;
 mod timeline;
+mod withheld;
 
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -28,7 +30,7 @@ use rmcp::model::{CallToolResult, JsonObject, Tool};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
-pub(super) use facts::{branches_listing, roots_listing};
+pub(super) use facts::{branches_listing, parts_naming, roots_listing};
 
 use super::Vivarium;
 use super::tools::{answer, empty_schema, parse, read_tool, refused, schema};
@@ -75,6 +77,19 @@ pub(super) fn open_thread_lines(server: &Vivarium) -> Vec<String> {
         .collect()
 }
 
+/// What the author is told was read when a message carries the context of its task.
+pub(super) const TASK_CONTEXT_LABEL: &str = "Contexto de la tarea";
+
+/// The context of `task` on `branch`, in pieces, for the message that starts a run.
+pub(super) fn task_pieces(
+    server: &Vivarium,
+    task: &str,
+    branch: &str,
+) -> Result<pack::TaskPieces, String> {
+    let ctx = Ctx::new(server).map_err(|_| "the story is not available".to_owned())?;
+    pack::in_pieces(&ctx, task, branch)
+}
+
 /// What the engine lends the tools: the kit's data they cannot reach from the work's folder.
 #[derive(Clone)]
 pub(crate) struct Host {
@@ -88,6 +103,9 @@ pub(super) struct Ctx<'a> {
     pub(super) work: &'a Directory,
     pub(super) host: &'a Host,
     pub(super) space: PathBuf,
+    /// The roots the author set to never go to the team. What is derived from one is left out where it is
+    /// read, before its id is lost, and `call` looks once more at what goes out.
+    pub(super) never: BTreeSet<String>,
 }
 
 impl<'a> Ctx<'a> {
@@ -109,6 +127,7 @@ impl<'a> Ctx<'a> {
             work,
             host,
             space,
+            never: withheld::ids(work),
         })
     }
 }
@@ -398,7 +417,11 @@ pub(super) fn call(server: &Vivarium, name: &str, arguments: JsonObject) -> Call
         return refused("the open work has moved");
     }
     match result {
-        Ok(value) => {
+        Ok(mut value) => {
+            if withheld::is_about(&value, &ctx.never) {
+                return refused("the author set that root to never go to the team");
+            }
+            withheld::take_out(&mut value, &ctx.never);
             note_reading(server, name);
             answer(value.to_string())
         }
@@ -516,7 +539,7 @@ fn scene_style_label(name: &str) -> &'static str {
         READ_CHARACTER_FUNCTIONS | READ_SETUPS => "Personajes y desenlaces",
         READ_STYLE => "Topes y dialecto",
         READ_PREFERENCES => "Preferencias",
-        READ_TASK_CONTEXT => "Contexto de la tarea",
+        READ_TASK_CONTEXT => TASK_CONTEXT_LABEL,
         _ => "Oficio",
     }
 }

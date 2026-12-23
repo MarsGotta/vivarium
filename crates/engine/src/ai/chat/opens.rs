@@ -61,6 +61,11 @@ pub(super) fn call(
         return refused("there is no such part, root or outline: take the id from the lists");
     };
     let quote = input.quote.as_deref().map(unquoted);
+    // She may be taken to a root she keeps from the team; what it says is not told, not even whether some
+    // words are there.
+    if quote.is_some() && found.kind == ChatPlaceKind::Root && roots::withheld(&found.source) {
+        return refused("the author set that root to never go to the team: leave the quote out");
+    }
     if quote.is_some_and(|quote| !holds(&found.source, quote)) {
         return refused(
             "those words are not in the saved text of that place: copy them exactly, or leave the quote out",
@@ -193,6 +198,37 @@ mod tests {
         ])?;
         assert_eq!(refused, [true, true, true, true]);
         assert_eq!(place, None);
+        Ok(())
+    }
+
+    #[test]
+    fn a_root_kept_from_the_team_opens_and_says_nothing_of_its_words() -> Outcome {
+        let secret = "roots/objects/diario.md";
+        let run = crate::engine::tool_server_tests::opened()?;
+        let server = run.tools().ok_or("no server")?;
+        let folder = server.directory().path().join("roots/objects");
+        std::fs::create_dir_all(&folder)?;
+        std::fs::write(
+            folder.join("diario.md"),
+            "---\ntype: Object\ntitle: El diario\nx-vivarium-context: never\n---\n\nLo que calla.\n",
+        )?;
+        let chat = server.chatting(PART_2, "turn").ok_or("no chat")?;
+        let mut said = Vec::new();
+        for quote in ["Lo que calla.", "Otra cosa."] {
+            let call = serde_json::json!({ "place": secret, "quote": quote });
+            let (result, _) = chat.call_as_agent(OPEN_IN_APP, arguments(call));
+            assert_eq!(result.is_error, Some(true));
+            said.push(format!("{:?}", result.content));
+        }
+        assert_eq!(
+            said[0], said[1],
+            "the same answer whether the words are there or not"
+        );
+        let (result, _) = chat.call_as_agent(
+            OPEN_IN_APP,
+            arguments(serde_json::json!({ "place": secret })),
+        );
+        assert_ne!(result.is_error, Some(true));
         Ok(())
     }
 

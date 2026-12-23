@@ -31,6 +31,7 @@ async fn prepared() -> Result<World, Box<dyn Error>> {
         path: "roots/characters/nora.md".to_owned(),
         quote: QUOTE.to_owned(),
         replacement: REPLACEMENT.to_owned(),
+        note: None,
     };
     Record::read(&work, PART)?.propose(&mut lock(&engine.state).store, &work, change, &types)?;
     let function = engine.close_function(work.path(), PART);

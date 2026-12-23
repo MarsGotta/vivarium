@@ -29,8 +29,14 @@ pub(super) fn read(
 }
 
 fn rows(ctx: &Ctx<'_>, root: &str) -> Result<Vec<RootKnowledge>, String> {
-    read_knowledge(&ctx.space, ctx.work.path(), &ctx.server.kit, root)
-        .map_err(|error| error.to_string())
+    let mut rows = read_knowledge(&ctx.space, ctx.work.path(), &ctx.server.kit, root)
+        .map_err(|error| error.to_string())?;
+    for row in &mut rows {
+        row.knows.retain(|fact| !ctx.never.contains(&fact.root_id));
+        row.unaware
+            .retain(|fact| !ctx.never.contains(&fact.root_id));
+    }
+    Ok(rows)
 }
 
 fn facts(list: &[KnowledgeFact]) -> Vec<Value> {
@@ -53,6 +59,9 @@ fn scope(row: &RootKnowledge) -> Value {
 }
 
 fn known_root(ctx: &Ctx<'_>, root: &str) -> Result<String, String> {
+    if ctx.never.contains(root) {
+        return Err(format!("the author set {root} to never go to the team"));
+    }
     roots::root_sources(ctx.work)
         .into_iter()
         .find(|source| source.id == root)
@@ -91,14 +100,12 @@ fn at_branch(ctx: &Ctx<'_>, branch: &str) -> Result<Value, String> {
         .ok()
         .and_then(|bytes| String::from_utf8(bytes).ok())
         .ok_or_else(|| "the branch cannot be read".to_owned())?;
-    let mentioned = roots::review_graph(ctx.work, &markdown_prose(split(&source).body))
-        .map(|graph| graph["mentions"].clone())
-        .unwrap_or_default();
+    let mentioned =
+        roots::mentioned_ids(ctx.work, &markdown_prose(split(&source).body)).unwrap_or_default();
     let ids = mentioned
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
+        .iter()
+        .filter(|id| !ctx.never.contains(*id))
+        .map(String::as_str)
         .collect::<Vec<_>>();
     let mut found = Vec::new();
     for id in ids.iter().take(MAX_ROOTS) {
