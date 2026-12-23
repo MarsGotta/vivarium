@@ -1,7 +1,7 @@
 // Ramas: the tree of the open work as the phone and the tablet list it, from the payloads the Mac's navigator gets.
 import { es } from '@ui/copy/es';
 import { plainText } from '@ui/rules/plain';
-import { branches } from './copy';
+import { branches, sync } from './copy';
 import type { BranchNode, Resume, TypeInfo, WorkSummary, WorkView } from './payload';
 import { publishedLine, unitCounts, unitOf } from './library';
 
@@ -17,6 +17,7 @@ export interface FollowCard {
 export interface OutlineLine {
   readonly id: string;
   readonly name: string;
+  readonly waits: boolean;
   /** «9 episodios · 17 de 41 partes publicadas». */
   readonly meta: string;
 }
@@ -26,20 +27,28 @@ export interface DocumentLine {
   readonly kind: 'zeed' | 'tone';
   readonly name: string;
   readonly icon: string;
+  /** Both devices changed it, and it waits for her choice. */
+  readonly waits: boolean;
 }
 
 export interface BranchRow {
   readonly id: string;
   readonly depth: number;
   readonly label: string;
-  /** The word on the right: a state, or how many parts it holds. */
+  /** The word on the right: a state, how many parts it holds, or «Hay que elegir» when it waits. */
   readonly meta: string | null;
   /** Holds other branches and can open. */
   readonly container: boolean;
   readonly open: boolean;
   /** The outermost branch that is open, drawn in bold. */
   readonly strong: boolean;
+  /** Both devices changed its text, or a text inside it while it is closed, and it waits for her choice. */
+  readonly waits: boolean;
 }
+
+/** Whether a text of the work, by its id, is one both devices changed and waits for her choice. */
+export type Waits = (id: string) => boolean;
+const NOTHING_WAITS: Waits = () => false;
 
 export interface RamasModel {
   readonly title: string;
@@ -90,8 +99,15 @@ export function openAtStart(nodes: readonly BranchNode[], resume: Resume | null)
 }
 
 /** The rows on screen: every branch whose ancestors are all open, in tree order. */
-export function visibleRows(nodes: readonly BranchNode[], open: ReadonlySet<string>, unit: TypeInfo | null): BranchRow[] {
+export function visibleRows(
+  nodes: readonly BranchNode[],
+  open: ReadonlySet<string>,
+  unit: TypeInfo | null,
+  waits: Waits = NOTHING_WAITS,
+): BranchRow[] {
   const rows: BranchRow[] = [];
+  // The branches above a text that waits: closed, they say so for it.
+  const holdsOne = new Set(nodes.filter((node) => waits(node.id)).flatMap((node) => ancestorsOf(nodes, node.id)));
   const hidden = new Set<string>();
   for (const node of nodes) {
     if (node.parentId !== null && (hidden.has(node.parentId) || !open.has(node.parentId))) {
@@ -99,14 +115,16 @@ export function visibleRows(nodes: readonly BranchNode[], open: ReadonlySet<stri
       continue;
     }
     const expanded = node.container && open.has(node.id);
+    const waiting = waits(node.id) || (!expanded && holdsOne.has(node.id));
     rows.push({
       id: node.id,
       depth: node.depth,
       label: node.label,
-      meta: node.container ? (expanded ? null : holds(nodes, node, unit)) : stateWord(node),
+      meta: waiting ? sync.mark : node.container ? (expanded ? null : holds(nodes, node, unit)) : stateWord(node),
       container: node.container,
       open: expanded,
       strong: expanded && node.depth === 0,
+      waits: waiting,
     });
   }
   return rows;
@@ -119,21 +137,21 @@ function holds(nodes: readonly BranchNode[], node: BranchNode, unit: TypeInfo | 
   return `${inside.length} ${inside.length === 1 ? unit.noun : unit.plural}`;
 }
 
-function outlineOf(view: WorkView, summary: WorkSummary): OutlineLine | null {
+function outlineOf(view: WorkView, summary: WorkSummary, waits: Waits): OutlineLine | null {
   const document = view.documents.find((item) => item.kind === 'outline');
   if (!document) return null;
   const unit = unitOf(view);
   const { done, total } = unitCounts(view);
   const meta = [summary.outline, unit && total > 0 ? publishedLine(done, total, unit) : null].filter(Boolean).join(' · ');
-  return { id: document.id, name: document.name ?? branches.fallbackOutline, meta };
+  return { id: document.id, name: document.name ?? branches.fallbackOutline, meta, waits: waits(document.id) };
 }
 
 const DOCUMENT_ICONS = { zeed: 'sprout', tone: 'audio-lines' } as const;
 
-function documentsOf(view: WorkView): DocumentLine[] {
+function documentsOf(view: WorkView, waits: Waits): DocumentLine[] {
   return (['zeed', 'tone'] as const).flatMap((kind) => {
     const found = view.documents.find((item) => item.kind === kind);
-    return found ? [{ kind, name: found.name ?? es.documents[kind], icon: DOCUMENT_ICONS[kind] }] : [];
+    return found ? [{ kind, name: found.name ?? es.documents[kind], icon: DOCUMENT_ICONS[kind], waits: waits(found.id) }] : [];
   });
 }
 
@@ -150,6 +168,7 @@ export function ramasModel(
   summary: WorkSummary,
   resume: Resume | null,
   open: ReadonlySet<string>,
+  waits: Waits = NOTHING_WAITS,
 ): RamasModel {
   const followed = summary.followed;
   return {
@@ -162,9 +181,9 @@ export function ramasModel(
           branchId: resume?.follow?.branchId ?? null,
         }
       : null,
-    outline: outlineOf(view, summary),
-    documents: documentsOf(view),
+    outline: outlineOf(view, summary, waits),
+    documents: documentsOf(view, waits),
     heading: headingOf(view),
-    rows: visibleRows(view.nodes, open, unitOf(view)),
+    rows: visibleRows(view.nodes, open, unitOf(view), waits),
   };
 }

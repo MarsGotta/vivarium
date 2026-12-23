@@ -27,7 +27,7 @@ let mockWidth = 393;
 jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: null, reading: mockReading, failure: mockFailure, current: mockReading?.works.at(-1) ?? null, choose: jest.fn() }) }));
 jest.mock('../src/lib/hub-context', () => ({ useHub: () => ({ mac: null, state: { kind: 'none' } }) }));
 jest.mock('../src/screens/PairingSheet', () => ({ PairingSheet: () => null }));
-jest.mock('../src/lib/use-sync', () => ({ useSync: () => ({ running: false, progress: null }) }));
+jest.mock('../src/lib/use-sync', () => ({ useSync: () => ({ state: { conflicts: [] }, running: false, progress: null }) }));
 jest.mock('expo-router', () => ({ Redirect: ({ href }: { href: string }) => `to ${href}`, useFocusEffect: () => undefined, useGlobalSearchParams: () => ({}), router: { navigate: jest.fn(), push: jest.fn() } }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,

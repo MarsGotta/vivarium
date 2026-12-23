@@ -4,8 +4,10 @@ import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { useSpace } from '../lib/space-context';
-import { branches } from '../model/copy';
+import { useSync } from '../lib/use-sync';
+import { branches, sync as syncWords } from '../model/copy';
 import { ancestorsOf, openAtStart, ramasModel, type BranchRow, type FollowCard } from '../model/ramas';
+import { conflictOf } from '../model/sync';
 import { usePalette } from '../theme/palette';
 import { Icon } from '../ui/Icon';
 import { Card, Eyebrow, Group, Row, Sec, prose } from '../ui/kit';
@@ -19,9 +21,13 @@ function followed(follow: FollowCard, write: (row: Pick<BranchRow, 'id' | 'label
   return branchId ? () => write({ id: branchId, label: title }) : undefined;
 }
 
+/** «Hay que elegir», for a row whose text both devices changed. */
+const markOf = (line: { readonly waits: boolean }) => (line.waits ? syncWords.mark : undefined);
+
 /** The tree of the open work, and which of its branches are open. */
 function useBranches() {
   const { reading, current } = useSpace();
+  const { state } = useSync();
   const view = current && reading ? reading.views[current.id] : undefined;
   const resume = current && reading ? (reading.resumes[current.id] ?? null) : null;
   // The part she is writing in, when she is: its way down stays open and its row is the current one.
@@ -34,7 +40,10 @@ function useBranches() {
     () => toggled ?? (view ? new Set([...openAtStart(view.nodes, resume), ...(writing ? ancestorsOf(view.nodes, writing) : [])]) : new Set<string>()),
     [toggled, view, resume, writing],
   );
-  const model = useMemo(() => (view && current ? ramasModel(view, current, resume, open) : null), [view, current, resume, open]);
+  const model = useMemo(
+    () => (view && current ? ramasModel(view, current, resume, open, (id) => conflictOf(state, current.id, id) !== undefined) : null),
+    [view, current, resume, open, state],
+  );
   const toggle = (row: BranchRow) => {
     const next = new Set(open);
     if (next.has(row.id)) next.delete(row.id);
@@ -105,9 +114,29 @@ export function PhoneBranches() {
         <Followed follow={model?.follow ?? null} write={write} />
         {model && (model.outline || model.documents.length) ? (
           <Group style={{ marginTop: 14 }}>
-            {model.outline ? <Row icon="list-ordered" title={model.outline.name} detail={model.outline.meta} chevron="right" onPress={() => openDocument('outline')} testID="outline" /> : null}
+            {model.outline ? (
+              <Row
+                icon="list-ordered"
+                title={model.outline.name}
+                detail={model.outline.meta}
+                meta={markOf(model.outline)}
+                warn={model.outline.waits}
+                chevron="right"
+                onPress={() => openDocument('outline')}
+                testID="outline"
+              />
+            ) : null}
             {model.documents.map((document) => (
-              <Row key={document.kind} icon={document.icon} title={document.name} chevron="right" onPress={() => openDocument(document.kind)} testID={`document-${document.kind}`} />
+              <Row
+                key={document.kind}
+                icon={document.icon}
+                title={document.name}
+                meta={markOf(document)}
+                warn={document.waits}
+                chevron="right"
+                onPress={() => openDocument(document.kind)}
+                testID={`document-${document.kind}`}
+              />
             ))}
           </Group>
         ) : null}
@@ -123,6 +152,7 @@ export function PhoneBranches() {
                   strong={row.strong}
                   title={row.label}
                   meta={row.meta ?? undefined}
+                  warn={row.waits}
                   chevron={row.container ? (row.open ? 'down' : 'right') : undefined}
                   onPress={row.container ? () => toggle(row) : () => write(row)}
                   testID={`row-${row.id}`}
@@ -142,9 +172,24 @@ export function SidebarBranches() {
   if (!model) return null;
   return (
     <View testID="sidebar-branches">
-      {model.outline ? <SideRow icon="list-ordered" title={model.outline.name} onPress={() => openDocument('outline')} testID="outline" /> : null}
+      {model.outline ? (
+        <SideRow
+          icon="list-ordered"
+          title={model.outline.name}
+          mark={markOf(model.outline)}
+          onPress={() => openDocument('outline')}
+          testID="outline"
+        />
+      ) : null}
       {model.documents.map((document) => (
-        <SideRow key={document.kind} icon={document.icon} title={document.name} onPress={() => openDocument(document.kind)} testID={`document-${document.kind}`} />
+        <SideRow
+          key={document.kind}
+          icon={document.icon}
+          title={document.name}
+          mark={markOf(document)}
+          onPress={() => openDocument(document.kind)}
+          testID={`document-${document.kind}`}
+        />
       ))}
       <SideSec>{model.heading}</SideSec>
       {model.rows.map((row) =>
@@ -153,6 +198,7 @@ export function SidebarBranches() {
             key={row.id}
             icon={row.container ? (row.open ? 'chevron-down' : 'chevron-right') : undefined}
             title={row.label}
+            mark={markOf(row)}
             current={!row.container && row.id === writing}
             onPress={row.container ? () => toggle(row) : () => write(row)}
             testID={`row-${row.id}`}
@@ -162,7 +208,8 @@ export function SidebarBranches() {
             key={row.id}
             indent={row.depth === 1 ? 1 : 2}
             title={row.label}
-            meta={row.container ? undefined : (row.meta ?? undefined)}
+            meta={row.container || row.waits ? undefined : (row.meta ?? undefined)}
+            mark={markOf(row)}
             chevron={row.container ? (row.open ? 'down' : 'right') : undefined}
             current={!row.container && row.id === writing}
             onPress={row.container ? () => toggle(row) : () => write(row)}
