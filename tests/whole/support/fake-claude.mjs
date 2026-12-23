@@ -335,8 +335,9 @@ async function chat(call, prompt) {
     'read_voice', 'read_work_document', 'read_knowledge', 'read_decisions', 'read_notebook', 'read_craft_metrics', 'read_timeline', 'list_scenes', 'read_scene',
     'read_style', 'read_preferences', 'search_canon', 'read_canon', 'read_scene_checks', 'read_task_context', 'read_character_functions', 'read_setups', 'list_skills', 'read_skill',
     'read_memory', 'search_memory', 'search_conversations',
-    'read_outline', 'propose_document', 'propose_prose', 'propose_decision', 'propose_memory', 'propose_skill',
+    'read_outline', 'propose_document', 'propose_prose', 'propose_decision', 'open_in_app', 'propose_memory', 'propose_skill',
     ...(config.review === 'chat-prepare' ? ['read_author_notes'] : []),
+    'read_more',
   ]);
   for (const tool of ['read_task_context', 'read_story_state', 'read_voice', 'read_work_document', 'read_character_functions', 'read_setups']) assert.ok(prompt.includes(tool), tool);
   if (config.review === 'chat-disconnected') {
@@ -417,6 +418,11 @@ async function chat(call, prompt) {
     assert.equal((await call('propose_prose', {
       quote: config.QUOTE, replacement: config.PROPOSAL, rationale: config.RATIONALE,
     })).isError, false);
+  }
+  if (config.review === 'chat-open') {
+    const NORA = 'roots/characters/nora-vance.md';
+    assert.equal((await call('open_in_app', { place: NORA, quote: 'palabras que no están' })).isError, true);
+    assert.equal((await call('open_in_app', { place: NORA })).isError, false);
   }
   chatText('La campana ');
   chatText('marca la salida.');

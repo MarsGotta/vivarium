@@ -3,6 +3,7 @@
 mod decision;
 mod documents;
 mod live;
+mod opens;
 mod orient;
 mod run;
 mod selection;

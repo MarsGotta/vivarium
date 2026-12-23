@@ -7,7 +7,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use vivarium_core::{CommentProse, Document, markdown_prose, split};
 
-use super::{ChatAnchor, Scope, decision, documents, run::ProseProposal};
+use super::{ChatAnchor, Scope, decision, documents, opens, run::ProseProposal};
 use crate::ai::Vivarium;
 use crate::ai::close::DecisionProposal;
 use crate::ai::tools::{answer, empty_schema, parse, read_tool, refused, schema};
@@ -33,7 +33,7 @@ pub(in crate::ai) fn outline_tool() -> Tool {
     read_tool(READ_OUTLINE, "Reads the work's Outline.", empty_schema())
 }
 
-pub(in crate::ai) fn definitions() -> Option<[Tool; 4]> {
+pub(in crate::ai) fn definitions() -> Option<[Tool; 5]> {
     Some([
         outline_tool(),
         Tool::new(
@@ -51,6 +51,7 @@ pub(in crate::ai) fn definitions() -> Option<[Tool; 4]> {
             "Offer a card to record a plot decision the author has just taken while talking the story through: what holds from now on, the version it replaced and the phrases that told that version. The card shows the whole entry and waits for the author; nothing is recorded unless she accepts it. Only for something she decided, never for a detail, and never one read_decisions lists as decided or refused.",
             schema::<DecisionProposal>()?,
         ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)),
+        opens::definition()?,
     ])
 }
 
@@ -76,6 +77,7 @@ pub(in crate::ai) fn call(server: &Vivarium, name: &str, arguments: JsonObject) 
                 None => refused("the Outline cannot be read"),
             }
         }
+        opens::OPEN_IN_APP => opens::call(server, work, &scope, arguments),
         PROPOSE_DOCUMENT => propose_document(server, work, &scope, arguments),
         PROPOSE_DECISION => propose_decision(server, work, &scope, arguments),
         PROPOSE_PROSE => {

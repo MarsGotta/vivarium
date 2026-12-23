@@ -9,7 +9,7 @@ use std::{
 use tokio_util::sync::CancellationToken;
 
 use super::{
-    ChatAnchor, ChatBranch, ChatProposal, ChatScreen, ChatStage, ChatTurn, ChatUpdate,
+    ChatAnchor, ChatBranch, ChatPlace, ChatProposal, ChatScreen, ChatStage, ChatTurn, ChatUpdate,
     Conversation, LivePlan, orient,
 };
 use crate::agent::{self, AgentLayer, Assembly, Layers, SentContext, Stored};
@@ -64,6 +64,8 @@ struct Live {
     prose: Vec<ProseProposal>,
     prose_refused: bool,
     draft: Option<DraftProposal>,
+    /// The place she asked to be taken to with this question.
+    opens: Option<ChatPlace>,
     /// The tools called this reply, with how many times each.
     tools: Vec<(String, u32)>,
     /// The tools Claude's launch listed that are none of Vivarium's.
@@ -231,6 +233,19 @@ impl Scope {
         lock(&self.live).documents.clone()
     }
 
+    /// One place a reply: the last one asked for is where she goes.
+    pub(in crate::ai) fn open(&self, place: ChatPlace) {
+        let mut live = lock(&self.live);
+        live.opens = Some(place);
+        live.sequence += 1;
+    }
+
+    /// The place this reply takes her to, for the tests of the tools.
+    #[cfg(test)]
+    pub(in crate::ai) fn opened(&self) -> Option<ChatPlace> {
+        lock(&self.live).opens.clone()
+    }
+
     pub(in crate::ai) fn stage_prose(&self, proposal: ProseProposal) {
         lock(&self.live).prose.push(proposal);
     }
@@ -295,6 +310,7 @@ impl Live {
         turn.answer.clone_from(&self.answer);
         turn.reading.clone_from(&self.reading);
         turn.reset_at = self.reset_at;
+        turn.opens.clone_from(&self.opens);
     }
 }
 

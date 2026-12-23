@@ -1,11 +1,15 @@
 import { computed, effect, inject, Injectable, linkedSignal, resource, signal, untracked } from '@angular/core';
-import type { BranchView, ChatAction, Model, ChatProposal, ChatRequest, ChatTurn, ChatUpdate, CommentCard, CommentRange, Conversation } from '../engine/bindings';
+import type { BranchView, ChatAction, Model, ChatProposal, ChatRequest, ChatScreen, ChatTurn, ChatUpdate, CommentCard, CommentRange, Conversation } from '../engine/bindings';
 import { es, fill } from '../copy/es';
+import { asksToGo } from '../rules/ask-to-go';
 import { tidyQuote } from '../rules/quote';
+import { screenOf } from '../rules/screen';
 import { EngineError, type PrepareTeamAnswer } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { CommentsStore } from './comments.store';
+import { ChatPlacesStore } from './chat-places.store';
 import { ConnectionsStore } from './connections.store';
+import { EditorBridge } from './editor-bridge';
 import { heldForm } from './held-forms';
 import { ModelsStore } from './models.store';
 import { ReviewStore } from './review.store';
@@ -32,6 +36,10 @@ export class ChatStore {
   readonly connection = inject(ConnectionsStore);
   private readonly review = inject(ReviewStore);
   private readonly models = inject(ModelsStore);
+  private readonly places = inject(ChatPlacesStore);
+  private readonly bridge = inject(EditorBridge);
+  /** The replies seen being written in this session: only one of these may move her screen. */
+  private readonly replying = new Set<string>();
   private readonly served = this.work.servedWork;
   private readonly read = resource({
     params: () => this.served() ?? undefined,
@@ -152,7 +160,26 @@ export class ChatStore {
   }
 
   private receive({ workId, conversation }: ChatUpdate): void {
-    if (this.served()?.id === workId) this.remember(conversation);
+    if (this.served()?.id !== workId) return;
+    this.remember(conversation);
+    this.follow(conversation);
+  }
+
+  /**
+   * Takes her where the reply that has just ended says, when her question asked for it and she is still in that
+   * conversation. A conversation read from disk never comes through here, so an old one moves nothing.
+   */
+  private follow(conversation: Conversation): void {
+    const turn = conversation.turns.at(-1);
+    if (!turn) return;
+    if (turn.stage === 'thinking') {
+      this.replying.add(turn.id);
+      return;
+    }
+    if (!this.replying.delete(turn.id) || turn.stage !== 'done' || !turn.opens || !asksToGo(turn.question)) return;
+    // A new conversation has no id until the engine answers with it: she is still in it.
+    const here = this.selectedId() === conversation.id || (this.busy() && this.selected() === null);
+    if (here) this.places.open(turn.id, turn.opens, true);
   }
 
   private remember(conversation: Conversation): void {
@@ -234,7 +261,7 @@ export class ChatStore {
       return {
         kind: 'send', conversationId: this.selectedId(), branchId: branch.id,
         text, selection: selection ? { revision: loaded.revision, ranges: selection.ranges } : null,
-        model: this.moved(), panel: this.openPanel(), prepare: null,
+        model: this.moved(), panel: this.openPanel(), screen: this.screen(selection !== null), prepare: null,
       };
     });
   }
@@ -270,13 +297,13 @@ export class ChatStore {
 
   async retry(): Promise<void> {
     const conversationId = this.selectedId();
-    if (conversationId && !this.disconnected()) await this.submit(() => ({ kind: 'retry', conversationId, model: this.moved(), panel: this.openPanel() }));
+    if (conversationId && !this.disconnected()) await this.submit(() => ({ kind: 'retry', conversationId, model: this.moved(), panel: this.openPanel(), screen: this.screen(false) }));
   }
 
   /** Moves the conversation to Codex and answers its last question again there. */
   async continueWithCodex(): Promise<void> {
     const conversationId = this.selectedId();
-    if (conversationId && this.models.codexConnected()) await this.submit(() => ({ kind: 'retry', conversationId, model: 'codex', panel: this.openPanel() }));
+    if (conversationId && this.models.codexConnected()) await this.submit(() => ({ kind: 'retry', conversationId, model: 'codex', panel: this.openPanel(), screen: this.screen(false) }));
   }
 
   /** The panel the author has open, in the app's own word for it: the engine tells the team where she is. */
@@ -284,6 +311,12 @@ export class ChatStore {
     const roots = this.work.roots;
     if (roots.notebookOpen()) return 'cuaderno';
     return roots.active() ? 'raiz' : this.comments.tab();
+  }
+
+  /** What she has on the screen, worked out only when she sends, so it never slows her typing. */
+  private screen(quoted: boolean): ChatScreen | undefined {
+    const place = this.bridge.place?.();
+    return place ? screenOf(place, this.bridge.editor?.screenWords() ?? null, quoted) : undefined;
   }
 
   /** Answers this conversation with another model from the next question on. */
