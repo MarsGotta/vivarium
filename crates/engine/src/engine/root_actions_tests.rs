@@ -456,6 +456,38 @@ fn pending_1_a_root_lists_what_the_ai_proposed_for_it_and_nobody_decided() -> Te
     Ok(())
 }
 
+/// A conversation written before is in UTC and one written since in her own time: the newest is the one of the latest moment.
+#[test]
+fn conversations_come_newest_first_whatever_the_offset_their_moment_is_written_in() -> Test {
+    use crate::ai::chat::Conversation;
+    use crate::store::{Directory, Store};
+
+    let (_space, engine, work) = tidewater()?;
+    let directory = Directory::open(&work)?;
+    let mut store = Store::default();
+    let written = [
+        ("a", "2026-12-12T00:10:00+01:00"),
+        ("b", "2026-12-11T23:30:00Z"),
+        ("c", "2026-12-11T18:20:00-05:00"),
+    ];
+    for (letter, at) in written {
+        let id = format!("{letter}{}", &CONVERSATION[1..]);
+        let conversation: Conversation = serde_json::from_value(serde_json::json!({
+            "version": 1, "id": id, "title": letter, "updatedAt": at, "turns": []
+        }))?;
+        crate::ai::chat::file(&directory, &id)?
+            .save(&mut store, &conversation)
+            .map_err(|error| format!("{error:?}"))?;
+    }
+    let titles: Vec<_> = engine
+        .conversations(WORK)?
+        .into_iter()
+        .map(|conversation| conversation.title)
+        .collect();
+    assert_eq!(titles, ["b", "c", "a"]);
+    Ok(())
+}
+
 /// The AI fill of a root is a run like the others: it does not start while another one is active.
 #[test]
 fn fill_1_the_fill_of_a_root_is_refused_while_another_run_is_active() -> Test {
@@ -533,6 +565,40 @@ fn a_root_created_with_the_ai_proposal_is_stamped_verified_and_one_saved_by_hand
         source.contains("verified: { by: \"human:author\", at: \"2026-12-11\" }"),
         "{source}"
     );
+    assert_eq!(saved.revision, crate::store::hash(source.as_bytes()));
+    Ok(())
+}
+
+/// Her words and the stamp are one write: what cannot be stamped is saved all the same, and never told as a save that failed.
+#[test]
+fn a_proposal_whose_root_cannot_be_stamped_is_saved_without_the_stamp() -> Test {
+    let (_space, engine, work) = tidewater()?;
+    let made = engine.create_root(WORK, "Place", "Muelle", "2026-12-11", None)?;
+    let path = work.join(&made.summary.id);
+    let odd = text(&work, &made.summary.id)?.replacen(
+        "status: draft",
+        "status: draft\nverified: \"sí\"",
+        1,
+    );
+    std::fs::write(&path, &odd)?;
+    let opened = engine.open_root(WORK, &made.summary.id)?;
+    let edits = crate::RootEdits {
+        blocks: None,
+        fields: vec![crate::RootFieldEdit {
+            key: "x-vivarium-location".to_owned(),
+            value: "Junto al faro".to_owned(),
+        }],
+        records: Vec::new(),
+        aliases: Vec::new(),
+        confirm: Some(true),
+    };
+    let saved = engine.save_root(WORK, &made.summary.id, &opened.revision, edits)?;
+    let source = text(&work, &made.summary.id)?;
+    assert!(
+        source.contains("x-vivarium-location: \"Junto al faro\""),
+        "{source}"
+    );
+    assert!(source.contains("verified: \"sí\""), "{source}");
     assert_eq!(saved.revision, crate::store::hash(source.as_bytes()));
     Ok(())
 }

@@ -139,6 +139,8 @@ describe('Ramas', () => {
   it('quotes the first line of «Dónde estamos» when the work has it', () => {
     const withState = { ...summary, whereWeAre: 'La cena en el faro se tuerce.\nSegunda línea.' };
     expect(ramasModel(tide, withState, tideResume, new Set()).follow?.line).toBe('La cena en el faro se tuerce.');
+    const marked = { ...summary, whereWeAre: '**14 de diciembre.** Falta la [cena](../cena.md).\nY algo más.' };
+    expect(ramasModel(tide, marked, tideResume, new Set()).follow?.line).toBe('14 de diciembre. Falta la cena.');
   });
 
   it('draws no follow card for a work she has not written in', () => {

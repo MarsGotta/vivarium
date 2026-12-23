@@ -13,7 +13,7 @@ const mockResolve = jest.fn();
 let mockConflicts: ConflictView[] = [];
 
 jest.mock('../src/lib/use-sync', () => ({
-  useSync: () => ({ state: { files: 0, snapshots: 0, based: true, conflicts: mockConflicts }, sheetOpen: true, closeSheet: jest.fn(), resolve: mockResolve }),
+  useSync: () => ({ state: { files: 0, snapshots: 0, based: true, conflicts: mockConflicts, left: [] }, sheetOpen: true, closeSheet: jest.fn(), resolve: mockResolve }),
 }));
 jest.mock('../src/lib/space-context', () => ({
   useSpace: () => ({ reading: { works: [{ id: 'tidewater', title: 'Mareas' }], views: { tidewater: { nodes: [{ id: 'branches/ep1/ch-01/part-1.md', label: 'Parte (I)' }] } } } }),
@@ -53,6 +53,7 @@ describe('the sheet where she chooses', () => {
         binary: false,
         hunks: [],
         hasMac: true,
+        stamp: 's1',
         note: { id: 'n1', mine: { rationale: 'Revisar el ritmo.', status: 'resolved' }, mac: null },
       },
     ];
@@ -68,14 +69,36 @@ describe('the sheet where she chooses', () => {
       ]),
     );
     press(tree, 'sync-keep-mac');
-    expect(mockResolve).toHaveBeenCalledWith(PATH, 'mac', 'n1');
+    expect(mockResolve).toHaveBeenCalledWith(PATH, 'mac', 's1', 'n1');
   });
 
   it('still settles a text as a text', () => {
-    mockConflicts = [{ path: PATH, binary: false, hunks: [{ base: 'A.\n', mac: 'B.\n', phone: 'C.\n' }], hasMac: true }];
+    mockConflicts = [{ path: PATH, binary: false, hunks: [{ base: 'A.\n', mac: 'B.\n', phone: 'C.\n' }], hasMac: true, stamp: 's2' }];
     const tree = shown();
     expect(texts(tree)).toEqual(expect.arrayContaining(['Dos versiones de «Parte (I)»', 'C.', 'B.']));
     press(tree, 'sync-keep-mine');
-    expect(mockResolve).toHaveBeenCalledWith(PATH, 'mine', null);
+    expect(mockResolve).toHaveBeenCalledWith(PATH, 'mine', 's2', null);
+  });
+
+  it('says so when the text changed since she was shown it, and settles only what she sees then', () => {
+    jest.useFakeTimers();
+    const text = (phone: string, stamp: string): ConflictView[] => [{ path: PATH, binary: false, hunks: [{ base: 'A.\n', mac: 'B.\n', phone }], hasMac: true, stamp }];
+    const said = 'El texto ha cambiado mientras elegías. Mira las dos versiones otra vez.';
+    mockConflicts = text('C.\n', 'old');
+    // The engine refuses the old stamp, and the state is read again: another passage is what waits now.
+    mockResolve.mockImplementationOnce(() => {
+      mockConflicts = text('C, y algo más.\n', 'new');
+      return false;
+    });
+    const tree = shown();
+    expect(texts(tree)).not.toContain(said);
+    press(tree, 'sync-keep-mac');
+    expect(texts(tree)).toEqual(expect.arrayContaining([said, 'C, y algo más.', 'B.']));
+    act(() => void jest.advanceTimersByTime(1_000));
+    mockResolve.mockReturnValueOnce(true);
+    press(tree, 'sync-keep-mac');
+    expect(mockResolve).toHaveBeenLastCalledWith(PATH, 'mac', 'new', null);
+    expect(texts(tree)).not.toContain(said);
+    jest.useRealTimers();
   });
 });

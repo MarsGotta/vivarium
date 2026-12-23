@@ -5,6 +5,9 @@
 //! Everything either side is told is checked before it is used: a path must be made of plain names (`sync::travels`) and is only
 //! ever joined to the space through a `store::Directory`, which opens each component without following links; a hash must be a
 //! SHA-256; sizes and counts are bounded. Every write goes through the store, a file at a time, over the bytes it was based on.
+//!
+//! The pieces: `matching` finds which file of one side is which of the other's, `deciding` what the Mac does about each, `mac` does it,
+//! `phone` does what the answer asks of the phone, `landing` is every write of either, and `passages` the texts that wait for her.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -18,15 +21,29 @@ use serde::Serialize;
 use super::{Engine, EngineEvent, Moment, lock};
 use crate::error::EngineError;
 use crate::hub::{ClientError, Identity, MacTarget, Session};
-use crate::store::{self, Directory, Merge, WriteError, hash};
+use crate::store::{self, Directory, hash};
 use crate::sync::{
-    Begin, CHUNK, Call, Conflict, FileState, Found, Hunk, MAX_FILE, MAX_FILES, MAX_HUNK_TEXT,
-    MAX_HUNKS, MAX_INBOX, MAX_MATERIALIZED, MAX_PARTS, MAX_REFERENCED, MAX_SNAPSHOT_FILES,
-    MAX_SNAPSHOTS, Merged, Reply, Snapshot, SyncContext, SyncHost, decode, encode, is_hash,
-    relative, scan, travels,
+    Begin, CHUNK, Call, FileState, Hunk, LeftOut, Listing, MAX_FILE, MAX_FILES, MAX_INBOX,
+    MAX_MATERIALIZED, MAX_PARTS, MAX_REFERENCED, MAX_SNAPSHOT_FILES, MAX_SNAPSHOTS, Merged, Places,
+    Reply, Snapshot, SyncContext, SyncHost, decode, encode, is_hash, relative, travels,
 };
 
+mod deciding;
+mod landing;
+mod mac;
+mod matching;
+mod passages;
+mod phone;
 mod rounds;
+mod start_over;
+
+pub(super) use mac::go_on;
+#[cfg(test)]
+pub(super) use mac::stop;
+use passages::Waiting;
+pub(super) use phone::forget_offer;
+use phone::{Landing, Left, changed_files};
+pub use start_over::{Leaving, StartedOver};
 
 /// How long after the editor last said the author was typing the part in it may hold text that is not saved yet: the editor says
 /// so a few times a minute at most.
@@ -73,115 +90,6 @@ fn is_text(bytes: &[u8]) -> bool {
     !bytes.contains(&0) && std::str::from_utf8(bytes).is_ok()
 }
 
-fn cut(text: &str) -> String {
-    text.chars().take(MAX_HUNK_TEXT).collect()
-}
-
-/// Where a line of a diff3 merge falls: outside a conflict, or in one of its three parts.
-#[derive(Default, PartialEq)]
-enum Side {
-    #[default]
-    Outside,
-    Mac,
-    Base,
-    Phone,
-}
-
-/// Reads the lines of a diff3 merge one at a time and keeps the conflicts it finds.
-#[derive(Default)]
-struct HunkReader {
-    side: Side,
-    hunks: Vec<Hunk>,
-    mac: String,
-    base: String,
-    phone: String,
-}
-
-impl HunkReader {
-    fn feed(&mut self, line: &str) {
-        match self.side {
-            Side::Outside => self.open(line),
-            Side::Mac => self.in_mac(line),
-            Side::Base => self.in_base(line),
-            Side::Phone => self.in_phone(line),
-        }
-    }
-
-    fn open(&mut self, line: &str) {
-        if line.starts_with("<<<<<<< mac") {
-            (self.mac, self.base, self.phone) = (String::new(), String::new(), String::new());
-            self.side = Side::Mac;
-        }
-    }
-
-    fn in_mac(&mut self, line: &str) {
-        if line.starts_with("||||||| base") {
-            self.side = Side::Base;
-        } else if line.starts_with("=======") {
-            self.side = Side::Phone;
-        } else {
-            self.mac.push_str(line);
-        }
-    }
-
-    fn in_base(&mut self, line: &str) {
-        if line.starts_with("=======") {
-            self.side = Side::Phone;
-        } else {
-            self.base.push_str(line);
-        }
-    }
-
-    fn in_phone(&mut self, line: &str) {
-        if !line.starts_with(">>>>>>> phone") {
-            self.phone.push_str(line);
-            return;
-        }
-        if self.hunks.len() < MAX_HUNKS {
-            self.hunks.push(Hunk {
-                base: cut(&self.base),
-                mac: cut(&self.mac),
-                phone: cut(&self.phone),
-            });
-        }
-        self.side = Side::Outside;
-    }
-}
-
-/// The passages of a diff3 merge that were left for the author.
-fn hunks_of(merged: &[u8]) -> Vec<Hunk> {
-    let text = String::from_utf8_lossy(merged);
-    let mut reader = HunkReader::default();
-    for line in text.split_inclusive('\n') {
-        reader.feed(line);
-    }
-    reader.hunks
-}
-
-/// The conflict of a text both sides changed: what each says where they differ.
-fn conflict_of(
-    root: &Path,
-    path: &str,
-    mac: Option<&[u8]>,
-    phone: &[u8],
-    base: Option<&[u8]>,
-) -> Conflict {
-    let text = is_text(phone) && mac.is_none_or(is_text) && base.is_none_or(is_text);
-    let hunks = match mac {
-        Some(mac) if text => match store::merge_texts(root, mac, base.unwrap_or_default(), phone) {
-            Some(Merge::Conflicted(out)) => hunks_of(&out),
-            _ => Vec::new(),
-        },
-        _ => Vec::new(),
-    };
-    Conflict {
-        path: path.to_owned(),
-        mac_hash: mac.map(hash),
-        binary: !text,
-        hunks,
-    }
-}
-
 /// Whether every file a request lists has a plain path, a bounded size and, when it has one, a SHA-256.
 fn states_ok(states: &[FileState]) -> bool {
     states.iter().all(|state| {
@@ -192,11 +100,13 @@ fn states_ok(states: &[FileState]) -> bool {
 /// Whether the counts and lengths a request declares are within bounds.
 fn fits(begin: &Begin) -> bool {
     begin.snapshots.len() <= MAX_SNAPSHOTS
-        && begin.changed.len() <= MAX_FILES
+        && begin.changed.len() + begin.later.len() <= MAX_FILES * 2
         && begin.base.len() <= MAX_FILES
+        && begin.places.len() <= MAX_FILES
         && begin.device.chars().count() <= 80
         && !begin.device.contains('\0')
-        && (begin.base_commit.is_empty() || begin.base_commit.len() <= 64)
+        && begin.id.len() <= 64
+        && begin.base_commit.len() <= 64
         && begin.snapshots.iter().all(|snapshot| {
             snapshot.files.len() <= MAX_SNAPSHOT_FILES && !snapshot.name.contains('\0')
         })
@@ -209,6 +119,12 @@ fn named_ok(begin: &Begin) -> bool {
         .iter()
         .all(|(path, hash)| travels(path) && is_hash(hash))
         && states_ok(&begin.changed)
+        && states_ok(&begin.later)
+        && begin.places.iter().all(|place| {
+            [&place.was, &place.phone, &place.mac]
+                .iter()
+                .all(|path| travels(path))
+        })
         && begin
             .snapshots
             .iter()
@@ -228,14 +144,14 @@ impl Engine {
     #[must_use]
     pub fn serve_sync(&self, context: &SyncContext<'_>, call: Call) -> Reply {
         // The first sync of a phone that knows no id yet sends its files before the Mac can tell it: they wait in the Mac's inbox.
-        let first = matches!(call, Call::Put { .. }) && context.space.is_none();
-        let _here = if first || matches!(call, Call::Sync { .. }) {
-            None
-        } else {
-            match self.about_this_space(context.space) {
-                Ok(held) => Some(held),
-                Err(reason) => return Reply::refused(reason),
-            }
+        let asks_itself = match call {
+            Call::Put { .. } => context.space.is_none(),
+            _ => matches!(call, Call::Sync { .. } | Call::Took { .. }),
+        };
+        let here = (!asks_itself).then(|| self.about_this_space(context.space));
+        let _here = match here.transpose() {
+            Ok(held) => held,
+            Err(reason) => return Reply::refused(reason),
         };
         match call {
             Call::Sync { begin } => self.take_in(context, &begin),
@@ -252,9 +168,13 @@ impl Engine {
                 &data,
                 (MAX_INBOX, MAX_PARTS),
             ),
-            Call::Read { path, offset } => self.read_for_phone(&path, offset),
+            Call::Read { path, offset, base } => match base {
+                Some(hash) => read_kept(context.inbox, &path, &hash, offset),
+                None => self.read_for_phone(&path, offset),
+            },
+            Call::Took { id, base } => self.tell_what_was_taken(context, &id, &base),
             Call::NoteDigests => self.serve_note_digests(),
-            Call::Notes { part } => self.serve_notes(part),
+            Call::Notes { part } => self.serve_notes(context, part),
         }
     }
 
@@ -268,27 +188,7 @@ impl Engine {
         let Ok(file) = space.open_regular(&relative) else {
             return Reply::refused("path");
         };
-        let total = file.metadata().map_or(0, |meta| meta.len());
-        if total > MAX_FILE || offset > total {
-            return Reply::refused("tooBig");
-        }
-        let wanted = usize::try_from((total - offset).min(CHUNK as u64)).unwrap_or(CHUNK);
-        let mut piece = vec![0_u8; wanted];
-        let mut read = 0;
-        while read < wanted {
-            match file.read_at(&mut piece[read..], offset + read as u64) {
-                Ok(0) => break,
-                Ok(count) => read += count,
-                Err(_) => return Reply::refused("bad"),
-            }
-        }
-        piece.truncate(read);
-        Reply::Chunk {
-            path: path.to_owned(),
-            total,
-            offset,
-            data: encode(&piece),
-        }
+        piece_from(&file, path, offset)
     }
 
     /// Takes a phone's changes in: what the Mac lacks is asked for; when it has everything, it merges.
@@ -320,16 +220,10 @@ impl Engine {
         if let Err(reason) = within_room(context.inbox, begin, &needed) {
             return Reply::refused(reason);
         }
-        // What the author saved on the Mac and no version holds yet goes into one first, so that the Mac's own text is in its history
-        // before anything merges with it.
-        self.version(Moment::Now);
-        let _one_at_a_time = lock(&self.recording);
-        let Ok(space) = Directory::open(&root) else {
-            return Reply::refused("noSpace");
-        };
-        match merge(self, &root, &space, context, begin) {
+        match self.merge_in(context, &root, begin) {
             Ok(mut merged) => {
                 merged.space = Some(id);
+                let merged = Box::new(merged);
                 for hash in needed {
                     let _ = fs::remove_file(inbox_file(context.inbox, hash));
                 }
@@ -340,35 +234,101 @@ impl Engine {
         }
     }
 
-    /// Writes a file of the space for the sync, over the bytes it holds now (`base`), or creates it when nothing is there.
-    /// Whether the part open in the editor is `path` and the author typed in it lately: the Mac may hold text of hers that is not
-    /// in the file, and a sync must not write over it.
-    fn in_use(&self, path: &Path) -> bool {
-        let state = lock(&self.state);
-        state.store.typed_within(TYPING)
-            && state.open.as_ref().is_some_and(|open| open.path == path)
-    }
-
-    fn write_synced(
+    /// Joins what a phone brings, which the Mac has whole by now, with what the Mac holds.
+    fn merge_in(
         &self,
-        space: &Directory,
-        path: &str,
-        bytes: &[u8],
-        base: Option<&str>,
-    ) -> Result<(), WriteError> {
-        let relative = relative(path).ok_or(WriteError::Changed)?;
-        space.parent_of(&relative, true)?;
-        lock(&self.state)
-            .store
-            .write_proposal(space, &relative, bytes, base)
+        context: &SyncContext<'_>,
+        root: &Path,
+        begin: &Begin,
+    ) -> Result<Merged, &'static str> {
+        // What the author saved on the Mac and no version holds yet goes into one first, so that the Mac's own text is in its history
+        // before anything merges with it.
+        self.version(Moment::Now);
+        let _one_at_a_time = lock(&self.recording);
+        // A sync the phone gave up is not taken in after it asked what was taken of it.
+        if mac::last_sync(context).is_some_and(|last| last.is_of(&begin.id)) {
+            return Err("bad");
+        }
+        let space = Directory::open(root).map_err(|_| "noSpace")?;
+        self.settle_files(&space);
+        // Before anything is written: a text the history does not hold is one no later sync could join.
+        store::recover_history(root);
+        let history = store::hold_history(root).ok_or("busy")?;
+        mac::merge(self, (root, &space), context, begin, history)
     }
 
-    fn remove_synced(&self, space: &Directory, path: &str, base: &str) -> Result<(), WriteError> {
-        let relative = relative(path).ok_or(WriteError::Changed)?;
-        lock(&self.state)
-            .store
-            .remove(&space.path().join(relative), base)
+    /// Says what the Mac took of a sync that was cut. From here on that sync is over: one that arrives late is refused.
+    fn tell_what_was_taken(&self, context: &SyncContext<'_>, id: &str, base: &str) -> Reply {
+        let _stays_open = self.keep_space_open();
+        let _one_at_a_time = lock(&self.recording);
+        let last = mac::last_sync(context).filter(|last| last.is_of(id));
+        // A phone whose first sync was cut never heard the id of the space: the Mac noted in which one it took it.
+        let noted_in = last.as_ref().and_then(|last| last.space.as_deref());
+        if let Err(reason) = self.is_this_space(context.space.or(noted_in), base) {
+            return Reply::refused(reason);
+        }
+        let Some(space) = self
+            .root()
+            .ok()
+            .and_then(|root| Directory::open(&root).ok())
+        else {
+            return Reply::refused("noSpace");
+        };
+        if id.is_empty() || id.len() > 64 || base.len() > 64 {
+            return Reply::refused("bad");
+        }
+        self.settle_files(&space);
+        match last {
+            Some(last) => Reply::Took {
+                recorded: last.recorded,
+                agreed: last.agreed(|planned| {
+                    self.notes_landed(planned)
+                        .unwrap_or_else(|| store::landed(&space, planned))
+                }),
+            },
+            None if mac::start_note(context, id, self.space_id()).is_some() => Reply::Took {
+                recorded: false,
+                agreed: Vec::new(),
+            },
+            None => Reply::refused("busy"),
+        }
     }
+}
+
+/// A piece of a file the Mac opened.
+fn piece_from(file: &fs::File, path: &str, offset: u64) -> Reply {
+    let total = file.metadata().map_or(0, |meta| meta.len());
+    if total > MAX_FILE || offset > total {
+        return Reply::refused("tooBig");
+    }
+    let wanted = usize::try_from((total - offset).min(CHUNK as u64)).unwrap_or(CHUNK);
+    let mut piece = vec![0_u8; wanted];
+    let mut read = 0;
+    while read < wanted {
+        match file.read_at(&mut piece[read..], offset + read as u64) {
+            Ok(0) => break,
+            Ok(count) => read += count,
+            Err(_) => return Reply::refused("bad"),
+        }
+    }
+    piece.truncate(read);
+    Reply::Chunk {
+        path: path.to_owned(),
+        total,
+        offset,
+        data: encode(&piece),
+    }
+}
+
+/// A piece of the text both sides started from, which the Mac kept in its inbox when it found the conflict.
+fn read_kept(inbox: &Path, path: &str, hash: &str, offset: u64) -> Reply {
+    if !is_hash(hash) || !travels(path) {
+        return Reply::refused("path");
+    }
+    fs::File::open(inbox_file(inbox, hash)).map_or_else(
+        |_| Reply::refused("path"),
+        |file| piece_from(&file, path, offset),
+    )
 }
 
 /// What each half-received file declared it would be, by its place in the inbox: the room the Mac has promised it. One lock
@@ -614,271 +574,6 @@ impl<'a> Inbox<'a> {
     }
 }
 
-/// The Mac's side of a sync while it goes: what the Mac holds, what it wrote and what was left for the author.
-struct Merging<'a> {
-    engine: &'a Engine,
-    root: &'a Path,
-    space: &'a Directory,
-    begin: &'a Begin,
-    inbox: Inbox<'a>,
-    mac: BTreeMap<String, Found>,
-    written: Vec<(String, Option<store::Bytes>)>,
-    conflicts: Vec<Conflict>,
-    taken: u32,
-}
-
-impl Merging<'_> {
-    /// The text a path had at the commit the phone is based on, when it is the one the phone says it started from.
-    fn base_text(&self, path: &str, base: Option<&String>) -> Option<Vec<u8>> {
-        store::text_at(self.root, &self.begin.base_commit, path)
-            .filter(|text| base.is_some_and(|base| &hash(text) == base))
-    }
-
-    fn took(&mut self, path: &str, bytes: store::Bytes) {
-        self.taken += 1;
-        self.written.push((path.to_owned(), Some(bytes)));
-    }
-
-    /// Takes in what the phone says of one file.
-    fn take(&mut self, state: &FileState) -> Result<(), &'static str> {
-        let begin = self.begin;
-        let path = state.path.as_str();
-        let base = begin.base.get(path);
-        let ours = self.mac.get(path).map(|found| found.hash.clone());
-        match state.hash.as_ref() {
-            None => {
-                self.take_removal(path, ours.as_deref(), base);
-                Ok(())
-            }
-            Some(theirs) if Some(theirs) == ours.as_ref() => Ok(()),
-            Some(theirs) => self.take_theirs(path, theirs, ours.as_deref(), base),
-        }
-    }
-
-    /// The phone has a file the Mac does not have, or holds another text of it.
-    fn take_theirs(
-        &mut self,
-        path: &str,
-        theirs: &str,
-        ours: Option<&str>,
-        base: Option<&String>,
-    ) -> Result<(), &'static str> {
-        let bytes = self.inbox.get(theirs)?;
-        if ours.is_some() && self.engine.in_use(&self.space.path().join(path)) {
-            self.hold_typed(path, base, &bytes);
-            return Ok(());
-        }
-        match ours {
-            None => self.take_new(path, &bytes),
-            Some(ours) if Some(ours) == base.map(String::as_str) => {
-                self.take_unchanged(path, ours, &bytes);
-            }
-            Some(ours) => self.take_both(path, ours, base, &bytes)?,
-        }
-        Ok(())
-    }
-
-    /// The phone removed it: the Mac does too, only when nobody changed it since.
-    fn take_removal(&mut self, path: &str, ours: Option<&str>, base: Option<&String>) {
-        if let Some(ours) = ours
-            && Some(ours) == base.map(String::as_str)
-            && !self.engine.in_use(&self.space.path().join(path))
-            && self.engine.remove_synced(self.space, path, ours).is_ok()
-        {
-            self.mac.remove(path);
-            self.written.push((path.to_owned(), None));
-            self.taken += 1;
-        }
-    }
-
-    /// Text she typed and is not saved is the Mac's own: the phone's version waits for her choice.
-    fn hold_typed(&mut self, path: &str, base: Option<&String>, bytes: &[u8]) {
-        let mac_bytes = current(self.space, path);
-        let first = self.base_text(path, base);
-        self.conflicts.push(conflict_of(
-            self.root,
-            path,
-            mac_bytes.as_deref(),
-            bytes,
-            first.as_deref(),
-        ));
-    }
-
-    /// A file the Mac does not have.
-    fn take_new(&mut self, path: &str, bytes: &store::Bytes) {
-        if self
-            .engine
-            .write_synced(self.space, path, bytes, None)
-            .is_ok()
-        {
-            self.took(path, bytes.clone());
-        } else {
-            self.conflicts
-                .push(conflict_of(self.root, path, None, bytes, None));
-        }
-    }
-
-    /// A file only the phone changed.
-    fn take_unchanged(&mut self, path: &str, ours: &str, bytes: &store::Bytes) {
-        if self
-            .engine
-            .write_synced(self.space, path, bytes, Some(ours))
-            .is_ok()
-        {
-            self.took(path, bytes.clone());
-        } else {
-            self.conflicts.push(conflict_of(
-                self.root,
-                path,
-                current(self.space, path).as_deref(),
-                bytes,
-                None,
-            ));
-        }
-    }
-
-    /// A file both sides changed: merged when the texts fit together, left for the author when they do not.
-    fn take_both(
-        &mut self,
-        path: &str,
-        ours: &str,
-        base: Option<&String>,
-        bytes: &[u8],
-    ) -> Result<(), &'static str> {
-        let mac_bytes = current(self.space, path).ok_or("path")?;
-        let first = self.base_text(path, base);
-        let merged = match &first {
-            Some(text) if is_text(&mac_bytes) && is_text(bytes) && is_text(text) => {
-                store::merge_texts(self.root, &mac_bytes, text, bytes)
-            }
-            _ => None,
-        };
-        match merged {
-            Some(Merge::Clean(text))
-                if self
-                    .engine
-                    .write_synced(self.space, path, &text, Some(ours))
-                    .is_ok() =>
-            {
-                self.took(path, std::sync::Arc::new(text));
-            }
-            _ => self.conflicts.push(conflict_of(
-                self.root,
-                path,
-                Some(&mac_bytes),
-                bytes,
-                first.as_deref(),
-            )),
-        }
-        Ok(())
-    }
-
-    /// The Mac's own texts the phone is about to receive go into the Mac's history too, whether Vivarium or another program wrote
-    /// them: the commit the phone is based on must hold what it holds, or a later merge could not find what both started from.
-    fn keep_mac_texts(&mut self) {
-        let begin = self.begin;
-        let phone_has = |path: &str| {
-            begin
-                .changed
-                .iter()
-                .find(|state| state.path == path)
-                .map_or_else(|| begin.base.get(path).cloned(), |state| state.hash.clone())
-        };
-        let mut kept = 0_u64;
-        for (path, found) in &self.mac {
-            if phone_has(path).as_ref() == Some(&found.hash)
-                || self.written.iter().any(|(done, _)| done == path)
-                || self.conflicts.iter().any(|c| &c.path == path)
-                || found.size > 1024 * 1024
-                || kept + found.size > MAX_MATERIALIZED
-            {
-                continue;
-            }
-            if let Some(bytes) = current(self.space, path) {
-                kept += found.size;
-                self.written
-                    .push((path.clone(), Some(std::sync::Arc::new(bytes))));
-            }
-        }
-    }
-
-    /// The phone's files as they are now, the texts left for the author excepted.
-    fn phone_files(&self) -> Result<Vec<(String, Option<store::Bytes>)>, &'static str> {
-        let conflicted: BTreeSet<&str> = self.conflicts.iter().map(|c| c.path.as_str()).collect();
-        self.begin
-            .changed
-            .iter()
-            .filter(|state| !conflicted.contains(state.path.as_str()))
-            .map(|state| self.inbox.of_state(state))
-            .collect()
-    }
-
-    /// Records what the sync took in, in the Mac's history, and tells the phone what the Mac holds now.
-    fn record(self) -> Result<Merged, &'static str> {
-        let begin = self.begin;
-        let intake = store::Intake {
-            base_commit: &begin.base_commit,
-            snapshots: begin
-                .snapshots
-                .iter()
-                .map(|snapshot| taken_of(snapshot, &self.inbox))
-                .collect::<Result<_, _>>()?,
-            phone_files: self.phone_files()?,
-            merged: self.written,
-            device: &begin.device,
-        };
-        let commit = match store::record_intake(self.root, &intake) {
-            Some(commit) => commit,
-            None => store::head_commit(self.root).unwrap_or_default(),
-        };
-        Ok(Merged {
-            commit,
-            files: self
-                .mac
-                .into_iter()
-                .map(|(path, Found { hash, size })| FileState {
-                    path,
-                    hash: Some(hash),
-                    size,
-                })
-                .collect(),
-            conflicts: self.conflicts,
-            taken: self.taken,
-            space: None,
-        })
-    }
-}
-
-/// The Mac's side of a sync, once it holds every file the phone named.
-fn merge(
-    engine: &Engine,
-    root: &Path,
-    space: &Directory,
-    context: &SyncContext<'_>,
-    begin: &Begin,
-) -> Result<Merged, &'static str> {
-    sweep(context.inbox);
-    let mut run = Merging {
-        engine,
-        root,
-        space,
-        begin,
-        inbox: Inbox::new(context.inbox),
-        mac: scan(space).map_err(|_| "noSpace")?,
-        written: Vec::new(),
-        conflicts: Vec::new(),
-        taken: 0,
-    };
-    for state in &begin.changed {
-        run.take(state)?;
-    }
-    for state in &begin.changed {
-        refresh(space, &mut run.mac, &state.path);
-    }
-    run.keep_mac_texts();
-    run.record()
-}
-
 fn taken_of(snapshot: &Snapshot, inbox: &Inbox<'_>) -> Result<store::Taken, &'static str> {
     let files = snapshot
         .files
@@ -899,24 +594,6 @@ fn taken_of(snapshot: &Snapshot, inbox: &Inbox<'_>) -> Result<store::Taken, &'st
 
 fn current(space: &Directory, path: &str) -> Option<Vec<u8>> {
     space.read(&relative(path)?).ok()
-}
-
-/// Reads again what the Mac holds of one file.
-fn refresh(space: &Directory, mac: &mut BTreeMap<String, Found>, path: &str) {
-    match current(space, path) {
-        Some(bytes) => {
-            mac.insert(
-                path.to_owned(),
-                Found {
-                    hash: hash(&bytes),
-                    size: bytes.len() as u64,
-                },
-            );
-        }
-        None => {
-            mac.remove(path);
-        }
-    }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -954,12 +631,14 @@ pub struct SyncProgress {
 pub struct SyncReport {
     /// How many of the phone's changes the Mac took in.
     pub taken: u32,
-    /// How many files the phone wrote from the Mac's.
+    /// How many files the phone wrote from the Mac's, or took to the place they have there.
     pub received: u32,
     /// How many files the phone removed because the Mac had.
     pub removed: u32,
     /// How many texts wait for the author's choice.
     pub conflicts: u32,
+    /// How many files or folders did not travel, or wait for another sync.
+    pub left: u32,
     /// Whether the phone came with no base: the first copy.
     pub first_copy: bool,
     /// The Mac's commit the phone is based on now.
@@ -1015,10 +694,24 @@ pub struct SyncState {
     pub files: u32,
     /// Versions the Mac has not recorded.
     pub snapshots: u32,
-    /// Whether the phone has ever met the Mac.
+    /// Whether the phone has met the Mac, and no sync with it was left half done.
     pub based: bool,
     /// The texts both sides changed, for the author to choose.
     pub conflicts: Vec<ConflictView>,
+    /// What does not travel, or waits for another sync, each with its reason.
+    pub left: Vec<LeftView>,
+}
+
+/// A file, or a folder with all it holds, that did not travel, and why.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LeftView {
+    /// Its path in the space; empty for the whole space.
+    pub path: String,
+    /// Why, a word: `big`, `linked`, `unreadable`, `name`, `sameName`, `many`, `typing`, `open`, `twice`, `again` or `failed`.
+    pub reason: String,
+    /// Whether it is so on the Mac, and not on the phone.
+    pub on_the_mac: bool,
 }
 
 /// A text both sides changed, as the sheet shows it.
@@ -1033,6 +726,8 @@ pub struct ConflictView {
     pub hunks: Vec<Hunk>,
     /// Whether the phone holds the Mac's text to put in place of its own.
     pub has_mac: bool,
+    /// What tells these passages from any others: her choice carries it, and settles nothing else.
+    pub stamp: String,
     /// For a note of the part both sides changed, her version and the Mac's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<super::NoteConflict>,
@@ -1058,11 +753,6 @@ fn take_held(root: &Path, path: &str) -> Result<(store::Held, Vec<store::Held>),
     Ok((item, held))
 }
 
-/// What the phone holds, by hash.
-fn hashes_of(space: &Directory) -> Result<BTreeMap<String, Found>, SyncError> {
-    scan(space).map_err(failed)
-}
-
 impl Engine {
     pub(super) fn phone_root(&self) -> Result<PathBuf, EngineError> {
         if !self.phone {
@@ -1078,104 +768,64 @@ impl Engine {
     pub fn sync_state(&self) -> Result<SyncState, EngineError> {
         let root = self.phone_root()?;
         let space = Directory::open(&root).map_err(|e| EngineError::Io(e.to_string()))?;
-        let (commit, base) = self.phone_base()?;
-        let now = scan(&space).map_err(|e| EngineError::Io(e.to_string()))?;
-        let changed = now
-            .iter()
-            .filter(|(path, found)| base.get(*path) != Some(&found.hash))
-            .count()
-            + base.keys().filter(|path| !now.contains_key(*path)).count();
-        let held = store::held(&root);
+        let (base, listing) =
+            phone::holds(&space, &root).map_err(|e| EngineError::Io(e.to_string()))?;
+        let texts = store::held(&root)
+            .into_iter()
+            .filter_map(|held| Waiting::read(&root, &space, held))
+            .filter(|waiting| !waiting.is_settled())
+            .map(|waiting| waiting.view());
+        let notes = self.note_conflicts(&root).into_iter();
         Ok(SyncState {
-            files: u32::try_from(changed).unwrap_or(u32::MAX),
-            snapshots: u32::try_from(store::unsent(&root).len()).unwrap_or(u32::MAX),
-            based: !commit.is_empty() || !base.is_empty(),
-            conflicts: held
-                .into_iter()
-                .map(|held| ConflictView {
-                    has_mac: held
-                        .mac_hash
-                        .as_deref()
-                        .is_some_and(|hash| store::mac_text(&root, hash).is_some()),
-                    path: held.path,
-                    binary: held.binary,
-                    hunks: held.hunks,
-                    note: None,
-                })
-                .chain(
-                    self.note_conflicts(&root)
-                        .into_iter()
-                        .map(|(path, note)| ConflictView {
-                            path,
-                            binary: false,
-                            hunks: Vec::new(),
-                            has_mac: true,
-                            note: Some(note),
-                        }),
-                )
+            files: count(changed_files(&space, &base, &listing).len()),
+            snapshots: count(store::unsent(&root).len()),
+            based: (!base.commit.is_empty() || !base.files.is_empty())
+                && phone::offer(&root).is_none(),
+            conflicts: texts
+                .chain(notes.map(|(path, note)| ConflictView {
+                    path,
+                    binary: false,
+                    hunks: Vec::new(),
+                    has_mac: true,
+                    stamp: note.stamp(),
+                    note: Some(note),
+                }))
                 .collect(),
+            left: left_views(&space, listing, phone::left(&root)),
         })
     }
 
-    /// Puts the Mac's text in place of the phone's own, by a save like any other.
-    fn take_mac_text(
-        &self,
-        space: &Directory,
-        relative: &Path,
-        mac: &[u8],
-    ) -> Result<(), EngineError> {
-        let mine = space.read(relative).ok();
-        let mut state = lock(&self.state);
-        match mine {
-            Some(mine) => state
-                .store
-                .write_in(space, relative, mac, &hash(&mine))
-                .map_err(|_| EngineError::ExternalEditConflict),
-            None => {
-                space
-                    .parent_of(relative, true)
-                    .map_err(|e| EngineError::Io(e.to_string()))?;
-                state
-                    .store
-                    .create_inside(space, relative, mac, true)
-                    .map_err(|e| EngineError::Io(e.to_string()))
-            }
-        }
-    }
-
-    /// The phone now counts the Mac's text as the one it is based on, or no text at all when the Mac had none.
-    fn settle_base(&self, path: &str, mac_hash: Option<String>) -> Result<(), EngineError> {
-        let (commit, mut base) = self.phone_base()?;
-        match mac_hash {
-            Some(mac) => {
-                base.insert(path.to_owned(), mac);
-            }
-            None => {
-                base.remove(path);
-            }
-        }
-        self.set_phone_base(&commit, base)
-    }
-
-    /// Settles a text both sides changed: the phone's own stays, or the Mac's replaces it by a save like any other. Either way the
-    /// phone now counts the Mac's text as the one it is based on, so that the choice travels at the next sync.
+    /// Settles a text both sides changed, in the passages both changed: hers stay, or the Mac's take their place. Everything else both
+    /// wrote stays, whichever she chooses. Either way the phone now counts the Mac's text as the one it is based on, so that the choice
+    /// travels at the next sync. `stamp` is the one of what she was shown (`ConflictView`): when either text changed since, nothing is
+    /// settled and she is shown what there is now.
     ///
     /// # Errors
-    /// When the app was not launched on a space, the text is not waiting, or it cannot be written.
-    pub fn resolve_sync_conflict(&self, path: &str, choice: SyncChoice) -> Result<(), EngineError> {
+    /// When the app was not launched on a space, the text is not waiting or is not what she was shown, or it cannot be written.
+    pub fn resolve_sync_conflict(
+        &self,
+        path: &str,
+        choice: SyncChoice,
+        stamp: &str,
+    ) -> Result<(), EngineError> {
         let root = self.phone_root()?;
         let space = Directory::open(&root).map_err(|e| EngineError::Io(e.to_string()))?;
         let (item, held) = take_held(&root, path)?;
-        let relative = relative(path).ok_or_else(|| EngineError::Invalid(path.to_owned()))?;
-        if choice == SyncChoice::Mac
-            && let Some(mac) = item
-                .mac_hash
-                .as_deref()
-                .and_then(|hash| store::mac_text(&root, hash))
-        {
-            self.take_mac_text(&space, &relative, &mac)?;
+        let mac_hash = item.mac_hash.clone();
+        let (chosen, over) = Waiting::read(&root, &space, item)
+            .and_then(|waiting| waiting.chosen(choice, stamp))
+            .ok_or(EngineError::ExternalEditConflict)?;
+        if hash(&chosen) != over {
+            self.put_her_choice(&space, path, &over, &chosen)
+                .map_err(|_| EngineError::ExternalEditConflict)?;
         }
-        self.settle_base(path, item.mac_hash)?;
+        let mut base = store::phone_base(&root);
+        let known = Places(&base.places).of_phone(path);
+        match mac_hash {
+            Some(mac) => base.files.insert(known, mac),
+            None => base.files.remove(&known),
+        };
+        store::set_phone_base(&root, &base).map_err(|e| EngineError::SaveFailed(e.to_string()))?;
         store::set_held(&root, &held).map_err(|e| EngineError::Io(e.to_string()))
     }
 
@@ -1191,49 +841,43 @@ impl Engine {
     ) -> Result<SyncReport, SyncError> {
         let root = self.phone_root().map_err(failed)?;
         let space = Directory::open(&root).map_err(failed)?;
+        self.settle_files(&space);
         stage(progress, SyncStage::Looking);
-        let outgoing = rounds.next(&root, &space, self.outgoing(&root, &space, device)?);
-        let Outgoing {
-            begin,
-            sent,
-            unsent,
-            first_copy,
-        } = &outgoing;
-        let mut session = self.session(identity, target).await?;
-        let merged = negotiate(&mut session, (&root, &space), begin, unsent, progress).await?;
-        stage(progress, SyncStage::Merging);
-        let merged = merged.ok_or_else(|| SyncError::Refused("busy".to_owned()))?;
-        // Kept before anything the Mac sends is written, so that a sync cut in the middle goes on with this space and no other.
-        self.link_space(&root, merged.space.as_deref())
-            .map_err(failed)?;
+        // What the Mac took of a sync that was cut counts before the phone says what it brings.
+        let heard = self.after_a_cut(&root, (identity, target)).await?;
+        let outgoing = rounds.next(&root, self.outgoing(&root, &space, device)?);
+        let mut session = self.session_after(heard, (identity, target)).await?;
+        let offer = phone::make_offer(&root, &outgoing)?;
+        let merged = negotiate(&mut session, (&root, &space), &outgoing, progress).await?;
+        let mut landing = Landing::start(self, (&root, &space), (&outgoing, offer), &merged)?;
         let mut session = session.about(self.linked_space());
-        let (received, removed, conflicts) = self
-            .apply(
-                &root,
-                &space,
-                &mut session,
-                &begin.base,
-                sent,
-                &merged,
-                progress,
-            )
-            .await?;
-        store::mark_sent(
-            &root,
-            &unsent.iter().map(|s| s.id.clone()).collect::<Vec<_>>(),
-        )
-        .map_err(failed)?;
-        let (notes, recorded) = self.after_merge(&root, &mut session).await;
+        let left = phone::apply(&mut landing, &mut session, &merged, progress).await?;
+        let (notes, recorded) = self
+            .after_merge(&root, &mut session, &outgoing.begin.id)
+            .await;
         Ok(SyncReport {
             taken: merged.taken,
-            received,
-            removed,
-            conflicts,
-            first_copy: *first_copy,
+            received: landing.received,
+            removed: landing.removed,
+            conflicts: count(merged.conflicts.len()),
+            left: count(left_views(&space, outgoing.listing, left).len()),
+            first_copy: outgoing.first_copy,
             commit: merged.commit,
             recorded,
             notes,
         })
+    }
+
+    /// Goes on in the conversation that is open, or opens one.
+    async fn session_after(
+        &self,
+        open: Option<Session>,
+        (identity, target): (&Identity, &MacTarget),
+    ) -> Result<Session, ClientError> {
+        match open {
+            Some(session) => Ok(session),
+            None => self.session(identity, target).await,
+        }
     }
 
     /// Opens a conversation with the Mac about the space this phone holds.
@@ -1254,97 +898,68 @@ impl Engine {
         space: &Directory,
         device: &str,
     ) -> Result<Outgoing, SyncError> {
-        let (commit, base) = self.phone_base().map_err(failed)?;
-        let first_copy = commit.is_empty() && base.is_empty();
-        let changed = changed_files(&base, &hashes_of(space)?);
-        let sent: BTreeMap<String, Option<String>> = changed
-            .iter()
-            .map(|state| (state.path.clone(), state.hash.clone()))
-            .collect();
+        let (base, listing) = phone::holds(space, root).map_err(failed)?;
+        let first_copy = base.commit.is_empty() && base.files.is_empty();
         let unsent = store::unsent(root);
         let begin = Begin {
-            base_commit: commit,
-            base,
+            changed: changed_files(space, &base, &listing),
+            later: Vec::new(),
+            base_commit: base.commit,
+            base: base.files,
+            places: base.places,
             snapshots: snapshots_of(&unsent),
-            changed,
             device: device.to_owned(),
+            id: crate::random::token().map_err(failed)?,
         };
         Ok(Outgoing {
             begin,
-            sent,
+            listing,
+            apart: BTreeSet::new(),
             unsent,
             first_copy,
         })
     }
+}
 
-    /// Writes what the Mac sent back and remembers it as the new base.
-    #[allow(clippy::too_many_arguments)]
-    async fn apply(
-        &self,
-        root: &Path,
-        space: &Directory,
-        session: &mut Session,
-        base: &BTreeMap<String, String>,
-        sent: &BTreeMap<String, Option<String>>,
-        merged: &Merged,
-        progress: &(dyn Fn(SyncProgress) + Sync),
-    ) -> Result<(u32, u32, u32), SyncError> {
-        let mut run = Applying {
-            engine: self,
-            space,
-            base,
-            sent,
-            merged,
-            new_base: BTreeMap::new(),
-            received: 0,
-            removed: 0,
-        };
-        run.receive_all(session, progress).await?;
-        let held = hold_conflicts(root, session, merged).await?;
-        store::set_held(root, &held).map_err(failed)?;
-        self.set_phone_base(&merged.commit, run.new_base)
-            .map_err(failed)?;
-        Ok((
-            run.received,
-            run.removed,
-            u32::try_from(held.len()).unwrap_or(u32::MAX),
-        ))
+fn count(many: usize) -> u32 {
+    u32::try_from(many).unwrap_or(u32::MAX)
+}
+
+/// What does not travel: what the phone leaves out as it is now, and what the last sync left on either side.
+fn left_views(space: &Directory, listing: Listing, last: Left) -> Vec<LeftView> {
+    let mut views: Vec<LeftView> = Vec::new();
+    let twice = last
+        .twice
+        .iter()
+        .filter(|(path, was)| store::holds(space, path) == **was)
+        .map(|(path, _)| LeftOut::new(path, LeftOut::TWICE));
+    let here = listing.left.into_iter().chain(last.here).chain(twice);
+    let told = here
+        .map(|out| (out, false))
+        .chain(last.on_the_mac.into_iter().map(|out| (out, true)));
+    for (LeftOut { path, reason }, on_the_mac) in told {
+        if !views.iter().any(|view| view.path == path) {
+            views.push(LeftView {
+                path,
+                reason,
+                on_the_mac,
+            });
+        }
     }
+    views
 }
 
 /// What a sync of the phone sends, and what it needs to remember of it.
 struct Outgoing {
     begin: Begin,
-    /// What each file sent held when the list was made, none for one that was removed.
-    sent: BTreeMap<String, Option<String>>,
+    /// The phone's files as they were when the list was made.
+    listing: Listing,
+    /// The files that differ from the base and are in no part of this round.
+    apart: BTreeSet<String>,
     unsent: Vec<store::Unsent>,
     first_copy: bool,
 }
 
-/// What differs on the phone from what the Mac last sent: the files that are new or changed, and the ones that are gone.
-fn changed_files(base: &BTreeMap<String, String>, now: &BTreeMap<String, Found>) -> Vec<FileState> {
-    let mut changed: Vec<FileState> = now
-        .iter()
-        .filter(|(path, found)| base.get(*path) != Some(&found.hash))
-        .map(|(path, found)| FileState {
-            path: path.clone(),
-            hash: Some(found.hash.clone()),
-            size: found.size,
-        })
-        .collect();
-    changed.extend(
-        base.keys()
-            .filter(|path| !now.contains_key(*path))
-            .map(|path| FileState {
-                path: path.clone(),
-                hash: None,
-                size: 0,
-            }),
-    );
-    changed
-}
-
-/// The versions the Mac has not recorded, as the sync lists them.
 /// The phone's snapshots as the Mac is told them. A file that never travels (a work's own `.vivarium/`, such as the decision log a new
 /// tree starts) stays on the phone and out of what the Mac records, as it stays out of the files a sync sends.
 fn snapshots_of(unsent: &[store::Unsent]) -> Vec<Snapshot> {
@@ -1369,14 +984,14 @@ fn snapshots_of(unsent: &[store::Unsent]) -> Vec<Snapshot> {
         .collect()
 }
 
-/// Asks the Mac to merge, sending what it lacks, up to three times; none when it never got to.
+/// Asks the Mac to merge, sending what it lacks, up to three times.
 async fn negotiate(
     session: &mut Session,
     (root, space): (&Path, &Directory),
-    begin: &Begin,
-    unsent: &[store::Unsent],
+    outgoing: &Outgoing,
     progress: &(dyn Fn(SyncProgress) + Sync),
-) -> Result<Option<Merged>, SyncError> {
+) -> Result<Merged, SyncError> {
+    let Outgoing { begin, unsent, .. } = outgoing;
     for _ in 0..3 {
         match session
             .call(Call::Sync {
@@ -1384,7 +999,7 @@ async fn negotiate(
             })
             .await?
         {
-            Reply::Merged { merged } => return Ok(Some(merged)),
+            Reply::Merged { merged } => return Ok(*merged),
             Reply::Missing { hashes } => {
                 send_missing(session, (root, space), begin, unsent, &hashes, progress).await?;
             }
@@ -1392,7 +1007,7 @@ async fn negotiate(
             _ => return Err(SyncError::Link(ClientError::Protocol)),
         }
     }
-    Ok(None)
+    Err(SyncError::Refused("busy".to_owned()))
 }
 
 /// Sends the files the Mac said it lacks.
@@ -1417,175 +1032,6 @@ async fn send_missing(
     Ok(())
 }
 
-/// The texts both sides changed: the Mac's version is kept beside the note until the author chooses.
-async fn hold_conflicts(
-    root: &Path,
-    session: &mut Session,
-    merged: &Merged,
-) -> Result<Vec<store::Held>, SyncError> {
-    let mut held = Vec::new();
-    for conflict in &merged.conflicts {
-        if let Some(mac) = conflict.mac_hash.as_deref().filter(|h| is_hash(h)) {
-            let bytes = fetch(session, &conflict.path, mac).await?;
-            store::keep_mac_text(root, mac, &bytes).map_err(failed)?;
-        }
-        held.push(store::Held {
-            path: conflict.path.clone(),
-            mac_hash: conflict.mac_hash.clone(),
-            binary: conflict.binary,
-            hunks: conflict.hunks.clone(),
-        });
-    }
-    Ok(held)
-}
-
-/// The phone's side of a sync while it writes what the Mac sent back, and what the phone will count as its base afterwards.
-struct Applying<'a> {
-    engine: &'a Engine,
-    space: &'a Directory,
-    base: &'a BTreeMap<String, String>,
-    sent: &'a BTreeMap<String, Option<String>>,
-    merged: &'a Merged,
-    new_base: BTreeMap<String, String>,
-    received: u32,
-    removed: u32,
-}
-
-impl Applying<'_> {
-    /// Keeps the base a file had, to be settled at the next sync.
-    fn keep_base(&mut self, path: &str) {
-        if let Some(old) = self.base.get(path) {
-            self.new_base.insert(path.to_owned(), old.clone());
-        }
-    }
-
-    /// Writes the files the Mac sent, then removes the ones it no longer holds.
-    async fn receive_all(
-        &mut self,
-        session: &mut Session,
-        progress: &(dyn Fn(SyncProgress) + Sync),
-    ) -> Result<(), SyncError> {
-        let merged = self.merged;
-        let listing: BTreeMap<&str, &FileState> = merged
-            .files
-            .iter()
-            .filter(|state| travels(&state.path))
-            .map(|state| (state.path.as_str(), state))
-            .collect();
-        let conflicted: BTreeSet<&str> = merged.conflicts.iter().map(|c| c.path.as_str()).collect();
-        let to_do: Vec<(&str, &FileState)> = listing
-            .iter()
-            .filter(|(path, _)| !conflicted.contains(*path))
-            .map(|(path, state)| (*path, *state))
-            .collect();
-        let total = u32::try_from(to_do.len()).unwrap_or(u32::MAX);
-        for (index, item) in to_do.into_iter().enumerate() {
-            self.receive_one(session, progress, (index, total), item)
-                .await?;
-        }
-        self.remove_gone(&listing, &conflicted)
-    }
-
-    /// Whether a file needs no fetching: the phone already holds it, or somebody changed it here since it was sent.
-    fn settled(&mut self, path: &str, wanted: &str, here: &Option<String>) -> bool {
-        if here.as_deref() == Some(wanted) {
-            self.new_base.insert(path.to_owned(), wanted.to_owned());
-            return true;
-        }
-        // Only a file nobody touched since it was sent is replaced; one the author typed into meanwhile waits for the next sync.
-        let expected = self
-            .sent
-            .get(path)
-            .cloned()
-            .unwrap_or_else(|| self.base.get(path).cloned());
-        if *here != expected {
-            self.keep_base(path);
-            return true;
-        }
-        false
-    }
-
-    async fn receive_one(
-        &mut self,
-        session: &mut Session,
-        progress: &(dyn Fn(SyncProgress) + Sync),
-        (index, total): (usize, u32),
-        (path, state): (&str, &FileState),
-    ) -> Result<(), SyncError> {
-        let Some(wanted) = state.hash.as_deref().filter(|hash| is_hash(hash)) else {
-            return Ok(());
-        };
-        let relative = relative(path).ok_or(SyncError::Changed)?;
-        let here = self.space.read(&relative).ok().map(|bytes| hash(&bytes));
-        if self.settled(path, wanted, &here) {
-            return Ok(());
-        }
-        progress(SyncProgress {
-            stage: SyncStage::Receiving,
-            done: u32::try_from(index).unwrap_or(u32::MAX),
-            total,
-        });
-        let bytes = fetch(session, path, wanted).await?;
-        self.space.parent_of(&relative, true).map_err(failed)?;
-        let written = lock(&self.engine.state).store.write_proposal(
-            self.space,
-            &relative,
-            &bytes,
-            here.as_deref(),
-        );
-        match written {
-            Ok(()) => {
-                self.new_base.insert(path.to_owned(), wanted.to_owned());
-                self.received += 1;
-            }
-            Err(WriteError::Changed) => self.keep_base(path),
-            Err(WriteError::Io(error)) => return Err(failed(error)),
-        }
-        Ok(())
-    }
-
-    /// What the Mac no longer holds goes, when nobody here changed it.
-    fn remove_gone(
-        &mut self,
-        listing: &BTreeMap<&str, &FileState>,
-        conflicted: &BTreeSet<&str>,
-    ) -> Result<(), SyncError> {
-        let base = self.base;
-        for (path, old) in base {
-            if conflicted.contains(path.as_str()) {
-                self.new_base.insert(path.clone(), old.clone());
-            } else if !listing.contains_key(path.as_str()) {
-                self.remove_one(path, old)?;
-            }
-        }
-        Ok(())
-    }
-
-    fn remove_one(&mut self, path: &String, old: &String) -> Result<(), SyncError> {
-        let relative = relative(path).ok_or(SyncError::Changed)?;
-        match self.space.read(&relative) {
-            Ok(bytes)
-                if &hash(&bytes) == old && self.sent.get(path).is_none_or(Option::is_some) =>
-            {
-                let removed = lock(&self.engine.state)
-                    .store
-                    .remove(&self.space.path().join(&relative), old);
-                match removed {
-                    Ok(()) => self.removed += 1,
-                    Err(_) => {
-                        self.new_base.insert(path.clone(), old.clone());
-                    }
-                }
-            }
-            Ok(_) => {
-                self.new_base.insert(path.clone(), old.clone());
-            }
-            Err(_) => {}
-        }
-        Ok(())
-    }
-}
-
 /// The bytes the Mac asked for, as the phone holds them now: a file that is not what it was when the list was made is not sent.
 fn bytes_for(
     root: &Path,
@@ -1599,8 +1045,9 @@ fn bytes_for(
         .iter()
         .find(|state| state.hash.as_deref() == Some(wanted))
     {
+        let at = Places(&begin.places).of_known(&state.path);
         let bytes = space
-            .read(&relative(&state.path).ok_or(SyncError::Changed)?)
+            .read(&relative(&at).ok_or(SyncError::Changed)?)
             .map_err(failed)?;
         return if hash(&bytes) == wanted {
             Ok(bytes)
@@ -1650,32 +1097,58 @@ async fn upload(session: &mut Session, hash: &str, bytes: &[u8]) -> Result<(), S
     }
 }
 
-/// One of the Mac's files, whole and as its hash says; a file that is not that is not used.
+/// One of the Mac's files, whole and as its hash says. When the Mac holds another text there by now, or none, it is `Changed`.
 async fn fetch(session: &mut Session, path: &str, wanted: &str) -> Result<Vec<u8>, SyncError> {
-    let mut bytes = Vec::new();
-    loop {
-        let reply = session
-            .call(Call::Read {
-                path: path.to_owned(),
-                offset: bytes.len() as u64,
-            })
-            .await?;
-        let Reply::Chunk {
+    fetch_piece_by_piece(session, path, None, wanted).await
+}
+
+/// The text both sides started from, which the Mac kept beside a conflict.
+async fn fetch_base(session: &mut Session, path: &str, wanted: &str) -> Result<Vec<u8>, SyncError> {
+    fetch_piece_by_piece(session, path, Some(wanted.to_owned()), wanted).await
+}
+
+/// The bytes of a file from `at` on, as many as fit in an answer, and how many the whole has.
+async fn fetch_piece(
+    session: &mut Session,
+    (path, base): (&str, Option<String>),
+    at: u64,
+) -> Result<(u64, Vec<u8>), SyncError> {
+    let call = Call::Read {
+        path: path.to_owned(),
+        offset: at,
+        base,
+    };
+    let (total, offset, data) = match session.call(call).await? {
+        Reply::Chunk {
             total,
             offset,
             data,
             ..
-        } = reply
-        else {
-            return Err(match reply {
-                Reply::Refused { reason } => SyncError::Refused(reason),
-                _ => SyncError::Link(ClientError::Protocol),
-            });
-        };
-        let piece = decode(&data).ok_or(SyncError::Link(ClientError::Protocol))?;
-        if offset != bytes.len() as u64 || total > MAX_FILE {
+        } => (total, offset, data),
+        // It is not there, or not as it was listed.
+        Reply::Refused { reason } if ["path", "tooBig"].contains(&reason.as_str()) => {
             return Err(SyncError::Changed);
         }
+        Reply::Refused { reason } => return Err(SyncError::Refused(reason)),
+        _ => return Err(SyncError::Link(ClientError::Protocol)),
+    };
+    let piece = decode(&data).ok_or(SyncError::Link(ClientError::Protocol))?;
+    if offset != at || total > MAX_FILE {
+        return Err(SyncError::Changed);
+    }
+    Ok((total, piece))
+}
+
+async fn fetch_piece_by_piece(
+    session: &mut Session,
+    path: &str,
+    base: Option<String>,
+    wanted: &str,
+) -> Result<Vec<u8>, SyncError> {
+    let mut bytes = Vec::new();
+    loop {
+        let at = bytes.len() as u64;
+        let (total, piece) = fetch_piece(session, (path, base.clone()), at).await?;
         bytes.extend_from_slice(&piece);
         if bytes.len() as u64 >= total {
             break;
@@ -1777,7 +1250,10 @@ mod caps {
                     size,
                 })
                 .collect(),
+            later: Vec::new(),
+            places: Vec::new(),
             device: "iPhone".to_owned(),
+            id: "one".to_owned(),
         }
     }
 

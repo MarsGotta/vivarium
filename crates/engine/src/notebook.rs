@@ -529,7 +529,7 @@ fn first_free(work: &Directory, folder: &Path, title: &str) -> PathBuf {
     let stem = root_slug(title);
     let mut path = folder.join(format!("{stem}.md"));
     let mut suffix = 2;
-    while work.read(&path).is_ok() {
+    while work.has_name(&path).unwrap_or(false) {
         path = folder.join(format!("{stem}-{suffix}.md"));
         suffix += 1;
     }

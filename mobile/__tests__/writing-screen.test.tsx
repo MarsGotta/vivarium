@@ -17,6 +17,7 @@ jest.mock('expo-router', () => {
 });
 const mockLog: string[] = [];
 const mockFiles: Record<string, string> = {};
+let mockPlace: string | undefined;
 let mockEditorText = '';
 let mockLoads = 0;
 let mockLost: () => void = () => undefined;
@@ -24,9 +25,14 @@ let mockReading: object | null = null;
 let mockPorts: { reread: () => void | Promise<void> };
 let mockOnEdit: () => void = () => undefined;
 const mockSpace = {
+  openPlace: () => mockPlace,
   openPart: (_w: string, id: string) => ({ id, label: id, reference: id, gender: 'feminine', status: 'draft', locked: false, blocksJson: JSON.stringify([mockFiles[id]]), words: 2, readingMinutes: 1, revision: mockFiles[id], modifiedAt: 0 }),
-  partStamp: (_w: string, id: string) => ({ revision: mockFiles[id], modifiedAt: 0 }),
+  partStamp: (_w: string, id: string) => {
+    if (mockFiles[id] === undefined) throw new Error('not found');
+    return { revision: mockFiles[id], modifiedAt: 0 };
+  },
   savePart: (_w: string, id: string, edits: string, revision: string) => {
+    if (mockFiles[id] === undefined) return { result: 'failed', detail: 'not found' };
     if (revision !== mockFiles[id]) return { result: 'conflict' };
     mockFiles[id] = (JSON.parse(edits) as string[])[0] as string;
     mockLog.push(`save ${id} ${mockFiles[id]}`);
@@ -85,6 +91,9 @@ beforeEach(() => {
   mockLog.length = 0;
   mockLoads = 0;
   mockReading = null;
+  mockPlace = undefined;
+  delete mockFiles['arco/a.md'];
+  mockRouter.setParams.mockClear();
   mockFiles['a.md'] = 'como estaba';
   mockFiles['b.md'] = 'la otra parte';
   jest.useFakeTimers();
@@ -143,6 +152,49 @@ it('keeps her unsaved words on screen, and the file, when both changed', async (
   await focus();
   expect(mockEditorText).toBe('lo que ella escribe');
   expect(mockFiles['a.md']).toBe('lo del Mac');
+});
+
+/** A sync takes the part to another place. */
+function move() {
+  mockFiles['arco/a.md'] = mockFiles['a.md']!;
+  delete mockFiles['a.md'];
+  mockPlace = '{"work":"w","part":"arco/a.md"}';
+}
+
+it('goes with a part a sync took to another place, and saves there what she had typed', async () => {
+  const tree = await draw();
+  type('como estaba, y más');
+  move();
+  await focus();
+  expect(mockFiles).toEqual({ 'arco/a.md': 'como estaba, y más', 'b.md': 'la otra parte' });
+  expect(mockRouter.setParams).toHaveBeenCalledWith({ work: 'w', part: 'arco/a.md' });
+  act(() => tree.update(<Write work="w" part="arco/a.md" />));
+  await tick();
+  expect(mockEditorText).toBe('como estaba, y más');
+  type('como estaba, y más todavía');
+  await act(async () => void jest.advanceTimersByTime(2500));
+  await tick();
+  expect(mockFiles['arco/a.md']).toBe('como estaba, y más todavía');
+});
+
+it('keeps her words on screen when the part moved and changed behind them', async () => {
+  await draw();
+  type('lo que ella escribe');
+  move();
+  mockFiles['arco/a.md'] = 'lo del Mac';
+  await focus();
+  expect(mockEditorText).toBe('lo que ella escribe');
+  expect(mockFiles['arco/a.md']).toBe('lo del Mac');
+  expect(mockRouter.setParams).not.toHaveBeenCalled();
+});
+
+it('keeps her words on screen when the part is nowhere any more', async () => {
+  await draw();
+  type('lo que ella escribe');
+  delete mockFiles['a.md'];
+  await focus();
+  expect(mockEditorText).toBe('lo que ella escribe');
+  expect(mockRouter.setParams).not.toHaveBeenCalled();
 });
 
 it('saves what she typed while the Mac worked before the screen reads the part again', async () => {

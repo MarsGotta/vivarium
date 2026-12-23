@@ -7,6 +7,7 @@ import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { type SaveResult, SaveScheduler, WINDOW_TIMERS } from '../rules/autosave';
 import { kindOfName } from '../rules/root-media';
+import { newBlockId } from '../rules/ids';
 import { reorderSiblings } from '../rules/roots';
 import { bytesOf } from '../engine/media-bytes';
 import { heldForm } from './held-forms';
@@ -65,6 +66,8 @@ export class RootStore {
   private savingRecords: RootRecordEdit[] = [];
   private proseSerial = 0;
   private savedProse = 0;
+  /** What waits to be saved is the AI's proposal she created the root with: saving it confirms the root. */
+  private confirming = false;
   editor: ProseEditor | null = null;
 
   readonly catalogue = resource({
@@ -152,6 +155,7 @@ export class RootStore {
     this.editingRecord.set(null);
     this.aliasRequest.set(null);
     this.savedProse = this.proseSerial;
+    this.confirming = false;
     this.unsaved.set(false);
     this.issue.set(null);
     this.start.set(null);
@@ -227,11 +231,9 @@ export class RootStore {
     this.busy.set(true);
     try {
       const proposed = this.fillState().step === 'proposal';
-      let view = await this.engine.createRoot(workId, kind.id, name, this.start()?.group ?? null);
-      if (proposed) view = await this.keepFill(workId, view);
-      this.newRoot.drop();
-      this.updateCatalogue(view.summary);
-      this.show(view);
+      const view = await this.engine.createRoot(workId, kind.id, name, this.start()?.group ?? null);
+      if (proposed) await this.keepFill(workId, view);
+      else this.showNew(view);
     } catch {
       this.issue.set('create');
     } finally {
@@ -239,18 +241,36 @@ export class RootStore {
     }
   }
 
-  /** The author created the root with the AI's proposal in the form: what is left of it is written now. */
-  private async keepFill(workId: string, view: RootView): Promise<RootView> {
+  /** The root is made: its form has done its work, and its page takes its place. */
+  private showNew(view: RootView): void {
+    this.newRoot.drop();
+    this.updateCatalogue(view.summary);
+    this.show(view);
+  }
+
+  /**
+   * The author created the root with the AI's proposal in the form: what is left of it is written now. If it cannot be, the root is
+   * there all the same, so her words go to its page as changes not saved yet, where she sees them and saves them again.
+   */
+  private async keepFill(workId: string, view: RootView): Promise<void> {
     const fields = Object.entries(this.fillValues()).filter(([, value]) => value.trim()).map(([key, value]) => ({ key, value: value.trim() }));
     const prose = this.fillProse().trim();
     const blocks = prose
-      ? prose.split(/\n{2,}/).map((text) => ({ kind: 'paragraph' as const, id: null, runs: [{ text: text.trim(), bold: false, italic: false, strike: false, code: false, link: null }] }))
+      ? prose.split(/\n{2,}/).map((text) => ({ kind: 'paragraph' as const, id: newBlockId(), runs: [{ text: text.trim(), bold: false, italic: false, strike: false, code: false, link: null }] }))
       : null;
-    if (!fields.length && !blocks) return view;
+    if (!fields.length && !blocks) return this.showNew(view);
     try {
-      return await this.engine.saveRoot(workId, view.summary.id, view.revision, { blocks, fields, aliases: [], records: [], confirm: true });
-    } catch {
-      return view;
+      this.showNew(await this.engine.saveRoot(workId, view.summary.id, view.revision, { blocks, fields, aliases: [], records: [], confirm: true }));
+    } catch (error) {
+      this.showNew(view);
+      this.confirming = true;
+      this.fields.set(new Map(fields.map(({ key, value }) => [key, value])));
+      if (blocks) {
+        this.loaded.set(blocks);
+        this.proseSerial += 1;
+      }
+      this.edited();
+      this.refused(error);
     }
   }
 
@@ -566,6 +586,11 @@ export class RootStore {
     this.edited();
   }
 
+  /** Whether a field holds something of hers that is not saved yet. */
+  changed(key: string): boolean {
+    return this.fields().has(key);
+  }
+
   changeField(key: string, value: string): void {
     this.fields.update((fields) => new Map(fields).set(key, value));
     this.edited();
@@ -661,10 +686,11 @@ export class RootStore {
     }
     this.savingRecords = records;
     try {
-      const changes: RootEdits = { blocks, fields: [...fields].map(([key, value]) => ({ key, value })), aliases, records };
+      const changes: RootEdits = { blocks, fields: [...fields].map(([key, value]) => ({ key, value })), aliases, records, ...(this.confirming ? { confirm: true } : {}) };
       const saved = await this.engine.saveRoot(workId, view.summary.id, view.revision, changes);
       if (blocks) editor.acknowledge(blocks);
       this.savedProse = serial;
+      this.confirming = false;
       this.acceptRecords(records);
       this.accept(saved, fields, aliases);
       return 'saved';

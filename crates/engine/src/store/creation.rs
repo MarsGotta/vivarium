@@ -110,6 +110,9 @@ fn publish(parent: &Directory, from: &Path, to: &Path) -> io::Result<()> {
     if !parent.is_current() {
         return Err(io::Error::other("the author space moved during creation"));
     }
+    if parent.has_name(to)? {
+        return Err(io::ErrorKind::AlreadyExists.into());
+    }
     move_if_absent(parent.reopen()?.as_fd(), relative, to)?;
     Ok(())
 }

@@ -12,11 +12,12 @@ import { useLook } from '../lib/look-context';
 import { useRead } from '../lib/use-read';
 import { useSpace } from '../lib/space-context';
 import { useSync } from '../lib/use-sync';
-import { hub as words, settings, you } from '../model/copy';
+import { hub as words, settings, startOver, sync as syncWords, you } from '../model/copy';
 import { shellFor } from '../model/layout';
 import { appearanceLabel, textMeta } from '../model/settings';
 import { settingsCopy as copy } from '../model/settings-copy';
 import { stateText } from '../model/status';
+import { leftRows } from '../model/sync';
 import { parseVoice } from '../model/voice';
 import { voiceCopy } from '../model/notebook-copy';
 import { usePalette } from '../theme/palette';
@@ -27,15 +28,28 @@ import { Detail, SideRow } from '../shell/wide';
 import { LargeTitle, NavBar, PhoneBody, PhoneScreen } from '../shell/phone';
 import { useInsets } from '../ui/insets';
 import { TextButton } from '../ui/roots-kit';
+import { useNames } from './ConflictSheet';
 import { HealthSheet, useHealth } from './Health';
 import { PairingSheet } from './PairingSheet';
 import { PageBody, pageOf, pageTitle, type PageLaunch, type SettingsPage } from './settings-pages';
+import { StartOverSheet } from './StartOverSheet';
 import { usePolish } from './use-polish';
 
-function Connections() {
+/** Whether this device holds the copy of a space of the Mac's: then another one cannot come until it leaves. */
+function useHolds(): boolean {
+  const { mac } = useHub();
+  const { space, reading } = useSpace();
+  const { state } = useSync();
+  if (!mac || !space) return false;
+  return state.based || (reading?.works.length ?? 0) > 0 || space.linkedSpace() !== undefined;
+}
+
+function Connections({ device }: { device: 'iPhone' | 'iPad' }) {
   const { mac, state, facts, refresh } = useHub();
   const sync = useSync();
+  const holds = useHolds();
   const [pairing, setPairing] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   useEffect(() => {
     void refresh();
     // Looking again when the screen opens: the Mac may have come back since the app last met it.
@@ -69,8 +83,29 @@ function Connections() {
         ) : null}
         <Row title={words.claude} detail={words.onTheMac} meta={offline ? words.unknown : known(facts?.claude)} testID="claude-row" />
         <Row title={words.codex} detail={words.onTheMac} meta={offline ? words.unknown : known(facts?.codex)} testID="codex-row" />
+        {holds ? <Row title={startOver.row} chevron="right" onPress={() => setLeaving(true)} testID="start-over" /> : null}
       </Group>
+      <NotPassed />
       <PairingSheet visible={pairing} onClose={() => setPairing(false)} />
+      <StartOverSheet visible={leaving} onClose={() => setLeaving(false)} device={device} />
+    </>
+  );
+}
+
+/** What did not travel between the phone and the Mac, each with its reason; nothing when all of it did. */
+function NotPassed() {
+  const { state } = useSync();
+  const { rows, more } = leftRows(state, useNames());
+  if (rows.length === 0) return null;
+  return (
+    <>
+      <Sec>{syncWords.left.title}</Sec>
+      <Group testID="sync-left">
+        {rows.map((row) => (
+          <Row key={row.key} title={row.name} detail={row.why} meta={row.where} testID={`left-${row.key}`} />
+        ))}
+      </Group>
+      {more ? <Foot>{more}</Foot> : null}
     </>
   );
 }
@@ -146,7 +181,7 @@ export function Settings() {
           ) : (
             <>
               <Sec first>{settings.connections}</Sec>
-              <Connections />
+              <Connections device="iPhone" />
               <TheAi onOpen={setPage} />
               <Writing onOpen={setPage} />
               <Files device="iPhone" />
@@ -241,7 +276,7 @@ function WideSettings({ page, onPage, launch }: { page: SettingsPage | null; onP
               <>
                 <View onLayout={mark('connections')}>
                   <Sec first>{settings.connections}</Sec>
-                  <Connections />
+                  <Connections device="iPad" />
                 </View>
                 <View onLayout={mark('ai')}>
                   <TheAi onOpen={open} />

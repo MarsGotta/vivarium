@@ -3,12 +3,12 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { QUIET, WRITES } from '../src/lib/space-writes';
+import { QUIET, SYNCS, WRITES } from '../src/lib/space-writes';
 
 const READS = [
-  'aiQueue', 'bringInOffers', 'bringInView', 'broughtFrom', 'canonDocument', 'canonDocuments', 'canonSearch', 'checkNorm', 'checkSpelling',
-  'cycleClose', 'documentBytes', 'documentMarkdown', 'documentView', 'documents', 'guideView', 'linkedSpace', 'macModels', 'mapEdge', 'newTreeOptions',
-  'newTreeOutline', 'notebook', 'openPart', 'partComments', 'partMentions', 'partStamp', 'partVersions', 'partWords', 'phoneBase',
+  'aiQueue', 'arrivals', 'bringInOffers', 'bringInView', 'broughtFrom', 'canonDocument', 'canonDocuments', 'canonSearch', 'checkNorm', 'checkSpelling',
+  'cycleClose', 'documentBytes', 'documentMarkdown', 'documentView', 'documents', 'guideView', 'leaving', 'linkedSpace', 'macModels', 'mapEdge', 'newTreeOptions',
+  'newTreeOutline', 'notebook', 'openPart', 'openPlace', 'partComments', 'partMentions', 'partStamp', 'partVersions', 'partWords', 'phoneBase',
   'projectHealth', 'publishInfo', 'relationScenes', 'resume', 'retiredEverywhere', 'root', 'rootKnowledge', 'rootMentions',
   'rootRelations', 'roots', 'spaceStatus', 'spellingSettings', 'spellingSuggestions', 'storyWarnings', 'syncState', 'unknownNames',
   'voice', 'whereWeAreView', 'workCalendar', 'workMap', 'workMetrics', 'workTimeline', 'workTree', 'works',
@@ -24,4 +24,14 @@ test('every method of the bridge is a told write, a quiet call or a read', () =>
   const placed = [...Object.keys(WRITES), ...Object.keys(QUIET), ...READS];
   expect(methods.filter((name) => !placed.includes(name))).toEqual([]);
   expect(placed.filter((name) => !methods.includes(name))).toEqual([]);
+});
+
+test('every call that goes to the Mac with her space is watched for what it brings', () => {
+  // The engine syncs inside these: `sync_with_mac` itself, and what asks for it before a request.
+  const engine = readdirSync(sources)
+    .filter((file) => file.endsWith('.rs'))
+    .flatMap((file) => [...readFileSync(join(sources, file), 'utf8').matchAll(/^ {4}pub async fn (\w+)\s*\(\s*&self[\s\S]*?^ {4}\}/gm)])
+    .filter((found) => /\.(sync_with_mac|ai_flush|ask_mac\w*)\(/.test(found[0]))
+    .map((found) => camel(found[1]!));
+  expect([...SYNCS].sort()).toEqual(engine.sort());
 });

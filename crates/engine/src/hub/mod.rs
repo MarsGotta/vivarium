@@ -18,7 +18,7 @@ mod tls;
 mod wire;
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -639,6 +639,12 @@ async fn answer_hello(inner: &Arc<Inner>) -> wire::Response {
     }
 }
 
+/// Where the Mac notes what it takes of a phone's last sync.
+fn noted_at(folder: &Path, fingerprint: &str) -> PathBuf {
+    let name = crate::store::hash(fingerprint.as_bytes());
+    folder.join("syncs").join(format!("{name}.jsonl"))
+}
+
 /// The answer to a step of a paired phone's sync.
 async fn answer_sync(
     inner: &Arc<Inner>,
@@ -652,10 +658,12 @@ async fn answer_sync(
         };
     };
     let inbox = inner.folder.join("inbox");
+    let noted = noted_at(&inner.folder, fingerprint);
     let reply = tokio::task::spawn_blocking(move || {
         host.serve(
             &SyncContext {
                 inbox: &inbox,
+                noted: &noted,
                 device: &device,
                 space: space.as_deref(),
             },
@@ -908,6 +916,8 @@ impl Hub {
                 .retain(|device| device.fingerprint != fingerprint);
             self.inner.save(&state.saved);
         }
+        // What the Mac took of its last sync is of no use to anybody now.
+        let _ = std::fs::remove_file(noted_at(&self.inner.folder, fingerprint));
         self.inner.removals.send_modify(|removed| *removed += 1);
         self.inner.reconcile();
         (self.inner.on_change)();

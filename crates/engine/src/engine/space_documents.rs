@@ -55,9 +55,15 @@ pub(crate) struct OpenSpaceDocument {
     document: SpaceDocument,
     parsed: Arc<Document>,
     hash: String,
+    /// Where its file is.
+    at: PathBuf,
 }
 
 impl OpenSpaceDocument {
+    pub(super) fn at(&self) -> &Path {
+        &self.at
+    }
+
     /// The guide's blocks with the ids the editor holds, and their revision, when the guide is the open document.
     pub(super) fn guide(&self) -> Option<(Arc<Document>, String)> {
         (self.document == SpaceDocument::PracticeGuide)
@@ -122,6 +128,7 @@ impl Engine {
                 document,
                 parsed,
                 hash,
+                at: space.path().join(path(&config, document)),
             }
         });
         Ok(opened)
@@ -179,6 +186,7 @@ impl Engine {
             document,
             parsed: Arc::new(composed),
             hash: revision.clone(),
+            at: space.path().join(&relative),
         });
         Ok(SaveReceipt {
             revision,

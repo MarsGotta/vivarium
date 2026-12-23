@@ -82,7 +82,8 @@ mod phone_tree_record;
 #[cfg(test)]
 mod phone_tree_record_tests;
 pub use phone_sync::{
-    ConflictView, SyncChoice, SyncError, SyncProgress, SyncReport, SyncStage, SyncState,
+    ConflictView, Leaving, StartedOver, SyncChoice, SyncError, SyncProgress, SyncReport, SyncStage,
+    SyncState,
 };
 pub use phone_tree_record::TreeRecord;
 mod phone_notes;
@@ -655,6 +656,8 @@ struct State {
     space_open: Option<space_documents::OpenSpaceDocument>,
     reported: Option<String>,
     store: Store,
+    /// What a sync could not move because she has it open, by the phone that moved it: it moves when she closes the work or quits.
+    to_move: std::collections::BTreeMap<PathBuf, Vec<(String, String)>>,
 }
 
 impl State {
@@ -846,6 +849,15 @@ struct WorkServer {
 }
 
 impl WorkServer {
+    /// Whether the author has this work open, or is opening it.
+    fn has(&self, work_id: &str) -> bool {
+        self.work_id.as_deref() == Some(work_id)
+            || self
+                .opening
+                .as_ref()
+                .is_some_and(|(opening, _)| opening == work_id)
+    }
+
     fn can_start_run(&self, work_id: &str) -> bool {
         self.work_id.as_deref() == Some(work_id) && !self.agent_active()
     }
@@ -869,6 +881,7 @@ impl Engine {
             space_open: None,
             reported: None,
             store: Store::default(),
+            to_move: std::collections::BTreeMap::new(),
         }));
         let weak = Arc::downgrade(&state);
         let for_the_pause = Arc::downgrade(&state);
@@ -946,6 +959,7 @@ impl Engine {
             &store::PhoneBase {
                 commit: commit.to_owned(),
                 files,
+                ..Default::default()
             },
         )
         .map_err(|error| EngineError::SaveFailed(error.to_string()))
@@ -953,13 +967,26 @@ impl Engine {
 
     /// Points the engine at the folder the app was launched on. Nothing is written to it.
     pub fn open_space(&self, folder: &Path) {
+        if self.phone {
+            // One that made way for this and could not be deleted then.
+            drop(store::clear_aside(folder));
+        }
+        self.launch(space::launch(folder));
+    }
+
+    /// Leaves the engine with no space open: whatever was on its way finds none to write in.
+    fn close_space(&self) {
+        self.launch(Launch::None);
+    }
+
+    fn launch(&self, launch: Launch) {
         let _answered = self.space_gate.close();
         let mut server = lock(&self.server);
         *server = WorkServer::default();
         let _one_at_a_time = lock(&self.recording);
         let mut state = lock(&self.state);
         *lock(&self.mention_work) = None;
-        state.launch = space::launch(folder);
+        state.launch = launch;
         if self.phone
             && let Ok(root) = state.launch.space()
         {
@@ -969,6 +996,7 @@ impl Engine {
         state.open = None;
         state.open_root = None;
         state.store = Store::default();
+        state.to_move.clear();
     }
 
     /// What the app was launched on, with the works of the space.
@@ -1443,6 +1471,9 @@ impl Engine {
         state.open_root = None;
         *lock(&self.mention_work) = None;
         state.reported = None;
+        drop(state);
+        drop(server);
+        self.move_what_waited();
     }
 
     /// Stops the listener, drains its writes and records the last version before quitting.
@@ -1536,15 +1567,9 @@ impl Engine {
             .as_mut()
             .filter(|root| root.matches(&work, id))
             .ok_or_else(|| EngineError::Invalid("the root is not the open one".to_owned()))?;
-        let confirm = changes.confirm == Some(true);
-        let mut view = root.save(store, self.root_types_for(&work), base, changes)?;
-        if confirm {
-            let day = self.today();
-            let revision = view.revision.clone();
-            view = root.change_front(store, self.root_types_for(&work), &revision, |front| {
-                vivarium_core::RootHeader::read(front).and_then(|header| header.with_verified(&day))
-            })?;
-        }
+        let confirmed = (changes.confirm == Some(true)).then(|| self.today());
+        let types = self.root_types_for(&work);
+        let view = root.save(store, types, base, changes, confirmed.as_deref())?;
         drop(_files);
         drop(state);
         self.refresh_mentions(&work, work_id);

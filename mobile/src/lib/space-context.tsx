@@ -1,8 +1,9 @@
 // The author space open on this device, read through the bridge: the library's payload, each tree and where she stands in it.
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
-import { Space } from 'vivarium-bridge';
+import { Space, zoneAt } from 'vivarium-bridge';
 
+import { readZoneFrom } from '@ui/rules/time';
 import { today } from '../model/clock';
 import { treeInProgress } from '../model/library';
 import type { WorkSummary } from '../model/payload';
@@ -22,13 +23,44 @@ interface SpaceState {
   /** The tree she is in: the one she chose, or the one in progress. */
   readonly current: WorkSummary | null;
   readonly choose: (workId: string) => void;
-  /** Reads the space again, after files came from the Mac or a text was chosen. */
+  /** Reads the space again, after a text was chosen or the day changed. What comes from the Mac is read again by itself. */
   readonly reload: () => void;
+  /** How many times something came from the Mac: it changes when the space was read again because of it. */
+  readonly arrivals?: number;
   /** Reads it again only if she saved in the editor since the last read: what a change of screen asks. */
   readonly freshen?: () => void;
+  /** Takes the space off this device by `spend`, which says how it ended; once `done`, an empty one is opened and every screen begins
+   * again on it. */
+  readonly renew: <Ended extends string>(spend: () => Ended) => Ended;
 }
 
-const Context = createContext<SpaceState>({ space: null, reading: null, failure: null, current: null, choose: () => undefined, reload: () => undefined });
+const Context = createContext<SpaceState>({ space: null, reading: null, failure: null, current: null, choose: () => undefined, reload: () => undefined, renew: (spend) => spend() });
+
+/** The device's zone, asked each time: JavaScript would keep the one the app was opened in, and she travels with it open. */
+readZoneFrom((seconds) => zoneAt(Math.max(0, Math.floor(seconds))));
+
+/** How the app and her text look on this device, which another space does not change. */
+interface Look {
+  readonly appearance: string;
+  readonly text: string;
+}
+
+function lookOf(space: SpaceHandle): Look | null {
+  try {
+    return { appearance: JSON.parse(space.appearance(undefined)) as string, text: space.textSettings(undefined) };
+  } catch {
+    return null;
+  }
+}
+
+function keepLook(space: SpaceHandle, look: Look): void {
+  try {
+    space.appearance(look.appearance);
+    space.textSettings(look.text);
+  } catch {
+    // It looks as a new one does.
+  }
+}
 
 /** How often the clock is asked whether it is another day. */
 const DAY_POLL_MS = 30_000;
@@ -58,18 +90,45 @@ export function SpaceProvider({ children }: { children: ReactNode }) {
   const [chosen, setChosen] = useState<string | null>(null);
   const [round, setRound] = useState(0);
   const reload = useCallback(() => setRound((n) => n + 1), []);
+  const [arrivals, setArrivals] = useState(0);
+  // Which of the spaces this launch has opened is open: one more each time she starts over.
+  const [life, setLife] = useState(0);
+  const look = useRef<Look | null>(null);
   const opened = useMemo<{ space: SpaceHandle | null; failure: string | null }>(() => {
     try {
       // Every write of hers, whichever screen makes it, asks for a sync and reads the space again.
-      const space = watchWrites(Space.open(prepareSpace()), () => {
-        notifySaved();
-        reload();
-      });
+      const space = watchWrites(
+        Space.open(prepareSpace()),
+        () => {
+          notifySaved();
+          reload();
+        },
+        // Whichever call synced: the sync's own, or a request that needed one first.
+        () => {
+          setArrivals((n) => n + 1);
+          reload();
+        },
+      );
+      if (look.current) keepLook(space, look.current);
+      look.current = null;
       return { space, failure: null };
     } catch (error) {
       return { space: null, failure: String(error) };
     }
-  }, [reload]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reload, life]);
+  const renew = useCallback(
+    <Ended extends string>(spend: () => Ended): Ended => {
+      const seen = opened.space ? lookOf(opened.space) : null;
+      const ended = spend();
+      if (ended !== 'done') return ended;
+      look.current = seen;
+      setChosen(null);
+      setLife((n) => n + 1);
+      return ended;
+    },
+    [opened],
+  );
   useNewDay(reload);
   // A save of the editor is not read again while she types: the next change of screen does it.
   const stale = useRef(false);
@@ -91,9 +150,14 @@ export function SpaceProvider({ children }: { children: ReactNode }) {
   const state = useMemo<SpaceState>(() => {
     const works = loaded.reading?.works ?? [];
     const current = works.find((work) => work.id === chosen) ?? treeInProgress(works);
-    return { ...loaded, current, choose: setChosen, reload, freshen };
-  }, [loaded, chosen, reload, freshen]);
-  return <Context.Provider value={state}>{children}</Context.Provider>;
+    return { ...loaded, current, choose: setChosen, reload, arrivals, freshen, renew };
+  }, [loaded, chosen, reload, arrivals, freshen, renew]);
+  return (
+    <Context.Provider value={state}>
+      {/* Nothing a screen or the sync remembers of one space is carried to the next. */}
+      <Fragment key={life}>{children}</Fragment>
+    </Context.Provider>
+  );
 }
 
 export function useSpace(): SpaceState {

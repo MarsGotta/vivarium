@@ -82,14 +82,10 @@ pub(crate) fn create_group(
         return Err(EngineError::Invalid("invalid root group name".to_owned()));
     }
     let folder = type_folder(kind).join(root_slug(name));
-    match work.entries(&folder) {
-        Err(error) if error.kind() == ErrorKind::NotFound => {}
-        Err(error) => return Err(error.into()),
-        Ok(_) => {
-            return Err(EngineError::Invalid(
-                "the root group already exists".to_owned(),
-            ));
-        }
+    if work.has_name(&folder)? {
+        return Err(EngineError::Invalid(
+            "the root group already exists".to_owned(),
+        ));
     }
     let source = format!("---\ntype: RootGroup\ntitle: {}\n---\n", quote(name));
     store.create_inside(work, &folder.join(GROUP_INDEX), source.as_bytes(), true)?;

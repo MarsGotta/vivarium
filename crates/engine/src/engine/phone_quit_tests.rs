@@ -32,6 +32,7 @@ async fn world_that(quits: Quits) -> Result<World, Box<dyn Error>> {
             when: quits.when,
             after: quits.after,
             seen: AtomicUsize::new(0),
+            stalled: Arc::default(),
         };
         if quits.done {
             Arc::new(AnswersLate(stalls))

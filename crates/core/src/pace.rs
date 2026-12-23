@@ -98,6 +98,58 @@ pub fn clock_time(seconds: i64, offset: i32) -> (u32, u32) {
     )
 }
 
+/// `seconds` since 1970 (UTC) as an ISO 8601 instant written `offset` seconds east of UTC. Its first ten
+/// characters are the day on the calendar of whoever lives there: `2026-12-12T00:30:00+01:00`.
+#[must_use]
+pub fn instant_text(seconds: i64, offset: i32) -> String {
+    let local = seconds + i64::from(offset);
+    let (sign, minutes) = (if offset < 0 { '-' } else { '+' }, offset.abs() / 60);
+    let (hour, minute) = clock_time(seconds, offset);
+    format!(
+        "{}T{hour:02}:{minute:02}:{:02}{sign}{:02}:{:02}",
+        Day::of_moment(seconds, offset).iso(),
+        local.rem_euclid(60),
+        minutes / 60,
+        minutes % 60
+    )
+}
+
+/// The seconds since 1970 (UTC) an ISO 8601 instant names, written in UTC (`Z`) or with its offset, and with
+/// or without a fraction of a second. Two instants are told apart, or put in order, by this and never by
+/// their text: `2026-12-11T23:30:00Z` and `2026-12-12T00:30:00+01:00` are the same moment.
+#[must_use]
+pub fn instant_of(text: &str) -> Option<i64> {
+    let (date, rest) = text.trim().split_once('T')?;
+    let Day(days) = Day::from_iso(date).filter(|_| date.len() == 10)?;
+    let (clock, offset) = rest.split_at(rest.find(['Z', '+', '-'])?);
+    Some(days * 86_400 + seconds_of(clock)? - offset_of(offset)?)
+}
+
+/// The seconds since midnight that `14:52:07`, or `14:52:07.250`, says.
+fn seconds_of(clock: &str) -> Option<i64> {
+    let whole = clock.split_once('.').map_or(clock, |(whole, _)| whole);
+    let parts: Vec<i64> = whole
+        .split(':')
+        .map(|part| part.parse().ok())
+        .collect::<Option<_>>()?;
+    let [hours, minutes, seconds] = parts[..] else {
+        return None;
+    };
+    Some(hours * 3_600 + minutes * 60 + seconds)
+}
+
+/// The seconds east of UTC that `Z`, `+01:00` or `-05:00` says.
+fn offset_of(text: &str) -> Option<i64> {
+    let sign = match text.get(..1)? {
+        "Z" if text.len() == 1 => return Some(0),
+        "+" => 1,
+        "-" => -1,
+        _ => return None,
+    };
+    let (hours, minutes) = text.get(1..)?.split_once(':')?;
+    Some(sign * (hours.parse::<i64>().ok()? * 3_600 + minutes.parse::<i64>().ok()? * 60))
+}
+
 /// The first day of the week that ends today: «Desde el miércoles 9» when today is Tuesday 15.
 #[must_use]
 pub fn week_start(today: Day) -> Day {
@@ -283,6 +335,28 @@ mod tests {
         assert_eq!(Day::of_moment(moment, -5 * 3600).iso(), "2026-12-15");
         assert_eq!(clock_time(moment, 3600), (0, 30));
         assert_eq!(clock_time(moment, -5 * 3600), (18, 30));
+    }
+
+    #[test]
+    fn an_instant_is_written_on_the_authors_clock_and_read_back_from_any() {
+        let moment = 1_797_377_400; // 2026-12-15T23:30:00Z
+        assert_eq!(instant_text(moment, 3600), "2026-12-16T00:30:00+01:00");
+        assert_eq!(instant_text(moment, 0), "2026-12-15T23:30:00+00:00");
+        assert_eq!(
+            instant_text(moment, -(3 * 3600 + 1800)),
+            "2026-12-15T20:00:00-03:30"
+        );
+        for text in [
+            "2026-12-15T23:30:00Z",
+            "2026-12-15T23:30:00.250Z",
+            "2026-12-16T00:30:00+01:00",
+            "2026-12-15T20:00:00-03:30",
+        ] {
+            assert_eq!(instant_of(text), Some(moment), "{text}");
+        }
+        for text in ["", "2026-12-15", "2026-12-15T23:30:00", "ayer"] {
+            assert_eq!(instant_of(text), None, "{text}");
+        }
     }
 
     #[test]

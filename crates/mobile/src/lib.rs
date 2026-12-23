@@ -6,7 +6,6 @@
 
 use std::path::Path;
 use std::sync::mpsc;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use vivarium_engine::{
     BlockEdit, BranchStatus, CanonSearchQuery, CommentEditState, Engine, EngineError, NamedOutcome,
@@ -15,11 +14,13 @@ use vivarium_engine::{
 
 mod ai;
 mod bring_in;
+mod clock;
 mod link;
 mod sync;
 
 pub use ai::MacLink;
 pub use bring_in::bring_in_progress;
+pub use clock::zone_at;
 pub use link::{
     DeviceIdentity, LinkError, LinkedMac, MacStatus, check_pairing_code, confirmation_digits,
     hello_mac, new_device_identity, pair_with_mac,
@@ -147,36 +148,6 @@ pub fn compose_markdown(
     Ok(vivarium_engine::compose_markdown(text_of(markdown)?, verse, edits)?.into_bytes())
 }
 
-/// The clock as the engine asks for it: ISO 8601, in UTC.
-fn now_iso() -> String {
-    let seconds = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_secs());
-    let days = i64::try_from(seconds / 86_400).unwrap_or(0);
-    let rest = seconds % 86_400;
-    // Days since 1970-01-01 to a civil date (Howard Hinnant's algorithm).
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let day_of_era = z.rem_euclid(146_097);
-    let year_of_era =
-        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
-    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    let shifted_month = (5 * day_of_year + 2) / 153;
-    let day = day_of_year - (153 * shifted_month + 2) / 5 + 1;
-    let month = if shifted_month < 10 {
-        shifted_month + 3
-    } else {
-        shifted_month - 9
-    };
-    let year = year_of_era + era * 400 + i64::from(month <= 2);
-    format!(
-        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z",
-        rest / 3_600,
-        rest % 3_600 / 60,
-        rest % 60
-    )
-}
-
 /// A part of a work, opened to be written in: what the screen shows around the text and the blocks to edit.
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct PartView {
@@ -274,7 +245,7 @@ impl Space {
     #[uniffi::constructor]
     pub fn open(folder: String) -> Result<Self, MobileError> {
         let (events, _inbox) = mpsc::channel();
-        let engine = Engine::start_on_phone(events, now_iso)?;
+        let engine = Engine::start_on_phone(events, clock::iso_now)?;
         engine.open_space(Path::new(&folder));
         match engine.space_status() {
             SpaceStatus::Space { .. } => Ok(Self {

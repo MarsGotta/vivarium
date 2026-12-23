@@ -6,16 +6,21 @@
 //! Commits are made of nothing but their trees, parents, messages and dates, so asking for the same sync twice makes the same
 //! commits: a request that was answered and lost is answered again without recording anything twice.
 
-use std::path::Path;
+use std::collections::BTreeMap;
+use std::fs::File;
+use std::path::{Path, PathBuf};
 
-use super::chosen;
+use rustix::fs::{FlockOperation, flock};
+use vivarium_core::normalize_name;
+
 use super::{
     Change, Git, Head, IndexLock, Prepared, SavedFile, Scratch, Writing, base_tree, changes_of,
     identity, own_identity, stage_changes, text, tree_of,
 };
+use super::{chosen, named};
 use std::sync::Arc;
 
-use crate::store::hash;
+use crate::store::{git::blob_entry, hash};
 
 /// A file's bytes, shared by every place that names them.
 pub(crate) type Bytes = Arc<Vec<u8>>;
@@ -43,21 +48,200 @@ pub(crate) struct Intake<'a> {
     pub(crate) device: &'a str,
 }
 
-/// The commit the work's branch is at: empty when it has none yet, none when the space keeps no versions.
-pub(crate) fn head_commit(root: &Path) -> Option<String> {
+/// The Mac's history held for one sync: while it is, no other git records in the space.
+pub(crate) struct Held {
+    git: Git,
+    lock: IndexLock,
+    head: Head,
+}
+
+impl Held {
+    /// The names the history has now that differ from one of `paths` only in case or accents.
+    pub(crate) fn other_spellings(&self, paths: &[&str]) -> Vec<String> {
+        let Some(head) = self.head.oid.as_deref().filter(|_| !paths.is_empty()) else {
+            return Vec::new();
+        };
+        let wanted: BTreeMap<String, &str> = paths
+            .iter()
+            .map(|path| (normalize_name(path), *path))
+            .collect();
+        let names = self
+            .git
+            .read(&["ls-tree", "-r", "-z", "--name-only", head], &[]);
+        String::from_utf8_lossy(&names.unwrap_or_default())
+            .split('\0')
+            .filter(|name| {
+                let same = wanted.get(&normalize_name(name));
+                same.is_some_and(|path| path != name)
+            })
+            .map(str::to_owned)
+            .collect()
+    }
+}
+
+/// The file that proves the index was held by a sync, and which holds it while that sync lives.
+fn owner(git: &Git) -> PathBuf {
+    git.dir().join("vivarium-sync-index")
+}
+
+/// Gives the index back when a sync that held it ended without doing so, as when the app is killed.
+pub(crate) fn recover(root: &Path) {
+    let git = Git::new(root);
+    if !git.keeps() {
+        return;
+    }
+    let owner = owner(&git);
+    let Ok(file) = File::open(&owner) else { return };
+    // Whoever holds the index holds this file too.
+    if flock(&file, FlockOperation::NonBlockingLockExclusive).is_ok() {
+        let _ = named::recover_index(&git, &owner, false);
+    }
+}
+
+/// Holds the history of the space for a sync, before it writes anything: none inside when the space keeps no versions, none when git
+/// is busy or cannot be asked.
+pub(crate) fn hold(root: &Path) -> Option<Option<Held>> {
+    let git = Git::new(root);
+    if git.unavailable() {
+        return None;
+    }
+    if !git.keeps() {
+        return Some(None);
+    }
+    if !git.idle() {
+        return None;
+    }
+    let lock = IndexLock::named(&git, owner(&git))?;
+    flock(
+        lock.file.as_ref()?,
+        FlockOperation::NonBlockingLockExclusive,
+    )
+    .ok()?;
+    let head = Head::read(&git)?;
+    Some(Some(Held { git, lock, head }))
+}
+
+/// A file as the commit `commit` holds it.
+fn text_at(git: &Git, commit: &str, path: &str) -> Option<Vec<u8>> {
+    if !super::is_object_id(commit) {
+        return None;
+    }
+    git.read(&["cat-file", "blob", &format!("{commit}:./{path}")], &[])
+}
+
+/// The most past texts of one file that are looked at.
+const MOST_PAST: usize = 200;
+
+/// The most past texts that are looked at of all the files that are not where they were.
+const MOST_LEFT: usize = 1000;
+
+/// The ids of what the history of the space ever held at `path`, newest first.
+fn past_blobs(git: &Git, path: &str) -> Vec<String> {
+    ids_in(git, &[path], MOST_PAST, |_, _| true)
+}
+
+/// The ids of what the history of the space ever held where there is nothing any more (`gone`), and of the texts it took from their
+/// places, newest first.
+fn past_of_the_gone(git: &Git, gone: impl Fn(&str) -> bool) -> Vec<String> {
+    ids_in(git, &[], MOST_LEFT, |change, path| {
+        // Git still quotes a name with a quote or a line end in it.
+        let is_text = path.trim_end_matches('"').ends_with(".md");
+        is_text && (change.starts_with('D') || gone(path))
+    })
+}
+
+/// The ids of the texts before and after each change `counts` takes, given what the change was and its path: `most` of them at most.
+fn ids_in(
+    git: &Git,
+    paths: &[&str],
+    most: usize,
+    counts: impl Fn(&str, &str) -> bool,
+) -> Vec<String> {
+    let args = [
+        // A name with accents is told as it is.
+        "-c",
+        "core.quotePath=false",
+        "log",
+        "-m",
+        "--full-history",
+        "--raw",
+        "--no-abbrev",
+        "--no-renames",
+        "--no-show-signature",
+        "--format=",
+        "HEAD",
+    ];
+    let mut found: Vec<String> = Vec::new();
+    let told = git.read(&args, paths).map(text).unwrap_or_default();
+    // `:100644 100644 <old> <new> M<tab>path`
+    let lines = told.lines().filter_map(|line| line.split_once('\t'));
+    for (line, path) in lines {
+        let mut words = line.split_whitespace().skip(2);
+        let (Some(old), Some(new), Some(change)) = (words.next(), words.next(), words.next())
+        else {
+            continue;
+        };
+        if !counts(change, path) {
+            continue;
+        }
+        for id in [new, old] {
+            if super::is_object_id(id)
+                && !id.bytes().all(|byte| byte == b'0')
+                && found.len() < most
+                && !found.iter().any(|known| known == id)
+            {
+                found.push(id.to_owned());
+            }
+        }
+    }
+    found
+}
+
+/// The text with this hash (`wanted`) that one of `paths` held once: at the commit the phone is based on, or in the history.
+pub(crate) fn text_known(
+    root: &Path,
+    commit: &str,
+    paths: &[&str],
+    wanted: &str,
+) -> Option<Vec<u8>> {
     let git = Git::new(root);
     if !git.keeps() {
         return None;
     }
-    Some(Head::read(&git)?.oid.unwrap_or_default())
+    let is_it = |bytes: &Vec<u8>| hash(bytes) == wanted;
+    paths
+        .iter()
+        .find_map(|path| text_at(&git, commit, path).filter(is_it))
+        .or_else(|| {
+            paths
+                .iter()
+                .flat_map(|path| past_blobs(&git, path))
+                .find_map(|id| git.read(&["cat-file", "blob", &id], &[]).filter(is_it))
+        })
 }
 
-/// A file as the commit `commit` holds it.
-pub(crate) fn text_at(root: &Path, commit: &str, path: &str) -> Option<Vec<u8>> {
-    if !super::is_object_id(commit) {
-        return None;
-    }
-    Git::new(root).read(&["cat-file", "blob", &format!("{commit}:./{path}")], &[])
+/// The texts of the files that are not where they were, by their hash: the ones the commit the phone is based on has where there is
+/// nothing any more (`gone`), and the ones the history ever had there. When a file moved and the sync was cut, or the file waited, the
+/// phone knows by its new name what the history has only by the old one.
+pub(crate) fn left_behind(
+    root: &Path,
+    commit: &str,
+    gone: impl Fn(&str) -> bool,
+) -> BTreeMap<String, Vec<u8>> {
+    let git = Git::new(root);
+    let listed = known(&git, commit)
+        .and_then(|commit| git.read(&["ls-tree", "-r", "-z", &commit], &[]))
+        .unwrap_or_default();
+    let mut ids: Vec<String> = listed
+        .split(|byte| *byte == 0)
+        .filter_map(blob_entry)
+        .filter(|(path, _)| path.to_str().is_some_and(&gone))
+        .take(MOST_PAST)
+        .map(|(_, id)| id)
+        .collect();
+    ids.extend(past_of_the_gone(&git, &gone));
+    let blobs = git.blobs(ids).into_iter();
+    blobs.map(|(_, says)| (hash(&says), says)).collect()
 }
 
 /// The commit, when it is one this repository holds.
@@ -303,15 +487,9 @@ fn record_merge(
     Some(published)
 }
 
-/// Records what a sync took in, and says the commit the Mac's branch is at afterwards. None when git refused: nothing of the
-/// author's was changed, and the sync is asked again.
-pub(crate) fn record_intake(root: &Path, intake: &Intake<'_>) -> Option<String> {
-    let git = Git::new(root);
-    if !git.keeps() || !git.idle() {
-        return None;
-    }
-    let lock = IndexLock::new(&git)?;
-    let head = Head::read(&git)?;
+/// Records what a sync took in, in the history it holds, and says the commit the Mac's branch is at afterwards. None when git refused.
+pub(crate) fn record_intake(root: &Path, held: Held, intake: &Intake<'_>) -> Option<String> {
+    let Held { git, lock, head } = held;
     let theirs = side_chain(&git, root, intake)?;
     record_merge(&git, root, intake, head, (theirs.as_deref(), lock))
 }

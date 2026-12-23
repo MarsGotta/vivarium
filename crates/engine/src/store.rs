@@ -12,13 +12,17 @@
 //! The reads of the space's git history are here too, in [`history`], and its versions in [`versions`]: the
 //! store owns git.
 
+mod aside;
 pub(crate) mod assets;
 pub(crate) mod creation;
 mod git;
 mod history;
 pub(crate) mod index;
 mod integrity;
+#[cfg(test)]
+mod join_tests;
 mod library;
+mod relocate;
 mod reorder;
 mod side;
 mod versions;
@@ -47,35 +51,35 @@ use rustix::fs::{
 use rustix::io::Errno;
 use sha2::{Digest, Sha256};
 
+pub(crate) use aside::{clear_aside, start_over};
 pub(crate) use decisions::{Action, Decision, DraftAuthorship};
-pub(crate) use directory::Directory;
-pub(crate) use git::Merge;
+pub(crate) use directory::{Directory, EntryKind};
 pub(crate) use history::{
     Authorship, BEFORE_BRING_IN, BROUGHT_IN, GONE_BACK, Removed, authorship, before_removal,
     last_close, last_saved, removed_under,
 };
 pub(crate) use integrity::ReviewIntegrity;
+pub(crate) use relocate::clear_emptied;
 pub(crate) use reorder::{Change, recover as recover_branch_move};
 #[cfg(test)]
 pub(crate) use root_move::stop_after_the_root;
 pub(crate) use side::use_files_side;
+pub(crate) use versions::files::{A_FOLDER, holds, landed};
 pub(crate) use versions::files::{
-    Base as PhoneBase, Held, Unsent, ai_queue, base as phone_base, held, keep_mac_text, mac_text,
-    mark_sent, set_ai_queue, set_base as set_phone_base, set_held, size_of, unsent,
+    Base as PhoneBase, Held, Unsent, ai_queue, base as phone_base, held, keep_text, kept_text,
+    mark_sent, set_ai_queue, set_base as set_phone_base, set_base_and_note, set_held, size_of,
+    unsent,
 };
 pub(crate) use versions::files::{
-    NOTE_CONFLICTS, NOTES_BASE, RECORDS, SPACE_ID, phone_file, set_phone_file,
+    LEFT_OUT, NOTE_CONFLICTS, NOTES_BASE, OFFER, RECORDS, SPACE_ID, phone_file, set_phone_file,
 };
 pub(crate) use versions::files::{set_tree_drafts, tree_drafts};
 pub(crate) use versions::files::{set_tree_records, tree_records};
+pub(crate) use versions::ledger::{Ledger, Past, Planned};
 pub(crate) use versions::phone::{
-    Bytes, Intake, Taken, head_commit, knows_commit, record_intake, text_at,
+    Bytes, Held as HeldHistory, Intake, Taken, hold as hold_history, knows_commit, left_behind,
+    record_intake, recover as recover_history, text_known,
 };
-
-/// Merges two texts that both changed `base`, line by line, as `git merge-file` does.
-pub(crate) fn merge_texts(root: &Path, ours: &[u8], base: &[u8], theirs: &[u8]) -> Option<Merge> {
-    git::Git::new(root).merge_file(ours, base, theirs)
-}
 pub(crate) use versions::{
     CheckedOut, NAMED_PREFIX, Outcome, SavedFile, is_snapshot, record_snapshot, recover,
 };
@@ -965,7 +969,7 @@ fn restore_newest_first(folder: &File, mut backups: Vec<Backup>) {
 
 /// The name a backup goes back to: `.<name>.vivarium-old-<process>-<count>`, with both numbers
 /// plain digits, exactly as [`aside_name`] makes it. Anything else is not the store's.
-fn aside_target(name: &str) -> Option<&str> {
+pub(crate) fn aside_target(name: &str) -> Option<&str> {
     let (target, suffix) = name.strip_prefix('.')?.rsplit_once(ASIDE_MARKER)?;
     let (process, count) = suffix.split_once('-')?;
     let digits = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
@@ -1128,13 +1132,22 @@ fn put_back(dir: BorrowedFd<'_>, path: &Path, aside: &Path) -> Result<(), WriteE
     }
 }
 
-/// Creates a file that does not exist yet, atomically; fails with `AlreadyExists` when anything is there.
+/// Creates a file that does not exist yet, atomically; fails with `AlreadyExists` when anything is there, or has the same name there
+/// but for case or accents.
 ///
 /// The scratch copy is written and flushed, then moved to the name in one step that never replaces:
 /// at no instant does the file have two names, so a crash cannot leave it unreadable (the store
 /// reads only files with one name). A file system that cannot move without replacing links the
 /// copy instead, and a copy left under its scratch name by a crash is cleaned up when the work opens.
 fn create_new(dir: BorrowedFd<'_>, path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let folder = path
+        .parent()
+        .filter(|folder| !folder.as_os_str().is_empty());
+    let folder = directory::open_directory(dir, folder.unwrap_or(Path::new(".")))?;
+    let name = path.file_name().ok_or(io::ErrorKind::InvalidInput)?;
+    if directory::holds_name(&folder, Path::new(name))? {
+        return Err(io::ErrorKind::AlreadyExists.into());
+    }
     let temp = fill(dir, path, bytes, false)?;
     let result = match move_if_absent(dir, &temp, path) {
         Err(error) if cannot_exchange(error) => {

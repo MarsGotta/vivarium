@@ -254,7 +254,7 @@ fn recover_close(git: &Git, owner: &Path, marker: &str) -> Option<bool> {
 
 /// Recover only a surviving lock proven to be ours. The work directory is still locked by the
 /// caller, so any previous writer of this close has exited before we look at its journal.
-fn recover_index(git: &Git, owner: &Path, reached_head: bool) -> io::Result<()> {
+pub(super) fn recover_index(git: &Git, owner: &Path, reached_head: bool) -> io::Result<()> {
     let Some(ours) = metadata(owner)? else {
         return Ok(());
     };

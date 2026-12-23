@@ -99,6 +99,27 @@ pub(crate) fn take_notes(
     Ok(true)
 }
 
+/// Puts the notes left at the place a part had with the ones it has where it is now, the older first, and leaves none at the old place.
+///
+/// # Errors
+/// When the records of either place cannot be read or written. Nothing leaves the old place before it is at the new one.
+pub(crate) fn join_notes(
+    store: &mut Store,
+    (work, from): (&Directory, &Path),
+    (other, to): (&Directory, &Path),
+) -> Result<(), EngineError> {
+    let _files = review::lock_at(other)?;
+    let here = notes_of(other, to)?;
+    let known: BTreeSet<String> = here.iter().map(|(note, _)| note.id.clone()).collect();
+    let mut notes = notes_of(work, from)?;
+    notes.retain(|(note, _)| !known.contains(&note.id));
+    notes.extend(here);
+    take_notes(store, other, to, notes)?;
+    let from = work.path().join(from);
+    review::tracking(work, &from)?.clear(store)?;
+    Ok(review::leaves(work, &from)?.clear(store)?)
+}
+
 /// Keeps the other side's placement of new notes where it places them in this side's text, as this side's own tracking would.
 fn place(
     store: &mut Store,

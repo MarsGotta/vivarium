@@ -50,19 +50,28 @@ pub(super) async fn serve(
         process: None,
         tools: None,
     };
-    let quiet = loop {
+    let mut quiet = false;
+    loop {
         let command = tokio::select! {
             biased;
-            () = live.quit.cancelled() => Err(false),
-            command = inbox.recv() => command.ok_or(false),
-            () = tokio::time::sleep(idle) => Err(true),
+            () = live.quit.cancelled() => return end(live, false).await,
+            command = inbox.recv() => command,
+            () = tokio::time::sleep(idle) => {
+                // From here on a message starts a process of its own. One that came just before is still answered.
+                quiet = true;
+                inbox.close();
+                continue;
+            }
         };
         match command {
-            Ok(Command::Turn(job)) => live.turn(&job).await,
-            Ok(Command::Close) => break false,
-            Err(quiet) => break quiet,
+            Some(Command::Turn(job)) => live.turn(&job).await,
+            Some(Command::Close) => return end(live, false).await,
+            None => return end(live, quiet).await,
         }
-    };
+    }
+}
+
+async fn end(mut live: Live, quiet: bool) -> bool {
     *lock(&live.shared.covered) = None;
     live.drop_process().await;
     quiet

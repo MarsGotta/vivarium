@@ -155,10 +155,14 @@ export async function launchApp(folder, { appearance, env: extra = {}, sandbox }
       logLevel: 'error',
       connectionRetryCount: 1,
     });
+    // A script that reaches the page while it is being replaced gets no answer: it is let go after a second and asked again, not
+    // after the driver's own thirty.
+    await browser.setTimeout({ script: 1_000 });
     await browser.waitUntil(async () => (await browser.execute('return document.readyState')) === 'complete', {
       timeout: 30_000,
       timeoutMsg: 'the app\'s page never finished loading',
     });
+    await browser.setTimeout({ script: 30_000 });
     return {
       browser,
       pid: child.pid,

@@ -32,6 +32,22 @@ pub(crate) fn move_branch(
     apply_move(store, work, &nodes, at, &place, open)
 }
 
+/// Makes the references to a branch by its old place, and the names dismissed in it, say the place its file is taken to.
+pub(crate) fn follow_references(
+    store: &mut Store,
+    work: &Directory,
+    from: &str,
+    to: &str,
+) -> Result<(), EngineError> {
+    if !super::valid_id(from) || !super::valid_id(to) {
+        return Ok(());
+    }
+    let moves = [(from.to_owned(), to.to_owned())];
+    let mut changes = vec![Locations::read(work)?.moved_all(&moves)?];
+    changes.extend(crate::index::move_dismissals(work, &moves)?);
+    store.reorder(work, &changes).map_err(refused)
+}
+
 /// Where a branch would land if it moved as `action` says, without moving it: the branch it would go into (none at
 /// the top) and its place among what that branch holds, counted without it, by the indices of `scan_open`. None when
 /// it would stay where it is.
@@ -366,14 +382,12 @@ fn is_taken(
     stem: &str,
     container: bool,
 ) -> Result<bool, EngineError> {
-    if container {
-        return Ok(std::fs::symlink_metadata(work.path().join(folder).join(stem)).is_ok());
-    }
-    match work.open_regular(&folder.join(format!("{stem}.md"))) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
-        Ok(_) => Ok(true),
-        Err(error) => Err(error.into()),
-    }
+    let name = if container {
+        folder.join(stem)
+    } else {
+        folder.join(format!("{stem}.md"))
+    };
+    Ok(work.has_name(&name)?)
 }
 
 /// The order a branch that is not fixed takes after `previous` and before `ceiling`: the one it has while

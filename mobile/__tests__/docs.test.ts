@@ -1,5 +1,7 @@
 import type { DocumentViewData, WhereWeAreView, WorkView } from '@engine/bindings';
 
+import { readZoneFrom } from '@ui/rules/time';
+
 import { dayAt, pinClock } from '../src/model/clock';
 import { dialValueAt, guideModel, noteText, outlineModel, parseView, practiceName, toneModel, whereModel, zeedModel } from '../src/model/docs';
 import { ramasModel } from '../src/model/ramas';
@@ -111,6 +113,25 @@ describe('the Guía de práctica', () => {
       ['Fechas y horas que no se contradicen', 'sep – oct'],
     ]);
     expect(model.quote?.who).toBe('Una lectora, sobre 4 (I) · 7 oct');
+  });
+});
+
+describe('the year of a view', () => {
+  afterEach(() => readZoneFrom(null));
+
+  it('is the one on her calendar on New Year’s Eve, not UTC’s', () => {
+    // The days of both texts, said with their year.
+    const dated = (json: unknown) => parseView(JSON.stringify(json).replaceAll('"year":null', '"year":2026'));
+    const zeed = dated(zeedJson);
+    const guide = dated(guideJson);
+    if (zeed.view.kind !== 'zeed' || guide.view.kind !== 'guide') throw new Error('not the views');
+    // Half past midnight on 1 January 2027 in Madrid, still 2026 in UTC.
+    const midnight = Date.UTC(2026, 11, 31, 23, 30) / 1000;
+    readZoneFrom(() => 3600);
+    expect(zeedModel(zeed.view.zeed, SAVED, midnight).decisions[0]?.foot).toBe('3 oct 2026');
+    expect(guideModel(guide.view.guide, 'Lía Montero', SAVED, midnight).main?.eyebrow).toBe('Ahora practicas · desde el 5 oct 2026');
+    readZoneFrom(() => -5 * 3600);
+    expect(zeedModel(zeed.view.zeed, SAVED, midnight).decisions[0]?.foot).toBe('3 oct');
   });
 });
 

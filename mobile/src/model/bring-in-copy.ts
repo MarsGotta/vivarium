@@ -30,6 +30,7 @@ export const bringIn = {
   why: {
     tooBig: 'pesa demasiado',
     notDownloaded: 'aún no está en este dispositivo',
+    sameName: 'hay otro al lado con el mismo nombre',
     unreadable: 'no se pudo leer',
   },
   notAFolder: 'Esta carpeta no tiene biblia, manuscrito ni tono: Vivarium no sabe traerla. No se ha copiado nada.',

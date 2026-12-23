@@ -46,7 +46,10 @@ const mockSpace = {
 };
 
 let mockFocus: (() => void) | null = null;
-jest.mock('vivarium-bridge', () => ({ Space: { open: () => mockSpace } }));
+// The time zone the device is in.
+let mockZone = 3600;
+jest.mock('../src/lib/hub-context', () => ({ useHub: () => ({ mac: null }) }));
+jest.mock('vivarium-bridge', () => ({ Space: { open: () => mockSpace }, zoneAt: () => mockZone }));
 jest.mock('../src/lib/space', () => ({ prepareSpace: () => '/space' }));
 jest.mock('expo-router', () => ({
   useFocusEffect: (effect: () => void) => {
@@ -150,6 +153,16 @@ test('the space is read again when her calendar turns to another day, and not be
   wait(60_000);
   expect(mockSpace.spaceStatus).not.toHaveBeenCalled();
   pinClock('2026-12-23T00:00:30+01:00');
+  wait(30_000);
+  expect(mockSpace.spaceStatus).toHaveBeenCalledTimes(1);
+});
+
+test('the space is read again when she lands where it is another day, with the app open', () => {
+  jest.setSystemTime(Date.parse('2026-12-22T23:30:00Z'));
+  mockZone = 3600;
+  draw(<Cuaderno />);
+  mockSpace.spaceStatus.mockClear();
+  mockZone = -5 * 3600;
   wait(30_000);
   expect(mockSpace.spaceStatus).toHaveBeenCalledTimes(1);
 });

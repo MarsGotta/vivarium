@@ -1,3 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { sync as words } from '../src/model/copy';
 import type { LinkState } from '../src/model/link';
 import {
   AFTER_SAVE_MS,
@@ -6,6 +10,9 @@ import {
   conflictOf,
   conflictName,
   firstCopyLine,
+  isAway,
+  isPassing,
+  leftRows,
   mayRun,
   parseProgress,
   parseSyncState,
@@ -16,6 +23,7 @@ import {
   type ConflictView,
   type Names,
   type Situation,
+  type SyncProblem,
   type SyncStateView,
 } from '../src/model/sync';
 
@@ -27,6 +35,7 @@ const conflict = (over: Partial<ConflictView> = {}): ConflictView => ({
   binary: false,
   hunks: [{ base: 'Antes.\n', mac: 'La del Mac.\n', phone: 'La mía.\n' }],
   hasMac: true,
+  stamp: 's',
   ...over,
 });
 const names: Names = {
@@ -55,6 +64,12 @@ describe('the line Ajustes shows', () => {
   it('counts the texts that wait for her, in singular and plural, before anything else', () => {
     expect(line({ state: state({ files: 3, conflicts: [conflict()] }) })).toEqual({ kind: 'choose', text: 'Hay que elegir en 1 texto' });
     expect(line({ state: state({ conflicts: [conflict(), conflict({ path: 'a/b.md' })] }) }).text).toBe('Hay que elegir en 2 textos');
+  });
+  it('does not say Al día while something has not travelled', () => {
+    const out = { path: 'tidewater/media/faro.mov', reason: 'big', onTheMac: false };
+    expect(line({ state: state({ left: [out] }) })).toEqual({ kind: 'left', text: '1 archivo no ha pasado' });
+    expect(line({ state: state({ left: [out, { ...out, path: 'b' }] }) }).text).toBe('2 archivos no han pasado');
+    expect(line({ state: state({ files: 1, left: [out] }) }).kind).toBe('pending');
   });
   it('uses the connection words when the Mac is out of reach and nothing waits for her', () => {
     expect(line({ link: offline })).toEqual({ kind: 'offline', text: 'Sin conexión' });
@@ -91,11 +106,38 @@ describe('why a sync did not finish', () => {
 
 describe('what the engine says', () => {
   it('reads the state and the progress, and shrugs at nonsense', () => {
-    expect(parseSyncState('{"files":2,"snapshots":1,"based":true,"conflicts":[]}')).toEqual({ files: 2, snapshots: 1, based: true, conflicts: [] });
+    expect(parseSyncState('{"files":2,"snapshots":1,"based":true,"conflicts":[]}')).toEqual({ files: 2, snapshots: 1, based: true, conflicts: [], left: [] });
     expect(parseSyncState('nope')).toEqual(NO_SYNC);
     expect(parseProgress('{"stage":"receiving","done":3,"total":40}')).toEqual({ stage: 'receiving', done: 3, total: 40 });
     expect(parseProgress(undefined)).toBeNull();
     expect(parseProgress('{}')).toBeNull();
+  });
+});
+
+describe('what did not travel', () => {
+  const out = (path: string, reason: string, onTheMac = false) => ({ path, reason, onTheMac });
+
+  it('says what each one is, why, and on which of the two it is so', () => {
+    const left = [out('tidewater/branches/ep1/ch-01/part-1.md', 'typing', true), out('tidewater/media/faro.mov', 'big'), out('', 'many')];
+    expect(leftRows(state({ left }), names)).toEqual({
+      rows: [
+        { key: left[0]!.path, name: 'Parte (I)', why: 'Se está escribiendo ahí. Pasará al terminar.', where: 'En el Mac' },
+        { key: left[1]!.path, name: 'faro.mov', why: 'Pesa más de 64 MB.', where: 'Aquí' },
+        { key: '', name: 'Tus archivos', why: 'Son demasiados archivos para pasarlos.', where: 'Aquí' },
+      ],
+      more: null,
+    });
+  });
+  it('has words for a reason it does not know, and counts the ones it does not draw', () => {
+    const left = Array.from({ length: 53 }, (_unused, at) => out(`tidewater/${at}.bin`, 'something new'));
+    const shown = leftRows(state({ left }), names);
+    expect([shown.rows.length, shown.rows[0]?.why, shown.more]).toEqual([50, 'No ha podido pasar.', 'Y 3 más.']);
+  });
+  it('has words for every reason the engine gives', () => {
+    const engine = readFileSync(join(__dirname, '../../crates/engine/src/sync.rs'), 'utf8');
+    const reasons = [...engine.matchAll(/const [A-Z_]+: &'static str = "(\w+)";/g)].map((found) => found[1]!);
+    expect(reasons).toContain('sameName');
+    expect(Object.keys(words.left.why).sort()).toEqual(reasons.sort());
   });
 });
 
@@ -137,7 +179,7 @@ describe('the sheet', () => {
   it('keeps the text’s own words and settles the text, not a note, for a text', () => {
     const item = sheetItem(conflict(), names);
     expect(item.noteId).toBeNull();
-    expect(item.lead).toBe('Cambiaste el mismo párrafo aquí y en el Mac. No se ha perdido ninguna palabra: elige con cuál seguir.');
+    expect(item.lead).toBe('Cambiaste el mismo párrafo aquí y en el Mac. No se ha perdido ninguna palabra: elige con cuál seguir. El resto del texto se queda con los cambios de los dos.');
   });
   it('marks a part for its text only, not for one of its notes', () => {
     const note = { id: 'n1', mine: null, mac: null };
@@ -194,16 +236,52 @@ describe('when a sync runs', () => {
     advance(1);
     expect(runs).toEqual(['saved']);
   });
-  it('does not run when the Mac is not reachable or one is running, and does not remember it', () => {
+  it('does not run while the Mac is away, and runs what was asked once the Mac is met', () => {
     const { schedule, runs, advance, current } = harness({ ...ready, link: offline });
-    schedule.ask('foreground');
+    schedule.ask('saved');
+    advance(AFTER_SAVE_MS);
+    schedule.met();
+    expect(runs).toEqual([]);
+    current.link = wifi;
+    schedule.met();
+    schedule.met();
+    expect(runs).toEqual(['retry']);
+  });
+  it('runs what she saved while a sync ran as soon as that one ends, once', () => {
+    const { schedule, runs, advance, current } = harness({ ...ready, running: true });
     schedule.ask('saved');
     advance(AFTER_SAVE_MS);
     expect(runs).toEqual([]);
-    current.link = wifi;
-    current.running = true;
+    current.running = false;
+    schedule.ended('well');
+    schedule.ended('well');
+    expect(runs).toEqual(['retry']);
+  });
+  it('tries again later, and not at once, a sync stopped by something that passes', () => {
+    const { schedule, runs } = harness();
     schedule.ask('foreground');
-    expect(runs).toEqual([]);
+    schedule.ended('stopped');
+    schedule.met();
+    expect(runs).toEqual(['foreground']);
+    schedule.again();
+    schedule.ended('well');
+    schedule.again();
+    expect(runs).toEqual(['foreground', 'retry']);
+  });
+  it('leaves alone a sync the Mac refused for something only she can change', () => {
+    const { schedule, runs } = harness();
+    schedule.ask('foreground');
+    schedule.ended('refused');
+    schedule.again();
+    schedule.met();
+    expect(runs).toEqual(['foreground']);
+  });
+  it('knows a Mac that may come back and a problem that passes by itself', () => {
+    expect((['offline', 'slow', 'otherSpace'] as const).every((kind) => isAway({ kind }))).toBe(true);
+    expect((['none', 'checking', 'version', 'forgotten'] as const).some((kind) => isAway({ kind }))).toBe(false);
+    expect(isAway(wifi)).toBe(false);
+    expect([null, 'busy', 'dropped', 'noSpace'].every((problem) => isPassing(problem as SyncProblem | null))).toBe(true);
+    expect((['tooBig', 'path', 'noVersions', 'otherCopy', 'failed'] as const).some(isPassing)).toBe(false);
   });
 });
 

@@ -12,12 +12,17 @@ import { Btn, Card, Eyebrow, prose } from '../ui/kit';
 import { AppModal } from '../ui/modal';
 import { useInsets } from '../ui/insets';
 
-/** What the works and parts of the open space are called, for the sheet and for the mark on a part. */
+/** What the works and parts of the open space are called. A part goes with the branch it is in, as many are «Parte (I)». */
 export function useNames(): Names {
   const { reading } = useSpace();
   return {
     workTitle: (id) => reading?.works.find((work) => work.id === id)?.title,
-    partLabel: (work, part) => reading?.views[work]?.nodes.find((node) => node.id === part)?.label,
+    partLabel: (work, part) => {
+      const nodes = reading?.views[work]?.nodes ?? [];
+      const node = nodes.find((one) => one.id === part);
+      const within = node?.parentId ? nodes.find((one) => one.id === node.parentId) : undefined;
+      return node && within ? `${within.label} · ${node.label}` : node?.label;
+    },
   };
 }
 
@@ -45,9 +50,10 @@ export function ConflictSheet() {
   const first = state.conflicts[0];
   const item = first ? sheetItem(first, names) : null;
   const visible = sheetOpen && item !== null;
-  const seen = useSeen(visible ? JSON.stringify([item.path, item.noteId, item.rows]) : null);
+  const seen = useSeen(visible ? JSON.stringify([item.path, item.noteId, item.stamp]) : null);
+  const [refused, setRefused] = useState<string | null>(null);
   const settle = (choice: 'mine' | 'mac') => {
-    if (item && seen) resolve(item.path, choice, item.noteId);
+    if (item && seen) setRefused(resolve(item.path, choice, item.stamp, item.noteId) ? null : item.path);
   };
   return (
     <AppModal visible={visible} transparent animationType="slide" onRequestClose={closeSheet}>
@@ -62,6 +68,11 @@ export function ConflictSheet() {
               {item.title}
             </Text>
             <Text style={{ marginTop: 8, fontSize: 15, lineHeight: 21, textAlign: 'center', color: p.ink2 }}>{item.lead}</Text>
+            {refused === item.path ? (
+              <Text testID="sync-changed" accessibilityLiveRegion="polite" style={{ marginTop: 8, fontSize: 15, lineHeight: 21, textAlign: 'center', color: p.ink }}>
+                {words.sheet.changed}
+              </Text>
+            ) : null}
             <ScrollView style={{ marginTop: 14 }} contentContainerStyle={{ gap: 10 }}>
               {item.note ? <Text testID="sync-binary" style={{ fontSize: 15, lineHeight: 21, color: p.ink2 }}>{item.note}</Text> : null}
               {item.rows.map((row) => (

@@ -1,11 +1,31 @@
 // Plain TypeScript, no framework: a moment in the author's own clock.
 
+/** The author's offset from UTC at a moment, in seconds east. */
+type Zone = (seconds: number) => number;
+
+const ownZone: Zone = (seconds) => -new Date(seconds * 1000).getTimezoneOffset() * 60;
+let zone = ownZone;
+
+/** Reads the time zone from `reader` instead of from JavaScript, which on the phone keeps the zone the app was opened in. */
+export function readZoneFrom(reader: Zone | null): void {
+  zone = reader ?? ownZone;
+}
+
+export function zoneAt(seconds: number): number {
+  return zone(seconds);
+}
+
+/** A moment whose UTC fields are the ones on the author's clock. */
+function onHerClock(seconds: number): Date {
+  return new Date((seconds + zone(seconds)) * 1000);
+}
+
 /** "14:52" for a moment given in seconds since the Unix epoch, and the hour it falls in (0 to 23). */
 export function clockOf(seconds: number): { time: string; hour: number } {
-  const moment = new Date(seconds * 1000);
+  const moment = onHerClock(seconds);
   const pad = (value: number): string => String(value).padStart(2, '0');
-  const hour = moment.getHours();
-  return { time: `${hour}:${pad(moment.getMinutes())}`, hour };
+  const hour = moment.getUTCHours();
+  return { time: `${hour}:${pad(moment.getUTCMinutes())}`, hour };
 }
 
 const MILLISECONDS_IN_A_DAY = 86_400_000;
@@ -21,8 +41,8 @@ export interface Calendar {
 }
 
 export function calendarOf(seconds: number): Calendar {
-  const moment = new Date(seconds * 1000);
-  return { year: moment.getFullYear(), month: moment.getMonth(), day: moment.getDate(), weekday: moment.getDay() };
+  const moment = onHerClock(seconds);
+  return { year: moment.getUTCFullYear(), month: moment.getUTCMonth(), day: moment.getUTCDate(), weekday: moment.getUTCDay() };
 }
 
 /** How many calendar days before the day of `now` the day of `then` falls: 0 for the same day, never below 0. */

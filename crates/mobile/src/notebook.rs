@@ -5,6 +5,7 @@
 
 use vivarium_engine::VoicePart;
 
+use super::clock::offset_at;
 use super::{MobileError, Space, json};
 
 #[uniffi::export]
@@ -51,14 +52,20 @@ impl Space {
     }
 
     /// «Dónde estamos» as the desktop's `where_we_are_view` returns it (`WhereWeAreView`), as JSON, on the author's clock: `now` in
-    /// seconds since 1970 and `zone` her offset from UTC in seconds east. Nothing is written and no model is asked.
+    /// seconds since 1970 and `zone` her offset from UTC then, in seconds east; a moment of the other half of the year has its own.
+    /// Nothing is written and no model is asked.
     pub fn where_we_are_view(
         &self,
         work_id: String,
         now: u32,
         zone: i32,
     ) -> Result<String, MobileError> {
-        json(&self.engine.where_we_are_view(&work_id, now, &|_| zone)?)
+        let pinned = zone - offset_at(i64::from(now));
+        json(
+            &self
+                .engine
+                .where_we_are_view(&work_id, now, &|seconds| offset_at(seconds) + pinned)?,
+        )
     }
 
     /// How many words the saved text of a part holds, without opening it for writing: what tells a part that is written from one that is still to be written.

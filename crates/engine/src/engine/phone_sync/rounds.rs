@@ -8,10 +8,10 @@ use std::path::Path;
 use super::{Outgoing, SyncError, SyncProgress, SyncReport, failed};
 use crate::engine::Engine;
 use crate::hub::{Identity, MacTarget};
-use crate::store::{self, Directory};
+use crate::store;
 use crate::sync::{
     Begin, FileState, MAX_FILE, MAX_FILES, MAX_MATERIALIZED, MAX_REFERENCED, MAX_SNAPSHOT_FILES,
-    MAX_SNAPSHOTS, Snapshot, relative,
+    MAX_SNAPSHOTS, Snapshot,
 };
 
 /// The largest file that goes with her text, before the versions; all her prose is far below it.
@@ -57,60 +57,73 @@ impl Room {
 /// The rounds of one sync.
 #[derive(Default)]
 pub(super) struct Rounds {
-    /// The files that went in a round of this sync, whatever became of them: none goes twice.
+    /// The files that went in a round of this sync, whatever became of them: none goes twice. A removal is not among them: it is said
+    /// again until it is settled, for the file it may be by now comes in another round.
     went: BTreeSet<String>,
-    /// The files that differ from the base and are in no part of the round under way.
-    apart: BTreeSet<String>,
     /// Whether another round is needed.
     more: bool,
 }
 
 impl Rounds {
     /// Leaves in `all` what goes in the next round.
-    pub(super) fn next(&mut self, root: &Path, space: &Directory, all: Outgoing) -> Outgoing {
-        self.apart.clear();
+    pub(super) fn next(&mut self, root: &Path, all: Outgoing) -> Outgoing {
         self.more = false;
         let Outgoing {
             mut begin,
+            listing,
             unsent,
             first_copy,
             ..
         } = all;
-        // A file that is there and is not listed (it grew past what travels) is not one she removed.
-        let mut changed = std::mem::take(&mut begin.changed);
-        changed.retain(|state| {
-            state.hash.is_some()
-                || relative(&state.path).is_none_or(|path| space.open_regular(&path).is_err())
-        });
-        changed.sort_by_key(|state| state.size);
-        let big = changed.split_off(changed.partition_point(|state| state.size <= SMALL));
+        let had = self.went.len();
+        let (removed, mut changed): (Vec<_>, Vec<_>) = std::mem::take(&mut begin.changed)
+            .into_iter()
+            .partition(|state| state.hash.is_none());
         let mut room = Room::default();
-        self.take_files(&mut room, &mut begin, changed);
+        let mut apart = Vec::new();
+        for state in removed {
+            if room.take(std::slice::from_ref(&state)) {
+                begin.changed.push(state);
+            } else {
+                apart.push(state);
+            }
+        }
+        let new_text = |state: &FileState| {
+            state.path.ends_with(".md") && !begin.base.contains_key(&state.path)
+        };
+        // With the removals go the new texts: one of them may be the text that is not at its place any more.
+        changed.sort_by_key(|state| (state.size > SMALL, !new_text(state), state.size));
+        let big = changed.split_off(changed.partition_point(|state| state.size <= SMALL));
+        self.take_files(&mut room, &mut begin, changed, &mut apart);
         let unsent = self.take_versions(root, &mut room, &mut begin, unsent);
-        self.take_files(&mut room, &mut begin, big);
-        self.more &= !(begin.changed.is_empty() && begin.snapshots.is_empty());
+        self.take_files(&mut room, &mut begin, big, &mut apart);
+        self.more &= self.went.len() > had || !begin.snapshots.is_empty();
+        begin.later = told_later(&begin, &apart, room.listed);
         Outgoing {
-            sent: begin
-                .changed
-                .iter()
-                .map(|state| (state.path.clone(), state.hash.clone()))
-                .collect(),
             begin,
+            listing,
+            apart: apart.into_iter().map(|state| state.path).collect(),
             unsent,
             first_copy,
         }
     }
 
-    fn take_files(&mut self, room: &mut Room, begin: &mut Begin, files: Vec<FileState>) {
+    fn take_files(
+        &mut self,
+        room: &mut Room,
+        begin: &mut Begin,
+        files: Vec<FileState>,
+        apart: &mut Vec<FileState>,
+    ) {
         for state in files {
             if self.went.contains(&state.path) {
-                self.apart.insert(state.path);
+                apart.push(state);
             } else if begin.changed.len() < MAX_FILES && room.take(std::slice::from_ref(&state)) {
                 self.went.insert(state.path.clone());
                 begin.changed.push(state);
             } else {
                 self.more = true;
-                self.apart.insert(state.path);
+                apart.push(state);
             }
         }
     }
@@ -135,17 +148,19 @@ impl Rounds {
         unsent.truncate(begin.snapshots.len());
         unsent
     }
+}
 
-    /// The texts an earlier round left for her to choose still wait for her.
-    fn keep_waiting(&self, root: &Path, earlier: Vec<store::Held>) -> Result<(), SyncError> {
-        let mut held = store::held(root);
-        held.extend(
-            earlier
-                .into_iter()
-                .filter(|item| self.apart.contains(&item.path)),
-        );
-        store::set_held(root, &held).map_err(failed)
+/// The new files that come in another round, as far as the list has room for them, when this one carries removals.
+fn told_later(begin: &Begin, apart: &[FileState], mut listed: usize) -> Vec<FileState> {
+    if begin.changed.iter().all(|state| state.hash.is_some()) {
+        return Vec::new();
     }
+    let new = |state: &&FileState| state.hash.is_some() && !begin.base.contains_key(&state.path);
+    let fits = |state: &&FileState| {
+        listed += state.path.len() + LISTED;
+        listed <= MAX_LISTED
+    };
+    apart.iter().filter(new).take_while(fits).cloned().collect()
 }
 
 /// A version with the files of it that one round can carry, the smallest first: one that held more would never reach the Mac. A big
@@ -208,11 +223,9 @@ impl Engine {
             .sync_round(identity, target, device, progress, &mut rounds)
             .await?;
         while rounds.more {
-            let earlier = store::held(&root);
             let next = self
                 .sync_round(identity, target, device, progress, &mut rounds)
                 .await?;
-            rounds.keep_waiting(&root, earlier)?;
             report = report.and(next);
         }
         report.conflicts = u32::try_from(store::held(&root).len()).unwrap_or(u32::MAX);

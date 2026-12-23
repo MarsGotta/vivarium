@@ -3,6 +3,7 @@
 
 use std::error::Error;
 
+use super::phone_sync_tests::lossy::{Plan, lossy, notes as notes_call};
 use super::phone_sync_tests::{Side, Test, World, git, world_synced};
 use super::{SyncChoice, SyncState};
 use crate::comments::{CommentAction, CommentRange, CommentReason, CommentStatus};
@@ -28,7 +29,7 @@ fn act(side: &Side, action: CommentAction) -> Test {
     Ok(())
 }
 
-fn note(side: &Side, id: &str, text: &str) -> Test {
+pub(super) fn note(side: &Side, id: &str, text: &str) -> Test {
     let shown = side.engine.open_branch("work", PART)?;
     let block = shown.blocks.first().ok_or("no paragraph")?.id().to_owned();
     act(
@@ -201,14 +202,44 @@ async fn changed_on_both(world: &World) -> Test {
     Ok(())
 }
 
+/// The answer about the notes was lost: what the Mac took is not a change of hers any more, whatever each side decides next.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_note_decided_again_after_the_answer_was_lost_is_not_asked_about() -> Test {
+    let world = both_resolved_and_never_heard().await?;
+    delete(&world.mac, A)?;
+    delete(&world.phone, B)?;
+    world.sync().await?;
+    assert_eq!(waiting(&world)?.conflicts.len(), 0);
+    assert_the_same(&world, &[])?;
+    assert_nothing_more(&world).await
+}
+
+/// She resolved both notes on the phone; the Mac took them, and its answer was lost.
+async fn both_resolved_and_never_heard() -> Result<World, Box<dyn Error>> {
+    let (world, host) = lossy().await?;
+    note(&world.mac, A, "Revisar el ritmo.")?;
+    note(&world.mac, B, "Revisar el ritmo.")?;
+    world.sync().await?;
+    resolve(&world.phone, A)?;
+    resolve(&world.phone, B)?;
+    host.plans(Plan {
+        cut: Some((notes_call, 0, true)),
+        ..Plan::default()
+    });
+    // The texts are through by then: only the notes are left for the next sync.
+    world.sync().await?;
+    assert!(host.was_cut());
+    host.plans(Plan::default());
+    Ok(world)
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_note_changed_on_both_sides_waits_for_her_and_either_choice_travels_once() -> Test {
     let world = world_synced().await?;
     changed_on_both(&world).await?;
-    let engine = &world.phone.engine;
-    engine.resolve_note_conflict(PATH, A, SyncChoice::Mine)?;
-    engine.resolve_note_conflict(PATH, B, SyncChoice::Mac)?;
-    engine.resolve_note_conflict(PATH, C, SyncChoice::Mac)?;
+    world.choose_note(PATH, A, SyncChoice::Mine)?;
+    world.choose_note(PATH, B, SyncChoice::Mac)?;
+    world.choose_note(PATH, C, SyncChoice::Mac)?;
     assert!(held(&world)?.is_empty());
     world.sync().await?;
     // Hers for A, the Mac's for B and C: all three resolved.

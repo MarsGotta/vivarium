@@ -236,11 +236,10 @@ pub(crate) fn list(work: &Directory, active: Option<&str>) -> io::Result<Vec<Con
             read_conversation(work, id, active)
         })
         .collect::<Vec<_>>();
-    conversations.sort_by(|left, right| {
-        right
-            .updated_at
-            .cmp(&left.updated_at)
-            .then_with(|| left.id.cmp(&right.id))
+    // The moments, not their texts: a conversation written before is in UTC, and one written since in her own time.
+    conversations.sort_by_cached_key(|conversation| {
+        let moment = vivarium_core::instant_of(&conversation.updated_at);
+        (std::cmp::Reverse(moment), conversation.id.clone())
     });
     Ok(conversations)
 }

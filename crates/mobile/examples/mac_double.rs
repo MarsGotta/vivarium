@@ -5,7 +5,7 @@
 //! `mac_double <space-copy> <hub-folder> <payload-file> <stop-file>` writes the pairing code into the payload file and serves until
 //! the stop file appears. A journey can make the author act on the Mac as the desktop's review card does: an `act.json` beside the
 //! stop file (`[{"work","part","id","kind":"resolve"|"reject"}]`) is carried out by the engine and renamed `act.done.json`, with
-//! what each came to.
+//! what each came to. An `open.txt` there names another space for the Mac to open, as the author does on the desktop.
 
 use std::path::Path;
 use std::process::ExitCode;
@@ -57,6 +57,17 @@ fn act(engine: &Engine, step: &Act) -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     Err("the card stayed stale".into())
+}
+
+/// Opens the space a journey named beside the stop file, if it named one.
+fn opens(engine: &Engine, stop: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    let named = stop.parent().ok_or("no folder")?.join("open.txt");
+    let Ok(space) = std::fs::read_to_string(&named) else {
+        return Ok(());
+    };
+    std::fs::remove_file(named)?;
+    engine.open_space(Path::new(space.trim()));
+    Ok(())
 }
 
 /// Carries out the acts a journey left beside the stop file, if any, and says what each came to.
@@ -125,8 +136,10 @@ fn run(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
             println!("pairing {} with {}", asked.name, asked.code);
             hub.confirm_pairing();
         }
-        if let Err(error) = acts(&engine, Path::new(stop)) {
-            eprintln!("act: {error}");
+        for done in [acts, opens].map(|does| does(&engine, Path::new(stop))) {
+            if let Err(error) = done {
+                eprintln!("act: {error}");
+            }
         }
         std::thread::sleep(Duration::from_millis(200));
     }

@@ -17,7 +17,7 @@ use crate::hub::Session;
 use crate::language::IgnoreEdit;
 use crate::mac_ai::{AiCall, AiContext, AiReply};
 use crate::store::{self, Action, Decision, Directory};
-use crate::sync::relative;
+use crate::sync::{moved_path, relative};
 
 /// The most records that wait on the phone; past it the oldest go first, as the queue's own.
 const KEPT: usize = 2_000;
@@ -83,6 +83,18 @@ pub enum PhoneRecord {
 }
 
 impl PhoneRecord {
+    /// The record says the place its part, or its work, has now.
+    fn goes_by(&mut self, from: &str, to: &str) -> bool {
+        let at = match self {
+            Self::Card { path, .. } | Self::Deleted { path, .. } | Self::Check { path, .. } => path,
+            Self::Ignore { work_id, .. } | Self::KeepAlias { work_id, .. } => work_id,
+        };
+        moved_path(at, from, to).is_some_and(|now| {
+            *at = now;
+            true
+        })
+    }
+
     /// The part's file the record is about, for the ones that are about a part.
     fn path(&self) -> Option<&str> {
         match self {
@@ -253,6 +265,22 @@ fn sound(record: &PhoneRecord) -> bool {
 // ---------------------------------------------------------------------------------------------------------------------
 
 impl Engine {
+    /// What waits for the Mac's record goes by the place its part, or its work, has now.
+    pub(super) fn records_go_by(root: &Path, from: &str, to: &str) {
+        {
+            let _waiting = guard(&WAITING);
+            let mut all = waiting(root);
+            let mut moved = false;
+            for item in &mut all {
+                moved |= item.record.goes_by(from, to);
+            }
+            if moved {
+                drop(keep(root, &all));
+            }
+        }
+        Self::tree_records_go_by(root, from, to);
+    }
+
     /// Keeps what she did for the Mac's record, on the phone only. It is a courtesy to the Mac's record: what she did stands whatever
     /// happens here.
     pub(crate) fn keep_record(&self, record: PhoneRecord) {
@@ -337,8 +365,23 @@ impl Engine {
 
     /// What follows the merge of the texts on the same connection, in order: the notes, then what she decided on them and the other
     /// records, then the conversations of new trees. Says how many parts' notes were taken in and how many records went.
-    pub(super) async fn after_merge(&self, root: &Path, session: &mut Session) -> (u32, u32) {
-        let notes = self.exchange_notes(root, session).await;
+    pub(super) async fn after_merge(
+        &self,
+        root: &Path,
+        session: &mut Session,
+        sync: &str,
+    ) -> (u32, u32) {
+        let notes = match self.exchange_notes(root, session, sync).await {
+            Ok(notes) => {
+                // Nothing of this sync is left to ask the Mac about.
+                drop(super::phone_sync::forget_offer(root));
+                notes
+            }
+            Err(notes) => notes,
+        };
+        if notes > 0 {
+            self.arrived();
+        }
         let records = self.carry_records(root, session).await;
         let trees = self.carry_tree_records(root, session).await;
         (notes, records + trees)

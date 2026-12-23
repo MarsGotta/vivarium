@@ -11,6 +11,7 @@ import { shellFor } from '../model/layout';
 import { notebook } from '../model/notebook-copy';
 import { Detail, SideRow, SideSec } from '../shell/wide';
 import { LargeTitle, NavBar, PhoneBody, PhoneScreen } from '../shell/phone';
+import { NoTree } from './NoTree';
 import { usePalette } from '../theme/palette';
 import { Card, Eyebrow, Group, Row, Sec, prose } from '../ui/kit';
 import type { Notebook, WhereWeAreView } from '@engine/bindings';
@@ -40,13 +41,15 @@ export function useCuaderno() {
 function PhoneCuaderno() {
   const p = usePalette();
   const { hasWork, card, decisions, openWhere } = useCuaderno();
-  // With no tree there is no notebook to open: the title stays and nothing is drawn under it.
+  // With no tree there is no notebook to open: the title stays, and what is said under it is that.
   if (!hasWork) {
     return (
       <PhoneScreen testID="cuaderno">
         <NavBar />
         <LargeTitle>{notebook.title}</LargeTitle>
-        <PhoneBody>{null}</PhoneBody>
+        <PhoneBody>
+          <NoTree />
+        </PhoneBody>
       </PhoneScreen>
     );
   }
@@ -79,11 +82,12 @@ function PhoneCuaderno() {
   );
 }
 
-/** The iPad's detail while no page of the Cuaderno is open: the paper, as the other modes' empty detail is. */
+/** The iPad's detail while no page of the Cuaderno is open: the paper, as the other modes' empty detail is, or that there are no trees. */
 function WideCuaderno() {
   return (
     <Detail tone="paper" testID="cuaderno">
       <View style={{ height: 50 }} />
+      <NoTree />
     </Detail>
   );
 }

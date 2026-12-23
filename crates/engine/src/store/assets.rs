@@ -109,7 +109,7 @@ pub(crate) fn carry(
         Ok(()) | Err(EngineError::NotFound(_)) => return Ok(None),
         Err(error) => return Err(error),
     }
-    if std::fs::symlink_metadata(work.path().join(&new)).is_ok() {
+    if work.has_name(&new)? {
         return Err(EngineError::Invalid(
             "the folder of pictures the file would take is in use".to_owned(),
         ));

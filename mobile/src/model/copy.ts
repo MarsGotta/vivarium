@@ -39,6 +39,10 @@ export const library = {
   startOne: 'Empezar uno',
   progress: 'Avance',
   noTrees: { title: 'Aún no hay árboles', line: 'Empieza uno conversando.' },
+  /** Her space is there and could not be read: it is not the same as having no trees. */
+  unread: 'No se ha podido leer tu espacio. Tus archivos siguen aquí: cierra Vivarium y vuelve a abrirlo.',
+  /** From another screen that has nothing to show without one. */
+  go: 'Ir a la biblioteca',
   empty: 'Vacía, la biblioteca dice «Aún no hay árboles» e invita a empezar uno conversando.',
 } as const;
 
@@ -57,6 +61,7 @@ export const branches = {
   following: 'Sigues con',
   fallbackOutline: 'Escaleta',
   toWrite: 'por escribir',
+  none: 'Aquí aparecerá lo que escribas en esta obra.',
 } as const;
 
 export const sidebar = {
@@ -248,9 +253,33 @@ export const sync = {
     failed: 'No se han podido pasar los cambios. Lo que has escrito sigue aquí.',
   },
   mark: 'Hay que elegir',
+  left: {
+    one: '1 archivo no ha pasado',
+    many: '{count} archivos no han pasado',
+    title: 'Lo que no ha pasado',
+    here: 'Aquí',
+    onTheMac: 'En el Mac',
+    everything: 'Tus archivos',
+    more: 'Y {count} más.',
+    why: {
+      big: 'Pesa más de 64 MB.',
+      linked: 'Es un enlace a otro archivo, y los enlaces no pasan.',
+      unreadable: 'No se ha podido leer.',
+      name: 'Su nombre tiene algo que no se puede guardar en los dos sitios. Con otro nombre pasará.',
+      sameName: 'Hay otro que se llama igual, salvo por mayúsculas o tildes. Con otro nombre pasará.',
+      many: 'Son demasiados archivos para pasarlos.',
+      typing: 'Se está escribiendo ahí. Pasará al terminar.',
+      open: 'Cambia de sitio y está abierto. Pasará al cerrarlo.',
+      twice: 'Cambió de sitio y podía ser más de uno: están todos. Borra el que sobre.',
+      again: 'Cambió mientras pasaba. Pasará la próxima vez.',
+      failed: 'No se ha podido guardar.',
+    },
+    other: 'No ha podido pasar.',
+  },
   sheet: {
     title: 'Dos versiones de «{name}»',
-    lead: 'Cambiaste el mismo párrafo aquí y en el Mac. No se ha perdido ninguna palabra: elige con cuál seguir.',
+    lead: 'Cambiaste el mismo párrafo aquí y en el Mac. No se ha perdido ninguna palabra: elige con cuál seguir. El resto del texto se queda con los cambios de los dos.',
+    changed: 'El texto ha cambiado mientras elegías. Mira las dos versiones otra vez.',
     hint: 'También puedes cerrar esto y editar el texto para quedarte con las dos.',
     mine: 'Tu versión',
     mac: 'La del Mac',
@@ -276,6 +305,36 @@ export const settings = {
   filesRow: 'En este iPhone, copia del Mac',
   filesRowIPad: 'En este iPad, copia del Mac',
   done: 'Hecho',
+} as const;
+
+/** «Empezar con otro espacio»: what this device holds leaves, to take another space from the Mac. */
+export const startOver = {
+  row: 'Empezar con otro espacio',
+  title: 'Empezar con otro espacio',
+  lead: 'Este {device} guarda la copia de un solo espacio. Para traer otro, antes hay que quitar la que tiene. En tu Mac no se borra nada.',
+  safe: 'Todo lo que has escrito aquí ya está en tu Mac.',
+  lost: 'Esto solo está aquí y se perdería:',
+  keep: 'Para conservarlo, abre este espacio en tu Mac y espera a que pase.',
+  everything: 'Tus archivos',
+  more: 'Y {count} textos más',
+  versions: { one: '1 versión sin pasar', many: '{count} versiones sin pasar' },
+  requests: { one: '1 petición a la IA sin enviar', many: '{count} peticiones a la IA sin enviar' },
+  drafts: { one: '1 árbol a medio empezar', many: '{count} árboles a medio empezar' },
+  records: { one: '1 decisión que tu Mac no ha apuntado', many: '{count} decisiones que tu Mac no ha apuntado' },
+  same: 'Tu Mac tiene abierto este mismo espacio. Abre allí el otro antes de seguir, o se volverá a copiar este.',
+  away: 'Ahora no hay conexión con tu Mac. Las obras del otro espacio llegarán cuando la haya.',
+  unread: 'No se ha podido mirar qué falta por pasar, así que no se quita nada. Cierra y vuelve a intentarlo.',
+  next: 'Quitar esta copia',
+  sure: '¿Quitar la copia de este {device}?',
+  noWayBack: 'No se puede deshacer.',
+  go: 'Quitar y empezar',
+  loseIt: 'Quitar y perder lo que solo está aquí',
+  cancel: 'Cancelar',
+  ended: {
+    busy: 'Se están pasando cambios con tu Mac. Espera a que terminen y vuelve a intentarlo.',
+    changed: 'Lo que solo está aquí ha cambiado. Míralo otra vez antes de seguir.',
+    failed: 'No se ha podido quitar. Todo sigue como estaba.',
+  },
 } as const;
 
 /** Raíces: the list, a root's card, a relation, the map, the chronology and the canon. */

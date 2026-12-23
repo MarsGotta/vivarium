@@ -3,7 +3,7 @@
 // edits a fixture in place.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdtempSync, readdirSync, readFileSync, realpathSync, lstatSync, rmSync, statSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, lstatSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { FIXTURES } from './paths.mjs';
@@ -110,8 +110,30 @@ export function snapshotDiff(before, after) {
   return lines.join('\n');
 }
 
+const PAUSE = new Int32Array(new SharedArrayBuffer(4));
+
+/**
+ * Reads a file the app may be saving at that moment. A save moves the file aside for the time it takes to read it again (`store.rs`),
+ * so a file that has gone while its aside copy is there is looked for again, for up to half a second. A file with no aside copy, or
+ * one that stays aside, is missing.
+ */
+function readWhileSaved(dir, rel, encoding) {
+  const file = path.join(dir, rel);
+  const aside = `.${path.basename(file)}.vivarium-old-`;
+  for (const until = Date.now() + 500; ; Atomics.wait(PAUSE, 0, 0, 5)) {
+    try {
+      return readFileSync(file, encoding);
+    } catch (error) {
+      if (error.code !== 'ENOENT' || Date.now() > until) throw error;
+      // It may have come back between the two looks.
+      const names = existsSync(path.dirname(file)) ? readdirSync(path.dirname(file)) : [];
+      if (!names.some((name) => name.startsWith(aside) || name === path.basename(file))) throw error;
+    }
+  }
+}
+
 export function bytes(dir, rel) {
-  return readFileSync(path.join(dir, rel));
+  return readWhileSaved(dir, rel);
 }
 
 /** When the file was last written, in milliseconds on the same clock as `Date.now()`: the save's own moment, whenever a slow reader notices it. */
@@ -120,7 +142,7 @@ export function writtenAt(dir, rel) {
 }
 
 export function text(dir, rel) {
-  return readFileSync(path.join(dir, rel), 'utf8');
+  return readWhileSaved(dir, rel, 'utf8');
 }
 
 export function listFolder(dir, rel) {

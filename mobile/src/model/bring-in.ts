@@ -44,7 +44,7 @@ export function parseReply(text: string): BringInReply {
 }
 
 /** Why a file of the picked folder was not copied (`LeftWhy`). */
-export type LeftWhy = 'tooBig' | 'notDownloaded' | 'unreadable';
+export type LeftWhy = 'tooBig' | 'notDownloaded' | 'sameName' | 'unreadable';
 
 /** What a copy of a picked folder came to (`CopiedFolder`). */
 export interface CopiedFolder {

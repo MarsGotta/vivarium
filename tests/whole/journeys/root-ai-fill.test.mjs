@@ -1,6 +1,6 @@
 // gdd:fill-1 fill-2 fill-3 fill-4 fill-5
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { chmodSync, existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { ROOTS, choosePlace, editInput } from '../support/roots.mjs';
@@ -11,6 +11,18 @@ import { eventually, page } from '../support/ui.mjs';
 const HOUSE = `${ROOTS}/places/casa-de-iris.md`;
 const NAME = 'input[aria-label="Nombre de la raíz"]';
 const area = (browser, label) => browser.execute((label) => document.querySelector(`vv-root-pane textarea[aria-label="${label}"]`)?.value ?? null, label);
+
+/** Holds the page's first save of a root until `letSave`, so that the folder can stop taking files between the creation and the save. */
+const holdFirstSave = (browser) => browser.execute(() => {
+  const send = window.fetch;
+  window.fetch = async (...call) => {
+    if (String(call[0]).includes('save_root') && !window.saveHeld) {
+      window.saveHeld = true;
+      while (!window.letSave) await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    return send(...call);
+  };
+});
 
 async function nameAPlace(browser) {
   await choosePlace(browser);
@@ -60,3 +72,35 @@ test('fill-4 · a refusal leaves the form as it was and says so', () => inRootAc
   assert.equal(await area(browser, 'Dónde está'), null);
   assert.ok(!existsSync(path.join(space, HOUSE)));
 }, { claude: { review: 'fill-root-refused' } }));
+
+test('fill-6 · when the root is created and what the proposal left in the form cannot be saved, her words stay on its page and «Volver a intentar» saves them in the same root', () => inRootActions(async ({ browser, space }) => {
+  const places = path.join(space, ROOTS, 'places');
+  const before = readdirSync(places);
+  await nameAPlace(browser);
+  await page(browser, 'click', 'Pedir a la IA que la rellene', 'editor');
+  await eventually(() => area(browser, 'Dónde está'), Boolean, { message: 'the proposal' });
+  await editInput(browser, 'vv-root-pane textarea[aria-label="Dónde está"]', 'Junto al faro');
+  await editInput(browser, 'vv-root-pane textarea[aria-label="Texto"]', 'La casa mira al muelle.\n\nIris no abre a nadie.');
+  await holdFirstSave(browser);
+  try {
+    await editInput(browser, NAME, 'Casa de Iris', true);
+    await eventually(() => browser.execute(() => window.saveHeld === true), Boolean, { message: 'the root made and its save on the way' });
+    assert.ok(existsSync(path.join(space, HOUSE)));
+    chmodSync(places, 0o555);
+    await browser.execute(() => { window.letSave = true; });
+    const shown = await eventually(() => page(browser, 'shownText', 'editor'), (found) => found.includes('No se ha podido guardar'), { message: 'the page says her words are not saved' });
+    assert.match(shown, /La casa mira al muelle\.[^]*Iris no abre a nadie\./, 'her text is on the page of the root');
+    assert.equal(await area(browser, 'Dónde está'), 'Junto al faro');
+    assert.doesNotMatch(text(space, HOUSE), /Junto al faro|La casa mira/);
+  } finally {
+    chmodSync(places, 0o755);
+  }
+  await page(browser, 'click', 'Volver a intentar', 'editor');
+  const source = await eventually(() => text(space, HOUSE), (found) => found.includes('Iris no abre a nadie.'), { message: 'her words in the file' });
+  assert.match(source, /^x-vivarium-location: "Junto al faro"$/m);
+  assert.match(source, /^x-vivarium-atmosphere: "Huele a sal y a leña mojada\."$/m);
+  assert.match(source, /La casa mira al muelle\.\n\nIris no abre a nadie\./);
+  assert.match(source, /^verified:/m, 'the proposal she kept is confirmed, as when the first save goes well');
+  await eventually(() => page(browser, 'shownText', 'editor'), (found) => !found.includes('No se ha podido guardar'), { message: 'nothing left to save' });
+  assert.deepEqual(readdirSync(places).sort(), [...before, 'casa-de-iris.md'].sort(), 'one root, and nothing else');
+}, { claude: { review: 'fill-root' } }));

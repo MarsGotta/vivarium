@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { lstatSync, mkdtempSync, readFileSync, rmSync, watch } from 'node:fs';
+import { lstatSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -45,17 +45,16 @@ export function watchListenNetwork(t) {
   };
 }
 
-export function watchListenWrites(t, space, paths) {
+/**
+ * Says whether anything was written in the author folder from now on. The system moves on the change time of a file it writes in, and of
+ * a folder where it makes, moves or takes out anything, so `paths` names every file and folder there. File events are of no use for
+ * this: on a busy machine macOS tells late, and out of order, what happened before the watch began.
+ */
+export function watchListenWrites(space, paths) {
   const stamps = () => paths.map((name) => {
     const { ctimeNs, ino } = lstatSync(path.join(space, name), { bigint: true });
     return [name, ino, ctimeNs];
   });
-  const changes = [];
-  const watcher = watch(space, { recursive: true, persistent: false }, (event, name) => changes.push([event, name]));
-  t.after(() => watcher.close());
   const before = stamps();
-  return () => {
-    assert.deepEqual(stamps(), before, 'identities and change times of author files stayed the same');
-    assert.deepEqual(changes, [], 'the author folder had no file events during playback');
-  };
+  return () => assert.deepEqual(stamps(), before, 'identities and change times of author files stayed the same');
 }

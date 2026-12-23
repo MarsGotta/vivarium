@@ -86,11 +86,13 @@ test('voice-3 · editing by hand is written through the store with its line in t
   await press(browser, 'Guardar');
   await eventually(() => text(space, CURRENT), (source) => source.includes('- Diálogo con raya.\n'), { message: 'the traits saved' });
   assert.equal(text(space, CURRENT), VOICE_FILES[CURRENT].split('\n- ')[0] + '\n- Diálogo con raya.\n- Objetos que vuelven.\n');
-  const lines = logOf(text(space, LOG)).slice(LOG_LINES.length);
-  assert.deepEqual(lines, [
+  const logged = [
     [TODAY, 'current', 'Diálogo con raya.'], [TODAY, 'current', 'Objetos que vuelven.'],
     ...TRAITS.map((trait) => [TODAY, 'removed', trait]),
-  ]);
+  ];
+  // The lines go into the log one by one, after the traits are in their file.
+  const lines = await eventually(() => logOf(text(space, LOG)).slice(LOG_LINES.length), (found) => found.length >= logged.length, { message: 'the lines of the edit in the log' });
+  assert.deepEqual(lines, logged);
   await waitForText(browser, 'Diálogo con raya.');
   await press(browser, 'Editar', 1);
   await writeInField(browser, 'Que el final no se explique.');
@@ -204,7 +206,8 @@ test('voice-6 · a marked passage reaches a version with the other voice files t
   await eventually(() => git(space, 'rev-parse', 'HEAD').trim(), (next) => next !== head, { timeout: 20_000, message: 'a version of the voice' });
   const files = git(space, 'diff', '--name-only', head, 'HEAD').trim().split('\n').sort();
   assert.deepEqual(files, [IDEAL, LOG]);
-  assert.deepEqual(git(space, 'status', '--porcelain', '--', 'voice').trim(), '');
+  // The version is there a moment before git's index says so.
+  await eventually(() => git(space, 'status', '--porcelain', '--', 'voice').trim(), (left) => left === '', { message: 'nothing of the voice left out of the version' });
 }));
 
 test('voice-7 · a work called voice stays in the library and the voice is not kept there', async () => {
@@ -243,7 +246,9 @@ test('voice-8 · an empty voice opens its fields and saves what the author write
   await writeInField(browser, 'Diálogo con raya.');
   await press(browser, 'Guardar');
   await eventually(() => existsSync(path.join(space, CURRENT)) && text(space, CURRENT), (source) => source.includes('- Diálogo con raya.\n'), { message: 'the trait saved' });
-  assert.ok(logOf(text(space, LOG)).some(([, kind, line]) => kind === 'current' && line === 'Diálogo con raya.'));
+  // The log is written after the voice.
+  await eventually(() => existsSync(path.join(space, LOG)) && logOf(text(space, LOG)),
+    (log) => log && log.some(([, kind, line]) => kind === 'current' && line === 'Diálogo con raya.'), { message: 'the trait in the log' });
   await waitForText(browser, 'Diálogo con raya.');
   await press(browser, 'Editar', 1);
   await eventually(() => browser.execute(() => document.querySelector('vv-voice textarea')?.value), (value) => value === '', { message: 'the empty declared field' });

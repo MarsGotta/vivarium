@@ -3,7 +3,7 @@
 
 mod travel;
 
-pub(crate) use travel::{notes_of, record_card, take_notes};
+pub(crate) use travel::{join_notes, notes_of, record_card, take_notes};
 
 use std::{collections::BTreeMap, ops::Range, path::Path};
 

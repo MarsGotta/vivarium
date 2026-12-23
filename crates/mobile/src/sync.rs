@@ -3,7 +3,7 @@
 
 use std::sync::{Mutex, PoisonError};
 
-use vivarium_engine::{MacTarget, SyncChoice, SyncProgress};
+use vivarium_engine::{MacTarget, StartedOver, SyncChoice, SyncProgress};
 
 use super::link::{LinkError, identity, run};
 use super::{MobileError, Space, json};
@@ -40,24 +40,62 @@ impl Space {
         json(&self.engine.sync_state()?)
     }
 
-    /// Settles a text both sides changed: `mine` keeps the phone's, `mac` puts the Mac's in its place by a save like any other.
-    pub fn resolve_sync_conflict(&self, path: String, choice: String) -> Result<(), MobileError> {
+    /// Settles the passages of a text both sides changed: `mine` keeps the phone's, `mac` puts the Mac's in their place by a save like
+    /// any other. `stamp` is the one of what the sheet showed; when either text changed since, nothing is settled and it fails.
+    pub fn resolve_sync_conflict(
+        &self,
+        path: String,
+        choice: String,
+        stamp: String,
+    ) -> Result<(), MobileError> {
         Ok(self
             .engine
-            .resolve_sync_conflict(&path, choice_of(&choice)?)?)
+            .resolve_sync_conflict(&path, choice_of(&choice)?, &stamp)?)
     }
 
     /// Settles a note of the part at `path` both sides changed: `mine` keeps hers, `mac` puts the Mac's in its place (or takes hers out
-    /// when the Mac deleted it). Her choice travels at the next sync.
+    /// when the Mac deleted it). Her choice travels at the next sync. `stamp` is the one of what the sheet showed, as for a text.
     pub fn resolve_note_conflict(
         &self,
         path: String,
         id: String,
         choice: String,
+        stamp: String,
     ) -> Result<(), MobileError> {
         Ok(self
             .engine
-            .resolve_note_conflict(&path, &id, choice_of(&choice)?)?)
+            .resolve_note_conflict(&path, &id, choice_of(&choice)?, &stamp)?)
+    }
+
+    /// What is on this device and not on the Mac, as JSON (`Leaving`): what `start_over` would lose.
+    pub fn leaving(&self) -> Result<String, MobileError> {
+        json(&self.engine.leaving()?)
+    }
+
+    /// Takes the author space off this device and leaves an empty one in its place, to take another from the Mac. `stamp` is the one
+    /// of what she was told would be lost. Says `done`, and then this handle is spent and the folder has to be opened again; `busy`
+    /// while the phone talks to its Mac; or `changed` when what would be lost is not that any more. Only `done` touches anything.
+    ///
+    /// # Errors
+    /// When the folder cannot be changed: the space is as it was.
+    pub fn start_over(&self, stamp: String) -> Result<String, MobileError> {
+        let ended = match self.engine.start_over(&stamp)? {
+            StartedOver::Done => "done",
+            StartedOver::Busy => "busy",
+            StartedOver::Changed => "changed",
+        };
+        Ok(ended.to_owned())
+    }
+
+    /// How many things have come from the Mac since the app opened, whichever call synced: when it changes, what the screens read is old.
+    pub fn arrivals(&self) -> u64 {
+        self.engine.arrivals()
+    }
+
+    /// Where the part the editor holds open is now, as JSON (`{"work":"…","part":"…"}`): a sync may have taken it to another place.
+    pub fn open_place(&self) -> Option<String> {
+        let (work, part) = self.engine.open_place()?;
+        serde_json::to_string(&serde_json::json!({ "work": work, "part": part })).ok()
     }
 
     /// Syncs with the paired Mac and says what it did, as JSON (`SyncReport`). The first one on a phone with no works is the first

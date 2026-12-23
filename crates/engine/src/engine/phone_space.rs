@@ -12,7 +12,7 @@ use std::sync::{PoisonError, RwLock, RwLockReadGuard};
 use super::Engine;
 use crate::space;
 use crate::store::{self, Directory};
-use crate::sync::{Begin, Found, scan};
+use crate::sync::{Begin, Found, list};
 
 /// What a phone is told when the Mac has another space open.
 pub(super) const OTHER_SPACE: &str = "otherSpace";
@@ -67,7 +67,9 @@ fn holds_this(root: &Path, begin: &Begin, met_one: bool) -> Result<bool, &'stati
         return Ok(true);
     }
     let space = Directory::open(root).map_err(|_| "noSpace")?;
-    let mac = scan(&space).map_err(|_| "noSpace")?;
+    let mac = list(&space, begin.base.keys())
+        .map_err(|_| "noSpace")?
+        .files;
     let known = known_of(begin, &mac);
     if known.is_empty() {
         return Ok(!met_one);
@@ -90,7 +92,9 @@ fn had_what_it_sent(root: &Path, begin: &Begin) -> Result<bool, &'static str> {
         return Ok(true);
     }
     let space = Directory::open(root).map_err(|_| "noSpace")?;
-    let mac = scan(&space).map_err(|_| "noSpace")?;
+    let mac = list(&space, begin.base.keys())
+        .map_err(|_| "noSpace")?
+        .files;
     Ok(begin
         .base
         .iter()
@@ -101,6 +105,27 @@ impl Engine {
     /// The id of the author space that is open, when it has one.
     pub(super) fn space_id(&self) -> Option<String> {
         space::id(&self.root().ok()?)
+    }
+
+    /// Keeps the space that is open from changing while this is held.
+    pub(super) fn keep_space_open(&self) -> RwLockReadGuard<'_, ()> {
+        self.space_gate.hold()
+    }
+
+    /// Whether the space that is open is the one with this id; when it has none, whether its history has the commit `base`. Nothing
+    /// is known of the space of a phone that never heard an id.
+    pub(super) fn is_this_space(
+        &self,
+        theirs: Option<&str>,
+        base: &str,
+    ) -> Result<(), &'static str> {
+        let root = self.root().map_err(|_| "noSpace")?;
+        match (space::id(&root), theirs) {
+            (_, None) => Ok(()),
+            (Some(mine), Some(theirs)) if mine == theirs => Ok(()),
+            (None, Some(_)) if store::knows_commit(&root, base) => Ok(()),
+            _ => Err(OTHER_SPACE),
+        }
     }
 
     /// Lets a phone's request in when it is about the space that is open, which stays open while the answer is held.

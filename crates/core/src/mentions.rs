@@ -246,8 +246,17 @@ pub fn same_name(a: &str, b: &str) -> bool {
 /// Folds case and Unicode composition while preserving accents.
 #[must_use]
 pub fn fold(text: &str) -> String {
-    let canonical: String = text.nfc().collect();
-    CaseMapper::new().fold_string(&canonical).nfc().collect()
+    CaseMapper::new()
+        .fold_string(&composed(text))
+        .nfc()
+        .collect()
+}
+
+/// A text with each accent in one character with its letter: two names that a Mac's or an iPhone's disk takes for the same one,
+/// whichever way each was written, come to the same.
+#[must_use]
+pub fn composed(text: &str) -> String {
+    text.nfc().collect()
 }
 
 /// Whether an alias (in its folded form) is a whole word, or a run of whole words, of a root's name:

@@ -199,9 +199,10 @@ export function isRunning(conversation: Conversation | null): boolean {
   return last?.stage === 'thinking';
 }
 
-/** The rows of the list of conversations: newest first. */
+/** The rows of the list of conversations: newest first, by the moment and not by its text, which may be in UTC or in her own time. */
 export function conversationRows(items: readonly Conversation[]): readonly Conversation[] {
-  return [...items].sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
+  const moment = (item: Conversation): number => Date.parse(item.updatedAt) || 0;
+  return [...items].sort((a, b) => moment(b) - moment(a));
 }
 
 /** What a draft shows: the version in front and whether the Mac is still writing. */

@@ -39,7 +39,7 @@ function read<T>(call: () => T, otherwise: T): T {
 }
 
 export function LookProvider({ children }: { children: ReactNode }) {
-  const { space } = useSpace();
+  const { space, reading } = useSpace();
   const { state: link } = useHub();
   const { client } = useAi();
   const port = space as unknown as LookSpace | null;
@@ -55,10 +55,11 @@ export function LookProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // Her dictionary and the norm rules are the Mac's: each time the Mac answers, the phone keeps what it says (with what she changed
-  // here and the Mac has not taken laid over it).
+  // here and the Mac has not taken laid over it). A phone that holds no space yet has its first copy to make before.
+  const holds = (reading?.works.length ?? 0) > 0;
   useEffect(() => {
-    if (link.kind === 'connected' && client) void client.ask(spellingReadCall(), false);
-  }, [link.kind, client]);
+    if (link.kind === 'connected' && client && holds) void client.ask(spellingReadCall(), false);
+  }, [link.kind, client, holds]);
 
   const chooseAppearance = useCallback(
     (next: Appearance) => {

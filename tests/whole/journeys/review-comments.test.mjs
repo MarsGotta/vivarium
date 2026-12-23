@@ -212,7 +212,9 @@ journey('comments-edges · undoing the acceptance of a whole-paragraph proposal 
     assert.deepEqual(await commentHighlights(browser), [whole, neighbour]);
     await click(browser, 'Aceptar');
     await until(() => bytes(space, PART_2), (saved) => !saved.equals(original), 'the accepted replacement');
-    assert.deepEqual(await commentHighlights(browser), [neighbour], 'the comment next to the replaced paragraph is still marked');
+    // The file is written before the editor shows what the acceptance left.
+    await until(() => commentHighlights(browser), (marked) => marked.length === 1 && marked[0] === neighbour,
+      'only the comment next to the replaced paragraph still marked');
     await page(browser, 'shortcut', 'z');
     await until(() => bytes(space, PART_2), (saved) => saved.equals(original), 'one undo restoring the original bytes');
     assert.ok((await commentHighlights(browser)).includes(neighbour), 'undoing the acceptance detached the comment next to it');

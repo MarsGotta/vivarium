@@ -1,5 +1,6 @@
 // Ramas: the tree of the open work as the phone and the tablet list it, from the payloads the Mac's navigator gets.
 import { es } from '@ui/copy/es';
+import { plainText } from '@ui/rules/plain';
 import { branches } from './copy';
 import type { BranchNode, Resume, TypeInfo, WorkSummary, WorkView } from './payload';
 import { publishedLine, unitCounts, unitOf } from './library';
@@ -8,7 +9,7 @@ export interface FollowCard {
   readonly eyebrow: string;
   /** The branch on one short line: «Capítulo 7 (I)». */
   readonly title: string;
-  /** The first line of «Dónde estamos», when the work has it. */
+  /** The first line of «Dónde estamos» in plain words, when the work has it. */
   readonly line: string | null;
   readonly branchId: string | null;
 }
@@ -157,7 +158,7 @@ export function ramasModel(
       ? {
           eyebrow: branches.following,
           title: followed.short,
-          line: summary.whereWeAre?.split('\n')[0]?.trim() || null,
+          line: plainText(summary.whereWeAre?.split('\n')[0] ?? '') || null,
           branchId: resume?.follow?.branchId ?? null,
         }
       : null,

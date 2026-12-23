@@ -10,7 +10,8 @@ import { roots as copy, tabs } from '../model/copy';
 import { documentRoute, rootsList, type RootsListModel, type TypeRow, type ViewRow } from '../model/roots-list';
 import { NewRoot } from './NewRoot';
 import { NavBar, LargeTitle, PhoneBody, PhoneScreen } from '../shell/phone';
-import { SideRow, SideSec } from '../shell/wide';
+import { Detail, SideRow, SideSec } from '../shell/wide';
+import { NoTree } from './NoTree';
 import { usePalette } from '../theme/palette';
 import { Icon } from '../ui/Icon';
 import { Group, Row, Sec } from '../ui/kit';
@@ -73,6 +74,16 @@ function useRootsList(query: string): { model: RootsListModel | null; workId: st
   return { model, workId, types: catalogue?.types ?? [] };
 }
 
+/** The iPad's detail while no root is open: the paper, or that there are no trees. */
+export function RootsPage() {
+  return (
+    <Detail tone="paper" testID="raices">
+      <View style={{ height: 50 }} />
+      <NoTree />
+    </Detail>
+  );
+}
+
 export function PhoneRoots() {
   const [query, setQuery] = useState('');
   const { model, workId, types } = useRootsList(query);
@@ -82,7 +93,8 @@ export function PhoneRoots() {
       <NavBar />
       <LargeTitle>{tabs.raices}</LargeTitle>
       <PhoneBody>
-        <SearchField value={query} onChange={setQuery} />
+        <NoTree />
+        {workId ? <SearchField value={query} onChange={setQuery} /> : null}
         {model && workId ? (
           <>
             {model.docs.length ? (
