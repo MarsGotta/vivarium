@@ -9,11 +9,11 @@ use std::sync::Arc;
 use rmcp::model::{CallToolResult, ContentBlock, JsonObject, Tool, ToolAnnotations};
 use schemars::JsonSchema;
 use serde::Deserialize;
-use vivarium_core::{markdown_prose, split};
+use vivarium_core::split;
 
 use super::{
-    agent_tools, chat, draft, memory_tools, review::Discussion, server::Vivarium, skill_tools,
-    story,
+    agent_tools, chat, draft, graph_tools, memory_tools, review::Discussion, search_tools,
+    server::Vivarium, skill_tools, story,
 };
 use crate::comments::{CommentLabel, Proposal};
 use crate::engine::EngineEvent;
@@ -26,7 +26,6 @@ const READ_BRANCH: &str = "read_branch";
 const READ_WHERE_WE_ARE: &str = "read_where_we_are";
 const LIST_ROOTS: &str = "list_roots";
 const READ_ROOT: &str = "read_root";
-const QUERY_GRAPH: &str = "query_graph";
 const BEGIN_LENS: &str = "begin_lens";
 const PROPOSE_COMMENT: &str = "propose_comment";
 const LIST_LEGACY_FILES: &str = "list_legacy_files";
@@ -172,7 +171,7 @@ fn review_tools() -> Option<Vec<Tool>> {
     Some(tools)
 }
 
-fn context_tools() -> Option<[Tool; 3]> {
+fn context_tools() -> Option<[Tool; 4]> {
     Some([
         read_tool(
             LIST_ROOTS,
@@ -184,11 +183,8 @@ fn context_tools() -> Option<[Tool; 3]> {
             "Reads one root as saved Markdown, including its fields. Takes its id from list_roots.",
             schema::<ReadRoot>()?,
         ),
-        read_tool(
-            QUERY_GRAPH,
-            "Returns the review passage's mentioned roots, their directly linked neighbors and the links between them. Includes those roots' saved Markdown. Takes no arguments.",
-            empty_schema(),
-        ),
+        graph_tools::definition()?,
+        search_tools::definition()?,
     ])
 }
 
@@ -439,7 +435,8 @@ fn call_work(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolRe
         READ_WHERE_WE_ARE => read_where_we_are(server),
         LIST_ROOTS => list_roots(server),
         READ_ROOT => read_root(server, arguments),
-        QUERY_GRAPH => query_graph(server, arguments),
+        graph_tools::QUERY_GRAPH => graph_tools::call(server, arguments),
+        search_tools::SEARCH_WORK => search_tools::call(server, arguments),
         PROPOSE_COMMENT => propose_comment(server, arguments),
         BEGIN_LENS => begin_lens(server, arguments),
         draft::PROPOSE => server.chat().map_or_else(
@@ -548,7 +545,8 @@ fn call_close(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolR
         READ_WHERE_WE_ARE => read_where_we_are(server),
         LIST_ROOTS => list_roots(server),
         READ_ROOT => read_root(server, arguments),
-        QUERY_GRAPH => query_graph(server, arguments),
+        graph_tools::QUERY_GRAPH => graph_tools::call(server, arguments),
+        search_tools::SEARCH_WORK => search_tools::call(server, arguments),
         "propose_change" => propose_change(server, arguments),
         "propose_voice" => propose_voice(server, arguments),
         other => call_close_plan(server, other, arguments),
@@ -756,7 +754,33 @@ fn before_reading_again() {
     }
 }
 
+/// Whether the run may read the branch: the one it is about, and for a review also what is already
+/// published, since that is established fact.
 pub(super) fn can_read(server: &Vivarium, work: &crate::store::Directory, branch: &str) -> bool {
+    can_read_if(
+        server,
+        branch,
+        || server.branch_file(work, branch).is_some(),
+        || {
+            tree::scan_open(work, &server.kit)
+                .iter()
+                .any(|node| node.id == branch && node.published())
+        },
+    )
+}
+
+/// `can_read` for a branch of a tree already read, so that looking through a whole work does not
+/// read it once more for each of its branches.
+pub(super) fn can_read_node(server: &Vivarium, node: &tree::Node) -> bool {
+    can_read_if(server, &node.id, || true, || node.published())
+}
+
+fn can_read_if(
+    server: &Vivarium,
+    branch: &str,
+    exists: impl FnOnce() -> bool,
+    published: impl FnOnce() -> bool,
+) -> bool {
     if server
         .presence
         .as_ref()
@@ -776,15 +800,13 @@ pub(super) fn can_read(server: &Vivarium, work: &crate::store::Directory, branch
         .as_ref()
         .is_none_or(|scope| scope.permits(branch))
     {
-        return server.branch_file(work, branch).is_some();
+        return exists();
     }
     server
         .scope
         .as_ref()
-        .is_some_and(|scope| scope.consistency_revision.is_some())
-        && tree::scan_open(work, &server.kit).iter().any(|node| {
-            node.id == branch && node.saved_status == Some(vivarium_core::Status::Stable)
-        })
+        .is_some_and(|scope| scope.discussion.is_none())
+        && published()
 }
 
 fn branch_source(work: &crate::store::Directory, branch: &str) -> std::io::Result<String> {
@@ -827,46 +849,6 @@ fn list_roots(server: &Vivarium) -> CallToolResult {
     }
 }
 
-fn query_graph(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
-    if !arguments.is_empty() {
-        return refused("query_graph takes no arguments");
-    }
-    if let Some(chat) = server.chat() {
-        return chat::graph(server, &chat);
-    }
-    let Some(work) = server.work_dir() else {
-        return refused("no work is open");
-    };
-    let (passage, selection) = if let Some(scope) = &server.scope {
-        (
-            branch_source(work, &scope.branch).and_then(|source| {
-                scope.passage(source, crate::tree::is_verse(work.path(), &scope.branch))
-            }),
-            scope.selection().is_some(),
-        )
-    } else if let Some(scope) = &server.close {
-        (
-            branch_source(work, &scope.branch).map(|source| split(&source).body.to_owned()),
-            false,
-        )
-    } else {
-        return refused("that tool needs an active editorial run");
-    };
-    let passage = match passage {
-        Ok(passage) => passage,
-        Err(error) => return refused(error.to_string()),
-    };
-    let prose = if selection {
-        passage
-    } else {
-        markdown_prose(&passage)
-    };
-    match roots::review_graph(work, &prose) {
-        Some(context) => answer(context.to_string()),
-        None => refused("the open work has moved"),
-    }
-}
-
 fn read_root(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
     let Ok(asked) = parse::<ReadRoot>(arguments) else {
         return refused("read_root takes a root id");
@@ -883,6 +865,10 @@ fn read_root(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
         .work_dir()
         .and_then(|work| roots::agent_root(work, &asked.root))
     {
+        Some(source) if roots::withheld(&source) => refused(format!(
+            "the author set {} to never go to the team, so it is not read",
+            asked.root
+        )),
         Some(source) => {
             server.note_file(&asked.root, &source);
             server
@@ -1202,7 +1188,8 @@ mod tests {
                 story::READ_STORY_STATE,
                 LIST_ROOTS,
                 READ_ROOT,
-                QUERY_GRAPH,
+                graph_tools::QUERY_GRAPH,
+                search_tools::SEARCH_WORK,
                 story::READ_VOICE,
                 "read_work_document",
                 "read_knowledge",

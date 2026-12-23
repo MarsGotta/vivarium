@@ -5,13 +5,13 @@ use std::path::Path;
 use rmcp::model::{CallToolResult, JsonObject, Tool, ToolAnnotations};
 use schemars::JsonSchema;
 use serde::Deserialize;
-use vivarium_core::{CommentProse, Document, markdown_prose, split};
+use vivarium_core::{CommentProse, Document, split};
 
 use super::{ChatAnchor, Scope, decision, documents, run::ProseProposal};
 use crate::ai::Vivarium;
 use crate::ai::close::DecisionProposal;
 use crate::ai::tools::{answer, empty_schema, parse, read_tool, refused, schema};
-use crate::{roots, store};
+use crate::store;
 
 const READ_OUTLINE: &str = "read_outline";
 const PROPOSE_DOCUMENT: &str = "propose_document";
@@ -173,28 +173,4 @@ fn propose_prose(work: &store::Directory, scope: &Scope, arguments: JsonObject) 
         revision,
     });
     answer("proposal staged on the branch")
-}
-
-pub(in crate::ai) fn graph(server: &Vivarium, scope: &Scope) -> CallToolResult {
-    let Some(work) = server.work_dir() else {
-        return refused("no conversation is open");
-    };
-    let Ok(source) = documents::source(work, &scope.branch.id) else {
-        return refused("the branch cannot be read");
-    };
-    let text = scope
-        .quote
-        .clone()
-        .unwrap_or_else(|| markdown_prose(split(&source).body));
-    let Some(context) = roots::review_graph(work, &text) else {
-        return refused("the open work has moved");
-    };
-    server.note(
-        context["roots"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|root| root["name"].as_str().map(str::to_owned)),
-    );
-    answer(context.to_string())
 }

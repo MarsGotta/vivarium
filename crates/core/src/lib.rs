@@ -63,12 +63,14 @@ mod scene_ledger;
 mod scene_time;
 mod scene_title;
 mod scenes;
+mod search;
 mod setups;
 mod similar;
 mod story_time;
 mod style;
 mod view_marks;
 mod voice;
+mod walk;
 mod when_day;
 
 pub use branch::{
@@ -193,6 +195,7 @@ pub use scene_time::{
 pub use scene_title::scene_title;
 pub use scenes::mark_breaks;
 pub use scenes::{Said, Scene, SceneError, SceneMeta, marker_comment};
+pub use search::{SearchMatch, SearchWords, excerpt};
 pub use setups::{SetupFinding, SetupGap, SetupSpot, Standing, setup_findings};
 pub use similar::{is_same_text, shares_a_paragraph};
 pub use story_time::{ORDER_SPACE, StoryClock, StoryTime, StoryVocabulary, order_between};
@@ -209,6 +212,7 @@ pub use voice::{
     declared, gaps, log_entries, log_line, new_file, new_index, new_log, occurrences, passages,
     traits, with_declared, with_traits,
 };
+pub use walk::{Step, shortest_path, within};
 pub use when_day::{day_number, days_in, story_days, when_line};
 
 mod proposal;

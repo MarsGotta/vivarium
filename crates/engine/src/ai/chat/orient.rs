@@ -128,15 +128,7 @@ fn mentioned(server: &Vivarium, scope: &Scope) -> (Vec<String>, Vec<String>) {
     let sources = roots::root_sources(work);
     let ids: BTreeSet<String> = documents::source(work, &scope.branch.id)
         .ok()
-        .and_then(|source| roots::review_graph(work, &markdown_prose(split(&source).body)))
-        .map(|graph| {
-            graph["mentions"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|id| id.as_str().map(str::to_owned))
-                .collect()
-        })
+        .and_then(|source| roots::mentioned_ids(work, &markdown_prose(split(&source).body)))
         .unwrap_or_default();
     let live = |source: &&roots::RootSource| {
         RootHeader::read(split(&source.source).front)
@@ -144,7 +136,7 @@ fn mentioned(server: &Vivarium, scope: &Scope) -> (Vec<String>, Vec<String>) {
     };
     let named = sources
         .iter()
-        .filter(|source| ids.contains(&source.id) && state_of(&source.source) != "never")
+        .filter(|source| ids.contains(&source.id) && !roots::withheld(&source.source))
         .map(|source| format!("{} (id {})", one_line(&source.name), source.id))
         .collect();
     let always = sources

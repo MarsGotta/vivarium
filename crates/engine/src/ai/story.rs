@@ -28,7 +28,7 @@ use rmcp::model::{CallToolResult, JsonObject, Tool};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
-pub(super) use facts::{branches_listing, roots_listing};
+pub(super) use facts::{branches_listing, parts_naming, roots_listing};
 
 use super::Vivarium;
 use super::tools::{answer, empty_schema, parse, read_tool, refused, schema};
