@@ -291,7 +291,7 @@ async fn only_the_token_of_this_run_is_answered_and_the_listener_stops() -> Test
     assert_eq!(config.address.ip(), Ipv4Addr::LOCALHOST);
     check_http_refusals(&config)?;
     let client = connect(&config).await?;
-    assert_eq!(client.peer().list_tools(None).await?.tools.len(), 5);
+    assert_eq!(client.peer().list_tools(None).await?.tools.len(), 6);
     check_no_credential(run.space.path(), &config.token)?;
     run.engine.shutdown();
     assert!(refused(port), "the listener stopped when the engine closed");
@@ -593,11 +593,12 @@ async fn the_tools_are_four_reads_and_one_comment() -> Test {
             "read_branch",
             "read_where_we_are",
             "read_story_state",
-            "propose_comment"
+            "propose_comment",
+            "read_more"
         ],
         "the tools are the allowlist"
     );
-    for tool in &tools[..4] {
+    for tool in tools[..4].iter().chain(&tools[5..]) {
         let read_only = tool
             .annotations
             .as_ref()
@@ -893,9 +894,10 @@ fn a_refused_skill_read_does_not_void_the_run() -> Test {
     let (other, outcome) = reviewing.call_as_agent("read_root", serde_json::Map::new());
     assert_eq!(other.is_error, Some(true));
     assert_eq!(outcome, Some(crate::payload::ReviewStage::Error));
-    // ...while a refused proposal still voids it.
-    let (_, proposal) = reviewing.call_as_agent("propose_comment", serde_json::Map::new());
-    assert_eq!(proposal, Some(crate::payload::ReviewStage::McpUnavailable));
+    // ...and so is a proposal with something wrong in it: the model corrects it and goes on.
+    let (wrong, proposal) = reviewing.call_as_agent("propose_comment", serde_json::Map::new());
+    assert_eq!(wrong.is_error, Some(true));
+    assert_eq!(proposal, Some(crate::payload::ReviewStage::Error));
     Ok(())
 }
 
@@ -1218,7 +1220,7 @@ async fn the_work_serving_the_open_comments_offers_no_skills() -> Test {
     let run = opened()?;
     put_skills(run.space.path())?;
     let client = run.client().await?;
-    assert_eq!(client.peer().list_tools(None).await?.tools.len(), 5);
+    assert_eq!(client.peer().list_tools(None).await?.tools.len(), 6);
     assert_eq!(
         call(&client, "read_skill", json!({ "name": "oficio" }))
             .await?

@@ -136,11 +136,13 @@ test('agent-layer-3, agent-layer-5, agent-layer-6 · the memory panel lists each
     // What the last turn sent, with the text of «dónde estás».
     const sent = await browser.execute(() => ({
       where: document.querySelector('vv-memory-panel .where')?.textContent ?? '',
+      material: document.querySelector('vv-memory-panel .material')?.textContent.trim() ?? '',
       heading: [...document.querySelectorAll('vv-memory-panel .vv-eyebrow')].map((item) => item.textContent.trim()),
     }));
     assert.deepEqual(sent.heading, ['Lo que recibe el equipo', 'Lo que se envió en el último mensaje', 'Recuerdos']);
     assert.match(sent.where, /^Where you are, worked out by Vivarium for this message:/);
-    assert.equal(sent.where.trim(), claude.read('chat-message').split('\n\nYou are a Spanish-language')[0].trim(), 'it is what the message started with');
+    assert.equal(sent.where.trim(), claude.read('chat-message').split('\n\nVivarium has already read this for you')[0].trim(), 'it is what the message started with');
+    assert.equal(sent.material, 'Parte (II) · Contexto de la tarea', 'and what of the work went with it');
     const memories = await browser.execute(() => [...document.querySelectorAll('vv-memory-list .piece .name')].map((item) => item.textContent.trim()));
     assert.deepEqual(memories, ['Cierre con gesto']);
   }));

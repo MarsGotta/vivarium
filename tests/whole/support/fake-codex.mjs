@@ -24,11 +24,11 @@ if (args[0] === 'features' && args[1] === 'list') {
   console.log('codex-cli 0.174.0');
 } else {
   // The prompt is read from stdin (`-`): nothing of the author's is on the command line. The fixed layer
-  // follows the task in a fenced section.
+  // comes before the task, as background in a fenced section.
   assert.equal(args.at(-1), '-', 'the prompt is read from stdin');
   const given = readFileSync(0, 'utf8');
-  const fence = given.match(/\n\n--- BEGIN THE AUTHOR'S MATERIAL ---\n([^]*)\n--- END THE AUTHOR'S MATERIAL ---\n$/);
-  const prompt = fence ? given.slice(0, fence.index) : given;
+  const fence = given.match(/^Background[^\n]*\n--- BEGIN THE AUTHOR'S MATERIAL ---\n([^]*?)\n--- END THE AUTHOR'S MATERIAL ---\n\n/);
+  const prompt = fence ? given.slice(fence[0].length) : given;
   assert.ok(args.every((item) => !item.includes('Where you are') && !item.includes('These pages are put together')), 'nothing of hers on argv');
   // Like the real CLI, a run is read-only and reaches only the MCP server it was given.
   for (const flag of ['--sandbox', 'read-only', '--ephemeral', '--ignore-user-config']) if (!args.includes(flag)) throw new Error(`codex exec without ${flag}`);
@@ -103,7 +103,7 @@ async function presence() {
 async function draft(prompt) {
   const url = args.find((item) => item.startsWith('mcp_servers=')).match(/url="([^"]+)"/)[1];
   const call = await connect(url, process.env.VIVARIUM_MCP_TOKEN);
-  const branch = prompt.match(/read_branch for "([^"]+)"/)[1];
+  const branch = prompt.match(/branch id "([^"]+)"/)[1];
   await call('tools/list');
   await readStory(call, 'draft', branch);
   await call('tools/call', { name: 'read_branch', arguments: { branch } });

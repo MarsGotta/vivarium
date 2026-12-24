@@ -536,8 +536,14 @@ fn evidence(work: &Directory) -> serde_json::Value {
         .and_then(|bytes| String::from_utf8(bytes).ok())
         .unwrap_or_default();
     let (mut confirmed, mut rejected) = (Vec::new(), Vec::new());
+    let taken = crate::taken_back::undone(work);
     for line in journal.lines().rev() {
         let entry: Value = serde_json::from_str(line).unwrap_or_default();
+        if entry["kind"] == "acceptComment"
+            && crate::taken_back::id_of(&entry).is_some_and(|id| taken.contains(id))
+        {
+            continue;
+        }
         let kind = entry["kind"].as_str().unwrap_or_default();
         let (list, text) = match kind {
             "acceptComment" => (&mut confirmed, entry["proposal"].as_str()),

@@ -25,6 +25,8 @@ pub use phone_bring_in::{CopiedFolder, LeftFile, LeftWhy};
 mod archived_roots_tests;
 #[cfg(test)]
 mod bring_in_harness;
+#[cfg(test)]
+mod graph_search_tests;
 mod links;
 #[cfg(test)]
 mod links_tests;
@@ -4616,6 +4618,8 @@ mod tests {
 }
 
 #[cfg(test)]
+mod agent_contract_tests;
+#[cfg(test)]
 mod agent_models_tests;
 #[cfg(test)]
 mod agent_tests;
@@ -4623,6 +4627,10 @@ mod agent_tests;
 mod block_move_tests;
 #[cfg(test)]
 mod canon_tests;
+#[cfg(test)]
+mod checks_tests;
+#[cfg(test)]
+mod codex_runs_tests;
 #[cfg(test)]
 mod comment_marks_tests;
 #[cfg(test)]

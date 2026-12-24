@@ -6143,7 +6143,11 @@ size: number, cap: number,
  */
 cut: boolean, }
 
-export interface SentContext { pieces: Piece[], whereText: string, }
+export interface SentContext { pieces: Piece[], whereText: string,
+/**
+ * What of the work the message put in front of the model, as the author is told it was read.
+ */
+material: string[], }
 
 export type NoticeKind = "invalid" | "newer" | "unreadable";
 
@@ -6389,11 +6393,60 @@ export interface ChatProposal { id: string, target: string, label: string, quote
  */
 kind: ChatProposalKind, }
 
+export type ChatPlaceKind = "branch" | "root" | "document";
+
+export interface ChatPlace { kind: ChatPlaceKind,
+/**
+ * The branch's or the root's id, or the document's file.
+ */
+id: string,
+/**
+ * What the author calls it.
+ */
+label: string,
+/**
+ * The words to show there, as the saved text has them.
+ */
+quote: string | null, }
+
+export interface ChatCitation {
+/**
+ * The words as the answer has them, without their quotation marks.
+ */
+quote: string, place: ChatPlace | null, }
+
+export interface ChatScreen {
+/**
+ * The screen, in the app's own plain word for it.
+ */
+view: string,
+/**
+ * What is open in it: a branch's or a root's id, or a document's file.
+ */
+open: string | null,
+/**
+ * The words she has selected there, when she has not quoted them.
+ */
+selected: string | null,
+/**
+ * The first words of the paragraph the caret is in, or of the first one in sight.
+ */
+near: string | null, }
+
 export interface ChatTurn { id: string, branch: ChatBranch, quote: string | null, question: string, model: string | null, reading: string[], answer: string, stage: ChatStage, resetAt: number | null, proposals: ChatProposal[], branchProposals: string[],
 /**
  * What the engine sent with this turn's question: the fixed layer's pieces and «dónde estás».
  */
-sent: SentContext | null, }
+sent: SentContext | null,
+/**
+ * The words the answer quotes, each with where they are in the work, or with no place when Vivarium
+ * does not find them.
+ */
+citations?: ChatCitation[],
+/**
+ * The place the author asked to be taken to with this question.
+ */
+opens?: ChatPlace, }
 
 export interface Conversation { id: string, title: string, updatedAt: string,
 /**
@@ -6411,6 +6464,10 @@ model: Model | null,
  */
 panel: string | null,
 /**
+ * What she has on the screen.
+ */
+screen?: ChatScreen,
+/**
  * This question is «Preparar el equipo»: the team reads her notes and proposes its identity.
  */
 prepare: boolean | null, } | { "kind": "retry", conversationId: string,
@@ -6421,7 +6478,11 @@ model: Model | null,
 /**
  * The panel the author has open, as the UI names it.
  */
-panel: string | null, };
+panel: string | null,
+/**
+ * What she has on the screen.
+ */
+screen?: ChatScreen, };
 
 export type ChatAction = { "kind": "accept", shown: ChatProposal, replacement: string, } | { "kind": "reject", reason: string | null, };
 

@@ -3,6 +3,7 @@
 // runs and every decision belong to the Mac's engine; this file only turns what it answers into what the screens draw. Pure, so
 // Jest runs it without the phone.
 import { es, fill } from '@ui/copy/es';
+import { citationsOf, firstWords } from '@ui/rules/chat-places';
 import type { CanonDocumentView, ChatProposal, ChatStage, ChatTurn, Conversation, CycleClose, DraftState, Effort, ReviewStage, SpellingSettings, Task, TaskRoute } from '@engine/bindings';
 
 import { ai, sync } from './copy';
@@ -156,6 +157,10 @@ export interface TurnView {
   /** What a stage that did not end well says. */
   readonly note: string | null;
   readonly proposals: readonly ProposalView[];
+  /** Where each quote of an ended answer is. The phone names the place; it does not open it. */
+  readonly places: readonly { readonly quote: string; readonly label: string }[];
+  /** The words an ended answer quotes that Vivarium does not find in the work. */
+  readonly missing: readonly string[];
 }
 
 export function stageNote(stage: ChatStage): string | null {
@@ -190,6 +195,15 @@ export function turnView(turn: ChatTurn): TurnView {
     thinking,
     note: stageNote(turn.stage),
     proposals: turn.proposals.map(proposalView),
+    ...quotedPlaces(thinking ? [] : turn.citations ?? []),
+  };
+}
+
+function quotedPlaces(citations: NonNullable<ChatTurn['citations']>): Pick<TurnView, 'places' | 'missing'> {
+  const { found, missing } = citationsOf(citations);
+  return {
+    places: found.map(({ quote, place }) => ({ quote: firstWords(quote), label: place.label })),
+    missing: missing.map((quote) => firstWords(quote)),
   };
 }
 

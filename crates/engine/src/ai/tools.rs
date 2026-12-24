@@ -9,11 +9,11 @@ use std::sync::Arc;
 use rmcp::model::{CallToolResult, ContentBlock, JsonObject, Tool, ToolAnnotations};
 use schemars::JsonSchema;
 use serde::Deserialize;
-use vivarium_core::{markdown_prose, split};
+use vivarium_core::split;
 
 use super::{
-    agent_tools, chat, draft, memory_tools, review::Discussion, server::Vivarium, skill_tools,
-    story,
+    agent_tools, chat, draft, faults, graph_tools, memory_tools, review::Discussion, search_tools,
+    server::Vivarium, skill_tools, story,
 };
 use crate::comments::{CommentLabel, Proposal};
 use crate::engine::EngineEvent;
@@ -26,7 +26,6 @@ const READ_BRANCH: &str = "read_branch";
 const READ_WHERE_WE_ARE: &str = "read_where_we_are";
 const LIST_ROOTS: &str = "list_roots";
 const READ_ROOT: &str = "read_root";
-const QUERY_GRAPH: &str = "query_graph";
 const BEGIN_LENS: &str = "begin_lens";
 const PROPOSE_COMMENT: &str = "propose_comment";
 const LIST_LEGACY_FILES: &str = "list_legacy_files";
@@ -83,17 +82,17 @@ pub(super) fn all(review: bool) -> Option<Vec<Tool>> {
     let mut tools = vec![
         read_tool(
             LIST_BRANCHES,
-            "The branches of the open work, in tree order, with its title and type, the status, the words, the day last saved, whether it is published and the branch that holds its plan. Takes no arguments.",
+            "Use this to find the parts of the work and their identifiers. Gives the branches in tree order, each with its title, type, status, words, the day last saved, whether it is published and the branch that holds its plan. Takes no arguments.",
             empty_schema(),
         ),
         read_tool(
             READ_BRANCH,
-            "The saved prose of one branch or the author's selected passage. Takes the branch identifier from list_branches.",
+            "Use this to read the text of a part. Gives the saved prose of one branch, or the passage the author selected. Takes the branch identifier from list_branches.",
             schema::<ReadBranch>()?,
         ),
         read_tool(
             READ_WHERE_WE_ARE,
-            "What «Dónde estamos» says for the open work, exactly as it is saved on disk. Takes no arguments.",
+            "Use this to know where the story stands in the author's own words. Gives «Dónde estamos» exactly as it is saved. Takes no arguments.",
             empty_schema(),
         ),
         story::state_tool(),
@@ -103,7 +102,7 @@ pub(super) fn all(review: bool) -> Option<Vec<Tool>> {
     }
     tools.push(Tool::new(
         PROPOSE_COMMENT,
-        "Leaves a labelled comment on an exact fragment of the review passage. Quote the saved Markdown or the wording as shown in the editor. A continuidad comment requires the contradicted root's id.",
+        "Use this to tell the author something about an exact passage: it leaves a labelled comment on it. Quote the saved Markdown or the wording as the editor shows it. A continuidad comment requires the contradicted root's id.",
         schema::<ProposeComment>()?,
     ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
     Some(tools)
@@ -164,7 +163,7 @@ fn review_tools() -> Option<Vec<Tool>> {
     tools.push(
         Tool::new(
             BEGIN_LENS,
-            "Records which review lens is starting.",
+            "Use this before you review with a lens: it records which one is starting.",
             schema::<BeginLens>()?,
         )
         .with_annotations(ToolAnnotations::new().read_only(false).destructive(false)),
@@ -172,23 +171,20 @@ fn review_tools() -> Option<Vec<Tool>> {
     Some(tools)
 }
 
-fn context_tools() -> Option<[Tool; 3]> {
+fn context_tools() -> Option<[Tool; 4]> {
     Some([
         read_tool(
             LIST_ROOTS,
-            "The roots of this work with their type, aliases, status, first and last appearance and how often they appear. Takes no arguments.",
+            "Use this to find who and what the work has on file, with their ids. Gives each root with its type, aliases, status, first and last appearance and how often it appears. Takes no arguments.",
             empty_schema(),
         ),
         read_tool(
             READ_ROOT,
-            "Reads one root as saved Markdown, including its fields. Takes its id from list_roots.",
+            "Use this to read all the work keeps about one root: its fields and its text, as saved Markdown. Takes its id from list_roots.",
             schema::<ReadRoot>()?,
         ),
-        read_tool(
-            QUERY_GRAPH,
-            "Returns the review passage's mentioned roots, their directly linked neighbors and the links between them. Includes those roots' saved Markdown. Takes no arguments.",
-            empty_schema(),
-        ),
+        graph_tools::definition()?,
+        search_tools::definition()?,
     ])
 }
 
@@ -277,37 +273,37 @@ pub(super) fn for_close() -> Option<Vec<Tool>> {
     tools.retain(|tool| !matches!(tool.name.as_ref(), PROPOSE_COMMENT | BEGIN_LENS));
     tools.push(Tool::new(
         "propose_change",
-        "Proposes an exact replacement in the body of a root or where-we-are.md. For an addition, include the original quote in its replacement. An empty quote is allowed only for a missing or empty where-we-are.md.",
+        "Use this to propose a change to a root or to where-we-are.md, for the author to decide: an exact quote of the body and what replaces it. To add something, keep the quote inside the replacement. An empty quote is allowed only when where-we-are.md is missing or empty.",
         schema::<super::close::Change>()?,
     ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
     tools.push(Tool::new(
         "propose_decision",
-        "Proposes to record a decision about the plot that this part settles: what holds from now on, the version it replaced and the phrases that told that version, for the author to accept. The Vivarium work then looks for the replaced version everywhere. Only for something the author decided, never for a detail.",
+        "Use this when the part settles something about the plot that the author decided, never for a detail: it proposes to record what holds from now on, the version it replaces and the phrases that told that version, for her to accept.",
         schema::<super::close::DecisionProposal>()?,
     ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
     tools.push(Tool::new(
         "propose_voice",
-        "Proposes a change to the author's voice for them to decide, quoting an exact passage of the part. Toward current adds a trait of how they write today; toward ideal, which needs polish on, names a gap with an example and the part to cut.",
+        "Use this when the part shows something about how the author writes: it proposes a change to their voice, quoting an exact passage, for them to decide. Toward current adds a trait of how they write today; toward ideal, which needs polish on, names a gap with the part to cut.",
         schema::<super::close::VoiceProposal>()?,
     ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
     tools.push(Tool::new(
         "propose_plan",
-        "Proposes a change to the plan around the part for the author to decide, quoting an exact passage of the plan, with the question that is still open. Only when the part leaves a point of the plan open.",
+        "Use this only when the part leaves a point of its plan open: it proposes a change to the plan for the author to decide, quoting an exact passage of the plan, with the question that is still open.",
         schema::<super::close::PlanProposal>()?,
     ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
     tools.push(Tool::new(
         "propose_function",
-        "Proposes what one character moves in the part that is closing, for the author to accept or edit: the character, the arc it moves when it moves one, and one sentence in Spanish. Call it once for each character that moves something. Call read_character_functions first.",
+        "Use this once for each character that moves something in the part being closed: the character, the arc it moves if any, and one sentence in Spanish, for the author to accept or edit. Call read_character_functions first.",
         schema::<super::close::FunctionProposal>()?,
     ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
     tools.push(read_tool(
         "read_practice_guide",
-        "Reads the author's practice guide: what they practise. Takes no arguments.",
+        "Use this to know what the author is practising: reads their practice guide. Takes no arguments.",
         empty_schema(),
     ));
     tools.push(Tool::new(
         "propose_practice_entry",
-        "Proposes one dated entry for the author's practice log: a short note in Spanish of what this part showed about what the practice guide asks. For the author to decide.",
+        "Use this when the part shows something about what the practice guide asks: it proposes one dated entry for the author's practice log, a short note in Spanish, for them to decide.",
         schema::<super::close::PracticeProposal>()?,
     ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
     Some(tools)
@@ -323,7 +319,7 @@ pub(super) fn for_propagation() -> Option<Vec<Tool>> {
     });
     tools.push(Tool::new(
         "propose_change",
-        "Proposes the change that tells the new version in one place that still tells the replaced one. Path is the place's id; the quote is the exact saved sentence that tells a retired phrase, and the replacement tells the new version without any retired phrase. One proposal for each sentence; the author decides each.",
+        "Use this once for each sentence that still tells a replaced version: path is the place's id, the quote is the exact saved sentence, and the replacement tells the new version with no retired phrase. The author decides each one.",
         schema::<super::close::Change>()?,
     ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
     Some(tools)
@@ -439,14 +435,22 @@ fn call_work(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolRe
         READ_WHERE_WE_ARE => read_where_we_are(server),
         LIST_ROOTS => list_roots(server),
         READ_ROOT => read_root(server, arguments),
-        QUERY_GRAPH => query_graph(server, arguments),
+        graph_tools::QUERY_GRAPH => graph_tools::call(server, arguments),
+        search_tools::SEARCH_WORK => search_tools::call(server, arguments),
         PROPOSE_COMMENT => propose_comment(server, arguments),
         BEGIN_LENS => begin_lens(server, arguments),
-        draft::PROPOSE => server.chat().map_or_else(
-            || refused("no draft was requested"),
-            |scope| draft::propose(&scope, arguments),
-        ),
-        other => chat::call(server, other, arguments),
+        other => call_chat(server, other, arguments),
+    }
+}
+
+/// The tools of a chat, and of the draft it may be asked for.
+fn call_chat(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolResult {
+    if name != draft::PROPOSE {
+        return chat::call(server, name, arguments);
+    }
+    match server.chat() {
+        Some(scope) => draft::propose(server, &scope, arguments),
+        None => refused("no draft was requested"),
     }
 }
 
@@ -548,7 +552,8 @@ fn call_close(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolR
         READ_WHERE_WE_ARE => read_where_we_are(server),
         LIST_ROOTS => list_roots(server),
         READ_ROOT => read_root(server, arguments),
-        QUERY_GRAPH => query_graph(server, arguments),
+        graph_tools::QUERY_GRAPH => graph_tools::call(server, arguments),
+        search_tools::SEARCH_WORK => search_tools::call(server, arguments),
         "propose_change" => propose_change(server, arguments),
         "propose_voice" => propose_voice(server, arguments),
         other => call_close_plan(server, other, arguments),
@@ -568,7 +573,7 @@ fn call_close_plan(server: &Vivarium, name: &str, arguments: JsonObject) -> Call
 }
 
 fn propose_change(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
-    let (Some(scope), Some(work), Ok(change)) = (
+    let (Some(scope), Some(work), Ok(mut change)) = (
         &server.close,
         server.work_dir(),
         parse::<super::close::Change>(arguments),
@@ -577,6 +582,16 @@ fn propose_change(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
             "propose_change needs an active close, a path, an exact quote and a replacement",
         );
     };
+    if !server.propagating {
+        let check = faults::decided(work, &server.kit).added(&change.quote, &change.replacement);
+        match server
+            .asked()
+            .judge(&change.path, &change.replacement, &check)
+        {
+            Ok(warning) => change.note = warning,
+            Err(why) => return refused(why),
+        }
+    }
     match (scope.write)(work, change) {
         Ok(id) => answer(serde_json::json!({ "id": id, "status": "pending" }).to_string()),
         Err(error) => refused(error.to_string()),
@@ -698,18 +713,14 @@ fn read_branch(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
     });
     match read {
         Ok(source) => {
-            if let Some(chat) = server.chat() {
+            if server.chat().is_some() {
                 let name = tree::scan_open(work, &server.kit)
                     .into_iter()
                     .find(|node| node.id == asked.branch)
                     .map_or_else(|| asked.branch.clone(), |node| node.label);
-                chat.reading([name]);
-                if chat.branch.id == asked.branch
-                    && let Some(quote) = &chat.quote
-                {
-                    return answer(quote.clone());
-                }
+                server.note([name]);
             }
+            server.note_file(&asked.branch, &source);
             branch_passage(server, &asked.branch, source)
         }
         Err(refusal) => refusal,
@@ -760,7 +771,33 @@ fn before_reading_again() {
     }
 }
 
+/// Whether the run may read the branch: the one it is about, and for a review also what is already
+/// published, since that is established fact.
 pub(super) fn can_read(server: &Vivarium, work: &crate::store::Directory, branch: &str) -> bool {
+    can_read_if(
+        server,
+        branch,
+        || server.branch_file(work, branch).is_some(),
+        || {
+            tree::scan_open(work, &server.kit)
+                .iter()
+                .any(|node| node.id == branch && node.published())
+        },
+    )
+}
+
+/// `can_read` for a branch of a tree already read, so that looking through a whole work does not
+/// read it once more for each of its branches.
+pub(super) fn can_read_node(server: &Vivarium, node: &tree::Node) -> bool {
+    can_read_if(server, &node.id, || true, || node.published())
+}
+
+fn can_read_if(
+    server: &Vivarium,
+    branch: &str,
+    exists: impl FnOnce() -> bool,
+    published: impl FnOnce() -> bool,
+) -> bool {
     if server
         .presence
         .as_ref()
@@ -780,15 +817,13 @@ pub(super) fn can_read(server: &Vivarium, work: &crate::store::Directory, branch
         .as_ref()
         .is_none_or(|scope| scope.permits(branch))
     {
-        return server.branch_file(work, branch).is_some();
+        return exists();
     }
     server
         .scope
         .as_ref()
-        .is_some_and(|scope| scope.consistency_revision.is_some())
-        && tree::scan_open(work, &server.kit).iter().any(|node| {
-            node.id == branch && node.saved_status == Some(vivarium_core::Status::Stable)
-        })
+        .is_some_and(|scope| scope.discussion.is_none())
+        && published()
 }
 
 fn branch_source(work: &crate::store::Directory, branch: &str) -> std::io::Result<String> {
@@ -831,46 +866,6 @@ fn list_roots(server: &Vivarium) -> CallToolResult {
     }
 }
 
-fn query_graph(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
-    if !arguments.is_empty() {
-        return refused("query_graph takes no arguments");
-    }
-    if let Some(chat) = server.chat() {
-        return chat::graph(server, &chat);
-    }
-    let Some(work) = server.work_dir() else {
-        return refused("no work is open");
-    };
-    let (passage, selection) = if let Some(scope) = &server.scope {
-        (
-            branch_source(work, &scope.branch).and_then(|source| {
-                scope.passage(source, crate::tree::is_verse(work.path(), &scope.branch))
-            }),
-            scope.selection().is_some(),
-        )
-    } else if let Some(scope) = &server.close {
-        (
-            branch_source(work, &scope.branch).map(|source| split(&source).body.to_owned()),
-            false,
-        )
-    } else {
-        return refused("that tool needs an active editorial run");
-    };
-    let passage = match passage {
-        Ok(passage) => passage,
-        Err(error) => return refused(error.to_string()),
-    };
-    let prose = if selection {
-        passage
-    } else {
-        markdown_prose(&passage)
-    };
-    match roots::review_graph(work, &prose) {
-        Some(context) => answer(context.to_string()),
-        None => refused("the open work has moved"),
-    }
-}
-
 fn read_root(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
     let Ok(asked) = parse::<ReadRoot>(arguments) else {
         return refused("read_root takes a root id");
@@ -887,12 +882,14 @@ fn read_root(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
         .work_dir()
         .and_then(|work| roots::agent_root(work, &asked.root))
     {
+        Some(source) if roots::withheld(&source) => refused(format!(
+            "the author set {} to never go to the team, so it is not read",
+            asked.root
+        )),
         Some(source) => {
-            if let Some(chat) = server.chat() {
-                let name =
-                    vivarium_core::field(split(&source).front, "title").unwrap_or(asked.root);
-                chat.reading([name]);
-            }
+            server.note_file(&asked.root, &source);
+            server
+                .note([vivarium_core::field(split(&source).front, "title").unwrap_or(asked.root)]);
             answer(roots::for_the_model(&source))
         }
         None => refused("that root cannot be read in this work"),
@@ -920,9 +917,7 @@ fn read_where_we_are(server: &Vivarium) -> CallToolResult {
     };
     match roots::where_we_are_prose(work) {
         Some(prose) => {
-            if let Some(chat) = server.chat() {
-                chat.reading(["Dónde estamos".to_owned()]);
-            }
+            server.note(["Dónde estamos".to_owned()]);
             answer(prose)
         }
         // A work that has none yet is a fact, not a failure: an error here would end the whole run.
@@ -931,7 +926,7 @@ fn read_where_we_are(server: &Vivarium) -> CallToolResult {
 }
 
 fn propose_comment(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
-    let Ok(asked) = parse::<ProposeComment>(arguments) else {
+    let Ok(mut asked) = parse::<ProposeComment>(arguments) else {
         return refused(
             "propose_comment takes a branch, the exact quote, a label, a rationale, an optional proposal and a root id required for continuidad",
         );
@@ -946,6 +941,10 @@ fn propose_comment(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
     if let Err(message) = validate_comment_root(work, &asked) {
         return refused(message);
     }
+    let note = match check_comment(server, work, &mut asked) {
+        Ok(note) => note,
+        Err(refusal) => return refusal,
+    };
     if let Some(scope) = &server.scope
         && let Some(revision) = &scope.consistency_revision
     {
@@ -962,16 +961,63 @@ fn propose_comment(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
         &at,
     );
     match (server.write)(work, &file, &[proposal], server.scope.as_deref()) {
-        Ok(comments) => {
-            let Some(comment) = comments.into_iter().next() else {
-                return refused("the comment was not saved");
-            };
-            let kept = serde_json::json!({ "id": comment.id, "status": comment.status });
-            emit_comment(server, asked.branch, comment);
-            answer(kept.to_string())
-        }
-        Err(error) => refused(error.to_string()),
+        Ok(comments) => left(server, asked.branch, comments, &note),
+        Err(error) => not_kept(server, &error),
     }
+}
+
+/// Tells the app of the comment that was kept, and the agent its id with what is worth a look in it.
+fn left(
+    server: &Vivarium,
+    branch: String,
+    comments: Vec<crate::comments::Comment>,
+    note: &faults::Check,
+) -> CallToolResult {
+    let Some(comment) = comments.into_iter().next() else {
+        return refused("the comment was not saved");
+    };
+    let kept = serde_json::json!({ "id": comment.id, "status": comment.status });
+    emit_comment(server, branch, comment);
+    answer(faults::noted(&kept.to_string(), note))
+}
+
+/// A quote that is not there is the agent's to correct; a file that cannot be written is not.
+fn not_kept(server: &Vivarium, error: &crate::EngineError) -> CallToolResult {
+    if matches!(
+        error,
+        crate::EngineError::Io(_) | crate::EngineError::SaveFailed(_)
+    ) {
+        server.broke();
+    }
+    refused(error.to_string())
+}
+
+/// Holds a comment whose suggested text adds what the author ruled out, or warns her in its rationale;
+/// what is left for the agent to weigh comes back.
+fn check_comment(
+    server: &Vivarium,
+    work: &crate::store::Directory,
+    asked: &mut ProposeComment,
+) -> Result<faults::Check, CallToolResult> {
+    let Some(replacement) = asked.proposal.as_deref() else {
+        return Ok(faults::Check::default());
+    };
+    let verse = crate::tree::is_verse(work.path(), &asked.branch);
+    let whole = branch_source(work, &asked.branch).ok().and_then(|source| {
+        let next = faults::spliced(&source, verse, &asked.quote, replacement)?;
+        Some((source, next))
+    });
+    let check = match &whole {
+        Some((before, after)) => faults::prose(work, &server.kit).added(before, after),
+        // A quote that is nowhere is refused further on; its words alone can still be checked.
+        None => faults::decided(work, &server.kit).added(&asked.quote, replacement),
+    };
+    let warning = server
+        .asked()
+        .judge(&asked.branch, replacement, &check)
+        .map_err(refused)?;
+    asked.rationale = faults::warned(&asked.rationale, warning);
+    Ok(check)
 }
 
 /// The work and the branch file a comment is for, or what to tell the agent.
@@ -1201,7 +1247,8 @@ mod tests {
                 story::READ_STORY_STATE,
                 LIST_ROOTS,
                 READ_ROOT,
-                QUERY_GRAPH,
+                graph_tools::QUERY_GRAPH,
+                search_tools::SEARCH_WORK,
                 story::READ_VOICE,
                 "read_work_document",
                 "read_knowledge",

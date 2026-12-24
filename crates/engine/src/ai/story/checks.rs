@@ -67,6 +67,22 @@ fn warning(ctx: &Ctx<'_>, found: &StoryWarning) -> Value {
     })
 }
 
+/// The roots' lines as rules, without what the author keeps from the team.
+fn book_of(ctx: &Ctx<'_>, study: &Study) -> Book {
+    let goes = |id: &str| !ctx.never.contains(id);
+    let mut book = book(ctx.work, study, &ctx.host.root_types);
+    book.facts.retain(|fact| goes(&fact.fact));
+    for fact in &mut book.facts {
+        fact.knows.retain(|known| goes(&known.who));
+        fact.unaware.retain(|who| goes(who));
+    }
+    book.aliases.retain(|rule| goes(&rule.owner));
+    for rule in &mut book.aliases {
+        rule.users.retain(|user| goes(&user.who));
+    }
+    book
+}
+
 /// What `read_scene_checks` answers.
 pub(super) fn read(ctx: &Ctx<'_>, branch: Option<&str>) -> Result<Value, String> {
     if let Some(id) = branch
@@ -80,7 +96,7 @@ pub(super) fn read(ctx: &Ctx<'_>, branch: Option<&str>) -> Result<Value, String>
     {
         return Err(format!("there is no part called {id} in this work"));
     }
-    let book = book(ctx.work, &study, &ctx.host.root_types);
+    let book = book_of(ctx, &study);
     let mut found = study.time_warnings();
     found.extend(book.warnings(&study));
     found
@@ -256,7 +272,7 @@ pub(super) fn ledger_at(
     if !readable(ctx, &part.branch_id) {
         return Err("there is no such scene in this work".to_owned());
     }
-    let book = book(ctx.work, &study, &ctx.host.root_types);
+    let book = book_of(ctx, &study);
     let here = &part.scenes[spot.1];
     let facts: Vec<Value> = book
         .facts

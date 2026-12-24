@@ -120,10 +120,18 @@ pub(crate) fn waiting(work: &Directory) -> (Vec<Group>, Vec<String>) {
         .collect();
     let mut by_label: BTreeMap<String, Vec<Rejection>> = BTreeMap::new();
     let mut ids = Vec::new();
+    // Words she kept and then took back are no preference of hers.
+    let taken = crate::taken_back::undone(work);
     for line in &all {
         let Some(id) = line["id"].as_str().filter(|id| !read.contains(id)) else {
             continue;
         };
+        let kept_back = line["part"]
+            .as_str()
+            .is_some_and(|part| crate::roots::kept_from_team(work, part));
+        if kept_back || (line["kept"].is_string() && taken.contains(id)) {
+            continue;
+        }
         let text = |key: &str| line[key].as_str().map(str::to_owned);
         let label = text("label")
             .filter(|label| !label.is_empty())
@@ -234,6 +242,32 @@ mod tests {
         let file =
             std::fs::read_to_string(folder.path().join(".vivarium/agent/corrections.jsonl"))?;
         assert_eq!(file.lines().count(), 3, "the file only ever grows");
+        Ok(())
+    }
+
+    #[test]
+    fn words_of_a_root_kept_from_the_team_are_not_sent() -> Result<(), Box<dyn std::error::Error>> {
+        let folder = tempfile::tempdir()?;
+        let work = Directory::open(folder.path())?;
+        let mut store = Store::default();
+        std::fs::create_dir_all(folder.path().join("roots"))?;
+        for (name, line) in [("nora", ""), ("theo", "x-vivarium-context: never\n")] {
+            let id = format!("roots/{name}.md");
+            std::fs::write(
+                folder.path().join(&id),
+                format!("---\ntype: Character\ntitle: {name}\n{line}---\n"),
+            )?;
+            let made = Correction {
+                part: Some(&id),
+                ..correction(name, Some("No es así"), None)
+            };
+            keep(&mut store, &work, &made);
+        }
+        assert_eq!(waiting(&work).1, ["nora"]);
+        // What she said of a root stays kept back when another one that may go takes its place.
+        let replaced = "---\ntype: Character\ntitle: Theo\nstatus: deprecated\nsuperseded_by: nora.md\nx-vivarium-context: never\n---\n";
+        std::fs::write(folder.path().join("roots/theo.md"), replaced)?;
+        assert_eq!(waiting(&work).1, ["nora"]);
         Ok(())
     }
 }

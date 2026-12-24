@@ -204,6 +204,18 @@ impl<'a> RootHeader<'a> {
         values
     }
 
+    /// The keys of the header, in source order.
+    #[must_use]
+    pub fn keys(&self) -> Vec<&str> {
+        self.mapping
+            .data
+            .as_mapping()
+            .into_iter()
+            .flatten()
+            .filter_map(|(key, _)| key.data.as_str())
+            .collect()
+    }
+
     /// Strings from declared fields, excluding fields with their own interpretation in the graph.
     #[must_use]
     pub fn field_values_except(&self, excluded: &[&str]) -> Vec<String> {

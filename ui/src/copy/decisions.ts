@@ -29,7 +29,7 @@ export const decisionsCopy = {
       unavailable: 'Claude Code no está disponible. Puedes cambiar cada sitio tú misma y Vivarium dejará de avisar.',
       failed: 'No se han podido preparar los cambios. Vuelve a intentarlo.',
       integrity: 'La preparación se ha parado porque algo cambió tus archivos mientras tanto. No se ha escrito nada.',
-      nothing: 'Claude no ha propuesto ningún cambio: no sabe contar lo nuevo sin inventar algo. Puedes cambiarlo tú.',
+      nothing: 'No hay ningún cambio propuesto: contarlo pediría inventar algo, o lo que queda está en raíces que no van al equipo. Puedes cambiarlo tú.',
       proposals: 'Cambios propuestos',
       decided: '{accepted} aceptados de {total}',
       stale: 'El texto cambió desde la propuesta. Vuelve a proponer los cambios.',

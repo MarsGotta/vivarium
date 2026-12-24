@@ -40,10 +40,11 @@
                 </span>
               }
               @if (turn.answer) {
-                <ki-markdown [srcText]="turn.answer" [streaming]="turn.stage === 'thinking'" />
+                <ki-markdown [srcText]="turn.answer" [streaming]="turn.stage === 'thinking'" (click)="followLink($event, turn.id)" (auxclick)="followLink($event, turn.id)" />
               } @else if (turn.stage === 'thinking') {
                 <span class="vv-meta thinking">{{ copy.thinking }}</span>
               }
+              <vv-chat-places [turn]="turn" />
             </div>
           </ki-message>
         }

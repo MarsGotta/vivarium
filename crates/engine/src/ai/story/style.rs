@@ -37,6 +37,7 @@ pub(super) fn read_style(ctx: &Ctx<'_>, branch: Option<String>) -> Result<Value,
     }
     let names: Vec<(String, String)> = roots::root_sources(ctx.work)
         .into_iter()
+        .filter(|source| !ctx.never.contains(&source.id))
         .map(|source| (source.id, source.name))
         .collect();
     let found = report(

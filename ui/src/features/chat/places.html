@@ -1,0 +1,29 @@
+@if (turn().opens; as opens) {
+  <ki-link class="go" href="#" (click)="open($event, opens)">{{ goTo(opens) }}<ki-icon slot="end" name="arrow-right" /></ki-link>
+}
+@if (quotes().found.length) {
+  <section [attr.aria-label]="copy.found">
+    <span class="vv-meta">{{ copy.found }}</span>
+    <ul>
+      @for (citation of quotes().found; track $index) {
+        <li>
+          <ki-link href="#" (click)="open($event, citation.place)">«{{ words(citation.quote) }}»</ki-link>
+          <span class="vv-meta">{{ label(citation.place) }}</span>
+        </li>
+      }
+    </ul>
+  </section>
+}
+@if (quotes().missing.length) {
+  <ki-note class="missing" size="sm">
+    {{ copy.missing }}
+    @for (quote of quotes().missing; track quote) {
+      <span class="words">«{{ words(quote) }}»</span>
+    }
+  </ki-note>
+}
+<div role="status">
+  @if (notice(); as text) {
+    <ki-note size="sm">{{ text }}</ki-note>
+  }
+</div>

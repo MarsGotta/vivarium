@@ -43,7 +43,10 @@ export class CycleCloseScreen {
   protected readonly saving = signal(false);
   /** The proposals accepted since this screen opened: the ones whose acceptance can be taken back. */
   protected readonly accepted = signal<ReadonlySet<string>>(new Set());
+  /** What the close itself has to say, beside «Terminar». */
   protected readonly notice = signal<string | null>(null);
+  /** Why the last decision on a proposal could not be done, by its id: it is said on its card, where she is looking. */
+  protected readonly issues = signal<ReadonlyMap<string, string>>(new Map());
   protected readonly now = signal(Math.floor(Date.now() / 1000));
   protected readonly groups = computed(() => {
     const proposals = this.view()?.proposals ?? [];
@@ -121,22 +124,43 @@ export class CycleCloseScreen {
     this.notice.set(null);
     this.saving.set(true);
     try {
-      await this.engine.decideCycleClose(this.workId(), this.branch().id, id, choice);
-      if (choice.kind === 'accept') this.accepted.update((ids) => new Set(ids).add(id));
+      if (!await this.decide(id, choice)) return;
       await this.reload();
       await this.functionsChanged(id);
-    } catch (error) {
-      this.notice.set(error instanceof EngineError && error.code === 'externalEditConflict'
-        ? this.copy.stale : this.copy.decisionFailed);
+    } catch {
+      this.say(id, this.copy.decisionFailed);
     } finally {
       this.saving.set(false);
     }
+  }
+
+  /** Carries out one decision, or says on its card why it could not be done. */
+  private async decide(id: string, choice: CloseDecision): Promise<boolean> {
+    this.say(id, null);
+    try {
+      await this.engine.decideCycleClose(this.workId(), this.branch().id, id, choice);
+    } catch (error) {
+      this.say(id, error instanceof EngineError && error.code === 'externalEditConflict' ? this.copy.stale : this.copy.decisionFailed);
+      return false;
+    }
+    if (choice.kind === 'accept') this.accepted.update((ids) => new Set(ids).add(id));
+    return true;
+  }
+
+  private say(id: string, issue: string | null): void {
+    this.issues.update((all) => {
+      const next = new Map(all);
+      if (issue === null) next.delete(id);
+      else next.set(id, issue);
+      return next;
+    });
   }
 
   /** «Deshacer»: the file goes back as it was, if it still holds what the acceptance wrote. */
   protected async undo(id: string): Promise<void> {
     if (this.saving()) return;
     this.notice.set(null);
+    this.say(id, null);
     this.saving.set(true);
     try {
       await this.engine.undoProposal(this.workId(), { kind: 'close', branchId: this.branch().id }, id);
@@ -145,24 +169,21 @@ export class CycleCloseScreen {
       await this.story.refresh();
       await this.workStore.openBranch(this.branch().id);
     } catch {
-      this.notice.set(this.copy.undoChanged);
+      this.say(id, this.copy.undoChanged);
     } finally {
       this.saving.set(false);
     }
   }
 
-  /** "Aceptar el grupo": accepts, one by one and as proposed, every proposal of the group still pending. */
+  /** "Aceptar el grupo": accepts, one by one and as proposed, every proposal of the group still pending. One that cannot be accepted says so and holds back no other. */
   protected async acceptGroup(items: readonly CloseProposal[]): Promise<void> {
     if (this.saving()) return;
     this.notice.set(null);
     this.saving.set(true);
     try {
       for (const { id, status } of items) {
-        if (status === 'pending') await this.engine.decideCycleClose(this.workId(), this.branch().id, id, { kind: 'accept', edited: null });
+        if (status === 'pending') await this.decide(id, { kind: 'accept', edited: null });
       }
-    } catch (error) {
-      this.notice.set(error instanceof EngineError && error.code === 'externalEditConflict'
-        ? this.copy.stale : this.copy.decisionFailed);
     } finally {
       await this.reload().catch(() => undefined);
       this.saving.set(false);

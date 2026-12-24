@@ -19,6 +19,8 @@ export class CloseProposalCard {
   readonly proposal = input.required<CloseProposal>();
   readonly busy = input(false);
   readonly decision = output<CloseDecision>();
+  /** Why the last decision on it could not be done. */
+  readonly issue = input<string | null>(null);
   /** Accepted in this session, so that the acceptance can still be taken back. */
   readonly undoable = input(false);
   readonly undone = output();
@@ -34,6 +36,16 @@ export class CloseProposalCard {
   protected readonly newParagraph = computed(() => {
     const { lead, removed, added } = this.changes();
     return lead && !/\s$/.test(lead) && !removed && /^\n\n\S/.test(added) ? added.slice(2) : null;
+  });
+  /** What Vivarium says of a change to a root, below it. */
+  protected readonly remark = computed(() => {
+    const { kind, quote, note } = this.proposal();
+    return kind === 'root' && quote ? note : null;
+  });
+  /** Whether she can change the words before accepting: not those of the voice, nor a remark with no text of its own. */
+  protected readonly editable = computed(() => {
+    const { voice, quote, note } = this.proposal();
+    return !voice && (!!quote || !note);
   });
   protected readonly voiceQuote = computed(() => fill(this.copy.voiceQuote, { quote: this.proposal().quote }));
   private readonly work = inject(WorkStore);

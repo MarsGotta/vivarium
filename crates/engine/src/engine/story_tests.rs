@@ -84,7 +84,7 @@ fn decided(run: &Run) -> Test {
         run,
         ".vivarium/decisions.jsonl",
         &[
-            json!({"date": "2026-12-01", "branch": PART_2, "kind": "acceptComment", "commentId": "c3", "quote": "faro", "proposal": "luz", "proposedBy": "ai", "decidedBy": "author"}),
+            json!({"date": "2026-12-01", "branch": PART_2, "kind": "acceptComment", "commentId": "c3", "quote": "fanal", "proposal": "faro", "proposedBy": "ai", "decidedBy": "author"}),
             json!({"date": "2026-12-02", "branch": PART_2, "kind": "rejectComment", "commentId": "c4", "quote": "agua", "reason": "estilo", "decidedBy": "author"}),
         ]
         .map(|line| line.to_string())
@@ -203,7 +203,7 @@ fn the_voice_comes_with_its_examples_evidence_and_practice() -> Test {
     assert_eq!(distance["title"], "Explicar después del gesto");
     assert_eq!(distance["quote"], "con las manos hundidas, y Nora contaba");
     assert_eq!(distance["place"], "Ep. 3 · Cap. 5");
-    assert_eq!(voice["evidence"]["confirmed"][0]["becameText"], "luz");
+    assert_eq!(voice["evidence"]["confirmed"][0]["becameText"], "faro");
     assert_eq!(voice["evidence"]["rejected"][0]["quote"], "agua");
     assert_eq!(voice["practiceNow"], "Cortar los adverbios.");
     Ok(())
@@ -751,5 +751,251 @@ fn an_object_the_kit_tracks_runs_as_a_thread_from_the_part_that_plants_it() -> T
         .ok_or("the object the story plants has no thread")?;
     assert!(thread.open_ended, "nothing closes it yet");
     assert_eq!(thread.start, Some(0), "it starts in the part that names it");
+    Ok(())
+}
+
+/// What a read says of a root is a value of its answer: the part's own text may name it.
+fn values(value: &Value, found: &mut Vec<String>) {
+    match value {
+        Value::String(text) => found.push(text.clone()),
+        Value::Array(items) => items.iter().for_each(|item| values(item, found)),
+        Value::Object(fields) => fields.values().for_each(|item| values(item, found)),
+        _ => {}
+    }
+}
+
+/// Every value of the reads that name roots, for the draft part of the work.
+fn said_of_roots(run: &Run) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    let mut found = Vec::new();
+    for (name, arguments) in [
+        (
+            "read_task_context",
+            json!({ "task": "chat", "branch": PART_2 }),
+        ),
+        ("read_story_state", json!({})),
+        ("read_timeline", json!({})),
+        ("read_knowledge", json!({ "branch": PART_2 })),
+        ("read_knowledge", json!({ "branch": PART_2, "index": 0 })),
+    ] {
+        values(&ask(run, name, arguments)?, &mut found);
+    }
+    Ok(found)
+}
+
+const DEBT: (&str, &str) = ("La deuda", "roots/threads/la-deuda.md");
+const ENVELOPE: (&str, &str) = ("El sobre", "roots/secrets/el-sobre.md");
+
+/// A thread, and a secret Nora has always known, with one more line in each header.
+fn debt_and_envelope(run: &Run, line: &str) -> Test {
+    let known =
+        "x-vivarium-known-by:\n  - who: \"/roots/characters/nora.md\"\n    since: \"always\"\n";
+    story_root(run, "threads", "Thread", DEBT.0, line)?;
+    story_root(
+        run,
+        "secrets",
+        "Secret",
+        ENVELOPE.0,
+        &format!("{known}{line}"),
+    )?;
+    run.open_work()
+}
+
+/// Neither what the engine puts in a message by itself nor what it derives in any other read says a word
+/// of a root set to never go to the team.
+#[test]
+fn what_is_set_to_never_is_in_no_read_nor_in_what_is_derived_from_it() -> Test {
+    let run = started()?;
+    narrative(&run)?;
+    write(
+        &run,
+        "roots/characters/nora.md",
+        "---\ntype: Character\ntitle: Nora\n---\n\nNora.\n",
+    )?;
+    say(&run, PART_2, "Nora miró El sobre. La deuda seguía ahí.")?;
+    for (line, told) in [("", true), ("x-vivarium-context: never\n", false)] {
+        debt_and_envelope(&run, line)?;
+        let found = said_of_roots(&run)?;
+        for (title, id) in [DEBT, ENVELOPE] {
+            let there = found
+                .iter()
+                .any(|text| [title, id].contains(&text.as_str()));
+            assert_eq!(there, told, "{title}: {found:?}");
+        }
+    }
+    Ok(())
+}
+
+/// How many things each read says there are, for the reads that count roots.
+fn counted(run: &Run) -> Result<[Value; 4], Box<dyn std::error::Error>> {
+    Ok([
+        ask(run, "read_setups", json!({}))?["itemsTotal"].take(),
+        ask(run, "list_roots", json!({}))?["total"].take(),
+        ask(run, "read_character_functions", json!({}))?["charactersTotal"].take(),
+        ask(run, "read_decisions", json!({}))?["total"].take(),
+    ])
+}
+
+/// A character, a thread and an object, each with `line` in its header.
+fn three_roots(run: &Run, line: &str) -> Test {
+    let nora = format!("---\ntype: Character\ntitle: Nora\n{line}---\n\nNora.\n");
+    write(run, "roots/characters/nora.md", &nora)?;
+    debt_and_envelope(run, line)
+}
+
+/// A total that goes down by one when a root is kept back would still say that it is there.
+#[test]
+fn what_is_set_to_never_is_not_counted_and_its_decided_words_do_not_go() -> Test {
+    let run = started()?;
+    narrative(&run)?;
+    say(&run, PART_2, "Nora miró al faro.")?;
+    say(&run, PART_1, "La deuda seguía ahí.")?;
+    let line = json!({
+        "date": "2026-12-03", "kind": "acceptClose", "branch": PART_2, "target": DEBT.1,
+        "quote": "Nadie la paga.", "proposal": "La pagan en la verja.",
+    });
+    write(&run, ".vivarium/decisions.jsonl", &format!("{line}\n"))?;
+    three_roots(&run, "")?;
+    let before = counted(&run)?;
+    three_roots(&run, "x-vivarium-context: never\n")?;
+    let after = counted(&run)?;
+    assert_eq!(before, [json!(1), json!(3), json!(1), json!(1)]);
+    assert_eq!(after, [json!(0), json!(0), json!(0), json!(0)]);
+    Ok(())
+}
+
+/// Two characters with one alias, and a place whose alias is in the name of a third; one of the two and
+/// the third have `line` in their header.
+fn sharing_an_alias(run: &Run, line: &str) -> Test {
+    write(
+        run,
+        "roots/places/el-faro.md",
+        "---\ntype: Place\ntitle: El faro viejo\nx-vivarium-alias: [Faro]\n---\n\nUna torre.\n",
+    )?;
+    for (file, name, line) in [
+        ("theo", "Theo", ""),
+        ("lena", "Lena", line),
+        ("nora-faro", "Nora Faro", line),
+    ] {
+        let alias = if file == "nora-faro" {
+            "Capi"
+        } else {
+            "Vigía"
+        };
+        write(
+            run,
+            &format!("roots/characters/{file}.md"),
+            &format!(
+                "---\ntype: Character\ntitle: {name}\nx-vivarium-alias: [{alias}]\n{line}---\n\n{name}.\n"
+            ),
+        )?;
+    }
+    run.open_work()
+}
+
+/// A root that cannot be read, one that another replaced and a note that waits in the archive.
+const KEPT_BACK: [(&str, &str); 3] = [
+    (
+        "roots/characters/diario.md",
+        "---\ntype: [Character\ntitle: Diario\n---\n",
+    ),
+    (
+        "roots/characters/theodor.md",
+        "---\ntype: Character\ntitle: Theodor\nstatus: deprecated\nsuperseded_by: theo.md\nx-vivarium-context: never\n---\n\nVea a [Nadie](nadie.md).\n",
+    ),
+    (
+        "archive/marejada.md",
+        "---\ntype: Character\ntitle: Marejada\nx-vivarium-context: never\n---\n",
+    ),
+];
+
+fn write_all(run: &Run, files: &[(&str, &str)]) -> Test {
+    files
+        .iter()
+        .try_for_each(|(file, source)| write(run, file, source))
+}
+
+/// What the health of the work says of several roots at once names none that is kept back.
+#[test]
+fn the_health_the_team_reads_names_no_root_kept_from_it() -> Test {
+    let run = started()?;
+    narrative(&run)?;
+    sharing_an_alias(&run, "")?;
+    let told = ask(&run, "read_story_state", json!({}))?["health"].to_string();
+    assert!(
+        told.contains("Lena") && told.contains("Nora Faro"),
+        "{told}"
+    );
+    write_all(&run, &KEPT_BACK)?;
+    sharing_an_alias(&run, "x-vivarium-context: never\n")?;
+    let health = ask(&run, "read_story_state", json!({}))?["health"].take();
+    let told = health.to_string();
+    for name in [
+        "Lena",
+        "Nora Faro",
+        "lena",
+        "nora-faro",
+        "diario",
+        "Theodor",
+        "Marejada",
+    ] {
+        assert!(!told.contains(name), "{name}: {told}");
+    }
+    let listed = health["findings"].as_array().map(Vec::len);
+    assert_eq!(health["count"], listed.unwrap_or_default());
+    Ok(())
+}
+
+/// A header that cannot be read cannot say that its root may go.
+#[test]
+fn a_root_whose_header_cannot_be_read_is_not_named() -> Test {
+    let run = started()?;
+    narrative(&run)?;
+    write(
+        &run,
+        "roots/threads/la-deuda.md",
+        "---\ntype: Thread\ntitle: [La deuda\nx-vivarium-context: never\n---\n\nNadie la paga.\n",
+    )?;
+    run.open_work()?;
+    let said = ask(&run, "list_roots", json!({}))?.to_string();
+    assert!(!said.contains("deuda"), "{said}");
+    Ok(())
+}
+
+#[test]
+fn who_knows_a_root_set_to_never_is_refused_by_name() -> Test {
+    let run = started()?;
+    narrative(&run)?;
+    debt_and_envelope(&run, "x-vivarium-context: never\n")?;
+    let server = lock(&run.engine.server).vivarium.clone();
+    let asked = json!({ "root": ENVELOPE.1 });
+    let refused = server.ok_or("no serving work")?.try_tool(
+        "read_knowledge",
+        asked.as_object().cloned().unwrap_or_default(),
+    );
+    assert_eq!(refused.is_error, Some(true));
+    assert!(text(&refused).contains("never"));
+    Ok(())
+}
+
+/// What someone knows comes to the pack as names: when the file of one is an original of the bring-in, the
+/// pack says so, and the reply that starts with it is marked.
+#[test]
+fn a_name_that_comes_from_an_original_says_so_in_the_pack() -> Test {
+    let run = started()?;
+    narrative(&run)?;
+    let knows =
+        "x-vivarium-known-by:\n  - who: \"/roots/characters/nora.md\"\n    since: \"always\"\n";
+    story_root(&run, "characters", "Character", "Nora", "")?;
+    say(&run, PART_2, "Nora miró al suelo.")?;
+    for (folder, expected) in [
+        ("secrets", Value::Null),
+        ("archive", json!("roots/archive")),
+    ] {
+        story_root(&run, folder, "Secret", "El sobre", knows)?;
+        run.open_work()?;
+        let asked = json!({ "task": "chat", "branch": PART_2 });
+        let pack = ask(&run, "read_task_context", asked)?;
+        assert_eq!(pack["whoKnowsWhat"]["source"], expected, "{pack}");
+    }
     Ok(())
 }

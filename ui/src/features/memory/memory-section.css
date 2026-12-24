@@ -40,6 +40,12 @@ h3, p {
   color: var(--vv-ink-2);
 }
 
+.material {
+  margin: 0;
+  font-size: var(--vv-text-sm);
+  color: var(--vv-ink-2);
+}
+
 .where {
   margin: 0;
   padding: var(--vv-s3);

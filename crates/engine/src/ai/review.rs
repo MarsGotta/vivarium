@@ -15,7 +15,7 @@ use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
 use super::claude::ResetAt;
-use super::{Vivarium, claude};
+use super::{Vivarium, claude, context};
 use crate::comments::CommentRange;
 use crate::engine::EngineEvent;
 use crate::kit::ReviewCriterion;
@@ -337,21 +337,25 @@ impl Session {
         if self.audit.check(&scope.stop).is_err() {
             return interrupted_baseline(&scope.stop);
         }
-        let Some(server) = self
-            .server
-            .clone()
-            .for_review(scope.clone())
-            .and_then(super::start)
-        else {
+        let Some(tools) = self.server.clone().for_review(scope.clone()) else {
             return ReviewStage::McpUnavailable;
         };
-        let stage = self.watch(scope, &server, route).await;
+        let prompt = scope.prompt(&briefed(&tools, scope));
+        let Some(server) = super::start(tools) else {
+            return ReviewStage::McpUnavailable;
+        };
+        let stage = self.watch(scope, &server, (&prompt, route)).await;
         drop(server);
         self.finish(scope, stage)
     }
 
-    async fn watch(&self, scope: &Scope, server: &super::Running, route: Route) -> ReviewStage {
-        let request = self.request(scope, server, route);
+    async fn watch(
+        &self,
+        scope: &Scope,
+        server: &super::Running,
+        asked: (&str, Route),
+    ) -> ReviewStage {
+        let request = self.request(scope, server, asked);
         tokio::pin!(request);
         tokio::select! {
             biased;
@@ -364,8 +368,12 @@ impl Session {
         }
     }
 
-    async fn request(&self, scope: &Scope, server: &super::Running, route: Route) -> ReviewStage {
-        let prompt = scope.prompt();
+    async fn request(
+        &self,
+        scope: &Scope,
+        server: &super::Running,
+        (prompt, route): (&str, Route),
+    ) -> ReviewStage {
         let task = if self.target.consistency {
             Task::Consistency
         } else {
@@ -384,7 +392,7 @@ impl Session {
                 .check(
                     server.address,
                     &server.token,
-                    &prompt,
+                    prompt,
                     (&tuning, layer),
                     &scope.stop,
                 )
@@ -396,7 +404,7 @@ impl Session {
             .claude
             .run_editorial(
                 server,
-                &prompt,
+                prompt,
                 &scope.stop,
                 |stage| {
                     if stage == ReviewStage::ReadingBranch {
@@ -404,9 +412,7 @@ impl Session {
                     }
                     self.report(scope, stage, route);
                 },
-                // A discussion only counts when its reply is saved, so a refused read along the way
-                // (the model often tries to read the branch) must not end the run.
-                scope.discussion.is_some(),
+                false,
                 &self.reset,
                 (&tuning, layer),
             )
@@ -436,33 +442,30 @@ impl Session {
     }
 }
 
-/// Claude Code and the flags of the task it is asked for.
-pub(super) type Tuned<'a> = (&'a claude::Claude, &'a [String]);
+/// The work's material for the message of a run, given to its tools as read; nothing for a discussion.
+fn briefed(tools: &Vivarium, scope: &Scope) -> String {
+    let Some(task) = scope.task() else {
+        return String::new();
+    };
+    let briefing = context::gather(tools, &scope.branch, Some(task));
+    tools.give(briefing.receipts());
+    if briefing.whole_part {
+        scope.read_whole();
+    }
+    briefing.whole()
+}
 
-/// A run of Claude Code watched by the audit, with the flags of its task added to the launch and the
-/// fixed layer, when it has one, as the end of its system prompt.
-#[allow(clippy::too_many_arguments)]
+/// One editorial run that asks for proposals, with the model of `agent`: the flags of its task, the
+/// fixed layer when it has one, and the same stop, integrity check and stages whichever model does it.
 pub(super) async fn audited_run(
     server: super::Running,
-    (claude, tuning): Tuned<'_>,
-    system: Option<&str>,
-    prompt: &str,
+    (agent, task): (&claude::Agent, Task),
+    (layer, prompt): (Option<&str>, &str),
     stop: &CancellationToken,
     audit: &Arc<ReviewIntegrity>,
-    report: &impl Fn(ReviewStage),
-    close: bool,
 ) -> ReviewStage {
     let stage = {
-        let reset = ResetAt::default();
-        let run = claude.run_editorial(
-            &server,
-            prompt,
-            stop,
-            report,
-            close,
-            &reset,
-            (tuning, system),
-        );
+        let run = proposing_run(&server, (agent, task), (layer, prompt), stop);
         tokio::pin!(run);
         tokio::select! {
             biased;
@@ -480,6 +483,41 @@ pub(super) async fn audited_run(
         return ReviewStage::IntegrityError;
     }
     stage
+}
+
+/// Claude Code's run or Codex's, each saying why it did not start when its session is not there.
+async fn proposing_run(
+    server: &super::Running,
+    (agent, task): (&claude::Agent, Task),
+    (layer, prompt): (Option<&str>, &str),
+    stop: &CancellationToken,
+) -> ReviewStage {
+    let tuning = agent.tuning(task);
+    if let Some(codex) = agent.codex() {
+        return match codex.status(stop).await {
+            CodexStatus::Connected => {
+                codex
+                    .check(
+                        server.address,
+                        &server.token,
+                        prompt,
+                        (&tuning, layer),
+                        stop,
+                    )
+                    .await
+            }
+            CodexStatus::Missing => ReviewStage::Missing,
+            CodexStatus::Error => ReviewStage::Error,
+            CodexStatus::SignedOut | CodexStatus::Expired => ReviewStage::SignedOut,
+        };
+    }
+    let Some(claude) = agent.claude() else {
+        return ReviewStage::Error;
+    };
+    let reset = ResetAt::default();
+    claude
+        .run_editorial(server, prompt, stop, |_| {}, true, &reset, (&tuning, layer))
+        .await
 }
 
 fn interrupted_baseline(stop: &CancellationToken) -> ReviewStage {

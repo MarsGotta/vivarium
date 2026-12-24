@@ -4,17 +4,34 @@
 use std::sync::{Arc, RwLock};
 
 use super::Scope;
+use crate::ai::desk::Desk;
 
 #[derive(Clone)]
-pub(in crate::ai) struct Slot(Arc<RwLock<Arc<Scope>>>);
+pub(in crate::ai) struct Slot {
+    scope: Arc<RwLock<Arc<Scope>>>,
+    /// What the process that answers has been handed: it lasts as long as the process does.
+    desk: Arc<Desk>,
+}
 
 impl Slot {
     pub(in crate::ai) fn new(scope: Arc<Scope>) -> Self {
-        Self(Arc::new(RwLock::new(scope)))
+        Self {
+            scope: Arc::new(RwLock::new(scope)),
+            desk: Arc::default(),
+        }
+    }
+
+    pub(in crate::ai) fn desk(&self) -> Arc<Desk> {
+        self.desk.clone()
+    }
+
+    /// A process starts: it has been handed nothing yet.
+    pub(in crate::ai) fn forget(&self) {
+        self.desk.clear();
     }
 
     pub(in crate::ai) fn get(&self) -> Arc<Scope> {
-        self.0
+        self.scope
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
@@ -22,8 +39,9 @@ impl Slot {
 
     /// From now on the tools answer for `scope`: the reply that starts.
     pub(in crate::ai) fn set(&self, scope: Arc<Scope>) {
+        self.desk.turn();
         *self
-            .0
+            .scope
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = scope;
     }

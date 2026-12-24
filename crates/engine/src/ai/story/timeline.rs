@@ -15,8 +15,15 @@ const WORDS_CHARS: usize = 160;
 const MAX_SCENES: usize = 80;
 
 fn timeline(ctx: &Ctx<'_>) -> Result<Timeline, String> {
-    read_timeline(&ctx.space, ctx.work.path(), &ctx.server.kit, None, None)
-        .map_err(|error| error.to_string())
+    let mut found = read_timeline(&ctx.space, ctx.work.path(), &ctx.server.kit, None, None)
+        .map_err(|error| error.to_string())?;
+    found
+        .events
+        .retain(|event| !ctx.never.contains(&event.root.id));
+    found
+        .threads
+        .retain(|thread| !ctx.never.contains(&thread.root.id));
+    Ok(found)
 }
 
 /// What `read_timeline` answers: the events in story order, how each came to its place, the parts

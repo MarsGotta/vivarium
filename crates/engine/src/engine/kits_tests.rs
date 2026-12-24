@@ -563,7 +563,8 @@ fn a_work_reads_the_voice_of_its_own_kind_of_writing_from_the_space() -> Test {
     Ok(())
 }
 
-const READS: [&str; 14] = [
+const READS: [&str; 15] = [
+    "search_work",
     "list_roots",
     "query_graph",
     "list_branches",

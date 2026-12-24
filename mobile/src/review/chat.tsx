@@ -10,6 +10,7 @@ import { useAi } from '../lib/ai-context';
 import { queueState, standingLine, turnView, type ProposalView, type Standing, type TurnView } from '../model/ai';
 import { ai as words } from '../model/copy';
 import { usePalette } from '../theme/palette';
+import { es } from '@ui/copy/es';
 import { prose } from '../ui/kit';
 import { Icon } from '../ui/Icon';
 import { Pill } from './comments';
@@ -86,6 +87,37 @@ function Proposal({ view, busy, onApply, onSetAside }: { view: ProposalView; bus
   );
 }
 
+/** Under an ended answer: where its quotes are, and the words Vivarium does not find in the work. */
+function Places({ view }: { view: TurnView }) {
+  const p = usePalette();
+  return (
+    <>
+      {view.places.length ? (
+        <View testID={`places-${view.id}`} style={{ marginBottom: 8, gap: 4 }}>
+          <Text style={{ fontSize: 13, color: p.ink3 }}>{es.chat.places.found}</Text>
+          {view.places.map((place, index) => (
+            <Text key={index} style={{ fontSize: 14, lineHeight: 20, color: p.ink2 }}>
+              <Text style={[prose(false), { fontSize: 14, lineHeight: 20, color: p.ink }]}>{`«${place.quote}»`}</Text>
+              {`  ${place.label}`}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+      {view.missing.length ? (
+        <View testID={`missing-${view.id}`} style={{ flexDirection: 'row', gap: 8, marginBottom: 8, padding: 10, borderRadius: 12, backgroundColor: p.sunk }}>
+          <Icon name="circle-help" size={16} color={p.ink2} />
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={{ fontSize: 14, lineHeight: 20, color: p.ink }}>{es.chat.places.missing}</Text>
+            {view.missing.map((quote) => (
+              <Text key={quote} style={[prose(false), { fontSize: 14, lineHeight: 20, color: p.ink }]}>{`«${quote}»`}</Text>
+            ))}
+          </View>
+        </View>
+      ) : null}
+    </>
+  );
+}
+
 function Turn({ view, deciding, ctl }: { view: TurnView; deciding: string | null; ctl: ChatController }) {
   const p = usePalette();
   return (
@@ -102,6 +134,7 @@ function Turn({ view, deciding, ctl }: { view: TurnView; deciding: string | null
       ) : view.thinking ? (
         <Text testID="chat-thinking" style={{ marginBottom: 8, fontSize: 14, color: p.ink3 }}>{words.thinkingLine}</Text>
       ) : null}
+      <Places view={view} />
       {view.note ? <Text style={{ marginBottom: 8, fontSize: 13, color: p.ink3 }}>{view.note}</Text> : null}
       {view.proposals.map((proposal) => (
         <Proposal

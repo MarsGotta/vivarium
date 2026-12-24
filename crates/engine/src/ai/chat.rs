@@ -1,22 +1,26 @@
 //! Work-owned chat history and the data exchanged with the desktop.
 
+mod citations;
 mod decision;
 mod documents;
 mod live;
+mod opens;
 mod orient;
 mod run;
 mod selection;
 mod slot;
 mod tools;
 
+#[cfg(test)]
+pub(crate) use citations::settle as settle_citations;
 pub use documents::ChatPending;
 pub(crate) use documents::DocumentDecision;
 pub(super) use live::Plan as LivePlan;
 pub(super) use run::Scope;
-pub(crate) use run::{Kept, ProseProposal, Turn, TurnRecord, start, start_draft};
+pub(crate) use run::{DraftAsk, Kept, ProseProposal, Turn, TurnRecord, start, start_draft};
 pub(crate) use selection::ChatAnchor;
 pub(super) use slot::Slot;
-pub(super) use tools::{call, definitions, graph, outline_tool};
+pub(super) use tools::{call, definitions, outline_tool};
 
 use std::io;
 use std::path::Path;
@@ -25,6 +29,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::agent::SentContext;
+use crate::ai::desk::Receipt;
 use crate::payload::ReviewSelection;
 use crate::settings::Model;
 use crate::store::{Directory, review::Sidecar};
@@ -72,6 +77,65 @@ pub struct ChatTurn {
     #[ts(skip)]
     #[serde(default)]
     pub(crate) prepare: bool,
+    /// What the message of this turn carried of the work, each file in the revision it had: the next turn
+    /// sends again only what has changed since.
+    #[ts(skip)]
+    #[serde(default)]
+    pub(crate) given: Vec<Receipt>,
+    /// The words the answer quotes, each with where they are in the work, or with no place when Vivarium
+    /// does not find them.
+    #[serde(default)]
+    #[ts(as = "Option<Vec<ChatCitation>>", optional)]
+    pub citations: Vec<ChatCitation>,
+    /// The place the author asked to be taken to with this question.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub opens: Option<ChatPlace>,
+}
+
+/// Words an answer quotes, and where they are.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatCitation {
+    /// The words as the answer has them, without their quotation marks.
+    pub quote: String,
+    pub place: Option<ChatPlace>,
+}
+
+/// A place of the work the app can open.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatPlace {
+    pub kind: ChatPlaceKind,
+    /// The branch's or the root's id, or the document's file.
+    pub id: String,
+    /// What the author calls it.
+    pub label: String,
+    /// The words to show there, as the saved text has them.
+    pub quote: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum ChatPlaceKind {
+    Branch,
+    Root,
+    /// One of the work's own documents, such as the outline.
+    Document,
+}
+
+/// What the author has on the screen when she writes: only what the app shows her, never more.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatScreen {
+    /// The screen, in the app's own plain word for it.
+    pub view: String,
+    /// What is open in it: a branch's or a root's id, or a document's file.
+    pub open: Option<String>,
+    /// The words she has selected there, when she has not quoted them.
+    pub selected: Option<String>,
+    /// The first words of the paragraph the caret is in, or of the first one in sight.
+    pub near: Option<String>,
 }
 
 #[derive(Debug, Copy, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -150,6 +214,10 @@ pub enum ChatRequest {
         model: Option<Model>,
         /// The panel the author has open, as the UI names it.
         panel: Option<String>,
+        /// What she has on the screen.
+        #[serde(default)]
+        #[ts(optional)]
+        screen: Option<ChatScreen>,
         /// This question is «Preparar el equipo»: the team reads her notes and proposes its identity.
         #[serde(default)]
         prepare: Option<bool>,
@@ -160,6 +228,10 @@ pub enum ChatRequest {
         model: Option<Model>,
         /// The panel the author has open, as the UI names it.
         panel: Option<String>,
+        /// What she has on the screen.
+        #[serde(default)]
+        #[ts(optional)]
+        screen: Option<ChatScreen>,
     },
 }
 

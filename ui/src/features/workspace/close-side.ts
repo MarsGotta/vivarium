@@ -18,7 +18,7 @@ import { CloseProposalCard } from './close-proposal';
           <h2>{{ group.title }}@if (group.meta) {&ngsp;<span class="vv-meta">{{ group.meta }}</span>}</h2>
         </div>
         @for (proposal of group.items; track proposal.id) {
-          <vv-close-proposal [proposal]="proposal" [busy]="busy()" [undoable]="accepted().has(proposal.id)" (decision)="decision.emit({ id: proposal.id, choice: $event })" (undone)="undone.emit(proposal.id)" />
+          <vv-close-proposal [proposal]="proposal" [busy]="busy()" [issue]="issues().get(proposal.id) ?? null" [undoable]="accepted().has(proposal.id)" (decision)="decision.emit({ id: proposal.id, choice: $event })" (undone)="undone.emit(proposal.id)" />
         }
       </section>
     }
@@ -48,6 +48,8 @@ export class CloseSide {
   readonly busy = input(false);
   /** The proposals accepted in this session, which can be taken back. */
   readonly accepted = input<ReadonlySet<string>>(new Set());
+  /** Why the last decision on a proposal could not be done, by its id. */
+  readonly issues = input<ReadonlyMap<string, string>>(new Map());
   readonly undone = output<string>();
   readonly decision = output<{ id: string; choice: CloseDecision }>();
   protected readonly copy = es.cycleClose;

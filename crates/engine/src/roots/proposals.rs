@@ -840,7 +840,10 @@ fn proposal(
     let parts = split(text);
     let is_root = change.path != WHERE_WE_ARE;
     let Change {
-        quote, replacement, ..
+        quote,
+        replacement,
+        note,
+        ..
     } = change;
     let range = quoted_body_range(text, &quote, !is_root).ok_or_else(invalid)?;
     if quote == replacement || replacement.trim().is_empty() {
@@ -869,7 +872,7 @@ fn proposal(
             status: CloseStatus::Pending,
             voice: None,
             kind: CloseKind::Root,
-            note: None,
+            note,
         },
         target,
     ))
@@ -949,16 +952,37 @@ fn accepted_text(
     let range = quoted_body_range(&source, &proposal.quote, state)
         .ok_or(EngineError::ExternalEditConflict)?;
     let body = split(&source).body;
-    let actual = if state {
-        Target::State
+    let (section, actual) = if state {
+        (None, Target::State)
     } else {
-        section_target(body, range.start - (source.len() - body.len())).1
+        section_target(body, range.start - (source.len() - body.len()))
     };
-    if Some(&actual) != target {
+    if !still_there(proposal, section.as_deref(), &actual, target) {
         return Err(EngineError::ExternalEditConflict);
     }
     source.replace_range(range, replacement);
     Ok((source, Some(base)))
+}
+
+/// Whether the words a proposal quotes are where they were, though the text around them has changed since:
+/// accepting another proposal of the same section changes it, and so does the author's own hand. `section`
+/// and `actual` say where the quote is now, and `target` where it was.
+fn still_there(
+    proposal: &CloseProposal,
+    section: Option<&str>,
+    actual: &Target,
+    target: Option<&Target>,
+) -> bool {
+    let (Target::Root { ordinal: now, .. }, Some(Target::Root { ordinal: then, .. })) =
+        (actual, target)
+    else {
+        return Some(actual) == target;
+    };
+    if Some(actual) == target {
+        return true;
+    }
+    let same_section = now == then || (section.is_some() && section == proposal.section.as_deref());
+    same_section && vivarium_core::tells_its_passage(&proposal.quote)
 }
 
 /// The text of a root the proposal makes. The file is made only if nobody made one of that name since: a
@@ -1204,6 +1228,133 @@ mod tests {
             "2026-12-11T10:00:00Z",
         )?;
         assert_eq!(text, "---\ntype: Episode\ntitle: Uno\n---\n\nHola faro.\n");
+        Ok(())
+    }
+
+    type Test = Result<(), Box<dyn std::error::Error>>;
+    const ROOT: &str = "roots/characters/iris.md";
+    const FARO: (&str, &str) = ("Iris guarda el farol en casa.", "Iris ha perdido el farol.");
+    const BARCA: (&str, &str) = ("Nora no sospecha de ella.", "Nora ya sospecha de ella.");
+
+    /// A close with one card for each change of `body`, and the way to accept or write in the root.
+    struct Close {
+        folder: tempfile::TempDir,
+        work: Directory,
+        store: super::Store,
+        ids: Vec<String>,
+    }
+
+    impl Close {
+        fn of(body: &str, changes: &[(&str, &str)]) -> Result<Self, Box<dyn std::error::Error>> {
+            let folder = tempfile::tempdir()?;
+            std::fs::create_dir_all(folder.path().join("roots/characters"))?;
+            let source = format!("---\ntype: Character\ntitle: Iris\n---\n\n{body}");
+            std::fs::write(folder.path().join(ROOT), source)?;
+            let work = Directory::open(folder.path())?;
+            let mut store = super::Store::default();
+            let mut ids = Vec::new();
+            for (quote, replacement) in changes {
+                let change = super::Change {
+                    path: ROOT.to_owned(),
+                    quote: (*quote).to_owned(),
+                    replacement: (*replacement).to_owned(),
+                    note: None,
+                };
+                let mut record = super::Record::read(&work, "part.md")?;
+                ids.push(record.propose(&mut store, &work, change, &[])?);
+            }
+            Ok(Self {
+                folder,
+                work,
+                store,
+                ids,
+            })
+        }
+
+        fn accept(&mut self, at: usize) -> Result<(), super::EngineError> {
+            super::Record::read(&self.work, "part.md")?.decide(
+                &mut self.store,
+                &self.work,
+                "part.md",
+                &self.ids[at],
+                super::CloseDecision::Accept { edited: None },
+                "2026-12-23T23:29:00Z".to_owned(),
+            )
+        }
+
+        fn text(&self) -> std::io::Result<String> {
+            std::fs::read_to_string(self.folder.path().join(ROOT))
+        }
+
+        fn write(&self, from: &str, to: &str) -> std::io::Result<()> {
+            std::fs::write(
+                self.folder.path().join(ROOT),
+                self.text()?.replacen(from, to, 1),
+            )
+        }
+    }
+
+    /// Accepting one change of a root changes the text around the others: they are still accepted.
+    #[test]
+    fn every_change_of_one_root_can_be_accepted_one_after_the_other() -> Test {
+        for body in [
+            format!("{} {}\n", FARO.0, BARCA.0),
+            format!(
+                "## Hechos\n\n{}\n\n{}\n\n## Notas\n\nNada.\n",
+                FARO.0, BARCA.0
+            ),
+        ] {
+            for order in [[0, 1], [1, 0]] {
+                let mut close = Close::of(&body, &[FARO, BARCA])?;
+                close.accept(order[0])?;
+                close.accept(order[1])?;
+                let text = close.text()?;
+                assert!(text.contains(FARO.1) && text.contains(BARCA.1), "{text}");
+                assert!(!text.contains(FARO.0) && !text.contains(BARCA.0), "{text}");
+            }
+        }
+        Ok(())
+    }
+
+    /// The author writes beside the quoted words, or under a heading of hers before them: they are where they were.
+    #[test]
+    fn a_change_stands_when_she_writes_around_the_words_it_quotes() -> Test {
+        let body = format!("## Hechos\n\n{}\n", BARCA.0);
+        for (from, to) in [
+            ("## Hechos\n\n", "## Hechos\n\nLlueve en el puerto. "),
+            ("## Hechos", "## Antes\n\nLlueve.\n\n## Hechos"),
+        ] {
+            let mut close = Close::of(&body, &[BARCA])?;
+            close.write(from, to)?;
+            close.accept(0)?;
+            let text = close.text()?;
+            assert!(text.contains(to) && text.contains(BARCA.1), "{text}");
+        }
+        Ok(())
+    }
+
+    /// Words that changed, that are said twice or in another section, or too few to say which they are: the
+    /// change is not made and the root stays as she left it.
+    #[test]
+    fn a_change_does_not_stand_when_its_words_may_be_others() -> Test {
+        let body = format!("## Hechos\n\n{} Hoy no.\n\n## Notas\n\nNada.\n", BARCA.0);
+        let again = format!("Nada. {}", BARCA.0);
+        for (change, from, to) in [
+            (BARCA, "sospecha de", "se fía de"),
+            (BARCA, "Nada.", again.as_str()),
+            (BARCA, "Hechos", "Otros\n\nUno.\n\n## Más"),
+            (("Hoy no.", "Hoy sí."), "Nora", "Theo"),
+        ] {
+            let mut close = Close::of(&body, &[change])?;
+            close.write(from, to)?;
+            let left = close.text()?;
+            let refused = close.accept(0);
+            assert!(
+                matches!(refused, Err(super::EngineError::ExternalEditConflict)),
+                "{from} → {to}: {refused:?}"
+            );
+            assert_eq!(close.text()?, left);
+        }
         Ok(())
     }
 }

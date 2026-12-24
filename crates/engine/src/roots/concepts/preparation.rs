@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use vivarium_core::{RootHeader, split};
 
-use super::{RootSource, graph::mentioned_roots, reference_path, root_sources};
+use super::{RootSource, graph::mentions_in, reference_path, root_sources};
 use crate::kit::PreparationConfig;
 use crate::payload::PreparationRoot;
 use crate::store::Directory;
@@ -18,7 +18,7 @@ pub(crate) fn preparation_roots(
     locations: &Locations,
 ) -> Vec<PreparationRoot> {
     let roots = root_sources(work);
-    let planned = plan.map_or_else(BTreeSet::new, |text| mentioned_roots(&roots, text));
+    let planned = plan.map_or_else(BTreeSet::new, |text| mentions_in(&roots, text));
     let mut selected: BTreeMap<_, _> = roots
         .iter()
         .filter_map(|root| {

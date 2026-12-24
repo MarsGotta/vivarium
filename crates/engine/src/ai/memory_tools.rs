@@ -93,12 +93,12 @@ pub(super) fn definitions() -> Option<[Tool; 2]> {
     Some([
         proposal(
             PROPOSE_MEMORY,
-            "Proposes a change to a file that guides the team's later turns: its identity, how the author works with it, the notes of this work or one memory. It writes nothing: the proposal waits in the author's «Por revisar» tray until she accepts, edits or rejects it, and she is not interrupted. Use it only for what has no other home (a fact of the story goes to a root with propose_document, a rule of voice to the voice). Check read_memory and search_memory first, and never propose what the files already say.",
+            "Use this only for what has no other home, to change what guides the team's later turns: its identity, how the author works with it, this work's notes or one memory. Read read_memory and search_memory first. A story fact goes to a root with propose_document. It waits in «Por revisar» for her to accept.",
             schema::<ProposeMemory>()?,
         ),
         proposal(
             PROPOSE_SKILL,
-            "Proposes a new skill or a corrected SKILL.md of one of the author's skills. It writes nothing: the proposal waits in the author's «Por revisar» tray, and if she accepts, the version the skill had is archived beside it, never deleted.",
+            "Use this to propose a new skill or a corrected SKILL.md of one of the author's skills. It waits in «Por revisar» for her; if she accepts, the previous version is archived, never deleted.",
             schema::<ProposeSkill>()?,
         ),
     ])
@@ -117,7 +117,7 @@ pub(super) fn offered(prepare: bool) -> Option<Vec<Tool>> {
 fn notes_tool() -> Tool {
     read_tool(
         READ_AUTHOR_NOTES,
-        "Reads the notes the author keeps about how she works: her AGENTS.md at the root of her space, when there is one, and the files of her voice/ and practice/ folders. Takes no arguments.",
+        "Use this first when preparing the team: reads the author's notes on how she works, her AGENTS.md at the root of her space and the files of voice/ and practice/. Takes no arguments.",
         empty_schema(),
     )
 }
@@ -133,7 +133,7 @@ pub(super) fn call(server: &Vivarium, name: &str, arguments: JsonObject) -> Call
     match name {
         PROPOSE_MEMORY => propose_memory(server, work, &scope, arguments),
         PROPOSE_SKILL => propose_skill(server, work, &scope, arguments),
-        _ if scope.prepare && arguments.is_empty() => notes(work, &scope),
+        _ if scope.prepare && arguments.is_empty() => notes(server, work),
         _ => refused("that tool is not available now"),
     }
 }
@@ -315,7 +315,7 @@ fn folder_notes(space: &Directory, folder: &str) -> Vec<serde_json::Value> {
         .collect()
 }
 
-fn notes(work: &Directory, scope: &Scope) -> CallToolResult {
+fn notes(server: &Vivarium, work: &Directory) -> CallToolResult {
     let Ok(layers) = Layers::open(work) else {
         return refused("the author's layers cannot be opened");
     };
@@ -330,7 +330,7 @@ fn notes(work: &Directory, scope: &Scope) -> CallToolResult {
         .chain(&voice)
         .chain(&practice)
         .filter_map(|note| note["path"].as_str().map(str::to_owned));
-    scope.reading(read);
+    server.note(read);
     answer(
         serde_json::json!({ "agents": agents, "voice": voice, "practice": practice }).to_string(),
     )

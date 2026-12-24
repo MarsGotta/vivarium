@@ -7,8 +7,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 const file = (name) => new URL(name, import.meta.url);
 const cli = path.basename(process.argv[1]);
 const args = process.argv.slice(2);
-// Codex reads its prompt from stdin; the task comes first and the fixed layer after it, fenced.
-const prompt = cli === 'codex' && args.at(-1) === '-' ? readFileSync(0, 'utf8').split('\n\n--- BEGIN THE AUTHOR\'S MATERIAL ---')[0] : args.at(-1);
+// Both read what they are asked from stdin. Codex gets the fixed layer first, fenced, and the task after it.
+const asksOnStdin = args.at(-1) === '-' || args[0] === '-p';
+const said = asksOnStdin ? readFileSync(0, 'utf8') : '';
+const prompt = cli === 'codex' ? said.split('\n--- END THE AUTHOR\'S MATERIAL ---\n\n').at(-1) : said;
 const config = JSON.parse(readFileSync(file('consistency.json')));
 const log = (event) => console.log(JSON.stringify(event));
 const run = args.includes('exec') || args[0] === '-p';
@@ -87,7 +89,7 @@ async function check() {
   const tools = await mcp('tools/list');
   assert.deepEqual(tools.tools.map(({ name }) => name).sort(),
     ['begin_lens', 'list_branches', 'list_roots', 'list_scenes', 'list_skills', 'propose_comment', 'query_graph', 'read_branch', 'read_canon', 'read_character_functions', 'read_craft_metrics',
-      'read_decisions', 'read_knowledge', 'read_memory', 'read_notebook', 'read_preferences', 'read_root', 'read_scene', 'read_scene_checks', 'read_setups', 'read_skill', 'read_story_state', 'read_style', 'read_task_context', 'read_timeline', 'read_voice', 'read_where_we_are', 'read_work_document', 'search_canon', 'search_conversations', 'search_memory']);
+      'read_decisions', 'read_knowledge', 'read_memory', 'read_more', 'read_notebook', 'read_preferences', 'read_root', 'read_scene', 'read_scene_checks', 'read_setups', 'read_skill', 'read_story_state', 'read_style', 'read_task_context', 'read_timeline', 'read_voice', 'read_where_we_are', 'read_work_document', 'search_canon', 'search_conversations', 'search_memory', 'search_work']);
   if (config.failure === 'hold') await untilReleased();
   const branch = prompt.match(/branch id "([^"]+)"/)[1];
   let uses = 0;

@@ -373,7 +373,8 @@ fn presence_11_the_check_offers_only_reads_and_one_proposal_tool() -> Test {
             "read_scene",
             "read_branch",
             "list_roots",
-            "propose_presence"
+            "propose_presence",
+            "read_more"
         ]
     );
     let writes: Vec<&str> = offered
@@ -467,6 +468,24 @@ fn presence_12_the_prompt_treats_the_text_as_material_and_asks_only_for_quoted_p
     ] {
         assert!(prompt.contains(needed), "{needed}: {prompt}");
     }
+    Ok(())
+}
+
+/// A character the author keeps from the team is named in no check, and a relationship with one has
+/// nothing to look for.
+#[test]
+fn presence_13_a_character_kept_from_the_team_is_not_looked_for() -> Test {
+    let (space, engine) = tidewater(FIRST, SECOND)?;
+    let named = engine.presence_plan(WORK, &part())?.prompt(&[]);
+    assert!(named.contains(IRIS) && named.contains(NORA), "{named}");
+    let file = space.path().join(WORK).join(IRIS);
+    let source = fs::read_to_string(&file)?;
+    let never = source.replacen("type:", "x-vivarium-context: never\ntype:", 1);
+    fs::write(&file, never)?;
+    let named = engine.presence_plan(WORK, &part())?.prompt(&[]);
+    assert!(!named.contains(IRIS) && named.contains(NORA), "{named}");
+    let preview = engine.presence_preview(WORK, &relation())?;
+    assert_eq!((preview.scenes, preview.characters), (0, 0));
     Ok(())
 }
 

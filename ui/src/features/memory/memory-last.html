@@ -12,6 +12,10 @@
     }
     <span class="vv-meta">{{ copy.whereHeading }}</span>
     <pre class="where">{{ sent.whereText }}</pre>
+    @if (sent.material.length) {
+      <span class="vv-meta">{{ copy.materialHeading }}</span>
+      <p class="material">{{ sent.material.join(' · ') }}</p>
+    }
   } @else {
     <p class="vv-meta">{{ copy.lastNone }}</p>
   }

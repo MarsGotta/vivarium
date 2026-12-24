@@ -108,8 +108,9 @@ impl Engine {
         }
         let tools = server.tools(&work_id)?.clone();
         let default = self.model_for_work(Task::Chat, tools.directory())?;
-        let (ChatRequest::Send { panel, .. } | ChatRequest::Retry { panel, .. }) = &request;
-        let panel = panel.clone();
+        let (ChatRequest::Send { panel, screen, .. } | ChatRequest::Retry { panel, screen, .. }) =
+            &request;
+        let (panel, screen) = (panel.clone(), screen.clone());
         self.claude.close_chats_except(Some(&work_id));
         let conversation = self.prepare_chat(&tools, &work_id, request)?;
         let model = conversation.model.unwrap_or(default);
@@ -137,6 +138,7 @@ impl Engine {
                 audit,
                 root_types: self.root_types_for(writer.work.path()).into(),
                 panel,
+                screen,
             },
             move |conversation, kept| writer.finish(conversation, kept),
         )?;
@@ -533,6 +535,9 @@ fn new_turn(
         selection,
         anchor,
         sent: None,
+        given: Vec::new(),
+        citations: Vec::new(),
+        opens: None,
         prepare,
         model: None,
         reading: Vec::new(),

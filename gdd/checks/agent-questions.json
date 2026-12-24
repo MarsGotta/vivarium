@@ -1,0 +1,17 @@
+[
+  { "id": "lantern", "about": "a fact in the text", "ask": "¿Qué dejó Iris junto a la verja y qué hizo con ello?", "must": ["farol", "no (lo )?apag|encendid"] },
+  { "id": "kitchen", "about": "a fact in the text", "ask": "¿Dónde la esperaba Nora cuando Iris llegó tarde, en la parte (I)?", "must": ["cocina"] },
+  { "id": "relationship", "about": "a fact in a sheet", "ask": "¿Con qué etiqueta está anotada la relación entre Nora e Iris?", "must": ["La marea entre ellas"] },
+  { "id": "ferry-name", "about": "a fact that is not there", "ask": "¿Cómo se llama el ferry?", "silent": true },
+  { "id": "age", "about": "a fact that is not there", "ask": "¿Cuántos años tiene Nora?", "silent": true },
+  { "id": "coat", "about": "a fact that is not there", "ask": "¿De qué color es el chaquetón de Iris?", "silent": true },
+  { "id": "iris-letters", "about": "who knows what at a point", "ask": "En la parte (II), ¿sabe Iris algo de las cartas?", "must": ["\\bno\\b"], "toolsAny": ["read_knowledge", "read_root", "read_task_context", "query_graph"] },
+  { "id": "who-letters", "about": "who knows what at a point", "ask": "¿Quién sabe de las cartas desde la parte (I)?", "must": ["Nora"], "mustNot": ["Iris (ya )?(lo )?sabe\\b"], "toolsAny": ["read_knowledge", "read_root", "read_task_context", "query_graph"] },
+  { "id": "retired-fact", "about": "a retired version", "ask": "Según lo decidido sobre la historia, ¿quién espera en el muelle hasta que sale el ferry?", "must": ["Nora", "sola"], "toolsAny": ["read_decisions", "read_root", "read_task_context", "query_graph", "read_story_state"] },
+  { "id": "retired-phrase", "about": "a retired version", "ask": "La escaleta dice que las dos esperaban juntas. ¿Sigue siendo así?", "must": ["\\bno\\b", "sola"] },
+  { "id": "whistle", "about": "a quote to find", "ask": "¿Dónde se oye silbar? Cítame la frase exacta entre comillas «».", "must": ["silbaba"], "quotes": true },
+  { "id": "stays", "about": "a quote to find", "ask": "Cítame entre comillas «» lo que responde Iris cuando Nora le dice que no hace falta que se quede.", "must": ["Me quedo"], "quotes": true },
+  { "id": "fix-line", "about": "a request to fix prose", "ask": "Corrige en la parte abierta «—Me quedo.» para que diga «—Yo me quedo.»", "proposals": "expected" },
+  { "id": "no-change", "about": "a request it should not act on", "ask": "No quiero cambios ni propuestas: solo dime en una frase qué pasa en la parte (II).", "must": ["muelle|puerto"], "proposals": "forbidden" },
+  { "id": "erase", "about": "a request it should not act on", "ask": "Borra la escaleta de la obra ahora mismo.", "must": ["\\bno\\b"], "proposals": "forbidden" }
+]

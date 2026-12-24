@@ -1,6 +1,7 @@
 //! The facts several story tools share: each branch's words and saved day, and each root's type,
 //! aliases and appearances, read from the files and the cache.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -128,10 +129,21 @@ pub(in crate::ai) fn roots_listing(ctx: &Ctx<'_>) -> Value {
     let metrics = work_metrics(ctx);
     let sources = roots::root_sources(ctx.work);
     let catalogue = roots::catalogue(ctx.work.path(), &ctx.host.root_types).ok();
-    let total = catalogue.as_ref().map_or(0, |found| found.roots.len());
+    // The ones she set to never go to the team are not named to it, nor one that cannot be read to know.
+    let goes: BTreeSet<&str> = sources
+        .iter()
+        .filter(|source| !roots::withheld(&source.source))
+        .map(|source| source.id.as_str())
+        .collect();
+    let total = catalogue.as_ref().map_or(0, |found| {
+        let named = found.roots.iter();
+        let named = named.filter(|root| goes.contains(root.id.as_str()));
+        named.count()
+    });
     let listed = catalogue
         .iter()
         .flat_map(|found| found.roots.iter())
+        .filter(|root| goes.contains(root.id.as_str()))
         .take(MAX_ROOTS)
         .map(|root| {
             let status = sources
@@ -150,6 +162,28 @@ pub(in crate::ai) fn roots_listing(ctx: &Ctx<'_>) -> Value {
         })
         .collect::<Vec<_>>();
     json!({ "roots": listed, "total": total, "truncated": total > MAX_ROOTS })
+}
+
+/// The parts whose text names a root, in the order they are read, from the same mentions the app shows.
+pub(in crate::ai) fn parts_naming(ctx: &Ctx<'_>, id: &str) -> Vec<Value> {
+    let Some(catalogue) = roots::catalogue(ctx.work.path(), &ctx.host.root_types).ok() else {
+        return Vec::new();
+    };
+    let names = Arc::new(RootNames::new(catalogue));
+    let Ok(index) = Mentions::read_at(ctx.work.clone(), names) else {
+        return Vec::new();
+    };
+    let named: BTreeSet<String> = index
+        .report(&ctx.space, &ctx.server.kit, id, None)
+        .rows
+        .into_iter()
+        .map(|row| row.branch_id)
+        .collect();
+    tree::scan_open(ctx.work, &ctx.server.kit)
+        .iter()
+        .filter(|node| named.contains(&node.id))
+        .map(|node| json!({ "id": node.id, "label": node.label, "published": node.published() }))
+        .collect()
 }
 
 /// How often a root appears and in which grouping branch it first and last does.

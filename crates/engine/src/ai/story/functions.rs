@@ -2,6 +2,8 @@
 //! and the warnings that come from them, from the author's files alone. The close proposes a part's
 //! function from it; nothing here writes.
 
+use std::collections::BTreeSet;
+
 use rmcp::model::Tool;
 use serde_json::{Value, json};
 
@@ -27,12 +29,12 @@ pub(super) fn tools() -> Option<[Tool; 2]> {
     Some([
         read_tool(
             READ_CHARACTER_FUNCTIONS,
-            "What each character moves, part by part, as the author recorded it: for every part where the character appears, what it moves and in which arc (an arc is a root), or that it moves nothing, or that the part has not been looked at. Also the arcs the outline or a plan announced and the parts that advanced them, and the deterministic warnings: a character that appears in several parts in a row and moves nothing, an announced arc that does not advance. Takes an optional character root id.",
+            "Use this when you need what each character has moved: part by part, what it moved and in which arc, or nothing, or not looked at yet, with the arcs the plan announced and the warnings for one that moves nothing or an arc that stalls. Takes an optional character root id.",
             schema::<FunctionArgs>()?,
         ),
         read_tool(
             READ_SETUPS,
-            "The setups and payoffs of the story: a thread, an object or a promise that pays off in a scene with no earlier planting, and one planted in a scene whose payoff never comes, each with the part, the scene's place and the sentence where it is named. Takes no arguments.",
+            "Use this when the question is what the story planted or paid off: payoffs with no earlier planting and plantings never paid, each with the part, the scene and the sentence. Takes no arguments.",
             empty_schema(),
         ),
     ])
@@ -40,7 +42,8 @@ pub(super) fn tools() -> Option<[Tool; 2]> {
 
 /// What the tool answers: the strip of every character, or of the one asked for by its root id.
 pub(super) fn read(ctx: &Ctx<'_>, character: Option<&str>) -> Result<Value, String> {
-    let found = functions::read(ctx.work, &ctx.server.kit);
+    let mut found = functions::read(ctx.work, &ctx.server.kit);
+    keep_back(&mut found, &ctx.never);
     if !found.supported {
         return Ok(json!({ "supported": false, "characters": [] }));
     }
@@ -74,6 +77,17 @@ pub(super) fn read(ctx: &Ctx<'_>, character: Option<&str>) -> Result<Value, Stri
             .filter(|line| found.parts.iter().zip(&readable).any(|(part, may)| *may && (part.id == line.part || part.label == line.part)))
             .map(|line| json!({ "part": line.part, "line": line.line })).collect::<Vec<_>>(),
     }))
+}
+
+/// Leaves out what is about a root the author keeps from the team, before anything is counted.
+fn keep_back(found: &mut StoryFunctions, never: &BTreeSet<String>) {
+    let goes = |id: &str| !never.contains(id);
+    found.characters.retain(|row| goes(&row.id));
+    found.arcs.retain(|arc| goes(&arc.id));
+    found.warnings.retain(|warning| match warning {
+        FunctionWarning::QuietCharacter { root_id, .. }
+        | FunctionWarning::StalledArc { root_id, .. } => goes(root_id),
+    });
 }
 
 fn characters(

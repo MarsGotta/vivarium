@@ -109,6 +109,11 @@ h2 .vv-meta {
   gap: var(--vv-s3);
 }
 
+.notice {
+  flex-basis: 100%;
+  font-size: var(--vv-text-ui);
+}
+
 .grow {
   flex: 1 1 auto;
 }

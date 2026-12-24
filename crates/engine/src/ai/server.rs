@@ -2,9 +2,9 @@
 //! run. A request that does not carry the token is refused before anything else looks at it.
 
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::Sender;
+use std::sync::{Arc, Mutex};
 
 use axum::Router;
 use axum::extract::{Request, State};
@@ -22,14 +22,13 @@ use rmcp::{ErrorData as McpError, RoleServer, ServerHandler};
 use tokio_util::sync::CancellationToken;
 use vivarium_core::Kit;
 
-use super::{CommentWriter, Now, agent_tools, chat, review::Scope, skill_tools, story, tools};
-use crate::engine::EngineEvent;
+use super::desk::{self, Desk, Handed, Receipt};
+use super::{CommentWriter, Now, chat, faults, instructions, needs, review::Scope, story, tools};
+use crate::engine::{EngineEvent, lock};
 use crate::{store::Directory, tree};
 
 /// The path the tools are served on.
 pub(super) const PATH: &str = "/mcp";
-
-const INSTRUCTIONS: &str = "Vivarium's tools for the work the author has open. Read it with list_branches, read_branch and read_where_we_are, and leave what you notice with propose_comment. Nothing here writes the author's text.";
 
 /// What a tool call works on: the open work, the tools it may call, and the channel the app listens to.
 #[derive(Clone)]
@@ -53,6 +52,13 @@ pub(crate) struct Vivarium {
     pub(super) view_marks: Option<Arc<super::view_marks::Scope>>,
     /// How many tool calls have reached this server since it started, whatever it answered.
     pub(super) calls: Arc<AtomicUsize>,
+    /// What the model of this run has been handed whole: each run starts with nothing. A live
+    /// conversation's is in its slot.
+    desk: Arc<Desk>,
+    /// What the call being answered hands over, until all of it has gone out.
+    handed: Arc<Mutex<Handed>>,
+    /// Whether the run tells a decision's new version place by place, which its writer checks itself.
+    pub(super) propagating: bool,
 }
 
 impl Vivarium {
@@ -71,7 +77,7 @@ impl Vivarium {
             events,
             now,
             write,
-            tools: Arc::new(tools::all(false)?),
+            tools: offer(tools::all(false)?)?,
             scope: None,
             chat: None,
             close: None,
@@ -82,6 +88,9 @@ impl Vivarium {
             story: None,
             view_marks: None,
             calls: Arc::default(),
+            desk: Arc::default(),
+            handed: Arc::default(),
+            propagating: false,
         })
     }
 
@@ -96,11 +105,12 @@ impl Vivarium {
     }
 
     pub(super) fn for_review(mut self, scope: Arc<Scope>) -> Option<Self> {
-        self.tools = Arc::new(if scope.discussion.is_some() {
+        self.desk = Arc::default();
+        self.tools = offer(if scope.discussion.is_some() {
             tools::discussion_tools()?
         } else {
             tools::all(true)?
-        });
+        })?;
         self.scope = Some(scope);
         Some(self)
     }
@@ -135,9 +145,17 @@ impl Vivarium {
     /// the tools answer for.
     pub(super) fn for_chat_slot(mut self, slot: chat::Slot) -> Option<Self> {
         let scope = slot.get();
-        self.tools = Arc::new(tools::for_chat(scope.drafting, scope.prepare)?);
+        self.tools = offer(tools::for_chat(scope.drafting, scope.prepare)?)?;
+        self.desk = slot.desk();
         self.chat = Some(slot);
         Some(self)
+    }
+
+    /// Whether the review under way may comment on `branch` yet, for the tests of what it has read.
+    #[cfg(test)]
+    pub(crate) fn may_comment_on(&self, branch: &str) -> bool {
+        let scope = self.scope.as_ref();
+        scope.is_some_and(|scope| scope.permits_write(std::path::Path::new(branch)))
     }
 
     /// The server as a chat answering the turn `turn_id` sees it, for the tests of what it may read.
@@ -159,6 +177,34 @@ impl Vivarium {
         self.for_chat(Arc::new(scope))
     }
 
+    /// The server as a draft of `branch` sees it, for the tests of what it may propose.
+    #[cfg(test)]
+    pub(crate) fn drafting(self, branch: &str) -> Option<Self> {
+        let mut scope = chat::Scope::for_test(branch, "turn");
+        scope.drafting = true;
+        self.for_chat(Arc::new(scope))
+    }
+
+    /// The server as a close of `branch` sees it, or a propagation, which keeps what it is given
+    /// through `write`, for the tests of what it may propose.
+    #[cfg(test)]
+    pub(crate) fn closing(
+        self,
+        branch: &str,
+        write: super::close::Writer,
+        propagation: bool,
+    ) -> Option<Self> {
+        let scope = Arc::new(super::close::Scope {
+            write,
+            ..super::close::Scope::for_test(branch, CancellationToken::new())
+        });
+        if propagation {
+            self.for_propagation(scope)
+        } else {
+            self.for_close(scope)
+        }
+    }
+
     /// The server as the chat of «Preparar el equipo» sees it, for the tests of its one extra read.
     #[cfg(test)]
     pub(crate) fn preparing(self, branch: &str, turn_id: &str) -> Option<Self> {
@@ -173,45 +219,53 @@ impl Vivarium {
     }
 
     pub(super) fn for_close(mut self, scope: Arc<super::close::Scope>) -> Option<Self> {
+        self.desk = Arc::default();
         self.close = Some(scope);
-        self.tools = Arc::new(tools::for_close()?);
+        self.tools = offer(tools::for_close()?)?;
         Some(self)
     }
 
     /// A run that proposes, place by place, the change that tells a replaced version no more.
     pub(super) fn for_propagation(mut self, scope: Arc<super::close::Scope>) -> Option<Self> {
+        self.desk = Arc::default();
         self.close = Some(scope);
-        self.tools = Arc::new(tools::for_propagation()?);
+        self.propagating = true;
+        self.tools = offer(tools::for_propagation()?)?;
         Some(self)
     }
 
     pub(super) fn for_migration(mut self, scope: Arc<super::migration::Scope>) -> Option<Self> {
+        self.desk = Arc::default();
         self.migration = Some(scope);
-        self.tools = Arc::new(tools::for_migration()?);
+        self.tools = offer(tools::for_migration()?)?;
         Some(self)
     }
 
     pub(super) fn for_canon(mut self, scope: Arc<super::canon::Scope>) -> Option<Self> {
+        self.desk = Arc::default();
         self.canon = Some(scope);
-        self.tools = Arc::new(tools::for_canon()?);
+        self.tools = offer(tools::for_canon()?)?;
         Some(self)
     }
 
     pub(super) fn for_presence(mut self, scope: Arc<super::presence::Scope>) -> Option<Self> {
+        self.desk = Arc::default();
         self.presence = Some(scope);
-        self.tools = Arc::new(tools::for_presence()?);
+        self.tools = offer(tools::for_presence()?)?;
         Some(self)
     }
 
     pub(super) fn for_lessons(mut self, scope: Arc<super::lessons::Scope>) -> Option<Self> {
+        self.desk = Arc::default();
         self.lessons = Some(scope);
-        self.tools = Arc::new(tools::for_lessons()?);
+        self.tools = offer(tools::for_lessons()?)?;
         Some(self)
     }
 
     /// A run on one document of the author's that proposes the marks its view recognises.
     pub(super) fn for_view_marks(mut self, scope: Arc<super::view_marks::Scope>) -> Option<Self> {
-        self.tools = Arc::new(super::view_marks::tools(&scope.ask)?);
+        self.desk = Arc::default();
+        self.tools = offer(super::view_marks::tools(&scope.ask)?)?;
         self.view_marks = Some(scope);
         Some(self)
     }
@@ -265,6 +319,20 @@ impl Vivarium {
             .unwrap_or_default()
     }
 
+    /// The rationales of the prose the chat's reply proposes, for the tests of what the tools say.
+    #[cfg(test)]
+    pub(crate) fn held_prose(&self) -> Vec<String> {
+        self.chat()
+            .map(|chat| chat.held_prose())
+            .unwrap_or_default()
+    }
+
+    /// The kit the tools read, for the tests of what reads it beside them.
+    #[cfg(test)]
+    pub(crate) fn kit(&self) -> &Kit {
+        &self.kit
+    }
+
     /// The tools this server offers: each name with whether it only reads, for the tests of a scope.
     #[cfg(test)]
     pub(crate) fn offered(&self) -> Vec<(String, bool)> {
@@ -277,6 +345,48 @@ impl Vivarium {
                     .and_then(|annotations| annotations.read_only_hint)
                     == Some(true);
                 (tool.name.to_string(), reads)
+            })
+            .collect()
+    }
+
+    /// The same work's tools for a run of their own: with nothing handed to it yet.
+    #[cfg(test)]
+    pub(crate) fn apart(&self) -> Self {
+        Self {
+            desk: Arc::default(),
+            handed: Arc::default(),
+            ..self.clone()
+        }
+    }
+
+    /// Whether the model was handed the whole answer of the read called `tool`, for the tests.
+    #[cfg(test)]
+    pub(crate) fn handed_whole(&self, tool: &str) -> bool {
+        self.has_read(tool)
+    }
+
+    /// What the author has been told the team read so far, when this server is a chat's.
+    #[cfg(test)]
+    pub(crate) fn told_as_read(&self) -> Vec<String> {
+        self.chat()
+            .map(|chat| chat.read_so_far())
+            .unwrap_or_default()
+    }
+
+    /// What the run tells the model it is for.
+    #[cfg(test)]
+    pub(crate) fn told_at_start(&self) -> &'static str {
+        instructions::of(self)
+    }
+
+    /// The descriptions of the tools this run offers, each with its tool.
+    #[cfg(test)]
+    pub(crate) fn descriptions(&self) -> Vec<(String, String)> {
+        self.tools
+            .iter()
+            .map(|tool| {
+                let said = tool.description.as_deref().unwrap_or_default();
+                (tool.name.to_string(), said.to_owned())
             })
             .collect()
     }
@@ -306,31 +416,172 @@ impl Vivarium {
         (result, outcome)
     }
 
+    /// Says, once the answer being given has gone out whole, that the team read `labels`.
+    pub(super) fn note(&self, labels: impl IntoIterator<Item = String>) {
+        lock(&self.handed).labels.extend(labels);
+    }
+
+    /// Says, once the answer being given has gone out whole, that it was the file `id` as `source` has it.
+    pub(super) fn note_file(&self, id: &str, source: &str) {
+        lock(&self.handed).receipts.push(Receipt::file(id, source));
+    }
+
+    /// What the read called `name` answers, for the message that starts a run, with what it hands over.
+    pub(super) fn ahead(
+        &self,
+        name: &str,
+        arguments: &serde_json::Value,
+    ) -> Result<(String, Handed), String> {
+        let call = self.for_one_call();
+        let arguments = arguments.as_object().cloned().unwrap_or_default();
+        let asked = reads_archive(name, &arguments);
+        let result = tools::call(&call, name, arguments);
+        let mut handed = std::mem::take(&mut *lock(&call.handed));
+        handed.archive = read_archive(asked, &result);
+        let text = match result.content.as_slice() {
+            [ContentBlock::Text(text)] => text.text.clone(),
+            _ => return Err(format!("{name} did not answer with text")),
+        };
+        if result.is_error == Some(true) {
+            Err(text)
+        } else {
+            Ok((text, handed))
+        }
+    }
+
+    /// The server for one call: what that call hands over is its own, whatever else is being answered.
+    fn for_one_call(&self) -> Self {
+        Self {
+            handed: Arc::default(),
+            ..self.clone()
+        }
+    }
+
+    /// Says that the engine could not write what a proposal asked for: no fault of the agent's, and the
+    /// run cannot be taken for finished.
+    pub(super) fn broke(&self) {
+        lock(&self.handed).broke = true;
+    }
+
+    /// Whether this run may call the tool `name`.
+    pub(super) fn offers(&self, name: &str) -> bool {
+        self.tools.iter().any(|tool| tool.name == name)
+    }
+
+    /// The proposals this run has already been asked to look at again.
+    pub(super) fn asked(&self) -> &faults::Seen {
+        &self.desk.asked
+    }
+
+    /// Puts in front of the model what its first message already carries, before it asks for anything.
+    pub(super) fn give(&self, receipts: impl IntoIterator<Item = Receipt>) {
+        self.desk.deliver(receipts);
+    }
+
+    /// Whether the model has the file `id` in front of it as `source` has it now.
+    pub(super) fn has_file(&self, id: &str, source: &str) -> bool {
+        self.has(&Receipt::file(id, source))
+    }
+
+    /// Whether the model was handed the whole answer of the read called `tool`.
+    pub(super) fn has_read(&self, tool: &str) -> bool {
+        self.has(&Receipt::read(tool))
+    }
+
+    /// Whether the model was handed `what`, as it is now or as it was.
+    pub(super) fn had(&self, what: &str) -> bool {
+        self.desk.had(what) || self.chat().is_some_and(|chat| chat.had_been_given(what))
+    }
+
+    fn has(&self, receipt: &Receipt) -> bool {
+        self.desk.has(receipt) || self.chat().is_some_and(|chat| chat.was_given(receipt))
+    }
+
     fn run_tool(&self, name: &str, arguments: rmcp::model::JsonObject) -> CallToolResult {
-        if !self.tools.iter().any(|tool| tool.name == name) {
+        if !self.offers(name) {
             return tools::refused(format!("there is no tool called {name}"));
+        }
+        if name == desk::READ_MORE {
+            return self.read_more(arguments);
+        }
+        if let Some(missing) = needs::missing(self, name, &arguments) {
+            if let Some(chat) = self.chat() {
+                chat.tool_called(name, false);
+            }
+            return tools::refused(missing);
         }
         let read_target = self.scope.as_ref().is_some_and(|scope| {
             name == "read_branch"
                 && arguments.get("branch").and_then(serde_json::Value::as_str)
                     == Some(&scope.branch)
         });
-        // A refused read, other than the read of the branch under review, is told to the agent, which
-        // goes on with what it has: it is no failure of the run (a bad root, another branch, a skill that
-        // is not there). A refused proposal, or a refused read of the branch itself, still is.
-        let outside_read = !read_target && is_read(name);
         let asked = reads_archive(name, &arguments);
-        let result = tools::call(self, name, arguments);
+        let call = self.for_one_call();
+        let result = tools::call(&call, name, arguments);
         let archive = read_archive(asked, &result);
         // tool:after — the engine's own event: the chat's turn counts the call for its journal.
         if let Some(chat) = self.chat() {
             chat.tool_called(name, archive && result.is_error != Some(true));
         }
+        let mut handed = std::mem::take(&mut *lock(&call.handed));
+        // A refusal is told to the agent, which goes on with what it has: a bad root, a quote that is not
+        // there or an argument it got wrong is no failure of the run. What the engine could not write is.
         if let Some(scope) = &self.scope {
-            let failed = result.is_error == Some(true) && !outside_read;
-            scope.record_tool(name, read_target, failed);
+            let refused = result.is_error == Some(true);
+            scope.record_tool(name, read_target, refused);
+            if handed.broke {
+                scope.fail();
+            }
         }
-        result
+        handed.target = read_target;
+        handed.receipts.push(Receipt::read(name));
+        handed.archive = archive;
+        self.hand_over(result, handed)
+    }
+
+    /// The answer as the model gets it: whole when it fits, and its first page when it does not. What it
+    /// hands over counts now or with its last page.
+    fn hand_over(&self, result: CallToolResult, handed: Handed) -> CallToolResult {
+        if result.is_error == Some(true) {
+            return result;
+        }
+        let long = match result.content.as_slice() {
+            [ContentBlock::Text(text)] if desk::is_long(&text.text) => Some(text.text.clone()),
+            _ => None,
+        };
+        let Some(text) = long else {
+            self.received(handed);
+            return result;
+        };
+        if let Some(chat) = self.chat() {
+            chat.reading_partly(&handed.labels);
+        }
+        CallToolResult::success(vec![ContentBlock::text(self.desk.hold(&text, handed))])
+    }
+
+    fn received(&self, handed: Handed) {
+        if let Some(scope) = self.scope.as_ref().filter(|_| handed.target) {
+            scope.read_whole();
+        }
+        self.desk.deliver(handed.receipts);
+        if let Some(chat) = self.chat() {
+            chat.reading(handed.labels);
+        }
+    }
+
+    fn read_more(&self, arguments: rmcp::model::JsonObject) -> CallToolResult {
+        if let Some(chat) = self.chat() {
+            chat.tool_called(desk::READ_MORE, false);
+        }
+        match self.desk.more(arguments) {
+            Ok(page) => {
+                if let Some(handed) = page.whole {
+                    self.received(handed);
+                }
+                CallToolResult::success(vec![ContentBlock::text(page.text)])
+            }
+            Err(why) => tools::refused(why),
+        }
     }
 
     /// The file of the branch `id`, when `id` names a branch of the open work: nothing outside the
@@ -343,12 +594,10 @@ impl Vivarium {
     }
 }
 
-/// Whether a tool only reads, so that a refusal of it is told to the agent and is no failure of the run.
-fn is_read(name: &str) -> bool {
-    name.starts_with("read_")
-        || name.starts_with("list_")
-        || skill_tools::handles(name)
-        || agent_tools::handles(name)
+/// The tools a run is offered, with the one that goes on with a long answer.
+fn offer(mut tools: Vec<Tool>) -> Option<Arc<Vec<Tool>>> {
+    tools.push(desk::definition()?);
+    Some(Arc::new(tools))
 }
 
 /// Whether a read asks for a file below an `archive` folder, where a bring-in keeps the originals.
@@ -367,24 +616,16 @@ fn read_archive(asked: bool, result: &CallToolResult) -> bool {
 }
 
 /// The keys under which a read names the file a piece of what it returns comes from.
-const SOURCE_KEYS: [&str; 5] = ["id", "path", "file", "source", "resource"];
+const SOURCE_KEYS: [&str; 11] = [
+    "id", "path", "file", "source", "resource", "root", "branch", "arcId", "speaker", "target",
+    "document",
+];
+/// The folder a bring-in keeps the originals in, as a read whose items carry only names says it.
+pub(super) const ARCHIVE: &str = "roots/archive";
 
 /// Whether a read returned text it says comes from a file below an `archive` folder, whatever it was
 /// asked: a search or a bundle can bring an original of the bring-in without being given its path.
 fn returns_archive(result: &CallToolResult) -> bool {
-    fn names_archive(value: &serde_json::Value) -> bool {
-        match value {
-            serde_json::Value::Object(fields) => fields.iter().any(|(key, value)| {
-                let source = SOURCE_KEYS.contains(&key.as_str())
-                    && value.as_str().is_some_and(|path| {
-                        path.len() <= 300 && path.split('/').any(|part| part == "archive")
-                    });
-                source || names_archive(value)
-            }),
-            serde_json::Value::Array(items) => items.iter().any(names_archive),
-            _ => false,
-        }
-    }
     result.is_error != Some(true)
         && result.content.iter().any(|block| match block {
             ContentBlock::Text(text) => serde_json::from_str::<serde_json::Value>(&text.text)
@@ -393,28 +634,25 @@ fn returns_archive(result: &CallToolResult) -> bool {
         })
 }
 
+/// Whether something in what a read returned says it comes from a file of the archive.
+pub(super) fn names_archive(value: &serde_json::Value) -> bool {
+    match value {
+        serde_json::Value::Object(fields) => fields.iter().any(|(key, value)| {
+            let source = SOURCE_KEYS.contains(&key.as_str())
+                && value.as_str().is_some_and(|path| {
+                    path.len() <= 300 && path.split('/').any(|part| part == "archive")
+                });
+            source || names_archive(value)
+        }),
+        serde_json::Value::Array(items) => items.iter().any(names_archive),
+        _ => false,
+    }
+}
+
 impl ServerHandler for Vivarium {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
-            .with_instructions(if let Some(scope) = &self.view_marks {
-                scope.instructions()
-            } else if self.lessons.is_some() {
-                "Read what the author rejected with read_rejections. Submit a preference with her before and after with propose_preference, for her decision."
-            } else if self.presence.is_some() {
-                "Read the scenes with list_scenes, read_scene and read_branch, and the characters with list_roots. Submit who is present in a scene, with a quote that shows it, with propose_presence for the author's decision."
-            } else if self.canon.is_some() {
-                "Read the work's canon with read_canon and search_canon. Submit who speaks each line with propose_attribution for the author's decision."
-            } else if self.migration.is_some() {
-                "Read the author's existing folder with Vivarium's tools. Submit the relationships and the secrets with propose_group for the author's decision."
-            } else if self.close.is_some() {
-                "Read the work with Vivarium's tools. Submit root and state changes with propose_change, and voice changes with propose_voice, for the author's decision."
-            } else if self.chat.is_some() {
-                "Vivarium's read-only work context and proposal tools. Proposals await the author's decision."
-            } else if self.scope.as_ref().is_some_and(|scope| scope.discussion.is_some()) {
-                "Read the active conversation with read_thread and answer it with reply_to_comment."
-            } else {
-                INSTRUCTIONS
-            })
+            .with_instructions(instructions::of(self))
     }
 
     async fn list_tools(

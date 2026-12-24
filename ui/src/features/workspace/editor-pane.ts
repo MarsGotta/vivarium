@@ -333,6 +333,7 @@ export class EditorPane {
     this.followOutlineLinks();
     this.followPreparation();
     this.followMentionDestination();
+    this.followQuoteDestination();
     this.destroy.onDestroy(() => this.stop());
   }
 
@@ -421,6 +422,17 @@ export class EditorPane {
         untracked(() => this.prose?.goToMention(to.row));
         this.store.mentionDestination.set(null);
       }
+    });
+  }
+
+  private followQuoteDestination(): void {
+    effect(() => {
+      const to = this.store.quoteDestination();
+      if (!this.editorReady() || !to || to.loaded !== this.store.loaded()) return;
+      untracked(() => {
+        if (this.prose && !this.prose.goToQuote(to.quote, to.byItself)) to.missed();
+        this.store.quoteDestination.set(null);
+      });
     });
   }
 

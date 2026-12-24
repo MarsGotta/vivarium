@@ -1,5 +1,5 @@
 import { Injectable, computed, effect, inject, signal, type WritableSignal } from '@angular/core';
-import type { AddOption, ArchivedBranch, Block, BlockEdit, BranchMove, BranchNode, BranchStatus, BranchView, CommentAction, CommentCard, CommentReceipt, CopyReceipt, DeletedFile, Follow, MentionRow, MetricsDraft, NamedOutcome, OutputsReceipt, OutsideChange, PartCoverView, PlaceKind, PublicationChange, PublishReceipt, RootSummary, SceneAction, SceneReceipt, TreeEdit, VersionInfo, VersionList, WhereWeAre, WorkView } from '../engine/bindings';
+import type { AddOption, ArchivedBranch, ChatPlace, Block, BlockEdit, BranchMove, BranchNode, BranchStatus, BranchView, CommentAction, CommentCard, CommentReceipt, CopyReceipt, DeletedFile, Follow, MentionRow, MetricsDraft, NamedOutcome, OutputsReceipt, OutsideChange, PartCoverView, PlaceKind, PublicationChange, PublishReceipt, RootSummary, SceneAction, SceneReceipt, TreeEdit, VersionInfo, VersionList, WhereWeAre, WorkView } from '../engine/bindings';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { type SaveResult, SaveScheduler, WINDOW_TIMERS } from '../rules/autosave';
@@ -56,7 +56,7 @@ export class Loaded {
 }
 
 /** What the workspace is asked to put in its centre: a place of the work, a root, the close of a part's cycle, or whatever holds a form she left half filled in. */
-export type PlaceRequest = { place: { kind: PlaceKind; id: string } } | { rootId: string } | { close: string } | { form: () => Promise<unknown> };
+export type PlaceRequest = { place: { kind: PlaceKind; id: string } } | { rootId: string } | { close: string } | { passage: ChatPlace; byItself: boolean; missed: () => void } | { form: () => Promise<unknown> };
 
 /** The author's text and the file disagree: another program changed the file. */
 export interface Conflict {
@@ -171,6 +171,8 @@ export class WorkStore {
   /** A place or a root the Settings window asked for, once its work is open: the workspace opens it and clears this. */
   readonly openRequest = signal<PlaceRequest | null>(null);
   readonly mentionDestination = signal<{ loaded: Loaded; row: MentionRow } | null>(null);
+  /** Words the editor is asked to select once it shows the part; `missed` is told when it does not say them. */
+  readonly quoteDestination = signal<{ loaded: Loaded; quote: string; byItself: boolean; missed: () => void } | null>(null);
   readonly commentCards = signal<CommentCard[] | null>(null);
   readonly activeComment = signal<string | null>(null);
   readonly current = computed(() => {
@@ -380,6 +382,14 @@ export class WorkStore {
       loaded,
       row: { branchId: id, revision: loaded.revision, location: '', sentence, formerName: null, excerpt: null, paragraph: block, start: 0, end: 0 },
     });
+  }
+
+  /** Opens a part or a document and takes the editor to the words `quote`, when it has one: `byItself` without her click. */
+  async openBranchAtQuote(id: string, quote: string | null, byItself: boolean, missed: () => void): Promise<void> {
+    await this.openBranch(id);
+    const loaded = this.loaded();
+    if (quote === null || loaded?.view.id !== id || this.roots.active()) return;
+    this.quoteDestination.set({ loaded, quote, byItself, missed });
   }
 
   metricsDraft(): MetricsDraft | null {
@@ -1268,6 +1278,7 @@ export class WorkStore {
   /** Shows a branch in the editor. `keepHistory` is for a change the engine made to the part already in it: what was typed stays undoable. */
   private show(view: BranchView, keepHistory = false): void {
     this.mentionDestination.set(null);
+    this.quoteDestination.set(null);
     if (this.loaded()?.view.id !== view.id) {
       this.versions.set(null);
       this.bridge.editor?.letParagraphGo();

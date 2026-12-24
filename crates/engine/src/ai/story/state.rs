@@ -1,15 +1,16 @@
 //! `read_story_state`: one snapshot of where the story stands, from the files and the index.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use serde_json::{Value, json};
 use vivarium_core::split;
 
+use super::decisions::{plot_decisions, still_told};
 use super::facts::{BranchFact, branch_facts, work_metrics};
 use super::timeline::open_threads;
-use super::{Ctx, clip, day};
-use crate::index::HealthIndex;
+use super::{Ctx, clip, day, withheld};
+use crate::index::{HealthFinding, HealthIndex};
 use crate::roots;
 use crate::store::review;
 
@@ -56,10 +57,11 @@ fn not_propagated(ctx: &Ctx<'_>) -> Value {
     let Some(config) = crate::kit::decisions(&ctx.server.kit) else {
         return json!([]);
     };
-    let told: Vec<Value> = crate::decisions::plot_decisions(ctx.work, &config)
+    let decisions = plot_decisions(ctx, &config);
+    let told: Vec<Value> = decisions
         .iter()
-        .filter_map(|decision| {
-            let places = crate::decisions::places(ctx.work, &ctx.server.kit, &config, decision);
+        .zip(still_told(ctx, &config, &decisions))
+        .filter_map(|(decision, places)| {
             (!places.is_empty()).then(
                 || json!({ "id": decision.id, "name": decision.name, "places": places.len() }),
             )
@@ -208,16 +210,43 @@ fn pending(ctx: &Ctx<'_>, facts: &[BranchFact]) -> Value {
 
 /// The findings that change what the story says: a missing document, a root that cannot be read, a
 /// broken link, the same alias for two roots.
+/// Whether a finding names no root the author keeps from the team, in what it says of several at once.
+/// A root whose header cannot be read cannot say that it may go, so its finding is only for her.
+fn goes(finding: &HealthFinding, never: &BTreeSet<String>, names: &BTreeSet<String>) -> bool {
+    match finding {
+        // What waits in the archive comes with its headers, and only she can bring it back.
+        HealthFinding::MalformedRoot { .. } | HealthFinding::ArchivedRoots { .. } => false,
+        HealthFinding::RepeatedAlias { root_ids, .. } => {
+            !root_ids.iter().any(|id| never.contains(id))
+        }
+        HealthFinding::AliasInName { names: others, .. } => {
+            !others.iter().any(|name| names.contains(name))
+        }
+        // These name at most one root, by its id, which is looked at apart.
+        HealthFinding::MissingFile { .. }
+        | HealthFinding::BrokenLink { .. }
+        | HealthFinding::ConnectionDown { .. }
+        | HealthFinding::DictationModelPartial { .. }
+        | HealthFinding::IgnoredType { .. }
+        | HealthFinding::IndexStale { .. }
+        | HealthFinding::LinksNowhere { .. } => true,
+    }
+}
+
 fn health(ctx: &Ctx<'_>) -> Value {
     let found = HealthIndex::default()
         .query(ctx.work, &ctx.host.root_types)
         .unwrap_or_default();
-    let listed = found
+    let names = withheld::names(ctx.work);
+    let mut found: Vec<Value> = found
         .iter()
-        .take(MAX_LISTED)
+        .filter(|finding| goes(finding, &ctx.never, &names))
         .filter_map(|finding| serde_json::to_value(finding).ok())
-        .collect::<Vec<_>>();
-    json!({ "count": found.len(), "findings": listed })
+        .filter(|finding| !withheld::is_about(finding, &ctx.never))
+        .collect();
+    let count = found.len();
+    found.truncate(MAX_LISTED);
+    json!({ "count": count, "findings": found })
 }
 
 /// What the story has left open (its threads), and what was planted in one part and has not come

@@ -57,8 +57,9 @@ test('packs-1, packs-2, packs-3, packs-5, packs-8 · a review begins from the pa
     assert.equal(pack.part.published, false);
     assert.ok(pack.decisions && pack.preferences && pack.whoKnowsWhat && pack.caps && pack.threads);
     assert.equal(pack.outline, undefined, 'a review does not plan');
-    assert.equal(pack.previousPart.part.withheld, true, 'the review reads only its own part');
-    assert.equal(pack.previousPart.part.end, undefined);
+    assert.equal(pack.previousPart.part.withheld, undefined, 'what is published is established fact, and a review is given it');
+    assert.equal(pack.previousPart.part.draft, false);
+    assert.ok(pack.previousPart.part.end.length > 0);
     for (const piece of Object.keys(pack).filter((key) => !['task', 'branch', 'scene', 'omitted', 'fullReads', 'note'].includes(key))) {
       assert.ok(pack.fullReads[piece], `${piece} names the read that gives it whole`);
     }
@@ -111,7 +112,7 @@ test('second-3, second-4 · pressing «Aprobar…» runs the reading by default,
     await openPart(browser);
     await pressState(browser, 'Aprobar…');
     await dialog(browser, 'Segunda lectura hecha con Claude: 1 comentario.');
-    assert.match(claude.read('second-reading'), /^This is an independent second reading[^]*Start with read_task_context with task "review"/);
+    assert.match(claude.read('second-reading'), /^This is an independent second reading[^]*Review Vivarium branch id "[^]*\n--- BEGIN THE WORK'S MATERIAL ---\n/);
     assert.equal(comments(space).length, 1);
     assert.equal(comments(space)[0].status, 'open');
     assert.deepEqual(bytes(space, PART_2), original, 'the reading wrote nothing into the part');
@@ -130,7 +131,7 @@ test('second-1 · the other model reads what an AI wrote by itself, and the pane
     await eventually(() => readings(space).length, (count) => count === 1, { message: 'the history of the reading', timeout: 30_000 });
     await clickComments(browser);
     await waitForText(browser, 'Segunda lectura · Codex · 1 comentario', 'panel');
-    assert.match(codex.prompt(), /^This is an independent second reading[^]*Start with read_task_context with task "review"/);
+    assert.match(codex.prompt(), /^This is an independent second reading[^]*Review Vivarium branch id "[^]*\n--- BEGIN THE WORK'S MATERIAL ---\n/);
     const { pack } = JSON.parse(claude.read('codex-story-review'));
     assert.equal(pack.task, 'review');
     assert.equal(comments(space).length, 1);

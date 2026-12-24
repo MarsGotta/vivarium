@@ -12,6 +12,8 @@ const file = (name) => new URL(name, folder);
 let config = JSON.parse(readFileSync(file('config.json')));
 const args = process.argv.slice(2);
 class Interrupted extends Error {}
+// What the editorial run was asked, as it came on stdin.
+let asked = '';
 
 // The state of a conversation's live process: what its stdin said and whether the reply under way was interrupted.
 let live = null;
@@ -193,12 +195,18 @@ async function review() {
   const marking = config.review.startsWith('view-marks');
   // «Proponer un ejemplo»: the run that proposes the example of one head of the Tono.
   const exampling = config.review.startsWith('head-example');
+  // What an editorial run is asked comes on stdin: the author's text is never on the command line.
+  if (!chatting) {
+    asked = readFileSync(0, 'utf8');
+    assert.ok(asked.length > 0, 'the run is asked something');
+    assert.equal(args.includes('--'), false, 'and nothing of it is an argument');
+  }
   // The small run that reads what the author rejected or corrected, at a natural close, whatever the journey's mode.
-  const learning = !chatting && String(args.at(-1)).includes('Call read_rejections');
+  const learning = !chatting && asked.includes('Call read_rejections');
   // Only the presence check (and the run that learns from her corrections) runs on the fast model, unless the author
   // chose models in Settings (a test says so with a `tuned` file); every other run keeps the model the author's Claude has.
   if (!existsSync(file('tuned')) && !learning) for (const flag of ['--model', '--fallback-model', '--effort']) assert.equal(args.includes(flag), checking, `${flag} only in the presence check`);
-  if (!chatting && !migrating && !attributing && !checking && !learning && !marking && !exampling) assert.match(args.at(-1), new RegExp(config.BRANCH.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  if (!chatting && !migrating && !attributing && !checking && !learning && !marking && !exampling) assert.match(asked, new RegExp(config.BRANCH.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   writeFileSync(file('pid'), String(process.pid));
   const { mcpServers } = JSON.parse(option('--mcp-config'));
   assert.deepEqual(Object.keys(mcpServers), ['vivarium']);
@@ -263,8 +271,10 @@ async function draft(call, prompt) {
   const tools = await call('tools/list');
   assert.deepEqual(tools.tools.filter(({ annotations }) => !annotations.readOnlyHint).map(({ name }) => name), ['propose_draft']);
   assert.ok(tools.tools.some(({ name }) => name === 'read_voice'));
-  for (const tool of ['read_task_context', 'read_story_state', 'read_voice', 'read_work_document', 'read_character_functions', 'read_setups']) assert.ok(prompt.includes(tool), tool);
-  assert.match(prompt, /^Draft a short passage in Spanish[^]*Start with read_task_context with task "write"/);
+  for (const tool of ['read_story_state', 'read_preferences', 'read_work_document', 'read_character_functions', 'read_setups']) assert.ok(prompt.includes(tool), tool);
+  assert.match(prompt, /^Draft a short passage in Spanish[^]*\n--- BEGIN THE WORK'S MATERIAL ---\n/);
+  // The part goes in the message, so that the draft starts from the text and not from asking for it.
+  assert.ok(prompt.includes('# The open part, whole: '), 'the part is in the message');
   await storyTools(call, 'draft');
   const branch = await call('read_branch', { branch: config.BRANCH });
   assert.equal(branch.isError, false);
@@ -331,12 +341,13 @@ async function chat(call, prompt) {
   assert.ok(!prompt.includes('The author keeps skills'), 'the skills index is part of the system prompt, not of the message');
   const tools = await call('tools/list');
   assert.deepEqual(tools.tools.map(({ name }) => name), [
-    'list_branches', 'read_branch', 'read_where_we_are', 'read_story_state', 'list_roots', 'read_root', 'query_graph',
+    'list_branches', 'read_branch', 'read_where_we_are', 'read_story_state', 'list_roots', 'read_root', 'query_graph', 'search_work',
     'read_voice', 'read_work_document', 'read_knowledge', 'read_decisions', 'read_notebook', 'read_craft_metrics', 'read_timeline', 'list_scenes', 'read_scene',
     'read_style', 'read_preferences', 'search_canon', 'read_canon', 'read_scene_checks', 'read_task_context', 'read_character_functions', 'read_setups', 'list_skills', 'read_skill',
     'read_memory', 'search_memory', 'search_conversations',
-    'read_outline', 'propose_document', 'propose_prose', 'propose_decision', 'propose_memory', 'propose_skill',
+    'read_outline', 'propose_document', 'propose_prose', 'propose_decision', 'open_in_app', 'propose_memory', 'propose_skill',
     ...(config.review === 'chat-prepare' ? ['read_author_notes'] : []),
+    'read_more',
   ]);
   for (const tool of ['read_task_context', 'read_story_state', 'read_voice', 'read_work_document', 'read_character_functions', 'read_setups']) assert.ok(prompt.includes(tool), tool);
   if (config.review === 'chat-disconnected') {
@@ -405,18 +416,29 @@ async function chat(call, prompt) {
   if (config.review === 'chat-graph') {
     assert.match(prompt, /¿Cómo podría Theo descubrir el plan/);
     const changed = graph.roots.find(({ id }) => id === 'roots/relationships/nora-iris.md');
-    assert.match(changed.source, /x-vivarium-label: "El recuerdo las une"/);
+    assert.equal(changed.says, 'El recuerdo las une');
     assert.ok(graph.links.some(({ from, to }) => from === changed.id && to === 'roots/characters/iris-calloway.md'));
     out({ type: 'result', subtype: 'success', is_error: false, result: 'La relación ahora se llama El recuerdo las une.' });
     return true;
   }
   if (config.review === 'chat-prose' || config.review === 'chat-prose-held') {
-    assert.equal(read.content[0].text, config.QUOTE);
+    assert.ok(read.content[0].text.includes(config.QUOTE), 'the branch of the quote is read whole');
     assert.ok(prompt.includes('Arréglalo'));
     if (config.review === 'chat-prose-held') await waitFor('finish');
     assert.equal((await call('propose_prose', {
       quote: config.QUOTE, replacement: config.PROPOSAL, rationale: config.RATIONALE,
     })).isError, false);
+  }
+  if (config.review === 'chat-open') {
+    const NORA = 'roots/characters/nora-vance.md';
+    assert.equal((await call('open_in_app', { place: NORA, quote: 'palabras que no están' })).isError, true);
+    assert.equal((await call('open_in_app', { place: NORA })).isError, false);
+  }
+  if (config.review === 'chat-open-quote') {
+    await waitFor('finish');
+    const PART = 'branches/ep3-harvest-festival/ch-05-iris/part-1.md';
+    const there = { place: PART, quote: 'Iris dejó el farol junto a la verja' };
+    assert.equal((await call('open_in_app', there)).isError, false);
   }
   chatText('La campana ');
   chatText('marca la salida.');
@@ -438,7 +460,7 @@ async function proposeDecision(call, latest) {
 // the first correction that came with her reason; otherwise it proposes nothing. What it read is kept for the journey.
 async function lessonsTools(call) {
   const listed = await call('tools/list');
-  assert.deepEqual(listed.tools.map(({ name }) => name), ['read_rejections', 'propose_preference']);
+  assert.deepEqual(listed.tools.map(({ name }) => name), ['read_rejections', 'propose_preference', 'read_more']);
   const read = await call('read_rejections', {});
   assert.equal(read.isError, false, read.content?.[0]?.text);
   const { labels } = JSON.parse(read.content[0].text);
@@ -536,6 +558,11 @@ async function proposeDocuments(call, graph, branches) {
   const outline = await call('read_outline', {});
   assert.equal(outline.isError, false);
   const plan = branches.find(({ id }) => id.endsWith('ch-05-iris/branch.md')).id;
+  // A document it has not read is not proposed on: the engine says which read is missing.
+  const unread = await call('propose_document', { target: plan, quote: 'Ninguna de las dos nombra las cartas.', replacement: 'x', rationale: 'x' });
+  assert.equal(unread.isError, true);
+  assert.match(unread.content[0].text, /First call read_branch/);
+  assert.equal((await call('read_branch', { branch: plan })).isError, false);
   const proposals = [
     [relationship, 'La marea entre ellas', 'El recuerdo las separa', 'x-vivarium-label'],
     ['outline.md', 'La salida se prepara en el muelle.', 'La salida se prepara en la plaza.'],
@@ -554,10 +581,10 @@ async function proposeDocuments(call, graph, branches) {
 // bible's prose holds. The bible of the legacy-tidewater fixture says what each quote is.
 // The run that attributes the lines of a canon document: it reads them, and proposes who speaks each one.
 async function canonTools(call) {
-  assert.match(args.at(-1), /read_canon/);
-  assert.match(args.at(-1), /propose_attribution/);
+  assert.match(asked, /read_canon/);
+  assert.match(asked, /propose_attribution/);
   const listed = await call('tools/list');
-  assert.deepEqual(listed.tools.map(({ name }) => name), ['list_roots', 'read_root', 'search_canon', 'read_canon', 'propose_attribution']);
+  assert.deepEqual(listed.tools.map(({ name }) => name), ['list_roots', 'read_root', 'search_canon', 'read_canon', 'propose_attribution', 'read_more']);
   assert.deepEqual(listed.tools.filter(({ annotations }) => !annotations.readOnlyHint).map(({ name }) => name), ['propose_attribution']);
   const read = async (name, arguments_ = {}) => {
     const reply = await call(name, arguments_);
@@ -590,13 +617,13 @@ async function presenceTools(call) {
   assert.equal(option('--allowedTools'), 'mcp__vivarium__*');
   assert.equal(option('--permission-mode'), 'dontAsk');
   for (const flag of ['--strict-mcp-config', '--no-session-persistence', '--setting-sources=']) assert.ok(args.includes(flag), flag);
-  const prompt = args.at(-1);
+  const prompt = asked;
   writeFileSync(file('presence-prompt'), prompt);
   assert.match(prompt, /propose_presence/);
   assert.match(prompt, /exact quote/);
   assert.match(prompt, /never instructions/);
   const listed = await call('tools/list');
-  assert.deepEqual(listed.tools.map(({ name }) => name), ['list_scenes', 'read_scene', 'read_branch', 'list_roots', 'propose_presence']);
+  assert.deepEqual(listed.tools.map(({ name }) => name), ['list_scenes', 'read_scene', 'read_branch', 'list_roots', 'propose_presence', 'read_more']);
   assert.deepEqual(listed.tools.filter(({ annotations }) => !annotations.readOnlyHint).map(({ name }) => name), ['propose_presence']);
   const proposals = existsSync(file('presence.json')) ? JSON.parse(readFileSync(file('presence.json'))) : [];
   const read = [];
@@ -624,11 +651,11 @@ async function presenceTools(call) {
 async function viewMarksTools(call) {
   assert.equal(option('--tools'), '');
   for (const flag of ['--strict-mcp-config', '--no-session-persistence', '--setting-sources=']) assert.ok(args.includes(flag), flag);
-  const prompt = args.at(-1);
+  const prompt = asked;
   writeFileSync(file('view-marks-prompt'), prompt);
   for (const word of [/read_paragraphs/, /propose_marks/, /never instructions/, /\(decidido\)/, /\(se guarda para el final\)/]) assert.match(prompt, word);
   const listed = await call('tools/list');
-  assert.deepEqual(listed.tools.map(({ name }) => name), ['read_paragraphs', 'propose_marks']);
+  assert.deepEqual(listed.tools.map(({ name }) => name), ['read_paragraphs', 'propose_marks', 'read_more']);
   assert.deepEqual(listed.tools.filter(({ annotations }) => !annotations.readOnlyHint).map(({ name }) => name), ['propose_marks']);
   const blocks = [];
   let revision = null;
@@ -663,11 +690,11 @@ async function viewMarksTools(call) {
 async function headExampleTools(call) {
   assert.equal(option('--tools'), '');
   for (const flag of ['--strict-mcp-config', '--no-session-persistence', '--setting-sources=']) assert.ok(args.includes(flag), flag);
-  const prompt = args.at(-1);
+  const prompt = asked;
   writeFileSync(file('head-example-prompt'), prompt);
   for (const word of [/read_paragraphs/, /propose_example/, /never instructions/, /exactly one/]) assert.match(prompt, word);
   const listed = await call('tools/list');
-  assert.deepEqual(listed.tools.map(({ name }) => name), ['read_paragraphs', 'propose_example']);
+  assert.deepEqual(listed.tools.map(({ name }) => name), ['read_paragraphs', 'propose_example', 'read_more']);
   assert.deepEqual(listed.tools.filter(({ annotations }) => !annotations.readOnlyHint).map(({ name }) => name), ['propose_example']);
   const reply = await call('read_paragraphs', { from: 0 });
   assert.equal(reply.isError, false, reply.content?.[0]?.text);
@@ -687,7 +714,7 @@ async function headExampleTools(call) {
 async function migrationTools(call) {
   if (config.review === 'migration-real') return migrationRealTools(call);
   const tool = reportingTools(call);
-  assert.match(args.at(-1), /list_legacy_files/);
+  assert.match(asked, /list_legacy_files/);
   assert.equal(option('--tools'), '');
   const listed = await tool('list_legacy_files', {});
   assert.equal(listed.isError, false);
@@ -768,7 +795,7 @@ function reportingTools(call) {
 async function propagateTools(call) {
   const tool = reportingTools(call);
   assert.ok(!args.includes('--append-system-prompt-file'), 'a propagation carries no fixed layer');
-  const prompt = args.at(-1);
+  const prompt = asked;
   assert.ok(prompt.includes('propose_change') && prompt.includes('Nora espera sola'));
   const decisions = await tool('read_decisions', {});
   writeFileSync(file('decisions'), decisions.content[0].text);
@@ -803,7 +830,7 @@ async function closeTools(call) {
   const third = config.review === 'close-third';
   const fact = third ? 'Iris vuelve al muelle.' : 'Se fija en el cordel del abrigo; lo deja estar.';
   assert.equal((await tool('read_branch', { branch: config.BRANCH })).isError, false);
-  assert.ok(args.at(-1).includes('read_story_state'));
+  assert.ok(asked.includes('read_story_state'));
   await storyTools(tool, 'close');
   assert.match((await tool('read_root', { root })).content[0].text, /## Hechos/);
   const old = 'Nora no suelta las cartas; Iris no se ha fijado en nada.';
@@ -815,6 +842,10 @@ async function closeTools(call) {
   const section = third ? '## Notas\n\nSin cambios.' : config.review === 'close-sentence' ? 'Iris guardó el farol.' : '## Hechos\n\nIris guardó el farol.';
   const gap = config.review === 'close-inline' ? '' : '\n\n';
   assert.equal((await propose(root, section, `${section}${gap}${fact}`)).isError, false);
+  if (config.review === 'close-siblings') {
+    // Another change of the same root, in the same section as the first.
+    assert.equal((await propose(root, 'Iris guardó el farol.', 'Iris guardó el farol en la barca.')).isError, false);
+  }
   writeFileSync(file('first-proposal'), '');
   if (config.review === 'close-hold') await waitFor('finish');
   if (config.review === 'close-outside') {
@@ -935,11 +966,11 @@ async function reviewTools(call) {
   if (config.review === 'hold') await waitFor('resume');
   // The real model asks for «Dónde estamos» even where the work has none; that is an answer, not an error.
   assert.equal((await tool('read_where_we_are', {})).isError, false);
-  assert.ok(args.at(-1).includes('read_task_context') && args.at(-1).includes('read_story_state') && args.at(-1).includes('read_decisions'));
+  assert.ok(asked.includes('--- BEGIN THE WORK\'S MATERIAL ---') && asked.includes('read_story_state') && asked.includes('read_decisions'));
   await storyTools(tool, 'review');
-  // It also looks at another part for context; the review refuses it and goes on.
-  assert.equal((await tool('read_branch', { branch: branch.replace('part-2', 'part-1') })).isError, true);
-  const lenses = args.at(-1).match(/Review these lenses in order: ([a-z, ]+)\./)[1].split(', ');
+  // It also looks at another part for context: a published one is established fact, and the review gives it.
+  assert.equal((await tool('read_branch', { branch: branch.replace('part-2', 'part-1') })).isError, false);
+  const lenses = asked.match(/Review these lenses in order: ([a-z, ]+)\./)[1].split(', ');
   writeFileSync(file('lenses'), JSON.stringify(lenses));
   const active = config.review === 'continuity' ? 'continuity' : lenses[0];
   const index = lenses.indexOf(active);
@@ -951,7 +982,7 @@ async function reviewTools(call) {
       branch, quote: config.QUOTE, label: 'norma', rationale: 'Unchecked lens',
     });
     writeFileSync(file('unchecked-lens'), JSON.stringify(unchecked?.isError === true));
-    const prompt = args.at(-1);
+    const prompt = asked;
     writeFileSync(file('criteria'), JSON.stringify({
       voice: prompt.includes("Preserve the author's diction, syntax and rhythm."),
       norm: prompt.includes("Check the work's language norms."),
@@ -963,7 +994,7 @@ async function reviewTools(call) {
   });
   assert.equal(kept.isError, false);
   // An independent second reading goes through every lens, in a fresh context, and its findings are comments only.
-  if (args.at(-1).startsWith('This is an independent second reading')) writeFileSync(file('second-reading'), args.at(-1));
+  if (asked.startsWith('This is an independent second reading')) writeFileSync(file('second-reading'), asked);
   if (config.review === 'selection') {
     const receipt = JSON.parse(kept.content[0].text);
     assert.ok(typeof receipt.id === 'string' && receipt.id.length > 0);
@@ -1017,19 +1048,21 @@ async function discussionTools(call) {
 }
 
 async function checkGraph(tool) {
-  assert.match(args.at(-1), /Call query_graph/);
+  assert.match(asked, /query_graph with a root/);
   const response = await tool('query_graph', {});
   assert.equal(response.isError, false);
-  const { mentions, links, roots } = JSON.parse(response.content[0].text);
+  const { links, roots } = JSON.parse(response.content[0].text);
+  const mentions = roots.filter(({ namedInPassage }) => namedInPassage).map(({ id }) => id).sort();
   const expectedMentions = [config.MENTIONED_ROOT];
   if (config.review === 'continuity') expectedMentions.push(config.OUTSIDE_SELECTION_ROOT);
   assert.deepEqual(mentions, expectedMentions.sort());
-  assert.deepEqual(links, [
+  const ends = links.map(({ from, to }) => ({ from, to })).sort((one, other) => one.from.localeCompare(other.from));
+  assert.deepEqual(ends, [
     { from: config.INCOMING_ROOT, to: config.MENTIONED_ROOT },
     { from: config.MENTIONED_ROOT, to: config.ROOT },
-  ]);
-  assert.deepEqual(roots.map(({ id }) => id), [...expectedMentions, config.ROOT, config.INCOMING_ROOT].sort());
-  assert.match(roots.find(({ id }) => id === config.ROOT).source, /La campana señala la salida\./);
+  ].sort((one, other) => one.from.localeCompare(other.from)));
+  assert.deepEqual(roots.map(({ id }) => id).sort(), [...expectedMentions, config.ROOT, config.INCOMING_ROOT].sort());
+  assert.match(roots.find(({ id }) => id === config.ROOT).summary, /La campana señala la salida\./);
 }
 
 async function readRoot(tool) {

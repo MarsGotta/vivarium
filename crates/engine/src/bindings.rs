@@ -375,7 +375,7 @@ fn review_declarations(cfg: &Config) -> [String; 14] {
     ]
 }
 
-fn chat_declarations(cfg: &Config) -> [String; 12] {
+fn chat_declarations(cfg: &Config) -> [String; 16] {
     use crate::ai::chat::*;
     [
         ChatBranch::decl(cfg),
@@ -384,6 +384,10 @@ fn chat_declarations(cfg: &Config) -> [String; 12] {
         ChatPending::decl(cfg),
         ChatProposalKind::decl(cfg),
         ChatProposal::decl(cfg),
+        ChatPlaceKind::decl(cfg),
+        ChatPlace::decl(cfg),
+        ChatCitation::decl(cfg),
+        ChatScreen::decl(cfg),
         ChatTurn::decl(cfg),
         Conversation::decl(cfg),
         ChatRequest::decl(cfg),

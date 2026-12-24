@@ -299,12 +299,13 @@ fn a_task_codex_cannot_do_stays_with_claude_whatever_the_work_says() -> Test {
     put(
         run.space.path(),
         &format!("{WORK}/.vivarium/agent/settings.json"),
-        r#"{"version":1,"models":{"close":"codex"}}"#,
+        r#"{"version":1,"models":{"close":"codex","migration":"codex"}}"#,
     )?;
-    assert_eq!(
-        run.engine.model_for_work(Task::Close, &work)?,
-        Model::Claude
-    );
+    // Codex keeps a command line that nothing turns off, held only by its read-only sandbox: these two stay
+    // with Claude, which is given no such tool.
+    for task in [Task::Close, Task::Migration] {
+        assert_eq!(run.engine.model_for_work(task, &work)?, Model::Claude);
+    }
     Ok(())
 }
 

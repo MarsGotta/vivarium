@@ -206,6 +206,7 @@ fn propose(
             path: path.to_owned(),
             quote: quote.to_owned(),
             replacement: replacement.to_owned(),
+            note: None,
         },
     )
 }
@@ -350,6 +351,73 @@ fn read_decisions_names_the_plot_decisions_and_their_retired_phrases() -> Test {
     let state = ask(&run, "read_story_state")?;
     assert_eq!(state["decisionsNotPropagated"][0]["places"], 3);
     assert_eq!(snapshot(&run)?, before, "reading writes no file");
+    Ok(())
+}
+
+/// What a run that proposes the changes is told, with its places.
+fn told_to_the_run(run: &Run) -> Result<String, Box<dyn std::error::Error>> {
+    let (_, _, report, _) = run
+        .engine
+        .ready(&super::lock(&run.engine.server), WORK, DECISION)?;
+    Ok(super::propagation::prompt(&report))
+}
+
+#[test]
+fn a_root_kept_from_the_team_is_no_place_of_the_run_that_proposes_the_changes() -> Test {
+    let run = told()?;
+    assert!(told_to_the_run(&run)?.contains("hasta que salía el ferry"));
+    write(
+        &run,
+        "roots/characters/iris.md",
+        "---\ntype: Character\ntitle: Iris\nx-vivarium-context: never\n---\n\nEn el muelle, Iris esperaba con Nora hasta que salía el ferry.\n",
+    )?;
+    let prompt = told_to_the_run(&run)?;
+    assert!(!prompt.contains("hasta que salía el ferry"), "{prompt}");
+    assert!(prompt.contains("sin decir nada"), "{prompt}");
+    let refused = |place: &str| {
+        let quote = "En el muelle, Iris esperaba con Nora hasta que salía el ferry.";
+        let answer = propose(&run, place, quote, "En el muelle, Nora esperaba sola.");
+        answer.err().map(|error| error.to_string())
+    };
+    let kept_back = refused("roots/characters/iris.md");
+    assert!(kept_back.is_some());
+    assert_eq!(
+        kept_back,
+        refused("roots/characters/nobody.md"),
+        "as if it were not there"
+    );
+    let report = run.engine.decision_report(WORK, DECISION)?;
+    assert_eq!(report.places.len(), 3, "she still sees every place");
+    Ok(())
+}
+
+/// The work is read once for all of them: each decision is still told only in its own places.
+#[test]
+fn several_decisions_keep_each_its_own_places() -> Test {
+    let run = told()?;
+    let other = decision(&["esperaban juntas", "El faro se apaga"], "decidida");
+    write(&run, "roots/decisions/faro.md", &other)?;
+    write(
+        &run,
+        "roots/decisions/vieja.md",
+        &decision(&["Iris esperaba con Nora"], "retirada"),
+    )?;
+    let said = ask(&run, "read_decisions")?;
+    let plot = said["plotDecisions"].as_array().ok_or("no decisions")?;
+    assert_eq!(plot.len(), 3);
+    for told in plot {
+        let id = told["id"].as_str().ok_or("no id")?;
+        let places = run.engine.decision_report(WORK, id)?.places;
+        assert_eq!(told["stillToldIn"], places.len(), "{id}");
+        let named: Vec<_> = places.iter().map(|place| place.id.as_str()).collect();
+        let listed: Vec<_> = told["places"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|place| place["id"].as_str())
+            .collect();
+        assert_eq!(listed, named, "{id}");
+    }
     Ok(())
 }
 

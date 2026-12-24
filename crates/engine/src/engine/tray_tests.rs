@@ -719,7 +719,10 @@ async fn the_lessons_run_has_two_tools_and_reads_only_what_she_rejected() -> Tes
     let kept = Kept::default();
     let (client, _running) = lessons_client(&run, &kept).await?;
     let tools = names_of(&client.peer().list_tools(None).await?.tools);
-    assert_eq!(tools, ["read_rejections", "propose_preference"]);
+    assert_eq!(
+        tools,
+        ["read_rejections", "propose_preference", "read_more"]
+    );
     let read = text(&call(&client, "read_rejections", json!({})).await?);
     contains_all(&read, &["Al sonar", "oficio"]);
     Ok(())
