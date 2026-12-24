@@ -5,6 +5,7 @@ import type {
   SpacePlan,
 } from '../engine/bindings';
 import { Engine } from '../engine/engine.service';
+import { ModelsStore } from './models.store';
 import { SpaceStore } from './space.store';
 import { WorkStore } from './work.store';
 
@@ -16,6 +17,7 @@ export class MigrationStore {
   private readonly engine = inject(Engine);
   private readonly space = inject(SpaceStore);
   private readonly work = inject(WorkStore);
+  private readonly models = inject(ModelsStore);
   readonly offers = signal<MigrationOffer[]>([]);
   readonly open = signal(false);
   readonly folder = signal<string | null>(null);
@@ -212,7 +214,7 @@ export class MigrationStore {
 
   private failure(stage: ReviewStage): string {
     const copy = es.bringIn.askFailed;
-    return stage === 'missing' || stage === 'outdated' || stage === 'signedOut' ? copy[stage] : copy.other;
+    return stage === 'missing' || stage === 'outdated' || stage === 'signedOut' ? fill(copy[stage], this.models.namesFor('migration')) : copy.other;
   }
 
   async decide(kind: GroupKind, decision: GroupDecision): Promise<void> {

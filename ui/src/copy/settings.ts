@@ -145,6 +145,8 @@ export const settingsCopy = {
     perTask: 'Qué modelo hace cada tarea',
     perTaskHint: 'Escribe uno, revisa otro: con dos conectados, la consistencia usa un modelo distinto al del borrador. «Predeterminado» deja el modelo de tu cuenta, o el que Vivarium propone para las tareas ligeras; el esfuerzo es cuánto piensa antes de responder.',
     modelNames: { claude: 'Claude', codex: 'Codex' },
+    /** The program that runs each one, when it is the program that is missing or signed out. */
+    agentNames: { claude: 'Claude Code', codex: 'Codex' },
     font: 'Letra del texto',
     fontLabel: 'Letra',
     fonts: { literata: 'Literata', georgia: 'Georgia', sans: 'Sin serifa' },

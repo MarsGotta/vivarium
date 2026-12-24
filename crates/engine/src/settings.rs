@@ -44,14 +44,6 @@ impl Task {
         Task::Light,
     ];
 
-    /// Whether a run of this task can be done by Codex: the chat, the draft, the review and the
-    /// consistency check (owner decision of 2026-12-11), the presence check and the background
-    /// passes; the close and the migration are Claude's.
-    #[must_use]
-    pub const fn runs_on_codex(self) -> bool {
-        !matches!(self, Task::Close | Task::Migration)
-    }
-
     /// The key of the task in the `models` block of the agent's `settings.json`. «Consistency» keeps
     /// the name `scene` it has always had there, so a file written before the two lists became one
     /// reads the same.
@@ -98,7 +90,7 @@ pub enum Model {
 pub struct TaskModel {
     pub task: Task,
     pub model: Model,
-    /// The models the author can choose for this task: the connected ones that can do it.
+    /// The models the author can choose for this task: the connected ones.
     pub offers: Vec<Model>,
 }
 
@@ -112,11 +104,8 @@ pub struct ModelSettings {
 
 /// The model that does `task`: the one the author chose when it is connected, otherwise the default.
 /// Everything goes to Claude by default, except the consistency check, which goes to Codex when
-/// Codex is connected. A task Codex cannot do goes to Claude whatever was saved.
+/// Codex is connected.
 pub(crate) fn resolve(stored: Option<Model>, task: Task, codex_connected: bool) -> Model {
-    if !task.runs_on_codex() {
-        return Model::Claude;
-    }
     match stored {
         Some(Model::Claude) => Model::Claude,
         Some(Model::Codex) if codex_connected => Model::Codex,
@@ -134,12 +123,9 @@ fn stored(data: &Map<String, Value>, task: Task) -> Option<Model> {
 
 /// The model of every task in the space: the one the agent's settings name for it, or the one chosen
 /// before they kept it, or the default.
-pub(crate) fn models(root: &Path, connected: &[Model]) -> Result<Vec<TaskModel>, EngineError> {
-    models_in(root, None, connected)
-}
-
-/// The same for a run in `work`: a model its own settings name for a task, Claude's or Codex's, goes
-/// over the one the space's settings name, and the space's holds for a task the work names none for.
+///
+/// In `work`, a model its own settings name for a task, Claude's or Codex's, goes over the one the
+/// space's settings name, and the space's holds for a task the work names none for.
 pub(crate) fn models_in(
     root: &Path,
     work: Option<&Directory>,
@@ -164,11 +150,7 @@ pub(crate) fn models_in(
                     task,
                     codex_connected,
                 ),
-                offers: connected
-                    .iter()
-                    .copied()
-                    .filter(|model| *model == Model::Claude || task.runs_on_codex())
-                    .collect(),
+                offers: connected.to_vec(),
             }
         })
         .collect())
@@ -427,6 +409,10 @@ mod tests {
         Ok(space)
     }
 
+    fn models(root: &Path, connected: &[Model]) -> Result<Vec<TaskModel>, EngineError> {
+        models_in(root, None, connected)
+    }
+
     fn model_of(tasks: &[TaskModel], task: Task) -> Option<Model> {
         tasks
             .iter()
@@ -460,11 +446,7 @@ mod tests {
                 Model::Claude
             };
             assert_eq!(choice.model, expected);
-            let codex_offered = choice.offers.contains(&Model::Codex);
-            assert_eq!(
-                codex_offered,
-                !matches!(choice.task, Task::Close | Task::Migration)
-            );
+            assert_eq!(choice.offers, [Model::Claude, Model::Codex]);
         }
         Ok(())
     }
@@ -486,13 +468,10 @@ mod tests {
             Some(Model::Claude),
             "a Claude model named for the consistency keeps it on Claude"
         );
-        assert_eq!(
-            model_of(&connected, Task::Close),
-            Some(Model::Claude),
-            "the close is Claude's whatever the file says"
-        );
+        assert_eq!(model_of(&connected, Task::Close), Some(Model::Codex));
         let dropped = models(space.path(), &[Model::Claude])?;
         assert_eq!(model_of(&dropped, Task::Review), Some(Model::Claude));
+        assert_eq!(model_of(&dropped, Task::Close), Some(Model::Claude));
         Ok(())
     }
 

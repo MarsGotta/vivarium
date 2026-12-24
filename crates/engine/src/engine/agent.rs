@@ -113,12 +113,12 @@ impl Engine {
     }
 
     /// Keeps the model and the effort the author chose for a kind of task in the space's own settings,
-    /// through the store. Choosing nothing for one takes it back to the default. Codex is only for the
-    /// tasks it can do, and only while it is connected.
+    /// through the store. Choosing nothing for one takes it back to the default. Codex can be chosen
+    /// only while it is connected.
     ///
     /// # Errors
     /// If the settings file is not valid or is newer than this Vivarium, a name is not a model's, or
-    /// Codex cannot do the task now.
+    /// Codex is not connected.
     pub fn choose_agent_model(
         &self,
         task: Task,
@@ -131,10 +131,8 @@ impl Engine {
         // A Codex already kept stays while it is away: the author may still change the effort.
         let kept = agent::space_models(&layers).named(task) == model;
         let codex = model.as_deref().map(agent::model_provider) == Some(Model::Codex);
-        if codex && !kept && !(task.runs_on_codex() && codex_connected) {
-            return Err(EngineError::Invalid(
-                "Codex cannot do this task now".to_owned(),
-            ));
+        if codex && !kept && !codex_connected {
+            return Err(EngineError::Invalid("Codex is not connected".to_owned()));
         }
         {
             let mut state = lock(&self.state);

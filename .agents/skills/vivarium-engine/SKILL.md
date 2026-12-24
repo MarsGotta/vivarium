@@ -104,8 +104,9 @@ Offsets between Rust, macOS and the editor follow the one unit in `vivarium-arch
 
     Require version 2.1.302 or later. Abort the run unless `system/init` lists `vivarium` as connected, because a bad config entry is otherwise skipped in silence.
   - **Codex:**
-    - a read-only sandbox, with approvals `never`;
-    - the `vivarium` server with `required = true`, passed through `-c` overrides.
+    - a permission profile that lets a command read only what the system needs, write nothing and reach no network, over the read-only sandbox, with approvals `never`;
+    - `code_mode_host` left on, because the current models call every tool through it;
+    - the `vivarium` server with `required = true` and `default_tools_approval_mode = "approve"`, passed through `-c` overrides.
 
     Never set a per-run `CODEX_HOME`, which holds the user's login. Refuse `--trust`, `--dangerously-*`, `workspace-write` and `danger-full-access`. Codex's sandbox does not cover MCP tools, so read-only comes from the tools themselves.
 - **Credentials:** never read Claude's credential files or Keychain items. Codex tokens exist only if the "Sign in with ChatGPT" route is chosen, under the rules in `vivarium-domain`.

@@ -5,6 +5,7 @@ use std::fs;
 use std::path::Path;
 
 use super::tool_server_tests::{Test, WORK, opened};
+use crate::EngineError;
 use crate::agent::Effort;
 use crate::settings::{Model, Task};
 use crate::store::Directory;
@@ -200,21 +201,15 @@ fn the_background_passes_run_where_their_row_says_with_its_effort() -> Test {
 }
 
 #[test]
-fn codex_is_refused_for_a_task_it_cannot_do_or_while_it_is_away() -> Test {
+fn codex_is_refused_for_every_task_while_it_is_away() -> Test {
     let run = opened()?;
-    for (task, connected) in [
-        (Task::Close, true),
-        (Task::Migration, true),
-        (Task::Review, false),
-    ] {
-        let refused =
-            run.engine
-                .choose_agent_model(task, Some("codex".to_owned()), None, connected);
-        assert!(refused.is_err(), "{task:?}");
-        let named = run
-            .engine
-            .choose_agent_model(task, Some("gpt-5".to_owned()), None, connected);
-        assert!(named.is_err(), "{task:?}");
+    for task in [Task::Close, Task::Migration, Task::Review] {
+        for name in ["codex", "gpt-5"] {
+            let refused = run
+                .engine
+                .choose_agent_model(task, Some(name.to_owned()), None, false);
+            assert!(refused.is_err(), "{task:?} {name}");
+        }
     }
     assert!(!run.space.path().join(FILE).exists());
     // A Codex chosen while it was there stays while it is away, and its effort can still change.
@@ -293,18 +288,46 @@ fn a_works_own_settings_move_a_task_between_claude_and_codex_over_the_spaces() -
 }
 
 #[test]
-fn a_task_codex_cannot_do_stays_with_claude_whatever_the_work_says() -> Test {
+fn the_screens_are_told_who_does_a_task_in_the_work_that_is_open() -> Test {
+    let run = opened()?;
+    run.engine
+        .choose_agent_model(Task::Chat, Some("codex".to_owned()), None, true)?;
+    put(
+        run.space.path(),
+        &format!("{WORK}/.vivarium/agent/settings.json"),
+        r#"{"version":1,"models":{"chat":"claude","review":"codex"}}"#,
+    )?;
+    let shown = |work: Option<&str>, codex: bool| -> Result<Vec<Model>, EngineError> {
+        let settings = run.engine.models(work, true, codex)?;
+        let of = |task| settings.tasks.iter().find(|row| row.task == task);
+        let rows = [Task::Chat, Task::Review].into_iter().filter_map(of);
+        Ok(rows.map(|row| row.model).collect())
+    };
+    assert_eq!(shown(Some(WORK), true)?, [Model::Claude, Model::Codex]);
+    assert_eq!(shown(None, true)?, [Model::Codex, Model::Claude]);
+    assert_eq!(
+        shown(Some(WORK), false)?,
+        [Model::Claude, Model::Claude],
+        "while Codex is away its tasks are Claude's"
+    );
+    Ok(())
+}
+
+#[test]
+fn the_close_and_the_bring_in_are_claudes_until_the_author_gives_them_to_codex() -> Test {
     let run = opened()?;
     let work = Directory::open(&run.space.path().join(WORK))?;
+    let tasks = [Task::Close, Task::Migration];
+    for task in tasks {
+        assert_eq!(run.engine.model_for_work(task, &work)?, Model::Claude);
+    }
     put(
         run.space.path(),
         &format!("{WORK}/.vivarium/agent/settings.json"),
         r#"{"version":1,"models":{"close":"codex","migration":"codex"}}"#,
     )?;
-    // Codex keeps a command line that nothing turns off, held only by its read-only sandbox: these two stay
-    // with Claude, which is given no such tool.
-    for task in [Task::Close, Task::Migration] {
-        assert_eq!(run.engine.model_for_work(task, &work)?, Model::Claude);
+    for task in tasks {
+        assert_eq!(run.engine.model_for_work(task, &work)?, Model::Codex);
     }
     Ok(())
 }

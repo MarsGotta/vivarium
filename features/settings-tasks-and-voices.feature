@@ -23,7 +23,7 @@ Feature: One list of tasks, a work's own models, and one skill for each voice
       When a chat or a review starts in that work
       Then the chat runs on Claude and the review on Codex
       And the space's settings are unchanged and a run outside the work still follows them
-      And a task Codex cannot do runs on Claude whatever the work says
+      And while Codex is not connected every task runs on Claude whatever the work says
       # @assumed: the Ajustes board draws no control for a work's own models, so the layer is read from the file.
 
   Rule: Exporting the voice writes one skill for each voice

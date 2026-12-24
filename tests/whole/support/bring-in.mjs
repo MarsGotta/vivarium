@@ -38,9 +38,10 @@ export const hasVivariumFolder = (space) => existsSync(path.join(space, '.vivari
 
 /** Runs `run` with the legacy space open in the app and the fake agent installed. `hold` stops the conversion after that many files. */
 export async function withBringIn(options, run) {
-  const { review = 'migration', state, appearance, hold } = options;
+  const { review = 'migration', state, appearance, hold, prepare } = options;
   const space = options.space ?? legacySpace();
   const claude = fakeClaude({ state, review });
+  prepare?.(space, claude);
   const env = { ...claude.env, VIVARIUM_DEBUG_NOW: iso(NOW), ...(hold === undefined ? {} : { VIVARIUM_DEBUG_MIGRATION_HOLD: String(hold) }) };
   let app = await launchApp(space, { appearance, env });
   const start = async (settings = {}) => {

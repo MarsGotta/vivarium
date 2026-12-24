@@ -1,4 +1,4 @@
-// gdd:codexai-1 codexai-3 codexai-4
+// gdd:codexai-1 codexai-3 codexai-4 codexai-6 codexai-7
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -10,6 +10,8 @@ import { installCodex } from '../support/settings.mjs';
 import { removeSpace, snapshot } from '../support/space.mjs';
 import { eventually, page } from '../support/ui.mjs';
 import { openDraftRequest } from '../support/ai-drafts.mjs';
+import { openGroup, openTheFolder, press, screenText, withBringIn } from '../support/bring-in.mjs';
+import { accept, authorFiles, FACT, giveToCodex, pending, publish, ROOT, SECTION, withClose } from '../support/cycle-close.mjs';
 
 /** What the author wrote: every file outside Vivarium's own folder. */
 const written = (space) => Object.fromEntries(Object.entries(snapshot(space)).filter(([name]) => !name.includes('.vivarium')));
@@ -84,3 +86,56 @@ test('codexai-3 · a draft stopped at Claude\'s limit is written by Codex this t
     assert.match(codex.instructions(), /^These pages are put together by Vivarium for every turn\./);
     assert.deepEqual(written(space), before, 'the draft is not in the branch file until the author accepts it');
   }));
+
+// codexai-6, codexai-7: she can give the close and the bring-in to Codex too (owner decision of 24 December 2026).
+test('codexai-6 · a cycle is closed with Codex when she gave it the close, and nothing is written until she accepts', () => {
+  let codex;
+  const calls = [
+    ['read_root', { root: ROOT }],
+    ['propose_change', { path: ROOT, quote: SECTION, replacement: `${SECTION}\n\n${FACT}` }],
+  ];
+  return withClose({
+    review: 'close',
+    prepare: (space, claude) => {
+      giveToCodex(space, 'close');
+      codex = installCodex(claude, 'connected', [], { calls });
+    },
+  }, async ({ browser, space, claude }) => {
+    await publish(browser);
+    await waitForText(browser, '0 de 1 aceptadas');
+    await waitForText(browser, 'Codex · listo');
+    assert.ok(codex.prompt().startsWith('Close the editorial cycle'), 'Codex was asked');
+    assert.equal(claude.saw('endpoint'), false, 'Claude was not');
+    assert.ok(!authorFiles(space)[`tidewater/${ROOT}`].includes(FACT) && pending(space).length === 1);
+    await accept(browser, 'Iris · Personaje');
+    await waitForText(browser, '1 de 1 aceptadas');
+    assert.ok(readFileSync(`${space}/tidewater/${ROOT}`, 'utf8').includes(FACT));
+  });
+});
+
+test('codexai-7 · a folder is brought in with Codex when she gave it that, and the screen says it was the AI', () => {
+  let codex;
+  const quote = 'Comparten un barco desde los quince y nunca han hablado de quién lo paga.';
+  const source = 'bible/09-relationships.md';
+  const calls = [
+    ['read_legacy_file', { path: source }],
+    ['propose_group', { group: 'relationships', source, items: [{ name: 'Nora e Iris', between: ['Nora Vance', 'Iris Calloway'], label: 'la marea entre ellas', quote }] }],
+  ];
+  return withBringIn({
+    prepare: (space, claude) => {
+      giveToCodex(space, 'migration');
+      codex = installCodex(claude, 'connected', [], { calls });
+    },
+  }, async ({ browser, claude }) => {
+    await openTheFolder(browser);
+    await press(browser, 'Ver el plan');
+    await press(browser, 'Pedir la propuesta a la IA');
+    await waitForText(browser, 'Aplicar la migración');
+    assert.ok(codex.prompt().startsWith('Bring the author\'s existing folder'), 'Codex was asked');
+    assert.equal(claude.saw('proposed'), false, 'Claude was not');
+    await openGroup(browser, 'Relaciones');
+    const shown = await screenText(browser);
+    assert.match(shown, /Nora e Iris/);
+    assert.match(shown, /Extraído de .*09-relationships\.md por la IA/);
+  });
+});

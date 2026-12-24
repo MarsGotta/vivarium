@@ -53,11 +53,14 @@ async fn appearance(engine: State<'_, Engine>, next: Option<Appearance>) -> Repl
     blocking(&engine, move |engine| engine.appearance(next)).await
 }
 
-/// The model of each task and the models that are connected now.
+/// The model of each task, in the work that is open if there is one, and the models that are connected now.
 #[tauri::command]
-async fn models(engine: State<'_, Engine>) -> Reply<ModelSettings> {
+async fn models(engine: State<'_, Engine>, work_id: Option<String>) -> Reply<ModelSettings> {
     let (claude, codex) = connections(&engine).await;
-    blocking(&engine, move |engine| engine.models(claude, codex)).await
+    blocking(&engine, move |engine| {
+        engine.models(work_id.as_deref(), claude, codex)
+    })
+    .await
 }
 
 /// How the text looks, or what it is changed to.

@@ -97,7 +97,13 @@ impl Claude {
         Ok(launch)
     }
 
-    /// Whether Claude Code is on this Mac: asked before anything is worked out for it.
+    /// Has the runs of a test start the `claude` found in `folder`.
+    #[cfg(test)]
+    pub(super) fn found_in(&self, folder: &Path) {
+        *self.path.blocking_lock() = Some(folder.as_os_str().to_owned());
+    }
+
+    /// Whether Claude Code is on this Mac.
     pub(super) async fn installed(&self, stop: &CancellationToken) -> bool {
         !matches!(self.launch(stop).await, Err(error) if error.kind() == io::ErrorKind::NotFound)
     }

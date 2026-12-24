@@ -86,7 +86,7 @@ describe('a group', () => {
   it('shows what the AI proposed word for word, and where it comes from', () => {
     const group = groupOf(proposal.migration, 'relationships')!;
     expect(groupTitle(group)).toBe('Relaciones · 2');
-    expect(groupSource(group)).toBe('Extraído de bible/09-relationships.md por Claude');
+    expect(groupSource(group)).toBe('Extraído de bible/09-relationships.md por la IA');
     const [first, second] = group.items.map(itemRow);
     expect(first!.lines).toEqual([
       { label: 'Entre', text: 'Nora Vance · Iris Calloway' },

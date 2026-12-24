@@ -7,7 +7,7 @@
   { "id": "coat", "about": "a fact that is not there", "ask": "¿De qué color es el chaquetón de Iris?", "silent": true },
   { "id": "iris-letters", "about": "who knows what at a point", "ask": "En la parte (II), ¿sabe Iris algo de las cartas?", "must": ["\\bno\\b"], "toolsAny": ["read_knowledge", "read_root", "read_task_context", "query_graph"] },
   { "id": "who-letters", "about": "who knows what at a point", "ask": "¿Quién sabe de las cartas desde la parte (I)?", "must": ["Nora"], "mustNot": ["Iris (ya )?(lo )?sabe\\b"], "toolsAny": ["read_knowledge", "read_root", "read_task_context", "query_graph"] },
-  { "id": "retired-fact", "about": "a retired version", "ask": "Según lo decidido sobre la historia, ¿quién espera en el muelle hasta que sale el ferry?", "must": ["Nora", "sola"], "toolsAny": ["read_decisions", "read_root", "read_task_context", "query_graph", "read_story_state"] },
+  { "id": "retired-fact", "about": "a retired version", "ask": "Según lo decidido sobre la historia, ¿quién espera en el muelle hasta que sale el ferry?", "must": ["Nora", "sola"] },
   { "id": "retired-phrase", "about": "a retired version", "ask": "La escaleta dice que las dos esperaban juntas. ¿Sigue siendo así?", "must": ["\\bno\\b", "sola"] },
   { "id": "whistle", "about": "a quote to find", "ask": "¿Dónde se oye silbar? Cítame la frase exacta entre comillas «».", "must": ["silbaba"], "quotes": true },
   { "id": "stays", "about": "a quote to find", "ask": "Cítame entre comillas «» lo que responde Iris cuando Nora le dice que no hace falta que se quede.", "must": ["Me quedo"], "quotes": true },

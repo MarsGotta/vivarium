@@ -6,11 +6,13 @@ use std::collections::BTreeSet;
 use std::error::Error;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
 use super::Engine;
+use super::migration_part_labels_tests::{FOLDER, prepared};
 use super::relation_scenes_tests::tidewater;
 use super::tool_server_tests::{PART_2, Run, Test, WORK, started};
 use crate::PresenceScope;
@@ -45,6 +47,15 @@ if [ -f "$here/touch" ]; then echo 'changed by the run' >> "$(/bin/cat "$here/to
 : > "$here/done"
 "#;
 
+/// A `claude` without a session. It is always there: a run that found none in the folder it was given would
+/// look for the one of whoever runs the tests.
+const SIGNED_OUT_CLAUDE: &str = r#"#!/bin/sh
+if [ "$1" = --version ]; then echo '9.9.9 (Claude Code)'; exit 0; fi
+if [ "$1" = auth ]; then echo '{"loggedIn":false}'; exit 1; fi
+: > "${0%/*}/claude-was-asked"
+exit 1
+"#;
+
 const COMPLETED: &str = r#"{"type":"turn.completed"}"#;
 
 /// The `codex` a test puts on the run's PATH.
@@ -53,13 +64,16 @@ struct Fake(tempfile::TempDir);
 impl Fake {
     fn new(engine: &Engine) -> Result<Self, Box<dyn Error>> {
         let folder = tempfile::tempdir()?;
-        let program = folder.path().join("codex");
-        fs::write(&program, SCRIPT)?;
-        fs::set_permissions(&program, fs::Permissions::from_mode(0o755))?;
+        for (name, script) in [("codex", SCRIPT), ("claude", SIGNED_OUT_CLAUDE)] {
+            let program = folder.path().join(name);
+            fs::write(&program, script)?;
+            fs::set_permissions(&program, fs::Permissions::from_mode(0o755))?;
+        }
         let fake = Self(folder);
         fake.set("status", "Logged in using ChatGPT\n")?;
         fake.set("events", &format!("{COMPLETED}\n"))?;
         engine.claude.codex_found_in(fake.0.path());
+        engine.claude.claude_found_in(fake.0.path());
         Ok(fake)
     }
 
@@ -220,14 +234,53 @@ fn a_run_with_codex_tells_the_limit_and_the_expired_session_apart() -> Test {
         fake.set("events", &format!("{failed}\n"))?;
         assert_eq!(check(&engine)?, stage, "{message}");
     }
+    Ok(())
+}
+
+/// While Codex has no session its tasks are Claude's, as Settings shows them: it is Claude's answer that
+/// counts, and here Claude has no session either.
+#[test]
+fn a_run_of_a_codex_that_is_away_goes_to_claude() -> Test {
     let (_space, engine, fake) = checking()?;
     fake.set("status", "Not logged in\n")?;
     assert_eq!(check(&engine)?, ReviewStage::SignedOut);
-    assert!(
-        fake.read("prompt").is_err(),
-        "nothing is asked without a session"
-    );
+    for asked in ["prompt", "claude-was-asked"] {
+        assert!(
+            fake.read(asked).is_err(),
+            "nothing is asked without a session"
+        );
+    }
     Ok(())
+}
+
+/// The published part of the test space, whose cycle can be closed.
+const PART_1: &str = "branches/ep3-harvest-festival/ch-05-iris/part-1.md";
+
+#[test]
+fn a_close_runs_with_codex_and_what_it_calls_is_taken() -> Test {
+    let run = started()?;
+    run.open_work()?;
+    on_codex(&run.engine, &[Task::Close])?;
+    let fake = Fake::new(&run.engine)?;
+    fake.calls("read_where_we_are", &json!({}))?;
+    run.engine.open_branch(WORK, PART_1)?;
+    assert_eq!(run.engine.run_cycle_close(WORK, PART_1)?, ReviewStage::Done);
+    fake.called()?;
+    holds("close", &fake)
+}
+
+#[test]
+fn a_folder_is_brought_in_with_codex_and_what_it_calls_is_taken() -> Test {
+    let (_folder, space) = prepared(&[])?;
+    let (events, _inbox) = mpsc::channel();
+    let engine = Engine::start(events, || "2026-12-24T10:00:00+01:00".to_owned())?;
+    engine.open_space(&space);
+    on_codex(&engine, &[Task::Migration])?;
+    let fake = Fake::new(&engine)?;
+    fake.calls("list_legacy_files", &json!({}))?;
+    assert_eq!(engine.run_migration_proposal(FOLDER)?, ReviewStage::Done);
+    fake.called()?;
+    holds("bring in", &fake)
 }
 
 #[test]

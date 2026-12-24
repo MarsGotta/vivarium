@@ -102,5 +102,7 @@ test('learn-2 · a correction is read once: a later end of a conversation sends 
     // new, so no run reads the first correction again.
     await eventually(() => sessionEnds(space), (count) => count === 2, { message: 'the second conversation ended' });
     assert.equal(claude.read('rejections').trim().split('\n').length, 1);
-    assert.equal(waitingRules(space).length, 1);
+    // The engine may be saving the tray, to note she has been told of the rule: the file is aside while it does.
+    const rules = await eventually(() => waitingRules(space), ({ length }) => length > 0, { message: 'the tray read' });
+    assert.equal(rules.length, 1);
   }));

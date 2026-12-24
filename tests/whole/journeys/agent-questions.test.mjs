@@ -2,9 +2,12 @@
 // asked. It holds the judging by code and that the app leaves what the script reads.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { QUESTIONS, compare, invented, judge, runQuestions } from '../../../gdd/checks/agent-questions-run.mjs';
+import { QUESTIONS, compare, invented, judge, runQuestions, signedIn } from '../../../gdd/checks/agent-questions-run.mjs';
 import { fakeClaude } from '../support/claude-review.mjs';
 import { installCodex } from '../support/settings.mjs';
 
@@ -27,6 +30,24 @@ test('it asks nobody without the flag', () => {
   const done = spawnSync(process.execPath, [script, '--agent', 'codex'], { encoding: 'utf8', timeout: 20_000 });
   assert.equal(done.status, 2);
   assert.match(done.stderr, /--yes-use-my-account/);
+});
+
+test('only the agent gets the home of whoever runs it: the app would write over the installed one\'s settings', () => {
+  const home = mkdtempSync(path.join(tmpdir(), "vivarium-it's-home-"));
+  const shell = path.join(home, 'shell');
+  writeFileSync(path.join(home, 'claude'), '#!/bin/sh\nprintf "%s|%s|%s" "$HOME" "$PATH" "$*"\n', { mode: 0o700 });
+  writeFileSync(shell, '#!/bin/sh\nprintf "\\000%s:/usr/bin\\000" "${0%/*}"\n', { mode: 0o700 });
+  const { env, folder } = signedIn('claude', { home, shell });
+  try {
+    assert.deepEqual(Object.keys(env), ['SHELL']);
+    const found = spawnSync(env.SHELL, ['-ilc', ''], { encoding: 'utf8' }).stdout.split('\0')[1];
+    assert.equal(found, folder);
+    const said = spawnSync(path.join(found, 'claude'), ['auth', 'status'], { encoding: 'utf8', env: { HOME: '/nowhere' } }).stdout;
+    assert.equal(said, `${home}|${home}:/usr/bin|auth status`);
+    assert.throws(() => signedIn('codex', { home, shell }), /codex is not on the login PATH/);
+  } finally {
+    for (const made of [home, folder]) rmSync(made, { recursive: true, force: true });
+  }
 });
 
 for (const agent of ['claude', 'codex']) {

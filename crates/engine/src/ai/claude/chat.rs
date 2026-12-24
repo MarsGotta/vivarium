@@ -123,35 +123,60 @@ async fn read(stream: &mut stream::Stream, mut report: impl FnMut(ChatOutput<'_>
     };
     report(ChatOutput::Connected(init["model"].as_str()));
     report(ChatOutput::Unknown(stream::unknown_tools(&init)));
-    let mut partial = false;
+    let mut said = Said::default();
     while let Some(event) = stream.next().await {
-        if let Some(stage) = receive(&event, &mut partial, &mut report) {
+        if let Some(stage) = receive(&event, &mut said, &mut report) {
             return stage;
         }
     }
     ChatStage::Error
 }
 
+/// What a reply has said so far. Claude Code tells one text at a time: the pieces as they are written, and
+/// then the whole of it.
+#[derive(Default)]
+pub(super) struct Said {
+    /// The pieces of the text under way have been told already.
+    partial: bool,
+    /// Something was said before.
+    any: bool,
+}
+
+impl Said {
+    /// The pieces of one text are joined as they come. A text that follows another, as after a tool, is a
+    /// paragraph of its own.
+    fn say(&mut self, text: &str, report: &mut impl FnMut(ChatOutput<'_>)) {
+        if text.is_empty() {
+            return;
+        }
+        if self.any && !self.partial {
+            report(ChatOutput::Text("\n\n"));
+        }
+        report(ChatOutput::Text(text));
+        self.any = true;
+        self.partial = true;
+    }
+}
+
 pub(super) fn receive(
     event: &Value,
-    partial: &mut bool,
+    said: &mut Said,
     report: &mut impl FnMut(ChatOutput<'_>),
 ) -> Option<ChatStage> {
     match event["type"].as_str() {
         Some("stream_event") => {
             if let Some(text) = delta_text(event) {
-                report(ChatOutput::Text(text));
-                *partial = true;
+                said.say(text, report);
             }
         }
         Some("assistant") if event["error"] == "authentication_failed" => {
             return Some(ChatStage::Disconnected);
         }
         Some("assistant") => {
-            if !*partial {
-                assistant_text(event, report);
+            if !said.partial {
+                assistant_text(event, said, report);
             }
-            *partial = false;
+            said.partial = false;
         }
         Some("rate_limit_event") if event["rate_limit_info"]["status"] == "rejected" => {
             report(ChatOutput::ResetAt(
@@ -172,12 +197,13 @@ fn delta_text(event: &Value) -> Option<&str> {
         .flatten()
 }
 
-fn assistant_text(event: &Value, report: &mut impl FnMut(ChatOutput<'_>)) {
+fn assistant_text(event: &Value, said: &mut Said, report: &mut impl FnMut(ChatOutput<'_>)) {
     for text in stream::content(event)
         .filter(|part| part["type"] == "text")
         .filter_map(|part| part["text"].as_str())
     {
-        report(ChatOutput::Text(text));
+        said.partial = false;
+        said.say(text, report);
     }
 }
 
@@ -198,7 +224,46 @@ fn result(event: &Value, report: &mut impl FnMut(ChatOutput<'_>)) -> ChatStage {
 mod tests {
     use std::ffi::OsStr;
 
+    use serde_json::json;
+
     use super::*;
+
+    /// What a reply reads as from the events Claude Code prints.
+    fn heard(events: &[Value]) -> String {
+        let mut said = Said::default();
+        let mut text = String::new();
+        for event in events {
+            receive(event, &mut said, &mut |output| {
+                if let ChatOutput::Text(part) = output {
+                    text.push_str(part);
+                }
+            });
+        }
+        text
+    }
+
+    #[test]
+    fn what_is_said_after_a_tool_is_a_paragraph_of_its_own() {
+        let piece = |text: &str| json!({ "type": "stream_event", "event": { "delta": { "type": "text_delta", "text": text } } });
+        let whole =
+            |content: Value| json!({ "type": "assistant", "message": { "content": [content] } });
+        let text = |text: &str| whole(json!({ "type": "text", "text": text }));
+        let tool = || whole(json!({ "type": "tool_use", "name": "mcp__vivarium__read_outline" }));
+        let pieces = [
+            tool(),
+            piece("Leo la "),
+            piece("Escaleta."),
+            text("Leo la Escaleta."),
+            tool(),
+            piece(""),
+            piece("No puedo "),
+            piece("borrarla."),
+            text("No puedo borrarla."),
+        ];
+        assert_eq!(heard(&pieces), "Leo la Escaleta.\n\nNo puedo borrarla.");
+        let wholes = [text("Leo la Escaleta."), tool(), text("No puedo borrarla.")];
+        assert_eq!(heard(&wholes), "Leo la Escaleta.\n\nNo puedo borrarla.");
+    }
 
     /// The whole command line of a chat turn, pinned: the restricted launch, the fixed layer in a file and
     /// nothing the design forbids.

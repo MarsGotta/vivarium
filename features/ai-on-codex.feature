@@ -42,3 +42,24 @@ Feature: Codex can write and talk, and Vivarium says when one model both writes 
     And when Codex's session expired the action reads "Volver a conectar"
     And when the author chose Claude for the consistency check the alert gives no action
     And when Codex writes the drafts and the chat the alert is not shown
+
+  @codexai-6
+  Scenario: Codex closes a cycle when the author gave it the close (P11)
+    Given Codex is connected and the author chose it for "Cierre de ciclo" in "Qué modelo hace cada tarea"
+    When the author closes the cycle of a part
+    Then Codex prepares the proposals and the status bar says "Codex · listo"
+    And nothing is written in the work until the author accepts a proposal
+
+  @codexai-7
+  Scenario: Codex brings a folder in when the author gave it that (P4)
+    Given Codex is connected and the author chose it for "Migración" in "Qué modelo hace cada tarea"
+    When the author asks the AI for the proposal of a folder
+    Then Codex reads the folder through Vivarium's tools and proposes the groups
+    And each group the AI took from a file says "por la IA"
+
+  @codexai-8
+  Scenario: A command Codex runs reaches nothing of the author's
+    Given a run of any task with Codex
+    When Codex runs a command of its own
+    Then the command cannot read the author's folders, write any file or use the network
+    And Codex reads the work and proposes only through Vivarium's tools

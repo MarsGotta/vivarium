@@ -485,18 +485,19 @@ pub(super) async fn audited_run(
     stage
 }
 
-/// Claude Code's run or Codex's, each saying why it did not start when its session is not there.
+/// Codex's run when it is the model chosen and is connected; otherwise Claude Code's, which says why it
+/// did not start. A Codex that is away leaves its tasks to Claude, as Settings shows it.
 async fn proposing_run(
     server: &super::Running,
     (agent, task): (&claude::Agent, Task),
     (layer, prompt): (Option<&str>, &str),
     stop: &CancellationToken,
 ) -> ReviewStage {
-    let tuning = agent.tuning(task);
     if let Some(codex) = agent.codex() {
-        return match codex.status(stop).await {
+        match codex.status(stop).await {
             CodexStatus::Connected => {
-                codex
+                let tuning = agent.tuning(task);
+                return codex
                     .check(
                         server.address,
                         &server.token,
@@ -504,18 +505,17 @@ async fn proposing_run(
                         (&tuning, layer),
                         stop,
                     )
-                    .await
+                    .await;
             }
-            CodexStatus::Missing => ReviewStage::Missing,
-            CodexStatus::Error => ReviewStage::Error,
-            CodexStatus::SignedOut | CodexStatus::Expired => ReviewStage::SignedOut,
-        };
+            CodexStatus::Error => return ReviewStage::Error,
+            CodexStatus::Missing | CodexStatus::SignedOut | CodexStatus::Expired => {}
+        }
     }
-    let Some(claude) = agent.claude() else {
-        return ReviewStage::Error;
-    };
+    let tuning = agent.tuning_for(task, Model::Claude);
     let reset = ResetAt::default();
-    claude
+    agent
+        .jobs()
+        .claude
         .run_editorial(server, prompt, stop, |_| {}, true, &reset, (&tuning, layer))
         .await
 }

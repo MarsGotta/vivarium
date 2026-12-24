@@ -20,6 +20,12 @@ export const FINISH = `Terminar y guardar «${CLOSE_PART_2}»`;
 export const pending = (space) => existsSync(path.join(space, CLOSE_FILE)) ? JSON.parse(text(space, CLOSE_FILE)).proposals : [];
 export const authorFiles = (space) => Object.fromEntries(Object.entries(snapshot(space)).filter(([name]) => !name.includes('.vivarium/')));
 export const closeWords = (browser) => waitForText(browser, TITLE);
+/** The author gives a task to Codex, as «Qué modelo hace cada tarea» keeps it. */
+export function giveToCodex(space, task) {
+  const file = path.join(space, '.vivarium/agent/settings.json');
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, `${JSON.stringify({ models: { [task]: { model: 'codex' } }, version: 1 })}\n`);
+}
 export async function ready(browser) {
   await waitForText(browser, '0 de 2 aceptadas');
   await waitForText(browser, 'Claude · listo');
@@ -39,7 +45,7 @@ export async function withClose(options, run) {
       const { bom, frontMatter } = splitBranch(bytes(space, PART_2));
       writeFileSync(path.join(space, PART_2), Buffer.concat([bom, Buffer.from(`${frontMatter}\n${branchBody}`)]));
     }
-    prepare?.(space);
+    prepare?.(space, claude);
     if (prepublished) writeFileSync(path.join(space, PART_2), markedBytes(bytes(space, PART_2), '2026-12-09'));
     git(space, 'config', 'user.name', 'Lía Montero');
     git(space, 'config', 'user.email', 'lia@example.invalid');
