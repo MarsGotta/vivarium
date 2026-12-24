@@ -33,6 +33,8 @@ export const bringIn = {
     sameName: 'hay otro al lado con el mismo nombre',
     unreadable: 'no se pudo leer',
   },
+  /** Who reads the folder, when it is said why it could not: the Mac does not say which of the two it was. */
+  agent: 'La IA de tu Mac',
   notAFolder: 'Esta carpeta no tiene biblia, manuscrito ni tono: Vivarium no sabe traerla. No se ha copiado nada.',
   copyFailed: 'No se ha podido copiar la carpeta. No se ha tocado nada de ella.',
   tooHeavy: 'Esta carpeta ocupa {size} y a tu Mac pueden viajar {limit} como mucho. No se ha copiado nada: saca de ella lo que no haga falta o tráela desde tu Mac.',

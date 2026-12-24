@@ -5,6 +5,7 @@ import type { BranchView, CloseDecision, CloseProposal, CycleClose, ReviewStage 
 import { EngineError } from '../../engine/client';
 import { Engine } from '../../engine/engine.service';
 import { dayWords } from '../../rules/phrases';
+import { ModelsStore } from '../../state/models.store';
 import { StoryChecksStore } from '../../state/story-checks.store';
 import { WorkStore } from '../../state/work.store';
 import { CloseProposalCard } from './close-proposal';
@@ -24,6 +25,7 @@ export class CycleCloseScreen {
   private readonly engine = inject(Engine);
   private readonly workStore = inject(WorkStore);
   private readonly story = inject(StoryChecksStore);
+  private readonly models = inject(ModelsStore);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
 
   readonly workId = input.required<string>();
@@ -79,9 +81,11 @@ export class CycleCloseScreen {
   });
   protected readonly unavailable = computed(() => {
     const { level, reference, status } = this.branch();
-    if (status !== 'published' && !this.justPublished()) return es.cycle.closeDraftUnavailable;
+    const { agent } = this.models.namesFor('close');
+    if (status !== 'published' && !this.justPublished()) return fill(es.cycle.closeDraftUnavailable, { agent });
     const article = agree(es.resume.article, level.gender);
     return fill(this.copy.unavailable, {
+      agent,
       article: article.charAt(0).toUpperCase() + article.slice(1),
       label: reference, published: agree(this.copy.gender, level.gender),
     });

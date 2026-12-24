@@ -8,12 +8,13 @@ import { opensInWindow } from '../../rules/notebook';
 import { DecisionChanges } from './decision-changes';
 import { DecisionPlaces } from './decision-places';
 import { ConnectionsStore } from '../../state/connections.store';
+import { ModelsStore } from '../../state/models.store';
 import { RootStore } from '../../state/root.store';
 import { type PlaceRequest, WorkStore } from '../../state/work.store';
 
 /**
  * A decision's own page: every place of the work that still tells what it replaced, with its quote, and the
- * changes Claude proposes for them, one for each place, which the author accepts or rejects one by one.
+ * changes the AI proposes for them, one for each place, which the author accepts or rejects one by one.
  * A root that is not a decision shows nothing.
  */
 @Component({
@@ -36,7 +37,8 @@ export class RootDecision {
   private readonly work = inject(WorkStore);
   private readonly roots = inject(RootStore);
   protected readonly copy = es.decisions.view;
-  protected readonly connections = inject(ConnectionsStore);
+  protected readonly connected = inject(ConnectionsStore).anyConnected;
+  private readonly models = inject(ModelsStore);
   /** Proposing the changes asks Claude or Codex: with none connected the button is off and says so. */
   protected readonly aiTag = es.branchMenu.noAi;
   protected readonly needsAi = es.roots.fill.needsAi;
@@ -90,11 +92,11 @@ export class RootDecision {
   }));
   /** The one thing the page says about the last run or decision, when it says something. */
   protected readonly status = computed(() => {
-    if (this.running()) return this.copy.running;
+    if (this.running()) return fill(this.copy.running, this.models.namesFor('close'));
     const notice = this.notice();
     if (notice) return notice;
     switch (this.stage()) {
-      case 'signedOut': case 'missing': case 'outdated': return this.copy.unavailable;
+      case 'signedOut': case 'missing': case 'outdated': return fill(this.copy.unavailable, this.models.namesFor('close'));
       case 'integrityError': return this.copy.integrity;
       case 'done': return this.listed().length ? null : this.copy.nothing;
       case null: return null;

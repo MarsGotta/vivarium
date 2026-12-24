@@ -154,7 +154,7 @@ export const close = {
   prepare: 'Preparar con la IA',
   asking: 'Preguntando a tu Mac…',
   failed: 'No se pudo preparar el cierre. Puedes volver a pedirlo.',
-  noTeam: 'Claude Code no está disponible en tu Mac. Puedes preparar el cierre más tarde.',
+  noTeam: 'La IA no está disponible en tu Mac. Puedes preparar el cierre más tarde.',
   /** The close lives on the Mac: what to say when it cannot be asked. */
   standing: {
     none: 'El cierre lo guarda tu Mac. Conéctalo en Ajustes para cerrar el ciclo desde aquí.',

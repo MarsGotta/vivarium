@@ -48,6 +48,11 @@ impl Codex {
         Ok(command)
     }
 
+    /// Whether Codex is on this Mac.
+    pub(in crate::ai) async fn installed(&self, stop: &CancellationToken) -> bool {
+        !matches!(self.command(stop).await, Err(error) if error.kind() == io::ErrorKind::NotFound)
+    }
+
     pub(in crate::ai) async fn status(&self, stop: &CancellationToken) -> CodexStatus {
         let mut command = match self.command(stop).await {
             Ok(command) => command,
@@ -315,6 +320,9 @@ const KEPT: &[&str] = &[
     "auth_elicitation",
     "bedrock_setup_wizard",
     "cli_daybreak",
+    // The current models call every tool from a small script, Vivarium's among them: without its host they
+    // answer with no tool at all. The script has no files, no network and no console, only the run's tools.
+    "code_mode_host",
     "code_mode_host_output_truncation",
     "code_mode_interrupt",
     "collaboration_modes",
@@ -406,13 +414,25 @@ const ROOM_KEYS: [&str; 2] = [
     "skills.include_instructions=false",
     "tool_output_token_limit=20000",
 ];
+
+/// What a command Codex runs may touch. Its command line cannot be switched off, and the read-only mode
+/// alone would let it read the whole disk: the author's other files, her sessions, the works she keeps to
+/// herself. With this profile it reads only what the system needs to run a command, writes nothing and has
+/// no network, so the work reaches it through Vivarium's tools or not at all. `sandbox_mode` is for a
+/// Codex older than the profiles, which ignores the other two keys.
+const BOX_KEYS: [&str; 3] = [
+    r#"sandbox_mode="read-only""#,
+    r#"permissions.vivarium={filesystem={":minimal"="read",":slash_tmp"="none",":tmpdir"="none"},network={enabled=false}}"#,
+    r#"default_permissions="vivarium""#,
+];
+
 /// How long a tool of Vivarium may take, in seconds: a first read of a large work can be slow.
 const TOOL_TIMEOUT: u32 = 180;
 
 /// Vivarium's tool server as the one MCP server of a run.
 fn vivarium_server(address: SocketAddr) -> String {
     format!(
-        r#"mcp_servers={{vivarium={{url="http://{address}{}",required=true,bearer_token_env_var="{TOKEN}",default_tools_approval_mode="auto",tool_timeout_sec={TOOL_TIMEOUT}}}}}"#,
+        r#"mcp_servers={{vivarium={{url="http://{address}{}",required=true,bearer_token_env_var="{TOKEN}",default_tools_approval_mode="approve",tool_timeout_sec={TOOL_TIMEOUT}}}}}"#,
         super::server::PATH,
     )
 }
@@ -427,8 +447,6 @@ fn arguments(mcp: &str, disable: &[String], tuning: &[String]) -> Vec<String> {
         "--ephemeral",
         "--skip-git-repo-check",
         "--json",
-        "--sandbox",
-        "read-only",
         "-c",
         r#"approval_policy="never""#,
         "-c",
@@ -442,7 +460,7 @@ fn arguments(mcp: &str, disable: &[String], tuning: &[String]) -> Vec<String> {
     ]
     .map(str::to_owned)
     .into();
-    for key in DEFENSIVE_KEYS.iter().chain(&ROOM_KEYS) {
+    for key in BOX_KEYS.iter().chain(&DEFENSIVE_KEYS).chain(&ROOM_KEYS) {
         arguments.extend(["-c".to_owned(), (*key).to_owned()]);
     }
     let always = ALWAYS_OFF.map(str::to_owned);
@@ -562,7 +580,7 @@ mod tests {
     use super::{KEPT, arguments, features_to_disable};
 
     /// What the installed Codex keeps on whatever is asked (checked by hand: neither `--disable`
-    /// nor `config.toml` switch it off). The read-only sandbox is what limits it.
+    /// nor `config.toml` switch it off). The box the run is given is what limits it.
     const PINNED: &[&str] = &["unified_exec"];
     use crate::ai::chat::ChatStage;
     use crate::ai::claude::ChatOutput;
@@ -675,7 +693,8 @@ mcp_connection_sharing                   stable             true
         for kept in [
             "--ignore-user-config",
             "--ephemeral",
-            "read-only",
+            r#"sandbox_mode="read-only""#,
+            r#"default_permissions="vivarium""#,
             r#"web_search="disabled""#,
             "project_doc_max_bytes=0",
             "skills.include_instructions=false",
@@ -714,14 +733,20 @@ mcp_connection_sharing                   stable             true
         Ok(())
     }
 
-    /// The launch, whole: a change to what a run is started with has to be written here.
+    /// The one server of a run. Its tools are allowed without asking: a run has nobody to ask, and a tool
+    /// that proposes would be refused.
     #[test]
-    fn the_launch_is_exactly_this() {
+    fn the_server_of_a_run_is_exactly_this() {
         let server = super::vivarium_server(std::net::SocketAddr::from(([127, 0, 0, 1], 9)));
         assert_eq!(
             server,
-            r#"mcp_servers={vivarium={url="http://127.0.0.1:9/mcp",required=true,bearer_token_env_var="VIVARIUM_MCP_TOKEN",default_tools_approval_mode="auto",tool_timeout_sec=180}}"#
+            r#"mcp_servers={vivarium={url="http://127.0.0.1:9/mcp",required=true,bearer_token_env_var="VIVARIUM_MCP_TOKEN",default_tools_approval_mode="approve",tool_timeout_sec=180}}"#
         );
+    }
+
+    /// The launch, whole: a change to what a run is started with has to be written here.
+    #[test]
+    fn the_launch_is_exactly_this() {
         let expected = [
             "exec",
             "--ignore-user-config",
@@ -729,8 +754,6 @@ mcp_connection_sharing                   stable             true
             "--ephemeral",
             "--skip-git-repo-check",
             "--json",
-            "--sandbox",
-            "read-only",
             "-c",
             r#"approval_policy="never""#,
             "-c",
@@ -741,6 +764,12 @@ mcp_connection_sharing                   stable             true
             "cli_auth_credentials_store=auto",
             "-c",
             "project_doc_max_bytes=0",
+            "-c",
+            r#"sandbox_mode="read-only""#,
+            "-c",
+            r#"permissions.vivarium={filesystem={":minimal"="read",":slash_tmp"="none",":tmpdir"="none"},network={enabled=false}}"#,
+            "-c",
+            r#"default_permissions="vivarium""#,
             "-c",
             "memories.generate_memories=false",
             "-c",
@@ -862,6 +891,39 @@ mcp_connection_sharing                   stable             true
         Ok(())
     }
 
+    /// Runs a command as the installed Codex runs one of its own, in the box of a run.
+    fn boxed(home: &std::path::Path, command: &[&str]) -> std::io::Result<std::process::Output> {
+        let keys = super::BOX_KEYS.iter().flat_map(|key| ["-c", *key]);
+        Command::new("codex")
+            .env("CODEX_HOME", home)
+            .arg("sandbox")
+            .args(keys)
+            .arg("--")
+            .args(command)
+            .output()
+    }
+
+    /// The box a run is given, tried with the installed Codex: a command starts, and reads nothing of the
+    /// author's nor of the other runs. (0.144 keeps the author's folders shut, but still reads `/tmp`.)
+    #[test]
+    #[ignore = "runs the installed codex binary; run by hand with --ignored"]
+    fn the_installed_codex_keeps_a_command_inside_the_box() -> Result<(), Box<dyn Error>> {
+        let home = tempfile::tempdir()?;
+        let boxed = |command: &[&str]| boxed(home.path(), command);
+        let started = boxed(&["/bin/echo", "inside"])?;
+        assert_eq!(started.stdout, b"inside\n", "{started:?}");
+        let author = std::env::var("HOME")?;
+        let own = home.path().to_str().ok_or("no path")?;
+        for folder in [author.as_str(), own, "/private/tmp", "/Volumes"] {
+            let read = boxed(&["/bin/ls", folder])?;
+            assert!(!read.status.success(), "{folder} can be read");
+        }
+        let file = home.path().join("written");
+        let written = boxed(&["/usr/bin/touch", file.to_str().ok_or("no path")?])?;
+        assert!(!written.status.success() && !file.exists());
+        Ok(())
+    }
+
     /// With the installed Codex, the run leaves enabled only the features in `KEPT`.
     #[test]
     #[ignore = "runs the installed codex binary; run by hand with --ignored"]
@@ -921,7 +983,6 @@ write_stdin_approval                     stable             true
         let disable = features_to_disable(listing).unwrap_or_default();
         for feature in [
             "apps",
-            "code_mode_host",
             "hooks",
             "image_generation",
             "shell_snapshot",
@@ -933,7 +994,13 @@ write_stdin_approval                     stable             true
         ] {
             assert!(disable.iter().any(|name| name == feature), "{feature}");
         }
-        for kept in ["code_mode_interrupt", "sqlite", "steer", "js_repl"] {
+        for kept in [
+            "code_mode_host",
+            "code_mode_interrupt",
+            "sqlite",
+            "steer",
+            "js_repl",
+        ] {
             assert!(!disable.iter().any(|name| name == kept), "{kept}");
         }
     }

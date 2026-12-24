@@ -16,7 +16,7 @@
     <span class="item" role="status"><ng-container *ngTemplateOutlet="dot; context: { $implicit: 'info' }" />{{ activity }}</span>
   } @else if (closingCycle()) {
     @if (closeReady()) {
-      <span class="item"><ng-container *ngTemplateOutlet="dot; context: { $implicit: 'success' }" />{{ closeCopy.ready }}</span>
+      <span class="item"><ng-container *ngTemplateOutlet="dot; context: { $implicit: 'success' }" />{{ closeReadyText() }}</span>
     }
   } @else if (chat.running()) {
     <span class="item" role="status"><ng-container *ngTemplateOutlet="dot; context: { $implicit: 'info' }" />{{ chatBusy() }}</span>

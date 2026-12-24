@@ -12,7 +12,7 @@ export const viewMarksCopy = {
     refusedOne: 'Vivarium ha descartado 1 propuesta que cambiaba algo más que las marcas.',
     refusedMany: 'Vivarium ha descartado {count} propuestas que cambiaban algo más que las marcas.',
     stopped: 'Detenido. Lo que ya había propuesto sigue aquí.',
-    offline: 'Conecta Claude Code en Ajustes, en Conexiones, para preparar la vista. Mientras tanto, nada cambia.',
+    offline: 'Conecta Claude Code o Codex en Ajustes, en Conexiones, para preparar la vista. Mientras tanto, nada cambia.',
     failed: 'La IA no ha podido terminar. Puedes volver a intentarlo.',
     busy: 'Hay otra tarea de la IA en marcha. Vuelve a intentarlo cuando termine.',
     card: 'Propuesta de la IA para un párrafo',

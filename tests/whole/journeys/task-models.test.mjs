@@ -119,7 +119,7 @@ test('models-4 · a chat turn on Codex gets -m and the reasoning effort of the c
     assert.equal(flag(args, '-m'), 'gpt-5');
     assert.ok(args.includes('model_reasoning_effort="medium"'));
     assert.ok(!args.includes('sonnet') && !args.includes('--fallback-model'), 'Codex has no fallback');
-    for (const kept of ['--ignore-user-config', '--ephemeral', 'read-only', 'skills.bundled.enabled=false']) assert.ok(args.includes(kept), kept);
+    for (const kept of ['--ignore-user-config', '--ephemeral', 'sandbox_mode="read-only"', 'default_permissions="vivarium"', 'skills.bundled.enabled=false']) assert.ok(args.includes(kept), kept);
   }));
 
 test('models-4 · «Codex» chosen for the chat in Ajustes runs the chat on Codex with its effort, and the word never reaches it as a model', () =>

@@ -5,7 +5,7 @@
 // Usage (from the repository root, after `sh gdd/checks/build-debug.sh gdd/checks/tauri.gate.json`):
 //   node gdd/checks/agent-questions.mjs --yes-use-my-account [--agent claude|codex] [--only id,id] [--out run.json]
 //   node gdd/checks/agent-questions.mjs --compare before.json after.json      (asks nobody)
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -26,11 +26,12 @@ if (values.compare && positionals.length === 2) {
   console.error('This asks a real agent and spends your subscription. Run it with --yes-use-my-account and --agent claude or codex.');
   process.exitCode = 2;
 } else {
-  const { QUESTIONS, row, runQuestions } = await import('./agent-questions-run.mjs');
+  const { QUESTIONS, row, runQuestions, signedIn } = await import('./agent-questions-run.mjs');
   const wanted = values.only?.split(',');
   const questions = QUESTIONS.filter((question) => !wanted || wanted.includes(question.id));
-  const env = { HOME: process.env.HOME, SHELL: process.env.SHELL || '/bin/zsh' };
-  const results = await runQuestions({ agent: values.agent, env, questions, told: (result) => console.log(row(result)) });
+  const agent = signedIn(values.agent);
+  const results = await runQuestions({ agent: values.agent, env: agent.env, questions, told: (result) => console.log(row(result)) })
+    .finally(() => rmSync(agent.folder, { recursive: true, force: true }));
   const passed = results.filter((result) => !result.wrong.length).length;
   const out = values.out ?? path.join(tmpdir(), `vivarium-questions-${values.agent}-${new Date().toISOString().replaceAll(':', '-')}.json`);
   writeFileSync(out, `${JSON.stringify({ agent: values.agent, at: new Date().toISOString(), results }, null, 2)}\n`);

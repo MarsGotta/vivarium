@@ -20,13 +20,15 @@ pub(super) fn adopt_old_models(root: &Path, store: &mut Store) {
 }
 
 impl Engine {
-    /// The model of each task, and the models that are connected now. The choices the space kept
+    /// The model of each task, in the work `work_id` when one is open, and the models that are
+    /// connected now. The choices the space kept
     /// before the agent's settings did move there first, once.
     ///
     /// # Errors
     /// When the app was not launched on a space, or its settings cannot be read.
     pub fn models(
         &self,
+        work_id: Option<&str>,
         claude_connected: bool,
         codex_connected: bool,
     ) -> Result<ModelSettings, EngineError> {
@@ -40,7 +42,11 @@ impl Engine {
         let mut state = lock(&self.state);
         let root = state.root()?.to_path_buf();
         adopt_old_models(&root, &mut state.store);
-        let tasks = settings::models(&root, &connected)?;
+        let work = match work_id {
+            Some(id) => Some(Directory::open(&state.work(id)?)?),
+            None => None,
+        };
+        let tasks = settings::models_in(&root, work.as_ref(), &connected)?;
         Ok(ModelSettings { tasks, connected })
     }
 
@@ -66,9 +72,6 @@ impl Engine {
         requested: Option<Model>,
     ) -> Result<Model, EngineError> {
         if let Some(model) = requested {
-            if model == Model::Codex && !task.runs_on_codex() {
-                return Err(EngineError::Invalid("Codex cannot do this task".to_owned()));
-            }
             return Ok(model);
         }
         let chosen = settings::models_in(root, work, &[Model::Claude, Model::Codex])?;

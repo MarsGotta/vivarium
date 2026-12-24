@@ -734,7 +734,7 @@ export const client = {
   openSettings: () => call<void>('open_settings'),
   openWorkId: () => call<string | null>('open_work_id'),
   /** The model of each task and the models that are connected now. */
-  models: () => call<ModelSettings>('models'),
+  models: (workId: string | null) => call<ModelSettings>('models', { workId }),
   /** How the text looks, or what it is changed to. */
   textSettings: (next: TextSettings | null = null) => call<TextSettings>('text_settings', { next }),
   /** Calls `handler` each time the text's look is chosen, in this window or another. Returns how to stop. */

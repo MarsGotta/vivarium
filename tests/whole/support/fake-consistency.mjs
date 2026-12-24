@@ -64,9 +64,9 @@ function endpoint() {
     assert.ok(args.includes('--strict-mcp-config'));
     return JSON.parse(option('--mcp-config')).mcpServers.vivarium.url;
   }
-  assert.equal(option('--sandbox'), 'read-only');
+  for (const key of ['sandbox_mode="read-only"', 'default_permissions="vivarium"']) assert.ok(args.includes(key), `codex exec without ${key}`);
   const disabled = args.flatMap((arg, at) => (arg === '--disable' ? [args[at + 1]] : []));
-  assert.deepEqual(disabled.sort(), features.filter(([name, stage, on]) => on && stage !== 'removed' && name !== 'mcp_connection_sharing')
+  assert.deepEqual(disabled.sort(), features.filter(([name, stage, on]) => on && stage !== 'removed' && !['mcp_connection_sharing', 'code_mode_host'].includes(name))
     .map(([name]) => name).concat(features.some(([name]) => name === 'hooks') ? [] : ['hooks']).sort(),
   'memories and hooks are off whatever the listing holds');
   for (const key of ['memories.generate_memories=false', 'memories.use_memories=false', 'skills.bundled.enabled=false']) assert.ok(args.includes(key), key);

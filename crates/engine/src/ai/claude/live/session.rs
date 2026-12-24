@@ -11,7 +11,12 @@ use tokio_util::sync::CancellationToken;
 use super::process::{INTERRUPT_GRACE, Process};
 use super::{Command, Event, Job, Owned, Shared};
 use crate::ai::chat::{ChatStage, Slot};
-use crate::ai::claude::{ChatOutput, chat::receive, stream, stream::Init};
+use crate::ai::claude::{
+    ChatOutput,
+    chat::{Said, receive},
+    stream,
+    stream::Init,
+};
 use crate::ai::{self, Running};
 use crate::engine::lock;
 
@@ -221,7 +226,7 @@ struct Reading<'a> {
 
 /// Where the reading of a reply stands.
 struct Progress {
-    partial: bool,
+    said: Said,
     awaiting_init: bool,
     /// Whether the model has begun to answer this reply.
     heard: bool,
@@ -230,7 +235,7 @@ struct Progress {
 impl Reading<'_> {
     async fn run(&self, process: &mut Process, fresh: bool) -> Outcome {
         let mut progress = Progress {
-            partial: false,
+            said: Said::default(),
             awaiting_init: fresh,
             heard: false,
         };
@@ -275,7 +280,7 @@ impl Reading<'_> {
         }
         progress.heard |= matches!(event["type"].as_str(), Some("assistant" | "stream_event"));
         process.note_reply(event);
-        let stage = receive(event, &mut progress.partial, &mut |output| {
+        let stage = receive(event, &mut progress.said, &mut |output| {
             emit(self.job, Owned::new(output));
         })?;
         Some(Outcome::Stage(stage))

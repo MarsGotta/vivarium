@@ -12,7 +12,7 @@ const config = existsSync(file('codex.json')) ? JSON.parse(readFileSync(file('co
 const proposals = config.proposals ?? [];
 const features = [
   ['shell_tool', 'stable', true], ['view_image', 'stable', true], ['memories', 'stable', true],
-  ['mcp_connection_sharing', 'stable', true], ['sqlite', 'removed', true],
+  ['mcp_connection_sharing', 'stable', true], ['code_mode_host', 'stable', true], ['sqlite', 'removed', true],
 ];
 
 if (args[0] === 'features' && args[1] === 'list') {
@@ -31,10 +31,13 @@ if (args[0] === 'features' && args[1] === 'list') {
   const prompt = fence ? given.slice(fence[0].length) : given;
   assert.ok(args.every((item) => !item.includes('Where you are') && !item.includes('These pages are put together')), 'nothing of hers on argv');
   // Like the real CLI, a run is read-only and reaches only the MCP server it was given.
-  for (const flag of ['--sandbox', 'read-only', '--ephemeral', '--ignore-user-config']) if (!args.includes(flag)) throw new Error(`codex exec without ${flag}`);
+  for (const flag of ['sandbox_mode="read-only"', 'default_permissions="vivarium"', '--ephemeral', '--ignore-user-config']) if (!args.includes(flag)) throw new Error(`codex exec without ${flag}`);
   // Whatever the listing says, memories and hooks are off, and the defensive keys are set.
   const disabled = args.flatMap((item, at) => (item === '--disable' ? [args[at + 1]] : []));
-  for (const feature of ['memories', 'hooks']) if (!disabled.includes(feature)) throw new Error(`codex exec without --disable ${feature}`);
+  for (const feature of ['memories', 'hooks', 'shell_tool']) if (!disabled.includes(feature)) throw new Error(`codex exec without --disable ${feature}`);
+  // The real CLI has no tool without this host, and refuses one that proposes when it has nobody to ask.
+  assert.ok(!disabled.includes('code_mode_host'), 'the host its tools are called from stays on');
+  assert.ok(args.some((item) => item.startsWith('mcp_servers=') && item.includes('default_tools_approval_mode="approve"')), 'its tools are allowed');
   for (const key of ['memories.generate_memories=false', 'memories.use_memories=false', 'skills.bundled.enabled=false']) if (!args.includes(key)) throw new Error(`codex exec without ${key}`);
   writeFileSync(file('codex-run'), prompt);
   writeFileSync(file('codex-args'), JSON.stringify(args));
@@ -46,8 +49,9 @@ if (args[0] === 'features' && args[1] === 'list') {
   event({ type: 'thread.started', thread_id: 'fake-thread' });
   const chatting = prompt.includes('editorial conversation partner');
   // A chat turn, a draft and a review carry the fixed layer; the presence check, the run that learns from her
-  // corrections and a discussion of one comment are small tasks of their own and carry none.
-  const bare = prompt.startsWith('Check who is present') || prompt.includes('Call read_rejections') || prompt.startsWith('Discuss the selected comment');
+  // corrections, a discussion of one comment and the bring-in are tasks of their own and carry none.
+  const bringing = prompt.startsWith('Bring the author\'s existing folder');
+  const bare = prompt.startsWith('Check who is present') || prompt.includes('Call read_rejections') || prompt.startsWith('Discuss the selected comment') || bringing;
   if (!bare && !instructions) throw new Error('a run without its fixed layer');
   if (bare && instructions) throw new Error('a small task carries no fixed layer');
   const drafting = prompt.startsWith('Draft a short passage');
@@ -68,6 +72,7 @@ if (args[0] === 'features' && args[1] === 'list') {
     if (checking) await presence();
     else if (chatting) await chat(prompt);
     else if (drafting) await draft(prompt);
+    else if (bringing || prompt.startsWith('Close the editorial cycle')) await told();
     else await review(prompt);
     event({ type: 'turn.completed', usage: { input_tokens: 1, output_tokens: 1 } });
   }
@@ -97,6 +102,17 @@ async function presence() {
     results.push(reply?.isError === true);
   }
   writeFileSync(file('codex-presence'), JSON.stringify(results));
+}
+
+/** A close or a bring-in: Codex calls the tools the test says, in order, and every one is taken. */
+async function told() {
+  const url = args.find((item) => item.startsWith('mcp_servers=')).match(/url="([^"]+)"/)[1];
+  const call = await connect(url, process.env.VIVARIUM_MCP_TOKEN);
+  await call('tools/list');
+  for (const [name, given] of config.calls ?? []) {
+    const reply = await call('tools/call', { name, arguments: given });
+    assert.equal(reply.isError === true, false, `${name}: ${reply.content?.[0]?.text}`);
+  }
 }
 
 /** A draft: Codex submits it through the draft tool only, like Claude's draft agent. */

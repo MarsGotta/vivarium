@@ -4,8 +4,8 @@
       <h2>{{ copy.heading }}</h2>
       @if (canPropose()) {
         <span class="propose">
-        <ki-button variant="secondary" size="sm" [disabled]="!connections.available()" [attr.title]="connections.available() ? null : needsAi" (click)="propose()">{{ copy.propose }}</ki-button>
-        @if (!connections.available()) {<span class="vv-ai-tag">{{ aiTag }}</span>}
+        <ki-button variant="secondary" size="sm" [disabled]="!connected()" [attr.title]="connected() ? null : needsAi" (click)="propose()">{{ copy.propose }}</ki-button>
+        @if (!connected()) {<span class="vv-ai-tag">{{ aiTag }}</span>}
         </span>
       }
     </div>

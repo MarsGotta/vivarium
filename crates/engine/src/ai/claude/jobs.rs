@@ -129,6 +129,12 @@ impl Jobs {
         self.codex.found_in(folder);
     }
 
+    /// The same for Claude Code.
+    #[cfg(test)]
+    pub(crate) fn claude_found_in(&self, folder: &std::path::Path) {
+        self.claude.found_in(folder);
+    }
+
     /// Tells the runs where the app keeps its cache, for the files their fixed layer waits in.
     pub(crate) fn use_cache(&self, folder: std::path::PathBuf) {
         self.claude.use_cache(folder);
@@ -234,6 +240,17 @@ impl Agent {
             Model::Codex => Some(&self.jobs.codex),
             Model::Claude => None,
         }
+    }
+
+    /// Whether something on this Mac can do the run: the Codex chosen for it, or Claude Code, which also
+    /// does it while that Codex is away. Asked before anything is worked out for the run.
+    pub(in crate::ai) async fn installed(&self, stop: &CancellationToken) -> bool {
+        if let Some(codex) = self.codex()
+            && codex.installed(stop).await
+        {
+            return true;
+        }
+        self.jobs.claude.installed(stop).await
     }
 
     /// The Claude Code to run with, when the model is Claude.

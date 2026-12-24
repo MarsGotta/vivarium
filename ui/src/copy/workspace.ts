@@ -45,7 +45,7 @@ export const workspaceCopy = {
     namedShortcut: '⌥⌘S',
     // A part that is still a draft can have its cycle closed too: the close says so where it says «publicada hoy».
     closeDraft: '{label} · borrador',
-    closeDraftUnavailable: 'Claude Code no está disponible. Puedes cerrar el ciclo más tarde desde «Más acciones del ciclo».',
+    closeDraftUnavailable: '{agent} no está disponible. Puedes cerrar el ciclo más tarde desde «Más acciones del ciclo».',
   },
   namedVersion: {
     title: 'Guardar versión con nombre',

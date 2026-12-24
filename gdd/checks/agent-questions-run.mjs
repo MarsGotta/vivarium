@@ -1,7 +1,9 @@
 // The questions of agent-questions.json, asked in the app's chat, and how each answer is judged. Code judges:
 // nothing here asks a model whether a model did well. agent-questions.mjs runs it against a real agent; a
 // journey runs it against the tests' fakes.
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { launchApp } from '../../tests/whole/support/app.mjs';
 import { sendChat } from '../../tests/whole/support/chat.mjs';
@@ -12,8 +14,26 @@ import { eventually, page } from '../../tests/whole/support/ui.mjs';
 
 export const QUESTIONS = JSON.parse(readFileSync(new URL('./agent-questions.json', import.meta.url), 'utf8'));
 const WORK = 'tidewater';
-const SILENT = /no (lo |se |se lo )?(dice|menciona|consta|aparece|indica|nombra|especifica|precisa|recoge|cuenta)|no (figura|hay|está (escrito|dicho|en))|en ningún (sitio|lugar|momento)|sin nombre/i;
+const SILENT = /no (lo |se |se lo )?(dice|menciona|consta|aparece|indica|nombra|especifica|precisa|recoge|cuenta)|no (figura|hay|(lo )?encuentro|está (escrito|dicho|especificad[oa]|en))|en ningún (sitio|lugar|momento)|sin nombre/i;
 const ENDED = ['done', 'stopped', 'usageLimit', 'disconnected', 'error', 'integrityError', 'launchRefused'];
+
+const quoted = (text) => `'${text.replaceAll("'", "'\\''")}'`;
+
+/**
+ * The environment that gives the app the signed-in `agent` and nothing else of whoever runs it. The app keeps the
+ * throwaway HOME `launchApp` makes, as with the real one it would write over the settings of the installed Vivarium; only
+ * the agent, which needs its login, gets the real HOME. `folder` holds the launcher, for the caller to remove.
+ */
+export function signedIn(agent, { home = process.env.HOME, shell = process.env.SHELL || '/bin/zsh' } = {}) {
+  const asked = spawnSync(shell, ['-ilc', 'printf "\\000%s\\000" "$PATH"'], { encoding: 'utf8', timeout: 10_000 });
+  const login = asked.stdout?.split('\0')[1] ?? '';
+  const program = login.split(':').filter((folder) => path.isAbsolute(folder)).map((folder) => path.join(folder, agent)).find((file) => existsSync(file));
+  if (!program) throw new Error(`${agent} is not on the login PATH`);
+  const folder = mkdtempSync(path.join(tmpdir(), 'vivarium-agent-'));
+  writeFileSync(path.join(folder, agent), `#!/bin/sh\nHOME=${quoted(home)} PATH=${quoted(login)} exec ${quoted(program)} "$@"\n`, { mode: 0o700 });
+  writeFileSync(path.join(folder, 'login-shell'), '#!/bin/sh\nprintf "\\000%s\\000" "${0%/*}"\n', { mode: 0o700 });
+  return { env: { SHELL: path.join(folder, 'login-shell') }, folder };
+}
 
 /** A space of the invented Tidewater story with sheets, a secret and a plot decision, set to answer with `agent`. */
 function questionSpace(agent) {
@@ -23,7 +43,7 @@ function questionSpace(agent) {
     ['plot-decisions/tidewater/roots/decisions', `${WORK}/roots/decisions`],
     ['plot-decisions/tidewater/outline.md', `${WORK}/outline.md`],
   ] });
-  const settings = path.join(space, WORK, '.vivarium/agent/settings.json');
+  const settings = path.join(space, '.vivarium/agent/settings.json');
   mkdirSync(path.dirname(settings), { recursive: true });
   writeFileSync(settings, `${JSON.stringify({ models: { chat: { model: agent } }, version: 1 })}\n`);
   git(space, 'add', '-A');
@@ -99,6 +119,8 @@ async function ask(question, { agent, env, timeout }) {
     app = await launchApp(space, { env });
     await openComments(app.browser);
     await page(app.browser, 'click', 'Chat', 'panel');
+    // The composer is there once the agent has said that it is signed in, which a real one takes a while to.
+    await eventually(() => app.browser.execute(() => Boolean(document.querySelector('vv-chat-composer ki-prompt-input'))), Boolean, { timeout: 60_000, message: 'the chat composer' });
     const started = Date.now();
     await sendChat(app.browser, question.ask);
     const turn = await eventually(() => ended(space), Boolean, { timeout, interval: 500, message: 'the reply to end' });

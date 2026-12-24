@@ -299,11 +299,10 @@ pub struct TaskRoute {
     pub default: ModelRoute,
     /// Who runs the task when the file names no model for it, with the connections of now.
     pub by_default: Model,
-    /// Who the author can choose to run it now: Claude, and Codex where it can do the task and is
-    /// connected.
+    /// Who the author can choose to run it now: Claude, and Codex while it is connected.
     pub offers: Vec<Model>,
-    /// Whether the file asks for Codex where Codex cannot run the task now: the runs go to Claude, and
-    /// Settings shows Claude, until Codex is back.
+    /// Whether the file asks for Codex while it is not connected: the runs go to Claude, and Settings
+    /// shows Claude, until Codex is back.
     pub away: bool,
 }
 
@@ -314,19 +313,16 @@ pub(crate) fn task_routes(space: &RawModels, codex_connected: bool) -> Vec<TaskR
     let chosen = Routing::default().over(space);
     Task::ALL
         .into_iter()
-        .map(|task| {
-            let codex = task.runs_on_codex() && codex_connected;
-            TaskRoute {
-                task,
-                chosen: chosen.route(task).clone(),
-                default: defaults.route(task).clone(),
-                by_default: crate::settings::resolve(None, task, codex_connected),
-                offers: [Some(Model::Claude), codex.then_some(Model::Codex)]
-                    .into_iter()
-                    .flatten()
-                    .collect(),
-                away: space.provider(task) == Some(Model::Codex) && !codex,
-            }
+        .map(|task| TaskRoute {
+            task,
+            chosen: chosen.route(task).clone(),
+            default: defaults.route(task).clone(),
+            by_default: crate::settings::resolve(None, task, codex_connected),
+            offers: [Some(Model::Claude), codex_connected.then_some(Model::Codex)]
+                .into_iter()
+                .flatten()
+                .collect(),
+            away: space.provider(task) == Some(Model::Codex) && !codex_connected,
         })
         .collect()
 }
@@ -519,7 +515,7 @@ mod tests {
     }
 
     #[test]
-    fn codex_is_offered_where_it_can_run_and_is_connected_or_already_chosen() {
+    fn codex_is_offered_for_every_task_while_it_is_connected() {
         let offers = |rows: &[TaskRoute], task: Task| {
             rows.iter()
                 .find(|row| row.task == task)
@@ -535,11 +531,13 @@ mod tests {
             offers(&connected, Task::Chat),
             Some((vec![Model::Claude, Model::Codex], Model::Claude))
         );
-        assert_eq!(
-            offers(&connected, Task::Close),
-            Some((vec![Model::Claude], Model::Claude)),
-            "the close is Claude's"
-        );
+        for task in [Task::Close, Task::Migration] {
+            assert_eq!(
+                offers(&connected, task),
+                Some((vec![Model::Claude, Model::Codex], Model::Claude)),
+                "it can be Codex's, and is Claude's until the author says so"
+            );
+        }
         let alone = task_routes(&models(r#"{"review":"codex","close":"gpt-5"}"#), false);
         assert_eq!(
             offers(&alone, Task::Review),

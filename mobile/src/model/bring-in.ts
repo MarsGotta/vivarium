@@ -238,7 +238,7 @@ export function groupTitle(group: MigrationGroup): string {
 
 /** Where the group comes from: the bible file the AI read, or the tree's own folders. */
 export function groupSource(group: MigrationGroup): string {
-  return group.source ? `${desk.extractedFrom} ${group.source} ${desk.byClaude}` : desk.fromTheTree;
+  return group.source ? `${desk.extractedFrom} ${group.source} ${desk.byAi}` : desk.fromTheTree;
 }
 
 /** The notes under a group whose facts stay drafts, in the desktop's words. */
@@ -303,7 +303,8 @@ export function askLine(asking: Asking): string | null {
   if (asking.running) return desk.asking;
   const ended = asking.ended;
   if (ended === null || ended === 'done') return null;
-  return ended === 'missing' || ended === 'outdated' || ended === 'signedOut' ? desk.askFailed[ended] : desk.askFailed.other;
+  // The Mac says how the run ended, not which of the two it was.
+  return ended === 'missing' || ended === 'outdated' || ended === 'signedOut' ? fill(desk.askFailed[ended], { agent: copy.agent }) : desk.askFailed.other;
 }
 
 /** «3 de 12 archivos», and how far that is, while the Mac converts. */

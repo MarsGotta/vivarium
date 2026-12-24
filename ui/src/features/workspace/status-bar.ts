@@ -9,6 +9,7 @@ import { ChatStore } from '../../state/chat.store';
 import { DictationStore } from '../../state/dictation.store';
 import { ListenStore } from '../../state/listen.store';
 import { DraftStore } from '../../state/draft.store';
+import { ModelsStore } from '../../state/models.store';
 import { ReviewStore } from '../../state/review.store';
 import { SpellingStore } from '../../state/spelling.store';
 import { WorkStore } from '../../state/work.store';
@@ -31,7 +32,8 @@ export class StatusBar {
   readonly openPlace = output<{ kind: PlaceKind; id: string }>();
   readonly closingCycle = input(false);
   readonly closeReady = input(false);
-  protected readonly closeCopy = es.cycleClose;
+  private readonly models = inject(ModelsStore);
+  protected readonly closeReadyText = computed(() => fill(es.cycleClose.ready, this.models.namesFor('close')));
   protected readonly store = inject(WorkStore);
   protected readonly dictation = inject(DictationStore);
   private readonly connections = inject(ConnectionsStore);
