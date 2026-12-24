@@ -21,8 +21,8 @@ pub(super) fn adopt_old_models(root: &Path, store: &mut Store) {
 
 impl Engine {
     /// The model of each task, in the work `work_id` when one is open, and the models that are
-    /// connected now. The choices the space kept
-    /// before the agent's settings did move there first, once.
+    /// connected now. The choices the space kept before the agent's settings did move there first,
+    /// once.
     ///
     /// # Errors
     /// When the app was not launched on a space, or its settings cannot be read.

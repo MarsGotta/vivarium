@@ -6259,13 +6259,12 @@ default: ModelRoute,
  */
 byDefault: Model,
 /**
- * Who the author can choose to run it now: Claude, and Codex where it can do the task and is
- * connected.
+ * Who the author can choose to run it now: Claude, and Codex while it is connected.
  */
 offers: Model[],
 /**
- * Whether the file asks for Codex where Codex cannot run the task now: the runs go to Claude, and
- * Settings shows Claude, until Codex is back.
+ * Whether the file asks for Codex while it is not connected: the runs go to Claude, and Settings
+ * shows Claude, until Codex is back.
  */
 away: boolean, }
 
@@ -6277,7 +6276,7 @@ export type Model = "claude" | "codex";
 
 export interface TaskModel { task: Task, model: Model,
 /**
- * The models the author can choose for this task: the connected ones that can do it.
+ * The models the author can choose for this task: the connected ones.
  */
 offers: Model[], }
 
