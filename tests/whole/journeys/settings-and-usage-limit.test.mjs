@@ -84,8 +84,8 @@ test('settings-2 · with Codex connected consistency goes to it, and a choice is
     const tasks = await loadedModels(browser);
     assert.deepEqual(tasks.map(({ value }) => value), TASKS.map(() => ''));
     assert.equal(tasks[3].options[0], 'Predeterminado (Codex)', 'the consistency goes to Codex by default');
-    // Owner decision of 2026-12-11: Codex also does the chat and the drafts; the close and the migration are Claude's alone.
-    assert.deepEqual(tasks.map(({ options }) => options.includes('Codex')), [true, true, true, true, false, false, true, true]);
+    // Owner decision of 2026-12-24: Codex can do every task, the close and the migration too.
+    assert.deepEqual(tasks.map(({ options }) => options.includes('Codex')), TASKS.map(() => true));
 
     const before = snapshot(space);
     await chooseModel(browser, 'Modelo de Revisión', 'Codex');

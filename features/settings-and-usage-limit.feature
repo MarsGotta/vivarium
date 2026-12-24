@@ -27,8 +27,7 @@ Feature: Settings: which model does each task, how the text looks, the author sp
       Given Claude and Codex are both connected
       When the author opens Settings and chooses "Modelos y salud"
       Then every task is on its default, and the default of "Consistencia" is Codex
-      And "Chat", "Borrador", "Revisión", "Consistencia", "Comprobar quién está" and "Tareas de fondo" offer Codex, the runs Vivarium starts Codex for (owner decision of 2026-12-11)
-      And "Cierre de ciclo" and "Migración" offer Claude alone
+      And every task offers Codex, "Cierre de ciclo" and "Migración" too (owner decision of 2026-12-24)
       When the author chooses Codex for "Revisión"
       Then the space's agent settings hold "review": {"model": "codex"} under "models", written through the store, the file every run reads
       And every other byte of the space is as it was

@@ -134,7 +134,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       assert.equal(model.heading, drawnMenus.model.heading);
       assert.deepEqual(model.items.map(([name]) => name), drawnMenus.model.items);
       assert.deepEqual(model.items.map(([, type]) => type), ['radio', 'radio', 'item'].slice(0, model.items.length));
-      // Codex cannot answer the chat yet (Task::runs_on_codex), so its entry is listed but not offered.
+      // Codex is not connected here, so its entry is listed but not offered.
       assert.equal(model.items[1][2], true);
       await send(app.browser, '¿Cómo podría Theo descubrir el plan?');
       await waitForText(app.browser, 'Leyendo:', 'panel');
