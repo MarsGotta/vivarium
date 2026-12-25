@@ -331,11 +331,11 @@ export function ChatBody({ chat, quoted, onClearQuote, onDraft, prefill, hold = 
   const own = useTalkActions(chat);
   const [others, setOthers] = useState(false);
   useLaunchStep('talk-keep', () => chat.current && void own.keep(chat.current).onPress(), chat.current !== null && !wide);
-  // `load` is another one when the place she is in changes.
-  const { load } = chat;
+  // `load` is another one when the place she is in changes. A conversation started here joins the others once its answer is in.
+  const { load, running } = chat;
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, running]);
   if (others) return <List full chat={chat} onFold={() => setOthers(false)} onPicked={() => setOthers(false)} onSearch={onSearch} />;
   return (
     <Wide.Provider value={wide}>

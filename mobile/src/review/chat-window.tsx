@@ -1,7 +1,7 @@
 // The chat at the whole screen of the iPad (E82, iPadChatPantalla): the panel's own conversation in the middle, and the work's
 // conversations beside it, searched and grouped by day. It is the same controller and the same place to write, so nothing is lost
 // on the way there or back.
-import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ComponentRef, useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { es, fill } from '@ui/copy/es';
 import type { Conversation } from '@engine/bindings';
@@ -73,10 +73,6 @@ export function WholeChat({ chat, space, place, hold, part, quoted, onClearQuote
     // Another conversation is another list.
     [place, chat.current?.id], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const { load } = chat;
-  const reload = useCallback(() => void load(), [load]);
-  // A conversation started here joins the list once its answer is in.
-  useEffect(reload, [reload, chat.running]);
   const title = chat.current?.title ?? copy.welcome;
   const own = useTalkActions(chat);
   const [menu, setMenu] = useState<{ row: Conversation; at: { x: number; y: number } } | null>(null);

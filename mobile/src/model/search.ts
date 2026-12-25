@@ -281,9 +281,9 @@ export class SearchSession {
     this.opener(result);
   }
 
-  /** She opened a result: the strip stands on its place until she leaves the search. */
+  /** She opened a result: the strip stands on its place until she leaves the search. The one before opened again is another trip. */
   travel(trip: SearchResult): void {
-    this.set({ trip, picked: trip.ordinal });
+    this.set({ trip: { ...trip }, picked: trip.ordinal });
     this.remember();
   }
 

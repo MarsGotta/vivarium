@@ -41,13 +41,13 @@ export function useAddition(ports: ReviewPorts, onOpenRoot: (rootId: string) => 
   const busy = useRef(false);
   const { space, work, part, saver } = ports;
 
-  /** Opens on the words selected, or straight on a new root when `create` is its name. */
+  /** Opens on the words selected, or straight on a new root when `create` is its name. `document` is where they are, when it is only just known. */
   const open = useCallback(
-    async (words: string, create: string | null = null, title: string | null = null) => {
+    async (words: string, create: string | null = null, title: string | null = null, document: string = part) => {
       if (!space || (create === null && !words.trim())) return;
       await saver.current?.flush();
       if (saver.current?.state === 'unsaved') return setToast({ text: copy.failed, added: null });
-      const source: AdditionSource = { document: part, words: words.trim(), blockId: null, fromAi: false, title };
+      const source: AdditionSource = { document, words: words.trim(), blockId: null, fromAi: false, title };
       try {
         const options = JSON.parse(space.additionOptions(work, JSON.stringify(source))) as AdditionOptions;
         const step: AdditionStep = create !== null ? { name: 'new', typed: create } : options.saved ? { name: 'saved' } : { name: 'choose' };

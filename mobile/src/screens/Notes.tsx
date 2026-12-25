@@ -69,29 +69,37 @@ function useKeptOrder(lines: readonly Line[], keeping: boolean): readonly Line[]
 /** The note that is open, and what it takes to open another: what she leaves is saved, and goes into a version. */
 function useOpen(store: NoteStore, work: string, linked: string | undefined) {
   const { space } = useSpace();
-  const [open, setOpen] = useState<string | null>(null);
-  const latest = useRef(open);
-  latest.current = open;
+  const [at, setAt] = useState<{ readonly work: string; readonly key: string } | null>(null);
+  const latest = useRef(at);
+  latest.current = at;
   const show = useCallback(
     (id: string | null) => {
-      const key = id === null ? null : store.keyOf(work, id);
+      const next = id === null ? null : { work, key: store.keyOf(work, id) };
       const left = latest.current;
-      if (key !== null) store.open(work, key);
-      latest.current = key;
-      setOpen(key);
-      if (left === null || left === key) return;
+      if (next) store.open(work, next.key);
+      latest.current = next;
+      setAt(next);
+      if (!left || (left.work === next?.work && left.key === next.key)) return;
       const wrote = store.writes;
-      store.leave(work, left);
+      store.leave(left.work, left.key);
       if (store.writes !== wrote) space?.recordVersion();
     },
     [store, work, space],
   );
-  // A link may name the note that is open.
+  // The page stays while she goes to another work: the note of the one before is left, as when she closes it.
+  const strange = at !== null && work !== '' && at.work !== work;
   useEffect(() => {
-    if (linked && work && space) show(linked);
+    if (strange) show(null);
+  }, [strange, show]);
+  // A link may name the note that is open. It is followed once: the page keeps it after she has gone on.
+  const followed = useRef<string | null>(null);
+  useEffect(() => {
+    if (!linked || !work || !space || followed.current === linked) return;
+    followed.current = linked;
+    show(linked);
   }, [linked, work, space, show]);
   useFocusEffect(useCallback(() => () => void store.flushAll(), [store]));
-  return { open, show };
+  return { open: at?.work === work ? at.key : null, show };
 }
 
 function Head({ hint }: { hint: boolean }) {

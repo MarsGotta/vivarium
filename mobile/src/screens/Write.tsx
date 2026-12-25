@@ -95,8 +95,8 @@ export interface WriteProps {
   /** Opens with the menu of this marked word in front, as pressing it does: a launch of the screenshots and the journeys. */
   readonly spell?: string;
   /** What a launch of the screenshots asks of the chat; read only in a build made with `EXPO_PUBLIC_E2E=1`. */
-  /** `talk` is a conversation to open the chat on, as a note kept from it asks. */
-  readonly asks?: { readonly ask?: string; readonly apply?: boolean; readonly draft?: string; readonly talk?: string };
+  /** `talk` is a conversation to open the chat on, as a note kept from it asks, and `talkAt` which time she asked. */
+  readonly asks?: { readonly ask?: string; readonly apply?: boolean; readonly draft?: string; readonly talk?: string; readonly talkAt?: string };
   /** What a screenshot's launch opens besides a panel: «Añadir a una raíz» on these words, at this step, or «Uno a uno». */
   readonly opens?: { keep?: string; keepAs?: string; step?: boolean; cover?: string; outputs?: string };
 }
@@ -494,12 +494,11 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
 
   // A result that is something said in a conversation opens the chat there, over the part it was about.
   const talk = useTrip((result) => result.place.area === 'conversations');
-  const talked = useRef('');
+  const talked = useRef<{ readonly trip: typeof talk; readonly part: string } | null>(null);
   useEffect(() => {
     if (!talk || talk.place.area !== 'conversations' || !space || !part || opening.current?.part !== partId) return;
-    const key = `${talk.ordinal}:${partId}`;
-    if (talked.current === key) return;
-    talked.current = key;
+    if (talked.current?.trip === talk && talked.current.part === partId) return;
+    talked.current = { trip: talk, part: partId };
     const stored = storedIn(space as unknown as Stored, work, talk.place.conversationId);
     if (!stored) return;
     if (talk.at.kind === 'message') chatPlace.aim(talk.at.turnId);
@@ -510,10 +509,12 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
   useLaunchStep('whole', () => setWhole(true), part !== null);
   const talkAsked = useRef('');
   useEffect(() => {
-    if (!asks?.talk || !part || talkAsked.current === asks.talk) return;
-    talkAsked.current = asks.talk;
+    if (!asks?.talk || !part || opening.current?.part !== partId) return;
+    const key = `${asks.talk}:${asks.talkAt ?? ''}`;
+    if (talkAsked.current === key) return;
+    talkAsked.current = key;
     void chat.openById(asks.talk).then(openChat);
-  }, [asks?.talk, part, chat.openById, openChat]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [asks?.talk, asks?.talkAt, part, partId, chat.openById, openChat]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const keptAtLaunch = useRef(false);
   useEffect(() => {

@@ -2,6 +2,9 @@
 // file's text, and a fake editor page. Her words are never dropped, and never written over what the file holds now.
 import renderer, { act } from 'react-test-renderer';
 
+import { SearchContext } from '../src/lib/search-context';
+import { SearchSession } from '../src/model/search';
+
 const mockRouter = { setParams: jest.fn(), back: jest.fn(), push: jest.fn() };
 let mockFocus: () => undefined | (() => void) = () => undefined;
 jest.mock('expo-router', () => {
@@ -40,6 +43,7 @@ const mockSpace = {
     return { result: 'saved', revision: mockFiles[id], words: 1, readingMinutes: 1, modifiedAt: 0 };
   },
   stillTyping: () => undefined,
+  storedConversation: (_w: string, id: string) => JSON.stringify({ id, turns: [] }),
   recordVersion: () => undefined,
 };
 jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: mockSpace, reading: mockReading }) }));
@@ -67,7 +71,9 @@ jest.mock('../src/editor/EditorView', () => {
   };
 });
 jest.mock('../src/review/use-draft', () => ({ useDraft: (ports: never) => ((mockPorts = ports), { state: null, load: () => undefined }) }));
-jest.mock('../src/review/use-chat', () => ({ useChat: () => ({}) }));
+const mockTalks: string[] = [];
+const mockChat = { openById: async (id: string) => void mockTalks.push(id), pick: (talk: { id: string }) => void mockTalks.push(talk.id) };
+jest.mock('../src/review/use-chat', () => ({ useChat: () => mockChat }));
 jest.mock('../src/review/use-reading', () => ({ useReading: () => ({}) }));
 jest.mock('../src/review/use-second-reading', () => ({ useSecondReading: () => ({ open: false, run: null, line: null, notice: null, hush: () => undefined }) }));
 jest.mock('../src/review/second-reading', () => ({ ReadingLine: () => null, ReadingSheet: () => null }));
@@ -96,6 +102,8 @@ jest.mock('../src/screens/write-parts', () => ({ MetaLine: () => null, PartTitle
 jest.mock('../src/shell/phone', () => ({ NavBar: () => null }));
 jest.mock('../src/ui/kit', () => ({ Btn: () => null, Card: () => null, IconButton: () => null }));
 
+jest.mock('../src/search/strip', () => ({ SearchStrip: () => null }));
+
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { Write } = require('../src/screens/Write') as typeof import('../src/screens/Write');
 const tick = () => act(async () => { for (let i = 0; i < 20; i += 1) await Promise.resolve(); });
@@ -103,6 +111,7 @@ const tick = () => act(async () => { for (let i = 0; i < 20; i += 1) await Promi
 beforeAll(() => { (global as unknown as { window: unknown }).window ??= global; });
 beforeEach(() => {
   mockLog.length = 0;
+  mockTalks.length = 0;
   mockLoads = 0;
   mockReading = null;
   mockPlace = undefined;
@@ -249,4 +258,30 @@ it('loads the file as it is now, not as it was opened, when the system takes the
   act(() => mockLost());
   await tick();
   expect(mockEditorText).toBe('como estaba, y un párrafo que se guardó');
+});
+
+it('opens the conversation of a note each time she asks for it, once the part it is about is in the editor', async () => {
+  const tree = await draw();
+  const ask = async (part: string, talkAt: string) => {
+    act(() => tree.update(<Write work="w" part={part} asks={{ talk: 'c1', talkAt }} />));
+    await tick();
+  };
+  await ask('b.md', '1');
+  expect(mockTalks).toEqual(['c1']);
+  await ask('b.md', '1');
+  expect(mockTalks).toEqual(['c1']);
+  await ask('b.md', '2');
+  expect(mockTalks).toEqual(['c1', 'c1']);
+});
+
+it('opens the conversation of a result each time she opens the result', async () => {
+  const session = new SearchSession();
+  const result = { ordinal: 3, text: 'el faro', matches: [], place: { area: 'conversations', conversationId: 'c1' }, at: { kind: 'message', turnId: 't1' } } as never;
+  act(() => void renderer.create(<SearchContext.Provider value={session}><Write work="w" part="a.md" /></SearchContext.Provider>));
+  await tick();
+  for (const times of [1, 2]) {
+    act(() => session.travel(result));
+    await tick();
+    expect(mockTalks).toHaveLength(times);
+  }
 });

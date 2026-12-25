@@ -115,3 +115,13 @@ test('a search that fails keeps the word, and another tree forgets the one befor
   one.use('mareas', ports());
   expect(one.get()).toMatchObject({ words: '', failed: false, recent: [] });
 });
+
+it('opens the place of the result before once more: another trip to the same place', () => {
+  const session = new SearchSession();
+  const result = { ordinal: 3 } as never;
+  session.travel(result);
+  const first = session.get().trip;
+  session.travel(result);
+  expect(session.get().trip).toEqual(first);
+  expect(session.get().trip).not.toBe(first);
+});

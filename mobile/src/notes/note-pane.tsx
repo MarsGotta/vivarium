@@ -4,7 +4,7 @@
 import { router } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
 import { Animated, Text, View } from 'react-native';
-import type { Conversation, RootCatalogue } from '@engine/bindings';
+import type { Conversation } from '@engine/bindings';
 import { es, fill } from '@ui/copy/es';
 import { notes as copy } from '@ui/copy/notes';
 import { noteDay } from '@ui/rules/notes';
@@ -14,7 +14,6 @@ import { saysNothingYet, type OpenNote } from '@ui/state/note-writing';
 import type { FromEditor } from '../../editor-web/protocol';
 import { NoteWeb, type NoteWebHandle } from '../editor/NoteWeb';
 import { useLaunchStep } from '../lib/launch-step';
-import { useSpace } from '../lib/space-context';
 import type { NoteStore } from '../lib/note-store';
 import { useWork } from '../lib/use-work';
 import { nowSeconds, today } from '../model/clock';
@@ -24,9 +23,6 @@ import { rootChatPart } from '../model/entries';
 import { Addition, AdditionLine } from '../review/addition';
 import { PhoneSheet } from '../review/frame';
 import { InsertBody, InsertCard } from '../review/insert';
-import { useAddition } from '../review/use-addition';
-import type { ReviewPorts } from '../review/use-review';
-import { openRoot } from '../screens/Roots';
 import { useKeyboard } from '../screens/write-parts';
 import { markFor } from '../search/open';
 import { useTrip } from '../lib/search-context';
@@ -36,6 +32,7 @@ import { useWide } from '../ui/board';
 import { AppModal } from '../ui/modal';
 import { Btn, Card } from '../ui/kit';
 import { NoteBar, type NoteTool } from './note-bar';
+import { useNoteRoots } from './note-roots';
 
 /** «14 dic · Guardado», «Conversación guardada el 12 dic · Sin guardar», «Nota nueva». */
 export function headLine(note: OpenNote): string {
@@ -69,33 +66,6 @@ function Outside({ note, store }: { note: OpenNote; store: NoteStore }) {
       </View>
     </Card>
   );
-}
-
-/** «Añadir a una raíz» over the words she has selected, born with the note as its source. */
-function useNoteRoots(note: OpenNote, store: NoteStore) {
-  const { space, reload } = useSpace();
-  const [catalogue, setCatalogue] = useState<RootCatalogue | null>(null);
-  const latest = useRef(note);
-  latest.current = note;
-  const saver = useRef({
-    flush: async () => void store.flush(latest.current.work, latest.current.key),
-    get state() {
-      return store.note(latest.current.work, latest.current.key)?.state === 'rest' ? 'saved' : 'unsaved';
-    },
-  });
-  const ports = { space, work: note.work, part: note.id ?? '', editor: { current: null }, saver, reread: () => undefined } as unknown as ReviewPorts;
-  const ctl = useAddition(ports, (rootId) => openRoot(note.work, rootId), reload, () => undefined);
-  const open = (selected: string, create: string | null = null) => {
-    try {
-      setCatalogue(space ? (JSON.parse(space.roots(note.work)) as RootCatalogue) : null);
-    } catch {
-      setCatalogue(null);
-    }
-    const now = store.note(note.work, note.key) ?? note;
-    if (!store.flush(note.work, note.key) || !now.id) return;
-    void ctl.open(selected, create, now.title || null);
-  };
-  return { ctl, catalogue, open };
 }
 
 /** «Insertar», the part's own menu without what a note has nowhere to take. */
@@ -185,9 +155,12 @@ export function NotePane({ note, store, talk, actions }: { note: OpenNote; store
   );
 }
 
+/** How many times a conversation was asked for: each one opens it, also when it is the one before. */
+let asks = 0;
+
 /** Opens the chat on the conversation a note was kept from, over the part it was about. */
 export function openTalk(work: string, talk: Conversation, resume: Parameters<typeof rootChatPart>[0], nodes: readonly { id: string; label: string; container: boolean }[]): void {
   const asked = [...talk.turns].reverse().find((turn) => turn.branch)?.branch?.id;
   const part = nodes.find((node) => node.id === asked && !node.container) ?? nodes.find((node) => node.id === rootChatPart(resume)) ?? nodes.find((node) => !node.container);
-  if (part) router.navigate({ pathname: '/escribir', params: { work, part: part.id, title: part.label, conversation: talk.id } });
+  if (part) router.navigate({ pathname: '/escribir', params: { work, part: part.id, title: part.label, conversation: talk.id, asked: String(++asks) } });
 }

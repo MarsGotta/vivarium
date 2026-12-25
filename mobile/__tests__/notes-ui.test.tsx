@@ -16,6 +16,9 @@ import status from './payloads/space-status.json';
 import mockView from './payloads/work-notebook.json';
 
 const mockWork = status.works.find((item) => item.id === 'tidewater')!;
+const mockOther = { ...mockWork, id: 'manual', title: 'El manual' };
+let mockCurrent = mockWork;
+let mockLinked: string | undefined;
 let mockWidth = 393;
 let mockEntries: ReturnType<typeof entry>[] = [];
 const mockCalls: string[] = [];
@@ -25,15 +28,16 @@ const id = (name: string) => `notebook/notes/${name}.md`;
 function entry(name: string, title: string, conversation?: string) {
   return { id: id(name), revision: `r-${name}`, kind: 'note', title, date: '2026-12-12', edited: null, untitled: false, excerpt: `Lo de ${title}.`, conversation };
 }
+const mockIn = (work: string) => (work === mockWork.id ? mockEntries : [entry('indice', 'El índice')]);
 const paragraph = { kind: 'paragraph', id: 'b0', runs: [] };
 
 const mockSpace = {
-  notebook: () => JSON.stringify({ sections: [{ kind: 'note', label: null, hint: null, entries: mockEntries, ledger: [] }] }),
+  notebook: (work: string) => JSON.stringify({ sections: [{ kind: 'note', label: null, hint: null, entries: mockIn(work), ledger: [] }] }),
   retiredEverywhere: () => '[]',
   roots: () => '{"types":[],"roots":[]}',
   recordVersion: () => void mockCalls.push('version'),
-  readNote: (_work: string, note: string) => {
-    const found = mockEntries.find((one) => one.id === note)!;
+  readNote: (work: string, note: string) => {
+    const found = mockIn(work).find((one) => one.id === note)!;
     const voices = found.conversation ? ['Tú', 'Claude'] : [null];
     return JSON.stringify({ entry: found, source: 'x', title: found.title, parts: voices.map((speaker) => ({ speaker, mine: speaker !== 'Claude', proposal: false, first: 0, blocks: [paragraph] })) });
   },
@@ -54,7 +58,7 @@ jest.mock('../src/editor/NoteWeb', () => ({
   },
 }));
 jest.mock('../src/lib/space-context', () => ({
-  useSpace: () => ({ space: mockSpace, reading: { works: [mockWork], views: { [mockWork.id]: mockView }, resumes: {} }, current: mockWork, reload: () => undefined }),
+  useSpace: () => ({ space: mockSpace, reading: { works: [mockWork, mockOther], views: { [mockWork.id]: mockView, [mockOther.id]: mockView }, resumes: {} }, current: mockCurrent, reload: () => undefined }),
 }));
 jest.mock('../src/lib/ai-context', () => ({ useAi: () => ({ client: null }) }));
 jest.mock('../src/lib/search-context', () => ({ useTrip: () => null, useSearchSession: () => null }));
@@ -62,7 +66,7 @@ jest.mock('../src/search/strip', () => ({ SearchStrip: () => null }));
 jest.mock('../src/shell/bar', () => ({ WideBar: () => null }));
 jest.mock('../src/screens/Health', () => ({ HealthSheet: () => null, useHealth: () => null }));
 jest.mock('../src/screens/Roots', () => ({ openRoot: jest.fn(), SearchField: () => null }));
-jest.mock('expo-router', () => ({ useLocalSearchParams: () => ({}), useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: jest.fn(), back: jest.fn() } }));
+jest.mock('expo-router', () => ({ useLocalSearchParams: () => ({ entry: mockLinked }), useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: jest.fn(), back: jest.fn() } }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: () => ({ width: mockWidth, height: 852, scale: 2, fontScale: 1 }),
@@ -105,6 +109,8 @@ beforeEach(() => {
   pinClock('2026-12-15T09:41:00+01:00');
   noteStore.reset();
   mockWidth = 393;
+  mockCurrent = mockWork;
+  mockLinked = undefined;
   mockCalls.length = 0;
   mockWeb = {};
   mockEntries = [entry('cocina', 'La cocina'), entry('leo', 'La sospecha', 'c1')];
@@ -211,4 +217,40 @@ it('keeps in the list a note whose file is gone while it holds words of hers, to
   press(again, `note-${id('cocina')}`);
   expect(node(again, 'keep-mine')).toBeDefined();
   expect(mockCalls).toContain('both');
+});
+
+/** She goes to another work in the library, with Notas still behind. */
+const change = (tree: renderer.ReactTestRenderer, to = mockOther) => {
+  mockCurrent = to;
+  act(() => noteStore.begin('nowhere') as unknown as void);
+  wait();
+  return tree;
+};
+
+it('shows the notes of the work she goes to, and not the one she had open in the other', () => {
+  const tree = make();
+  press(tree, `note-${id('cocina')}`);
+  change(tree);
+  expect(node(tree, `note-${id('indice')}`)).toBeDefined();
+  expect(said(tree)).not.toContain('La cocina');
+  expect(said(tree)).not.toContain('No se ha podido abrir');
+  change(tree, mockWork);
+  expect(node(tree, `note-${id('cocina')}`)).toBeDefined();
+});
+
+it('opens the first note of the work she goes to beside the list on the iPad', () => {
+  mockWidth = 1180;
+  const tree = make();
+  change(tree);
+  expect(node(tree, `note-${id('indice')}`)!.props.accessibilityState).toEqual({ selected: true });
+  expect(said(tree)).not.toContain('No se ha podido abrir');
+});
+
+it('follows a link once: the note it named is not asked of the next work', () => {
+  mockLinked = id('leo');
+  const tree = make();
+  expect(node(tree, 'note-more')).toBeDefined();
+  change(tree);
+  expect(node(tree, `note-${id('indice')}`)).toBeDefined();
+  expect(said(tree)).not.toContain('No se ha podido abrir');
 });
