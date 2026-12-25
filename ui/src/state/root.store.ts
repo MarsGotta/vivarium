@@ -186,7 +186,8 @@ export class RootStore {
   openNotebook(entry: string | null = null, section: string | null = null): void {
     this.leave();
     this.notebookEntry.set(entry);
-    this.notebookSection.set(section);
+    // A note asked for by its file opens on the page of Notas, where notes are written.
+    this.notebookSection.set(section ?? (entry?.startsWith('notebook/notes/') ? 'note' : null));
     this.notebookOpen.set(true);
   }
 

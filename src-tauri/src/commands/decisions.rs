@@ -2,10 +2,11 @@
 
 use super::{Reply, blocking};
 use tauri::State;
+use vivarium_engine::BlockEdit;
 use vivarium_engine::{
     CloseDecision, CloseProposal, DecisionMark, DecisionReport, Engine, KnowledgeView, MarkedEntry,
-    Notebook, NotebookEdit, NotebookEntry, OutlinePerson, OutlineReference, OutlineStructure,
-    PlotDecision, RetiredFinding, RetiredPlace, ReviewStage,
+    NoteDraft, NotePage, Notebook, NotebookEdit, NotebookEntry, OutlinePerson, OutlineReference,
+    OutlineStructure, PlotDecision, RetiredFinding, RetiredPlace, ReviewStage,
 };
 
 area! {
@@ -18,6 +19,10 @@ area! {
     delete_notebook_entry,
     save_notebook_entry,
     edit_notebook_entry,
+    read_note,
+    create_note,
+    save_note,
+    keep_both_notes,
     mark_decision,
     write_down_decision,
     plot_decisions,
@@ -111,6 +116,52 @@ async fn save_notebook_entry(
 ) -> Reply<NotebookEntry> {
     blocking(&engine, move |engine| {
         engine.save_notebook_entry(&work_id, &id, &base, &edit)
+    })
+    .await
+}
+
+/// A note of the notebook as its page writes it.
+#[tauri::command]
+async fn read_note(engine: State<'_, Engine>, work_id: String, id: String) -> Reply<NotePage> {
+    blocking(&engine, move |engine| engine.read_note(&work_id, &id)).await
+}
+
+#[tauri::command]
+async fn create_note(
+    engine: State<'_, Engine>,
+    work_id: String,
+    title: String,
+    edits: Vec<BlockEdit>,
+) -> Reply<NotePage> {
+    blocking(&engine, move |engine| {
+        engine.create_note(&work_id, &title, edits)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn save_note(
+    engine: State<'_, Engine>,
+    work_id: String,
+    id: String,
+    draft: NoteDraft,
+) -> Reply<NotebookEntry> {
+    blocking(&engine, move |engine| {
+        engine.save_note(&work_id, &id, draft)
+    })
+    .await
+}
+
+/// Both texts of a note another program changed, each in a version.
+#[tauri::command]
+async fn keep_both_notes(
+    engine: State<'_, Engine>,
+    work_id: String,
+    id: String,
+    draft: NoteDraft,
+) -> Reply<bool> {
+    blocking(&engine, move |engine| {
+        engine.keep_both_notes(&work_id, &id, draft)
     })
     .await
 }

@@ -24,7 +24,8 @@ export type ShellAction =
   | 'panel'
   | 'map'
   | 'chat'
-  | 'metrics';
+  | 'metrics'
+  | 'search';
 
 interface Entry {
   readonly run: () => void;

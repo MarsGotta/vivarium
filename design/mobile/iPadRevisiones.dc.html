@@ -16,87 +16,47 @@
 <style>
 body{margin:0;background:var(--vv-window)}
 a{color:var(--vv-moss)}
-ki-button{white-space:nowrap;flex:none}
-.vm-leaf{background:var(--vv-leaf);border-radius:2px;box-shadow:0 2px 0 -1px var(--vv-hilo-2)}
-.vm-meta{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--vv-ink-3);margin:2px 0 14px}
-.vm-prep{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;margin:0 0 16px;border-radius:10px;background:var(--vv-moss-wash);font-size:14px;color:var(--vv-ink-2)}
-.vm-prep ki-icon{width:16px;height:16px;color:var(--vv-moss);flex:none}
-.vm-prep b{font-weight:600;color:var(--vv-ink)}
-.vm-tool{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:56px;padding:4px 0;border:0;background:none;font:500 10px var(--vv-font-ui);color:var(--vv-ink-2)}
-.vm-tool ki-icon{width:22px;height:22px}
-.vm-tool[data-on]{color:var(--vv-moss)}
-.vm-ptitle{margin:4px 0 2px;font-family:var(--vv-font-prose);font-size:26px;line-height:32px;font-weight:500}
-.vm-msg{max-width:88%;padding:10px 14px;border-radius:18px;font-size:15px;line-height:21px;margin-bottom:8px}
-.vm-msg[data-me]{margin-left:auto;background:var(--vv-moss);color:var(--vv-on-accent);border-bottom-right-radius:6px}
-.vm-msg:not([data-me]){background:var(--vv-raised);box-shadow:0 0 0 1px var(--vv-line);border-bottom-left-radius:6px}
-.vm-prop{border-radius:12px;background:var(--vv-raised);box-shadow:0 0 0 1px var(--vv-line);padding:12px 14px;margin-bottom:8px}
-.vm-prop h4{margin:0;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;color:var(--vv-ink-3)}
-.vm-prop p{margin:6px 0 0;font-size:15px;line-height:21px}
-.vm-prop del{color:var(--vv-ink-3);text-decoration-color:var(--vv-del-line)}
-.vm-prop ins{text-decoration:none;background:var(--vv-moss-tint);color:var(--vv-moss-ink);border-radius:3px;padding:0 2px}
-.vm-input{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;padding:0 6px 0 16px;border-radius:22px;background:var(--vv-raised);box-shadow:0 0 0 1px var(--vv-line-2);font-size:16px;color:var(--vv-ink-3);box-sizing:border-box}
-.vm-input span{flex:1}
-.vm-com{padding:14px 16px;border-top:1px solid var(--vv-line)}
-.vm-com:first-child{border-top:0}
-.vm-com header{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--vv-ink-3)}
-.vm-com blockquote{margin:8px 0 0;padding-left:10px;border-left:3px solid var(--vv-hilo-2);font-family:var(--vv-font-prose);font-size:15px;line-height:22px;color:var(--vv-ink-2)}
-.vm-com p{margin:6px 0 0;font-size:15px;line-height:21px}
-.vm-com .vm-acts{display:flex;gap:6px;margin-top:10px}
-.vm-draft{border-radius:12px;border:1.5px dashed var(--vv-moss-line);background:var(--vv-moss-wash);padding:12px 14px 4px;margin:0 0 14px}
-.vm-draft-n{font-family:var(--vv-font-ui);font-size:13px;line-height:19px;color:var(--vv-ink-2);margin-bottom:8px}
-.vm-draft-n b{color:var(--vv-moss-ink);font-weight:600}
-.vm-draft .vm-prose p{color:var(--vv-ink-soft)}
-.vm-step{display:flex;gap:12px;padding:12px 16px;border-top:1px solid var(--vv-line)}
-.vm-step:first-child{border-top:0}
-.vm-step>span:first-child{width:26px;height:26px;flex:none;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;background:var(--vv-sunk);color:var(--vv-ink-2)}
-.vm-step[data-st="ok"]>span:first-child{background:var(--vv-moss);color:var(--vv-on-accent)}
-.vm-step[data-st="run"]>span:first-child{background:var(--vv-moss-tint);color:var(--vv-moss-ink)}
-.vm-step b{display:block;font-size:16px;font-weight:600}
-.vm-step small{display:block;font-size:14px;line-height:20px;color:var(--vv-ink-2);margin-top:2px}
-.vm-yn{display:flex;gap:4px;margin-left:auto;flex:none}
-.vm-yn button{width:36px;height:36px;border-radius:18px;border:0;display:flex;align-items:center;justify-content:center;background:var(--vv-sunk);color:var(--vv-ink-2)}
-.vm-yn button[data-ok]{background:var(--vv-moss-tint);color:var(--vv-moss-ink)}
-.vm-yn ki-icon{width:18px;height:18px}
-
-.mi-g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
-.mi-t{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 12px;border:0;border-radius:12px;background:var(--vv-raised);box-shadow:0 0 0 1px var(--vv-line);font:400 14px/18px var(--vv-font-ui);color:var(--vv-ink);text-align:left}
-.mi-t ki-icon{width:20px;height:20px;color:var(--vv-ink-2);flex:none}
-.mi-s{display:flex;align-items:center;gap:8px;flex:none;min-height:40px;margin-bottom:4px;padding:0 12px;border-radius:10px;background:var(--vv-sunk);font-size:16px;color:var(--vv-ink-3)}
-.mi-s ki-icon{width:18px;height:18px}
-.mi-q{margin:0 0 12px;padding:10px 14px;border-radius:10px;background:var(--vv-sunk);font-family:var(--vv-font-prose);font-size:15px;line-height:22px;color:var(--vv-ink-2)}
-.mi-bub{position:absolute;z-index:22;display:flex;align-items:center;height:44px;border-radius:12px;background:var(--vv-inverse);color:var(--vv-inverse-ink);font:500 14px var(--vv-font-ui);white-space:nowrap;box-shadow:var(--vv-shadow-pop)}
-.mi-bub span{padding:0 12px;display:flex;align-items:center;height:100%}
-.mi-bub span+span{border-left:1px solid rgba(var(--vv-paper-rgb),.2)}
-.mi-r{display:flex;align-items:flex-start;gap:12px;padding:12px 16px;border-top:1px solid var(--vv-line);font-size:16px;line-height:21px}
-.mi-r:first-child{border-top:0}
-.mi-r>i{width:22px;height:22px;flex:none;box-sizing:border-box;border-radius:50%;border:2px solid var(--vv-ink-3)}
-.mi-r[data-on]>i{border:7px solid var(--vv-moss)}
-.mi-r small{display:block;font-size:13px;line-height:18px;color:var(--vv-ink-3)}
-.mi-chips{display:flex;flex-wrap:wrap;gap:8px}
-.mi-chips .vv-chip{min-height:36px;padding:0 13px;font-size:14px;background:var(--vv-raised);box-shadow:0 0 0 1px var(--vv-line)}
-.mi-chips .vv-chip[aria-pressed="true"]{background:var(--vv-moss-tint)}
-.mi-txt{padding:12px 16px;font-size:16px;line-height:23px}
-.mi-end{margin-top:auto;padding-top:14px}
-.qm-h{display:flex;align-items:center;gap:8px;padding:12px 16px 10px;font-size:16px;font-weight:600}
-.qm-h ki-icon{width:18px;height:18px;color:var(--vv-ink-3)}
-.qm-r{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 16px;border-top:1px solid var(--vv-line);font-size:15px}
-.qm-r span:last-child{margin-left:auto;font-size:14px;color:var(--vv-ink-3)}
-.rm-i{padding:14px 16px;border-top:1px solid var(--vv-line);font-size:15px;line-height:21px}
-.rm-i:first-child{border-top:0}
-.rm-i b{display:block;font-weight:600;font-size:16px}
-.rm-i small{display:block;font-size:13px;color:var(--vv-ink-3)}
-.rm-i p{margin:6px 0 0;color:var(--vv-ink-2)}
-.rm-i .pr{font-family:var(--vv-font-prose);font-size:16px;line-height:24px}
-.vv-ins.touch{width:320px;font-size:15px}.vv-ins.touch .vv-ins-i{min-height:42px}.vv-ins.touch .vv-ins-h{font-size:12px}
-.vv-ar.touch{font-size:15px;line-height:21px}.vv-ar.touch .vv-ar-i{min-height:46px}.vv-ar.touch .vv-ar-s{min-height:42px}
+.cq{width:100%;max-width:760px;margin:0 auto;padding:36px 32px 0;box-sizing:content-box}
+.cq-new{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;min-height:44px;margin-top:20px;padding:0 14px;border:1px solid var(--vv-line);border-radius:12px;background:var(--vv-raised);font-size:14px;color:var(--vv-ink-3)}.cq-new:hover{border-color:var(--vv-line-2)}.cq-new ki-icon{width:16px;height:16px;color:var(--vv-moss)}
+.cq-ed{margin-top:20px;padding:14px;border:1px solid var(--vv-moss);border-radius:12px;background:var(--vv-raised);box-shadow:0 0 0 3px var(--vv-moss-tint)}
+.cq textarea{display:block;width:100%;box-sizing:border-box;border:0;outline:0;resize:none;padding:0;background:transparent;font:inherit;font-size:14px;line-height:22px;color:var(--vv-ink)}
+.cq-r{border-top:1px solid var(--vv-line);margin:0 -14px;padding:0 14px;transition:background-color 150ms ease-out}.cq-r:hover{background:var(--vv-panel)}
+.cq-r[data-on]{border:1px solid var(--vv-line);border-radius:12px;background:var(--vv-raised);margin:6px -14px}.cq-r[data-on]+.cq-r{border-top-color:transparent}
+.cq-s{flex:0 0 340px;height:820px;box-sizing:border-box;border-left:1px solid var(--vv-line);background:var(--vv-window);padding:22px 16px 22px 20px;overflow:auto}.cq-s .cq-a{flex-wrap:wrap}.cq-s .cq-ed{padding:12px}
+.cq-h{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;width:100%;padding:13px 0;font-size:14px;line-height:20px}.cq-h b{font-weight:600}.cq-h ki-icon{width:14px;height:14px;margin-top:3px;color:var(--vv-ink-3);transition:transform 160ms ease-out}.cq-r[data-on] .cq-h ki-icon{transform:rotate(180deg)}
+.cq-h small{grid-column:1/-1;font-size:12px;line-height:18px;color:var(--vv-ink-3)}
+.cq-b{padding:0 0 12px;font-size:13px;line-height:21px;color:var(--vv-ink-2)}.cq-b p{margin:0}
+.cq-a{display:flex;gap:4px;margin:10px 0 0 -8px}
+.cq-t{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--vv-ink-3)}.cq-t[data-p]{color:var(--vv-ink);font-weight:600}
+.cq-d{display:grid;gap:12px;margin-top:12px}.cq-d p{margin:4px 0 0;font-family:var(--vv-font-prose);font-size:15px;line-height:24px;color:var(--vv-ink)}
+.vt-body main,.bq-d,.nt-l,.cq-s{height:746px!important}.vt .cq{padding-top:18px}.vt .bq{padding-top:14px}.vt .nt-l{padding-top:18px}
 </style>
 </helmet>
-<div class="vt"><div class="vt-status"><span>9:41&nbsp;&nbsp;mar 15 dic</span><span><ki-icon name="wifi"></ki-icon>100 %<ki-icon name="battery-full"></ki-icon></span></div><div class="vt-main"><aside class="vt-side"><div class="vt-side-h"><button type="button" class="vm-ib" aria-label="Ocultar lateral"><ki-icon name="panel-left"></ki-icon></button><span style="font-size:15px;font-weight:600">Tidewater</span></div><div style="flex:none;padding:0 10px 8px"><p class="vm-sec" style="margin-top:0">Árbol</p><a href="#" class="vm-row" data-ic><ki-icon name="sprout"></ki-icon><span>Semilla</span></a><a href="#" class="vm-row" data-ic><ki-icon name="audio-lines"></ki-icon><span>Tono</span></a><a href="#" class="vm-row" data-ic><ki-icon name="list-ordered"></ki-icon><span>Escaleta</span></a><a href="#" class="vm-row" data-ic><ki-icon name="map-pin"></ki-icon><span>Dónde estamos</span><span class="vm-r">hoy</span></a></div><div style="flex:none;padding:8px 12px;border-top:1px solid var(--vv-line)"><div class="vm-seg" role="group" aria-label="Pestañas del lateral"><button type="button" aria-pressed="false">Ramas</button><button type="button" aria-pressed="false">Raíces</button><button type="button" aria-pressed="true">Cuaderno</button></div></div><div class="vt-side-b"><p class="vm-sec">Memoria de la obra</p><a href="#" class="vm-row" data-ic><ki-icon name="flag"></ki-icon><span>Decisiones</span><span class="vm-r">44</span></a><a href="#" class="vm-row" aria-current="page" data-ic><ki-icon name="history"></ki-icon><span>Revisiones</span></a><a href="#" class="vm-row" data-ic><ki-icon name="calendar-days"></ki-icon><span>Entregas</span></a></div><div class="vt-side-f"><span class="vv-ini">LM</span>Lía Montero<span style="margin-left:auto;color:var(--vv-ink-3)"><ki-icon name="chevrons-up-down" style="width:16px;height:16px"></ki-icon></span></div></aside><section class="vt-detail" data-bg="grupo"><div class="vt-bar"><span class="vt-t" style="padding-left:8px">Revisiones</span><span class="vm-sp"></span><ki-button variant="quaternary" size="sm" style="white-space:nowrap;flex:none"><ki-icon slot="start" name="waypoints"></ki-icon>Mapa</ki-button><ki-button variant="quaternary" size="sm" style="white-space:nowrap;flex:none"><ki-icon slot="start" name="chart-column"></ki-icon>Métricas</ki-button><ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="plus"></ki-icon>Nueva revisión</ki-button></div><div class="vt-body"><div style="max-width:680px"><div class="vm-seg" style="margin-bottom:4px"><button type="button" aria-pressed="true">Todas · 22</button><button type="button" aria-pressed="false">Publicadas · 9</button><button type="button" aria-pressed="false">Sin motivo · 1</button></div><p class="vm-sec">8 · Nora</p><div class="vm-group"><div class="rm-i"><b>8 (II): la despedida pierde una frase</b><small>13 dic · publicada</small><p>La imagen de la verja ya decía lo mismo.</p><p class="pr"><span class="vv-del">Amarró la barca despacio, por alargar un rato más la tarde en el muelle.</span></p><p class="pr"><span class="vv-add">Amarró la barca despacio.</span></p><div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="vm-btn" data-s="s" data-v="2">Ver versiones</button><button type="button" class="vm-btn" data-s="s" data-v="3">Convertir en decisión</button></div></div><div class="rm-i"><b>8 (I): la red queda entre los dos bancos</b><small>13 dic · publicada</small><p>Con la red tendida en medio, ni un recado cruzaba el banco sin testigos.</p></div><div class="rm-i"><b>8 (III): el farol se queda encendido</b><small>13 dic · borrador</small><button type="button" class="vm-btn" data-s="s" data-v="3" style="padding-left:0">Escribir por qué</button></div></div><p class="vm-sec">7 · Iris</p><div class="vm-group"><div class="rm-i"><b>7 (II), rehecha: menos explicación</b><small>12 dic · publicada</small><p>La narración explicaba el silencio de Iris.</p></div></div></div></div></section></div><span class="vt-home" aria-hidden="true"></span></div>
+<div class="vt"><div class="vt-status"><span>9:41&nbsp;&nbsp;mar 15 dic</span><span><ki-icon name="wifi"></ki-icon>100 %<ki-icon name="battery-full"></ki-icon></span></div><div class="vt-main"><section class="vt-detail" data-bg="papel"><div class="vt-bar"><button type="button" class="vm-ib" aria-label="Mostrar lateral"><ki-icon name="panel-left"></ki-icon></button><span class="vt-t">Revisiones</span><span class="vm-sp"></span><button type="button" class="vm-ib" aria-label="Buscar en toda la obra"><ki-icon name="search"></ki-icon></button><ki-button variant="quaternary" size="sm" style="white-space:nowrap;flex:none"><ki-icon slot="start" name="waypoints"></ki-icon>Mapa</ki-button><ki-button variant="quaternary" size="sm" style="white-space:nowrap;flex:none"><ki-icon slot="start" name="chart-column"></ki-icon>Métricas</ki-button></div><div class="vt-body" data-flush><div style="display:flex;height:100%;position:relative">
+    <sc-if value="{{ cargando }}" hint-placeholder-val="{{ false }}"><main aria-busy="true" aria-label="Cargando" style="flex:999 1 560px;min-width:0;height:820px;overflow:hidden;background:var(--vv-paper)"><div class="cq"><span class="vv-sk" data-t="serif" style="width:190px;height:30px;"></span><span class="vv-sk" style="width:460px;height:13px;margin-top:18px"></span><span class="vv-sk" data-t="box" style="width:100%;height:44px;margin-top:26px"></span><div style="padding:20px 0 0;display:flex;flex-direction:column;gap:10px"><span class="vv-sk" style="width:430px;height:14px;"></span><span class="vv-sk" style="width:150px;height:11px;"></span></div><div style="padding:20px 0 0;display:flex;flex-direction:column;gap:10px"><span class="vv-sk" style="width:340px;height:14px;"></span><span class="vv-sk" style="width:150px;height:11px;"></span></div><div style="padding:20px 0 0;display:flex;flex-direction:column;gap:10px"><span class="vv-sk" style="width:470px;height:14px;"></span><span class="vv-sk" style="width:150px;height:11px;"></span></div><div style="padding:20px 0 0;display:flex;flex-direction:column;gap:10px"><span class="vv-sk" style="width:390px;height:14px;"></span><span class="vv-sk" style="width:150px;height:11px;"></span></div><div style="padding:20px 0 0;display:flex;flex-direction:column;gap:10px"><span class="vv-sk" style="width:300px;height:14px;"></span><span class="vv-sk" style="width:150px;height:11px;"></span></div></div></main></sc-if>
+    <sc-if value="{{ listo }}" hint-placeholder-val="{{ true }}">
+    <main style="flex:999 1 480px;min-width:0;height:820px;overflow:auto;background:var(--vv-paper);position:relative"><div class="cq" style="padding-bottom:40px">
+      <h1 style="margin:0;font-family:var(--vv-font-prose);font-size:32px;line-height:40px;font-weight:500">Revisiones</h1><p style="margin:6px 0 0;font-size:14px;line-height:22px;color:var(--vv-ink-2)">Qué rehiciste y por qué. El cambio se apunta solo; el motivo lo pones tú.</p>
+      
+      <div style="display:flex;gap:6px;margin:18px 0 12px"><sc-for list="{{ fil }}" as="f" hint-placeholder-count="4"><button type="button" class="vv-chip" aria-pressed="{{ f.on }}" onClick="{{ f.pick }}">{{ f.t }}</button></sc-for></div>
+      <sc-for list="{{ filas }}" as="r" hint-placeholder-count="5"><article class="cq-r" data-on="{{ r.on }}"><button type="button" class="vv-plain cq-h" aria-current="{{ r.cur }}" onClick="{{ r.pick }}"><b>{{ r.t }}</b><span class="cq-t" data-p="{{ r.p }}">{{ r.e }}</span><small>{{ r.m }}</small></button></article></sc-for>
+      <sc-if value="{{ vacio }}" hint-placeholder-val="{{ false }}"><p style="margin:28px 0;font-size:14px;color:var(--vv-ink-2)">No hay nada en este filtro.</p></sc-if>
+      <p class="vv-meta" style="margin:14px 0 0">{{ resto }}</p>
+    </div><sc-if value="{{ aviso }}" hint-placeholder-val="{{ false }}"><div role="status" style="position:absolute;left:0;right:0;bottom:24px;display:flex;justify-content:center;pointer-events:none"><div class="vv-toast" style="pointer-events:auto"><ki-icon name="check"></ki-icon><span>{{ aviso }}</span><button type="button" onClick="{{ deshacer }}">Deshacer</button></div></div></sc-if></main>
+    <sc-if value="{{ d }}" hint-placeholder-val="{{ true }}"><aside class="cq-s" aria-label="Detalle"><div style="display:flex;align-items:flex-start;gap:8px"><div style="flex:1;min-width:0"><p class="vv-meta" style="margin:0">{{ d.m }}</p><b style="display:block;margin-top:2px;font-size:16px;line-height:23px;font-weight:600">{{ d.t }}</b><sc-if value="{{ d.e }}" hint-placeholder-val="{{ true }}"><span class="cq-t" data-p="{{ d.p }}" style="margin-top:4px">{{ d.e }}</span></sc-if></div><ki-icon-button variant="quaternary" size="xs" label="Cerrar el detalle" onClick="{{ cierra2 }}"><ki-icon name="x"></ki-icon></ki-icon-button></div><div class="cq-b" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--vv-line)"><sc-if value="{{ d.lee }}" hint-placeholder-val="{{ true }}"><p>{{ d.mot }}</p></sc-if><sc-if value="{{ d.falta }}" hint-placeholder-val="{{ false }}"><div style="margin-left:-8px"><ki-button variant="quaternary" size="xs" onClick="{{ d.edita }}"><ki-icon slot="start" name="pen-line"></ki-icon>Escribir por qué</ki-button></div></sc-if><sc-if value="{{ d.esc }}" hint-placeholder-val="{{ false }}"><div class="cq-ed" style="margin:0"><textarea rows="2" aria-label="Por qué" placeholder="Qué no funcionaba" value="{{ txt }}" onChange="{{ teclea }}"></textarea><div style="display:flex;gap:4px;margin-top:8px"><ki-button variant="secondary" size="xs" onClick="{{ d.guarda }}">Listo</ki-button><ki-button variant="quaternary" size="xs" onClick="{{ cancela }}">Cancelar</ki-button></div></div></sc-if><div class="cq-d"><div><span class="vv-meta">Antes</span><p><span class="vv-del">{{ d.a }}</span></p></div><div><span class="vv-meta">Ahora</span><p><span class="vv-add">{{ d.n }}</span></p></div></div><div class="cq-a"><a href="Versiones.dc.html" style="text-decoration:none"><ki-button style="pointer-events:none" tabindex="-1" variant="quaternary" size="xs">Ver las dos versiones</ki-button></a><ki-button variant="quaternary" size="xs" onClick="{{ d.edita }}">Cambiar el motivo</ki-button><ki-button variant="quaternary" size="xs">Convertir en decisión</ki-button></div></div></aside></sc-if>
+    </sc-if>
+</div></div></section></div><span class="vt-home" aria-hidden="true"></span></div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1180,"height":820}}'>
 class Component extends DCLogic {
   renderVals() {
-    return {};
+    const s=this.state??{}; const S=(o)=>this.setState(o); const L=s.L??[{"t": "8 (II): la despedida pierde una frase", "m": "13 dic · publicada", "p": "La imagen de la verja ya decía lo mismo.", "a": "Amarró la barca despacio, por alargar un rato más la tarde en el muelle.", "n": "Amarró la barca despacio.", "pub": 1}, {"t": "8 (I): la red queda entre los dos bancos", "m": "13 dic · publicada", "p": "Con la red tendida en medio, ni un recado cruzaba el banco sin testigos.", "a": "Remendaban juntas desde el verano.", "n": "Cada una remendaba en su banco, de espaldas.", "pub": 1}, {"t": "8 (III): el farol se queda encendido", "m": "13 dic · borrador", "p": "", "a": "Iris apagó el farol.", "n": "Iris dejó el farol encendido.", "pub": 0}, {"t": "7 (II), rehecha: menos explicación en el muelle", "m": "12 dic · publicada", "p": "La narración explicaba el silencio de Iris.", "a": "No saludó: saludar era dar el brazo a torcer.", "n": "No saludó.", "pub": 1}, {"t": "7 (I): dos escenas cambian de orden", "m": "12 dic · publicada", "p": "La cena prepara mejor la conversación.", "a": "La conversación, y luego la cena.", "n": "La cena, y luego la conversación.", "pub": 1}], f=s.f??'t', on=s.on===undefined?0:s.on; const ed=!!s.ed;
+    const ok={t:()=>true,p:x=>x.pub,s:x=>!x.p}; const carg=this.props.cargando===true||this.props.cargando==='true';
+    const V={ cargando:carg,listo:!carg, fil:[['t','Todas · 22'],['p','En partes publicadas · 9'],['s','Sin motivo · '+L.filter(ok.s).length]].map(([k,t])=>({t,on:String(f===k),pick:()=>S({f:k,on:-1,ed:false})})),
+      filas:L.map((x,i)=>({...x,i})).filter(ok[f]).map(x=>({...x,p:undefined,mot:x.p,e:x.p?'':'Sin motivo',on:on===x.i?'':undefined,exp:String(on===x.i),ab:on===x.i,lee:!ed&&!!x.p,falta:!ed&&!x.p,esc:ed,pick:()=>S({on:x.i,ed:false}),edita:()=>S({ed:true,txt:x.p}),
+        guarda:()=>S({antes:L,L:L.map((y,j)=>j===x.i?{...y,p:(s.txt??'').trim()}:y),ed:false,aviso:'Motivo guardado'})})), txt:s.txt??'', teclea:(e)=>S({txt:e.target.value}), cancela:()=>S({ed:false}),
+      vacio:!L.some(ok[f]), resto:f==='t'?'Y 17 más antiguas':'', aviso:s.aviso??null, deshacer:()=>S({L:s.antes??L,aviso:null}) };
+    V.d=on===null?null:(V.filas.find(x=>x.ab)??V.filas[0]??null); V.filas.forEach(x=>{const z=x===V.d; x.on=z?'':undefined; x.cur=z?'true':undefined;}); V.cierra2=()=>S({on:null}); return V;
   }
 }
 </script>

@@ -4,6 +4,7 @@
 //! Debug builds started with `VIVARIUM_DEBUG_OPENER_LOG` write each request to that file instead of
 //! asking macOS, so a check can read what Vivarium asked for without a Finder window opening.
 
+use std::ffi::OsStr;
 use std::path::Path;
 use std::process::Command;
 
@@ -17,7 +18,8 @@ enum Request<'a> {
     Url(&'a str),
 }
 
-/// Shows the path in the Finder: a folder opens, a file is selected in its folder.
+/// Shows the path in the Finder, selected in the folder that holds it. It is never opened, a folder neither: macOS may take any
+/// folder for a package, whatever its name, and would start what is in it.
 pub(crate) fn reveal(path: &Path) -> Result<(), EngineError> {
     send(&Request::Reveal(path))
 }
@@ -53,14 +55,8 @@ fn send(request: &Request) -> Result<(), EngineError> {
     if let Some(log) = std::env::var_os("VIVARIUM_DEBUG_OPENER_LOG") {
         return record(Path::new(&log), request);
     }
-    let mut command = Command::new("/usr/bin/open");
-    match request {
-        Request::Reveal(path) if path.is_dir() => command.arg(path),
-        Request::Reveal(path) => command.arg("-R").arg(path),
-        Request::Open(path) => command.arg(path),
-        Request::Settings(address) | Request::Url(address) => command.arg(address),
-    };
-    let status = command
+    let status = Command::new("/usr/bin/open")
+        .args(arguments(request))
         .status()
         .map_err(|error| EngineError::Io(error.to_string()))?;
     if status.success() {
@@ -69,6 +65,16 @@ fn send(request: &Request) -> Result<(), EngineError> {
         Err(EngineError::Io(format!(
             "macOS could not open it: {status}"
         )))
+    }
+}
+
+/// What `open` is told for a request.
+fn arguments<'a>(request: &Request<'a>) -> Vec<&'a OsStr> {
+    match *request {
+        Request::Reveal(path) => vec![OsStr::new("-R"), path.as_os_str()],
+        Request::Open(path) => vec![path.as_os_str()],
+        Request::Settings(address) => vec![OsStr::new(address)],
+        Request::Url(address) => vec![OsStr::new(address)],
     }
 }
 
@@ -88,4 +94,22 @@ fn record(log: &Path, request: &Request) -> Result<(), EngineError> {
         .open(log)
         .and_then(|mut file| file.write_all(line.as_bytes()))
         .map_err(|error| EngineError::Io(error.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn showing_in_the_finder_only_ever_selects() {
+        // A folder with no extension may be a package too, so none is told apart by its name.
+        for path in ["/obra/parte.html", "/obra/Salidas", "/obra/Salidas.app"] {
+            let path = Path::new(path);
+            assert_eq!(
+                arguments(&Request::Reveal(path)),
+                [OsStr::new("-R"), path.as_os_str()],
+                "{path:?}"
+            );
+        }
+    }
 }

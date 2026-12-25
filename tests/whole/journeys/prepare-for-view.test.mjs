@@ -1,7 +1,7 @@
 // gdd:prepare-view-1 prepare-view-2 prepare-view-3 prepare-view-4 prepare-view-5 prepare-view-6
 // «Preparar para la vista» (P19): the AI proposes the marks an old document lacks and the author accepts them one by
 // one. Each app test prepares Tidewater with the seed document of «fixtures/view-marks», starts the debug build with the
-// fake Claude Code, and opens the Semilla, which opens in its Vista: the component stands there, just above «Notas». The
+// fake Claude Code, and opens the Semilla, which opens in its Vista: the component stands there, just above «Sin clasificar». The
 // selectors are the component's own (`vv-prepare-for-view`, `vv-paragraph-proposal`); a step that types in the text asks
 // for «Texto» first, as the author does.
 import '../support/ts-source.mjs';
@@ -109,12 +109,12 @@ test('prepare-view-1 · the AI proposes the marks, each shown in red and green o
   const idle = await eventually(() => shown(browser), (now) => now.start !== null, { message: 'the button' });
   assert.equal(idle.start.text, 'Preparar para la vista');
   assert.equal(idle.start.disabled, false);
-  // It stands in the Vista just above «Notas», where the paragraphs it is for are.
+  // It stands in the Vista just above «Sin clasificar», where the paragraphs it is for are.
   assert.ok(await browser.execute(() => {
     const prepare = document.querySelector('vv-doc-zeed-view vv-doc-notes vv-prepare-for-view');
     const notes = document.querySelector('vv-doc-zeed-view vv-doc-notes .notes');
     return Boolean(prepare && notes && prepare.compareDocumentPosition(notes) & Node.DOCUMENT_POSITION_FOLLOWING);
-  }), 'above «Notas» in the Vista');
+  }), 'above «Sin clasificar» in the Vista');
   assert.ok(!fake.saw('view-marks-prompt'), 'nothing runs until the author asks');
   const now = await prepared(browser, fake);
   assert.ok(!fake.saw('error'), fake.saw('error') ? fake.read('error') : '');
@@ -144,10 +144,10 @@ test('prepare-view-2 · accepting one changes only its paragraph, and setting on
   await pressInCard(browser, FIRST_MARKED, 'Aceptar');
   await eventually(() => seed(space), (text) => text !== original, { message: 'the accepted paragraph saved', timeout: 15_000 });
   assert.equal(seed(space), original.replace(FIRST, FIRST_MARKED), 'every other byte is as it was');
-  // The Vista reads the saved text again: the paragraph left «Notas» and is a decided card; the others can still be accepted.
+  // The Vista reads the saved text again: the paragraph left «Sin clasificar» and is a decided card; the others can still be accepted.
   const view = await eventually(() => inView(browser, 'read'), (now) => now.cards.some((card) => card.title === 'La marea manda en el pueblo'), { message: 'the paragraph as a card of the Vista', timeout: 15_000 });
   assert.equal(view.cards.find((card) => card.title === 'La marea manda en el pueblo').kind, 'decided');
-  assert.ok(!view.notes.some((note) => note.includes('La marea manda')), 'it is no longer under «Notas»');
+  assert.ok(!view.notes.some((note) => note.includes('La marea manda')), 'it is no longer under «Sin clasificar»');
   const left = await eventually(() => shown(browser), (now) => now.cards.length === 2, { message: 'two left' });
   assert.ok(left.cards.every((card) => card.buttons.includes('Aceptar') && card.stale === ''), 'the others are still current');
   await pressInCard(browser, LIST_MARKED, 'Aceptar');

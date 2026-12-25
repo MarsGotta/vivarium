@@ -114,11 +114,13 @@ struct Handle {
     space_gate: Weak<super::phone_space::SpaceGate>,
     phone: bool,
     phone_ai: Weak<super::phone_ai::PhoneAi>,
+    search: Weak<crate::work_search::Memory>,
 }
 
 impl Handle {
     fn engine(&self) -> Option<Engine> {
         let (speller, trash) = self.speller.upgrade().zip(self.trash.upgrade())?;
+        let (phone_ai, search) = self.phone_ai.upgrade().zip(self.search.upgrade())?;
         Some(Engine {
             state: self.state.upgrade()?,
             mention_work: self.mention_work.upgrade()?,
@@ -134,7 +136,8 @@ impl Handle {
             migrating: self.migrating.upgrade()?,
             space_gate: self.space_gate.upgrade()?,
             phone: self.phone,
-            phone_ai: self.phone_ai.upgrade()?,
+            phone_ai,
+            search,
         })
     }
 }
@@ -157,6 +160,7 @@ impl Engine {
             space_gate: Arc::downgrade(&self.space_gate),
             phone: self.phone,
             phone_ai: Arc::downgrade(&self.phone_ai),
+            search: Arc::downgrade(&self.search),
         }
     }
 

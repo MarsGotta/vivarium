@@ -96,6 +96,7 @@ export function PhoneSheet({
  * the window has room for both (`panelPlacement`), and over the text's right edge when it has not.
  */
 export function SidePanel({ header, testID, fromTop, scroll, children }: {
+  /** Null for a column with no header of its own, which starts with its body. */
   header: ReactNode;
   testID: string;
   fromTop?: boolean;
@@ -120,7 +121,7 @@ export function SidePanel({ header, testID, fromTop, scroll, children }: {
           : { paddingTop: fromTop ? insets.top : 0 }),
       }}
     >
-      <View style={{ height: 50, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12 }}>{header}</View>
+      {header === null ? null : <View style={{ height: 50, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12 }}>{header}</View>}
       <ScrollView ref={scroll?.ref} onScroll={scroll?.onScroll} scrollEventThrottle={64} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 4, paddingBottom: 24, flexGrow: 1 }}>
         {children}
       </ScrollView>

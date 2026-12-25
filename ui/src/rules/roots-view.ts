@@ -35,7 +35,7 @@ function shownKey(type: RootType, views: readonly RootView[]): string | null {
   return type.fields.find((field) => field.key !== 'sources' && said(field.key))?.key ?? null;
 }
 
-function stateOf(status: string | null): string {
+export function stateOf(status: string | null): string {
   if (status === 'stable') return es.roots.firm.toLocaleLowerCase('es');
   if (status === 'draft') return es.roots.draft.toLocaleLowerCase('es');
   return status ?? '';

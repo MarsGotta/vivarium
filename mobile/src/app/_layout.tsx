@@ -18,6 +18,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AiProvider } from '../lib/ai-context';
 import { HubProvider } from '../lib/hub-context';
 import { LookProvider } from '../lib/look-context';
+import { SearchProvider } from '../lib/search-provider';
 import { SpaceProvider } from '../lib/space-context';
 import { SyncProvider } from '../lib/sync-context';
 import { ConflictSheet } from '../screens/ConflictSheet';
@@ -42,10 +43,12 @@ export default function Layout() {
           <SyncProvider>
           <AiProvider>
           <LookProvider>
+          <SearchProvider>
           <StatusBar style={bar} />
           <Stack screenOptions={{ headerShown: false, statusBarStyle: bar, contentStyle: { backgroundColor: paletteFor(scheme).window }, animation: 'fade' }} />
           {process.env.EXPO_PUBLIC_E2E === '1' ? <E2eLaunch /> : null}
           <ConflictSheet />
+          </SearchProvider>
           </LookProvider>
           </AiProvider>
           </SyncProvider>

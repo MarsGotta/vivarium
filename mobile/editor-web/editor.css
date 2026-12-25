@@ -48,6 +48,10 @@ body { -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; over
 .vv-leaf { background: var(--vv-leaf); border-radius: 2px; padding: 1px 0; }
 .vv-leaf-on { background: var(--vv-leaf-active); }
 .vv-select { background: rgba(var(--vv-moss-rgb), 0.18); }
+/* The words of the search's result (iPhoneBuscarAbierto). */
+.vv-hit { border-radius: 3px; background: rgba(var(--vv-moss-rgb), 0.2); font-weight: 600; }
+:root[data-scheme="dark"] .vv-hit { background: rgba(var(--vv-moss-rgb), 0.38); }
+
 .vv-mention { color: inherit; text-decoration: underline; text-decoration-color: var(--vv-moss-line); text-decoration-thickness: 1px; text-underline-offset: 4px; text-decoration-style: dotted; }
 .vv-mention-on { background: var(--vv-moss-wash); text-decoration-style: solid; border-radius: 2px; }
 .vv-spell { text-decoration: underline wavy var(--vv-spell); text-decoration-thickness: 1px; text-underline-offset: 3px; }

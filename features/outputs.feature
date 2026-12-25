@@ -1,7 +1,8 @@
-Feature: An HTML file for Wattpad and a PDF for the phone, from the same text
+Feature: An HTML file to paste where she publishes and a PDF for the phone, from the same text
 
   # Piece 12 of the plan of 2026-12-12. The orchestrator choices below are marked @assumed and cite the owner decision of
-  # 2026-12-12: "build all phases tonight".
+  # 2026-12-12: "build all phases tonight". The words, the folder asked for on each saving and the header image left out follow E112
+  # of gdd/context/v1-scenarios.md (owner decisions of 25 December 2026).
 
   Background:
     Given the prepared author space "fixtures/tidewater-space" with the work "Tidewater" as write-next-part describes it
@@ -9,7 +10,7 @@ Feature: An HTML file for Wattpad and a PDF for the phone, from the same text
     And the space is a git repository with no uncommitted changes
 
   @assumed
-  Rule: Both files come from the saved text of the part, without its title, its scene markers or its notes (owner decision of 2026-12-12)
+  Rule: Both files come from the saved text of the part, without its title, its scene markers, its notes or its header image (owner decisions of 2026-12-12 and 2026-12-25)
 
     @brief:outputs @id:outputs-1
     Scenario: The HTML holds the prose and none of what is not the author's text to publish
@@ -29,11 +30,11 @@ Feature: An HTML file for Wattpad and a PDF for the phone, from the same text
   Rule: The files go to a folder the author chose, never inside the prose, and through the store (owner decision of 2026-12-12)
 
     @brief:outputs @id:outputs-3
-    Scenario: The first time Vivarium asks for the folder and keeps the choice
-      Given the author has chosen no outputs folder for "Tidewater"
-      When the author presses "Guardar HTML y PDF…" in the publish dialog
+    Scenario: Vivarium asks for the folder and starts from the last one chosen
+      When the author presses "Guardar en HTML y PDF…" in the publish dialog
       Then the system's folder panel opens, and once she picks a folder both files are written there with names made from where the part lives
-      And a notice says where they were saved, and the space's settings keep the folder for the next time
+      And the dialog says "HTML y PDF guardados" with "Mostrar en el Finder", and the space's settings keep the folder for the panel to open there the next time
+      And when one of the two cannot be written it says which one, and the other stays saved
 
     @brief:outputs @id:outputs-4
     Scenario: A folder inside the work is refused
@@ -57,4 +58,4 @@ Feature: An HTML file for Wattpad and a PDF for the phone, from the same text
     @brief:outputs @id:outputs-7
     Scenario: The branch menu offers «Preparar HTML y PDF…» for a part, published or not
       When the author opens the menu of part 1, which is published
-      Then it offers "Preparar HTML y PDF…" and choosing it opens a dialog that names the chosen folder and offers "Elegir carpeta…" and "Guardar HTML y PDF…"
+      Then it offers "Preparar HTML y PDF…" and choosing it opens a dialog that says what the two files hold and offers "Guardar en HTML y PDF…"

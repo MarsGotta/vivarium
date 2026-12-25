@@ -1,0 +1,38 @@
+<div class="head">
+  <span role="status">{{ head() }}</span>
+  @if (talk() && inChat()) {
+    <ki-button variant="quaternary" size="sm" (click)="openTalk()">{{ copy.openTalk }}</ki-button>
+  }
+  @if (!empty()) {
+    <ki-button class="remove" variant="quaternary" size="sm" (click)="removing.emit()">{{ copy.remove }}</ki-button>
+  }
+</div>
+<article class="body">
+  <textarea #titleField class="title" rows="1" [attr.aria-label]="copy.titleField" [attr.placeholder]="copy.titleField" spellcheck="false" autocorrect="off" autocapitalize="off"
+    (input)="titled(titleField)" (keydown.enter)="toText($event)"></textarea>
+  @if (talk()) {
+    <div class="talk">
+      @for (part of parts(); track part.key) {
+        <div class="message" [class.mine]="part.mine" [class.proposal]="part.proposal">
+          <small>{{ part.speaker }}</small>
+          <vv-note-text [workId]="note().work" [noteId]="note().id" [base]="note().base[part.at] ?? []" [held]="note().held[part.at] ?? []" message
+            [label]="part.proposal ? part.speaker ?? '' : part.mine ? copy.question : copy.answer" (written)="written(part.at, $event)" (selected)="selected($event)" />
+        </div>
+      }
+    </div>
+  } @else {
+    @for (part of parts(); track part.key) {
+      <vv-note-text class="plain" [workId]="note().work" [noteId]="note().id" [base]="note().base[part.at] ?? []" [held]="note().held[part.at] ?? []" [label]="copy.textField" [placeholder]="copy.placeholder"
+        (written)="written(part.at, $event)" (selected)="selected($event)" />
+    }
+  }
+  @if (failed()) {
+    <div class="failed" role="alert">
+      <span>{{ copy.failed }}</span>
+      <ki-button variant="quaternary" size="sm" (click)="retry()">{{ copy.retry }}</ki-button>
+    </div>
+  }
+</article>
+@if (bar(); as point) {
+  <vv-selection-bar [point]="point" (mark)="mark($event)" (kept)="keep()" (asked)="ask()" />
+}

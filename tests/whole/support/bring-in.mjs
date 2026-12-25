@@ -9,7 +9,7 @@ import { git, makeSpace, removeSpace, snapshot } from './space.mjs';
 import { eventually } from './ui.mjs';
 
 export const FOLDER = 'tidewater';
-export const TITLE = 'Importar árbol';
+export const TITLE = 'Importar un árbol';
 /** What the conversion makes, as the engine lays it out. */
 export const FILES_OF_THE_TREE = [
   'tidewater/index.md',

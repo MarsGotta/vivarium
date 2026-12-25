@@ -7,11 +7,14 @@ use std::time::{Duration, SystemTime};
 
 use vivarium_engine::{Agents, Engine, Hub, HubConfig, PairingPayload};
 use vivarium_mobile::{
-    DeviceIdentity, LinkedMac, MacLink, Space, confirmation_digits, new_device_identity,
+    DeviceIdentity, LinkedMac, MacLink, Reviewed, Space, confirmation_digits, new_device_identity,
     pair_with_mac, sync_progress,
 };
 
 type Tested = Result<(), Box<dyn std::error::Error>>;
+
+/// How far a sync has got is one value for the whole process, so the tests that sync take turns.
+static SYNCING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 const PART: &str = "work/branches/part-1.md";
 const TEXT: &str = "---\ntype: Branch\nx-vivarium-level: part\ntitle: Parte (I)\n---\n\nPrimera frase.\n\nSegunda frase.\n\nTercera frase.\n";
@@ -241,6 +244,7 @@ async fn assert_choosing_the_mac_settles_it(mac: &Mac, phone: &Phone) -> Tested 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_phone_with_no_works_gets_the_macs_space_and_a_conflict_is_settled_by_a_choice() -> Tested
 {
+    let _turn = SYNCING.lock().await;
     let mac = start_mac()?;
     let (me, linked) = pair_phone(&mac.hub).await?;
     let phone = Phone::open(me, linked)?;
@@ -254,6 +258,7 @@ async fn a_phone_with_no_works_gets_the_macs_space_and_a_conflict_is_settled_by_
 
 #[tokio::test(flavor = "multi_thread")]
 async fn what_a_request_brings_from_the_mac_is_counted_whoever_asked_for_it() -> Tested {
+    let _turn = SYNCING.lock().await;
     let mac = start_mac()?;
     let (me, linked) = pair_phone(&mac.hub).await?;
     let phone = Phone::open(me, linked)?;
@@ -273,4 +278,67 @@ async fn assert_a_conflict_is_news_once(mac: &Mac, phone: &Phone) -> Tested {
     assert_the_conflict_is_told(phone)?;
     assert!(!phone.ask(&mac.hub, true).await?);
     Ok(())
+}
+
+/// E113: a picture of a piece bigger than one frame, so that it travels in parts.
+fn picture(first: u8) -> Vec<u8> {
+    (0..300_000_u32)
+        .map(|n| first.wrapping_add(u8::try_from(n % 251).unwrap_or(0)))
+        .collect()
+}
+
+/// The phone puts a picture above its part, and the Mac receives the part and the file.
+async fn assert_the_phones_picture_reaches_the_mac(mac: &Mac, phone: &Phone) -> Tested {
+    let part = phone
+        .space
+        .open_part("work".to_owned(), "branches/part-1.md".to_owned())?;
+    let source = phone.dir.path().join(".picked.heic");
+    std::fs::write(&source, picture(1))?;
+    let put = phone.space.put_part_cover(
+        "work".to_owned(),
+        "branches/part-1.md".to_owned(),
+        source.to_string_lossy().into_owned(),
+        "faro.heic".to_owned(),
+        part.revision,
+    );
+    assert!(matches!(put, Reviewed::Done { .. }), "{put:?}");
+    phone.sync(&mac.hub).await?;
+    let macs = std::fs::read_to_string(mac.space.path().join(PART))?;
+    assert_eq!(macs, phone.part()?);
+    assert!(
+        macs.contains("x-vivarium-cover:") && macs.contains("part-1.assets/faro.heic"),
+        "{macs}"
+    );
+    let file = "work/branches/part-1.assets/faro.heic";
+    assert_eq!(std::fs::read(mac.space.path().join(file))?, picture(1));
+    Ok(())
+}
+
+/// The Mac gives the part another picture, and the phone receives the part and the file.
+async fn assert_the_macs_picture_reaches_the_phone(mac: &Mac, phone: &Phone) -> Tested {
+    let file = "work/branches/part-1.assets/muelle.png";
+    std::fs::write(mac.space.path().join(file), picture(2))?;
+    let part = std::fs::read_to_string(mac.space.path().join(PART))?;
+    std::fs::write(
+        mac.space.path().join(PART),
+        part.replace("part-1.assets/faro.heic", "part-1.assets/muelle.png"),
+    )?;
+    phone.sync(&mac.hub).await?;
+    assert_eq!(std::fs::read(phone.dir.path().join(file))?, picture(2));
+    let cover = phone
+        .space
+        .part_cover("work".to_owned(), "branches/part-1.md".to_owned())?;
+    assert!(cover.contains("muelle.png"), "{cover}");
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_header_picture_travels_with_its_part_from_the_phone_to_the_mac_and_back() -> Tested {
+    let _turn = SYNCING.lock().await;
+    let mac = start_mac()?;
+    let (me, linked) = pair_phone(&mac.hub).await?;
+    let phone = Phone::open(me, linked)?;
+    assert_the_first_copy(&mac, &phone).await?;
+    assert_the_phones_picture_reaches_the_mac(&mac, &phone).await?;
+    assert_the_macs_picture_reaches_the_phone(&mac, &phone).await
 }

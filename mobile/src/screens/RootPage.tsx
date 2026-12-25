@@ -6,7 +6,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActionSheetIOS, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
-import type { BranchNode, RootCatalogue } from '@engine/bindings';
+import type { BranchNode, RootCatalogue, SearchRange, SearchResult } from '@engine/bindings';
 
 import { useEngine } from '../lib/use-fresh';
 import { useReads } from '../lib/use-roots';
@@ -27,6 +27,10 @@ import {
   readTogether,
   type RootsReads,
 } from '../model/roots-reads';
+import { useTrip } from '../lib/search-context';
+import { Found, FoundSentence, Hits, useMarked } from '../search/found';
+import { SearchStrip } from '../search/strip';
+import { useTravel } from '../search/use-travel';
 import { BarButton, WideBar } from '../shell/bar';
 import { NavBar, PhoneBody, PhoneScreen } from '../shell/phone';
 import { usePanelPlacement, useSide } from '../shell/side';
@@ -91,9 +95,34 @@ function toneOf(model: { id: string }, catalogue: readonly string[]): number {
   return Math.max(0, [...catalogue].sort().indexOf(model.id));
 }
 
+const inRoot = (id: string) => (result: SearchResult): boolean => result.place.area === 'roots' && result.place.rootId === id;
+
+/** The matches that fall in the `length` characters that start at `at`, counted from there. */
+function within(matches: readonly SearchRange[], at: number, length: number): SearchRange[] {
+  return matches.filter(({ start, end }) => end > at && start < at + length).map(({ start, end }) => ({ start: Math.max(0, start - at), end: Math.min(length, end - at) }));
+}
+
+/** Her name, her other names and her fields, as the card draws them, with the words of the search marked. */
+function Sheet({ model, work, tones }: { model: RootCardModel; work: string; tones: readonly string[] }) {
+  const here = inRoot(model.id);
+  const trip = useTrip(here);
+  const drawn = [model.name, ...model.tags, ...model.fields.map((line) => line.pieces.map((piece) => piece.text).join(''))];
+  return (
+    <>
+      <Hero initials={model.initials} name={model.name} said={<Found text={model.name} here={here} />} line={model.subtitle} toneAt={toneOf(model, tones)} />
+      <Tags items={model.tags} draw={(tag) => <Found text={tag} here={here} />} />
+      {trip && !drawn.some((text) => text.includes(trip.text)) ? <FoundSentence result={trip} /> : null}
+      <Fields model={model} work={work} />
+    </>
+  );
+}
+
 /** The words of a field: those that name another root open it. */
-function FieldText({ line, work }: { line: FieldLine; work: string }) {
+function FieldText({ line, work, here }: { line: FieldLine; work: string; here: (result: SearchResult) => boolean }) {
   const p = usePalette();
+  const marked = useMarked(line.pieces.map((piece) => piece.text).join(''), here);
+  const starts = line.pieces.map((_, index) => line.pieces.slice(0, index).reduce((sum, piece) => sum + piece.text.length, 0));
+  const words = (index: number, text: string) => <Hits text={text} matches={within(marked, starts[index] ?? 0, text.length)} />;
   return (
     <Text style={{ fontSize: 16, lineHeight: 22, color: p.ink }}>
       {line.pieces.map((piece, index) =>
@@ -104,10 +133,10 @@ function FieldText({ line, work }: { line: FieldLine; work: string }) {
             onPress={() => openRoot(work, piece.rootId ?? '')}
             style={{ color: p.ink, textDecorationLine: 'underline', textDecorationStyle: 'dotted', textDecorationColor: p.moss }}
           >
-            {piece.text}
+            {words(index, piece.text)}
           </Text>
         ) : (
-          <Text key={index}>{piece.text}</Text>
+          <Text key={index}>{words(index, piece.text)}</Text>
         ),
       )}
     </Text>
@@ -122,7 +151,7 @@ function Fields({ model, work }: { model: RootCardModel; work: string }) {
       <Group testID="card-fields">
         {model.fields.map((line, index) => (
           <Kv key={line.label} label={line.label} first={index === 0}>
-            <FieldText line={line} work={work} />
+            <FieldText line={line} work={work} here={inRoot(model.id)} />
           </Kv>
         ))}
       </Group>
@@ -184,16 +213,17 @@ function showMore(name: string, part: string | null, onAsk: () => void): void {
 
 function CardPhone({ model, work, tones }: { model: RootCardModel; work: string; tones: readonly string[] }) {
   const asking = useAsking(work);
+  const hit = useTrip(inRoot(model.id));
+  const toSearch = useTravel().back;
   return (
     <PhoneScreen testID="raiz">
       <NavBar
-        back={{ label: model.back, onPress: () => router.back() }}
+        back={hit ? { label: es.search.strip.backShort, onPress: toSearch } : { label: model.back, onPress: () => router.back() }}
         actions={<IconButton name="ellipsis" label={copy.more} onPress={() => showMore(model.name, asking.part, () => asking.setOpen(true))} testID="root-more" />}
       />
+      <SearchStrip here={inRoot(model.id)} />
       <PhoneBody>
-        <Hero initials={model.initials} name={model.name} line={model.subtitle} toneAt={toneOf(model, tones)} />
-        <Tags items={model.tags} />
-        <Fields model={model} work={work} />
+        <Sheet model={model} work={work} tones={tones} />
         <Connections model={model} work={work} />
       </PhoneBody>
       {asking.open && asking.part ? <RootChat work={work} part={asking.part} name={model.name} wide={false} onClose={() => asking.setOpen(false)} launchAsk={asking.launchAsk} /> : null}
@@ -207,9 +237,7 @@ function CardColumns({ model, work, tones, columns }: { model: RootCardModel; wo
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 24 }}>
       <View style={{ flexDirection: columns ? 'row' : 'column', gap: 24 }}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Hero initials={model.initials} name={model.name} line={model.subtitle} toneAt={toneOf(model, tones)} />
-          <Tags items={model.tags} />
-          <Fields model={model} work={work} />
+          <Sheet model={model} work={work} tones={tones} />
         </View>
         <View style={{ width: columns ? 340 : undefined, paddingTop: columns ? 40 : 0 }}>
           <Connections model={model} work={work} />
@@ -240,6 +268,7 @@ function CardWide({ model, work, tones }: { model: RootCardModel; work: string; 
       <WideBar crumb={model.back} title={model.name} centre={model.id} panel={chat}>
         <BarButton label={es.roots.askAi} icon="sparkles" disabled={asking.part === null} onPress={() => asking.setOpen(!asking.open)} testID="bar-ask" />
       </WideBar>
+      <SearchStrip here={inRoot(model.id)} />
       <View style={{ flex: 1, flexDirection: 'row' }}>
         <CardColumns model={model} work={work} tones={tones} columns={columns} />
         {chat && asking.part ? <RootChat work={work} part={asking.part} name={model.name} wide onClose={() => asking.setOpen(false)} launchAsk={asking.launchAsk} /> : null}

@@ -8,7 +8,7 @@ import { Animated, AppState, Pressable, StyleSheet, Text, View, useWindowDimensi
 import { es, agree, fill } from '@ui/copy/es';
 import { outsideBody, outsideTitle } from '@ui/rules/phrases';
 import { firstSentences, namesList, planExcerpt, castOf, practiceLine, shortName } from '@ui/rules/preparation';
-import type { TypeInfo } from '@engine/bindings';
+import type { TypeInfo, Conversation } from '@engine/bindings';
 import { WINDOW_TIMERS } from '@ui/rules/autosave';
 
 import { EditorView, type EditorHandle } from '../editor/EditorView';
@@ -20,6 +20,10 @@ import { noteTyping } from '../lib/typing';
 import { painted } from '../lib/use-wait';
 import { shellFor } from '../model/layout';
 import { places, write } from '../model/copy';
+import { useSearchSession, useTrip } from '../lib/search-context';
+import { markFor, partOf } from '../search/open';
+import { SearchStrip } from '../search/strip';
+import { useTravel } from '../search/use-travel';
 import { metaLine, parsePart, prepareLine, type Part } from '../model/part';
 import { PartSaver } from '../model/saver';
 import { toolStates, type ToolId } from '../model/toolbar';
@@ -43,6 +47,11 @@ import { useSecondReading } from '../review/use-second-reading';
 import { foundRows } from '../model/second-reading';
 import { chipWord } from '../model/review';
 import { NoticeBar } from '../ui/board';
+import { carriesCover } from '@ui/rules/cover';
+import { useCover } from '../review/use-cover';
+import { useOutputs } from '../review/use-outputs';
+import { HeaderImage } from './cover';
+import { CoverPopup } from './cover-popup';
 import { SpellingMenu } from '../review/spelling-menu';
 import { useSpelling } from '../review/use-spelling';
 import { DraftAsk, DraftBlock } from '../review/draft';
@@ -65,6 +74,7 @@ const e2e =
         spelling: (require('../e2e/spelling-proof') as typeof import('../e2e/spelling-proof')).runSpellingProof,
         rotate: (require('../e2e/rotate-proof') as typeof import('../e2e/rotate-proof')).runRotateProof,
         asks: (require('../e2e/ask') as typeof import('../e2e/ask')).useLaunchAsks,
+        cover: (require('../e2e/cover') as typeof import('../e2e/cover')).useCoverLaunch,
       }
     : null;
 
@@ -85,11 +95,16 @@ export interface WriteProps {
   /** What a launch of the screenshots asks of the chat; read only in a build made with `EXPO_PUBLIC_E2E=1`. */
   readonly asks?: { readonly ask?: string; readonly apply?: boolean; readonly draft?: string };
   /** What a screenshot's launch opens besides a panel: «Añadir a una raíz» on these words, at this step, or «Uno a uno». */
-  readonly opens?: { keep?: string; keepAs?: string; step?: boolean };
+  readonly opens?: { keep?: string; keepAs?: string; step?: boolean; cover?: string; outputs?: string };
 }
 
 /** How often the engine is told the author is still typing: a few times a minute at most. */
 const TYPING_TELL_MS = 10_000;
+
+/** What reads a conversation from this device's own files. */
+interface Stored {
+  storedConversation(workId: string, conversationId: string): string;
+}
 
 export function Write({ work, part: partId, title, proof, focus, panel: firstPanel, spell, asks, opens }: WriteProps) {
   const p = usePalette();
@@ -203,12 +218,16 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
   const minutes = current?.reading?.readingMinutes ?? part?.readingMinutes ?? 1;
   const card = useMemo<PrepareCard | null>(() => (part ? prepareCard(part, nodes) : null), [part, nodes]);
 
+  /** The result of the search she was taken to this text by, while the search is on. */
+  const hit = useTrip((result) => partOf(result) === partId);
+  const toSearch = useTravel().back;
   const back = useCallback(async () => {
     // A file that changed on disk keeps her text on the screen until she chooses: nothing is dropped behind her.
     if (saver.current?.changedOutside) return;
     await saver.current?.flush();
-    router.back();
-  }, []);
+    if (hit) toSearch();
+    else router.back();
+  }, [hit, toSearch]);
 
   /** Shows the file as it is now in place of the editor's text: her choice, or a page that no longer holds any. */
   const seeTheirs = useCallback(() => {
@@ -243,7 +262,20 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
   const readingRuns = useReading(ports, panel === 'review' || panel === 'publish', comments.load);
   const publish = usePublish(ports);
   const mentions = useMentions(ports);
+  const cover = useCover(ports, part, reading, wide ? 'iPad' : 'iPhone');
+  /** A published part keeps its image as it is. */
+  const frozen = part?.status === 'published' && part.locked;
+  const takesImage = node !== undefined && carriesCover(node);
+  const outputs = useOutputs(ports);
+  /** «Añadir imagen de cabecera», from «⋯»: the three places to take it from, under the bar. */
+  const addImage = () => {
+    setMenu(false);
+    cover.show('sources', { x: width, y: insets.top + 46, width: 0, height: 0 });
+  };
+  e2e?.cover(opens?.cover, cover, part !== null, { menu: () => setMenu(true), add: addImage, save: () => void outputs.save() });
+  const opensImage = opens?.cover?.includes('actions') ? 'actions' : opens?.cover?.includes('describe') ? 'describe' : undefined;
   const chat = useChat(ports);
+  const search = useSearchSession();
   const drafting = useDraft(ports);
   const secondPart = part && {
     named: { label: part.label, level: node?.level ?? { noun: '', gender: part.gender } },
@@ -452,6 +484,26 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
     else void openPanel(firstPanel);
   }, [firstPanel, part, openPanel, openChat, draft.load]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The words of the search's result are drawn over the text while the search is on; nothing of the text changes.
+  useEffect(() => {
+    if (shown) handle.current?.send({ type: 'found', mark: hit ? markFor(hit) : null });
+  }, [shown, hit, part]);
+
+  // A result that is something said in a conversation opens the chat there, over the part it was about.
+  const talk = useTrip((result) => result.place.area === 'conversations');
+  const talked = useRef('');
+  useEffect(() => {
+    if (!talk || talk.place.area !== 'conversations' || !space || !part || opening.current?.part !== partId) return;
+    const key = `${talk.ordinal}:${partId}`;
+    if (talked.current === key) return;
+    talked.current = key;
+    const stored = JSON.parse((space as unknown as Stored).storedConversation(work, talk.place.conversationId)) as Conversation | null;
+    if (!stored) return;
+    if (talk.at.kind === 'message') chatPlace.aim(talk.at.turnId);
+    chat.pick(stored);
+    void openChat();
+  }, [talk, part, partId, space, work, chat.pick, openChat, chatPlace]);
+
   const keptAtLaunch = useRef(false);
   useEffect(() => {
     if (!opens?.keep || keptAtLaunch.current || !part || !shown) return;
@@ -490,6 +542,8 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
   const save = current?.state ?? 'saved';
   const header = part ? (
     <View style={{ paddingHorizontal: wide ? 0 : 16 }}>
+      {/* While she types, the keyboard leaves the text the little room there is. */}
+      {keyboard.shown && !cover.open ? null : <HeaderImage key={`${work}/${partId}`} cover={cover} frozen={frozen} opens={opensImage} />}
       <PartTitle>{label}</PartTitle>
       <MetaLine status={part.status} line={metaLine(part.status, words, minutes)} save={save} saving={current?.saving ?? false} />
       {conflictOf(sync.state, work, partId) ? (
@@ -558,6 +612,8 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
       reading={readingRuns}
       spelling={spelling}
       publish={publish}
+      outputs={outputs}
+      cover={cover}
       catalogue={catalogue}
       rootsUnread={mentions.unread}
       label={label}
@@ -629,7 +685,7 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
           />
         ) : (
           <NavBar
-            back={{ label: part?.parent ?? write.back, onPress: () => void back() }}
+            back={{ label: hit ? es.search.strip.backShort : (part?.parent ?? write.back), onPress: () => void back() }}
             actions={
               <>
                 <IconButton name="message-square-text" label={write.chat} onPress={() => void openChat()} disabled={part === null} testID="nav-comments" />
@@ -638,6 +694,7 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
             }
           />
         )}
+        <SearchStrip here={(result) => partOf(result) === partId} />
         <Animated.View style={{ flex: 1, paddingBottom: keyboard.height }}>
           <View style={wide ? { flex: 1, width: '100%', maxWidth: 620 + 56, alignSelf: 'center', paddingHorizontal: 28 } : { flex: 1 }}>
             {header}
@@ -650,6 +707,7 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
                 </View>
               )}
             </View>
+            <NoticeBar notice={cover.notice} onDone={cover.hush} />
           </View>
           {part === null ? null : <AdditionLine ctl={addition} selected={selectedWords && panel === null} onAdd={() => void addSelection()} />}
           {wide ? null : <Toolbar keyboard={keyboard.shown} states={tools} onTool={(tool) => void press(tool)} />}
@@ -657,6 +715,7 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
       </View>
       {panels}
       {spellMenu}
+      <CoverPopup cover={cover} wide={wide} frozen={frozen} />
       {whole && wide ? (
         <WholeChat
           chat={chat}
@@ -672,6 +731,11 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
           }}
           prefill={prefill}
           onBack={() => setWhole(false)}
+          onSearch={(asked) => {
+            setWhole(false);
+            if (asked) search?.ask(asked);
+            router.navigate('/buscar');
+          }}
           pages={[
             { label: places.map, icon: 'network', open: () => { setWhole(false); router.push({ pathname: '/mapa', params: { work } }); } },
             { label: places.metrics, icon: 'chart-column', open: () => { setWhole(false); router.push({ pathname: '/metricas', params: { work } }); } },
@@ -689,6 +753,7 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
           closePanel();
           void second.approve();
         } : undefined}
+        onAddImage={takesImage && !published && cover.held.cover === null ? addImage : undefined}
       />
       <NoticeBar notice={second.notice} onDone={second.hush} />
       {cycle}

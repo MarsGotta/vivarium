@@ -6,7 +6,7 @@ use ts_rs::TS;
 use super::{Engine, lock};
 use crate::error::EngineError;
 use crate::knowers;
-use crate::notebook::{self, NotebookEdit, NotebookEntry};
+use crate::notebook::{self, NotebookEdit, NotebookEntry, UnreadableNote};
 use crate::roots;
 use crate::store::{self, Directory, Moment, Outcome};
 use crate::tree;
@@ -50,6 +50,8 @@ pub struct NotebookSection {
     pub entries: Vec<NotebookEntry>,
     /// The roots that declare what the section is about, for a kind the kit keeps in roots too.
     pub ledger: Vec<LedgerRow>,
+    /// The notes that are there and cannot be read; only the notes' section has any.
+    pub unreadable: Vec<UnreadableNote>,
 }
 
 /// Who knows what in the work, as the Raíces view shows it.
@@ -141,6 +143,11 @@ impl Engine {
                     .filter(|entry| entry.kind == kind.id)
                     .cloned()
                     .collect(),
+                unreadable: if kind.id == notebook::NOTE {
+                    notebook::unreadable_notes(work, &config)
+                } else {
+                    Vec::new()
+                },
                 ledger: if kind.ledger {
                     ledger(self, work, &nodes)
                 } else {
@@ -259,7 +266,8 @@ impl Engine {
             .ok_or_else(|| EngineError::Invalid("this kit has no notebook".to_owned()))?;
         let work = Directory::open(&path)?;
         let _files = store::review::lock_at(&work)?;
-        notebook::save(&mut state.store, &work, &config, id, base, edit)
+        let now = (self.now)();
+        notebook::save(&mut state.store, &work, &config, id, (base, &now), edit)
     }
 }
 

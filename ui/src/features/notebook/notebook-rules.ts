@@ -1,7 +1,8 @@
-import { es } from '../../copy/es';
+import { es, fill } from '../../copy/es';
 import { markdownLine } from '../../rules/markdown';
-import { type WorkPlaces, placesAffected } from '../../rules/notebook';
+import { type Standing, type WorkPlaces, pendingWhere, placesAffected } from '../../rules/notebook';
 import { type TitledText, description, isCutTitle, partName, partList, partsNamed, titleFromText, withoutEllipsis, withoutYear } from '../../rules/notebook-lines';
+import { shortDay } from '../../rules/planned';
 import type { BranchNode, NotebookEntry, NotebookSection, RetiredPlace } from '../../engine/bindings';
 
 /** The name of a section: the kit's for a kind it adds, the interface's for the two every work has. */
@@ -94,4 +95,19 @@ export function partsOf(entry: Pick<NotebookEntry, 'title' | 'decision' | 'text'
   const aboutName = about ? partName(about, work.nodes) : entry.aboutName;
   const names = [...placesAffected(places, work), ...(aboutName ? [aboutName] : []), ...partsNamed(`${entry.title} ${wholeLine(entry)}`, work.nodes)];
   return partList([...new Set(names)].slice(0, MOST_PARTS));
+}
+
+/**
+ * What a decision says in its row and in its detail (P16), on the Mac and on the phone. `places` are where the old version is
+ * still told, so none unless it waits for the text.
+ */
+export function decisionFace(entry: NotebookEntry, standing: Standing, places: readonly RetiredPlace[], work: WorkPlaces) {
+  const touched = partsOf(entry, places, work);
+  const affects = touched ? fill(es.notebook.standing.affects, { parts: touched }) : es.notebook.pages.nowhere;
+  return {
+    title: titleOf(entry),
+    meta: [entry.date ? shortDay(entry.date) : null, affects].filter(Boolean).join(' · '),
+    said: gistOf(entry) ?? (standing === 'decided' && !touched ? es.notebook.pages.heeded : ''),
+    still: places.length ? fill(es.notebook.pages.still, { where: pendingWhere(places, work) }) : null,
+  };
 }

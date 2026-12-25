@@ -58,6 +58,7 @@ mod media;
 mod publication;
 mod roots;
 mod scenes;
+mod search;
 mod settings;
 mod shell;
 mod story;
@@ -119,6 +120,7 @@ fn last_areas() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     let publication = publication::handler();
     let roots = roots::handler();
     let scenes = scenes::handler();
+    let search = search::handler();
     let settings = settings::handler();
     let shell = shell::handler();
     let story = story::handler();
@@ -132,6 +134,8 @@ fn last_areas() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
             roots(invoke)
         } else if scenes::NAMES.contains(&name) {
             scenes(invoke)
+        } else if search::NAMES.contains(&name) {
+            search(invoke)
         } else if settings::NAMES.contains(&name) {
             settings(invoke)
         } else if shell::NAMES.contains(&name) {

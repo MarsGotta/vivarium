@@ -1,5 +1,5 @@
-// Decisiones (P16, `iPhoneDecisiones`, `iPadDecisiones`): what she decided, newest first, each with where it stands. One opens and is
-// edited where it is, with actions that can be taken back; a new one is written at the top. Read from the work's notebook.
+// Decisiones (P16, `iPhoneDecisiones`, `iPadDecisiones`): what she decided, newest first, each with where it stands. A press shows
+// one in a sheet on the iPhone and at the right on the iPad, with actions that can be taken back; a new one is written at the top.
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -7,35 +7,19 @@ import { es } from '@ui/copy/es';
 import type { DecisionMark } from '@engine/bindings';
 import type { DecisionFilter } from '@ui/rules/notebook';
 
-import { useHeldText } from '../lib/held-text';
+import { heldText, useHeldText } from '../lib/held-text';
 import { decisionRows, decisionTabs, filterDecisions, placesOf, type DecisionRow } from '../model/cuaderno';
 import { decisionsCopy, notebook } from '../model/notebook-copy';
 import { usePalette } from '../theme/palette';
-import { NoticeBar, TextAction } from '../ui/board';
+import { NoticeBar, useWide } from '../ui/board';
 import { Icon } from '../ui/Icon';
-import { Group, prose } from '../ui/kit';
-import { Page, Quiet, Seg } from '../ui/page';
+import { Page, Quiet } from '../ui/page';
 import { DecisionsGaps } from '../ui/skeletons';
-import { InPlace, useNotebook } from './notebook-parts';
+import { DetailAction, DetailActions, EntryDetail, EntryList, Filters, InPlace, PageHead, useChosen, useNotebook } from './notebook-parts';
+import { Found, inEntries, inEntry, useFoundEntry } from '../search/found';
 
 type Notes = ReturnType<typeof useNotebook>;
-
-/** `.vm-dot`: moss when the decision is held in the text, a hollow ring while it waits for it, a quiet one when it was retired. */
-function Dot({ standing }: { standing: DecisionRow['standing'] }) {
-  const p = usePalette();
-  const waiting = standing === 'pending';
-  return (
-    <View
-      style={{
-        width: 8,
-        height: 8,
-        borderRadius: 4,
-        backgroundColor: waiting ? 'transparent' : standing === 'retired' ? p.ink4 : p.moss,
-        boxShadow: waiting ? `inset 0 0 0 2px ${p.hilo[1]}` : undefined,
-      }}
-    />
-  );
-}
+type Chosen = ReturnType<typeof useChosen>;
 
 /** Opens what still tells the old version, or the decision's part. */
 function goTo(work: string, row: DecisionRow): void {
@@ -45,32 +29,38 @@ function goTo(work: string, row: DecisionRow): void {
   else router.push({ pathname: '/escribir', params: { work, part: place.id, title: place.name } });
 }
 
-/** What can be done with an open decision. */
-function Actions({ notes, row, onEdit }: { notes: Notes; row: DecisionRow; onEdit: () => void }) {
+/** What can be done with the decision whose detail is out. On the iPhone the sheet goes before she is taken elsewhere. */
+function Actions({ notes, row, chosen, onEdit }: { notes: Notes; row: DecisionRow; chosen: Chosen; onEdit: () => void }) {
   const words = es.notebook.pages;
-  const mark = (to: DecisionMark, done: string) => notes.act(done, (work) => notes.space!.markDecision(work, row.id, row.entry.revision, JSON.stringify(to)));
+  const mark = (to: DecisionMark, done: string) => {
+    if (notes.act(done, (work) => notes.space!.markDecision(work, row.id, row.entry.revision, JSON.stringify(to)))) chosen.done();
+  };
+  const go = () => {
+    chosen.done();
+    goTo(notes.work?.id ?? '', row);
+  };
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18 }}>
+    <DetailActions>
       {row.place ? (
         <>
-          {row.place.kind === 'entry' ? null : <TextAction label={words.goTo} testID={`go-${row.id}`} onPress={() => goTo(notes.work?.id ?? '', row)} />}
-          <TextAction label={words.settled} testID={`settled-${row.id}`} onPress={() => mark('settled', words.markedSettled)} />
+          {row.place.kind === 'entry' ? null : <DetailAction main label={words.goTo} testID={`go-${row.id}`} onPress={go} />}
+          <DetailAction label={words.settled} testID={`settled-${row.id}`} onPress={() => mark('settled', words.markedSettled)} />
         </>
       ) : null}
       {row.standing === 'retired' ? (
-        <TextAction label={words.restore} testID={`restore-${row.id}`} onPress={() => mark('restored', words.markedRestored)} />
+        <DetailAction label={words.restore} testID={`restore-${row.id}`} onPress={() => mark('restored', words.markedRestored)} />
       ) : (
         <>
-          <TextAction label={words.edit} testID={`edit-${row.id}`} onPress={onEdit} />
-          <TextAction label={words.retire} testID={`retire-${row.id}`} muted onPress={() => mark('retired', words.markedRetired)} />
+          <DetailAction label={words.edit} testID={`edit-${row.id}`} onPress={onEdit} />
+          <DetailAction label={words.retire} testID={`retire-${row.id}`} onPress={() => mark('retired', words.markedRetired)} />
         </>
       )}
-    </View>
+    </DetailActions>
   );
 }
 
-/** The decision's words, edited where they are: what it decided, or else its text, or else its title. */
-function Edit({ notes, row, onDone }: { notes: Notes; row: DecisionRow; onDone: () => void }) {
+/** The decision's words, edited in its detail: what it decided, or else its text, or else its title. */
+function Edit({ notes, row, onDone, onSaved }: { notes: Notes; row: DecisionRow; onDone: () => void; onSaved: () => void }) {
   const field = row.entry.decision !== null ? 'decision' : row.entry.text.trim() ? 'text' : 'title';
   const before = field === 'decision' ? (row.entry.decision ?? '') : field === 'text' ? row.entry.text : row.entry.title;
   const [text, setText] = useHeldText(`entry:${row.id}`, before);
@@ -80,51 +70,34 @@ function Edit({ notes, row, onDone }: { notes: Notes; row: DecisionRow; onDone: 
   };
   const save = () => {
     // Nothing changed is nothing to write.
-    if (text !== before) {
-      const saved = notes.act(es.notebook.pages.savedDecision, (work) => notes.space!.editNotebookEntry(work, row.id, row.entry.revision, JSON.stringify({ [field]: text })));
-      if (!saved) return false;
+    if (text === before) {
+      leave();
+      return true;
     }
+    if (!notes.act(es.notebook.pages.savedDecision, (work) => notes.space!.editNotebookEntry(work, row.id, row.entry.revision, JSON.stringify({ [field]: text })))) return false;
     leave();
+    onSaved();
     return true;
   };
   return <InPlace testID="edit-decision" label={es.notebook.pages.written} placeholder={es.notebook.pages.write} value={text} onChange={setText} onSave={save} onCancel={leave} save={es.notebook.pages.save} />;
 }
 
-/** `.vm-dec`: a decision, with its standing and day above, its words in prose and the places it touches below. */
-function Decision({ notes, row, first, open, onToggle }: { notes: Notes; row: DecisionRow; first: boolean; open: boolean; onToggle: () => void }) {
+/** The detail of a decision: what it says and its actions, or the field where it is being changed. */
+function Decision({ notes, row, chosen }: { notes: Notes; row: DecisionRow; chosen: Chosen }) {
   const p = usePalette();
-  const [editing, setEditing] = useState(false);
+  // Words of hers half written in it bring the field back, whatever she pressed in between.
+  const [editing, setEditing] = useState(() => heldText(`entry:${row.id}`) !== undefined);
   return (
-    <View style={{ paddingVertical: 12, paddingHorizontal: 16 }}>
-      {first ? null : <View style={{ position: 'absolute', top: 0, left: 16, right: 0, height: 1, backgroundColor: p.line }} />}
-      <Pressable
-        testID={`decision-${row.id}`}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        accessibilityLabel={[row.label, row.day, row.text, row.where].filter(Boolean).join(', ')}
-        onPress={onToggle}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Dot standing={row.standing} />
-          <Text style={{ fontSize: 13, lineHeight: 18, color: p.ink3 }}>{row.label}</Text>
-          {row.day ? <Text style={{ marginLeft: 'auto', fontSize: 13, lineHeight: 18, color: p.ink3 }}>{row.day}</Text> : null}
-        </View>
-        {editing ? null : <Text style={[prose(false), { marginTop: 4, fontSize: 16, lineHeight: 23, color: p.ink }]}>{row.text}</Text>}
-        {row.where ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
-            <Icon name="link" size={14} color={p.ink3} />
-            <Text style={{ flexShrink: 1, fontSize: 13, lineHeight: 18, color: p.ink3 }}>{row.where}</Text>
-          </View>
-        ) : null}
-      </Pressable>
+    <EntryDetail meta={row.meta} title={<Found text={row.title} here={inEntry(row.id)} />} state={row.label} stressed={row.standing === 'pending'} onClose={chosen.close}>
       {editing ? (
-        <View style={{ marginTop: 8 }}>
-          <Edit notes={notes} row={row} onDone={() => setEditing(false)} />
-        </View>
-      ) : open ? (
-        <Actions notes={notes} row={row} onEdit={() => setEditing(true)} />
-      ) : null}
-    </View>
+        <Edit notes={notes} row={row} onDone={() => setEditing(false)} onSaved={chosen.done} />
+      ) : (
+        <>
+          {row.said || row.still ? <Text style={{ fontSize: chosen.wide ? 13 : 16, lineHeight: chosen.wide ? 21 : 23, color: chosen.wide ? p.ink2 : p.ink }}><Found text={[row.said, row.still].filter(Boolean).join(' ')} here={inEntry(row.id)} /></Text> : null}
+          <Actions notes={notes} row={row} chosen={chosen} onEdit={() => setEditing(true)} />
+        </>
+      )}
+    </EntryDetail>
   );
 }
 
@@ -142,9 +115,12 @@ export function NewDecision({ notes, open, onOpen, onClose, initial = '', holdAs
     if (made) leave();
     return !!made;
   };
+  const wide = useWide();
   if (!open && !value) {
+    // The iPhone writes a new one from the «+» of its bar; the iPad and a revision's detail have the line to press.
+    if (!wide) return null;
     return (
-      <Pressable testID="write-decision" accessibilityRole="button" onPress={onOpen} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, marginBottom: 12, borderRadius: 12, borderWidth: 1, borderColor: p.line, backgroundColor: p.raised }}>
+      <Pressable testID="write-decision" accessibilityRole="button" onPress={onOpen} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, marginTop: 20, marginBottom: 12, borderRadius: 12, borderWidth: 1, borderColor: p.line, backgroundColor: p.raised }}>
         <Icon name="plus" size={16} color={p.moss} />
         <Text style={{ fontSize: 14, color: p.ink3 }}>{es.notebook.pages.write}</Text>
       </Pressable>
@@ -163,31 +139,40 @@ export function Decisions() {
   const [writing, setWriting] = useState(false);
   // A link may name the decision that is open.
   const linked = useLocalSearchParams<{ entry?: string }>().entry;
-  const [open, setOpen] = useState<string | null>(linked ?? null);
   const { read, view, work } = notes;
   const rows = read.value && view ? decisionRows(read.value.book, read.value.retired, placesOf(view)) : null;
   const shown = rows ? filterDecisions(rows, filter) : [];
+  const chosen = useChosen(shown, linked);
+  useFoundEntry('decision', (id) => {
+    setFilter('all');
+    chosen.pick(id);
+  });
+  const row = rows?.find((found) => found.id === chosen.openId);
+  const detail = row ? <Decision key={row.id} notes={notes} row={row} chosen={chosen} /> : null;
+  const choose = (next: DecisionFilter) => {
+    setFilter(next);
+    chosen.filtered();
+  };
   return (
     <Page
       testID="decisions"
+      searched={inEntries('decision')}
       title={notebook.decisions}
       back={{ label: notebook.back, onPress: () => router.navigate('/cuaderno') }}
-      actions={[{ label: decisionsCopy.new, icon: 'plus', onPress: () => setWriting(true), testID: 'new-decision' }]}
-      max={680}
-      over={<NoticeBar notice={notes.notice} onDone={notes.hush} />}
+      actions={chosen.wide ? [] : [{ label: decisionsCopy.new, icon: 'plus', onPress: () => setWriting(true), testID: 'new-decision' }]}
+      max={760}
+      panel={chosen.wide ? detail : null}
+      over={<>{chosen.wide ? null : detail}<NoticeBar notice={notes.notice} onDone={notes.hush} /></>}
     >
       {rows ? (
         <>
+          <PageHead title={notebook.decisions} lead={es.notebook.sections.decision.hint} short={es.notebook.pages.shortDecisions} />
           <NewDecision key={work?.id} notes={notes} open={writing} onOpen={() => setWriting(true)} onClose={() => setWriting(false)} />
-          <Seg options={decisionTabs(rows).map((tab) => ({ value: tab.filter, label: tab.label }))} value={filter} onChange={setFilter} label={es.notebook.filter.label} />
+          <Filters options={decisionTabs(rows).map((tab) => ({ value: tab.filter, label: tab.label }))} value={filter} onChange={choose} label={es.notebook.filter.label} />
           {shown.length > 0 ? (
-            <Group>
-              {shown.map((row, at) => (
-                <Decision key={row.id} notes={notes} row={row} first={at === 0} open={open === row.id} onToggle={() => setOpen(open === row.id ? null : row.id)} />
-              ))}
-            </Group>
+            <EntryList prefix="decision" chosen={chosen.openId} onPress={chosen.pick} lines={shown.map((one) => ({ id: one.id, title: one.title, meta: one.meta, state: one.label, stressed: one.standing === 'pending' }))} />
           ) : (
-            <Quiet>{rows.length === 0 ? es.notebook.sections.decision.empty : es.notebook.filter.none}</Quiet>
+            <Quiet>{rows.length === 0 ? es.notebook.sections.decision.empty : es.notebook.pages.nothing}</Quiet>
           )}
         </>
       ) : read.failed ? (

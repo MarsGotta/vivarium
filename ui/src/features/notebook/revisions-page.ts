@@ -1,13 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
-import { KiButton, KiIcon } from '@kimen/angular';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal, effect, untracked } from '@angular/core';
+import { KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { BranchNode, NotebookEntry, NotebookSection } from '../../engine/bindings';
 import { byPart } from '../../rules/notebook';
 import { shortDay } from '../../rules/planned';
+import { Side } from '../../shared/side';
 import { CommentsStore } from '../../state/comments.store';
 import { NotebookStore } from '../../state/notebook.store';
 import { WorkStore } from '../../state/work.store';
+import { detailChoice } from './detail-choice';
 import { NotebookEntryCard } from './notebook-entry';
+import { NotebookFailed } from './notebook-failed';
 import { returnFocus } from './return-focus';
 import { type PartChoice, wholeLine } from './notebook-rules';
 import { RevisionBody, type RevisionAct } from './revision-body';
@@ -32,14 +35,15 @@ function stateWord(node: BranchNode): string {
 
 /**
  * Revisiones (P16): what was redone in each part and why, the ones of a part together. The change notes itself; the reason is
- * the author's, written where the row opens, and nothing asks for it.
+ * the author's, written in the detail a row shows at the right, and nothing asks for it.
  */
 @Component({
   selector: 'vv-revisions-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, NotebookEntryCard, RevisionBody],
+  imports: [KiButton, NotebookEntryCard, NotebookFailed, RevisionBody, Side],
+  host: { '(keydown.escape)': 'choice.close()' },
   templateUrl: './revisions-page.html',
-  styleUrl: './notebook-pages.css',
+  styleUrls: ['./notebook-pages.css', './notebook-detail.css'],
 })
 export class RevisionsPage {
   readonly section = input.required<NotebookSection>();
@@ -54,7 +58,6 @@ export class RevisionsPage {
   protected readonly listLabel = fill(es.notebook.list, { section: es.notebook.sections.revision.name });
   protected readonly filter = signal<Filter>('all');
   private readonly older = signal(false);
-  protected readonly openId = linkedSignal<string | null, string | null>({ source: () => this.store.selected(), computation: (asked, previous) => asked ?? previous?.value ?? null });
 
   private readonly all = computed<Row[]>(() => byPart(this.section().entries).map((entry) => this.row(entry)));
   private readonly filtered = computed(() => {
@@ -75,6 +78,10 @@ export class RevisionsPage {
     ];
   });
 
+  protected readonly choice = detailChoice(computed(() => this.filtered().map((row) => row.entry.id)), computed(() => this.all().map((row) => row.entry.id)), this.store.selected);
+  /** The revision shown at the right: one, or none once closed. */
+  protected readonly detail = computed(() => this.all().filter((row) => row.entry.id === this.choice.openId()));
+
   private row(entry: NotebookEntry): Row {
     const node = this.work.work()?.nodes.find((candidate) => candidate.id === entry.about);
     const published = node?.status === 'published';
@@ -86,28 +93,31 @@ export class RevisionsPage {
 
   constructor() {
     returnFocus(this.store.selected);
+    effect(() => {
+      const asked = this.store.reveal();
+      if (asked === null || !this.all().some((row) => row.entry.id === asked)) return;
+      untracked(() => {
+        this.filter.set('all');
+        this.choice.show(asked);
+        this.store.reveal.set(null);
+      });
+    });
   }
 
   protected choose(filter: Filter): void {
     this.filter.set(filter);
+    this.choice.show(this.filtered()[0]?.entry.id ?? null);
   }
 
   protected showOlder(): void {
     this.older.set(true);
   }
 
-  protected toggle(id: string): void {
-    const closing = this.openId() === id;
-    this.store.selected.set(null);
-    this.openId.set(closing ? null : id);
-  }
-
   protected act(entry: NotebookEntry, act: RevisionAct): void {
     const about = entry.about;
     switch (act) {
       case 'edit':
-        this.openId.set(entry.id);
-        this.store.selected.set(entry.id);
+        this.choice.edit(entry.id);
         break;
       case 'versions':
         if (about) void this.versions(about);

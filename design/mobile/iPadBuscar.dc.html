@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>iPad · Buscar en toda la obra</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<link rel="stylesheet" href="vivarium-movil.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}
+.bq{max-width:720px;margin:0 auto;padding:32px 32px 60px;box-sizing:content-box}
+.bq-g{display:flex;align-items:baseline;gap:8px;margin:26px 0 4px;font-size:13px;font-weight:600}.bq-g span{font-weight:400;color:var(--vv-ink-3)}
+.bq-r{display:grid;grid-template-columns:18px minmax(0,1fr);gap:0 12px;width:100%;box-sizing:border-box;padding:11px 14px;margin:0 -14px;width:calc(100% + 28px);border:1px solid transparent;border-radius:12px;font-size:13px;line-height:20px;transition:background-color 150ms ease-out}
+.bq-r:hover{background:var(--vv-panel)}.bq-r[data-on]{border-color:var(--vv-line-2);background:var(--vv-raised)}
+.bq-r>ki-icon{width:15px;height:15px;margin-top:3px;color:var(--vv-ink-3)}.bq-r b{font-weight:600}.bq-r small{margin-left:8px;font-size:12px;color:var(--vv-ink-3)}
+.bq-f{display:block;margin-top:2px;font-family:var(--vv-font-prose);font-size:16px;line-height:25px;color:var(--vv-ink)}
+.bq-d{flex:0 0 340px;height:820px;box-sizing:border-box;border-left:1px solid var(--vv-line);background:var(--vv-window);padding:22px 20px;overflow:auto;font-size:13px;line-height:20px}
+.bq-c{margin:18px 0;padding:18px 0;border:solid var(--vv-line);border-width:1px 0;font-family:var(--vv-font-prose);font-size:16px;line-height:26px;color:var(--vv-ink-2)}.bq-c p{margin:0 0 10px}.bq-c p:last-child{margin:0}.bq-c p[data-f]{color:var(--vv-ink)}
+.bq-u{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;border-top:1px solid var(--vv-line);font-size:14px}.bq-u:first-child{border-top:0}.bq-u ki-icon{width:15px;height:15px;color:var(--vv-ink-3)}.bq-u:hover{color:var(--vv-moss-ink)}
+.vt-body main,.bq-d,.nt-l,.cq-s{height:746px!important}.vt .cq{padding-top:18px}.vt .bq{padding-top:14px}.vt .nt-l{padding-top:18px}
+</style>
+</helmet>
+<div class="vt"><div class="vt-status"><span>9:41&nbsp;&nbsp;mar 15 dic</span><span><ki-icon name="wifi"></ki-icon>100 %<ki-icon name="battery-full"></ki-icon></span></div><div class="vt-main"><section class="vt-detail" data-bg="papel"><div class="vt-bar"><button type="button" class="vm-ib" aria-label="Mostrar lateral"><ki-icon name="panel-left"></ki-icon></button><span class="vt-t">Buscar</span><span class="vm-sp"></span><button type="button" class="vm-ib" aria-label="Buscar en toda la obra" aria-pressed="true" style="background:var(--vv-moss-tint)"><ki-icon name="search"></ki-icon></button><ki-button variant="quaternary" size="sm" style="white-space:nowrap;flex:none"><ki-icon slot="start" name="waypoints"></ki-icon>Mapa</ki-button><ki-button variant="quaternary" size="sm" style="white-space:nowrap;flex:none"><ki-icon slot="start" name="chart-column"></ki-icon>Métricas</ki-button></div><div class="vt-body" data-flush><div style="display:flex;height:100%;position:relative">
+    <main style="flex:999 1 560px;min-width:0;height:820px;overflow:auto;background:var(--vv-paper)"><div class="bq">
+      <h1 style="margin:0 0 16px;font-family:var(--vv-font-prose);font-size:32px;line-height:40px;font-weight:500">Buscar en toda la obra</h1>
+      <label class="vv-find"><ki-icon name="search"></ki-icon><input type="text" aria-label="Buscar en toda la obra" placeholder="Una palabra o una frase" value="{{ q }}" onChange="{{ teclea }}" onKeyDown="{{ tecla }}"><sc-if value="{{ con }}" hint-placeholder-val="{{ true }}"><ki-icon-button variant="quaternary" size="sm" label="Vaciar" onClick="{{ vacia }}"><ki-icon name="x"></ki-icon></ki-icon-button></sc-if></label>
+      <sc-if value="{{ chi }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0"><sc-for list="{{ fil }}" as="f" hint-placeholder-count="6"><button type="button" class="vv-chip" aria-pressed="{{ f.on }}" onClick="{{ f.pick }}">{{ f.t }}</button></sc-for></div></sc-if>
+      <sc-if value="{{ cero }}" hint-placeholder-val="{{ false }}"><div style="margin-top:24px;font-size:14px"><b style="font-weight:600">Nada en {{ cen }}.</b><div style="margin:6px 0 0 -8px"><ki-button variant="quaternary" size="xs" onClick="{{ todo }}">Ver los {{ ct }} de toda la obra</ki-button></div></div></sc-if>
+      <sc-if value="{{ hay }}" hint-placeholder-val="{{ true }}">
+      <sc-for list="{{ gs }}" as="g" hint-placeholder-count="5"><section aria-label="{{ g.t }}"><h2 class="bq-g">{{ g.t }}<span>{{ g.n }}</span></h2><sc-for list="{{ g.l }}" as="r" hint-placeholder-count="2"><button type="button" class="vv-plain bq-r" data-on="{{ r.on }}" aria-current="{{ r.cur }}" onClick="{{ r.pick }}"><ki-icon name="{{ r.i }}"></ki-icon><span><b>{{ r.t }}</b><small>{{ r.d }}</small><span class="bq-f"><sc-for list="{{ r.p }}" as="z" hint-placeholder-count="3"><span class="{{ z.c }}">{{ z.t }}</span></sc-for></span></span></button></sc-for></section></sc-for>
+      </sc-if>
+      <sc-if value="{{ nada }}" hint-placeholder-val="{{ false }}"><div style="margin-top:28px;font-size:14px;line-height:22px"><b style="font-weight:600">«{{ q }}» no sale en esta obra.</b><p style="margin:4px 0 0;color:var(--vv-ink-2)">Se buscan palabras enteras, tal como las escribes.</p></div></sc-if>
+      <sc-if value="{{ ini }}" hint-placeholder-val="{{ false }}"><div style="margin-top:26px"><p style="margin:0;font-size:14px;line-height:22px;color:var(--vv-ink-2)">Mira en el texto, las raíces, los documentos del árbol, el Cuaderno y las conversaciones. Funciona sin IA. No importan las mayúsculas ni los acentos.</p><div style="display:flex;align-items:center;margin:26px 0 2px"><b style="flex:1;font-size:13px;font-weight:600">Lo último que buscaste</b><ki-button variant="quaternary" size="xs" onClick="{{ olvida }}">Olvidar</ki-button></div><sc-for list="{{ ult }}" as="u" hint-placeholder-count="3"><button type="button" class="vv-plain bq-u" onClick="{{ u.pick }}"><ki-icon name="history"></ki-icon>{{ u.t }}</button></sc-for></div></sc-if>
+    </div></main>
+    <sc-if value="{{ hay }}" hint-placeholder-val="{{ true }}"><aside class="bq-d" aria-label="Detalle del resultado"><p class="vv-meta" style="margin:0">{{ d.d }}</p><b style="display:block;font-size:17px;line-height:24px;font-weight:600">{{ d.t }}</b><div class="bq-c"><sc-if value="{{ d.a }}" hint-placeholder-val="{{ true }}"><p>{{ d.a }}</p></sc-if><p data-f><sc-for list="{{ d.p }}" as="z" hint-placeholder-count="3"><span class="{{ z.c }}">{{ z.t }}</span></sc-for></p><p>{{ d.s }}</p></div><div style="display:flex;align-items:center;gap:10px"><a href="{{ d.ir }}" style="text-decoration:none;display:inline-flex"><ki-button variant="secondary" size="sm" style="pointer-events:none" tabindex="-1">Abrir</ki-button></a><span class="vv-meta"></span></div></aside></sc-if>
+</div></div></section></div><span class="vt-home" aria-hidden="true"></span></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1180,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const R=[{"g": "ramas", "i": "file-text", "t": "2 (I) · Nora", "d": "La primera marea · publicada", "f": "Bajó del coche con la radio todavía encendida.", "a": "El aparcamiento estaba casi vacío.", "s": "Nadie se volvió a mirar.", "ir": "iPadBuscarAbierto.dc.html", "k": 0}, {"g": "ramas", "i": "file-text", "t": "7 (II) · Iris", "d": "La carta perdida · publicada", "f": "Dejó la radio de la cocina puesta para no oír la casa.", "a": "No tenía sueño.", "s": "A medianoche seguía allí.", "ir": "iPadBuscarAbierto.dc.html", "k": 1}, {"g": "ramas", "i": "file-text", "t": "8 (III) · Nora", "d": "La carta perdida · borrador", "f": "La radio seguía con la canción de antes, la que ninguna de las dos había elegido.", "a": "Iris se paró ante el portal de los Vance y no apagó el motor.", "s": "—¿Vas a subir? —preguntó Nora.", "ir": "iPadBuscarAbierto.dc.html", "k": 2}, {"g": "ramas", "i": "file-text", "t": "8 (III) · Nora", "d": "La carta perdida · borrador", "f": "Iris apagó la radio.", "a": "—Todavía no.", "s": "Se quedaron mirando la linterna del faro.", "ir": "iPadBuscarAbierto.dc.html", "k": 3}, {"g": "raices", "i": "package", "t": "Barca de Iris", "d": "Objeto · firme", "f": "La radio solo coge dos emisoras.", "a": "Cómo es: gris, con diez años.", "s": "Sale en 6 partes.", "ir": "iPadRaiz.dc.html", "k": 4}, {"g": "raices", "i": "user", "t": "Iris Calloway", "d": "Personaje · firme", "f": "Pone la radio cuando no quiere hablar.", "a": "Cómo se nota que miente: contesta con otra pregunta.", "s": "Teme volver a confiar.", "ir": "iPadRaiz.dc.html", "k": 5}, {"g": "arbol", "i": "list-ordered", "t": "Escaleta", "d": "8 (III)", "f": "En el coche, la radio sigue puesta toda la escena.", "a": "La cena en el faro se tuerce antes del postre.", "s": "Acaba con una promesa a medias.", "ir": "iPadEscaleta.dc.html", "k": 6}, {"g": "cuaderno", "i": "flag", "t": "Decisiones", "d": "13 de diciembre · al día", "f": "La radio se queda encendida hasta que Iris habla.", "a": "", "s": "Afecta a 8 (III).", "ir": "iPadDecisiones.dc.html", "k": 7}, {"g": "cuaderno", "i": "sticky-note", "t": "Notas", "d": "12 de diciembre", "f": "Canciones para la radio del coche", "a": "", "s": "Que no sean de Navidad todavía.", "ir": "iPadNotas.dc.html", "k": 8}, {"g": "chat", "i": "messages-square", "t": "La sospecha de Theo", "d": "Conversación de hoy", "f": "Deja la radio encendida y quita la explicación.", "a": "Tú: ¿Cómo hago que el silencio pese más?", "s": "Tú: Me gusta. ¿Y si suena una canción concreta?", "ir": "iPadChatPantalla.dc.html", "k": 9}], G=[["ramas", "Ramas"], ["raices", "Raíces"], ["arbol", "Árbol"], ["cuaderno", "Cuaderno"], ["chat", "Conversaciones"]]; const s=this.state??{}, S=(o)=>this.setState(o), q=s.q??"radio", fil=s.f??'t';
+    const pl=(t)=>[...t].map(c=>{const l=c.toLowerCase(); return l==='ñ'?'ñ':l.normalize('NFD').replace(/[\u0300-\u036f]/g,'')||l;}).join(''), n=pl(q.trim()).replace(/^[^a-zñ0-9]+|[^a-zñ0-9]+$/g,''), le=(c)=>!!c&&/[a-zñ0-9]/.test(c);
+    const corta=(t)=>{const p=pl(t), o=[]; let i=0, j=0; if(!n)return null; while((j=p.indexOf(n,j))>=0){if(!le(p[j-1])&&!le(p[j+n.length])){if(j>i)o.push({t:t.slice(i,j),c:''}); o.push({t:t.slice(j,j+n.length),c:'vv-hit'}); i=j+n.length; j=i;} else j++;} if(!o.length)return null; if(i<t.length)o.push({t:t.slice(i),c:''}); return o;};
+    const H=R.map(r=>({...r,p:corta(r.f)})).filter(r=>r.p), V=H.filter(r=>fil==='t'||r.g===fil), sel=V.find(r=>r.k===(s.k??2))??V[0];
+    return { q, con:!!q, ini:!n, hay:!!n&&!!V.length, chi:!!n&&!!H.length, nada:!!n&&!H.length, cero:!!n&&!!H.length&&!V.length, cen:(G.find(g=>g[0]===fil)??[])[1], ct:H.length, todo:()=>S({f:'t'}), teclea:(e)=>S({q:e.target.value}), vacia:()=>S({q:'',f:'t'}), ult:(s.ol?[]:['radio','casa de los Vance','cocina']).map(t=>({t,pick:()=>S({q:t})})), olvida:()=>S({ol:true}),
+      tecla:(e)=>{const x=V.indexOf(sel); if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault(); const y=V[x+(e.key==='ArrowDown'?1:-1)]; if(y)S({k:y.k});}},
+      fil:[['t','Todo'],...G].map(([k,t])=>({k,t:t+' · '+H.filter(r=>k==='t'||r.g===k).length,on:String(fil===k),pick:()=>S({f:k}),x:H.filter(r=>k==='t'||r.g===k).length})).filter(f=>f.x||f.k===fil),
+      gs:G.map(([k,t])=>({t,l:V.filter(r=>r.g===k).map(r=>({...r,on:r===sel?'':undefined,cur:r===sel?'true':undefined,pick:()=>S({k:r.k})}))})).filter(g=>g.l.length).map(g=>({...g,n:g.l.length})), d:sel??{p:[]} };
+  }
+}
+</script>
+</body>
+</html>

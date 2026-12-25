@@ -75,7 +75,7 @@ export const whereWeAreCopy = {
     practiceReminder: '{practice} Te lo recuerdo al preparar {part}.',
     note: '· tu nota al cerrar {when}',
     noteDay: 'el {day} de {month}',
-    notes: 'Notas',
+    notes: 'Sin clasificar',
     loading: 'Leyendo dónde estás…',
     failed: 'No se ha podido leer dónde estás.',
     retry: 'Reintentar',

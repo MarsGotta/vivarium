@@ -12,14 +12,17 @@ import { es } from '../copy/es';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [KiIcon, KiIconButton],
   template: `
-    <aside class="vv-side" [attr.aria-label]="label() || copy.detail">
+    <aside class="vv-side" [attr.data-look]="look()" [attr.aria-label]="label() || copy.detail">
       <header>
         @if (initials()) { <span class="vv-ini" aria-hidden="true">{{ initials() }}</span> }
         <div class="title">
           @if (over()) { <p class="vv-meta">{{ over() }}</p> }
-          <h2>{{ heading() }}</h2>
+          @if (heading()) { <h2>{{ heading() }}</h2> }
+          @if (state()) { <span class="state" [attr.data-stressed]="stressed() ? '' : null">{{ state() }}</span> }
         </div>
-        <ki-icon-button variant="quaternary" size="xs" [label]="copy.close" (click)="closed.emit()"><ki-icon name="x" /></ki-icon-button>
+        @if (closable()) {
+          <ki-icon-button variant="quaternary" size="xs" [label]="closeLabel() || copy.close" (click)="closed.emit()"><ki-icon name="x" /></ki-icon-button>
+        }
       </header>
       <ng-content />
     </aside>
@@ -29,6 +32,17 @@ import { es } from '../copy/es';
 
     header { display: flex; align-items: flex-start; gap: var(--vv-s2); }
     .title { flex: 1; min-width: 0; }
+
+    /* The detail of an entry of the Cuaderno is wider and closer set (Decisiones, Revisiones). */
+    .vv-side[data-look='entry'] { flex-basis: 340px; padding: 22px 16px 22px 20px; gap: 0; }
+    .vv-side[data-look='entry'] header { flex: none; }
+    .vv-side[data-look='entry'] h2 { margin-top: 2px; font-size: 16px; line-height: 23px; }
+    /* A result of the search: as wide, with more air around what it says (BuscarDetalle). */
+    .vv-side[data-look='result'] { flex-basis: 340px; padding: 22px 20px; gap: 0; }
+    .vv-side[data-look='result'] header { flex: none; }
+    .vv-side[data-look='result'] h2 { font-size: 17px; line-height: 24px; }
+    .state { display: inline-block; margin-top: 4px; font-size: 12px; color: var(--vv-ink-3); }
+    .state[data-stressed] { color: var(--vv-ink); font-weight: 600; }
   `,
 })
 export class Side {
@@ -38,6 +52,13 @@ export class Side {
   readonly label = input('');
   /** Whose it is, as initials in a circle before the name. */
   readonly initials = input('');
+  /** Where it stands, under its name. */
+  readonly state = input('');
+  readonly stressed = input(false);
+  readonly look = input<'view' | 'entry' | 'result'>('view');
+  /** Whether it has its cross: a detail that is part of the page has none. */
+  readonly closable = input(true);
+  readonly closeLabel = input('');
   readonly closed = output<void>();
   /** ⌘↵ inside the detail. */
   readonly went = output<void>();

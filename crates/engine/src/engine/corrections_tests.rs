@@ -509,7 +509,7 @@ fn reopened(run: &Run) -> Test {
     Ok(())
 }
 
-fn keep_versions(run: &Run) -> Test {
+pub(super) fn keep_versions(run: &Run) -> Test {
     for args in [&["init", "-q", "-b", "main"][..], &["add", "-A"]] {
         let done = std::process::Command::new("git")
             .args(args)

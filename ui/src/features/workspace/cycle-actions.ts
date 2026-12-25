@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, i
 import { KiButton, KiDivider, KiIcon, KiIconButton, KiMenu, KiMenuItem } from '@kimen/angular';
 import { agree, es, fill } from '../../copy/es';
 import type { BranchView } from '../../engine/bindings';
+import { carriesCover } from '../../rules/cover';
 import { copyNotice } from '../../rules/phrases';
 import { BranchDialogs } from '../../state/branch-dialogs';
 import { ChatStore } from '../../state/chat.store';
@@ -10,11 +11,11 @@ import { ListenStore } from '../../state/listen.store';
 import { NormStore } from '../../state/norm.store';
 import { CommentsStore } from '../../state/comments.store';
 import { ConnectionsStore } from '../../state/connections.store';
+import { CoverStore } from '../../state/cover.store';
 import { ReadingStore } from '../../state/reading.store';
 import { SecondReadingStore } from '../../state/second-reading.store';
 import { ShellActions } from '../../state/shell-actions';
 import { WorkStore } from '../../state/work.store';
-import { carriesCover, chooseCover } from './cover-actions';
 import { documentOf } from './navigator-places';
 import { Toast } from './toast';
 import { ActionButton, type ActionOutcome } from '../../shared/action-button';
@@ -60,6 +61,7 @@ export class CycleActions {
   protected readonly reviewCopy = es.review;
   private readonly shell = inject(ShellActions);
   private readonly dialogs = inject(BranchDialogs);
+  private readonly covers = inject(CoverStore);
   private readonly menu = viewChild<string, ElementRef<HTMLKiMenuElement>>('menu', { read: ElementRef });
   private noticeTimer: ReturnType<typeof setTimeout> | undefined;
   private copying = false;
@@ -140,7 +142,7 @@ export class CycleActions {
 
   /** What «⋯» offers for the part's header image: to add one or to change it; nothing while a version is read. */
   private readonly coverLabel = computed(() => {
-    if (!carriesCover(this.store.current()) || this.store.reading()) return null;
+    if (!this.covers.takes()) return null;
     return this.store.cover() ? es.cover.menuChange : es.cover.menuAdd;
   });
   protected readonly notice = signal<Notice | null>(null);
@@ -224,9 +226,15 @@ export class CycleActions {
     else if (value === 'close') this.openClose();
     else if (value === 'named') this.openNamed();
     else if (value === 'copy') void this.choose();
-    else if (value === 'cover') chooseCover(this.store);
+    else if (value === 'cover') this.openCover();
     else if (value === 'versions') this.comments.tab.set('versiones');
     else if (value === 'outline') this.openOutline();
+  }
+
+  /** The box where the header image is put: the text comes back to view first. */
+  private openCover(): void {
+    this.returnToEditor.emit();
+    this.covers.openBox();
   }
 
   private openOutline(): void {
@@ -265,8 +273,7 @@ export class CycleActions {
     this.copying = false;
     const copied = typeof result !== 'string';
     // The header image is no part of the copied text: it is uploaded by hand where she publishes.
-    const cover = copied && this.store.cover() ? ` ${es.cover.publishLine}.` : '';
-    this.notice.set({ text: `${copyNotice(branch, result)}${cover}`, copied });
+    this.notice.set({ text: copyNotice(branch, result, this.store.cover() !== null), copied });
     this.noticeTimer = setTimeout(() => this.notice.set(null), NOTICE_MS);
   }
 

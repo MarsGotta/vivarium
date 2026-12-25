@@ -77,6 +77,19 @@
   pointer-events: auto;
 }
 
+/* The strip of a search stands over the head of the centre, which gives it its room (BuscarAbierto). */
+.row > .strip {
+  grid-area: centre;
+  align-self: start;
+  position: relative;
+  z-index: 2;
+}
+
+.row.searching > .centre,
+.row.searching > .views {
+  padding-top: 40px;
+}
+
 .centre[hidden],
 .views[hidden] {
   display: none;

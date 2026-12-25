@@ -85,14 +85,16 @@ async fn outputs_folder(engine: State<'_, Engine>, work_id: String) -> Reply<Opt
     blocking(&engine, move |engine| engine.outputs_folder(&work_id)).await
 }
 
-/// Asks the author for the outputs folder and keeps it. `None` when she closed the panel.
+/// Asks the author for the outputs folder, starting at the last one, and keeps it. `None` when she closed the panel.
 #[tauri::command]
 async fn choose_outputs_folder(
     app: AppHandle,
     engine: State<'_, Engine>,
     work_id: String,
 ) -> Reply<Option<String>> {
-    let picked = author_folder::pick_with(&app, "VIVARIUM_DEBUG_PICK_OUTPUTS", true)
+    let id = work_id.clone();
+    let last = blocking(&engine, move |engine| engine.outputs_folder(&id)).await?;
+    let picked = author_folder::pick_from(&app, "VIVARIUM_DEBUG_PICK_OUTPUTS", last)
         .await
         .map_err(|error| EngineError::Io(error.to_string()).to_api())?;
     let Some(folder) = picked else {

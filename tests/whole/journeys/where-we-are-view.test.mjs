@@ -86,17 +86,18 @@ test('where-view-3 · «Preparar la parte» opens the part with its Preparar car
     assert.equal(expanded, 'true');
   }));
 
-test('where-view-4 · a paragraph the view does not recognise sits under «Notas», and the close note is not repeated there', () =>
+// Corrected for E62: the ending of the Vista is headed «Sin clasificar».
+test('where-view-4 · a paragraph the view does not recognise sits under «Sin clasificar», and the close note is not repeated there', () =>
   inSpace(async ({ browser }) => {
     const view = await openWhere(browser);
-    assert.equal(view.notesHeading, 'Notas', 'where-view-4: the heading «Notas»');
+    assert.equal(view.notesHeading, 'Sin clasificar', 'where-view-4: the heading «Sin clasificar»');
     assert.deepEqual(view.notes, [
       'Esto se lee lo primero al volver. Última actualización: 14 de diciembre de 2026.',
       'Publicado. El episodio 1 entero y tres partes del episodio 2.',
       '12 de diciembre, por la tarde. Nora decide no abrir las cartas todavía.',
       LOOSE_LINE,
-    ], 'where-view-4: «Notas» holds every paragraph the view does not use, in order');
-    assert.ok(!view.notes.some((note) => note.includes(CLOSE_NOTE)), 'where-view-4: the close note is repeated under «Notas»');
+    ], 'where-view-4: «Sin clasificar» holds every paragraph the view does not use, in order');
+    assert.ok(!view.notes.some((note) => note.includes(CLOSE_NOTE)), 'where-view-4: the close note is repeated under «Sin clasificar»');
   }));
 
 const cut = (title, own) => `---

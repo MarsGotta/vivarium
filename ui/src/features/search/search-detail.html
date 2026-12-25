@@ -1,0 +1,38 @@
+<vv-side look="result" [over]="head().over" [heading]="head().title" [label]="copy.detail" [closable]="over()" [closeLabel]="copy.closeDetail" (closed)="closed.emit()" (went)="go()">
+  @switch (verdict()) {
+    @case ('changed') {
+      <div class="said-not">
+        <b>{{ copy.changed }}</b>
+        <p>{{ changedBody() }}</p>
+        <div class="ways">
+          <ki-button variant="quaternary" size="xs" (click)="opened.emit(result())">{{ openChanged() }}</ki-button>
+          <ki-button variant="quaternary" size="xs" (click)="removed.emit()">{{ copy.remove }}</ki-button>
+        </div>
+      </div>
+    }
+    @case ('gone') {
+      <div class="said-not">
+        <b>{{ goneTitle() }}</b>
+        <p>{{ copy.goneBody }}</p>
+        <div class="ways"><ki-button variant="quaternary" size="xs" (click)="removed.emit()">{{ copy.remove }}</ki-button></div>
+      </div>
+    }
+    @case ('unread') {
+      <div class="said-not">
+        <p>{{ unreadBody() }}</p>
+        <div class="ways"><ki-button variant="quaternary" size="xs" (click)="removed.emit()">{{ copy.remove }}</ki-button></div>
+      </div>
+    }
+    @default {
+      <div class="said">
+        @if (before(); as line) { <p>{{ line }}</p> }
+        <p data-f>{{ lead() }}@for (piece of pieces(); track $index) {<span [class.vv-hit]="piece.hit">{{ piece.text }}</span>}</p>
+        @if (after(); as line) { <p>{{ line }}</p> }
+      </div>
+      <div class="go">
+        <ki-button variant="secondary" size="sm" (click)="go()">{{ copy.open }}</ki-button>
+        <span class="vv-meta">{{ copy.openHow }}</span>
+      </div>
+    }
+  }
+</vv-side>

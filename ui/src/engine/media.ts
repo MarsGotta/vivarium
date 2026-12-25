@@ -48,6 +48,14 @@ export function mediaUrl(workId: string | null, owner: string, path: string, thu
   return parts && ADDRESS + parts.map(encodeURIComponent).join('/') + (thumb ? `?thumb=${String(thumb)}` : '');
 }
 
+let asked = 0;
+
+/** The same address asked for anew: the webview keeps a picture it has shown, and would show one that is no longer there. */
+export function askedAnew(address: string | null): string | null {
+  asked += 1;
+  return address && `${address}?seen=${String(asked)}`;
+}
+
 const IMAGES = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'svg'];
 const AUDIO = ['m4a', 'mp3', 'wav', 'aac', 'ogg'];
 const VIDEO = ['mp4', 'm4v', 'mov', 'webm'];

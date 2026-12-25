@@ -6,13 +6,14 @@
     <ki-icon-button class="fold" variant="quaternary" size="sm" [label]="copy.whole.fold" (click)="showList(false)"><ki-icon name="panel-left" /></ki-icon-button>
   </div>
   @for (row of chat.listed(); track row.id) {
-    <div class="item">
+    <div class="item" (contextmenu)="rowMenu($event, row.id)">
       <a class="vv-row" [href]="'#' + row.id" [attr.aria-current]="row.id === chat.selectedId() ? 'page' : null" (click)="choose($event, row.id)">
         <span class="row-title">{{ row.title }}</span>
         <span class="row-date">{{ when(row.updatedAt) }}</span>
       </a>
       <ki-icon-button class="more" [attr.id]="'chat-row-' + row.id" variant="quaternary" size="xs" [label]="rowLabel(row.title)"><ki-icon name="ellipsis" /></ki-icon-button>
       <ki-menu [anchor]="'chat-row-' + row.id" placement="bottom-end" [label]="rowLabel(row.title)" (ki-select)="rowAction($event, row.id)">
+        <ki-menu-item value="note" [disabled]="!answered(row)"><ki-icon slot="start" name="sticky-note" />{{ copy.whole.note }}</ki-menu-item>
         <ki-menu-item value="delete" [disabled]="chat.busy()"><ki-icon slot="start" name="trash-2" />{{ copy.deleteConversation }}</ki-menu-item>
       </ki-menu>
     </div>

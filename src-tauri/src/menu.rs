@@ -1,4 +1,4 @@
-//! The macOS menu bar. It holds no product logic: each item of «Árbol» and «Ver» names an action and, when the author
+//! The macOS menu bar. It holds no product logic: each item of «Árbol», «Ver» and «Edición» names an action and, when the author
 //! chooses it, the app tells the window which one (the `app-menu` event); the screen runs the same handler its own button
 //! runs. The screen also tells the menu which actions it can do now (`set_menu_state`), so an item is unavailable when its
 //! button is. Every action the canvas draws for «Árbol» and «Ver» is here.
@@ -109,6 +109,18 @@ pub(crate) const VIEW: &[Option<Entry>] = &[
     }),
 ];
 
+/// The actions of «Edición» that the screen runs, after the system's own.
+pub(crate) const EDIT: &[Option<Entry>] = &[Some(Entry {
+    id: "search",
+    label: "Buscar en toda la obra",
+    key: Some("Cmd+Shift+F"),
+})];
+
+/// Every item that names an action of the screen, in the order the menu bar lists them.
+fn actions() -> impl Iterator<Item = &'static Entry> {
+    TREE.iter().chain(VIEW).chain(EDIT).flatten()
+}
+
 /// The items that act on the open work, by action id: what `set_menu_state` switches.
 #[derive(Default)]
 pub(crate) struct Items(Mutex<HashMap<&'static str, MenuItem<Wry>>>);
@@ -143,6 +155,25 @@ fn group(
     menu.build()
 }
 
+fn edit_menu(
+    app: &AppHandle,
+    items: &mut HashMap<&'static str, MenuItem<Wry>>,
+) -> tauri::Result<tauri::menu::Submenu<Wry>> {
+    let mut menu = SubmenuBuilder::new(app, "Edición")
+        .undo_with_text("Deshacer")
+        .redo_with_text("Rehacer")
+        .separator()
+        .cut_with_text("Cortar")
+        .copy_with_text("Copiar")
+        .paste_with_text("Pegar")
+        .select_all_with_text("Seleccionar todo")
+        .separator();
+    for entry in EDIT.iter().flatten() {
+        menu = menu.item(&item(app, entry, items)?);
+    }
+    menu.build()
+}
+
 fn build(
     app: &AppHandle,
     items: &mut HashMap<&'static str, MenuItem<Wry>>,
@@ -166,15 +197,7 @@ fn build(
     let file = SubmenuBuilder::new(app, "Archivo")
         .close_window_with_text("Cerrar ventana")
         .build()?;
-    let edit = SubmenuBuilder::new(app, "Edición")
-        .undo_with_text("Deshacer")
-        .redo_with_text("Rehacer")
-        .separator()
-        .cut_with_text("Cortar")
-        .copy_with_text("Copiar")
-        .paste_with_text("Pegar")
-        .select_all_with_text("Seleccionar todo")
-        .build()?;
+    let edit = edit_menu(app, items)?;
     let tree = group(app, "Árbol", TREE, items)?;
     let view = group(app, "Ver", VIEW, items)?;
     let window = SubmenuBuilder::new(app, "Ventana")
@@ -198,12 +221,7 @@ pub(crate) fn install(app: &AppHandle) -> tauri::Result<()> {
         let id = event.id().as_ref();
         if id == "settings" {
             let _ = crate::settings_window::open(app);
-        } else if TREE
-            .iter()
-            .chain(VIEW)
-            .flatten()
-            .any(|entry| entry.id == id)
-        {
+        } else if actions().any(|entry| entry.id == id) {
             let _ = app.emit_to("main", EVENT, id.to_owned());
         }
     });
@@ -224,7 +242,7 @@ pub(crate) fn enable(app: &AppHandle, enabled: &[String]) {
     }
 }
 
-/// Which items of «Árbol» and «Ver» are available now, in the order the menu lists them, each with its words: what a check
+/// Which items of «Árbol», «Ver» and «Edición» are available now, in the order the menu lists them, each with its words: what a check
 /// reads to see that the menu follows the screen.
 pub(crate) fn state(app: &AppHandle) -> Vec<(String, bool)> {
     let Some(items) = app.try_state::<Items>() else {
@@ -234,9 +252,7 @@ pub(crate) fn state(app: &AppHandle) -> Vec<(String, bool)> {
         .0
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    TREE.iter()
-        .chain(VIEW)
-        .flatten()
+    actions()
         .filter_map(|entry| {
             Some((
                 entry.label.to_owned(),
@@ -252,7 +268,7 @@ mod tests {
 
     #[test]
     fn every_item_names_an_action_once_and_the_shortcuts_are_not_shared() {
-        let entries: Vec<_> = TREE.iter().chain(VIEW).flatten().collect();
+        let entries: Vec<_> = actions().collect();
         let mut ids: Vec<_> = entries.iter().map(|entry| entry.id).collect();
         ids.sort_unstable();
         ids.dedup();

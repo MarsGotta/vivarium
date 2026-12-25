@@ -12,6 +12,7 @@ pub use actions::{
 };
 pub(crate) mod undo;
 pub(crate) use concepts::{OWN_FIELDS, folder_slug, proposed_root, root_slug};
+pub(crate) use concepts::{Searched, search_files};
 
 pub(crate) use concepts::{
     DISMISSED_LINKS, HIDDEN_LINKS, LINKS, LinkChange, OpenRoot, RootGraph, RootSource, add_link,

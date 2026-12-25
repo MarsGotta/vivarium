@@ -157,6 +157,9 @@ export class HealthSettings {
       case 'brokenLink':
         this.brokenLinkRow(row, workId, item);
         break;
+      case 'missingCover':
+        row.action = { label: this.health_.open, run: () => this.engine.showPlaceInMain(workId, 'branch', finding.branchId) };
+        break;
       case 'archivedRoots':
         row.action = { label: this.health_.show, run: () => this.asking.update((key) => (key === row.key ? null : row.key)) };
         row.archived = { workId, archived: finding.archived };

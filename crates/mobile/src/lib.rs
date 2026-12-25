@@ -17,6 +17,7 @@ mod ai;
 mod board;
 mod bring_in;
 mod clock;
+mod cover;
 mod link;
 mod sync;
 
@@ -36,6 +37,7 @@ mod library;
 mod new_tree;
 mod notebook;
 mod review;
+mod search;
 mod settings;
 mod spelling;
 

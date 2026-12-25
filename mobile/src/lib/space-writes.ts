@@ -53,6 +53,11 @@ export const WRITES: Readonly<Record<string, Took>> = {
   markDecision: done,
   editNotebookEntry: done,
   createNote: done,
+  putPartCover: done,
+  removePartCover: done,
+  restorePartCover: done,
+  describePartCover: done,
+  saveOutputs: done,
 };
 
 /** The rest, and why none of them is told: they read, keep what never travels as a file, or are the sync itself. */
@@ -78,6 +83,9 @@ export const QUIET: Readonly<Record<string, string>> = {
   takeArrived: 'reads, once, what the syncs brought',
   readingChoice: 'the readings this device last marked, in its own settings, which do not travel',
   startOver: 'leaves an empty space, whose first sync is a first copy',
+  keepDeviceFilesIn: 'says where this device keeps its own files',
+  rememberSearch: 'the last searches stay on this device, outside the space',
+  forgetSearches: 'the last searches stay on this device, outside the space',
 };
 
 /** The calls that sync with the Mac, or may sync before what they ask. Any of them, even one that failed halfway, may bring files. */

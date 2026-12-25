@@ -10,6 +10,7 @@ import { useSpace } from '../lib/space-context';
 import { roots as copy, tabs } from '../model/copy';
 import { rootsList, type RootsListModel, type TypeRow, type ViewRow } from '../model/roots-list';
 import { NewRoot } from './NewRoot';
+import { Magnifier } from '../search/magnifier';
 import { NavBar, LargeTitle, PhoneBody, PhoneScreen } from '../shell/phone';
 import { WideBar } from '../shell/bar';
 import { Detail, SideRow, SideSec } from '../shell/wide';
@@ -87,7 +88,7 @@ export function PhoneRootsGaps() {
   const { current } = useSpace();
   return (
     <PhoneScreen testID="raices">
-      <NavBar />
+      <NavBar actions={<Magnifier from={{ label: tabs.raices, pathname: '/raices' }} />} />
       <LargeTitle>{tabs.raices}</LargeTitle>
       <PhoneBody>{current ? <RootsGaps /> : null}</PhoneBody>
     </PhoneScreen>
@@ -100,7 +101,7 @@ export function PhoneRoots() {
   const [adding, setAdding] = useState(false);
   return (
     <PhoneScreen testID="raices">
-      <NavBar />
+      <NavBar actions={<Magnifier from={{ label: tabs.raices, pathname: '/raices' }} />} />
       <LargeTitle>{tabs.raices}</LargeTitle>
       <PhoneBody>
         <NoTree />

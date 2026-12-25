@@ -8,6 +8,7 @@ import { shellFor } from '../model/layout';
 import { SidePanel } from '../review/frame';
 import { LowSheet } from '../shell/touch-detail';
 import { usePalette, withAlpha } from '../theme/palette';
+import { Icon } from './Icon';
 import { IconButton, prose } from './kit';
 
 /** Whether this window has the iPad's shape, where the detail is a column and not a sheet. */
@@ -20,16 +21,18 @@ export function useWide(): boolean {
  * The detail of what she touched. It opens in place and never takes her to another screen: the small line over it, its name, and
  * what the caller puts inside.
  */
-export function BoardDetail({ over, title, onClose, testID, children }: { over?: string; title: string; onClose: () => void; testID: string; children: ReactNode }) {
+export function BoardDetail({ over, title, onClose, testID, children }: { over?: string; title: ReactNode; onClose: () => void; testID: string; children: ReactNode }) {
   const p = usePalette();
   const wide = useWide();
   const { height } = useWindowDimensions();
   const head = (
     <View style={{ flex: 1 }}>
       {over ? <Text style={{ fontSize: 13, lineHeight: 18, color: p.ink3 }}>{over}</Text> : null}
-      <Text accessibilityRole="header" style={{ fontSize: 19, lineHeight: 26, fontWeight: '600', color: p.ink }}>
-        {title}
-      </Text>
+      {title ? (
+        <Text accessibilityRole="header" style={{ fontSize: 19, lineHeight: 26, fontWeight: '600', color: p.ink }}>
+          {title}
+        </Text>
+      ) : null}
     </View>
   );
   const close = <IconButton name="x" label={touched.close} color={p.ink2} onPress={onClose} testID={`${testID}-x`} />;
@@ -112,6 +115,8 @@ export interface Passing {
   readonly text: string;
   readonly action?: string;
   readonly act?: () => void;
+  /** It says that something was done, and carries the tick of the boards. */
+  readonly done?: boolean;
 }
 
 /** How long a passing notice stays, with its «Deshacer», as the desktop keeps it. */
@@ -145,6 +150,7 @@ export function NoticeBar({ notice, onDone }: { notice: Passing | null; onDone: 
         accessibilityRole="alert"
         style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 16, borderRadius: 12, backgroundColor: p.ink, boxShadow: `0 8px 24px -8px ${withAlpha(p.shadowRgb, 0.4)}` }}
       >
+        {notice.done ? <Icon name="check" size={16} color={p.paper} /> : null}
         <Text style={{ flexShrink: 1, paddingVertical: 10, fontSize: 15, lineHeight: 20, color: p.paper }}>{notice.text}</Text>
         {notice.action && notice.act ? (
           <Pressable

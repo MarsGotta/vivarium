@@ -41,36 +41,6 @@ ki-dialog {
   gap: 16px;
 }
 
-.body {
-  margin: 0;
-  font-size: 13px;
-  line-height: 20px;
-  color: var(--vv-ink-2);
-}
-
-.folder-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.folder {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  font-size: 13px;
-  line-height: 20px;
-  color: var(--vv-ink);
-}
-
-.folder ki-icon {
-  width: 14px;
-  height: 14px;
-  flex: none;
-  color: var(--vv-ink-3);
-}
-
 ki-dialog::part(heading) {
   text-align: start;
 }

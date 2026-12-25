@@ -10,8 +10,8 @@ const READS = [
   'aiQueue', 'approvedChanges', 'arrivals', 'arrivedPassages', 'bringInOffers', 'bringInView', 'broughtFrom', 'canonDocument', 'canonDocuments', 'canonSearch',
   'checkNorm', 'checkSpelling', 'cycleClose', 'deliveries', 'documentBytes', 'documentMarkdown', 'documentView', 'documents', 'folderOffers', 'guideView', 'leaving',
   'linkedSpace', 'macModels', 'mapEdge', 'newTreeOptions',
-  'newTreeOutline', 'notebook', 'openPart', 'outlineMoveCheck', 'openPlace', 'partComments', 'partMentions', 'partStamp', 'partVersions', 'partWords', 'phoneBase',
-  'projectHealth', 'publishInfo', 'relationScenes', 'resume', 'retiredEverywhere', 'root', 'rootKnowledge', 'rootMentions',
+  'newTreeOutline', 'notebook', 'openPart', 'outlineMoveCheck', 'openPlace', 'outputsFolder', 'partCover', 'partComments', 'partMentions', 'partStamp', 'partVersions', 'partWords', 'phoneBase',
+  'projectHealth', 'publishInfo', 'recentSearches', 'searchPage', 'searchRecheck', 'searchWork', 'storedConversation', 'relationScenes', 'resume', 'retiredEverywhere', 'root', 'rootKnowledge', 'rootMentions',
   'rootRelations', 'roots', 'spaceStatus', 'spellingSettings', 'spellingSuggestions', 'storyWarnings', 'syncState', 'unknownNames',
   'voice', 'voiceHistory', 'voiceSentences', 'whereWeAreView', 'workCalendar', 'workMap', 'workMetrics', 'workTimeline', 'workTree', 'works',
 ];

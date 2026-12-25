@@ -4,14 +4,14 @@
 import { es } from '@ui/copy/es';
 
 export const bringIn = {
-  title: es.library.add.title,
+  title: es.library.emptyImport,
   cancel: 'Cancelar',
   change: 'Cambiar',
   choose: 'Elegir una carpeta',
   found: 'Lo que he encontrado',
   foot: 'Nada se mueve ni se borra: lo de antes queda en archivo/. Toca un grupo para ver sus archivos y cambiar dónde va cada uno.',
-  detailFoot: 'Vivarium propone dónde va cada archivo; puedes cambiarlo antes de traerlo.',
-  bring: { one: 'Traer 1 archivo', many: 'Traer {count} archivos' },
+  detailFoot: 'Vivarium propone dónde va cada archivo; puedes cambiarlo antes de importarlo.',
+  bring: { one: 'Importar 1 archivo', many: 'Importar {count} archivos' },
   /** What becomes of the items of a group, as the board writes it: «38 → ramas». */
   becomes: '{count} → {where}',
   where: {

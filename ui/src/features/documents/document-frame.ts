@@ -44,7 +44,7 @@ export function viewDrawsHead(kind: FramedDocument): boolean {
 /**
  * The Vista of a document (P19): it reads what the engine recognises in the text and hands it to the document's own view —
  * the Semilla's, or, until each is built, the Tono's, the Escaleta's, Dónde estamos's and the guide's — which ends with
- * «Notas». It reads again each time the text is saved. The paragraphs a view edits in place go through `host`, the editor
+ * «Sin clasificar». It reads again each time the text is saved. The paragraphs a view edits in place go through `host`, the editor
  * that holds the document under the view: the workspace's by default.
  */
 const SHAPES: Partial<Record<FramedDocument, SkeletonShape>> = { outline: 'outline', whereWeAre: 'today' };
@@ -68,7 +68,7 @@ const SHAPES: Partial<Record<FramedDocument, SkeletonShape>> = { outline: 'outli
       },
     },
     {
-      // «Preparar para la vista» stands in the view, right above its «Notas» (or at the end of a view with none of its own).
+      // «Preparar para la vista» stands in the view, right above its «Sin clasificar» (or at the end of a view with none of its own).
       provide: VIEW_MARKS,
       useFactory: (): ViewMarksPlace => {
         const frame = inject(DocumentFrame);
@@ -217,7 +217,7 @@ export class DocumentFrame {
     const workId = this.workId();
     return workId ? { kind: 'work', workId, id: this.documentId() } : null;
   });
-  /** How many paragraphs the view leaves under «Notas». */
+  /** How many paragraphs the view leaves under «Sin clasificar». */
   readonly notesCount = computed(() => {
     const view = this.shown().data?.view;
     if (!view) return null;

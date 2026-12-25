@@ -73,7 +73,7 @@ export function plain(runs: readonly Run[]): string {
   return runs.map((run) => run.text).join('');
 }
 
-/** The text of a block the view leaves under «Notas»: as she wrote it, without its Markdown. */
+/** The text of a block the view leaves under «Sin clasificar»: as she wrote it, without its Markdown. */
 export function noteText(block: Block): { text: string; heading: boolean } {
   switch (block.kind) {
     case 'paragraph':

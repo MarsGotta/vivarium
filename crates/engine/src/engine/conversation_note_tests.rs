@@ -70,7 +70,7 @@ fn a_conversation_becomes_a_note_with_what_was_asked_and_answered() -> Test {
         vivarium_core::split(&fs::read_to_string(file(&run, &saved.entry.id))?)
             .body
             .trim(),
-        "> «la barca de Iris»\n>\n> ¿Y si la barca se hunde?\n>\n> ¿Quién lo cuenta?\n\nLo cuenta Theo.\n\n- Desde el muelle\n- Al día siguiente\n\n> ¿Y Lena?\n\nLena no lo sabe.",
+        "**Tú**\n\n«la barca de Iris»\n\n¿Y si la barca se hunde?\n\n¿Quién lo cuenta?\n\n**La IA**\n\nLo cuenta Theo.\n\n- Desde el muelle\n- Al día siguiente\n\n**Tú**\n\n¿Y Lena?\n\n**La IA**\n\nLena no lo sabe.",
         "a question nobody answered is left out"
     );
     let notes = run.engine.notebook(WORK)?;
@@ -150,5 +150,34 @@ fn a_note_is_never_told_as_decided_nor_searched_for_old_versions() -> Test {
     assert_eq!(read["kinds"][0]["entries"][0]["savedFromChat"], true);
     let rule = read["note"].as_str().unwrap_or_default();
     assert!(rule.contains("never something decided"), "{rule}");
+    Ok(())
+}
+
+#[test]
+fn each_answer_is_under_the_name_of_its_ai_and_its_proposals_follow_it() -> Test {
+    let run = told()?;
+    let mut first = turn("1", Some(PART_2), "¿Y Lena?", "Lo sabe.");
+    first["model"] = json!("claude-sonnet");
+    first["proposals"] = json!([{
+        "id": "p1", "target": "outline.md", "label": "", "quote": "", "replacement": "Lena lo sabe.",
+        "rationale": "", "status": "accepted", "revision": "r"
+    }]);
+    let mut second = turn("2", None, "¿Y Theo?", "No.");
+    second["model"] = json!("codex");
+    talk(&run, &[first, second])?;
+    let saved = save(&run)?;
+    let messages = run.engine.conversation_messages(WORK, &saved.entry.id)?;
+    let who: Vec<&str> = messages.iter().map(|(who, _)| who.as_str()).collect();
+    assert_eq!(
+        who,
+        [
+            "Tú",
+            "Claude",
+            "Propuesta para Parte · la aceptaste",
+            "Tú",
+            "Codex"
+        ]
+    );
+    assert_eq!(messages[2].1, "Lena lo sabe.");
     Ok(())
 }

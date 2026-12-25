@@ -17,21 +17,26 @@ import { Group, prose } from '../ui/kit';
 import { Page, Quiet } from '../ui/page';
 import { DecisionsGaps } from '../ui/skeletons';
 import { InPlace, useNotebook } from './notebook-parts';
+import { Found, inEntries, inEntry, useFoundEntry } from '../search/found';
 
 type Notes = ReturnType<typeof useNotebook>;
 
 /** What the note says; the lines it quotes stand apart, as the questions of a conversation do. */
-function Said({ text }: { text: string }) {
+function Said({ id, text }: { id: string; text: string }) {
   const p = usePalette();
   return (
     <View style={{ gap: 10, marginTop: 6 }}>
       {noteBlocks(text).map((block, at) =>
         block.quoted ? (
           <View key={at} style={{ paddingLeft: 12, borderLeftWidth: 2, borderLeftColor: p.line2 }}>
-            <Text style={{ fontSize: 15, lineHeight: 21, color: p.ink3 }}>{block.text}</Text>
+            <Text style={{ fontSize: 15, lineHeight: 21, color: p.ink3 }}>
+              <Found text={block.text} here={inEntry(id)} />
+            </Text>
           </View>
         ) : (
-          <Text key={at} style={[prose(false), { fontSize: 16, lineHeight: 23, color: p.ink }]}>{block.text}</Text>
+          <Text key={at} style={[prose(false), { fontSize: 16, lineHeight: 23, color: p.ink }]}>
+            <Found text={block.text} here={inEntry(id)} />
+          </Text>
         ),
       )}
     </View>
@@ -61,7 +66,7 @@ function Body({ notes, entry, starts }: { notes: Notes; entry: NotebookEntry; st
   if (editing) return <InPlace testID="note-text" label={es.notebook.entry.text} placeholder={es.notebook.entry.text} value={text} onChange={setText} onSave={save} onCancel={leave} save={es.notebook.pages.save} />;
   return (
     <>
-      <Said text={entry.text} />
+      <Said id={entry.id} text={entry.text} />
       <TextAction label={es.notebook.pages.edit} testID={`edit-${entry.id}`} onPress={begin} />
     </>
   );
@@ -76,7 +81,9 @@ function Note({ notes, entry, first, open, starts, onToggle }: { notes: Notes; e
     <View style={{ paddingVertical: 14, paddingHorizontal: 16 }}>
       {first ? null : <View style={{ position: 'absolute', top: 0, left: 16, right: 0, height: 1, backgroundColor: p.line }} />}
       <Pressable testID={`note-${entry.id}`} accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={onToggle} style={{ minHeight: 44 }}>
-        <Text style={{ fontSize: 16, lineHeight: 22, fontWeight: '600', color: p.ink }}>{entry.title}</Text>
+        <Text style={{ fontSize: 16, lineHeight: 22, fontWeight: '600', color: p.ink }}>
+          <Found text={entry.title} here={inEntry(entry.id)} />
+        </Text>
         {meta ? <Text style={{ fontSize: 13, lineHeight: 18, color: p.ink3 }}>{meta}</Text> : null}
       </Pressable>
       {open ? <Body notes={notes} entry={entry} starts={starts} /> : null}
@@ -118,6 +125,7 @@ export function LooseNotes() {
   const [made, setMade] = useState<string | null>(null);
   const { read } = notes;
   const entries = notes.entries('note');
+  useFoundEntry('note', setOpen);
   const begun = (id: string) => {
     setMade(id);
     setOpen(id);
@@ -125,6 +133,7 @@ export function LooseNotes() {
   return (
     <Page
       testID="notes"
+      searched={inEntries('note')}
       title={notebook.notes}
       back={{ label: notebook.back, onPress: () => router.navigate('/cuaderno') }}
       actions={[{ label: notesCopy.new, icon: 'plus', onPress: () => setWriting(true), testID: 'write-note' }]}

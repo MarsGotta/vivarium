@@ -478,6 +478,13 @@ export class ProseEditor {
     this.followParagraph(blocks);
   }
 
+  /** Shows blocks she was writing as edits of `base`, the blocks the file holds: what a note keeps while she is away. */
+  restore(base: readonly Block[], held: readonly Block[]): void {
+    this.load(held);
+    this.known = knownIdsOf(base);
+    this.knownFixed = knownFixedOf(base);
+  }
+
   /**
    * Puts the blocks the engine now holds in place of the document's, changing only the stretch that differs, and leaves the
    * undo history as it was: what the author typed before can still be undone. Used after the engine itself changed the part

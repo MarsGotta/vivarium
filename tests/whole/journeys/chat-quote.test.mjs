@@ -8,7 +8,7 @@ import { openComments } from '../support/review-comments.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { removeSpace } from '../support/space.mjs';
 import { makeChatSpace, sendChat } from '../support/chat.mjs';
-import { eventually, openWork, page } from '../support/ui.mjs';
+import { closeWork, eventually, openWork, page } from '../support/ui.mjs';
 import { readFileSync } from 'node:fs';
 
 const PLACEHOLDER = 'Pregunta, planifica o pide un cambio…';
@@ -135,4 +135,38 @@ test('chat-5 · at the narrowest panel the long title and the model selector do 
     assert.ok(found.clipped, 'the long title is cut with an ellipsis');
     assert.ok(found.tooltip.startsWith('¿Hola, hola'), 'the full title is its tooltip');
   }, 'chat-documents');
+});
+
+// The text is on screen a moment before the chat has its work: on a busy Mac there is time to ask in between.
+test('chat-4 · a question about a selection keeps its fragment and its words when it is asked before the chat has opened', async () => {
+  for (const earlier of [false, true]) {
+    await withChat(async (browser, _space, fake) => {
+      if (earlier) {
+        await sendChat(browser, '¿Qué queda por contar?');
+        await questionSent(browser);
+        fake.finish();
+        await eventually(() => page(browser, 'shownWords', 'panel'), (shown) => shown?.some((text) => text.startsWith('Leyó:')), { message: 'the earlier answer' });
+      }
+      await closeWork(browser);
+      await browser.execute(() => {
+        const real = window.fetch;
+        const late = new Promise((open) => { window.openChatNow = open; });
+        window.held = [];
+        window.fetch = async (url, ...rest) => {
+          const command = decodeURIComponent(String(url?.url ?? url)).split('/').pop();
+          if (['serve_work', 'conversations'].includes(command)) { window.held.push(command); await late; }
+          return real.call(window, url, ...rest);
+        };
+      });
+      await openWork(browser);
+      await quoteSelection(browser, QUOTE, QUOTE, QUOTE.length);
+      assert.deepEqual(await browser.execute(() => window.held), ['serve_work']);
+      await (await browser.$('vv-chat-composer ki-prompt-input')).click();
+      await browser.keys('¿Y si');
+      await browser.execute(() => window.openChatNow());
+      await eventually(() => page(browser, 'shownWords', 'panel'), (shown) => shown?.some((text) => text === (earlier ? '¿Qué queda por contar?' : 'Para empezar')), { message: 'the chat with its work' });
+      assert.equal((await composer(browser)).quote, `«${QUOTE}»`);
+      assert.equal(await browser.execute(() => document.querySelector('vv-chat-composer ki-prompt-input').value), '¿Y si');
+    });
+  }
 });

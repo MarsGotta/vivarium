@@ -73,7 +73,7 @@ test('outline-view-1 · the Recorrido shows the stations, «Estás aquí», the 
     assert.equal(view.open, 'Episodio 3 · La fiesta 11 oct de 1986 · víspera y dos capítulos');
     const current = view.strip.find((card) => card.current);
     assert.deepEqual([current?.title, current?.pov, current?.line, current?.foot], ['5 (II)', 'Iris', 'Nora e Iris caminan por el muelle.', 'Borrador · abierta']);
-    assert.ok(view.notes.some((note) => note.startsWith('Una nota que la vista no reconoce')), 'outline-view-1: what the view does not draw stays under «Notas»');
+    assert.ok(view.notes.some((note) => note.startsWith('Una nota que la vista no reconoce')), 'outline-view-1: what the view does not draw stays under «Sin clasificar»');
     await sleep(800);
     assert.equal(snapshotDiff(before, authorFiles(space)), '', 'outline-view-1: drawing the Recorrido changed a file');
   });

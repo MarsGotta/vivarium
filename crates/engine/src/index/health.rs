@@ -34,6 +34,8 @@ pub(crate) const WORK_FILES: [&str; 5] = [
 pub enum HealthFinding {
     /// A required work document is missing.
     MissingFile { path: String },
+    /// The header image a part names is not there: it was deleted or moved outside Vivarium.
+    MissingCover { branch_id: String, title: String },
     /// A root needs valid YAML and a type.
     MalformedRoot { path: String },
     /// What another program left in a text of the open work cannot be read: the last good one is shown meanwhile.

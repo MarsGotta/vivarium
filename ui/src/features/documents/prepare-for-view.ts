@@ -17,9 +17,9 @@ import { Thinking } from '../../shared/thinking';
  * seeing its exact old and new raw text with the change in red and green. Nothing runs by itself, the run never blocks
  * the editor (a quiet line with «Detener» while it reads), and an accepted paragraph is written alone, through the store.
  *
- * Where it goes: in a document's Vista, right above «Notas», shown while the view leaves paragraphs there. The Vista
- * frame provides the document and `notes`, the number of paragraphs under «Notas» (`VIEW_MARKS`), and `vv-view-marks`
- * draws it there, or at the end of a view with no «Notas» of its own (Dónde estamos).
+ * Where it goes: in a document's Vista, right above «Sin clasificar», shown while the view leaves paragraphs there. The Vista
+ * frame provides the document and `notes`, the number of paragraphs under «Sin clasificar» (`VIEW_MARKS`), and `vv-view-marks`
+ * draws it there, or at the end of a view with no «Sin clasificar» of its own (Dónde estamos).
  */
 @Component({
   selector: 'vv-prepare-for-view',
@@ -31,7 +31,7 @@ import { Thinking } from '../../shared/thinking';
 export class PrepareForView {
   /** The document: one of the work's (`zeed.md`, `tone.md`, `outline.md`, `where-we-are.md`) or the space's practice guide. */
   readonly document = input.required<ViewDocument | null>();
-  /** How many paragraphs the Vista leaves under «Notas»; while null, the engine's count of paragraphs with no mark stands in. */
+  /** How many paragraphs the Vista leaves under «Sin clasificar»; while null, the engine's count of paragraphs with no mark stands in. */
   readonly notes = input<number | null>(null);
   /** A proposal was accepted: the document's text changed. */
   readonly accepted = output<void>();
@@ -53,7 +53,7 @@ export class PrepareForView {
   protected readonly running = computed(() => this.key() !== '' && this.marks.running() === this.key());
   private asked = 0;
 
-  /** The button shows while the view leaves paragraphs under «Notas». */
+  /** The button shows while the view leaves paragraphs under «Sin clasificar». */
   protected readonly offered = computed(() => (this.notes() ?? this.unmarked()) > 0);
   protected readonly shown = computed(() =>
     this.key() !== '' && (this.offered() || this.running() || this.proposals().length > 0 || this.note() !== ''),

@@ -2,6 +2,7 @@
 // TypeScript over TipTap. This file is the whole of what the phone adds around it: the messages of `protocol.ts`, and a
 // pause that tells the screen when to save. It holds no Markdown and never parses or writes any.
 import { PHONE_DRAWERS } from './drawn';
+import { showFound } from './found';
 import { ProseEditor } from '../../ui/src/editor/prose-editor';
 import { MentionLedger } from '../../ui/src/rules/mention-ledger';
 import { applyText } from '../../ui/src/rules/text';
@@ -151,6 +152,9 @@ export function createEditorHost(element: HTMLElement, post: (message: FromEdito
           break;
         case 'unknownNames':
           editor.showUnknownNames(message.words);
+          break;
+        case 'found':
+          showFound(dom, message.mark);
           break;
         case 'spellGo': {
           const target = editor.revealSpelled(message.index);

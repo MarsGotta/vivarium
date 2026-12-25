@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, inject, input, output, viewChild } from '@angular/core';
 import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
-import { addToRoot } from '../../copy/add-to-root';
-import { es } from '../../copy/es';
-import { type SelectionPlace, barPlace } from '../../rules/selection-bar';
+import { addToRoot } from '../copy/add-to-root';
+import { es } from '../copy/es';
+import { type SelectionPlace, barPlace } from '../rules/selection-bar';
 
 /** What the bar over a selection offers; the editor says which of its actions work here. */
 export interface SelectionBarState extends SelectionPlace {
@@ -11,6 +11,8 @@ export interface SelectionBarState extends SelectionPlace {
   readonly comment: boolean;
   readonly ask: boolean;
   readonly listen: boolean;
+  /** Over the words of a note: its bar is Negrita, Cursiva, Añadir a una raíz and Preguntar a la IA, with no drawings. */
+  readonly note?: boolean;
 }
 
 /**
@@ -37,12 +39,14 @@ export interface SelectionBarState extends SelectionPlace {
           </ki-button>
         }
         <ki-button variant="quaternary" size="sm" (pointerdown)="keep($event)" (click)="kept.emit()">
-          <ki-icon slot="start" name="network" />{{ roots.title }}
+          @if (!point().note) { <ki-icon slot="start" name="network" /> }{{ roots.title }}
         </ki-button>
-        @if (point().comment) {
+        @if (point().comment || point().note) {
           <ki-button variant="quaternary" size="sm" [disabled]="!point().ask" (pointerdown)="keep($event)" (click)="asked.emit()">
-            <ki-icon slot="start" name="message-circle-question" />{{ chat.ask }}
+            @if (!point().note) { <ki-icon slot="start" name="message-circle-question" /> }{{ chat.ask }}
           </ki-button>
+        }
+        @if (point().comment) {
           <ki-button variant="quaternary" size="sm" (pointerdown)="keep($event)" (click)="voiced.emit()">
             <ki-icon slot="start" name="bookmark-check" />{{ voice.mark }}
           </ki-button>
@@ -53,7 +57,7 @@ export interface SelectionBarState extends SelectionPlace {
           </ki-button>
         }
       </div>
-      @if (point().comment && !point().ask) {
+      @if ((point().comment || point().note) && !point().ask) {
         <span class="vv-meta hint">{{ editor.askNeedsAi }}</span>
       }
     </div>

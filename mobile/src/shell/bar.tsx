@@ -3,6 +3,7 @@
 import { KiButton } from '@kimen/react-native/ki-button';
 import { KiIcon } from '@kimen/react-native/ki-icon';
 import { router } from 'expo-router';
+import { es } from '@ui/copy/es';
 import { Children, createContext, useContext, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -83,7 +84,22 @@ function OpenPlace({ label, icon, onPress, testID }: Required<Omit<BarButtonProp
   );
 }
 
-/** Mapa and Métricas. `centre` is the root the map opens around, when the page is about one. */
+/** The magnifier, an icon by itself wherever the bar stands, lit on its page. */
+function SearchPlace() {
+  const { here } = useSide();
+  const open = () => router.navigate('/buscar');
+  return (
+    <InWords.Provider value={false}>
+      {here === 'buscar' ? (
+        <OpenPlace label={es.search.heading} icon="search" onPress={open} testID="open-search" />
+      ) : (
+        <BarButton label={es.search.heading} icon="search" onPress={open} testID="open-search" />
+      )}
+    </InWords.Provider>
+  );
+}
+
+/** The magnifier, Mapa and Métricas. `centre` is the root the map opens around, when the page is about one. */
 function Places({ centre }: { centre?: string }) {
   const { here } = useSide();
   const { current } = useSpace();
@@ -95,6 +111,7 @@ function Places({ centre }: { centre?: string }) {
   };
   return (
     <>
+      <SearchPlace />
       {place('mapa', words.map, 'waypoints', () => router.navigate({ pathname: '/mapa', params: centre ? { work, centre } : { work } }))}
       {place('metricas', words.metrics, 'chart-column', () => router.navigate('/metricas'))}
     </>

@@ -95,6 +95,14 @@ fn next_quote(text: &str) -> Option<(usize, char, char)> {
     })
 }
 
+/// What a character compares as: its letters in lower case, without the marks over or under them.
+pub(crate) fn letters_of(ch: char) -> impl Iterator<Item = char> {
+    std::iter::once(ch)
+        .nfd()
+        .filter(|part| !is_combining_mark(*part))
+        .flat_map(char::to_lowercase)
+}
+
 /// A passage as it compares: lower case, without accents or emphasis marks, one space for any run of
 /// them, and for each of its bytes the bytes of the passage it came from.
 struct Folded {
@@ -115,11 +123,7 @@ impl Folded {
                     folded.push(' ', &source);
                 }
             } else if !matches!(ch, '*' | '_') {
-                for part in std::iter::once(ch)
-                    .nfd()
-                    .filter(|part| !is_combining_mark(*part))
-                    .flat_map(char::to_lowercase)
-                {
+                for part in letters_of(ch) {
                     folded.push(part, &source);
                 }
             }

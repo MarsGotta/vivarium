@@ -43,29 +43,32 @@ export async function openNotebook(browser, section = 'Decisiones') {
   await page(browser, 'click', section, 'navigator');
   await eventually(() => pageTitle(browser), (title) => title === section, { message: `the page ${section}` });
   // The page is read once the notebook has loaded: its section is drawn, with its intro.
-  await eventually(() => browser.execute(() => Boolean(document.querySelector('main vv-decisions-page, main vv-revisions-page, main vv-notebook-section'))), Boolean, { message: `the entries of ${section}` });
+  await eventually(() => browser.execute(() => Boolean(document.querySelector('main vv-decisions-page, main vv-revisions-page, main vv-notes-page, main vv-notebook-section'))), Boolean, { message: `the entries of ${section}` });
   return mainText(browser);
 }
 
 /** The rows of Decisiones or Revisiones, each as the page says it (P16). */
 export const rows = (browser) => browser.execute(() => [...document.querySelectorAll('main .rows > .row')].map((row) => row.innerText.replace(/\s+/g, ' ').trim()));
 
-/** Opens a row where it is, without its form. */
+/** What the detail at the right of Decisiones or Revisiones says (E114), or «» while there is none. */
+export const detail = (browser) => browser.execute(() => document.querySelector('main .vv-side')?.innerText.replace(/\s+/g, ' ').trim() ?? '');
+
+/** Presses a row, so that its detail comes out at the right (E114: it used to open where it was). */
 export function openRow(browser, title) {
   return eventually(() => browser.execute((title) => {
     const head = [...document.querySelectorAll('main .row .head')].find((item) => item.querySelector('b').textContent.trim() === title);
-    if (head && head.getAttribute('aria-expanded') !== 'true') head.click();
-    return head?.getAttribute('aria-expanded') === 'true';
+    if (head && head.getAttribute('aria-current') !== 'true') head.click();
+    return head?.getAttribute('aria-current') === 'true';
   }, title), Boolean, { message: `the row ${title} open` });
 }
 
-/** Opens the form of one entry by its title: the row, then its «Editar». The form stays where it was when it is already open. */
+/** Opens the form of one entry by its title: the row, then «Editar» in its detail. The form stays where it was when it is already open. */
 export async function openEntry(browser, title) {
   const form = () => browser.execute((title) => [...document.querySelectorAll('vv-notebook-entry .entry-title-field')].some((field) => field.value === title), title);
   await eventually(async () => {
     if (await form()) return true;
     await openRow(browser, title);
-    await browser.execute(() => [...document.querySelectorAll('main .row[data-open] ki-button')].find((button) => button.textContent.trim() === 'Editar')?.click());
+    await browser.execute(() => [...document.querySelectorAll('main .vv-side ki-button')].find((button) => button.textContent.trim() === 'Editar')?.click());
     return form();
   }, Boolean, { message: `the entry ${title}` });
 }

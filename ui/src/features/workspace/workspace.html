@@ -9,7 +9,8 @@
       </ki-icon-button>
     </div>
   }
-  <div class="row" vvColumnsRoom [navigator]="!navigatorHidden()" [panel]="panelOpen()" [style.--vv-navigator-width]="layout.custom('navigator') ? layout.widths().navigator + 'px' : null" [style.--vv-panel-width]="layout.custom('panel') ? layout.widths().panel + 'px' : null">
+  <div class="row" [class.searching]="search.strip() !== null" vvColumnsRoom [navigator]="!navigatorHidden()" [panel]="panelOpen()" [style.--vv-navigator-width]="layout.custom('navigator') ? layout.widths().navigator + 'px' : null" [style.--vv-panel-width]="layout.custom('panel') ? layout.widths().panel + 'px' : null">
+    <vv-search-strip class="strip" [strip]="search.strip()" (back)="openSearch()" (stepped)="search.step($event)" (left)="search.leave()" />
     <vv-navigator [hidden]="navigatorHidden()" (view)="openView($event)" (opened)="closeViewsForPlace()" />
     <vv-column-handle column="navigator" [hidden]="navigatorHidden()" />
     <!-- The views open in the centre, with the lateral beside them; the writing stays under them, with its text and what is not saved yet. -->
@@ -47,6 +48,7 @@
         (closed)="cycleClose.set(null)" (ready)="closeReady.set($event)" />
     }
     <vv-whole-chat (leave)="leaveChat()" />
+    <vv-search-view (opened)="search.opened($event)" />
     <vv-calendar [workId]="calendarWork()" [hidden]="!calendarOpen()" (openPart)="openCalendarPart($event)" (openChanges)="openCalendarChanges($event)" (approve)="approveFromCalendar($event)" />
     </div>
     <!-- What other programs changed is told over the foot of the centre, whatever stands there; in focus mode it waits. -->

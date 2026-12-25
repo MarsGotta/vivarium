@@ -17,6 +17,13 @@ export interface SpelledWord {
 
 export type Scheme = 'light' | 'dark';
 
+/** The words of a result of the search: the sentence, its matches and, when the engine said it, the block it was in. */
+export interface FoundMark {
+  readonly text: string;
+  readonly matches: readonly { readonly start: number; readonly end: number }[];
+  readonly block: { readonly index: number; readonly offset: number } | null;
+}
+
 /** What the screen sends to the editor. */
 export type ToEditor =
   /** Shows a part: the blocks the engine sent for it. Neither an edit nor an undo step. */
@@ -60,6 +67,8 @@ export type ToEditor =
   /** The engine fixed these slips in the file: the editor makes the same change, and writes the corrected words, as one undo step. */
   | { type: 'applyNorm'; slips: NormSlip[]; words: SpelledWord[] }
   | { type: 'unknownNames'; words: string[] }
+  /** The search's result she opened, marked over the text and brought into view; null takes the mark away. Not an edit. */
+  | { type: 'found'; mark: FoundMark | null }
   /** «Ir a la falta»: brings the nth marked word into view and opens its menu. */
   | { type: 'spellGo'; index: number }
   /** A question the screen asks of the page's state; answered with `answer` carrying the same `request`. */

@@ -568,100 +568,13 @@ fn pdf_objects(pages: &[Vec<(f64, Line)>]) -> Vec<String> {
 /// author, so the same text always gives the same bytes.
 #[must_use]
 pub fn pdf_output(blocks: &[OutputBlock]) -> Vec<u8> {
-    pdf_output_with_cover(blocks, None)
-}
-
-/// The matrix that stands a picture upright in the box `width` by `height` at (`x`, `y`), as the EXIF orientation says it is stored.
-fn upright(orientation: u8, (width, height): (f64, f64), (x, y): (f64, f64)) -> String {
-    let [a, b, c, d, e, f] = match orientation {
-        2 => [-width, 0.0, 0.0, height, x + width, y],
-        3 => [-width, 0.0, 0.0, -height, x + width, y + height],
-        4 => [width, 0.0, 0.0, -height, x, y + height],
-        5 => [0.0, height, width, 0.0, x, y],
-        6 => [0.0, -height, width, 0.0, x, y + height],
-        7 => [0.0, -height, -width, 0.0, x + width, y + height],
-        8 => [0.0, height, -width, 0.0, x + width, y],
-        _ => [width, 0.0, 0.0, height, x, y],
-    };
-    format!("{a:.2} {b:.2} {c:.2} {d:.2} {e:.2} {f:.2} cm")
-}
-
-/// The cover page: the picture as wide as the page's margins allow, from the top margin down, turned upright.
-fn cover_page(image: &super::cover::PdfImage, content: usize, picture: usize) -> (String, String) {
-    let (stored_width, stored_height) = if image.orientation >= 5 {
-        (f64::from(image.height), f64::from(image.width))
-    } else {
-        (f64::from(image.width), f64::from(image.height))
-    };
-    let width = PAGE_WIDTH - 2.0 * MARGIN_X;
-    let height =
-        (width * stored_height / stored_width).min(PAGE_HEIGHT - MARGIN_TOP - MARGIN_BOTTOM);
-    let width = height * stored_width / stored_height;
-    let x = (PAGE_WIDTH - width) / 2.0;
-    let y = PAGE_HEIGHT - MARGIN_TOP - height;
-    let draw = format!(
-        "q {} /Im0 Do Q\n",
-        upright(image.orientation, (width, height), (x, y))
-    );
-    (
-        format!(
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {PAGE_WIDTH} {PAGE_HEIGHT}] /Resources << /XObject << /Im0 {picture} 0 R >> >> /Contents {content} 0 R >>"
-        ),
-        format!("<< /Length {} >>\nstream\n{draw}endstream", draw.len()),
-    )
-}
-
-/// Adds the cover page, its content and the picture after the other objects, and puts the page first in the page tree.
-fn add_cover(objects: &mut Vec<Vec<u8>>, image: &super::cover::PdfImage) {
-    let n = objects.len();
-    let (page, content) = cover_page(image, n + 2, n + 3);
-    let tree = String::from_utf8_lossy(&objects[1]).into_owned();
-    let tree = tree.replacen("/Kids [", &format!("/Kids [{} 0 R ", n + 1), 1);
-    let count = tree
-        .rsplit("/Count ")
-        .next()
-        .and_then(|rest| rest.split_whitespace().next())
-        .and_then(|c| c.parse::<usize>().ok())
-        .unwrap_or(0);
-    objects[1] = tree
-        .replace(&format!("/Count {count}"), &format!("/Count {}", count + 1))
-        .into_bytes();
-    objects.push(page.into_bytes());
-    objects.push(content.into_bytes());
-    let parms = image
-        .parms
-        .as_ref()
-        .map_or_else(String::new, |parms| format!(" /DecodeParms {parms}"));
-    let mut picture = format!(
-        "<< /Type /XObject /Subtype /Image /Width {} /Height {} /ColorSpace /{} /BitsPerComponent 8 /Filter /{}{parms} /Length {} >>\nstream\n",
-        image.width,
-        image.height,
-        image.space,
-        image.filter,
-        image.data.len()
-    )
-    .into_bytes();
-    picture.extend_from_slice(&image.data);
-    picture.extend_from_slice(b"\nendstream");
-    objects.push(picture);
-}
-
-/// The PDF file of a part with its header image on a first page of its own, when the picture's format can be put in a PDF as it is.
-#[must_use]
-pub fn pdf_output_with_cover(blocks: &[OutputBlock], cover: Option<&super::CoverImage>) -> Vec<u8> {
-    let mut objects: Vec<Vec<u8>> = pdf_objects(&pages(blocks))
-        .into_iter()
-        .map(String::into_bytes)
-        .collect();
-    if let Some(image) = cover.and_then(super::cover::pdf_image) {
-        add_cover(&mut objects, &image);
-    }
+    let objects = pdf_objects(&pages(blocks));
     let mut bytes = b"%PDF-1.4\n".to_vec();
     let mut offsets = Vec::new();
     for (at, object) in objects.iter().enumerate() {
         offsets.push(bytes.len());
         bytes.extend_from_slice(format!("{} 0 obj\n", at + 1).as_bytes());
-        bytes.extend_from_slice(object);
+        bytes.extend_from_slice(object.as_bytes());
         bytes.extend_from_slice(b"\nendobj\n");
     }
     let xref = bytes.len();
@@ -679,22 +592,4 @@ pub fn pdf_output_with_cover(blocks: &[OutputBlock], cover: Option<&super::Cover
         .as_bytes(),
     );
     bytes
-}
-
-#[cfg(test)]
-mod cover_tests {
-    use super::*;
-
-    /// engine bug review 4: the cover of a sideways portrait is drawn turned, in a box as tall as the picture is when upright.
-    #[test]
-    fn a_sideways_picture_is_drawn_turned_upright() {
-        assert_eq!(
-            upright(1, (100.0, 50.0), (10.0, 20.0)),
-            "100.00 0.00 0.00 50.00 10.00 20.00 cm"
-        );
-        assert_eq!(
-            upright(6, (100.0, 50.0), (10.0, 20.0)),
-            "0.00 -50.00 100.00 0.00 10.00 70.00 cm"
-        );
-    }
 }

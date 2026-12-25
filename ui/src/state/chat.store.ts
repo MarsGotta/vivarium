@@ -10,7 +10,7 @@ import { CommentsStore } from './comments.store';
 import { ChatPlacesStore } from './chat-places.store';
 import { ConnectionsStore } from './connections.store';
 import { EditorBridge } from './editor-bridge';
-import { heldForm } from './held-forms';
+import { type HeldForm, heldForm } from './held-forms';
 import { ModelsStore } from './models.store';
 import { ReadingStore } from './reading.store';
 import { WorkStore } from './work.store';
@@ -27,6 +27,9 @@ export interface ChatProseCard {
   paragraph: number | null;
   card: CommentCard;
 }
+
+/** Where the draft waits while the conversations of the work are still being read: it is not known yet which one it goes in. */
+const OPENING = 'opening';
 
 /** Whether the reply ended well and its question asked to be taken there. */
 const askedToGo = (turn: Conversation['turns'][number]): boolean => turn.stage === 'done' && asksToGo(turn.question);
@@ -62,14 +65,16 @@ export class ChatStore {
     this.served();
     return undefined;
   });
+  /** The work on screen, which she can write about before its conversations have been read. */
+  private readonly onScreen = computed(() => this.work.work()?.id ?? '');
+  /** Whose the draft is: the open conversation, a new one, or none yet. */
+  private readonly drafting = computed(() => this.opening() ? OPENING : this.selectedId() ?? '');
   /** What she is writing in the open conversation: it is there when she comes back to it, or to its work. */
-  private readonly words = heldForm<string>(() => `chat/${this.served()?.id ?? ''}/${this.selectedId() ?? ''}`, () => {
-    const [work, conversation] = [this.served()?.id, this.selectedId()];
-    return { name: es.unsaved.where.chat, show: () => work && this.showPanel(work).then(() => this.selected.set(conversation)) };
-  }, '');
+  private readonly words = this.wordsOf(() => this.drafting());
+  private readonly early = this.wordsOf(() => OPENING);
   /** The fragment each next question is about. */
   private readonly selections = linkedSignal<ReadonlyMap<string, Selection | null>>(() => {
-    this.served();
+    this.onScreen();
     return new Map();
   });
   /** The conversations she deleted in this session: they leave the list at once. */
@@ -115,12 +120,12 @@ export class ChatStore {
   readonly running = computed(() => this.rows().some((row) => row.turns.at(-1)?.stage === 'thinking'));
   readonly busy = signal(false);
   readonly blocked = computed(() => this.busy() || this.running() || this.readings.busy() || this.work.editorBusy());
-  readonly draft = computed(() => ({ text: this.words(), selection: this.selections().get(this.selectedId() ?? '') ?? null }));
+  readonly draft = computed(() => ({ text: this.words(), selection: this.selections().get(this.drafting()) ?? null }));
   /** The conversation and the part she took the tag off in: the next question there is about the whole work. */
-  private readonly apart = signal<{ conversation: string | null; part: string | undefined } | null>(null);
+  private readonly apart = signal<{ conversation: string; part: string | undefined } | null>(null);
   private readonly aboutWork = computed(() => {
     const apart = this.apart();
-    return apart !== null && apart.conversation === this.selectedId() && apart.part === this.work.current()?.id;
+    return apart !== null && apart.conversation === this.drafting() && apart.part === this.work.current()?.id;
   });
   /** What the next question is about: the part that is open, or none when she took its tag off. */
   readonly branch = computed(() => this.draft().selection?.branch ?? (this.aboutWork() ? null : this.work.current()));
@@ -151,7 +156,7 @@ export class ChatStore {
   /** The chat takes the whole window. */
   readonly whole = signal(false);
   readonly available = computed(() => this.modelConnected() || Boolean(this.rows().length));
-  readonly issue = signal<'change' | 'note' | 'send' | 'decision' | 'changed' | 'undo' | 'delete' | 'deleteRunning' | 'restore' | 'recorded' | null>(null);
+  readonly issue = signal<'change' | 'send' | 'decision' | 'changed' | 'undo' | 'delete' | 'deleteRunning' | 'restore' | 'recorded' | null>(null);
   /** «Conversación eliminada»: the notice with «Deshacer» that stays a few seconds after a deletion, for its work only. */
   readonly deleted = linkedSignal<{ id: string; title: string; open: boolean } | null>(() => {
     this.served();
@@ -178,6 +183,27 @@ export class ChatStore {
     effect(() => {
       if (!this.running() && untracked(this.issue) === 'deleteRunning') this.issue.set(null);
     });
+    effect(() => {
+      if (!this.opening()) untracked(() => this.keepEarly());
+    });
+  }
+
+  private wordsOf(conversation: () => string): HeldForm<string> {
+    return heldForm<string>(() => `chat/${this.onScreen()}/${conversation()}`, () => {
+      const [work, open] = [this.onScreen(), this.selectedId()];
+      return { name: es.unsaved.where.chat, show: () => work && this.showPanel(work).then(() => this.selected.set(open)) };
+    }, '');
+  }
+
+  /** What she wrote, quoted or took off before the conversations were read goes on in the one that opened. */
+  private keepEarly(): void {
+    const [text, typed, quoted] = [this.early(), this.early.typed(), this.selections().get(OPENING)];
+    this.early.drop();
+    if (text && typed && !this.words.typed()) this.words.set(text);
+    else if (text) this.suggest(text);
+    this.selections.update((all) => new Map([...all].filter(([conversation]) => conversation !== OPENING)));
+    if (quoted) this.quote(quoted);
+    this.apart.update((apart) => apart?.conversation === OPENING ? { ...apart, conversation: this.drafting() } : apart);
   }
 
   private receive({ workId, conversation }: ChatUpdate): void {
@@ -238,7 +264,7 @@ export class ChatStore {
   }
 
   private quote(selection: Selection | null): void {
-    this.selections.update((all) => new Map(all).set(this.selectedId() ?? '', selection));
+    this.selections.update((all) => new Map(all).set(this.drafting(), selection));
   }
 
   ask(quote: string, ranges: CommentRange[]): void {
@@ -264,7 +290,7 @@ export class ChatStore {
 
   /** «×» on the tag of the part: the next question is about the whole work, until she opens another part or another conversation. */
   dropPart(): void {
-    this.apart.set({ conversation: this.selectedId(), part: this.work.current()?.id });
+    this.apart.set({ conversation: this.drafting(), part: this.work.current()?.id });
   }
 
   /** Counts each time she asks to write to the AI, for the composer to take the keys. */

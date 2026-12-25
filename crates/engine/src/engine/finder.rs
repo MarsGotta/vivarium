@@ -31,6 +31,9 @@ pub enum RevealTarget {
     /// The header image of a part: the file beside the part that its front matter names.
     #[serde(rename_all = "camelCase")]
     PartCover { work_id: String, branch_id: String },
+    /// The HTML and the PDF of a part, where the author last saved them.
+    #[serde(rename_all = "camelCase")]
+    Outputs { work_id: String, branch_id: String },
     /// A file of the space that is in no work: the voice, a skill, a note of the author's.
     #[serde(rename_all = "camelCase")]
     File { path: String },
@@ -67,12 +70,26 @@ impl Engine {
             RevealTarget::PartCover { work_id, branch_id } => state
                 .work(work_id)
                 .and_then(|work| cover_file(&work, branch_id)),
+            RevealTarget::Outputs { work_id, branch_id } => outputs_of(&state, work_id, branch_id),
             RevealTarget::File { path } => state.root().and_then(|root| space_file(root, path)),
         }?;
         path.exists()
             .then_some(path.clone())
             .ok_or_else(|| EngineError::NotFound(path.display().to_string()))
     }
+}
+
+/// What was saved of a part, in the folder kept for its work: the folder outside the work that the author chose.
+fn outputs_of(
+    state: &super::State,
+    work_id: &str,
+    branch_id: &str,
+) -> Result<PathBuf, EngineError> {
+    let missing = || EngineError::NotFound(branch_id.to_owned());
+    let work = state.work(work_id)?;
+    let folder = crate::outputs::folder_of(state.root()?, work_id)?.ok_or_else(missing)?;
+    let folder = crate::outputs::check_folder(&folder, &work)?;
+    crate::outputs::shown(&folder, branch_id)
 }
 
 /// The file of a branch or of one of the work's documents.

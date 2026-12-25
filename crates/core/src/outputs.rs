@@ -6,7 +6,6 @@
 //! that opens with «Nota». The title is the heading that opens the text. What is left is the
 //! author's prose, byte for byte in its words.
 
-mod cover;
 mod html;
 mod pdf;
 
@@ -16,9 +15,8 @@ use crate::rich::{Item, ListKind, Node};
 use crate::work_blocks::WorkBlock;
 use crate::{BlockKind, Document, Run};
 
-pub use cover::{CoverImage, held_as_is_by_pdf};
-pub use html::{html_output, html_output_with_cover};
-pub use pdf::{pdf_output, pdf_output_with_cover};
+pub use html::html_output;
+pub use pdf::pdf_output;
 
 /// One piece of an output.
 #[derive(Debug, Clone, PartialEq, Eq)]

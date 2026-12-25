@@ -1,6 +1,6 @@
 @if (editing()) {
   <div class="editor">
-    <textarea rows="2" [attr.aria-label]="copy.why" [placeholder]="copy.whyHint" [value]="form() ?? ''" (input)="write($event)" (keydown.meta.enter)="save()" (keydown.escape)="cancel()"></textarea>
+    <textarea rows="2" [attr.aria-label]="copy.why" [placeholder]="copy.whyHint" [value]="form() ?? ''" (input)="write($event)" (keydown.meta.enter)="save()" (keydown.escape)="cancel(); $event.stopPropagation()"></textarea>
     <div class="editor-ways">
       <ki-button variant="secondary" size="xs" [disabled]="store.busy()" (click)="save()">{{ copy.done }}</ki-button>
       <ki-button variant="quaternary" size="xs" (click)="cancel()">{{ copy.cancel }}</ki-button>

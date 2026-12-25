@@ -11,6 +11,7 @@ import { usePalette } from '../theme/palette';
 import { Icon } from '../ui/Icon';
 import { useInsets } from '../ui/insets';
 import { IconButton } from '../ui/kit';
+import { TextAction } from '../ui/board';
 import { AppModal } from '../ui/modal';
 import { ChatBody } from './chat';
 import type { ChatPlace } from './chat-place';
@@ -43,7 +44,7 @@ function useBeside(space: FoldSpace | null): [boolean, (next: boolean) => void] 
   return [beside, choose];
 }
 
-function List({ chat, onFold }: { chat: ChatController; onFold: () => void }) {
+function List({ chat, onFold, onSearch }: { chat: ChatController; onFold: () => void; onSearch?: ((words?: string) => void) | undefined }) {
   const p = usePalette();
   const [query, setQuery] = useState('');
   const rows = useMemo(() => conversationRows(chat.conversations), [chat.conversations]);
@@ -92,7 +93,12 @@ function List({ chat, onFold }: { chat: ChatController; onFold: () => void }) {
             })}
           </View>
         ))}
-        {query.trim() && groups.length === 0 ? <Text accessibilityLiveRegion="polite" style={{ padding: 10, fontSize: 13, color: p.ink3 }}>{fill(copy.none, { words: query.trim() })}</Text> : null}
+        {query.trim() && groups.length === 0 ? (
+          <View style={{ paddingHorizontal: 10 }}>
+            <Text accessibilityLiveRegion="polite" style={{ paddingTop: 10, fontSize: 13, color: p.ink3 }}>{fill(copy.none, { words: query.trim() })}</Text>
+            {onSearch ? <TextAction label={es.search.heading} onPress={() => onSearch(query.trim())} testID="chat-search-everywhere" /> : null}
+          </View>
+        ) : null}
       </ScrollView>
     </View>
   );
@@ -112,9 +118,11 @@ export interface WholeChatProps {
   readonly onBack: () => void;
   /** «Mapa» and «Métricas», in the bar. */
   readonly pages: readonly { readonly label: string; readonly icon: string; readonly open: () => void }[];
+  /** The search of the whole work: with the words she looked for in the list, or as she left it. */
+  readonly onSearch?: (words?: string) => void;
 }
 
-export function WholeChat({ chat, space, place, hold, part, quoted, onClearQuote, onDraft, prefill, onBack, pages }: WholeChatProps) {
+export function WholeChat({ chat, space, place, hold, part, quoted, onClearQuote, onDraft, prefill, onBack, pages, onSearch }: WholeChatProps) {
   const p = usePalette();
   const insets = useInsets();
   const [beside, setBeside] = useBeside(space);
@@ -135,6 +143,7 @@ export function WholeChat({ chat, space, place, hold, part, quoted, onClearQuote
         <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 50, paddingHorizontal: 8, gap: 4, borderBottomWidth: 1, borderBottomColor: p.line }}>
           <IconButton name="chevron-left" label={copy.back} onPress={onBack} testID="chat-window-close" />
           <Text accessibilityRole="header" style={{ flex: 1, fontSize: 17, fontWeight: '600', color: p.ink }}>Chat</Text>
+          {onSearch ? <IconButton name="search" label={es.search.heading} onPress={() => onSearch()} testID="chat-open-search" /> : null}
           {pages.map((page) => (
             <Pressable key={page.label} accessibilityRole="button" accessibilityLabel={page.label} onPress={page.open} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12 }}>
               <Icon name={page.icon} size={16} color={p.ink2} />
@@ -143,7 +152,7 @@ export function WholeChat({ chat, space, place, hold, part, quoted, onClearQuote
           ))}
         </View>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, flexDirection: 'row' }}>
-          {beside ? <List chat={chat} onFold={() => setBeside(false)} /> : null}
+          {beside ? <List chat={chat} onFold={() => setBeside(false)} onSearch={onSearch} /> : null}
           <View style={{ flex: 1, minWidth: 0 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 52, paddingHorizontal: 14 }}>
               {beside ? null : <IconButton name="panel-left" label={copy.unfold} onPress={() => setBeside(true)} testID="chat-unfold" />}

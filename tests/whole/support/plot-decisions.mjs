@@ -43,7 +43,7 @@ export async function inDecisions(run, { review = 'propagate', appearance, state
 export async function openDecision(browser) {
   await page(browser, 'click', 'Cuaderno', 'navigator');
   await page(browser, 'click', 'Decisiones', 'navigator');
-  // P16, board Decisiones: a row opens where it is, and «Editar» shows its form with the places.
+  // E114: a row shows its decision at the right, and «Editar» there shows its form with the places.
   await openEntry(browser, 'Nora espera sola');
   await eventually(() => decisionText(browser), (shown) => shown.includes('Dónde sigue contándose lo anterior'), { message: "the decision's page" });
   // The page of the places is below the entry's fields: scroll to it, as the author does.

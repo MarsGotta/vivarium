@@ -30,5 +30,14 @@ export function prepareSpace(): string {
     if (Object.keys(files).length === 0) write(space, 'vivarium.yml', SPACE_MARKER);
     for (const [relative, text] of Object.entries(files)) write(space, relative, text);
   }
-  return decodeURIComponent(space.uri.replace(/^file:\/\//, '').replace(/\/$/, ''));
+  return pathOf(space);
+}
+
+const pathOf = (folder: Directory): string => decodeURIComponent(folder.uri.replace(/^file:\/\//, '').replace(/\/$/, ''));
+
+/** The folder for what is this device's own, beside the space and never in it, so none of it travels: the last searches. */
+export function prepareDeviceFolder(): string {
+  const folder = new Directory(Paths.document, 'device');
+  folder.create({ intermediates: true, idempotent: true });
+  return pathOf(folder);
 }

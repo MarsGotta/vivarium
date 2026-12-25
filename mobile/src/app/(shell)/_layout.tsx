@@ -98,6 +98,7 @@ export default function ShellLayout() {
             <Tabs.Screen name="canon" options={{ href: null }} />
             <Tabs.Screen name="tipo" options={{ href: null }} />
             <Tabs.Screen name="documento" options={{ href: null }} />
+            <Tabs.Screen name="buscar" options={{ href: null }} />
           </Tabs>
           <ArrivalNotice />
         </View>

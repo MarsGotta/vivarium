@@ -38,6 +38,7 @@ import { viewMarksCopy } from './view-marks';
 import { metricsCopy } from './metrics';
 import { toneGuideCopy } from './tone-guide';
 import { outlineViewsCopy } from './outline-views';
+import { searchCopy } from './search';
 
 export type { ByGender } from './gender';
 
@@ -76,6 +77,7 @@ export const es = {
   ...viewMarksCopy,
   ...toneGuideCopy,
   ...outlineViewsCopy,
+  ...searchCopy,
 } as const;
 
 /** Replaces each `{name}` of a copy string with its value. */

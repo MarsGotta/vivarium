@@ -1,0 +1,26 @@
+:host { display: block; }
+
+h2 { display: flex; align-items: baseline; gap: 8px; margin: 26px 0 4px; font-size: 13px; line-height: 20px; font-weight: 600; }
+h2 span { font-weight: 400; color: var(--vv-ink-3); }
+.order { margin: 14px 0 0; padding-bottom: 6px; font-size: 12px; line-height: 18px; color: var(--vv-ink-3); }
+
+.result { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 0 12px; box-sizing: border-box; width: calc(100% + 28px); margin: 0 -14px; padding: 11px 14px; border: 1px solid transparent; border-radius: 12px; font-size: 13px; line-height: 20px; transition: background-color 150ms ease-out; }
+.result:hover { background: var(--vv-panel); }
+.result[data-on] { border-color: var(--vv-line-2); background: var(--vv-raised); }
+.result[data-said-not] { opacity: 0.62; }
+.result > ki-icon { width: 15px; height: 15px; margin-top: 3px; color: var(--vv-ink-3); }
+.what b { font-weight: 600; }
+/* 8px with the space a screen reader needs between the name and what follows it. */
+.what small { margin-left: calc(8px - 0.28em); font-size: 12px; color: var(--vv-ink-3); }
+.sentence { display: block; margin-top: 2px; font-family: var(--vv-font-prose); font-size: 16px; line-height: 25px; color: var(--vv-ink); overflow-wrap: anywhere; }
+
+.group { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 45px; border-top: 1px solid var(--vv-line); font-size: 14px; font-weight: 600; }
+.group ki-icon { flex: none; width: 15px; height: 15px; color: var(--vv-ink-3); }
+.group span { flex: 1; }
+.group small { font-size: 13px; font-weight: 400; color: var(--vv-ink-3); }
+.folded { padding-left: 16px; }
+.more { margin: 6px 0 0 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .result { transition: none; }
+}

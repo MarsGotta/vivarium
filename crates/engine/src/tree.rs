@@ -172,6 +172,7 @@ pub(crate) fn scan(work: &Path, kit: &Kit) -> Vec<Node> {
         kit: Some(kit),
         replacement: None,
         directory: None,
+        saved: None,
     }
     .nodes()
 }
@@ -209,6 +210,7 @@ pub(crate) fn scan_archived(work: &store::Directory, kit: &Kit) -> Vec<Archived>
         kit: Some(kit),
         replacement: None,
         directory: Some(work),
+        saved: None,
     };
     let mut found = Vec::new();
     scan.archived_in(&work.path().join("branches"), &mut found);
@@ -227,6 +229,7 @@ pub(crate) fn scan_package(work: &store::Directory, kit: Option<&Kit>) -> Vec<No
         kit,
         replacement: None,
         directory: Some(work),
+        saved: None,
     }
     .nodes()
 }
@@ -238,8 +241,43 @@ pub(crate) fn scan_with_source(work: &Path, kit: &Kit, file: &Path, source: &str
         kit: Some(kit),
         replacement: Some((file, source)),
         directory: None,
+        saved: None,
     }
     .nodes()
+}
+
+/// What a file held when it was last saved, for one that cannot be read now.
+type Saved<'a> = &'a dyn Fn(&Path) -> Option<Vec<u8>>;
+
+/// Every branch, with the ones whose file cannot be read now still in their place: named from what of it can be
+/// read, else from the bytes `saved` last had of it.
+pub(crate) fn scan_readable(
+    work: &store::Directory,
+    kit: &Kit,
+    saved: &dyn Fn(&Path) -> Option<Vec<u8>>,
+) -> Vec<Node> {
+    Scan {
+        work: work.path(),
+        kit: Some(kit),
+        replacement: None,
+        directory: Some(work),
+        saved: Some(saved),
+    }
+    .nodes()
+}
+
+/// A branch's file for a scan that loses none: whatever its bytes say, or what it last said.
+fn whatever_reads(
+    directory: &store::Directory,
+    file: &Path,
+    saved: &dyn Fn(&Path) -> Option<Vec<u8>>,
+) -> Option<String> {
+    let bytes = match directory.read(file) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return None,
+        Err(_) => saved(file).unwrap_or_else(|| HEADLESS_FILE.as_bytes().to_vec()),
+    };
+    Some(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 struct Scan<'a> {
@@ -247,6 +285,7 @@ struct Scan<'a> {
     kit: Option<&'a Kit>,
     replacement: Option<(&'a Path, &'a str)>,
     directory: Option<&'a store::Directory>,
+    saved: Option<Saved<'a>>,
 }
 
 impl Scan<'_> {
@@ -437,7 +476,11 @@ impl Scan<'_> {
             return Some(source.into());
         }
         let source = if let Some(directory) = self.directory {
-            String::from_utf8(directory.read(file.strip_prefix(self.work).ok()?).ok()?).ok()
+            let relative = file.strip_prefix(self.work).ok()?;
+            match self.saved {
+                Some(saved) => whatever_reads(directory, relative, saved),
+                None => String::from_utf8(directory.read(relative).ok()?).ok(),
+            }
         } else {
             fs::read_to_string(file).ok()
         };

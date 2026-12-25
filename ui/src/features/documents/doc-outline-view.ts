@@ -13,7 +13,7 @@ import { OutlineRecorrido } from './outline/outline-recorrido';
 
 /**
  * The Vista of the Escaleta (P19): its two views of the same document, the Recorrido (DocEscaleta) and the Tablero
- * (DocEscaletaTablero), chosen in the bar; under the Recorrido, what the views do not draw stays under «Notas». A work with
+ * (DocEscaletaTablero), chosen in the bar; under the Recorrido, what the views do not draw stays under «Sin clasificar». A work with
  * nothing yet says how to begin. What changed from the Texto or the AI is marked for a moment. A work whose kit has no
  * outline sees its recognised paragraphs as cards, as every document does.
  * Its inputs are the API the frame calls it with: the work, the document, the view's data and the outline the engine read.

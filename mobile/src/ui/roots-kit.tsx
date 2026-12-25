@@ -38,14 +38,14 @@ export function Ini({ text, size = 28, toneAt, ring, testID }: { text: string; s
 }
 
 /** `.vm-hero`: the avatar, the name in Literata and the line that says what it is. */
-export function Hero({ initials, name, line, toneAt }: { initials: string; name: string; line: string; toneAt: number }) {
+export function Hero({ initials, name, line, toneAt, said }: { /** The name as it is drawn, when a result of the search marks it. */ said?: ReactNode; initials: string; name: string; line: string; toneAt: number }) {
   const p = usePalette();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 4, marginHorizontal: 4, marginBottom: 14 }}>
       <Ini text={initials} size={64} toneAt={toneAt} />
       <View style={{ flex: 1 }}>
         <Text accessibilityRole="header" style={[prose(), { fontSize: 28, lineHeight: 34, color: p.ink }]}>
-          {name}
+          {said ?? name}
         </Text>
         <Text style={{ marginTop: 2, fontSize: 14, lineHeight: 20, color: p.ink3 }}>{line}</Text>
       </View>
@@ -54,14 +54,14 @@ export function Hero({ initials, name, line, toneAt }: { initials: string; name:
 }
 
 /** `.vm-tags`: the names a root answers to. */
-export function Tags({ items }: { items: readonly string[] }) {
+export function Tags({ items, draw = (item) => item }: { items: readonly string[]; draw?: (item: string) => ReactNode }) {
   const p = usePalette();
   if (!items.length) return null;
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginHorizontal: 4, marginBottom: 6 }}>
       {items.map((item) => (
         <View key={item} style={{ height: 28, paddingHorizontal: 10, borderRadius: 14, backgroundColor: p.sunk, justifyContent: 'center' }}>
-          <Text style={{ fontSize: 14, color: p.ink2 }}>{item}</Text>
+          <Text style={{ fontSize: 14, color: p.ink2 }}>{draw(item)}</Text>
         </View>
       ))}
     </View>

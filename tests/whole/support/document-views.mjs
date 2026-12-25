@@ -17,7 +17,7 @@ export const PROPOSAL = '**Iris Calloway, más cerca del faro (propuesta).** Que
 export const PROPOSAL_DECIDED = '**Iris Calloway, más cerca del faro (decidido el 19 de diciembre de 2026).** Que sea Iris Calloway quien le lleve a Nora la última carta.';
 /** A decision whose paragraph the author edits in place. */
 export const DECISION = '**Solo lo que dicen las cartas (decidido).** Lo demás lo cuenta el farero.';
-/** A paragraph the Vista does not recognise: it stays under «Notas». */
+/** A paragraph the Vista does not recognise: it stays under «Sin clasificar». */
 export const NOTE = 'Aquí queda lo que se decidió de la temporada, en el orden en que se decidió.';
 
 export const SEED = [

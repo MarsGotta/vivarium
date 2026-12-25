@@ -134,7 +134,7 @@ class Component extends DCLogic {
     const del=B.filter(p=>fe[p.k]===dia).map(p=>({t:nom(p),e:E[es[p.k]],r:p.r,pick:()=>S({sel:p.k,mv:null})})); const e=q?es[q.k]:null;
     return { frase:'La siguiente es 8 (III), el '+sem(fe[17])+' '+fe[17]+'. Si una fecha pasa, no ocurre nada.', dias:D, dt:sem(dia)+' '+dia+(dia===15?' · hoy':''), del, libre:!del.length, mv:mv!=null, mvn:mv!=null?nom(B.find(p=>p.k===mv)):'', nomv:()=>S({mv:null}), cierra:()=>S({sel:null}), mover:()=>S({mv:q.k,sel:null}), yendo:s.yendo?'':undefined,
       aprobar:()=>{const k=q.k; S({yendo:true}); setTimeout(()=>this.setState({yendo:false,es:{...es,[k]:'apr'}}),1400);},
-      d:q?{sobre:q.min?q.min+' min de lectura':'Sin texto todavía',t:nom(q),r:q.r,f:sem(fe[q.k])+' '+fe[q.k]+' de diciembre',e:E[e],s:e==='pub'?'Nada más':e==='apr'?'La publicas tú, en Wattpad':e==='bor'?'Darla por aprobada':'Escribirla',apr:e==='bor',cop:e==='apr',mov:e!=='pub'}:null };
+      d:q?{sobre:q.min?q.min+' min de lectura':'Sin texto todavía',t:nom(q),r:q.r,f:sem(fe[q.k])+' '+fe[q.k]+' de diciembre',e:E[e],s:e==='pub'?'Nada más':e==='apr'?'La publicas tú, donde sueles publicar':e==='bor'?'Darla por aprobada':'Escribirla',apr:e==='bor',cop:e==='apr',mov:e!=='pub'}:null };
   }
 }
 </script>

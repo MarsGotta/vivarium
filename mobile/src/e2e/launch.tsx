@@ -14,6 +14,7 @@ import { nowIso, pinClock, today } from '../model/clock';
 import { Waiting } from '../screens/PairingSheet';
 import { usePalette } from '../theme/palette';
 import { note } from './note';
+import { useSearchSteps } from './search';
 import { firstNote, runSteps } from './notes';
 import { buildOrientation, hold } from './orientation';
 import { parsePlan, type LaunchPlan } from './plan';
@@ -48,6 +49,7 @@ export function E2eLaunch() {
     resolve(held.path, plan.choose, held.id);
     note('notes-choice.json', { ...held, choice: plan.choose });
   }, [plan, state.conflicts, resolve]);
+  useSearchSteps(plan?.search);
   const p = usePalette();
   const insets = useRef<EdgeInsets | null>(null);
   insets.current = useSafeAreaInsets();

@@ -59,6 +59,12 @@ export class Navigator {
   /** A place the lateral opened, so that any view standing in the centre gives way to it. */
   readonly opened = output<void>();
   protected readonly mode = signal<LateralMode>('ramas');
+  protected readonly searchCopy = es.search;
+  protected readonly searching = this.views.searchOpen;
+
+  protected search(): void {
+    this.shell.run('search');
+  }
   protected readonly chat = inject(ChatStore);
   private readonly comments = inject(CommentsStore);
   private readonly engine = inject(Engine);

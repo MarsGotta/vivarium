@@ -19,6 +19,8 @@ const bundle = await build({
   minify: true,
   legalComments: 'none',
   define: { 'process.env.NODE_ENV': '"production"' },
+  // TipTap and ProseMirror are the desktop's own copy: the page and the editor it wraps must share one.
+  nodePaths: [join(root, '..', 'ui', 'node_modules')],
 });
 const script = bundle.outputFiles[0].text.replaceAll('</script', '<\\/script');
 

@@ -1646,7 +1646,7 @@ export interface FolderPreview { path: string, folder: string, keepsVersions: bo
 
 export interface SpaceChoice { folder: string, name: string | null, versions: boolean, }
 
-export type RevealTarget = { "kind": "space" } | { "kind": "work", workId: string, } | { "kind": "branch", workId: string, branchId: string, } | { "kind": "root", workId: string, rootId: string, } | { "kind": "partCover", workId: string, branchId: string, } | { "kind": "file", path: string, };
+export type RevealTarget = { "kind": "space" } | { "kind": "work", workId: string, } | { "kind": "branch", workId: string, branchId: string, } | { "kind": "root", workId: string, rootId: string, } | { "kind": "partCover", workId: string, branchId: string, } | { "kind": "outputs", workId: string, branchId: string, } | { "kind": "file", path: string, };
 
 export type SystemPane = "microphone" | "spokenContent";
 
@@ -3236,7 +3236,7 @@ readings: ReadingDone[],
  */
 changed: number, }
 
-export type HealthFinding = { "kind": "missingFile", path: string, } | { "kind": "malformedRoot", path: string, } | { "kind": "unreadable", place: PlaceKind, id: string, title: string, } | { "kind": "brokenLink", rootId: string, rootName: string, target: string, editable: boolean, } | { "kind": "aliasInName", alias: string,
+export type HealthFinding = { "kind": "missingFile", path: string, } | { "kind": "missingCover", branchId: string, title: string, } | { "kind": "malformedRoot", path: string, } | { "kind": "unreadable", place: PlaceKind, id: string, title: string, } | { "kind": "brokenLink", rootId: string, rootName: string, target: string, editable: boolean, } | { "kind": "aliasInName", alias: string,
 /**
  * The root that declares the alias, by its name and its id.
  */
@@ -3568,7 +3568,11 @@ entries: NotebookEntry[],
 /**
  * The roots that declare what the section is about, for a kind the kit keeps in roots too.
  */
-ledger: LedgerRow[], }
+ledger: LedgerRow[],
+/**
+ * The notes that are there and cannot be read; only the notes' section has any.
+ */
+unreadable: UnreadableNote[], }
 
 export interface NotebookEntry {
 /**
@@ -3591,6 +3595,18 @@ title: string,
  * The day it is about, as the author wrote it.
  */
 date: string | null,
+/**
+ * When the author last edited it, for a note she has edited.
+ */
+edited: string | null,
+/**
+ * Whether it is a note with no title of its own: `title` is then its first sentence.
+ */
+untitled: boolean,
+/**
+ * A few plain words of its text, for a note's line in the list.
+ */
+excerpt: string,
 /**
  * The branch it is about, when it is linked to one.
  */
@@ -3723,6 +3739,70 @@ text: string | null,
  * The pictures, sounds and films, all of them, in order.
  */
 media: EntryMedia[] | null, }
+
+export interface UnreadableNote {
+/**
+ * The file's id in the work.
+ */
+id: string,
+/**
+ * The file's name, without its ending.
+ */
+title: string, }
+
+export interface NotePart {
+/**
+ * The words that name who speaks; none in a note of her own.
+ */
+speaker: string | null,
+/**
+ * Whether the author says it.
+ */
+mine: boolean,
+/**
+ * Whether it is a proposal the conversation held.
+ */
+proposal: boolean,
+/**
+ * Its text, as the editor shows it.
+ */
+blocks: Block[], }
+
+export interface NotePage {
+/**
+ * Its line in the list.
+ */
+entry: NotebookEntry,
+/**
+ * The file as read: what her edits are applied to.
+ */
+source: string,
+/**
+ * The title she gave it; empty when she gave none.
+ */
+title: string,
+/**
+ * Its text, in order.
+ */
+parts: NotePart[], }
+
+export interface NoteDraft {
+/**
+ * The hash of the file as it is on disk, as far as the page knows.
+ */
+revision: string,
+/**
+ * The file as the page opened it: the blocks of the edits are blocks of this text.
+ */
+source: string,
+/**
+ * Her title; empty for none.
+ */
+title: string,
+/**
+ * The blocks of each part, all of them.
+ */
+parts: BlockEdit[][], }
 
 export interface LedgerRow {
 /**
@@ -4619,6 +4699,167 @@ confirm: PairingConfirm | null,
  */
 listening: boolean, }
 
+export type SearchArea = "branches" | "roots" | "tree" | "notebook" | "conversations";
+
+export interface SearchCounts { total: number, branches: number, roots: number, tree: number, notebook: number, conversations: number, }
+
+export interface SearchReport { counts: SearchCounts,
+/**
+ * The places that have results, in the order they are shown.
+ */
+areas: SearchAreaResults[],
+/**
+ * When a phrase of several words is nowhere: the words of it worth looking for alone, with how many
+ * results each has, leaving out those with none.
+ */
+words: SearchWordCount[],
+/**
+ * What could not be looked at. Everything else was.
+ */
+unread: SearchUnread[], }
+
+export interface SearchAreaResults { area: SearchArea, count: number,
+/**
+ * With more than fifty results in the parts or the roots, they fold: the parts by the branch of the top
+ * level, the roots by their type. `results` is empty then, and each group's come by `search_page`.
+ */
+groups: SearchGroup[],
+/**
+ * The first fifty, in order.
+ */
+results: SearchResult[], }
+
+export interface SearchGroup {
+/**
+ * The branch's id, or the root type's.
+ */
+id: string,
+/**
+ * The branch's label («1 · La marea»), or the type's plural as the kit says it.
+ */
+label: string,
+/**
+ * The branch's title without its number, when it has one.
+ */
+title: string | null, count: number, }
+
+export interface SearchPage { total: number, results: SearchResult[], }
+
+export interface SearchResult {
+/**
+ * Its place among all the results of the search, from 0.
+ */
+ordinal: number, place: SearchPlace,
+/**
+ * Where in that place the sentence is.
+ */
+at: SearchSpot,
+/**
+ * In a document, the bold words or the heading the sentence stands under.
+ */
+section: string | null,
+/**
+ * The sentence as it is shown, with no Markdown.
+ */
+text: string,
+/**
+ * Where each match stands in `text`, in UTF-16 code units.
+ */
+matches: SearchRange[],
+/**
+ * The sentence before it in the same file.
+ */
+before: SearchContext | null,
+/**
+ * The sentence after it.
+ */
+after: SearchContext | null, }
+
+export interface SearchRange { start: number, end: number, }
+
+export interface SearchContext { text: string, at: SearchSpot, }
+
+export type SearchPlace = { "area": "branches", branchId: string,
+/**
+ * The branch's own label, «Parte (III)».
+ */
+label: string,
+/**
+ * How a line names it in short, «8 · Nora (III)».
+ */
+short: string,
+/**
+ * The label of the branch it sits in.
+ */
+parentLabel: string | null,
+/**
+ * The branch of the top level it belongs to, itself when it is one.
+ */
+groupId: string, groupLabel: string,
+/**
+ * That branch's title without its number.
+ */
+groupTitle: string | null, status: NodeStatus | null, } | { "area": "roots", rootId: string, name: string, typeId: string,
+/**
+ * The type's singular, as the kit says it.
+ */
+typeLabel: string,
+/**
+ * The status its header gives, as written.
+ */
+status: string | null, } | { "area": "tree", documentId: string, document: DocumentKind,
+/**
+ * What the work calls it, when it names it (the outline).
+ */
+name: string | null, } | { "area": "notebook", entryId: string,
+/**
+ * `decision`, `revision`, `note` or one the kit adds.
+ */
+entryKind: string,
+/**
+ * The kit's name for that kind, when it gives one.
+ */
+kindLabel: string | null, title: string, date: string | null, state: string | null, retired: boolean, } | { "area": "conversations", conversationId: string, title: string, updatedAt: string, };
+
+export type SearchSpeaker = { "kind": "author" } | { "kind": "assistant", model: string | null, };
+
+export type SearchSpot = { "kind": "name" } | { "kind": "alias" } | { "kind": "title" } | { "kind": "field", key: string, label: string | null, } | { "kind": "block",
+/**
+ * The id the block has when the file is opened.
+ */
+id: string,
+/**
+ * Its position among the file's blocks, from 0.
+ */
+index: number,
+/**
+ * Where the sentence starts in the block's shown text (a list's or table's lines joined by a line
+ * break), in UTF-16 code units: a match is at `offset` plus its range.
+ */
+offset: number, } | { "kind": "message", turnId: string, speaker: SearchSpeaker,
+/**
+ * Where the sentence starts in the message's shown text, as in a block.
+ */
+offset: number, };
+
+export interface SearchWordCount {
+/**
+ * The word as it was asked, in lower case.
+ */
+word: string, count: number, }
+
+export interface SearchUnread { area: SearchArea, id: string,
+/**
+ * For a part, its short label; for a root or an entry, its name; else the file's.
+ */
+label: string,
+/**
+ * For a part, the label of the branch it sits in.
+ */
+parentLabel: string | null, }
+
+export type SearchRecheck = { "state": "same", result: SearchResult, } | { "state": "changed", result: SearchResult, } | { "state": "noLongerSays" } | { "state": "gone" } | { "state": "unread" };
+
 export type MigrationStage = "ready" | "proposal" | "applying" | "interrupted" | "done";
 
 export interface MigrationOffer {
@@ -5109,6 +5350,8 @@ export interface Calendar {
  */
 entries: CalendarEntry[], }
 
+export type OutputFormat = "html" | "pdf";
+
 export interface OutputsReceipt {
 /**
  * The folder they were written to; none when the author has not chosen one yet and nothing
@@ -5119,6 +5362,10 @@ folder: string | null,
  * The names of the files written, the HTML first.
  */
 files: string[],
+/**
+ * The ones that could not be written: the other stays saved.
+ */
+failed: OutputFormat[],
 /**
  * Whether the decision log holds the entry for them.
  */

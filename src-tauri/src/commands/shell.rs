@@ -3,7 +3,7 @@
 use super::{Reply, blocking};
 use crate::{finder, shell};
 use tauri::{AppHandle, State};
-use vivarium_engine::{ApiError, Engine, ErrorCode, RevealTarget, SystemPane};
+use vivarium_engine::{ApiError, Engine, EngineError, ErrorCode, RevealTarget, SystemPane};
 
 area! {
     reveal_in_finder,
@@ -109,14 +109,45 @@ async fn reveal_in_finder(engine: State<'_, Engine>, target: RevealTarget) -> Re
 /// Opens a file of the space in the program the Mac assigns to it.
 #[tauri::command]
 async fn open_in_default_app(engine: State<'_, Engine>, target: RevealTarget) -> Reply<()> {
+    openable(&target).map_err(|error| error.to_api())?;
     blocking(&engine, move |engine| {
         finder::open(&engine.reveal_path(&target)?)
     })
     .await
 }
 
+/// What was saved of a part sits in a folder a setting names: it is shown in the Finder, never opened.
+fn openable(target: &RevealTarget) -> Result<(), EngineError> {
+    match target {
+        RevealTarget::Outputs { .. } => Err(EngineError::Invalid(
+            "what was saved is only shown in the Finder".to_owned(),
+        )),
+        _ => Ok(()),
+    }
+}
+
 /// Opens a page of System Settings.
 #[tauri::command]
 async fn open_system_settings(pane: SystemPane) -> Reply<()> {
     finder::settings(pane).map_err(|error| error.to_api())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_was_saved_is_never_opened_in_a_program() {
+        let part = || "branches/part-2.md".to_owned();
+        let saved = RevealTarget::Outputs {
+            work_id: "tidewater".to_owned(),
+            branch_id: part(),
+        };
+        assert!(matches!(openable(&saved), Err(EngineError::Invalid(_))));
+        let branch = RevealTarget::Branch {
+            work_id: "tidewater".to_owned(),
+            branch_id: part(),
+        };
+        assert!(openable(&branch).is_ok());
+    }
 }

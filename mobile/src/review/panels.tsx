@@ -13,6 +13,10 @@ import { IconButton } from '../ui/kit';
 import { openByGroup, publishModel } from '../model/check';
 import type { Outcome } from '../model/waits';
 import { PublishBody, ReviewBody } from './check';
+import { Takeaway } from './takeaway';
+import type { CoverController } from './use-cover';
+import type { OutputsController } from './use-outputs';
+import { Sheet } from '../ui/sheet';
 import { CommentsBody } from './comments';
 import { PhoneSheet, SidePanel } from './frame';
 import type { ChatPlace } from './chat-place';
@@ -69,6 +73,9 @@ export interface ReviewPanelProps {
   readonly reading: ReadingController;
   readonly spelling: SpellingController;
   readonly publish: ReturnType<typeof usePublish>;
+  /** «Guardar en HTML y PDF…» and the header image, as publishing offers them. */
+  readonly outputs: OutputsController;
+  readonly cover: CoverController;
   readonly catalogue: RootCatalogue | null;
   /** The roots were asked for and could not be read. */
   readonly rootsUnread: boolean;
@@ -123,10 +130,11 @@ function Publish(props: ReviewPanelProps) {
     last: props.reading.last,
   });
   const branch = { label: props.label, level: { gender: props.gender, noun: props.noun } } as Parameters<typeof copyNotice>[0];
+  const header = info.info.cover !== null;
   const copy = async (): Promise<Outcome> => {
     const out = await publish.copy();
     if (out.kind !== 'done') return { failed: copyNotice(branch, out.kind === 'stale' ? 'outside' : 'failed') };
-    setNotice(copyNotice(branch, out.receipt as CopyReceipt));
+    setNotice(copyNotice(branch, out.receipt as CopyReceipt, header));
     return undefined;
   };
   const confirm = async (): Promise<Outcome> => {
@@ -134,7 +142,8 @@ function Publish(props: ReviewPanelProps) {
     if (marked === 'done') props.onMarked();
     return outcomeOf(marked);
   };
-  return <PublishBody model={model} notice={notice} onCopy={copy} onReview={() => props.onOpen('review')} onConfirm={confirm} />;
+  const takeaway = <Takeaway branch={branch} outputs={props.outputs} cover={props.cover} />;
+  return <PublishBody model={model} notice={notice} takeaway={takeaway} onCopy={copy} onReview={() => props.onOpen('review')} onConfirm={confirm} />;
 }
 
 export function ReviewPanel(props: ReviewPanelProps) {
@@ -193,6 +202,24 @@ export function ReviewPanel(props: ReviewPanelProps) {
 
   const named = panel === 'review' ? es.review.action : panel === 'publish' ? words.publish.title : panel === 'insert' ? words.insert.title : words.mention.title;
 
+  const headed = panel === 'comments' ? words.commentsHead : panel === 'mention' || panel === 'insert' ? named : `${named} · ${props.label}`;
+
+  // Publishing is a sheet in the middle of the iPad's window, over the part.
+  if (wide && panel === 'publish') {
+    return (
+      <Sheet testID="panel-publish" window onClose={props.onClose}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+          <View style={{ width: 44 }} />
+          <Text accessibilityRole="header" numberOfLines={1} style={{ flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '600', color: p.ink }}>
+            {headed}
+          </Text>
+          <IconButton name="x" label={words.close} onPress={props.onClose} testID="panel-close" />
+        </View>
+        {body}
+      </Sheet>
+    );
+  }
+
   if (wide) {
     const header =
       panel === 'comments' ? (
@@ -221,10 +248,9 @@ export function ReviewPanel(props: ReviewPanelProps) {
     );
   }
 
-  const top = panel === 'comments' ? (props.tab === 'chat' ? 130 : 250) : panel === 'review' ? 110 : panel === 'publish' ? 320 : panel === 'insert' ? 150 : 330;
-  const title = panel === 'comments' ? words.commentsHead : panel === 'mention' || panel === 'insert' ? named : `${named} · ${props.label}`;
+  const top = panel === 'comments' ? (props.tab === 'chat' ? 130 : 250) : panel === 'review' ? 110 : panel === 'publish' ? 150 : panel === 'insert' ? 150 : 330;
   return (
-    <PhoneSheet visible onClose={props.onClose} top={top} title={title} center={panel === 'comments' ? <CommentsSeg width={240} count={open} tab={props.tab} onTab={props.onTab} /> : undefined} testID={`panel-${panel}`}>
+    <PhoneSheet visible onClose={props.onClose} top={top} title={headed} center={panel === 'comments' ? <CommentsSeg width={240} count={open} tab={props.tab} onTab={props.onTab} /> : undefined} testID={`panel-${panel}`}>
       {body}
     </PhoneSheet>
   );

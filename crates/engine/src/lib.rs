@@ -79,6 +79,7 @@ mod undo;
 mod voice;
 mod who_knows;
 mod word_look_up;
+mod work_search;
 mod work_types;
 
 pub use additions::{
@@ -146,6 +147,7 @@ pub use engine::{
 };
 pub use engine::{LastReading, ReadingDone, ReadingRequest};
 pub use engine::{MergedNotes, Note, NoteConflict, PartNotes, PhoneRecord};
+pub use engine::{NoteDraft, NotePage, NotePart};
 pub use engine::{OutsidePassage, OutsidePiece, OutsidePieceKind};
 pub use engine::{compose_markdown, markdown_blocks};
 pub use error::EngineError;
@@ -196,14 +198,14 @@ pub use migration::{
     MigrationProblem, MigrationReport, MigrationStage, NameSource, PlaceLevel, PlanHow, PlanKind,
     PlanRow, PlannedWork, SpaceName, SpacePlan, UnreadableFile, WorkHow,
 };
-pub use notebook::{NotebookEdit, NotebookEntry};
+pub use notebook::{NotebookEdit, NotebookEntry, UnreadableNote};
 pub use outline_view::{
     OutlineBreak, OutlineChange, OutlineGroup, OutlineLine, OutlineMark, OutlineMoveCheck,
     OutlineNaming, OutlineNarrator, OutlineReceipt, OutlineRoot, OutlineRuleView, OutlineRulesView,
     OutlineSegment, OutlineState, OutlineStation, OutlineThreadType, OutlineUnit, OutlineView,
     OutlineVoice, SchemeStation, ThreadAt,
 };
-pub use outputs::OutputsReceipt;
+pub use outputs::{OutputFormat, OutputsReceipt};
 pub use outside_files::{OutsideFile, OutsideKind, OutsideNotice};
 pub use payload::{
     AddOption, AddParent, AddedBranch, ApiError, ArchivedBranch, Block, BlockEdit, BranchMove,
@@ -255,3 +257,8 @@ pub use who_knows::{
 #[cfg(debug_assertions)]
 pub use word_look_up::fixed_definition;
 pub use word_look_up::{EditAction, LookUpIn, PasteOffer, WordEntry, look_up_address, word_entry};
+pub use work_search::{
+    SearchArea, SearchAreaResults, SearchContext, SearchCounts, SearchGroup, SearchPage,
+    SearchPlace, SearchRange, SearchRecheck, SearchReport, SearchResult, SearchSpeaker, SearchSpot,
+    SearchUnread, SearchWordCount,
+};

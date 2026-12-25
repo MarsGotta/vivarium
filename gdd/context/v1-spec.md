@@ -13,7 +13,7 @@ Vivarium is a desktop application for writing alongside an AI editorial team, wi
 
 This document is the brief for the agent that designs the interface with Kimen. It describes what is seen, what has to happen in each case and how the engine works underneath, so that the design fits what the engine can do. The design is already done: the Design section points to the canvas.
 
-**Who v1 is for.** One person: the author, who writes serialized fiction in Spanish under a pen name and publishes it on Wattpad. There are no Vivarium accounts, no sync across computers, and no several people working at the same time.
+**Who v1 is for.** One person: the author, who writes serialized fiction in Spanish under a pen name and publishes it online by hand. There are no Vivarium accounts, no sync across computers, and no several people working at the same time.
 
 **What it does.**
 
@@ -36,7 +36,7 @@ The full vision, with market and business, is in earlier research notes, not in 
 
 ## Vocabulary
 
-Vivarium speaks in botanical language, the same that Zeeds, the future reading network, will use. The interface uses the Spanish names; code and files use the internal names. In the interface, each term carries a "?" icon with its definition and sits next to a concrete word («Ramas · Episodios, capítulos y partes», "Branches · Episodes, chapters and parts"; «Raíces · Fuente de la verdad», "Roots · Source of truth"). The welcome screen introduces Árbol, Semilla, Rama, Raíz and Especie in "How we talk here". Verbs stay plain: write, review, publish. In v1, Hoja (leaf) and Bosque (forest) are not used: on screen the app says «comentario» (comment) and «Wattpad».
+Vivarium speaks in botanical language, the same that Zeeds, the future reading network, will use. The interface uses the Spanish names; code and files use the internal names. In the interface, each term carries a "?" icon with its definition and sits next to a concrete word («Ramas · Episodios, capítulos y partes», "Branches · Episodes, chapters and parts"; «Raíces · Fuente de la verdad», "Roots · Source of truth"). The welcome screen introduces Árbol, Semilla, Rama, Raíz and Especie in "How we talk here". Verbs stay plain: write, review, publish. In v1, Hoja (leaf) and Bosque (forest) are not used: on screen the app says «comentario» (comment) and «donde publiques», without naming any platform.
 
 | In the app (UI, Spanish) | Internal name | What it is | In *Tidewater* |
 | --- | --- | --- | --- |
@@ -82,10 +82,13 @@ v1 covers the complete cycle of one part of the novel, end to end, with the mini
 - Craft metrics per part: sentence rhythm, dialogue ratio and repetitions, with no score.
 - Reading time for each part and a planned delivery date, with no notices.
 - Light, dark or system appearance.
+- Searching the whole work, without AI.
+- Notes in the Notebook, with the conversations of the chat that were kept.
+- An optional header image on each part, and saving the part as HTML and PDF.
 
 **Out of v1**
 
-- Publishing from Vivarium, to Wattpad or to Zeeds. The author copies the text from the editor and publishes by hand.
+- Publishing directly from Vivarium. The author copies the text from the editor and publishes by hand.
 - The author's social media and brand. They stay in their folder and Vivarium does not touch them.
 - The Poetry, Short story and Technical writing Kits.
 - Accounts, sync, collaboration between people, mobile and web.
@@ -100,17 +103,17 @@ The author connects the AI and chooses a work only once; from then on everything
 
 > Diagram not included in this copy: "v1 journey: 4 entry screens and the 6 steps of the cycle".
 
-Step 5 ends outside Vivarium: the author publishes on Wattpad and comes back to mark the part as published, which opens the cycle close. Chat, roots, maps, metrics, voice and health open at any step without leaving the work.
+Step 5 ends outside Vivarium: the author publishes where they usually do and comes back to mark the part as published, which opens the cycle close. Chat, roots, maps, metrics, voice and health open at any step without leaving the work.
 
 ## Navigation
 
 Every thing has a fixed place. The lateral never goes away, with the Tree fixed at its top and three tabs below it, and the bar at the top carries Map, Metrics and the actions of what is open. The first version was decided on 13 December 2026, and this one on the 24th, after using the app.
 
 - **Bar:** back and forward, where you are (tree, section and item), Map and Metrics always in view, and the actions of what is open, all with text. Review, Draft and Mark as published only come out with a draft part open. There is no "More views" menu.
-- **Lateral:** at the top, the Tree, always fixed: Zeed, Tone, Outline and Where we are. Below it, three tabs. When it scrolls, the Tree, the tabs and the header of the current group stay at the top.
+- **Lateral:** at the top, Search (P24) and the Tree, always fixed: Zeed, Tone, Outline and Where we are. Below it, three tabs. When it scrolls, the Tree, the tabs and the header of the current group stay at the top.
   - **Branches,** to write: the episodes, chapters and parts.
   - **Roots,** the world of the work: the views Timeline, Who knows what and Canon, and below them the roots by type, with a search box.
-  - **Notebook,** the memory of the work: Decisions, Revisions and Deliveries.
+  - **Notebook,** the memory of the work: Decisions, Revisions, Notes and Deliveries.
 - **Centre:** what is opened from the lateral or the bar, be it a part, a root, a view or a page of the Notebook.
 - **Panel:** Chat and Comments. Review, Versions and the detail of the map take it for a while, and then it returns.
 - **Status bar:** saving, AI and dictation. It only shows notices that ask for something.
@@ -151,7 +154,7 @@ The iPhone and the iPad have no hover: a tap opens the same explanation in a she
 
 ## Screen by screen
 
-v1 has twenty-three screens or panels, and the workspace of a work (P5) is where almost all the time is spent. Each entry says what it is for, what is seen, what can be done and which states need to be designed. The identifiers (P1, P2…) are the ones the scenarios use.
+v1 has twenty-four screens or panels, and the workspace of a work (P5) is where almost all the time is spent. Each entry says what it is for, what is seen, what can be done and which states need to be designed. The identifiers (P1, P2…) are the ones the scenarios use.
 
 ### P1 · Welcome and connections
 
@@ -211,6 +214,8 @@ v1 has twenty-three screens or panels, and the workspace of a work (P5) is where
 - **The work's documents:** Zeed, Tone, Outline and Where we are (in the Tree) and the Practice guide open in View: without reading time, without "Point of view" and without the card Prepare. The panel opens closed. What each one is like is in P19.
 - **States:** empty work (invites creating the first branch), empty branch (offers to write or to request a draft), AI working (discreet indicator in the status bar, never blocks the editor), external changes detected, no AI (a neutral state, "You write without AI", never in red), and published part (a line with a padlock and "Edit anyway").
 - **Prepare:** when an unfinished branch is opened, a collapsible card above the text shows the episode plan, who appears according to that plan and the mentions in the text (with their relationships and what each one knows), and what to practice according to the practice guide. It is folded to one line and has no tab in the panel.
+- **Header image:** each part can carry one, above the title. "Add a header image" comes out when hovering over the title and is in ⋯ of the part. It is dragged, pasted or chosen; JPG, PNG, HEIC, GIF and WebP are valid. It is seen whole, never cropped, 320 px high at most. Hovering over it brings out Change, Describe (for whoever cannot see it), Show in the Finder and Remove. Changing and removing it can be undone, so they do not ask. In a published part only Show in the Finder comes out. It is not shown in focus mode and does not count for the reading time. On the iPhone, a tap opens those actions; on the iPhone and the iPad "Save to Photos" replaces the Finder, and it can be chosen from Photos, from Files, or taken with the camera.
+- **States of the header image:** without an image, choose, with an image dragged over it, saving, in place, hovered, describe, changed, removed, the file is not an image, it could not be saved, and it cannot be found (Look for it or Remove; it comes out in Health too).
 - **Practice guide and practice log:** they are author-space documents and open in the editor, like any other document, never as Markdown in a text box. They are reached from the menu of the author space.
 
 ### P6 · A root
@@ -259,7 +264,10 @@ v1 has twenty-three screens or panels, and the workspace of a work (P5) is where
 - **Purpose:** take a part as published knowing what is still open.
 - **Where it opens:** from the bar, in a dialog over the part. Reviewing is no longer a step that has to come first.
 - **Still open:** the misspellings and the unresolved comments, per label, and whether the text has changed since the last reading, with a button that leads to Review. Nothing blocks: the author decides when it is ready.
-- **Publishing:** Mark as published opens a dialog with Copy text for publishing, which copies italics, bold and dialogue dashes ready to paste into Wattpad, together with the reading time. A notice confirms the copy: "Part (II) copied · about 7 min read". The working blocks and the images are not copied, and the notice says which were left out; the images are placed by hand in Wattpad.
+- **Publishing:** Mark as published opens a dialog with Copy text for publishing, which copies italics, bold and dialogue dashes ready to paste wherever the author publishes, together with the reading time. A notice confirms the copy: "Part (II) copied · about 7 min read". The working blocks and the images are not copied, and the notice says which were left out; the images are uploaded by hand where it is published.
+- **HTML and PDF:** in the same dialog, "Save as HTML and PDF…", with its explanation: an HTML to paste where it is published and a PDF to read on the phone, with the same text and without the title, scene marks or notes. It asks for the folder and remembers the last one. While it saves, the button waits; at the end a notice says "HTML and PDF saved", with Show in the Finder. If one fails, it says which and offers to try again. On the iPhone and the iPad they go to Files.
+- **If the part has a header image:** the dialog shows it, says to upload it where the part is published, at the start, and offers Show in the Finder (Save to Photos on the iPhone and the iPad). It goes neither in the copied text, nor in the HTML, nor in the PDF, and the notice says so: "Part (III) copied, without the header image". Without an image, that line does not come out.
+- **No platform is named.** The dialog says that Vivarium does not publish for the author, who does it where they usually do and comes back to mark the part.
 
 ### P11 · Cycle close
 
@@ -309,13 +317,18 @@ v1 has twenty-three screens or panels, and the workspace of a work (P5) is where
 ### P16 · Notebook
 
 - **Purpose:** the working memory of the work: what was decided, what was revised and when each part comes out.
-- **What is seen:** in the lateral, Decisions, Revisions and Deliveries. Where we are is in the Tree, and Metrics in the bar.
-- **Decisions:** each with its title, its state (Up to date, Still to be taken to the text, or Withdrawn), the date and the parts it affects, with a filter by state. Vivarium looks in the whole work for the sentences a decision withdrew and, if any remain, marks it "Still to be taken to the text" with a link to the sentence. Each one opens in place, with Go to the sentence, It is already in the text, Edit and It no longer holds, and can be undone. A new one is written at the top; when it is saved, Vivarium looks for the parts where it shows.
-- **Revisions:** what was reworked in each part and why. When a passage is reworked, Vivarium writes down the change with its date and its before and now; the author writes the reason whenever they want. They are grouped by part and filtered by published parts and without a reason. Each one opens in place, where the reason is written too, links the two versions and the sentence, and can become a decision. A revision tells what was reworked; a decision, what holds from now on.
+- **What is seen:** in the lateral, Decisions, Revisions, Notes and Deliveries. Where we are is in the Tree, and Metrics in the bar.
+- **Decisions:** each with its title, its state (Up to date, Still to be taken to the text, or Withdrawn), the date and the parts it affects, with a filter by state. Vivarium looks in the whole work for the sentences a decision withdrew and, if any remain, marks it "Still to be taken to the text" with a link to the sentence. A click opens it on the right (in a sheet, on the iPhone), with Go to the sentence, It is already in the text, Edit and It no longer holds, and it can be undone. A new one is written at the top; when it is saved, Vivarium looks for the parts where it shows.
+- **Revisions:** what was reworked in each part and why. When a passage is reworked, Vivarium writes down the change with its date and its before and now; the author writes the reason whenever they want. They are grouped by part and filtered by published parts and without a reason. A click opens it on the right (in a sheet, on the iPhone), where the reason is written too; it links the two versions and the sentence, and can become a decision. A revision tells what was reworked; a decision, what holds from now on.
+- **Notes:** loose ideas that do not have a place yet. They decide nothing; what is decided goes in Decisions. The list is on the left and the note on the right. It is filtered by All, Yours and Conversations, only when there are both kinds.
+- **Writing a note:** "Write a note…" opens a blank one, with a title and a text. It is written where it is read, with no edit mode and no save button. Selecting brings out a bar with Bold, Italic, Add to a root and Ask the AI; "/", "+" and the shortcuts work as in a document, and a Markdown sign is never seen. Without a title, the first sentence acts as the title in the list. An empty note is not kept.
+- **A conversation that was kept:** with "Keep as a note in the Notebook", in the menu of the conversation (⋯ or right click). A notice says "Conversation kept in Notes", with Undo. The questions go on the right, with a background and "Tú" above; the answers on the left, without a background and with the name of the AI. Never with ">". It is a copy that can be touched up message by message; the chat does not change. "Open the conversation" opens it in the chat, if it still exists. Keeping it again makes another note.
+- **Removing a note:** "Remove" asks first: the note is deleted and cannot be undone, and the text and the roots do not change. If it is a conversation, it says that the conversation is still in the chat. The focus starts on Cancel.
+- **Notes on the iPhone and the iPad:** they are read, written, removed and conversations are kept, as on the Mac. On the iPhone, Remove is in ⋯ inside the note and by swiping it in the list; keeping a conversation, in ⋯ beside its name. On the iPad they are where they are on the Mac.
 - **Deliveries:** a calendar by month, or a list, with what is published, approved and planned. Hovering over a delivery says what it is about. A click opens its detail on the right, without leaving the calendar: summary, date, where it stands (Draft, Approved, Published) and the actions Take it as approved, Copy for publishing, Open the part and Remove the date.
 - **Moving a delivery to another day:** by dragging it, with "Change" and a click on the new day, or by writing "Friday" or "22". It can always be undone. The published ones do not move. If the change alters the order of publication, it asks whether to move only that one or the ones behind it too. Pressing a free day lets a part without a date be placed there.
 - **If a date passes:** nothing happens, with no notices, red or countdowns. Pressing the delivery offers to move it to today, to remove the date or to say it is already published.
-- **States:** empty notebook, decision with no parts affected, filter with no results, month with no deliveries, day with more than three deliveries, approved part touched afterwards (it returns to draft and says why), and change of date that was not saved (the delivery returns to its day).
+- **States:** empty notebook, decision with no parts affected, filter with no results, month with no deliveries, day with more than three deliveries, approved part touched afterwards (it returns to draft and says why), and change of date that was not saved (the delivery returns to its day). In Notes: empty section, new note, without a title, loading, a note that is not being saved ("Not saved" in the list, and it tries again by itself), a conversation that could not be kept and a note that cannot be read.
 
 ### P17 · Timeline
 
@@ -334,7 +347,7 @@ v1 has twenty-three screens or panels, and the workspace of a work (P5) is where
 ### P19 · The work's documents
 
 - **Purpose:** see the work and its rules at a glance, not only read them. It holds for the Outline, the Zeed, the Tone, Where we are and the Practice guide.
-- **View and Text:** the document is still text. Vivarium draws the view from what is already written: a bold at the start of a paragraph, "(decidido)" or "(propuesta)", roots, parts and dates. What it does not recognise stays in "Notes", at the end of the view. In Text there is a normal editor, with no Markdown symbols. Pressing a text of the view writes right there. "Prepare for the view" proposes the marks an old document lacks, and they are accepted one by one.
+- **View and Text:** the document is still text. Vivarium draws the view from what is already written: a bold at the start of a paragraph, "(decidido)" or "(propuesta)", roots, parts and dates. What it does not recognise stays in "Unclassified", at the end of the view. In Text there is a normal editor, with no Markdown symbols. Pressing a text of the view writes right there. "Prepare for the view" proposes the marks an old document lacks, and they are accepted one by one.
 - **Outline:** two views. *Journey*: the episodes as stops from left to right, with "You are here"; below, lined up with each episode, the chapters with the colour of their point of view, who narrates the day before, the threads and the parts (full published, half draft, empty still to be written); at the foot, the chosen episode part by part. Hovering over an episode, a chapter, a thread or a part says what happens there; pressing an episode opens its parts below; pressing a summary lets it be changed; the "+" between two parts adds another, and each thread can be hidden. *Board*: one column per episode, to move things. What is not published is dragged and can be undone; if it breaks the chronology, it asks whether to change the date too or to leave it as a jump back. Pressing a card lets its summary and its narrator be changed. "Hide published" leaves only what is missing.
 - **Threads of the Outline:** a small dot, the thread shows; a large one, it weighs; a key, a key moment. When a thread is created, the episodes where it stands are pressed: one click shows, two weighs, three is a key moment and four removes it.
 - **States of the Outline:** new work (first episode, or paste an outline), episode with no parts, change that arrived from the Text or from the AI (it is marked for a moment and goes out by itself), and the explanation of the first time.
@@ -416,6 +429,21 @@ v1 has twenty-three screens or panels, and the workspace of a work (P5) is where
 - **It never blocks:** without AI, or with the setting off, the part is approved when the button is pressed.
 - **Afterwards:** if an approved part is changed, it returns to draft and says so, with "See what changed" and "Leave it approved". Correcting a misspelling does not return it. The same reading is also made on an AI draft that has just been accepted, without approving anything.
 
+### P24 · Search the whole work
+
+- **Purpose:** find where the work says something. It looks for what is written, as it is written, without AI. It interprets nothing and replaces nothing.
+- **How to get there:** "Search", always at the top of the lateral; ⇧⌘F from anywhere; Edit › Search the whole work; and the button "Search the whole work" of the chat, which takes the word already written. From focus mode, ⇧⌘F leaves it and, on coming back, the part is where it was and in focus mode again. On the iPhone, a magnifying glass at the top of Branches, Roots and Notebook; on the iPad, one in the bar.
+- **What it is:** a page in the centre, not a window on top. The results stay in view while they are looked at, and Back works as everywhere else.
+- **Where it looks:** in the text of the parts; in the roots, with their name and aliases; in Zeed, Tone, Outline and Where we are; in Decisions, Revisions and Notes; and in the conversations of the chat.
+- **How it looks:** whole words. Several words are looked for one after another. Capitals, accents and the dieresis do not matter; the ñ is another letter. Punctuation and dashes do not count. It starts when the author stops typing, or with ↵.
+- **Results:** each one says where it is and shows the sentence with the word marked. They come in groups: Branches, Roots, Tree, Notebook and Conversations, and inside Branches in reading order. Above them, one filter per place with its number; places without results do not come out.
+- **Hundreds:** with more than 50 in one place they are folded, the text by the first level of the branches and the roots by type. "See more" brings 50 each time. The names of the parts and of the types come from the Kit.
+- **One click** shows the result on the right, with what comes before and after. The arrows ↑ ↓ do it too. The first one is already chosen. On the iPhone a sheet comes up. Below 900 px the detail opens over the list.
+- **Open:** "Open", a double click or ⌘↵ lead to the exact place with the word marked: the paragraph of the part, the field of the root, the card of the document, the entry of the Notebook or the message of the chat.
+- **Coming back:** a strip at the top says "Back to the search", which result this is and out of how many, and has Previous, Next and a × to leave it. The word, the filter, the chosen result and the height of the list are as they were. ⇧⌘F and Back do the same.
+- **The last searches:** the last five of each tree, only on that computer, with "Forget".
+- **States:** nothing written yet, the first time, searching, few results, hundreds, the word is not there, the sentence is not there as written (it offers each word with its number), nothing in the filtered place, one file could not be looked at, the search failed, the sentence has changed, the result no longer exists, and without AI (the same).
+
 ## Design
 
 The v1 design is in the design canvas (private), "Vivarium · v1 macOS": every screen in this document with its dropdowns and its states, on eight pages ordered by the flow. The first page has the scenario index, with links to the artboards where each one is shown.
@@ -427,7 +455,7 @@ The v1 design is in the design canvas (private), "Vivarium · v1 macOS": every s
 
 ## Scenarios
 
-v1 meets 60 scenarios. The original writes them in Gherkin in Spanish so they also serve as acceptance tests; this copy has them in English Gherkin in [v1-scenarios.md](v1-scenarios.md), with the same IDs (E01–E60). In parentheses, the screen where each one happens.
+v1 meets 114 scenarios. The original writes them in Gherkin in Spanish so they also serve as acceptance tests; this copy has them in English Gherkin in [v1-scenarios.md](v1-scenarios.md), with the same IDs (E01–E114). In parentheses, the screen where each one happens.
 
 Project health needs no scenarios of its own: each P15 check shows up as a notice with its fix and never prevents writing.
 

@@ -18,6 +18,9 @@
       ],
       "@ui/*": [
         "../ui/src/*"
+      ],
+      "@tiptap/*": [
+        "../ui/node_modules/@tiptap/*"
       ]
     }
   },

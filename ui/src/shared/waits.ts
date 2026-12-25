@@ -5,6 +5,8 @@ import { WAIT } from '../rules/waits';
 type Waiting = HTMLElement & { loading: boolean; disabled: boolean };
 /** How long after the press the work it asked for may start and still be the button's own. */
 const OWN_PRESS = 1_000;
+/** The last button she pressed: the work that starts now is that one's, not that of a neighbour she pressed just before. */
+let last: HTMLElement | null = null;
 
 /**
  * A button that waits for what it started (EstadosCarga): it cannot be pressed twice, and once the wait is noticed it turns
@@ -30,7 +32,7 @@ export class Waits {
         this.noticed.set(false);
         return;
       }
-      this.own = performance.now() - this.pressedAt < OWN_PRESS;
+      this.own = last === this.button && performance.now() - this.pressedAt < OWN_PRESS;
       const timer = setTimeout(() => this.noticed.set(true), WAIT.quiet);
       onCleanup(() => clearTimeout(timer));
     });
@@ -42,7 +44,11 @@ export class Waits {
   }
 
   private press(event: Event): void {
-    if (this.waits()) event.stopImmediatePropagation();
-    else this.pressedAt = performance.now();
+    if (this.waits()) {
+      event.stopImmediatePropagation();
+      return;
+    }
+    last = this.button;
+    this.pressedAt = performance.now();
   }
 }

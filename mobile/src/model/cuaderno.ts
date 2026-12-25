@@ -1,10 +1,9 @@
 // The pages of the Cuaderno, from the payloads the Mac's own commands return: Decisiones. The rules are the desktop's (`ui/src/rules/notebook.ts`), shared as they are.
 import { es, fill } from '@ui/copy/es';
 import type { Notebook, NotebookEntry, RetiredPlace, WorkView } from '@engine/bindings';
-import { wholeLine, partsOf } from '@ui/features/notebook/notebook-rules';
-import { countStandings, opensInWindow, pendingWhere, placesTelling, standingOf, type DecisionFilter, type Standing, type WorkPlaces } from '@ui/rules/notebook';
+import { decisionFace } from '@ui/features/notebook/notebook-rules';
+import { countStandings, opensInWindow, placesTelling, standingOf, type DecisionFilter, type Standing, type WorkPlaces } from '@ui/rules/notebook';
 
-import { decisionsCopy } from './notebook-copy';
 import { unitOf } from './library';
 
 /** What the bridge sends, as JSON text, for the Cuaderno. */
@@ -24,12 +23,12 @@ export interface DecisionRow {
   readonly standing: Standing;
   /** «Falta llevarla al texto», «Al día», «Retirada». */
   readonly label: string;
-  /** «13 dic». */
-  readonly day: string | null;
-  /** What she decided, in one paragraph. */
-  readonly text: string;
-  /** The places it touches, or where the old version is still told; none when nothing names one. */
-  readonly where: string | null;
+  readonly title: string;
+  /** «13 dic · afecta a 8 (I)». */
+  readonly meta: string;
+  /** What its detail says, and where the old version is still told. */
+  readonly said: string;
+  readonly still: string | null;
 }
 
 const shortMonths: readonly string[] = es.versions.shortMonths;
@@ -53,17 +52,9 @@ export function decisionRows(book: Notebook, retired: readonly RetiredPlace[], w
   const rows = entries.map((entry): DecisionRow => {
     const places = entry.retired || entry.phrases.length === 0 ? [] : placesTelling(retired, entry);
     const standing = standingOf(entry, places);
-    const text = wholeLine(entry) || entry.title;
-    let where: string | null = null;
-    if (standing === 'pending') {
-      const place = pendingWhere(places, work);
-      where = fill(places.length > 1 ? decisionsCopy.contradicts.many : decisionsCopy.contradicts.one, { place });
-    } else {
-      where = partsOf(entry, [], work) || null;
-    }
     const telling = standing === 'pending' ? places : [];
     const place = telling.find((found) => opensInWindow(found, work)) ?? null;
-    return { id: entry.id, entry, place, standing, label: standingLabel(standing), day: dayMonth(entry.date), text, where };
+    return { id: entry.id, entry, place, standing, label: standingLabel(standing), ...decisionFace(entry, standing, telling, work) };
   });
   return [...rows.filter((row) => row.standing === 'pending'), ...rows.filter((row) => row.standing !== 'pending')];
 }
@@ -73,13 +64,14 @@ export interface DecisionTab {
   readonly label: string;
 }
 
-/** The three segments: «Todas · 44», «Por llevar · 2», and the retired, as the desktop narrows them. */
+/** The three filters, «Todas · 44», «Por llevar al texto · 1» and «Retiradas · 1», in the desktop's words. */
 export function decisionTabs(rows: readonly DecisionRow[]): DecisionTab[] {
   const counts = countStandings(rows.map((row) => row.standing));
+  const words = es.notebook.pages;
   return [
-    { filter: 'all', label: `${decisionsCopy.filters.all} · ${counts.all}` },
-    { filter: 'pending', label: `${decisionsCopy.filters.pending} · ${counts.pending}` },
-    { filter: 'retired', label: `${decisionsCopy.filters.retired} · ${counts.retired}` },
+    { filter: 'all', label: fill(words.all, { count: String(counts.all) }) },
+    { filter: 'pending', label: fill(words.pending, { count: String(counts.pending) }) },
+    { filter: 'retired', label: fill(words.retired, { count: String(counts.retired) }) },
   ];
 }
 

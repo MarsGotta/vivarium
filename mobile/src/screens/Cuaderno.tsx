@@ -5,11 +5,13 @@ import { View, useWindowDimensions } from 'react-native';
 
 import { useRead } from '../lib/use-read';
 import { useWork } from '../lib/use-work';
+import { tabs } from '../model/copy';
 import { decisionCount } from '../model/cuaderno';
 import { shellFor } from '../model/layout';
 import { notebook } from '../model/notebook-copy';
 import { WideBar } from '../shell/bar';
 import { Detail, SideRow, SideSec } from '../shell/wide';
+import { Magnifier } from '../search/magnifier';
 import { LargeTitle, NavBar, PhoneBody, PhoneScreen } from '../shell/phone';
 import { NoTree } from './NoTree';
 import { Group, Row, Sec } from '../ui/kit';
@@ -35,7 +37,7 @@ function PhoneCuaderno() {
   if (!hasWork) {
     return (
       <PhoneScreen testID="cuaderno">
-        <NavBar />
+        <NavBar actions={<Magnifier from={{ label: tabs.cuaderno, pathname: '/cuaderno' }} />} />
         <LargeTitle>{notebook.title}</LargeTitle>
         <PhoneBody>
           <NoTree />
@@ -45,7 +47,7 @@ function PhoneCuaderno() {
   }
   return (
     <PhoneScreen testID="cuaderno">
-      <NavBar />
+      <NavBar actions={<Magnifier from={{ label: tabs.cuaderno, pathname: '/cuaderno' }} />} />
       <LargeTitle>{notebook.title}</LargeTitle>
       <PhoneBody>
         <Sec first>{notebook.memory}</Sec>

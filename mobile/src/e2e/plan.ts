@@ -1,5 +1,6 @@
 // The plan of a screenshot launch: where to go, which work to be in and, for the pairing journey, the payload to pair with.
 import type { NoteStep } from './notes';
+import type { SearchSteps } from './search';
 
 export interface LaunchPlan {
   readonly route?: string;
@@ -14,6 +15,8 @@ export interface LaunchPlan {
   readonly sheet?: boolean;
   /** Notes to write and cards to decide on, in order, before the launch's sync. */
   readonly notes?: readonly NoteStep[];
+  /** What she does on the search's page, once the route is shown. */
+  readonly search?: SearchSteps;
   /** Settles the first note that waits on the sheet, as its button does. */
   readonly choose?: 'mine' | 'mac';
 }
@@ -34,7 +37,7 @@ export function parsePlan(text: string): LaunchPlan {
   try {
     const value: unknown = JSON.parse(text);
     if (value === null || typeof value !== 'object') return {};
-    const { route, work, scheme, pair, now, sheet, notes, choose } = value as Record<string, unknown>;
+    const { route, work, scheme, pair, now, sheet, notes, choose, search } = value as Record<string, unknown>;
     return {
       ...(typeof route === 'string' && route.startsWith('/') ? { route } : {}),
       ...(typeof work === 'string' ? { work } : {}),
@@ -44,6 +47,7 @@ export function parsePlan(text: string): LaunchPlan {
       ...(sheet === true ? { sheet } : {}),
       ...(Array.isArray(notes) && notes.every(isStep) ? { notes } : {}),
       ...(choose === 'mine' || choose === 'mac' ? { choose } : {}),
+      ...(search !== null && typeof search === 'object' ? { search: search as SearchSteps } : {}),
     };
   } catch {
     return {};

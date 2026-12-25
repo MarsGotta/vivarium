@@ -1,0 +1,11 @@
+:host { display: flex; min-height: 0; }
+
+.said { flex: none; margin: 18px 0; padding: 18px 0; border: solid var(--vv-line); border-width: 1px 0; font-family: var(--vv-font-prose); font-size: 16px; line-height: 26px; color: var(--vv-ink-2); overflow-wrap: anywhere; }
+.said p { margin: 0 0 10px; }
+.said p:last-child { margin: 0; }
+.said p[data-f] { color: var(--vv-ink); }
+.go { display: flex; align-items: center; gap: 10px; }
+.said-not { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--vv-line); }
+.said-not b { font-weight: 600; }
+.said-not p { margin: 2px 0 0; color: var(--vv-ink-2); }
+.ways { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0 0 -8px; }

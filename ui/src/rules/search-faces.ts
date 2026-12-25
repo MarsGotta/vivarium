@@ -1,0 +1,141 @@
+// Plain TypeScript, no framework: how a result of the search is named, in its row and at the right (P24).
+import { es, fill } from '../copy/es';
+import { stateOf } from './roots-view';
+import type { SearchContext, SearchPlace, SearchResult, SearchSpeaker, SearchSpot, SearchUnread } from '../engine/bindings';
+
+/** What a face needs that the result does not say. */
+export interface FaceWork {
+  /** The icon of each type of root, by its id. */
+  readonly rootIcons: ReadonlyMap<string, string>;
+  /** The word each branch's row says for where it stands, by its id. */
+  readonly statuses: ReadonlyMap<string, string>;
+  /** The name of each document of the work, by its id. */
+  readonly documentNames: ReadonlyMap<string, string>;
+  /** Where each decision stands, by its id, once that is known. */
+  readonly standings: ReadonlyMap<string, string>;
+  /** «hoy», «ayer» or the day, for when a conversation was last written. */
+  readonly when: (updatedAt: string) => string;
+  /** The year it is, to leave it out of a date. */
+  readonly year: number;
+}
+
+export interface Face {
+  readonly icon: string;
+  readonly title: string;
+  readonly small: string;
+}
+
+const TREE_ICONS = { zeed: 'sprout', tone: 'audio-lines', outline: 'list-ordered', whereWeAre: 'map-pin' } as const;
+const NOTEBOOK_ICONS: Record<string, string> = { decision: 'flag', revision: 'history', note: 'sticky-note' };
+
+type Place<A extends SearchPlace['area']> = Extract<SearchPlace, { area: A }>;
+
+const joined = (...parts: readonly (string | null | undefined)[]): string => parts.filter(Boolean).join(' · ');
+
+/** «13 de diciembre», with its year when it is not this one. */
+export function dayOfEntry(date: string | null, year: number): string {
+  const [, of, month, day] = /^(\d{4})-(\d{2})-(\d{2})/.exec(date ?? '') ?? [];
+  if (!of) return date ?? '';
+  const values = { day: String(Number(day)), month: es.when.months[Number(month) - 1] ?? '', year: of };
+  return fill(Number(of) === year ? es.search.date : es.search.dateOfYear, values);
+}
+
+export function notebookKind(place: Place<'notebook'>): string {
+  const known = es.search.notebookKinds as Record<string, string | undefined>;
+  return known[place.entryKind] ?? place.kindLabel ?? place.entryKind;
+}
+
+/** What the branch sits in: the top level it belongs to, by its title when it has one; nothing for a top level itself. */
+function inBranch(place: Place<'branches'>): string | null {
+  return place.groupId === place.branchId ? null : place.groupTitle ?? place.groupLabel;
+}
+
+function conversationWhen(updatedAt: string, work: FaceWork): string {
+  const when = work.when(updatedAt);
+  return fill(when === es.when.today || when === es.when.yesterday ? es.search.conversationOf : es.search.conversation, { when });
+}
+
+/** A document as the work names it, or as the app does. */
+function documentTitle(place: Place<'tree'>, work: FaceWork): string {
+  return work.documentNames.get(place.documentId) ?? place.name ?? es.documents[place.document];
+}
+
+/** The row of a result: what it is in, and the little said beside it. */
+export function faceOf(result: SearchResult, work: FaceWork): Face {
+  const place = result.place;
+  switch (place.area) {
+    case 'branches':
+      return { icon: 'file-text', title: place.short, small: joined(inBranch(place), work.statuses.get(place.branchId)) };
+    case 'roots':
+      return { icon: work.rootIcons.get(place.typeId) ?? 'file-text', title: place.name, small: joined(place.typeLabel, stateOf(place.status)) };
+    case 'tree':
+      return { icon: TREE_ICONS[place.document], title: documentTitle(place, work), small: result.section ?? '' };
+    case 'notebook':
+      return { icon: NOTEBOOK_ICONS[place.entryKind] ?? 'notebook', title: notebookKind(place), small: joined(dayOfEntry(place.date, work.year), work.standings.get(place.entryId)) };
+    case 'conversations':
+      return { icon: 'messages-square', title: place.title, small: conversationWhen(place.updatedAt, work) };
+  }
+}
+
+export interface Head {
+  readonly over: string;
+  readonly title: string;
+}
+
+/** The two lines over a result's sentences at the right. */
+export function headOf(result: SearchResult, work: FaceWork): Head {
+  const place = result.place;
+  switch (place.area) {
+    case 'branches':
+    case 'roots':
+      return { over: faceOf(result, work).small, title: faceOf(result, work).title };
+    case 'tree':
+      return { over: joined(documentTitle(place, work), result.section), title: documentTitle(place, work) };
+    case 'notebook':
+      return { over: joined(notebookKind(place), dayOfEntry(place.date, work.year)), title: place.title };
+    case 'conversations':
+      return { over: conversationWhen(place.updatedAt, work), title: place.title };
+  }
+}
+
+/** The name a sentence about the file uses: «8 (III)», a root's name, an entry's title. */
+export function shortName(place: SearchPlace, work: FaceWork): string {
+  switch (place.area) {
+    case 'branches':
+      return place.short.split(' · ')[0] ?? place.short;
+    case 'roots':
+      return place.name;
+    case 'tree':
+      return documentTitle(place, work);
+    case 'notebook':
+    case 'conversations':
+      return place.title;
+  }
+}
+
+function speaker(who: SearchSpeaker): string {
+  if (who.kind === 'author') return es.search.you;
+  const names = es.settings.modelNames as Record<string, string | undefined>;
+  return names[who.model ?? ''] ?? es.chat.ai;
+}
+
+/** A sentence with what it is in its file: a field's label, who speaks. */
+export function saidAs(text: string, at: SearchSpot): string {
+  if (at.kind === 'message') return fill(es.search.said, { who: speaker(at.speaker), text });
+  if (at.kind !== 'field') return text;
+  const own = es.search.fields as Record<string, string | undefined>;
+  const label = at.label ?? own[at.key];
+  return label ? fill(es.search.field, { label, text }) : text;
+}
+
+/** The sentence before or after a result, as it is read at the right. */
+export function contextLine(context: SearchContext | null): string | null {
+  return context ? saidAs(context.text, context.at) : null;
+}
+
+/** «5 (II)», «5 (II) y 6 (I)»: what could not be looked at. */
+export function unreadNames(unread: readonly SearchUnread[]): string {
+  const names = unread.map((one) => one.label || es.search.areas[one.area]);
+  const last = names.pop() ?? '';
+  return names.length ? `${names.join(', ')}${es.search.and}${last}` : last;
+}

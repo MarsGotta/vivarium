@@ -39,8 +39,8 @@ export class ConversationsStore {
   async saveAsNote(id: string): Promise<void> {
     this.chat.issue.set(null);
     // One notice at a time: what she has just done takes the place of the one before.
-    if (await this.notebook.keepConversation(id)) this.chat.deleted.set(null);
-    else this.chat.issue.set('note');
+    this.chat.deleted.set(null);
+    await this.notebook.keepConversation(id);
   }
 
   /** Asks before a conversation goes. One that is still answering is not deleted, and that is said at once. */

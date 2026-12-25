@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
+import { EntryTitle } from './entry-title';
 import type { EntryMedia, NotebookEdit, NotebookEntry, RetiredPlace } from '../../engine/bindings';
 import { type WorkPlaces, needsSearch, opensInWindow, placeName, pendingWhere } from '../../rules/notebook';
 import { shortDay } from '../../rules/planned';
@@ -31,7 +32,7 @@ import { bytesOf } from '../../engine/media-bytes';
 @Component({
   selector: 'vv-notebook-entry',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, KiIconButton, NotebookNoteOut, NotebookDateField, NotebookMedia, NotebookEntryActions, NotebookStanding, NotebookDecisionFields, NotebookNotices, NotebookPartField, NotebookPhrases, RootDecision],
+  imports: [EntryTitle, KiButton, KiIcon, KiIconButton, NotebookNoteOut, NotebookDateField, NotebookMedia, NotebookEntryActions, NotebookStanding, NotebookDecisionFields, NotebookNotices, NotebookPartField, NotebookPhrases, RootDecision],
   templateUrl: './notebook-entry.html',
   styleUrl: './notebook-entry.css',
 })
@@ -54,6 +55,8 @@ export class NotebookEntryCard {
   /** Whether it can tell a replaced version: a loose note replaces nothing. */
   protected readonly retires = computed(() => this.entry().kind !== 'note' || this.entry().phrases.length > 0);
 
+  /** In the narrow column at the right the title wraps, so that all of it is read while it is changed. */
+  readonly wraps = input(false);
   protected readonly title = signal('');
   protected readonly date = signal('');
   protected readonly now = signal('');

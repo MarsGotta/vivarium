@@ -13,8 +13,8 @@
     <!-- The editor stays where it is, with its text, its history and what is not saved yet: it is only covered while a version is read. -->
     <div class="column" [hidden]="reading()">
       <vv-resume-section [hidden]="focusedMode()" />
-      <div class="part" vvCoverDrop>
-        <vv-part-cover />
+      <div class="part" [vvCoverDrop]="!focusedMode()">
+        <vv-part-cover [hidden]="focusedMode()" />
         @if (showHeading(); as current) {
           <div class="heading" [class.bare]="titleInText()" [class.preparing]="prepareContext() !== null" [hidden]="headAside()">
             @if (documentKind(); as kind) {

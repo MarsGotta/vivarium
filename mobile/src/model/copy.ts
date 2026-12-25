@@ -124,6 +124,8 @@ export const write = {
 
 /** The review of a part: the sheet that closes, the segments of the comments, Comprobar and Mencionar, in the words of the boards. */
 export const review = {
+  /** The button of Publicar (iPhonePublicar, iPadPublicar), shorter than the Mac's: it says the reading time too. */
+  copyText: 'Copiar el texto',
   close: 'Cerrar',
   chat: 'Chat',
   commentsHead: 'Comentarios y revisión',
@@ -499,3 +501,14 @@ export const ai = {
     noPart: 'Para preguntar sobre una raíz hace falta una parte escrita en esta obra.',
   },
 } as const;
+
+/** The header image on the phone and the tablet: what the Mac does with the Finder and a dropped file, these do with Fotos, the
+ * camera and Archivos (the board «La imagen de cabecera y lo que te llevas al publicar»). */
+export const headerImage = {
+  photos: 'Elegir de Fotos',
+  camera: 'Hacer una foto',
+  files: 'Elegir de Archivos',
+  keep: 'Guardar en Fotos',
+  cameraDenied: 'Vivarium necesita la cámara para hacer la foto. Puedes darle permiso en Ajustes del {device}.',
+  photosDenied: 'Vivarium necesita permiso para añadir a Fotos. Puedes dárselo en Ajustes del {device}.',
+};

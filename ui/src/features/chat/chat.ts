@@ -4,6 +4,7 @@ import { agree, es, fill } from '../../copy/es';
 import { daysBefore } from '../../rules/time';
 import { versionDay } from '../../rules/versions';
 import { focusSoon } from '../../shared/focus-soon';
+import type { Conversation } from '../../engine/bindings';
 import { ChatStore } from '../../state/chat.store';
 import { ConversationsStore } from '../../state/conversations.store';
 import { LayoutStore } from '../../state/layout.store';
@@ -88,10 +89,22 @@ export class Chat {
     return fill(this.copy.rowActions, { title });
   }
 
-  /** What a conversation's «⋯» chose: deleting it, once she says so. */
+  /** Whether there is something to keep: a question nobody has answered yet is no note. */
+  protected answered(row: Conversation): boolean {
+    return row.turns.some((turn) => turn.answer.trim() !== '');
+  }
+
+  /** A right click on a conversation opens its menu, as its «⋯» does. */
+  protected rowMenu(event: Event, id: string): void {
+    event.preventDefault();
+    document.getElementById(`chat-row-${id}`)?.click();
+  }
+
+  /** What a conversation's «⋯» chose: keeping it as a note, or deleting it once she says so. */
   protected rowAction(event: Event, id: string): void {
     const { value } = (event as CustomEvent<{ value: string }>).detail;
-    if (value === 'delete') this.conversations.ask(id);
+    if (value === 'note') void this.conversations.saveAsNote(id);
+    else if (value === 'delete') this.conversations.ask(id);
   }
 
   /** A suggestion fills the composer, and the author sends it: nothing goes by itself. */

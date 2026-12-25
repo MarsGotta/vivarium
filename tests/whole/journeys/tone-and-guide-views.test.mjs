@@ -9,7 +9,7 @@
 // what is settled.
 // gdd:guide-view-2 — «Dar por asentado» asks first, then moves only that thing's paragraphs to «Lo que ya tienes», with its days.
 // gdd:guide-view-3 — The list before publishing shows in Revisar, and a tick there is a tick in the guide's text.
-// gdd:where-notes-1 — Dónde estamos's «Notas» edit in place, as every view's.
+// gdd:where-notes-1 — Dónde estamos's «Sin clasificar» edit in place, as every view's.
 //
 // Each test prepares Tidewater as tests/whole/support/tone-guide.mjs describes it (invented text), starts the debug build on
 // 19 December 2026 and reads what the author sees and what the files hold.

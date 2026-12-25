@@ -338,6 +338,11 @@ pub(crate) fn list(work: &Directory, active: Option<&str>) -> io::Result<Vec<Con
     Ok(conversations)
 }
 
+/// The conversation a file of the work holds, or none when it cannot be read.
+pub(crate) fn stored(work: &Directory, id: &str) -> Option<Conversation> {
+    read_conversation(work, id, None)
+}
+
 fn read_conversation(work: &Directory, id: &str, active: Option<&str>) -> Option<Conversation> {
     let mut conversation = file(work, id).ok()?.decode::<Conversation>().ok()??;
     if conversation.id != id || conversation.version != 1 {

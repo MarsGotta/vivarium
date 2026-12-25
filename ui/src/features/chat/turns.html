@@ -1,11 +1,11 @@
 <ki-conversation class="turns" [label]="copy.conversationLabel" [hidden]="!(chat.current()?.turns.length)">
 @for (turn of chat.current()?.turns ?? []; track turn.id) {
-  <ki-message messageRole="user" [author]="copy.you">
+  <ki-message messageRole="user" [author]="copy.you" [attr.data-turn]="turn.id">
     @if (turn.quote) { <span class="quote" data-reading>{{ turn.quote }}</span> }
     <span class="question" data-reading>{{ turn.question }}</span>
   </ki-message>
   @if (turn.reading.length || turn.answer || turn.stage === 'thinking') {
-    <ki-message messageRole="assistant" [author]="copy.ai" [streaming]="turn.stage === 'thinking' && !!turn.answer">
+    <ki-message messageRole="assistant" [author]="copy.ai" [streaming]="turn.stage === 'thinking' && !!turn.answer" [attr.data-turn]="turn.id">
       <div class="reply" data-root-source="chat">
         @if (turn.stage === 'thinking') {
           <vv-thinking [says]="turn.reading.length ? context(turn) : copy.thinking" [agent]="agent()" [beat]="turn" [line]="!!turn.answer"

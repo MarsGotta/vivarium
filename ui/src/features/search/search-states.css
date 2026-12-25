@@ -1,0 +1,10 @@
+:host { display: block; }
+
+.says { margin-top: 26px; font-size: 14px; line-height: 22px; overflow-wrap: anywhere; }
+.says b { font-weight: 600; }
+.says p { margin: 4px 0 0; color: var(--vv-ink-2); }
+.ways { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 0 -8px; }
+.unread { display: flex; gap: 10px; margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: var(--vv-panel); font-size: 13px; line-height: 20px; }
+.unread > ki-icon { flex: none; width: 15px; height: 15px; margin-top: 3px; color: var(--vv-ink-3); }
+
+.waiting > div { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; }
