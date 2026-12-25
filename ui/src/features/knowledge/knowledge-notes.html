@@ -7,7 +7,7 @@
   }
   <ul class="note-list" [attr.aria-label]="copy.notesTitle">
     @for (note of shown(); track note.id) {
-      <li>
+      <li [attr.data-entry]="note.id">
         <span class="note-text">
           <span class="note-title">{{ note.title }}</span>
           @if (line(note); as said) {

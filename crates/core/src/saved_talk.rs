@@ -5,7 +5,7 @@
 
 use std::ops::Range;
 
-use crate::blocks::{fence_closes, fence_open, is_bullet, is_ordered};
+use crate::blocks::{fence_closes, fence_open, indent, is_bullet, is_ordered};
 
 /// The author, as a saved conversation names her.
 pub const YOU: &str = "Tú";
@@ -112,36 +112,63 @@ impl TalkPart {
     }
 }
 
-/// The fence a line opens, on its own or right after the mark of a list's item.
-fn opens_fence(row: &str) -> Option<(char, usize)> {
-    let rest = row.trim_start();
-    let item = (is_bullet(rest) || is_ordered(rest))
-        .then(|| rest.split_once([' ', '\t']))
-        .flatten();
-    fence_open(item.map_or(row, |(_, words)| words))
+/// Code being read: its fence, and how far in the text of the list's item that holds it stands.
+struct Fence {
+    mark: (char, usize),
+    inside: usize,
 }
 
-/// Code that nothing closes: the line that opens it, and its fence.
-struct LeftOpen {
-    at: usize,
-    fence: (char, usize),
+impl Fence {
+    /// The fence a line opens, on its own or right after the mark of a list's item.
+    fn opened_by(row: &str) -> Option<Fence> {
+        let rest = row.trim_start();
+        let item = (is_bullet(rest) || is_ordered(rest))
+            .then(|| rest.split_once([' ', '\t']))
+            .flatten();
+        let Some((mark, words)) = item else {
+            return fence_open(row).map(|mark| Fence { mark, inside: 0 });
+        };
+        let inside = indent(row) + mark.len() + 1 + indent(words);
+        fence_open(words).map(|mark| Fence { mark, inside })
+    }
+
+    /// Whether a line is still in the list's item: with less indentation it is after it, and the code ended there.
+    fn holds(&self, row: &str) -> bool {
+        row.trim().is_empty() || indent(row) >= self.inside
+    }
+
+    fn closed_by(&self, row: &str) -> bool {
+        indent(row) < self.inside + 4 && fence_closes(row.trim_start(), self.mark)
+    }
+
+    fn closing(&self) -> String {
+        let (sign, count) = self.mark;
+        format!(
+            "{}{}",
+            " ".repeat(self.inside),
+            sign.to_string().repeat(count)
+        )
+    }
 }
 
 /// Which lines are fenced code, fences included, and the code left open at the end, when there is some.
-fn fenced(rows: &[&str]) -> (Vec<bool>, Option<LeftOpen>) {
-    let mut open: Option<LeftOpen> = None;
-    let mut code = vec![false; rows.len()];
-    for (at, row) in rows.iter().enumerate() {
-        if let Some(left) = &open {
-            code[at] = true;
-            if fence_closes(row, left.fence) {
-                open = None;
+fn fenced(rows: &[&str]) -> (Vec<bool>, Option<Fence>) {
+    let mut open: Option<Fence> = None;
+    let code = rows
+        .iter()
+        .map(|row| match open.take() {
+            Some(fence) if fence.holds(row) => {
+                if !fence.closed_by(row) {
+                    open = Some(fence);
+                }
+                true
             }
-        } else if let Some(fence) = opens_fence(row) {
-            code[at] = true;
-            open = Some(LeftOpen { at, fence });
-        }
-    }
+            _ => {
+                open = Fence::opened_by(row);
+                open.is_some()
+            }
+        })
+        .collect();
     (code, open)
 }
 
@@ -165,9 +192,7 @@ pub fn shielded(text: &str) -> String {
     }
     let kept = lines.join("\n").trim_end().to_owned();
     match open {
-        Some(LeftOpen {
-            fence: (ch, count), ..
-        }) => format!("{kept}\n{}", ch.to_string().repeat(count)),
+        Some(fence) => format!("{kept}\n{}", fence.closing()),
         None => kept,
     }
 }
@@ -226,14 +251,13 @@ fn opens<'a>(all: &[Line<'a>], at: usize) -> Option<&'a str> {
     opening(all[at].text).filter(|_| alone(at.checked_sub(1)) && alone(Some(at + 1)))
 }
 
-/// The lines that open a message, with their words. A name written inside code opens nothing; code that nothing closes takes in
-/// no name, so that a note with such code still says who speaks after it.
+/// The lines that open a message, with their words. A name written inside code opens nothing. Vivarium leaves no code open: in a
+/// note that has some, a fence may pair with one of another message, so there every name counts.
 fn heads<'a>(all: &[Line<'a>]) -> Vec<(usize, &'a str)> {
     let rows: Vec<&str> = all.iter().map(|line| line.text).collect();
     let (code, open) = fenced(&rows);
-    let closed = open.map_or(all.len(), |left| left.at);
     (0..all.len())
-        .filter(|&at| at >= closed || !code[at])
+        .filter(|&at| open.is_some() || !code[at])
         .filter_map(|at| opens(all, at).map(|words| (at, words)))
         .collect()
 }

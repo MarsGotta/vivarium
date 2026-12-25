@@ -49,7 +49,7 @@ export function containersOf(result: SearchResult): readonly string[] {
     case 'roots':
       return ['.workspace .centre vv-root-pane .root-card'];
     case 'notebook':
-      if (result.place.inRoots) return ['vv-who-knows .note-list'];
+      if (result.place.inRoots) return [`vv-who-knows .note-list li[data-entry="${CSS.escape(result.place.entryId)}"]`];
       return ['.workspace .centre vv-note-view', '.workspace .centre vv-notebook-pane vv-side', '.workspace .centre vv-notebook-pane'];
     case 'conversations': {
       const at = result.at;
