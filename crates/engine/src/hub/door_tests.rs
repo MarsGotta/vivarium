@@ -249,8 +249,8 @@ fn another_mac(said: &'static [u8]) -> Result<(Identity, u16), Box<dyn std::erro
 async fn a_mac_of_another_version_is_told_as_that() -> Tested {
     let mine = phone("Mío")?;
     for said in [
-        br#"{"type":"hello","protocol":7,"name":"Mac","claude":true,"codex":false}"#.as_slice(),
-        br#"{"type":"hello","protocol":9,"name":"Mac","claude":true,"codex":false,"more":1}"#,
+        br#"{"type":"hello","protocol":8,"name":"Mac","claude":true,"codex":false}"#.as_slice(),
+        br#"{"type":"hello","protocol":10,"name":"Mac","claude":true,"codex":false,"more":1}"#,
         br#"{"type":"unknown"}"#,
     ] {
         let (mac, port) = another_mac(said)?;

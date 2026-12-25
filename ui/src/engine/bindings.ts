@@ -3764,6 +3764,10 @@ mine: boolean,
  */
 proposal: boolean,
 /**
+ * The number its first block has among those of the file, from 0, as the search counts them.
+ */
+first: number,
+/**
  * Its text, as the editor shows it.
  */
 blocks: Block[], }

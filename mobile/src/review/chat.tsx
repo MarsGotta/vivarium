@@ -7,19 +7,23 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import type { Conversation, SearchResult } from '@engine/bindings';
 
 import { useAi } from '../lib/ai-context';
+import { useLaunchStep } from '../lib/launch-step';
 import { queueState, standingLine, turnView, type ProposalView, type Standing, type TurnView } from '../model/ai';
-import { ai as words } from '../model/copy';
+import { ai as words, talks } from '../model/copy';
 import type { Work } from '../lib/use-wait';
 import type { Outcome } from '../model/waits';
 import { usePalette } from '../theme/palette';
 import { es } from '@ui/copy/es';
-import { prose } from '../ui/kit';
+import { ActionMenu, type Action } from '../ui/action-menu';
+import { IconButton, prose } from '../ui/kit';
 import { Icon } from '../ui/Icon';
 import { Lines } from '../ui/skeletons';
 import { AnswerWait, WaitButton, WaitIcon } from '../ui/waits';
 import { Pill } from './comments';
 import type { ChatList } from './chat-place';
 import type { ChatController, Quoted } from './use-chat';
+import { List } from './talk-list';
+import { useTalkActions } from './talk-actions';
 import { useHeldText } from '../lib/held-text';
 import { useFound } from '../search/found';
 import { SearchStrip } from '../search/strip';
@@ -151,7 +155,7 @@ function Turn({ view, deciding, ctl, list }: { view: TurnView; deciding: string 
   const whole = useContext(Wide);
   const mine = whole ? p.ink : p.onAccent;
   const read = whole ? view.hasRead ?? view.reading : view.reading;
-  const question = useFound(view.question, saidBy(view.id, true));
+  const question = useFound(view.question, saidBy(view.id, true), !whole);
   const answer = useFound(view.answer ?? '', saidBy(view.id, false));
   return (
     <View testID={`turn-${view.id}`} onLayout={list ? (event) => list.laid(view.id, event.nativeEvent.layout.y) : undefined}>
@@ -294,25 +298,50 @@ function NoTurns({ asking }: { asking: boolean }) {
   );
 }
 
+/** The name of the conversation, which opens the others, and its ⋯ (iPhoneGuardarNota). */
+function TalkHead({ conversation, own, onOthers }: { conversation: Conversation | null; own: readonly Action[]; onOthers: () => void }) {
+  const p = usePalette();
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  useLaunchStep('talk-menu', () => setAt({ x: 1000, y: 180 }), conversation !== null);
+  useLaunchStep('talk-others', onOthers, conversation !== null);
+  const actions: Action[] = [{ label: talks.others, icon: 'messages-square', onPress: onOthers, testID: 'talk-others' }, ...own];
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
+      <Pressable testID="talk-name" accessibilityRole="button" accessibilityLabel={`${conversation?.title ?? es.chat.newTitle}, ${talks.others}`} onPress={onOthers} style={{ flexShrink: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 15, fontWeight: '600', color: p.ink }}>{conversation?.title ?? es.chat.newTitle}</Text>
+        <Icon name="chevron-down" size={16} color={p.ink3} />
+      </Pressable>
+      <View style={{ flex: 1 }} />
+      {conversation ? <IconButton name="ellipsis" label={es.voice.more} color={p.ink2} onPress={() => setAt({ x: 1000, y: 180 })} testID="talk-more" /> : null}
+      {at ? <ActionMenu at={at} wide={340} actions={actions} onClose={() => setAt(null)} testID="talk-menu" /> : null}
+    </View>
+  );
+}
+
 /** The chat's body: the line about the Mac, the conversation, what waits, and the place to write. */
 /** `onDraft` is left out where no part is open to write a draft in (a root's page). */
 /** `hold` names where the chat is open (the part, or a root's page), so what she has not sent yet is kept for that place. */
-export function ChatBody({ chat, quoted, onClearQuote, onDraft, prefill, hold = '', list, wide = false, chip = null }: { chat: ChatController; quoted: Quoted | null; onClearQuote: () => void; onDraft?: () => void; prefill?: string | null; hold?: string; list?: ChatList | undefined; wide?: boolean; /** «En: 8 (III)»: what her question is about, over the place she writes in. */ chip?: string | null }) {
+export function ChatBody({ chat, quoted, onClearQuote, onDraft, prefill, hold = '', list, wide = false, chip = null, onSearch }: { chat: ChatController; quoted: Quoted | null; onClearQuote: () => void; onDraft?: () => void; prefill?: string | null; hold?: string; list?: ChatList | undefined; wide?: boolean; /** «En: 8 (III)»: what her question is about, over the place she writes in. */ chip?: string | null; /** «Buscar en toda la obra», from the list of conversations. */ onSearch?: ((words?: string) => void) | undefined }) {
   const p = usePalette();
   const line = standingLine(chat.standing);
   const conversation: Conversation | null = chat.current;
   const turns = conversation ? conversation.turns.map(turnView) : [];
   const { queue } = useAi();
   const nothing = turns.length === 0 && !queue.some((item) => item.kind === 'chat');
-  // `load` is another one when the place she is in changes.
-  const { load } = chat;
+  const own = useTalkActions(chat);
+  const [others, setOthers] = useState(false);
+  useLaunchStep('talk-keep', () => chat.current && void own.keep(chat.current).onPress(), chat.current !== null && !wide);
+  // `load` is another one when the place she is in changes. A conversation started here joins the others once its answer is in.
+  const { load, running } = chat;
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, running]);
+  if (others) return <List full chat={chat} onFold={() => setOthers(false)} onPicked={() => setOthers(false)} onSearch={onSearch} />;
   return (
     <Wide.Provider value={wide}>
     <View testID="chat-body" style={{ flexGrow: 1, justifyContent: 'space-between' }}>
       <View>
+        {!wide && (conversation || chat.conversations.length > 0) ? <TalkHead conversation={conversation} own={conversation ? own.actions(conversation) : []} onOthers={() => setOthers(true)} /> : null}
         <SearchStrip here={(result) => result.place.area === 'conversations' && result.place.conversationId === conversation?.id} />
         {line ? (
           <Text testID="chat-standing" accessibilityLiveRegion="polite" style={{ marginBottom: 12, fontSize: 14, lineHeight: 20, color: p.ink2 }}>{line}</Text>
@@ -326,6 +355,8 @@ export function ChatBody({ chat, quoted, onClearQuote, onDraft, prefill, hold = 
         {chat.trouble ? <Text testID="chat-trouble" accessibilityLiveRegion="polite" style={{ marginBottom: 8, fontSize: 13, color: p.warn }}>{chat.trouble}</Text> : null}
       </View>
       <View>
+      {own.strip}
+      {own.dialogs}
       {chip ? (
         <Text testID="chat-chip" style={{ alignSelf: 'flex-start', marginTop: 8, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden', fontSize: 12, color: p.mossInk, backgroundColor: p.mossTint }}>{chip}</Text>
       ) : null}

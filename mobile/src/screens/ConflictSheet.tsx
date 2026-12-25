@@ -2,6 +2,7 @@
 // changed, or the two versions of the note; nothing is chosen by itself, and she can also close it and edit the text to keep both.
 import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
+import type { NotePage } from '@engine/bindings';
 
 import { useSpace } from '../lib/space-context';
 import { useSync } from '../lib/use-sync';
@@ -14,8 +15,16 @@ import { useInsets } from '../ui/insets';
 
 /** What the works and parts of the open space are called. A part goes with the branch it is in, as many are «Parte (I)». */
 export function useNames(): Names {
-  const { reading } = useSpace();
+  const { reading, space } = useSpace();
   return {
+    noteTitle: (work, path) => {
+      try {
+        const page = space ? (JSON.parse(space.readNote(work, path)) as NotePage) : null;
+        return page?.title || undefined;
+      } catch {
+        return undefined;
+      }
+    },
     workTitle: (id) => reading?.works.find((work) => work.id === id)?.title,
     partLabel: (work, part) => {
       const nodes = reading?.views[work]?.nodes ?? [];

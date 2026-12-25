@@ -19,7 +19,7 @@ import { Page, Quiet } from '../ui/page';
 import { DecisionsGaps } from '../ui/skeletons';
 import { NewDecision } from './Decisions';
 import { DetailAction, DetailActions, EntryDetail, EntryList, Filters, InPlace, PageHead, useChosen, useNotebook } from './notebook-parts';
-import { Found, inEntries, inEntry, useFoundEntry } from '../search/found';
+import { Found, FoundElsewhere, inEntries, inEntry, useFoundEntry } from '../search/found';
 
 type Notes = ReturnType<typeof useNotebook>;
 type Filter = 'all' | 'published' | 'noReason';
@@ -63,13 +63,13 @@ function Both({ id, before, after }: { id: string; before: string; after: string
       <Text style={label}>{es.notebook.pages.before}</Text>
       <Text style={passage}>
         <Text style={{ color: p.del, backgroundColor: p.delBg, textDecorationLine: 'line-through' }}>
-          <Found text={before} here={inEntry(id)} />
+          <Found serif text={before} here={inEntry(id)} />
         </Text>
       </Text>
       <Text style={label}>{es.notebook.pages.after}</Text>
       <Text style={passage}>
         <Text style={{ color: p.add, backgroundColor: p.addBg }}>
-          <Found text={after} here={inEntry(id)} />
+          <Found serif text={after} here={inEntry(id)} />
         </Text>
       </Text>
     </View>
@@ -122,6 +122,7 @@ function Revision({ notes, row, chosen }: { notes: Notes; row: RevisionRow; chos
       {reason.editing ? reason.field : row.reason ? <Text style={{ fontSize: chosen.wide ? 13 : 16, lineHeight: chosen.wide ? 21 : 23, color: chosen.wide ? p.ink2 : p.ink }}><Found text={row.reason} here={inEntry(entry.id)} /></Text> : (
         <TextAction label={words.writeWhy} testID={`why-${entry.id}`} onPress={reason.begin} />
       )}
+      <FoundElsewhere here={inEntry(entry.id)} drawn={[entry.title, row.reason, entry.before ?? '', entry.after ?? '']} />
       {entry.before ? <Both id={entry.id} before={entry.before} after={entry.after ?? ''} /> : null}
       <DetailActions>
         {entry.about && entry.after ? <DetailAction main label={words.goTo} testID={`go-${entry.id}`} onPress={go} /> : null}

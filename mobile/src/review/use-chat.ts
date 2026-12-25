@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Conversation } from '@engine/bindings';
 
 import { useAi } from '../lib/ai-context';
+import { storedIn, type Stored } from '../lib/stored-talk';
 import { useSpace } from '../lib/space-context';
 import { conversationRows, decideCall, isRunning, refusalText, sendCall, watchCall, type AiReply, type ProposalView } from '../model/ai';
 import { ai as words } from '../model/copy';
@@ -24,7 +25,7 @@ const call = (callJson: Record<string, unknown>): string => JSON.stringify(callJ
 
 /** `panel` is the app's word for where she is, which the desktop's chat tells the team: the chat itself, or a root's page. */
 export function useChat(ports: ReviewPorts, panel = 'chat') {
-  const { work, part, saver } = ports;
+  const { space, work, part, saver } = ports;
   const { client, standing, refresh, onSent } = useAi();
   const { reload } = useSpace();
   const [conversations, setConversations] = useState<readonly Conversation[]>([]);
@@ -160,5 +161,44 @@ export function useChat(ports: ReviewPorts, panel = 'chat') {
     [follow],
   );
 
-  return { standing, conversations, current, trouble, deciding, asking: known !== here.current, lost, load, send, decide, stop, pick, running: isRunning(current), conversationId: current?.id ?? null };
+  /** Asks the Mac to rename, pin, delete or take back a conversation. Answers why it was not done, or nothing once it is. */
+  const manage = useCallback(
+    async (change: { readonly type: string; readonly conversationId: string; readonly [key: string]: unknown }): Promise<string | null> => {
+      if (!client) return 'away';
+      const asked = `${work}/${part}`;
+      const answer = await client.ask(call({ ...change, workId: work }), false);
+      if (answer.kind === 'away') return 'away';
+      const reply = answer.reply;
+      if (reply.type !== 'conversations') return reply.type === 'refused' ? reply.reason : 'bad';
+      if (here.current !== asked) return null;
+      const items = reply.items;
+      setConversations(items);
+      setCurrent((was) => {
+        if (change.type === 'deleteConversation' && was?.id === change.conversationId) return null;
+        const found = items.find((one) => one.id === was?.id);
+        // Only what she changed: a reply being written here is further on than what the Mac has saved of it.
+        return was && found ? { ...was, title: found.title, pinned: found.pinned } : was;
+      });
+      return null;
+    },
+    [client, work, part],
+  );
+
+  /** Opens one of the work's conversations by its name in the engine, as a note kept from it asks: away from the Mac, as this device holds it. */
+  const openById = useCallback(
+    async (id: string) => {
+      const answer = await client?.ask(call({ type: 'conversations', workId: work }), false);
+      if (answer?.kind !== 'reply') {
+        const kept = space ? storedIn(space as unknown as Stored, work, id) : null;
+        return void (kept && pick(kept));
+      }
+      if (answer.reply.type !== 'conversations') return;
+      setConversations(answer.reply.items);
+      const item = answer.reply.items.find((one) => one.id === id);
+      if (item) pick(item);
+    },
+    [client, space, work, pick],
+  );
+
+  return { manage, openById, work, standing, conversations, current, trouble, deciding, asking: known !== here.current, lost, load, send, decide, stop, pick, running: isRunning(current), conversationId: current?.id ?? null };
 }

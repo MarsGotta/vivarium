@@ -82,11 +82,42 @@ function useHeld({ space, work, part }: ReviewPorts, read: unknown, again: unkno
   return { held, load, missing: held.cover !== null && (held.file === null || lost), lose };
 }
 
+/**
+ * The description is saved as she writes it, so the next words can come while the ones before are still going to disk. They wait,
+ * and only the last of them is written.
+ */
+function useDescribe({ space, work, part }: ReviewPorts, load: () => HeldCover, write: (change: Change) => Promise<boolean>, idle: () => Promise<unknown>) {
+  const next = useRef<{ words: string; change: Change } | null>(null);
+  const draining = useRef(false);
+  const drain = useCallback(async () => {
+    draining.current = true;
+    try {
+      while (next.current) {
+        await idle();
+        const latest = next.current;
+        next.current = null;
+        if (latest.words !== (load().cover?.alt ?? '')) await write(latest.change);
+      }
+    } finally {
+      draining.current = false;
+    }
+  }, [load, write, idle]);
+  return useCallback(
+    (words: string): void => {
+      next.current = { words, change: (revision) => space!.describePartCover(work, part, words, revision) };
+      if (!draining.current) void drain();
+    },
+    [space, work, part, drain],
+  );
+}
+
 /** Writes one change of the header over her saved text, and says why when it could not. */
 function useWrite(ports: ReviewPorts, load: () => HeldCover, fail: (failure: CoverFailure | null) => void) {
   const { saver } = ports;
   const [busy, setBusy] = useState(false);
   const working = useRef(false);
+  /** Ends when the change being written has, if there is one. */
+  const running = useRef<Promise<unknown>>(Promise.resolve());
   const write = useCallback(
     async function run(change: Change): Promise<boolean> {
       if (working.current) return false;
@@ -111,7 +142,17 @@ function useWrite(ports: ReviewPorts, load: () => HeldCover, fail: (failure: Cov
     },
     [saver, load, fail],
   );
-  return { write, saving: useLate(busy, SHOW_AFTER) };
+  const start = useCallback(
+    (change: Change): Promise<boolean> => {
+      if (working.current) return Promise.resolve(false);
+      const out = write(change);
+      running.current = out.catch(() => undefined);
+      return out;
+    },
+    [write],
+  );
+  const idle = useCallback(() => running.current, []);
+  return { write: start, idle, saving: useLate(busy, SHOW_AFTER) };
 }
 
 export type CoverController = ReturnType<typeof useCover>;
@@ -126,7 +167,8 @@ export function useCover(ports: ReviewPorts, opened: object | null, read: unknow
   const [failure, setFailure] = useState<CoverFailure | null>(null);
   const popup = usePopup();
   const { close } = popup;
-  const { write, saving } = useWrite(ports, load, setFailure);
+  const { write, idle, saving } = useWrite(ports, load, setFailure);
+  const describe = useDescribe(ports, load, write, idle);
   const { notice, say, hush } = useNotice();
   const now = useRef(opened);
   now.current = opened;
@@ -172,14 +214,6 @@ export function useCover(ports: ReviewPorts, opened: object | null, read: unknow
     hush();
     if (await write((revision) => space!.removePartCover(work, part, revision))) offer(es.cover.removed, before);
   }, [space, work, part, load, write, offer, hush]);
-
-  const describe = useCallback(
-    (words: string) => {
-      if (words === (load().cover?.alt ?? '')) return;
-      void write((revision) => space!.describePartCover(work, part, words, revision));
-    },
-    [space, work, part, load, write],
-  );
 
   const keep = useCallback(
     async function again(): Promise<'done' | 'denied' | 'failed'> {

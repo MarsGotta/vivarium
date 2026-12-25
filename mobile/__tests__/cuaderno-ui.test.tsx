@@ -4,14 +4,13 @@ import { KimenThemeProvider } from '@kimen/react-native/theme';
 import { tokens as button } from '@kimen/react-native/theme/onmars/ki-button';
 import { tokens as icon } from '@kimen/react-native/theme/onmars/ki-icon';
 import { tokens as progress } from '@kimen/react-native/theme/onmars/ki-progress';
-import { Clipboard, TextInput } from 'react-native';
+import { Clipboard, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import renderer, { act } from 'react-test-renderer';
 
 import { pinClock } from '../src/model/clock';
 import { Decisions } from '../src/screens/Decisions';
 import { Deliveries } from '../src/screens/Deliveries';
-import { LooseNotes } from '../src/screens/Notes';
 import { Revisions } from '../src/screens/Revisions';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 import mockDeliveries from './payloads/deliveries-tidewater.json';
@@ -26,15 +25,6 @@ let mockParts: unknown = mockDeliveries;
 const mockCalls: unknown[][] = [];
 const mockPush = jest.fn();
 let mockAnswer: string = 'Done';
-const mockNote = {
-  ...mockBook.sections[0]!.entries[0]!,
-  id: 'notebook/notes/la-campana.md',
-  kind: 'note',
-  title: 'La campana',
-  text: '> ¿Quién oye la campana?\n\nSolo Theo, desde el muelle.',
-  conversation: '22222222-3333-4444-5555-666666666666' as string | undefined,
-};
-let mockNotes: (typeof mockNote)[] = [];
 const answer = (name: string, args: unknown[], json: unknown) => {
   mockCalls.push([name, ...args]);
   return mockAnswer === 'Done' ? { tag: 'Done', inner: { json: JSON.stringify(json) } } : { tag: mockAnswer };
@@ -42,20 +32,13 @@ const answer = (name: string, args: unknown[], json: unknown) => {
 const mockSpace = {
   deliveries: () => JSON.stringify(mockParts),
   documentView: () => JSON.stringify({ view: null }),
-  notebook: () => JSON.stringify({ sections: [...mockBook.sections.filter((section) => section.kind !== 'note'), { kind: 'note', label: null, hint: null, entries: mockNotes, ledger: [] }] }),
-  createNote: (...args: unknown[]) => {
-    mockNotes = [{ ...mockNote, id: 'notebook/notes/el-faro.md', title: String(args[2]), text: '', conversation: undefined }, ...mockNotes];
-    return answer('createNote', args, mockNotes[0]);
-  },
+  notebook: () => JSON.stringify({ sections: [...mockBook.sections.filter((section) => section.kind !== 'note'), { kind: 'note', label: null, hint: null, entries: [], ledger: [] }] }),
   retiredEverywhere: () => JSON.stringify(mockRetired),
   changeDeliveries: (work: string, moves: string) => answer('changeDeliveries', [work, JSON.parse(moves)], { undo: 'back-1' }),
   takeBack: (...args: unknown[]) => answer('takeBack', args, null),
   copyPart: (...args: unknown[]) => answer('copyPart', args, { plain: 'El texto de la parte.', receipt: { minutes: 1, recorded: true, left: [] } }),
   markDecision: (...args: unknown[]) => answer('markDecision', args, { entry: {}, undo: { undo: 'back-2' } }),
-  editNotebookEntry: (...args: unknown[]) => {
-    mockNotes = mockNotes.map((note) => (note.id === args[1] ? { ...note, ...(JSON.parse(String(args[3])) as object) } : note));
-    return answer('editNotebookEntry', args, { entry: {}, undo: { undo: 'back-3' } });
-  },
+  editNotebookEntry: (...args: unknown[]) => answer('editNotebookEntry', args, { entry: {}, undo: { undo: 'back-3' } }),
   writeDownDecision: (...args: unknown[]) => answer('writeDownDecision', args, { entry: {}, undo: { undo: null } }),
 };
 
@@ -154,6 +137,16 @@ describe('Entregas', () => {
     expect(has(tree, 'suggest-2026-12-22')).toBe(true);
   });
 
+  // The boards: `iPhoneEntregas` says it short, and `ki-button` secondary is drawn outlined at its own width.
+  it('on the phone says what a date that passes does, and draws «Dar por aprobada» outlined and centred', () => {
+    const tree = make(<Deliveries />);
+    expect(words(tree)).toContain('Si una fecha pasa, no ocurre nada.');
+    expect(words(tree)).not.toContain('se queda donde estaba');
+    press(tree, `delivery-${partId('Capítulo 5 (I)')}`);
+    const approve = tree.root.findAll((node) => node.props.testID === 'delivery-approve' && typeof node.type === 'string')[0]!;
+    expect(StyleSheet.flatten(approve.props.style)).toMatchObject({ alignSelf: 'center', borderWidth: 1, backgroundColor: 'transparent' });
+  });
+
   it('approves a draft, and copies an approved part to publish without opening it', () => {
     const set = jest.spyOn(Clipboard, 'setString').mockImplementation(() => undefined);
     const tree = make(<Deliveries />);
@@ -197,6 +190,26 @@ describe('Entregas', () => {
     press(tree, 'seg-list');
     expect(has(tree, `row-${FIFTH}`)).toBe(true);
     expect(mockPush).not.toHaveBeenCalled();
+  });
+});
+
+describe('Entregas on the iPad, as its board lays it out', () => {
+  const host = (tree: renderer.ReactTestRenderer, testID: string) => tree.root.findAll((node) => node.props.testID === testID && typeof node.type === 'string')[0]!;
+
+  it('keeps the legend on the row of the month, and draws «Cambiar» as an outlined button under «Cuándo»', () => {
+    mockWidth = 1366;
+    const tree = make(<Deliveries />);
+    const head = host(tree, 'month-head');
+    expect(StyleSheet.flatten(head.props.style)).toMatchObject({ flexDirection: 'row', justifyContent: 'space-between' });
+    expect(head.findAll((node) => node.props.testID === 'month-before').length).toBeGreaterThan(0);
+    expect(head.findAll((node) => node.props.children === 'prevista').length).toBeGreaterThan(0);
+    press(tree, `delivery-${partId('Capítulo 5 (I)')}`);
+    expect(StyleSheet.flatten(host(tree, 'delivery-move').props.style)).toMatchObject({ borderWidth: 1, backgroundColor: 'transparent' });
+    // The column writes the day with its capital, on the month's paper, and joins the three points with a line.
+    expect(words(tree)).toContain('CuándoMartes 15 de diciembreCambiar');
+    expect(tree.root.findAll((node) => node.props.testID === 'step-line' && typeof node.type === 'string')).toHaveLength(2);
+    expect(tree.root.findAll((node) => node.props.tone === 'paper').length).toBeGreaterThan(0);
+    mockWidth = 393;
   });
 });
 
@@ -321,41 +334,5 @@ describe('E114 · the detail of an entry', () => {
     expect(written(tree, 'reason-title')).toBe('A medias.');
     press(tree, 'reason-cancel');
     expect(mockCalls).toEqual([]);
-  });
-});
-
-describe('Notas', () => {
-  beforeEach(() => {
-    mockNotes = [mockNote];
-  });
-
-  it('opens a conversation that was kept, with her questions apart, and changes its text where it is', () => {
-    const tree = make(<LooseNotes />);
-    press(tree, `note-${mockNote.id}`);
-    expect(words(tree)).toContain('¿Quién oye la campana?');
-    expect(words(tree)).toContain('Solo Theo, desde el muelle.');
-    expect(words(tree)).not.toContain('> ');
-    press(tree, `edit-${mockNote.id}`);
-    type(tree, 'note-text-title', 'La oye Theo.');
-    press(tree, 'note-text-create');
-    expect(mockCalls[0]).toEqual(['editNotebookEntry', 'tidewater', mockNote.id, mockNote.revision, JSON.stringify({ text: 'La oye Theo.' })]);
-  });
-
-  it('starts one with its name and opens it ready to be written in', () => {
-    mockNotes = [];
-    const tree = make(<LooseNotes />);
-    expect(words(tree)).toContain('Aún no hay notas.');
-    press(tree, 'write-note');
-    type(tree, 'new-note-title', ' El faro ');
-    press(tree, 'new-note-create');
-    expect(mockCalls[0]).toEqual(['createNote', 'tidewater', 'note', 'El faro', undefined]);
-    type(tree, 'note-text-title', 'Se apaga dos veces.');
-    press(tree, 'note-text-create');
-    expect(mockCalls[1]?.slice(0, 3)).toEqual(['editNotebookEntry', 'tidewater', 'notebook/notes/el-faro.md']);
-    // What she saved is there when she folds the note and opens it again, not a blank field that would go over it.
-    press(tree, 'note-notebook/notes/el-faro.md');
-    press(tree, 'note-notebook/notes/el-faro.md');
-    expect(words(tree)).toContain('Se apaga dos veces.');
-    expect(tree.root.findAll((node) => node.props.testID === 'note-text-title')).toHaveLength(0);
   });
 });

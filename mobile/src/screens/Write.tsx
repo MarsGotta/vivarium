@@ -8,11 +8,12 @@ import { Animated, AppState, Pressable, StyleSheet, Text, View, useWindowDimensi
 import { es, agree, fill } from '@ui/copy/es';
 import { outsideBody, outsideTitle } from '@ui/rules/phrases';
 import { firstSentences, namesList, planExcerpt, castOf, practiceLine, shortName } from '@ui/rules/preparation';
-import type { TypeInfo, Conversation } from '@engine/bindings';
+import type { TypeInfo } from '@engine/bindings';
 import { WINDOW_TIMERS } from '@ui/rules/autosave';
 
 import { EditorView, type EditorHandle } from '../editor/EditorView';
 import { savedFrom } from '../lib/part-bridge';
+import { useLaunchStep } from '../lib/launch-step';
 import { useSpace } from '../lib/space-context';
 import { notifySaved } from '../lib/sync-events';
 import { useSync } from '../lib/use-sync';
@@ -21,6 +22,7 @@ import { painted } from '../lib/use-wait';
 import { shellFor } from '../model/layout';
 import { places, write } from '../model/copy';
 import { useSearchSession, useTrip } from '../lib/search-context';
+import { storedIn, type Stored } from '../lib/stored-talk';
 import { markFor, partOf } from '../search/open';
 import { SearchStrip } from '../search/strip';
 import { useTravel } from '../search/use-travel';
@@ -93,18 +95,14 @@ export interface WriteProps {
   /** Opens with the menu of this marked word in front, as pressing it does: a launch of the screenshots and the journeys. */
   readonly spell?: string;
   /** What a launch of the screenshots asks of the chat; read only in a build made with `EXPO_PUBLIC_E2E=1`. */
-  readonly asks?: { readonly ask?: string; readonly apply?: boolean; readonly draft?: string };
+  /** `talk` is a conversation to open the chat on, as a note kept from it asks, and `talkAt` which time she asked. */
+  readonly asks?: { readonly ask?: string; readonly apply?: boolean; readonly draft?: string; readonly talk?: string; readonly talkAt?: string };
   /** What a screenshot's launch opens besides a panel: «Añadir a una raíz» on these words, at this step, or «Uno a uno». */
   readonly opens?: { keep?: string; keepAs?: string; step?: boolean; cover?: string; outputs?: string };
 }
 
 /** How often the engine is told the author is still typing: a few times a minute at most. */
 const TYPING_TELL_MS = 10_000;
-
-/** What reads a conversation from this device's own files. */
-interface Stored {
-  storedConversation(workId: string, conversationId: string): string;
-}
 
 export function Write({ work, part: partId, title, proof, focus, panel: firstPanel, spell, asks, opens }: WriteProps) {
   const p = usePalette();
@@ -276,6 +274,11 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
   const opensImage = opens?.cover?.includes('actions') ? 'actions' : opens?.cover?.includes('describe') ? 'describe' : undefined;
   const chat = useChat(ports);
   const search = useSearchSession();
+  /** The search of the whole work, with the words she looked for in the list of conversations, or as she left it. */
+  const searchAll = (asked?: string) => {
+    if (asked) search?.ask(asked);
+    router.navigate('/buscar');
+  };
   const drafting = useDraft(ports);
   const secondPart = part && {
     named: { label: part.label, level: node?.level ?? { noun: '', gender: part.gender } },
@@ -491,18 +494,27 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
 
   // A result that is something said in a conversation opens the chat there, over the part it was about.
   const talk = useTrip((result) => result.place.area === 'conversations');
-  const talked = useRef('');
+  const talked = useRef<{ readonly trip: typeof talk; readonly part: string } | null>(null);
   useEffect(() => {
     if (!talk || talk.place.area !== 'conversations' || !space || !part || opening.current?.part !== partId) return;
-    const key = `${talk.ordinal}:${partId}`;
-    if (talked.current === key) return;
-    talked.current = key;
-    const stored = JSON.parse((space as unknown as Stored).storedConversation(work, talk.place.conversationId)) as Conversation | null;
+    if (talked.current?.trip === talk && talked.current.part === partId) return;
+    talked.current = { trip: talk, part: partId };
+    const stored = storedIn(space as unknown as Stored, work, talk.place.conversationId);
     if (!stored) return;
     if (talk.at.kind === 'message') chatPlace.aim(talk.at.turnId);
     chat.pick(stored);
     void openChat();
   }, [talk, part, partId, space, work, chat.pick, openChat, chatPlace]);
+
+  useLaunchStep('whole', () => setWhole(true), part !== null);
+  const talkAsked = useRef('');
+  useEffect(() => {
+    if (!asks?.talk || !part || opening.current?.part !== partId) return;
+    const key = `${asks.talk}:${asks.talkAt ?? ''}`;
+    if (talkAsked.current === key) return;
+    talkAsked.current = key;
+    void chat.openById(asks.talk).then(openChat);
+  }, [asks?.talk, asks?.talkAt, part, partId, chat.openById, openChat]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const keptAtLaunch = useRef(false);
   useEffect(() => {
@@ -602,6 +614,10 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
   ) : (
     <ReviewPanel
       onWhole={() => setWhole(true)}
+      onSearch={(asked) => {
+        closePanel();
+        searchAll(asked);
+      }}
       place={chatPlace}
       panel={whole ? null : panel}
       wide={wide}
@@ -733,8 +749,7 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
           onBack={() => setWhole(false)}
           onSearch={(asked) => {
             setWhole(false);
-            if (asked) search?.ask(asked);
-            router.navigate('/buscar');
+            searchAll(asked);
           }}
           pages={[
             { label: places.map, icon: 'network', open: () => { setWhole(false); router.push({ pathname: '/mapa', params: { work } }); } },

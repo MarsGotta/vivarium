@@ -2,7 +2,7 @@
 // build made with EXPO_PUBLIC_E2E=1 holds it.
 import { File, Paths } from 'expo-file-system';
 import { useEffect } from 'react';
-import { Dimensions } from 'react-native';
+import { Dimensions, Keyboard } from 'react-native';
 import type { SearchArea, SearchResult } from '@engine/bindings';
 
 import { useSearchSession } from '../lib/search-context';
@@ -29,7 +29,9 @@ export interface SearchSteps {
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 function nth(session: SearchSession, at: number): SearchResult | undefined {
-  return [...session.get().lists.values()].flat().sort((one, other) => one.ordinal - other.ordinal)[at];
+  const listed = session.listed();
+  const all = listed.length ? listed : [...session.get().lists.values()].flat();
+  return [...all].sort((one, other) => one.ordinal - other.ordinal)[at];
 }
 
 async function unfold(session: SearchSession, at: number, wide: boolean): Promise<void> {
@@ -72,6 +74,8 @@ async function run(session: SearchSession, steps: SearchSteps, wide: boolean, re
   if (picked && !wide) session.show(picked.ordinal);
   const opened = steps.open === undefined ? undefined : nth(session, steps.open);
   if (opened) session.openResult(opened);
+  // The boards are drawn with no keyboard over them.
+  Keyboard.dismiss();
 }
 
 let taken = false;

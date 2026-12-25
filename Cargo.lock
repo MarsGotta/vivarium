@@ -5344,7 +5344,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "vivarium-app"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "block2",
  "chrono",
@@ -5366,7 +5366,7 @@ dependencies = [
 
 [[package]]
 name = "vivarium-core"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "icu_casemap",
  "pulldown-cmark",
@@ -5378,7 +5378,7 @@ dependencies = [
 
 [[package]]
 name = "vivarium-engine"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "axum",
  "if-addrs",
@@ -5407,7 +5407,7 @@ dependencies = [
 
 [[package]]
 name = "vivarium-mobile"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "dispatch2",
  "objc2",

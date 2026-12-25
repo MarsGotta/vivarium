@@ -59,7 +59,7 @@ export function StartOverSheet({ visible, onClose, device }: { visible: boolean;
   const [sure, setSure] = useState<string | null>(null);
   const [ended, setEnded] = useState<Ended | null>(null);
   const asking = leaving !== null && sure === leaving.stamp;
-  const lines = leaving ? lostLines(leaving, names) : [];
+  const lines = leaving ? lostLines(leaving, names, leaving.notes) : [];
 
   const close = () => {
     setSure(null);

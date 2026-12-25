@@ -101,6 +101,11 @@ export function treesCount(count: number): string {
   return count === 1 ? '1 árbol' : `${count} árboles`;
 }
 
+/** The name of the conversation and its ⋯, as iPhoneGuardarNota draws them. */
+export const talks = {
+  others: 'Otras conversaciones',
+} as const;
+
 export const write = {
   back: 'Ramas',
   chat: 'Chat y comentarios',

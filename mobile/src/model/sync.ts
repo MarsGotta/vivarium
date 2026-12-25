@@ -161,6 +161,8 @@ export function splitPath(path: string): { work: string; part: string } {
 export interface Names {
   readonly workTitle: (workId: string) => string | undefined;
   readonly partLabel: (workId: string, partId: string) => string | undefined;
+  /** The title of a note of the notebook, by the path of its file inside the work. */
+  readonly noteTitle?: (workId: string, path: string) => string | undefined;
 }
 
 const stem = (file: string): string => (file.split('/').pop() ?? file).replace(/\.md$/, '');
@@ -168,7 +170,8 @@ const stem = (file: string): string => (file.split('/').pop() ?? file).replace(/
 /** What a text is called on the sheet: the part's own name, or the work's, or the file's. */
 export function conflictName(path: string, names: Names): string {
   const { work, part } = splitPath(path);
-  return names.partLabel(work, part) ?? (part === 'index.md' ? names.workTitle(work) : undefined) ?? stem(path);
+  const note = part.startsWith('notebook/notes/') ? names.noteTitle?.(work, part) : undefined;
+  return names.partLabel(work, part) ?? note ?? (part === 'index.md' ? names.workTitle(work) : undefined) ?? stem(path);
 }
 
 export interface LeftRow {

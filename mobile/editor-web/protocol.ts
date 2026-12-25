@@ -24,10 +24,44 @@ export interface FoundMark {
   readonly block: { readonly index: number; readonly offset: number } | null;
 }
 
+/** One place of a note that is written in: its whole text, or one message of a kept conversation. */
+export interface NotePlace {
+  /** Who speaks; null in a note of her own. */
+  readonly speaker: string | null;
+  readonly mine: boolean;
+  readonly proposal: boolean;
+  /** The number its first block has among those of the file, as a result of the search counts them. */
+  readonly first: number;
+  /** The blocks of the file, and the ones to show. */
+  readonly base: readonly Block[];
+  readonly held: readonly Block[];
+}
+
+export interface NoteShown {
+  readonly title: string;
+  readonly places: readonly NotePlace[];
+  readonly labels: { readonly title: string; readonly text: string; readonly placeholder: string; readonly question: string; readonly answer: string };
+  /** A note with nothing in it starts in its title. */
+  readonly startTitle: boolean;
+  /** How much larger than usual the system draws text (Dynamic Type). */
+  readonly scale: number;
+}
+
+/** What the page says under the title when her words are not in the file. */
+export interface NoteFailure {
+  readonly text: string;
+  readonly retry: string;
+}
+
 /** What the screen sends to the editor. */
 export type ToEditor =
   /** Shows a part: the blocks the engine sent for it. Neither an edit nor an undo step. */
   | { type: 'load'; blocks: Block[]; verse: boolean }
+  /** Shows a note in place of everything; the messages below about words go to the place she last wrote in. */
+  | { type: 'note'; note: NoteShown }
+  | { type: 'failed'; failure: NoteFailure | null }
+  /** The bulleted list on the selection, or out of it. */
+  | { type: 'list' }
   /** The same text as it came from outside: only what differs changes, the caret stays where it is and what is new is marked. */
   | { type: 'follow'; blocks: Block[] }
   /** Asks for the blocks as they stand now; answered with `edits` carrying the same `request`. */
@@ -128,5 +162,13 @@ export type FromEditor =
   /** The author pressed a marked word: where it is, for its menu. */
   /** Words are selected, or no longer: what offers «Añadir a una raíz». */
   | { type: 'selected'; words: boolean }
+  /** The note's title, as she has it. */
+  | { type: 'noteTitle'; title: string }
+  /** One place of the note changed: told at every change, so that nothing she typed waits in the page. */
+  | { type: 'noteEdit'; at: number; edits: BlockEdit[]; held: Block[] }
+  /** What the words she has selected, or her caret, are. */
+  | { type: 'marks'; bold: boolean; italic: boolean; list: boolean; words: boolean }
+  /** «Volver a intentarlo», pressed in the page. */
+  | { type: 'retry' }
   | { type: 'spellMenu'; target: SpellingTarget }
   | { type: 'error'; message: string };

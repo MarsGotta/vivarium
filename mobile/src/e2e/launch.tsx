@@ -5,9 +5,13 @@ import { File, Paths } from 'expo-file-system';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Appearance, Dimensions, View } from 'react-native';
+import type { Conversation } from '@engine/bindings';
 import { useSafeAreaInsets, type EdgeInsets } from 'react-native-safe-area-context';
 
+import { useAi } from '../lib/ai-context';
 import { useHub } from '../lib/hub-context';
+import type { AiClient } from '../model/ai-client';
+import { askSteps } from './steps';
 import { useSpace } from '../lib/space-context';
 import { useSync } from '../lib/use-sync';
 import { nowIso, pinClock, today } from '../model/clock';
@@ -27,6 +31,13 @@ let carriedOut = false;
 /** The note she settles on the sheet, once it waits, and the plan's notes and decisions: each taken once per launch. */
 let settledNote = false;
 let notesTaken = false;
+
+/** The client answers for the Mac's conversations with the plan's own. */
+function tell(client: AiClient, talks: readonly unknown[]): void {
+  const ask = client.ask.bind(client);
+  client.ask = (call, waits) =>
+    (JSON.parse(call) as { type: string }).type === 'conversations' ? Promise.resolve({ kind: 'reply', reply: { type: 'conversations', items: talks as Conversation[] } }) : ask(call, waits);
+}
 
 export function E2eLaunch() {
   const { choose, space, reload } = useSpace();
@@ -50,6 +61,10 @@ export function E2eLaunch() {
     note('notes-choice.json', { ...held, choice: plan.choose });
   }, [plan, state.conflicts, resolve]);
   useSearchSteps(plan?.search);
+  const { client } = useAi();
+  useEffect(() => {
+    if (client && plan?.talks) tell(client, plan.talks);
+  }, [client, plan]);
   const p = usePalette();
   const insets = useRef<EdgeInsets | null>(null);
   insets.current = useSafeAreaInsets();
@@ -67,6 +82,7 @@ export function E2eLaunch() {
     if (!file.exists) return;
     const plan = parsePlan(file.textSync());
     setPlan(plan);
+    if (plan.steps) askSteps(plan.steps);
     if (plan.now) pinClock(plan.now);
     if (plan.scheme) Appearance.setColorScheme(plan.scheme);
     if (plan.work) choose(plan.work);

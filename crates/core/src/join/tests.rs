@@ -586,3 +586,31 @@ fn a_paragraph_one_side_took_to_where_she_must_choose_is_not_hers_to_choose() {
     );
     assert_eq!(found.settled(JoinSide::Ours), ours);
 }
+
+#[test]
+fn when_both_sides_stamped_a_note_the_later_moment_stays_and_nothing_is_asked() {
+    let note = |stamp: &str, one: &str, two: &str| {
+        format!("---\ntitle: Faro\nx-vivarium-edited: \"{stamp}\"\n---\n\n{one}\n\n{two}\n")
+    };
+    let base = note("2026-12-20T09:00:00Z", "Uno.", "Dos.");
+    // Later by its offset, though its text sorts first.
+    let ours = note("2026-12-21T08:00:00-03:00", "Uno, ya.", "Dos.");
+    let theirs = note("2026-12-21T10:00:00Z", "Uno.", "Dos, ya.");
+    assert_eq!(
+        joined(&base, &ours, &theirs),
+        Some(note("2026-12-21T08:00:00-03:00", "Uno, ya.", "Dos, ya."))
+    );
+}
+
+#[test]
+fn the_stamp_adds_no_question_to_the_one_her_words_ask() {
+    let note =
+        |stamp: &str, one: &str| format!("---\nx-vivarium-edited: \"{stamp}\"\n---\n\n{one}\n");
+    let asked = passages(
+        &note("2026-12-20T09:00:00Z", "Uno."),
+        &note("2026-12-21T09:00:00Z", "Del móvil."),
+        &note("2026-12-21T10:00:00Z", "Del Mac."),
+    );
+    assert_eq!(asked.len(), 1);
+    assert!(asked[0].1.contains("Del móvil."), "{asked:?}");
+}

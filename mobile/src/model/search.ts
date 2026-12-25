@@ -229,8 +229,13 @@ export class SearchSession {
     if (!answer || !trip || !ports) return null;
     const at = positionOf(answer.report.counts, filter, trip.ordinal) + delta;
     if (at < 0 || at >= totalOf(answer.report.counts, filter)) return null;
-    const page = JSON.parse(await ports.searchPage(this.work, answer.words, filter ?? undefined, undefined, at)) as { results: SearchResult[] };
-    const found = page.results[0];
+    let found: SearchResult | undefined;
+    try {
+      const page = JSON.parse(await ports.searchPage(this.work, answer.words, filter ?? undefined, undefined, at)) as { results: SearchResult[] };
+      found = page.results[0];
+    } catch {
+      return null;
+    }
     if (!found || this.state.answer !== answer) return null;
     await this.bringIn(found);
     this.choose(found.ordinal);
@@ -276,9 +281,9 @@ export class SearchSession {
     this.opener(result);
   }
 
-  /** She opened a result: the strip stands on its place until she leaves the search. */
+  /** She opened a result: the strip stands on its place until she leaves the search. The one before opened again is another trip. */
   travel(trip: SearchResult): void {
-    this.set({ trip, picked: trip.ordinal });
+    this.set({ trip: { ...trip }, picked: trip.ordinal });
     this.remember();
   }
 

@@ -14,6 +14,7 @@ use super::{NoteDraft, NotePage};
 use crate::error::EngineError;
 use crate::index::HealthFinding;
 use crate::payload::{Block, BlockEdit};
+use crate::work_search::SearchSpot;
 
 const OLD: &str = "notebook/notes/la-barca.md";
 const OLD_TALK: &str = "---\ntype: Note\ntitle: \"La barca\"\nx-vivarium-date: \"2026-12-12\"\nx-vivarium-conversation: \"abc\"\nx-otra: se queda\n---\n\n> ¿Y si se hunde?\n\nLo cuenta   Theo.\n\n> ¿Y Lena?\n\nNo lo sabe.\n";
@@ -71,6 +72,37 @@ fn opening_a_note_and_saving_it_as_it_was_writes_nothing() -> Test {
     run.engine
         .save_note(WORK, OLD, draft(&page, unchanged(&page)))?;
     assert_eq!(fs::read_to_string(path(&run, OLD))?, OLD_TALK);
+    Ok(())
+}
+
+/// The number of the block that says a sentence of the note, as the search counts it, for each time it says it.
+fn found_at(run: &Run, words: &str) -> Result<Vec<u32>, EngineError> {
+    let report = run.engine.search_work(WORK, words)?;
+    let rows = report
+        .iter()
+        .flat_map(|report| &report.areas)
+        .flat_map(|area| &area.results);
+    Ok(rows
+        .filter_map(|result| match result.at {
+            SearchSpot::Block { index, .. } => Some(index),
+            _ => None,
+        })
+        .collect())
+}
+
+#[test]
+fn a_message_starts_at_the_block_the_search_counts_for_it() -> Test {
+    let run = told()?;
+    let named = OLD_TALK.replace(
+        "> ¿Y si se hunde?\n\nLo cuenta   Theo.\n\n> ¿Y Lena?\n\nNo lo sabe.\n",
+        "**Tú**\n\nZarpan.\n\n**Claude**\n\n- Una.\n- Dos.\n\nZarpan.\n\n**Tú**\n\nZarpan.\n",
+    );
+    write(&run, OLD, &named)?;
+    let firsts = |page: &NotePage| page.parts.iter().map(|part| part.first).collect::<Vec<_>>();
+    assert_eq!(firsts(&run.engine.read_note(WORK, OLD)?), [1, 3, 6]);
+    assert_eq!(found_at(&run, "zarpan")?, [1, 4, 6]);
+    write(&run, OLD, OLD_TALK)?;
+    assert_eq!(firsts(&run.engine.read_note(WORK, OLD)?), [0, 1, 2, 3]);
     Ok(())
 }
 

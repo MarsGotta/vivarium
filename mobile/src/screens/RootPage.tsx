@@ -28,7 +28,7 @@ import {
   type RootsReads,
 } from '../model/roots-reads';
 import { useTrip } from '../lib/search-context';
-import { Found, FoundSentence, Hits, useMarked } from '../search/found';
+import { Found, FoundElsewhere, Hits, useMarked } from '../search/found';
 import { SearchStrip } from '../search/strip';
 import { useTravel } from '../search/use-travel';
 import { BarButton, WideBar } from '../shell/bar';
@@ -105,13 +105,12 @@ function within(matches: readonly SearchRange[], at: number, length: number): Se
 /** Her name, her other names and her fields, as the card draws them, with the words of the search marked. */
 function Sheet({ model, work, tones }: { model: RootCardModel; work: string; tones: readonly string[] }) {
   const here = inRoot(model.id);
-  const trip = useTrip(here);
   const drawn = [model.name, ...model.tags, ...model.fields.map((line) => line.pieces.map((piece) => piece.text).join(''))];
   return (
     <>
       <Hero initials={model.initials} name={model.name} said={<Found text={model.name} here={here} />} line={model.subtitle} toneAt={toneOf(model, tones)} />
       <Tags items={model.tags} draw={(tag) => <Found text={tag} here={here} />} />
-      {trip && !drawn.some((text) => text.includes(trip.text)) ? <FoundSentence result={trip} /> : null}
+      <FoundElsewhere here={here} drawn={drawn} />
       <Fields model={model} work={work} />
     </>
   );

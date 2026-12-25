@@ -20,9 +20,8 @@ export const decisionsCopy = {
 } as const;
 
 export const notesCopy = {
-  new: 'Nueva nota',
-  /** A conversation is kept as a note from the Mac, where its menu is. */
-  empty: 'Aún no hay notas. Escribe una, o guarda una conversación del chat desde tu Mac.',
+  /** The button of the empty page on the phone (iPhoneNotasVacia). */
+  writeOne: 'Escribir una nota',
 } as const;
 
 export const voiceCopy = {

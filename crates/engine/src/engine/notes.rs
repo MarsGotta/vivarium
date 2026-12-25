@@ -24,6 +24,8 @@ pub struct NotePart {
     pub mine: bool,
     /// Whether it is a proposal the conversation held.
     pub proposal: bool,
+    /// The number its first block has among those of the file, from 0, as the search counts them.
+    pub first: usize,
     /// Its text, as the editor shows it.
     pub blocks: Vec<Block>,
 }
@@ -229,22 +231,36 @@ fn blocks_in(text: &str) -> Vec<Block> {
     blocks_of(&Document::parse(text.to_owned()))
 }
 
+/// Where each block of the file's text starts in its body.
+fn starts_in(source: &str) -> Vec<usize> {
+    let file = Document::parse(source.to_owned());
+    let body = source.len() - file.body().len();
+    file.blocks()
+        .iter()
+        .map(|block| file.start_of(block) - body)
+        .collect()
+}
+
 fn page(entry: NotebookEntry, source: String) -> NotePage {
     let body = split(&source).body;
     let parts = match talk_of(&source) {
-        Some(talk) => talk
-            .iter()
-            .map(|part| NotePart {
-                speaker: Some(part.speaker.clone()),
-                mine: part.is_mine(),
-                proposal: part.is_proposal(),
-                blocks: blocks_in(&part.text(body)),
-            })
-            .collect(),
+        Some(talk) => {
+            let starts = starts_in(&source);
+            talk.iter()
+                .map(|part| NotePart {
+                    speaker: Some(part.speaker.clone()),
+                    mine: part.is_mine(),
+                    proposal: part.is_proposal(),
+                    first: starts.partition_point(|start| *start < part.range.start),
+                    blocks: blocks_in(&part.text(body)),
+                })
+                .collect()
+        }
         None => vec![NotePart {
             speaker: None,
             mine: true,
             proposal: false,
+            first: 0,
             blocks: blocks_in(body),
         }],
     };

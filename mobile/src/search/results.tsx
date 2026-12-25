@@ -77,7 +77,7 @@ function Line({ result, work, chosen, first, onPress }: LineProps) {
         </Text>
         <Text style={[prose(false), { marginTop: 2, fontSize: wide ? 16 : 17, lineHeight: 25, color: p.ink }]}>
           {before}
-          <Hits text={result.text} matches={result.matches} />
+          <Hits serif text={result.text} matches={result.matches} />
         </Text>
       </View>
     </Pressable>

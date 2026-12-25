@@ -467,6 +467,7 @@ export function Deliveries() {
       title={notebook.deliveries}
       back={{ label: notebook.back, onPress: () => router.navigate('/cuaderno') }}
       max={860}
+      paper
       panel={column}
       over={
         <>
@@ -478,7 +479,7 @@ export function Deliveries() {
       {parts ? (
         wide ? (
           <>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 16, paddingTop: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 16, paddingTop: 8 }}>
               <View style={{ flex: 1 }}>
                 <Text accessibilityRole="header" style={{ fontFamily: PROSE_FONT_MEDIUM, fontSize: 28, lineHeight: 36, color: p.ink }}>{notebook.deliveries}</Text>
                 <Text testID="delivery-sentence" style={{ fontSize: 14, lineHeight: 22, color: p.ink2 }}>{next}</Text>
@@ -490,8 +491,10 @@ export function Deliveries() {
             {movingBar}
             {mode === 'month' ? (
               <>
-                {monthNav}
-                <Legend kind={kind} />
+                <View testID="month-head" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 16, marginTop: 14, marginBottom: 6 }}>
+                  {monthNav}
+                  <Legend kind={kind} />
+                </View>
                 {freeMonth ? <Text style={{ marginBottom: 6, fontSize: 14, color: p.ink3 }}>{`${es.calendar.freeMonth}. ${fill(es.calendar.touch.freeMonth, { one: es.calendar.one[kind.gender], noun: kind.noun })}`}</Text> : null}
                 <WideMonth ports={grid} />
               </>
@@ -501,7 +504,7 @@ export function Deliveries() {
           </>
         ) : (
           <>
-            <Text testID="delivery-sentence" style={{ marginHorizontal: 4, marginBottom: 12, fontSize: 14, lineHeight: 20, color: p.ink2 }}>{`${next} ${es.calendar.howPast}`}</Text>
+            <Text testID="delivery-sentence" style={{ marginHorizontal: 4, marginBottom: 12, fontSize: 14, lineHeight: 20, color: p.ink2 }}>{`${next} ${es.calendar.touch.past}`}</Text>
             <Group>
               <View>
                 {monthNav}
@@ -533,7 +536,7 @@ function Legend({ kind }: { kind: Kind }) {
     </View>
   );
   return (
-    <View style={{ flexDirection: 'row', gap: 14, marginBottom: 8 }}>
+    <View style={{ flexDirection: 'row', gap: 14 }}>
       {item(es.calendar.legendPublished[kind.gender], { backgroundColor: p.moss4 })}
       {item(es.calendar.legendApproved[kind.gender], { backgroundColor: p.sunk })}
       {item(es.calendar.legendPlanned[kind.gender], { borderWidth: 1.5, borderColor: p.line2 })}

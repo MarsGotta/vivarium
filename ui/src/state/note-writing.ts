@@ -4,8 +4,8 @@ import type { Block, BlockEdit, NotePage, NotePart } from '../engine/bindings';
 /** Where a note stands with its file: nothing doing, being written, not written, or changed by another program too. */
 export type NoteState = 'rest' | 'saving' | 'failed' | 'conflict';
 
-/** Who speaks in one part of a note. */
-export type Voice = Pick<NotePart, 'speaker' | 'mine' | 'proposal'>;
+/** Who speaks in one part of a note, and where the part starts in the file. */
+export type Voice = Pick<NotePart, 'speaker' | 'mine' | 'proposal' | 'first'>;
 
 export interface OpenNote {
   readonly key: string;
@@ -48,7 +48,7 @@ export function saysNothingYet(note: OpenNote): boolean {
 
 export function startedNote(key: string, work: string): OpenNote {
   return {
-    key, work, id: null, source: '', revision: '', base: [[]], voices: [{ speaker: null, mine: true, proposal: false }], title: '', edits: null,
+    key, work, id: null, source: '', revision: '', base: [[]], voices: [{ speaker: null, mine: true, proposal: false, first: 0 }], title: '', edits: null,
     held: [[]], conversation: null, date: null, edited: null, changes: 0, written: 0, state: 'rest', loads: 0,
   };
 }
@@ -57,7 +57,7 @@ export function readNote(work: string, page: NotePage, loads = 0): OpenNote {
   const blocks = page.parts.map((part) => part.blocks);
   return {
     ...startedNote(page.entry.id, work), id: page.entry.id, source: page.source, revision: page.entry.revision, base: blocks, held: blocks,
-    voices: page.parts.map(({ speaker, mine, proposal }) => ({ speaker, mine, proposal })), title: page.title,
+    voices: page.parts.map(({ speaker, mine, proposal, first }) => ({ speaker, mine, proposal, first })), title: page.title,
     conversation: page.entry.conversation ?? null, date: page.entry.date, edited: page.entry.edited, loads,
   };
 }

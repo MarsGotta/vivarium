@@ -7,7 +7,7 @@ import type { Mode } from '../shell/wide';
 const WHOLE_PAGES: ReadonlySet<string> = new Set(['biblioteca', 'ajustes', 'voz', 'tu']);
 
 /** The pages drawn over the whole width on the iPad's boards, with the sidebar folded until she brings it back. */
-const FOLDED: ReadonlySet<string> = new Set(['documento', 'entregas', 'metricas']);
+const FOLDED: ReadonlySet<string> = new Set(['documento', 'entregas', 'metricas', 'notas']);
 
 const ROOTS: ReadonlySet<string> = new Set(['raices', 'raiz', 'mapa', 'cronologia', 'quien-sabe', 'canon', 'tipo']);
 const NOTEBOOK: ReadonlySet<string> = new Set(['cuaderno', 'decisiones', 'revisiones', 'notas', 'entregas', 'metricas']);

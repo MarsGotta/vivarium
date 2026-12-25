@@ -2,9 +2,11 @@
 // («Sobre «Nora Vance»: »), as the sheet of the iPhone or the column of the iPad. The desktop's chat always speaks from a part, so the
 // question hangs on the part she last wrote in that work, and tells the team that a root's page is what she has open. It is the same
 // chat and the same `send` as the writing screen's: nothing new is invented on either side.
+import { router } from 'expo-router';
 import { useEffect, useMemo, useRef } from 'react';
 import { Text, View } from 'react-native';
 
+import { useSearchSession } from '../lib/search-context';
 import { useSpace } from '../lib/space-context';
 import { ai as words, review } from '../model/copy';
 import { ROOT_PANEL, rootQuestion } from '../model/entries';
@@ -37,13 +39,19 @@ export function RootChat({ work, part, name, wide, onClose, launchAsk }: RootCha
   const p = usePalette();
   const chat = useChat(usePorts(work, part), ROOT_PANEL);
   const prefill = rootQuestion(name);
+  const search = useSearchSession();
+  const searchAll = (asked?: string) => {
+    onClose();
+    if (asked) search?.ask(asked);
+    router.navigate('/buscar');
+  };
   const sent = useRef(false);
   useEffect(() => {
     if (process.env.EXPO_PUBLIC_E2E !== '1' || !launchAsk || sent.current) return;
     sent.current = true;
     void chat.send(`${prefill}${launchAsk}`, null);
   }, [launchAsk, prefill, chat]);
-  const body = <ChatBody chat={chat} quoted={null} onClearQuote={() => undefined} prefill={prefill} hold={`root:${work}:${name}`} />;
+  const body = <ChatBody chat={chat} quoted={null} onClearQuote={() => undefined} prefill={prefill} hold={`root:${work}:${name}`} onSearch={searchAll} />;
   if (wide) {
     const header = (
       <>

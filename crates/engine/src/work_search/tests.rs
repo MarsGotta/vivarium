@@ -580,6 +580,40 @@ fn e87_the_last_five_searches_stay_on_this_computer() -> Tested {
     Ok(())
 }
 
+/// The app as a phone starts it: the space and the device's folder side by side in one container.
+fn phone(container: &Path) -> Result<Engine, Box<dyn Error>> {
+    let (events, _inbox) = mpsc::channel();
+    let engine = Engine::start(events, || "2026-12-25T10:00:00+01:00".to_owned())?;
+    engine.open_space(&container.join("space"));
+    engine.keep_device_files_in(&container.join("device"))?;
+    Ok(engine)
+}
+
+/// iOS moves the app's container when the app is updated.
+#[test]
+fn e87_the_last_searches_outlive_the_move_of_the_apps_container() -> Tested {
+    let home = tempfile::tempdir()?;
+    let before = home.path().join("before");
+    put(
+        &before,
+        "space/vivarium.yml",
+        "vivarium: 1\nkind: author-space\n",
+    )?;
+    put(
+        &before,
+        "space/tidewater/index.md",
+        "---\ntitle: Tidewater\nx-vivarium-kit: long-form-narrative\n---\n",
+    )?;
+    fs::create_dir(before.join("device"))?;
+    phone(&before)?.remember_search(WORK, "nora")?;
+
+    let after = home.path().join("after");
+    fs::rename(&before, &after)?;
+
+    assert_eq!(phone(&after)?.recent_searches(WORK)?, ["nora"]);
+    Ok(())
+}
+
 #[test]
 fn searching_writes_nothing_in_the_authors_folder() -> Tested {
     let space = six_places()?;

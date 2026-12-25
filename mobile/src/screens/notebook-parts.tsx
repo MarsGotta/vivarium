@@ -17,10 +17,12 @@ import { Btn, Group, IconButton, prose } from '../ui/kit';
 
 export function useNotebook() {
   const { space, work, view } = useWork();
-  const read = useRead<{ book: Notebook; retired: RetiredPlace[] }>(
-    space && work ? () => ({ book: JSON.parse(space.notebook(work.id)) as Notebook, retired: JSON.parse(space.retiredEverywhere(work.id)) as RetiredPlace[] }) : null,
+  const last = useRead<{ of: string; book: Notebook; retired: RetiredPlace[] }>(
+    space && work ? () => ({ of: work.id, book: JSON.parse(space.notebook(work.id)) as Notebook, retired: JSON.parse(space.retiredEverywhere(work.id)) as RetiredPlace[] }) : null,
     [space, work?.id],
   );
+  // What was read of the work she was in before is not this one's.
+  const read = { ...last, value: last.value?.of === work?.id ? last.value : null };
   const { notice, say, hush } = useNotice();
 
   /** Puts back what the last action changed; when the file changed since, says so and writes nothing. */

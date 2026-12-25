@@ -8,7 +8,7 @@ use super::chat::load;
 use super::notebook_marks::MarkedEntry;
 use super::outline_views;
 use super::{Engine, lock};
-use crate::ai::chat::{self, ChatDecision, ChatStage, ChatTurn};
+use crate::ai::chat::{self, ChatDecision, ChatStage, ChatTurn, Conversation};
 use crate::comments::{CommentStatus, Review};
 use crate::error::EngineError;
 use crate::notebook::{self, NewEntry};
@@ -30,24 +30,50 @@ impl Engine {
         conversation_id: &str,
     ) -> Result<MarkedEntry, EngineError> {
         let answering = lock(&self.server).active_conversation() == Some(conversation_id);
+        let talk = {
+            let state = lock(&self.state);
+            let work = Directory::open(&state.work(work_id)?)?;
+            load(&chat::file(&work, conversation_id)?, conversation_id)?
+        };
+        self.keep_talk(work_id, &talk, answering)
+    }
+
+    /// The same for a conversation a phone was told by its Mac, which its own files do not hold. A reply still being
+    /// written is left out.
+    ///
+    /// # Errors
+    /// As [`Engine::save_conversation_as_note`].
+    pub fn save_told_conversation(
+        &self,
+        work_id: &str,
+        talk: &Conversation,
+    ) -> Result<MarkedEntry, EngineError> {
+        self.keep_talk(work_id, talk, true)
+    }
+
+    fn keep_talk(
+        &self,
+        work_id: &str,
+        talk: &Conversation,
+        answering: bool,
+    ) -> Result<MarkedEntry, EngineError> {
+        let turns: Vec<&ChatTurn> = talk
+            .turns
+            .iter()
+            .filter(|turn| !turn.answer.trim().is_empty())
+            .filter(|turn| !(answering && matches!(turn.stage, ChatStage::Thinking)))
+            .collect();
+        if turns.is_empty() {
+            return Err(EngineError::Invalid(
+                "nothing in this conversation is answered yet".to_owned(),
+            ));
+        }
         let entry = {
             let mut state = lock(&self.state);
             let path = state.work(work_id)?;
             let config = self.notebook_config(&path)?;
             let work = Directory::open(&path)?;
             let _files = store::review::lock_at(&work)?;
-            let talk = load(&chat::file(&work, conversation_id)?, conversation_id)?;
-            let turns: Vec<&ChatTurn> = talk
-                .turns
-                .iter()
-                .filter(|turn| !turn.answer.trim().is_empty())
-                .filter(|turn| !(answering && matches!(turn.stage, ChatStage::Thinking)))
-                .collect();
-            if turns.is_empty() {
-                return Err(EngineError::Invalid(
-                    "nothing in this conversation is answered yet".to_owned(),
-                ));
-            }
             let kit = self.work_kit(&path);
             let nodes = tree::scan_open(&work, &kit);
             let outline = outline_views::naming(&path, &kit)
@@ -59,7 +85,7 @@ impl Engine {
                 title: &talk.title,
                 date: today.get(..10).unwrap_or(&today),
                 about,
-                conversation: Some(conversation_id),
+                conversation: Some(&talk.id),
                 body: &told(&work, &outline, &turns),
             };
             notebook::create(&mut state.store, &work, &config, &new)?

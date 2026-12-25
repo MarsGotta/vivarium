@@ -53,6 +53,7 @@ jest.mock('../src/lib/ai-context', () => ({
 jest.mock('../src/lib/hub-context', () => ({ useHub: () => ({ mac: null }) }));
 jest.mock('../src/lib/space-context', () => ({ useSpace: () => mockSpace }));
 jest.mock('../src/lib/use-work', () => ({ useWork: () => ({ space: mockReads, work: { id: 'tidewater', title: 'Tidewater' } }) }));
+jest.mock('../src/lib/held-notes', () => ({ readHeldNotes: () => [], writeHeldNotes: () => undefined }));
 jest.mock('../src/lib/use-sync', () => ({ useSync: () => ({ now: mockSyncNow }) }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,

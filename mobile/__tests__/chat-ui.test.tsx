@@ -10,6 +10,7 @@ import { ChatBody } from '../src/review/chat';
 import type { ChatController } from '../src/review/use-chat';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 
+jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: null, reload: () => undefined }) }));
 jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: jest.fn() } }));
 let mockQueue: Queued[] = [];
 const mockDiscard = jest.fn();
@@ -46,17 +47,16 @@ function controller(over: Partial<ChatController> = {}): ChatController {
   return { standing: 'ready', conversations: [], current: conversation(), trouble: null, deciding: null, lost: false, load: jest.fn(async () => undefined), send: jest.fn(async () => true), decide: jest.fn(async () => undefined), stop: jest.fn(async () => undefined), pick: jest.fn(), running: false, conversationId: 'c1', ...over } as ChatController;
 }
 
+const page = (chat: ChatController) => (
+  <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 393, height: 852 }, insets: { top: 59, left: 0, right: 0, bottom: 34 } }}>
+    <KimenThemeProvider theme={selectVivariumTheme} groups={[button, icon].map(vivariumGroup)}>
+      <ChatBody chat={chat} quoted={null} onClearQuote={() => undefined} onDraft={() => undefined} />
+    </KimenThemeProvider>
+  </SafeAreaProvider>
+);
 function draw(chat: ChatController): renderer.ReactTestRenderer {
   let tree!: renderer.ReactTestRenderer;
-  act(() => {
-    tree = renderer.create(
-      <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 393, height: 852 }, insets: { top: 59, left: 0, right: 0, bottom: 34 } }}>
-        <KimenThemeProvider theme={selectVivariumTheme} groups={[button, icon].map(vivariumGroup)}>
-          <ChatBody chat={chat} quoted={null} onClearQuote={() => undefined} onDraft={() => undefined} />
-        </KimenThemeProvider>
-      </SafeAreaProvider>,
-    );
-  });
+  act(() => void (tree = renderer.create(page(chat))));
   return tree;
 }
 const byId = (tree: renderer.ReactTestRenderer, id: string) => tree.root.findAll((node) => node.props.testID === id && typeof node.type !== 'string');
@@ -67,6 +67,16 @@ describe('the chat sheet', () => {
   beforeEach(() => {
     mockQueue = [];
   });
+  it('asks for the conversations again once an answer is in, so that a new one is among the others', () => {
+    const load = jest.fn(async () => undefined);
+    const tree = draw(controller({ load, running: true }));
+    expect(load).toHaveBeenCalledTimes(1);
+    act(() => tree.update(page(controller({ load, running: true }))));
+    expect(load).toHaveBeenCalledTimes(1);
+    act(() => tree.update(page(controller({ load, running: false }))));
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
   it('shows her question, the answer and the proposal with the exact text the Mac will write', () => {
     const tree = draw(controller());
     const all = texts(tree);
