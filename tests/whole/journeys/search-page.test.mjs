@@ -194,6 +194,32 @@ test('E92 and E102 · what was said in a conversation kept as a note opens that 
   }, { files: { 'tidewater/notebook/notes/la-sospecha.md': talk } });
 });
 
+test('E92 · an old note about who knows what opens Quién sabe qué, where those notes are, with the one found marked', async () => {
+  const old = (title, body) => `---\ntype: Knowledge\ntitle: ${title}\nx-vivarium-date: "2026-12-02"\nx-vivarium-who: Iris\n---\n\n${body}\n`;
+  await inSearch(async ({ browser, space }) => {
+    const before = authorFiles(space);
+    for (const [words, found, file] of [['astillero', 'Iris no sabe de la carta', 'iris-carta'], ['molino', 'Iris no sabe de la carta', 'iris-otra-carta'], ['gaviota', 'gaviota', 'iris-gaviota']]) {
+      await searchFor(browser, words);
+      await until(browser, (now) => now.rows.length === 1, `the one note with «${words}»`);
+      await browser.execute(() => document.querySelector('vv-search-page [data-ordinal]')?.scrollIntoView());
+      await key(browser, 'ArrowDown');
+      await key(browser, 'Enter', { metaKey: true });
+      await stripSays(browser, `«${words}» · 1 de 1`);
+      await marks(browser, found);
+      const at = await browser.execute(() => [...CSS.highlights.get('vv-search')][0].startContainer.parentElement?.closest('vv-who-knows .note-list li')?.dataset.entry ?? '');
+      assert.ok(at.includes(file), `marked in its own note, also when another has the same title: ${at}`);
+      assert.match(await crumbs(browser), /Quién sabe qué$/);
+      await leave(browser, 'Volver a la búsqueda');
+      await open(browser);
+    }
+    assert.deepEqual(authorFiles(space), before);
+  }, { files: {
+    'tidewater/notebook/knowledge/iris-carta.md': old('Iris no sabe de la carta', 'La vio Lena en el astillero.'),
+    'tidewater/notebook/knowledge/iris-otra-carta.md': old('Iris no sabe de la carta', 'La escondió Theo en el molino, no en su casa.'),
+    'tidewater/notebook/knowledge/iris-gaviota.md': old('Iris no vio la gaviota', 'Estaba dormida.'),
+  } });
+});
+
 test('E93 · strip, ⇧⌘F and Atrás bring back words, filter, chosen result and height; Anterior and Siguiente go on; × leaves', async () => {
   const files = manyParts();
   await inSearch(async ({ browser }) => {

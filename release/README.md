@@ -5,7 +5,7 @@ Vivarium for the Mac is published as a GitHub release and installed through a Ho
 1. Raise `version` in `Cargo.toml`, run `cargo metadata --offline > /dev/null` so `Cargo.lock` follows, and write `release/notes/<version>.md`: what changes for the person who writes. Merge it like any change.
 2. On `main`, run `VIVARIUM_NOTARY_PROFILE=<name> sh release/build.sh`. It runs the release gate, builds, signs, has Apple notarize the app, and leaves the zip in `release/out/`.
 3. Open that app on a copy of an author space, never on a real one, and use it.
-4. Run `sh release/publish.sh <clone of the tap>`. It makes the release and points the cask at it. A published version is never replaced.
+4. Run `sh release/publish.sh <clone of the tap>`. It makes the release and points the cask at it. A published version is never replaced; when the script stops between the two, running it again goes on with the cask.
 5. Install it as anyone would: `brew install --cask marsgotta/tap/vivarium`, or `brew upgrade --cask vivarium`.
 
 The first time, on that Mac: a "Developer ID Application" certificate in the keychain, and `xcrun notarytool store-credentials <name>`, which asks for the Apple account's app-specific password and keeps it in the keychain. The scripts never see it.

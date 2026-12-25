@@ -221,16 +221,17 @@ pub(crate) fn fence_open(line: &str) -> Option<(char, usize)> {
     (count >= 3 && !(ch == '`' && info.contains('`'))).then_some((ch, count))
 }
 
-fn fence_close(body: &str, all: &[Line], first: usize, (ch, count): (char, usize)) -> usize {
-    let closes = |line: &Line| {
-        let row = text(body, line);
-        let rest = row.trim_start();
-        indent(row) < 4
-            && rest.chars().take_while(|c| *c == ch).count() >= count
-            && rest.trim_end_matches([ch, ' ', '\t']).is_empty()
-    };
+/// Whether a line closes the fence that `fence_open` read.
+pub(crate) fn fence_closes(row: &str, (ch, count): (char, usize)) -> bool {
+    let rest = row.trim_start();
+    indent(row) < 4
+        && rest.chars().take_while(|c| *c == ch).count() >= count
+        && rest.trim_end_matches([ch, ' ', '\t']).is_empty()
+}
+
+fn fence_close(body: &str, all: &[Line], first: usize, fence: (char, usize)) -> usize {
     (first + 1..all.len())
-        .find(|&k| closes(&all[k]))
+        .find(|&k| fence_closes(text(body, &all[k]), fence))
         .unwrap_or(all.len() - 1)
 }
 

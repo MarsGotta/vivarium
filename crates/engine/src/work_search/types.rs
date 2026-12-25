@@ -172,6 +172,8 @@ pub enum SearchPlace {
         date: Option<String>,
         state: Option<String>,
         retired: bool,
+        /// Whether the roots' own view keeps it (who knows what), and not a section of the notebook.
+        in_roots: bool,
     },
     Conversations {
         conversation_id: String,

@@ -9,14 +9,15 @@ export const PART_1 = `${WORK}/branches/ep3-harvest-festival/ch-05-iris/part-1.m
 export const DECISION = `${WORK}/notebook/decisions/nora-ya-no-cuenta-barcas.md`;
 export const LEGACY = `${WORK}/roots/decisions/el-faro-se-apaga.md`;
 
-export const notebookSpace = () => makeSpace({ additions: [['notebook/tidewater', WORK]] });
+/** `more` are other trees of the fixtures, such as a second work. */
+export const notebookSpace = (more = []) => makeSpace({ additions: [['notebook/tidewater', WORK], ...more] });
 
 /** The author's files: everything but what the app keeps in `.vivarium/`. */
 export const authorFiles = (space) => Object.fromEntries(Object.entries(snapshot(space)).filter(([name]) => !name.includes('.vivarium/')));
 
 /** Runs `run` with the space open in the app. */
-export async function inNotebook(run, options) {
-  const space = notebookSpace();
+export async function inNotebook(run, { additions, ...options } = {}) {
+  const space = notebookSpace(additions);
   let app;
   try {
     app = await launchApp(space, options);

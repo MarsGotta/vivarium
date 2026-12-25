@@ -406,13 +406,17 @@ export class WorkStore {
 
   /** Opens what the Settings window, or the question on closing, asked for in `workId`: that work first when another is open or none is, then the place. */
   async openRequested(workId: string, request: PlaceRequest): Promise<void> {
-    if (this.work()?.id !== workId) {
-      // The practice guide stands in the workspace this work takes with it: what she typed there is saved first.
-      if (!await this.practice.settle()) return;
-      if (this.work()) await this.closeWork();
-      await this.openWork(workId);
-    }
-    if (this.work()?.id === workId) this.openRequest.set(request);
+    if (await this.reach(workId)) this.openRequest.set(request);
+  }
+
+  /** Stands in `workId`, closing the work that is open when it is another. False when it could not be reached. */
+  async reach(workId: string): Promise<boolean> {
+    if (this.work()?.id === workId) return true;
+    // The practice guide stands in the workspace this work takes with it: what she typed there is saved first.
+    if (!await this.practice.settle()) return false;
+    if (this.work()) await this.closeWork();
+    await this.openWork(workId);
+    return this.work()?.id === workId;
   }
 
   /** Opens a part and takes the editor to the paragraph at `block`, with `sentence` selected when the paragraph tells it. */
