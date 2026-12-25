@@ -52,7 +52,10 @@ const mockSpace = {
   takeBack: (...args: unknown[]) => answer('takeBack', args, null),
   copyPart: (...args: unknown[]) => answer('copyPart', args, { plain: 'El texto de la parte.', receipt: { minutes: 1, recorded: true, left: [] } }),
   markDecision: (...args: unknown[]) => answer('markDecision', args, { entry: {}, undo: { undo: 'back-2' } }),
-  editNotebookEntry: (...args: unknown[]) => answer('editNotebookEntry', args, { entry: {}, undo: { undo: 'back-3' } }),
+  editNotebookEntry: (...args: unknown[]) => {
+    mockNotes = mockNotes.map((note) => (note.id === args[1] ? { ...note, ...(JSON.parse(String(args[3])) as object) } : note));
+    return answer('editNotebookEntry', args, { entry: {}, undo: { undo: 'back-3' } });
+  },
   writeDownDecision: (...args: unknown[]) => answer('writeDownDecision', args, { entry: {}, undo: { undo: null } }),
 };
 
@@ -284,5 +287,10 @@ describe('Notas', () => {
     type(tree, 'note-text-title', 'Se apaga dos veces.');
     press(tree, 'note-text-create');
     expect(mockCalls[1]?.slice(0, 3)).toEqual(['editNotebookEntry', 'tidewater', 'notebook/notes/el-faro.md']);
+    // What she saved is there when she folds the note and opens it again, not a blank field that would go over it.
+    press(tree, 'note-notebook/notes/el-faro.md');
+    press(tree, 'note-notebook/notes/el-faro.md');
+    expect(words(tree)).toContain('Se apaga dos veces.');
+    expect(tree.root.findAll((node) => node.props.testID === 'note-text-title')).toHaveLength(0);
   });
 });

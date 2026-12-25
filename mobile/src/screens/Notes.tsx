@@ -114,7 +114,7 @@ export function LooseNotes() {
   // A link may name the note that is open.
   const linked = useLocalSearchParams<{ entry?: string }>().entry;
   const [open, setOpen] = useState<string | null>(linked ?? null);
-  // The one just made opens ready to be written in.
+  // The one just made opens ready to be written in, for as long as it says nothing.
   const [made, setMade] = useState<string | null>(null);
   const { read } = notes;
   const entries = notes.entries('note');
@@ -137,7 +137,7 @@ export function LooseNotes() {
           {entries.length > 0 ? (
             <Group>
               {entries.map((entry, at) => (
-                <Note key={entry.id} notes={notes} entry={entry} first={at === 0} open={open === entry.id} starts={made === entry.id} onToggle={() => setOpen(open === entry.id ? null : entry.id)} />
+                <Note key={entry.id} notes={notes} entry={entry} first={at === 0} open={open === entry.id} starts={made === entry.id && entry.text === ''} onToggle={() => setOpen(open === entry.id ? null : entry.id)} />
               ))}
             </Group>
           ) : writing ? null : (
