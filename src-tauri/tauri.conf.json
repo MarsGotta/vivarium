@@ -1,7 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Vivarium",
-  "version": "0.0.0",
   "identifier": "app.vivarium.desktop",
   "build": {
     "frontendDist": "../ui/dist/vivarium/browser",
@@ -36,6 +35,7 @@
     "targets": ["app"],
     "icon": ["icons/icon.png", "icons/icon.icns", "icons/Vivarium.icon"],
     "macOS": {
+      "minimumSystemVersion": "26.0",
       "entitlements": "Entitlements.plist"
     }
   }

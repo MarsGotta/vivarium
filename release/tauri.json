@@ -1,0 +1,4 @@
+{
+  "build": { "beforeBuildCommand": "" },
+  "bundle": { "resources": { "../release/out/LICENSES.txt": "LICENSES.txt" } }
+}

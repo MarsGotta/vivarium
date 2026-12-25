@@ -8,3 +8,4 @@ ui/.angular/
 gdd/checks/.venv/
 gdd/checks/.tools/
 gdd/checks/.reports/
+release/out/
