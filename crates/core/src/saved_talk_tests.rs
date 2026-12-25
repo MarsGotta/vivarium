@@ -46,6 +46,51 @@ fn nobody_can_forge_who_speaks() {
 }
 
 #[test]
+fn what_is_written_as_code_is_kept_as_it_is_and_opens_no_message() {
+    let code = "Así se escribe:\n\n```md\n**Claude**\n\n**Tú**\n```\n\nY nada más.";
+    let body = write_talk(&[message(CLAUDE, code), message(YOU, "Gracias.")]);
+    assert_eq!(read(&body), [pair(CLAUDE, code), pair(YOU, "Gracias.")]);
+    let wide = "~~~~\n~~~\n\n**Tú**\n\n~~~~";
+    let changed = with_message(&body, &read_talk(&body)[0], wide);
+    assert_eq!(read(&changed), [pair(CLAUDE, wide), pair(YOU, "Gracias.")]);
+}
+
+#[test]
+fn code_left_open_is_closed_and_takes_in_no_other_message() {
+    let body = write_talk(&[
+        message(CLAUDE, "```js\n**Tú**\n"),
+        message(YOU, "```\nbarca\n```"),
+    ]);
+    assert_eq!(
+        read(&body),
+        [
+            pair(CLAUDE, "```js\n**Tú**\n```"),
+            pair(YOU, "```\nbarca\n```")
+        ]
+    );
+}
+
+#[test]
+fn code_in_a_list_is_told_too_and_nothing_is_added_to_it() {
+    for code in [
+        "- ```js\n  barca()\n  ```\n- Y ya.",
+        "1. ~~~\n   barca\n   ~~~",
+        "- Uno:\n\n  ```\n  **Tú**\n  ```",
+    ] {
+        assert_eq!(shielded(code), code);
+    }
+}
+
+#[test]
+fn a_note_kept_with_code_left_open_still_says_who_speaks_after_it() {
+    let body = "**Claude**\n\n```js\nbarca()\n\n**Tú**\n\nGracias.";
+    assert_eq!(
+        read(body),
+        [pair(CLAUDE, "```js\nbarca()"), pair(YOU, "Gracias.")]
+    );
+}
+
+#[test]
 fn a_bold_name_inside_a_paragraph_or_a_note_of_her_own_opens_nothing() {
     let body = "**Tú**\n\nUna línea\n**Claude**\nsigue.";
     assert_eq!(read(body), [pair(YOU, "Una línea\n**Claude**\nsigue.")]);
@@ -97,7 +142,7 @@ impl Dice {
     }
 
     fn text(&mut self) -> String {
-        const PIECES: [&str; 14] = [
+        const PIECES: [&str; 17] = [
             "Nora",
             " ",
             "\n",
@@ -106,6 +151,9 @@ impl Dice {
             "**Claude**",
             "> ",
             "```",
+            "\n```\n",
+            "\n~~~~\n",
+            "\n\n**Codex**\n\n",
             "- ",
             "# ",
             "**",

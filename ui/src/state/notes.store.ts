@@ -132,7 +132,7 @@ export class NotesStore {
     this.put(note);
     const place = {
       name: fill(copy.noteName, { title: note.title }),
-      show: () => this.work.openNotebook(null, 'note').then(() => this.show(note.key)),
+      show: () => this.back(note),
       keep: async () => {
         if (!await this.flush(note.work, note.key)) throw new Error('not saved');
       },
@@ -140,6 +140,13 @@ export class NotesStore {
     this.forms.write(`note|${name}`, { value: note.changes, begun: note.written, place });
     clearTimeout(this.pauses.get(name));
     this.pauses.set(name, setTimeout(() => void this.flush(note.work, note.key), PAUSE));
+  }
+
+  /** Takes her back to a note she has not left saved, in its own work. */
+  private async back({ work, key }: OpenNote): Promise<void> {
+    if (!await this.work.reach(work)) return;
+    await this.work.openNotebook(null, 'note');
+    this.show(key);
   }
 
   /** Writes what is not written yet, one save after another. False when it could not be. */

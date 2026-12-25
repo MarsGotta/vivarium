@@ -5,6 +5,8 @@
 
 use std::ops::Range;
 
+use crate::blocks::{fence_closes, fence_open, is_bullet, is_ordered};
+
 /// The author, as a saved conversation names her.
 pub const YOU: &str = "Tú";
 /// The names of the AI of a turn.
@@ -110,21 +112,64 @@ impl TalkPart {
     }
 }
 
-/// A message's text as it is kept: no blank lines before it or after it, and no line in it that would open another.
+/// The fence a line opens, on its own or right after the mark of a list's item.
+fn opens_fence(row: &str) -> Option<(char, usize)> {
+    let rest = row.trim_start();
+    let item = (is_bullet(rest) || is_ordered(rest))
+        .then(|| rest.split_once([' ', '\t']))
+        .flatten();
+    fence_open(item.map_or(row, |(_, words)| words))
+}
+
+/// Code that nothing closes: the line that opens it, and its fence.
+struct LeftOpen {
+    at: usize,
+    fence: (char, usize),
+}
+
+/// Which lines are fenced code, fences included, and the code left open at the end, when there is some.
+fn fenced(rows: &[&str]) -> (Vec<bool>, Option<LeftOpen>) {
+    let mut open: Option<LeftOpen> = None;
+    let mut code = vec![false; rows.len()];
+    for (at, row) in rows.iter().enumerate() {
+        if let Some(left) = &open {
+            code[at] = true;
+            if fence_closes(row, left.fence) {
+                open = None;
+            }
+        } else if let Some(fence) = opens_fence(row) {
+            code[at] = true;
+            open = Some(LeftOpen { at, fence });
+        }
+    }
+    (code, open)
+}
+
+/// A message's text as it is kept: no blank lines before it or after it, no line in it that would open another, and no code
+/// left open, which would take in the messages after it. What is written as code stays as it is.
 #[must_use]
 pub fn shielded(text: &str) -> String {
-    let mut lines: Vec<String> = text
-        .split('\n')
-        .map(|line| match opening(line) {
-            Some(words) => format!("__{words}__{}", &line[line.trim_end().len()..]),
-            None => line.to_owned(),
+    let rows: Vec<&str> = text.split('\n').collect();
+    let (code, open) = fenced(&rows);
+    let mut lines: Vec<String> = rows
+        .iter()
+        .zip(code)
+        .map(|(line, code)| match opening(line) {
+            Some(words) if !code => format!("__{words}__{}", &line[line.trim_end().len()..]),
+            _ => (*line).to_owned(),
         })
         .skip_while(|line| line.trim().is_empty())
         .collect();
     while lines.last().is_some_and(|line| line.trim().is_empty()) {
         lines.pop();
     }
-    lines.join("\n").trim_end().to_owned()
+    let kept = lines.join("\n").trim_end().to_owned();
+    match open {
+        Some(LeftOpen {
+            fence: (ch, count), ..
+        }) => format!("{kept}\n{}", ch.to_string().repeat(count)),
+        None => kept,
+    }
 }
 
 /// The body of a new note that holds these messages.
@@ -181,6 +226,18 @@ fn opens<'a>(all: &[Line<'a>], at: usize) -> Option<&'a str> {
     opening(all[at].text).filter(|_| alone(at.checked_sub(1)) && alone(Some(at + 1)))
 }
 
+/// The lines that open a message, with their words. A name written inside code opens nothing; code that nothing closes takes in
+/// no name, so that a note with such code still says who speaks after it.
+fn heads<'a>(all: &[Line<'a>]) -> Vec<(usize, &'a str)> {
+    let rows: Vec<&str> = all.iter().map(|line| line.text).collect();
+    let (code, open) = fenced(&rows);
+    let closed = open.map_or(all.len(), |left| left.at);
+    (0..all.len())
+        .filter(|&at| at >= closed || !code[at])
+        .filter_map(|at| opens(all, at).map(|words| (at, words)))
+        .collect()
+}
+
 /// The messages of the body of a saved conversation, in order.
 #[must_use]
 pub fn read_talk(body: &str) -> Vec<TalkPart> {
@@ -194,9 +251,7 @@ pub fn read_talk(body: &str) -> Vec<TalkPart> {
 
 /// The form that names who speaks.
 fn named(all: &[Line<'_>]) -> Vec<TalkPart> {
-    let heads: Vec<(usize, &str)> = (0..all.len())
-        .filter_map(|at| opens(all, at).map(|words| (at, words)))
-        .collect();
+    let heads = heads(all);
     heads
         .iter()
         .enumerate()

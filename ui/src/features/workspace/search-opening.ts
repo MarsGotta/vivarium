@@ -16,6 +16,8 @@ export interface SearchHost {
   openPage(): Promise<void>;
   openRoot(id: string): Promise<void>;
   openChat(): Promise<void>;
+  /** Quién sabe qué, where the old notes about it are. */
+  openKnowledge(): Promise<void>;
   closeViews(): void;
   focus(on: boolean): void;
   /** Runs a move that «Atrás» does not remember as somewhere new. */
@@ -24,8 +26,14 @@ export interface SearchHost {
 
 type Where<A extends SearchPlace['area']> = Extract<SearchPlace, { area: A }>;
 
+/** Whether an entry of the notebook is one that the roots' own view keeps. */
+const inRoots = (place: SearchPlace): boolean => place.area === 'notebook' && place.inRoots;
+
 /** The sentence with the ones around it, so that the same words twice in a file are told apart. */
 export function markOf(result: SearchResult, within: readonly string[]): Mark {
+  const place = result.place;
+  // That view lists the notes by their titles alone: with the words inside the note, its title says which one it is.
+  if (place.area === 'notebook' && place.inRoots && result.at.kind !== 'title') return { sentence: place.title, matches: [{ start: 0, end: place.title.length }], within };
   const before = result.before ? `${result.before.text} ` : '';
   const after = result.after ? ` ${result.after.text}` : '';
   const matches = result.matches.map(({ start, end }) => ({ start: start + before.length, end: end + before.length }));
@@ -41,6 +49,7 @@ export function containersOf(result: SearchResult): readonly string[] {
     case 'roots':
       return ['.workspace .centre vv-root-pane .root-card'];
     case 'notebook':
+      if (result.place.inRoots) return ['vv-who-knows .note-list'];
       return ['.workspace .centre vv-note-view', '.workspace .centre vv-notebook-pane vv-side', '.workspace .centre vv-notebook-pane'];
     case 'conversations': {
       const at = result.at;
@@ -97,6 +106,7 @@ export function resultOpening(host: SearchHost) {
       chat.choose(place.conversationId);
       return host.openChat();
     }
+    if (inRoots(place)) return host.openKnowledge();
     if (place.area === 'roots') await host.openRoot(place.rootId);
     else if (place.area === 'notebook') await openEntry(place);
     else if (place.area === 'tree') await openDocument(place, result);
@@ -104,10 +114,15 @@ export function resultOpening(host: SearchHost) {
     host.closeViews();
   }
 
+  function inNotebook(place: Where<'notebook'>): Place | null {
+    if (!place.inRoots) return { kind: 'notebook', section: place.entryKind };
+    return views.knowledgeOpen() ? { kind: 'view', view: 'knowledge' } : null;
+  }
+
   /** The place she is in now, when it is the one asked for: a part that could not open leaves no strip. */
   function arrived(place: SearchPlace): Place | null {
     if (place.area === 'conversations') return views.searchOpen() ? null : { kind: 'view', view: 'chat' };
-    if (place.area === 'notebook') return { kind: 'notebook', section: place.entryKind };
+    if (place.area === 'notebook') return inNotebook(place);
     if (place.area === 'roots') return work.roots.view()?.summary.id === place.rootId ? { kind: 'root', id: place.rootId } : null;
     const id = place.area === 'tree' ? place.documentId : place.branchId;
     return work.current()?.id === id ? { kind: 'branch', id } : null;

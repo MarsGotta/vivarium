@@ -4819,7 +4819,11 @@ entryKind: string,
 /**
  * The kit's name for that kind, when it gives one.
  */
-kindLabel: string | null, title: string, date: string | null, state: string | null, retired: boolean, } | { "area": "conversations", conversationId: string, title: string, updatedAt: string, };
+kindLabel: string | null, title: string, date: string | null, state: string | null, retired: boolean,
+/**
+ * Whether the roots' own view keeps it (who knows what), and not a section of the notebook.
+ */
+inRoots: boolean, } | { "area": "conversations", conversationId: string, title: string, updatedAt: string, };
 
 export type SearchSpeaker = { "kind": "author" } | { "kind": "assistant", model: string | null, };
 

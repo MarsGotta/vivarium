@@ -6,9 +6,10 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { SEVERAL, clickWhole, enlarge, rowAction, waitForPanelChat, withConversations } from '../support/chat-window.mjs';
 import { inNotebook } from '../support/notebook.mjs';
+import { answer, askToClose, KEEP_WRITING, waitForQuestion } from '../support/forms.mjs';
 import { NOTES, caretInNote, noteFiles, noteMarkup, noteText, notesNow, openNotes, openRowOf, press, seen, writeNote } from '../support/notes.mjs';
 import { git } from '../support/space.mjs';
-import { eventually, page } from '../support/ui.mjs';
+import { closeWork, eventually, openWork, page } from '../support/ui.mjs';
 import { card } from '../support/add-to-root.mjs';
 
 const note = (space, name, body, front = 'x-vivarium-date: 2026-12-01\n') => {
@@ -189,6 +190,28 @@ test('notes-7 · E104 · when the folder cannot be written her words stay, the l
     await eventually(() => noteText(space, 'faro.md'), (text) => text.includes('Se apaga.'), { message: 'saved' });
     await seen(browser, ({ failed, rows }) => failed === '' && !rows.some((row) => row.includes('Sin guardar')), 'no longer unsaved');
   }));
+
+test('notes-11 · closing the app from another work takes her back to the note she could not save, in its own work', () =>
+  inNotebook(async ({ browser, space }) => {
+    note(space, 'faro.md', 'El faro.\n');
+    await openNotes(browser);
+    await openRowOf(browser, 'El faro');
+    chmodSync(path.join(space, NOTES), 0o500);
+    try {
+      await caretInNote(browser);
+      await writeNote(browser, ' Se apaga.');
+      await seen(browser, ({ failed }) => failed.includes('No se ha podido guardar.'), 'the failure');
+      await closeWork(browser);
+      await openWork(browser, 'Orillas');
+      await askToClose(browser);
+      await waitForQuestion(browser);
+      await answer(browser, KEEP_WRITING);
+      await seen(browser, ({ body }) => body.includes('El faro. Se apaga.'), 'the note, with her words');
+      assert.match(await browser.execute(() => document.querySelector('header .trail')?.innerText ?? ''), /Tidewater[\s\S]*Cuaderno/);
+    } finally {
+      chmodSync(path.join(space, NOTES), 0o700);
+    }
+  }, { additions: [['space-additions/orillas', 'orillas']] }));
 
 test('notes-8 · a note changed by another program while hers is not written asks which stays, and nothing is lost', () =>
   inNotebook(async ({ browser, space }) => {

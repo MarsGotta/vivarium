@@ -187,19 +187,20 @@ fn add_entries(
                 continue;
             };
             let (_, parsed) = of_kind.swap_remove(at);
-            gathered.add(place(entry, kind.label.clone()), parsed);
+            gathered.add(place(entry, &kind), parsed);
         }
     }
 }
 
-fn place(entry: NotebookEntry, kind_label: Option<String>) -> SearchPlace {
+fn place(entry: NotebookEntry, kind: &notebook::KindDef) -> SearchPlace {
     SearchPlace::Notebook {
         entry_id: entry.id,
         entry_kind: entry.kind,
-        kind_label,
+        kind_label: kind.label.clone(),
         title: entry.title,
         date: entry.date,
         state: entry.state,
         retired: entry.retired,
+        in_roots: kind.in_roots,
     }
 }

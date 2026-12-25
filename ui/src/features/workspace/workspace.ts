@@ -371,6 +371,9 @@ export class Workspace {
     openChat: async () => {
       if (!this.chatOpen()) await this.openChat();
     },
+    openKnowledge: async () => {
+      if (!this.knowledgeOpen()) await this.toggleKnowledge();
+    },
     closeViews: () => this.closeViewsForPlace(),
     focus: (on) => this.setFocus(on),
     passing: (move) => this.passing(move),
