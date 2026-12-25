@@ -1,25 +1,43 @@
 # Vivarium
 
-Vivarium is a macOS desktop app for writing alongside an AI editorial team. Your works stay as Markdown in your own folder, with git underneath. The AI reads, comments and proposes, and the text only changes when you accept.
+Vivarium is a macOS app for writing long works alongside an AI editorial team. Your works stay as Markdown in your own folder, with git underneath. The AI reads, comments and proposes, and the text only changes when you accept.
 
-**Status:** early. The product is specified and the development plan is in place; there is no code yet.
+## Install
 
-## What it will do
+```sh
+brew install --cask marsgotta/tap/vivarium
+```
 
-- A minimal editor at the center, with mentions, local spelling, comments and versions.
+It needs macOS 26 or later and a Mac with Apple silicon. The app is in Spanish. You can also download it from [Releases](https://github.com/MarsGotta/vivarium/releases): unzip it and move Vivarium to Applications.
+
+To update it: `brew upgrade --cask vivarium`. The app never looks for updates by itself.
+
+**Status:** early. Keep a copy of your works, as you would with any new tool.
+
+## What it does
+
+- A minimal editor at the center, with mentions, local spelling, comments, versions and dictation on your Mac.
 - The work's context (characters, places, relationships, secrets, references, or whatever a kind of writing needs) kept as linked notes in [OKF](https://github.com/open-knowledge-format/open-knowledge-format) that form a graph.
-- An AI that chats, comments inside the text and drafts on request, through your own Claude Code or Codex sign-in, and never writes your files without your acceptance.
+- Search in the whole work, and a notebook of decisions, revisions and notes.
+- An AI that chats, comments inside the text and drafts on request, through your own Claude Code or Codex sign-in, and never writes your files. Everything else works without it.
 - Deterministic checks without AI: spelling, typographic norms, craft metrics and project health.
-- Calm by design: no word counters, streaks or goals.
+- Calm by design: no streaks, goals or scores.
 
-The first version targets long-form fiction written in Spanish. The architecture is general, so other kinds of writing come as new kits.
+It comes with kits for long fiction, short prose and poetry. A kit is data, so another kind of document is another kit.
+
+## Your works and your privacy
+
+Everything is a plain file in the folder you choose, and stays readable without Vivarium. Nothing leaves your computer except the AI requests you start, which go through your own Claude Code or Codex. There is no account and no telemetry, and Vivarium never reads or keeps your credentials.
+
+An iPhone and iPad app lives in `mobile/` and syncs with your Mac over the local network. It is not published yet.
 
 ## How it is built
 
 - **Stack:** Tauri 2 with a Rust engine, an Angular UI built on [Kimen](https://kimen.dev) web components, and a TipTap editor.
 - **Method:** [Gate-Driven Development](https://gate-driven.dev). The plan is in `gdd/`, the specification and its scenarios are in `gdd/context/`, and the exact visual design is in `design/`.
-- **For contributors and agents:** `AGENTS.md` maps the repository and the project skills in `.agents/skills/`.
+- **To run it:** Rust (the version in `rust-toolchain.toml`), Node 26 and pnpm 12; then `pnpm install --frozen-lockfile` and `pnpm exec tauri dev`.
+- **For contributors and agents:** `AGENTS.md` maps the repository and the project skills in `.agents/skills/`. How a version is published is in [`release/`](release/README.md).
 
 ## License
 
-[Apache License 2.0](LICENSE).
+[Apache License 2.0](LICENSE). What the app ships from others is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), and the full texts are inside the app.

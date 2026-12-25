@@ -22,6 +22,8 @@ The Rust crate `sherpa-onnx` (Apache-2.0) links the prebuilt libraries of [sherp
 - The Kaldi-derived libraries (kaldi-native-fbank, kaldi-native-io, kaldi-decoder, kaldifst) and OpenFst, Apache-2.0.
 - KISS FFT, BSD-3-Clause, and utf8proc, MIT License.
 
+The full texts of ONNX Runtime's own notices, utf8proc and KISS FFT are in `release/licenses/`.
+
 The MIT License of ONNX Runtime requires its copyright notice and permission notice to travel with copies of the software:
 
 ```text
@@ -56,6 +58,10 @@ Every crate in the app's dependency tree is checked against the licenses allowed
 
 `sherpa-onnx-sys`'s build script downloads a prebuilt archive of the sherpa-onnx libraries (ONNX Runtime included) from the project's GitHub releases over HTTPS, at the release tag that matches the crate's version, and does not verify a digest. The crate lets a build use an archive from a local folder (`SHERPA_ONNX_ARCHIVE_DIR`) instead, but it does not check that archive either. Until a build step downloads the archive, compares its SHA-256 with a value kept in this repository and then points `SHERPA_ONNX_ARCHIVE_DIR` at it, the integrity of that archive rests on GitHub's release hosting and TLS. Release builds are made by the author from `main` on their own Mac.
 
-## Fonts: Literata (SIL Open Font License 1.1)
+## Fonts: Literata and Inter (SIL Open Font License 1.1)
 
-Both apps draw prose in [Literata](https://github.com/googlefonts/literata), Copyright 2017 The Literata Project Authors, licensed under the [SIL Open Font License 1.1](https://openfontlicense.org). The desktop app ships the variable font through `@fontsource-variable/literata`; the phone and tablet app registers the Regular and Medium faces and their italics from `@expo-google-fonts/literata` (MIT and OFL-1.1). The interface uses the system font.
+Both apps draw prose in [Literata](https://github.com/googlefonts/literata), Copyright 2017 The Literata Project Authors, licensed under the [SIL Open Font License 1.1](https://openfontlicense.org). The desktop app ships the variable font through `@fontsource-variable/literata`; the phone and tablet app registers the Regular and Medium faces and their italics from `@expo-google-fonts/literata` (MIT and OFL-1.1). The desktop app draws its interface in [Inter](https://github.com/rsms/inter), Copyright 2016 The Inter Project Authors, under the same license, through `@fontsource-variable/inter`; the phone and tablet app uses the system font there.
+
+## Full texts
+
+The app people download carries the full text of every license it needs, of these works, of each package of the interface and of each Rust crate, in `Vivarium.app/Contents/Resources/LICENSES.txt`. `release/licenses.mjs` gathers it when a version is built.
