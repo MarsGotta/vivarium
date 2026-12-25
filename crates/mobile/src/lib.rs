@@ -36,6 +36,7 @@ mod docs;
 mod library;
 mod new_tree;
 mod notebook;
+mod notes;
 mod review;
 mod search;
 mod settings;

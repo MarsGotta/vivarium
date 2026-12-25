@@ -260,21 +260,18 @@ impl Engine {
                 conversation_id,
                 seen,
             } => self.phone_watch(&work_id, &conversation_id, seen),
-            AiCall::Conversations { work_id } => self.phone_conversations(&work_id),
-            AiCall::Conversation {
-                work_id,
-                conversation_id,
-            } => self.phone_conversation(&work_id, &conversation_id),
+            talk @ (AiCall::Conversations { .. }
+            | AiCall::Conversation { .. }
+            | AiCall::ChangeConversation { .. }
+            | AiCall::DeleteConversation { .. }
+            | AiCall::RestoreConversation { .. }
+            | AiCall::Stop { .. }) => self.serve_talk(talk),
             AiCall::Decide {
                 work_id,
                 conversation_id,
                 proposal_id,
                 action,
             } => self.phone_decide(&work_id, &conversation_id, &proposal_id, action),
-            AiCall::Stop {
-                work_id,
-                conversation_id,
-            } => self.phone_stop(&work_id, &conversation_id),
             AiCall::Draft {
                 id,
                 work_id,
@@ -301,7 +298,7 @@ impl Engine {
         }
     }
 
-    fn phone_conversation(&self, work_id: &str, conversation_id: &str) -> AiReply {
+    pub(super) fn phone_conversation(&self, work_id: &str, conversation_id: &str) -> AiReply {
         match self.saved_conversation(work_id, conversation_id) {
             Ok(conversation) => json(&conversation).map_or_else(
                 |reply| reply,
@@ -312,7 +309,7 @@ impl Engine {
     }
 
     /// Stops a reply. One that is being written is written in the work served, so nothing has to be opened to stop it.
-    fn phone_stop(&self, work_id: &str, conversation_id: &str) -> AiReply {
+    pub(super) fn phone_stop(&self, work_id: &str, conversation_id: &str) -> AiReply {
         self.stop_chat(work_id, conversation_id);
         AiReply::Stopped
     }
@@ -464,7 +461,7 @@ impl Engine {
     }
 
     /// The conversation of the work a reply is being written for now.
-    fn answering(&self, work_id: &str) -> Option<String> {
+    pub(super) fn answering(&self, work_id: &str) -> Option<String> {
         let server = lock(&self.server);
         server
             .active_conversation()
@@ -480,7 +477,7 @@ impl Engine {
             .ok_or_else(|| AiReply::refused("notFound"))
     }
 
-    fn phone_conversations(&self, work_id: &str) -> AiReply {
+    pub(super) fn phone_conversations(&self, work_id: &str) -> AiReply {
         match self.read_conversations(work_id) {
             Ok(items) => {
                 json(&items).map_or_else(|reply| reply, |items| AiReply::Conversations { items })

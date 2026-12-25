@@ -1,4 +1,5 @@
 import { KimenThemeProvider } from '@kimen/react-native/theme';
+import { noteStore } from '../src/lib/note-store';
 import { tokens as button } from '@kimen/react-native/theme/onmars/ki-button';
 import { tokens as icon } from '@kimen/react-native/theme/onmars/ki-icon';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -292,6 +293,8 @@ describe('Ajustes › La IA, Escribir', () => {
   });
 });
 
+jest.mock('../src/lib/held-notes', () => ({ readHeldNotes: () => [], writeHeldNotes: () => undefined }));
+
 describe('Ajustes › «Empezar con otro espacio»', () => {
   const pressed = (tree: renderer.ReactTestRenderer, id: string) => {
     const found = tree.root.findAll((node) => node.props.testID === id && typeof node.props.onPress === 'function')[0];
@@ -332,6 +335,51 @@ describe('Ajustes › «Empezar con otro espacio»', () => {
     pressed(tree, 'start-over-go');
     expect(mockReads.startOver).toHaveBeenCalledWith('s0');
     expect(mockReplace).toHaveBeenCalledWith('/biblioteca');
+  });
+
+  describe('with a note that could not be written', () => {
+    let written = false;
+    const refused = () => {
+      if (!written) throw new Error('disk');
+      return 'null';
+    };
+
+    beforeEach(() => {
+      written = false;
+      noteStore.bind({ linkedSpace: () => 'este', readNote: refused, createNotePage: refused, saveNote: refused, keepBothNotes: () => undefined, removeNote: () => undefined });
+      const key = noteStore.begin('mareas');
+      noteStore.titled('mareas', key, 'La cocina');
+    });
+    afterEach(() => noteStore.reset());
+
+    const asked = () => {
+      const tree = screen();
+      pressed(tree, 'start-over');
+      expect(words(tree, 'start-over-lost')).toContain('«La cocina»');
+      pressed(tree, 'start-over-next');
+      return tree;
+    };
+
+    it('names it, and takes it off with the space when she says so', () => {
+      pressed(asked(), 'start-over-go');
+      expect(mockReads.startOver).toHaveBeenCalledWith('s0');
+      expect(noteStore.unwritten()).toEqual([]);
+    });
+
+    it('keeps it when she cancels or when nothing could be taken off', () => {
+      pressed(asked(), 'start-over-close');
+      mockEnded = 'busy';
+      pressed(asked(), 'start-over-go');
+      expect(noteStore.unwritten()).toHaveLength(1);
+    });
+
+    it('asks again when the note changed after the sheet was read', () => {
+      const tree = asked();
+      act(() => noteStore.titled('mareas', noteStore.unwritten()[0]!.key, 'La cocina, de noche'));
+      pressed(tree, 'start-over-go');
+      expect(mockReads.startOver).not.toHaveBeenCalled();
+      expect(words(tree, 'start-over-lost')).toContain('«La cocina, de noche»');
+    });
   });
 
   it('names what is only here before she decides and while it asks', () => {

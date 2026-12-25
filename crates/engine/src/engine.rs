@@ -105,6 +105,7 @@ mod phone_space;
 mod phone_sync;
 #[cfg(test)]
 mod phone_sync_tests;
+mod phone_talks;
 #[cfg(test)]
 mod phone_tests;
 mod phone_trash;

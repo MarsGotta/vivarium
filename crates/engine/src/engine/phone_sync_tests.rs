@@ -1033,6 +1033,7 @@ mod left_out;
 pub(super) mod lossy;
 mod model;
 mod moves;
+mod notes;
 mod rounds;
 mod start_over;
 mod trees;
@@ -1070,3 +1071,5 @@ mod room;
 mod second;
 #[path = "phone_space_tests.rs"]
 mod space;
+#[path = "phone_talks_tests.rs"]
+mod talks;

@@ -155,6 +155,7 @@ export const publicationCopy = {
     /** What the phone says where a finger takes the place of the pointer: no dragging there. */
     touch: {
       move: 'Toca el día nuevo para {name}.',
+      past: 'Si una fecha pasa, no ocurre nada.',
       change: 'Cambiar de día',
       free: 'Día libre',
       freeHint: 'Toca una entrega y elige «Cambiar de día» para traerla aquí.',

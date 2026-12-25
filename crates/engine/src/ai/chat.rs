@@ -55,7 +55,7 @@ pub struct Conversation {
 }
 
 /// What the author changes of a conversation in the list.
-#[derive(Debug, Clone, Deserialize, TS)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum ConversationChange {
     Rename { title: String },

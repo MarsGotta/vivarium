@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { QUIET, SYNCS, WRITES } from '../src/lib/space-writes';
 
 const READS = [
-  'additionOptions', 'additionTarget', 'whoKnows',
+  'additionOptions', 'additionTarget', 'readNote', 'whoKnows',
   'aiQueue', 'approvedChanges', 'arrivals', 'arrivedPassages', 'bringInOffers', 'bringInView', 'broughtFrom', 'canonDocument', 'canonDocuments', 'canonSearch',
   'checkNorm', 'checkSpelling', 'cycleClose', 'deliveries', 'documentBytes', 'documentMarkdown', 'documentView', 'documents', 'folderOffers', 'guideView', 'leaving',
   'linkedSpace', 'macModels', 'mapEdge', 'newTreeOptions',

@@ -52,6 +52,7 @@ export function Page({
   over,
   panel,
   searched,
+  paper,
   children,
 }: {
   testID: string;
@@ -68,6 +69,8 @@ export function Page({
   panel?: ReactNode;
   /** Whether a result of the search is read on this page: the strip then stands under the bar. */
   searched?: (result: SearchResult) => boolean;
+  /** The iPad's page on paper, where its board draws it so. */
+  paper?: boolean;
   children: ReactNode;
 }) {
   const hit = useTrip(searched ?? nowhere);
@@ -85,7 +88,7 @@ export function Page({
           ))}
         />
         {strip}
-        <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }} contentInsetAdjustmentBehavior="never">
+        <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: 16, paddingTop: hit ? 10 : 0, paddingBottom: 24 }} contentInsetAdjustmentBehavior="never">
           {children}
         </ScrollView>
         {over}
@@ -96,11 +99,11 @@ export function Page({
     <BarButton key={action.label} label={action.label} icon={action.icon} disabled={action.disabled} onPress={action.onPress} testID={action.testID} />
   ));
   return (
-    <Detail tone="window" testID={testID}>
+    <Detail tone={paper ? 'paper' : 'window'} testID={testID}>
       {wideBack ? <BackBar title={title} back={back}>{buttons}</BackBar> : <WideBar title={title}>{buttons}</WideBar>}
       {strip}
       <View style={{ flex: 1, flexDirection: 'row' }}>
-        <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 24 }}>
+        <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: 28, paddingTop: hit ? 10 : 0, paddingBottom: 24 }}>
           <View style={{ maxWidth: max, width: '100%', alignSelf: centered ? 'center' : 'flex-start' }}>{children}</View>
         </ScrollView>
         {panel}

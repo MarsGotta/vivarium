@@ -29,6 +29,7 @@ const css: Readonly<Record<NativeScheme, Css>> = { light: tokenFile.light, dark:
 /** The Literata face the app registers for prose; one name for each weight the boards use. */
 export const PROSE_FONT = 'Literata_400Regular';
 export const PROSE_FONT_MEDIUM = 'Literata_500Medium';
+export const PROSE_FONT_SEMIBOLD = 'Literata_600SemiBold';
 /** The italic faces: iOS draws no slanted Literata from the upright ones, so the boards' italics name their own face. */
 export const PROSE_FONT_ITALIC = 'Literata_400Regular_Italic';
 export const PROSE_FONT_MEDIUM_ITALIC = 'Literata_500Medium_Italic';

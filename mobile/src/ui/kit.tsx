@@ -17,7 +17,7 @@ export function Sec({ children, more, onMore, first, testID }: { children: React
   const p = usePalette();
   return (
     <View style={{ marginTop: first ? 4 : 18, marginHorizontal: 4, marginBottom: 6, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <Text style={{ fontSize: 13, lineHeight: 18, color: p.ink3, textTransform: 'uppercase', letterSpacing: 0.26 }}>{children}</Text>
+      <Text style={{ flexShrink: 1, fontSize: 13, lineHeight: 18, color: p.ink3, textTransform: 'uppercase', letterSpacing: 0.26 }}>{children}</Text>
       {more ? (
         <Pressable
           testID={testID}

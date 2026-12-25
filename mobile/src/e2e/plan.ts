@@ -19,6 +19,10 @@ export interface LaunchPlan {
   readonly search?: SearchSteps;
   /** Settles the first note that waits on the sheet, as its button does. */
   readonly choose?: 'mine' | 'mac';
+  /** What she does on the page that is shown, in order (`e2e/steps.ts`). */
+  readonly steps?: readonly string[];
+  /** The conversations the Mac answers with, for the pictures of the chat: there is no Mac in them. */
+  readonly talks?: readonly unknown[];
 }
 
 const isStep = (value: unknown): value is NoteStep => {
@@ -37,7 +41,7 @@ export function parsePlan(text: string): LaunchPlan {
   try {
     const value: unknown = JSON.parse(text);
     if (value === null || typeof value !== 'object') return {};
-    const { route, work, scheme, pair, now, sheet, notes, choose, search } = value as Record<string, unknown>;
+    const { route, work, scheme, pair, now, sheet, notes, choose, search, steps, talks } = value as Record<string, unknown>;
     return {
       ...(typeof route === 'string' && route.startsWith('/') ? { route } : {}),
       ...(typeof work === 'string' ? { work } : {}),
@@ -48,6 +52,8 @@ export function parsePlan(text: string): LaunchPlan {
       ...(Array.isArray(notes) && notes.every(isStep) ? { notes } : {}),
       ...(choose === 'mine' || choose === 'mac' ? { choose } : {}),
       ...(search !== null && typeof search === 'object' ? { search: search as SearchSteps } : {}),
+      ...(Array.isArray(steps) && steps.every((step) => typeof step === 'string') ? { steps } : {}),
+      ...(Array.isArray(talks) ? { talks } : {}),
     };
   } catch {
     return {};

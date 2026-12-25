@@ -10,8 +10,17 @@ import { useSpace } from './space-context';
 import { useWork } from './use-work';
 
 /** What reads a conversation from this device's own files. */
-interface Stored {
+export interface Stored {
   storedConversation(workId: string, conversationId: string): string;
+}
+
+/** Null when its file cannot be read any more: the chat then says what it knows of it. */
+export function storedIn(space: Stored, work: string, id: string): Conversation | null {
+  try {
+    return JSON.parse(space.storedConversation(work, id)) as Conversation | null;
+  } catch {
+    return null;
+  }
 }
 
 export function SearchProvider({ children }: { children: ReactNode }) {
@@ -22,7 +31,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   if (space && work) {
     session.use(work.id, space as unknown as SearchPorts);
     const partOfConversation = (id: string): string | null => {
-      const stored = JSON.parse((space as unknown as Stored).storedConversation(work.id, id)) as Conversation | null;
+      const stored = storedIn(space as unknown as Stored, work.id, id);
       const asked = [...(stored?.turns ?? [])].reverse().find((turn) => turn.branch)?.branch?.id;
       const known = view?.nodes.some((node) => node.id === asked && !node.container);
       return (known ? asked : null) ?? rootChatPart(reading?.resumes[work.id]) ?? view?.nodes.find((node) => !node.container)?.id ?? null;

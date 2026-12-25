@@ -13,6 +13,7 @@ import { WINDOW_TIMERS } from '@ui/rules/autosave';
 
 import { EditorView, type EditorHandle } from '../editor/EditorView';
 import { savedFrom } from '../lib/part-bridge';
+import { useLaunchStep } from '../lib/launch-step';
 import { useSpace } from '../lib/space-context';
 import { notifySaved } from '../lib/sync-events';
 import { useSync } from '../lib/use-sync';
@@ -93,7 +94,8 @@ export interface WriteProps {
   /** Opens with the menu of this marked word in front, as pressing it does: a launch of the screenshots and the journeys. */
   readonly spell?: string;
   /** What a launch of the screenshots asks of the chat; read only in a build made with `EXPO_PUBLIC_E2E=1`. */
-  readonly asks?: { readonly ask?: string; readonly apply?: boolean; readonly draft?: string };
+  /** `talk` is a conversation to open the chat on, as a note kept from it asks. */
+  readonly asks?: { readonly ask?: string; readonly apply?: boolean; readonly draft?: string; readonly talk?: string };
   /** What a screenshot's launch opens besides a panel: «Añadir a una raíz» on these words, at this step, or «Uno a uno». */
   readonly opens?: { keep?: string; keepAs?: string; step?: boolean; cover?: string; outputs?: string };
 }
@@ -276,6 +278,11 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
   const opensImage = opens?.cover?.includes('actions') ? 'actions' : opens?.cover?.includes('describe') ? 'describe' : undefined;
   const chat = useChat(ports);
   const search = useSearchSession();
+  /** The search of the whole work, with the words she looked for in the list of conversations, or as she left it. */
+  const searchAll = (asked?: string) => {
+    if (asked) search?.ask(asked);
+    router.navigate('/buscar');
+  };
   const drafting = useDraft(ports);
   const secondPart = part && {
     named: { label: part.label, level: node?.level ?? { noun: '', gender: part.gender } },
@@ -504,6 +511,14 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
     void openChat();
   }, [talk, part, partId, space, work, chat.pick, openChat, chatPlace]);
 
+  useLaunchStep('whole', () => setWhole(true), part !== null);
+  const talkAsked = useRef('');
+  useEffect(() => {
+    if (!asks?.talk || !part || talkAsked.current === asks.talk) return;
+    talkAsked.current = asks.talk;
+    void chat.openById(asks.talk).then(openChat);
+  }, [asks?.talk, part, chat.openById, openChat]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const keptAtLaunch = useRef(false);
   useEffect(() => {
     if (!opens?.keep || keptAtLaunch.current || !part || !shown) return;
@@ -602,6 +617,10 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
   ) : (
     <ReviewPanel
       onWhole={() => setWhole(true)}
+      onSearch={(asked) => {
+        closePanel();
+        searchAll(asked);
+      }}
       place={chatPlace}
       panel={whole ? null : panel}
       wide={wide}
@@ -733,8 +752,7 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
           onBack={() => setWhole(false)}
           onSearch={(asked) => {
             setWhole(false);
-            if (asked) search?.ask(asked);
-            router.navigate('/buscar');
+            searchAll(asked);
           }}
           pages={[
             { label: places.map, icon: 'network', open: () => { setWhole(false); router.push({ pathname: '/mapa', params: { work } }); } },

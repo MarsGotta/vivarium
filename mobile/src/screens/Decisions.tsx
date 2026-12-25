@@ -16,7 +16,7 @@ import { Icon } from '../ui/Icon';
 import { Page, Quiet } from '../ui/page';
 import { DecisionsGaps } from '../ui/skeletons';
 import { DetailAction, DetailActions, EntryDetail, EntryList, Filters, InPlace, PageHead, useChosen, useNotebook } from './notebook-parts';
-import { Found, inEntries, inEntry, useFoundEntry } from '../search/found';
+import { Found, FoundElsewhere, inEntries, inEntry, useFoundEntry } from '../search/found';
 
 type Notes = ReturnType<typeof useNotebook>;
 type Chosen = ReturnType<typeof useChosen>;
@@ -94,6 +94,7 @@ function Decision({ notes, row, chosen }: { notes: Notes; row: DecisionRow; chos
       ) : (
         <>
           {row.said || row.still ? <Text style={{ fontSize: chosen.wide ? 13 : 16, lineHeight: chosen.wide ? 21 : 23, color: chosen.wide ? p.ink2 : p.ink }}><Found text={[row.said, row.still].filter(Boolean).join(' ')} here={inEntry(row.id)} /></Text> : null}
+          <FoundElsewhere here={inEntry(row.id)} drawn={[row.title, [row.said, row.still].filter(Boolean).join(' ')]} />
           <Actions notes={notes} row={row} chosen={chosen} onEdit={() => setEditing(true)} />
         </>
       )}

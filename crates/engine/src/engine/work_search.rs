@@ -170,8 +170,15 @@ impl Engine {
         let settings = settings.and_then(|file| file.parent().map(Path::to_path_buf));
         let device = lock(&self.search.recent).folder.clone();
         let named = device
-            .and_then(|folder| path.strip_prefix(folder).ok().map(Path::to_path_buf))
+            .and_then(|folder| beside(&folder, &path))
             .unwrap_or(path);
         Ok((settings, named.to_string_lossy().into_owned()))
     }
+}
+
+/// `path` as it is named from the folder that holds the device's one, both as the disk says them.
+fn beside(device: &Path, path: &Path) -> Option<PathBuf> {
+    let path = fs::canonicalize(path).ok()?;
+    let named = path.strip_prefix(device.parent()?).ok()?;
+    Some(named.to_path_buf())
 }

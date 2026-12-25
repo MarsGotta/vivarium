@@ -3,6 +3,9 @@
 
 use super::{Piece, both, lines_of, pick};
 
+/// The key a note keeps the moment of its last edit under.
+const EDITED: &str = "x-vivarium-edited";
+
 /// The byte order mark and the front matter of a text.
 type Head<'a> = (&'a str, &'a str);
 
@@ -83,6 +86,15 @@ impl<'a> Front<'a> {
     }
 }
 
+/// Of two lines that say when a text was edited, the one that says the later moment.
+fn later<'a>(one: &'a str, other: &'a str) -> &'a str {
+    let moment = |line: &str| {
+        let value = line.split_once(':').map_or("", |(_, value)| value);
+        crate::instant_of(value.trim().trim_matches(['"', '\'']))
+    };
+    std::cmp::max_by_key(one, other, |line| (moment(line), *line))
+}
+
 fn by_keys(base: &Front<'_>, ours: &Front<'_>, theirs: &Front<'_>) -> Vec<Piece> {
     let line = |values: [&str; 3]| {
         let [base, ours, theirs] = values;
@@ -97,6 +109,8 @@ fn by_keys(base: &Front<'_>, ours: &Front<'_>, theirs: &Front<'_>) -> Vec<Piece>
         let (b, o, t) = (base.text(key), ours.text(key), theirs.text(key));
         out.push(match pick(b, o, t) {
             Some(text) => Piece::Same(text.to_owned()),
+            // When it was last edited is not something she is asked: the later of the two stays.
+            None if key == EDITED => Piece::Same(later(o, t).to_owned()),
             None => both(b.to_owned(), o.to_owned(), t.to_owned()),
         });
     }

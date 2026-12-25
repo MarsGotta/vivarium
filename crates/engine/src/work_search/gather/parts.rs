@@ -53,9 +53,32 @@ fn missed(gathered: &mut Gathered, nodes: &[Node], index: usize) {
     gathered.unread.push(SearchUnread {
         area: SearchArea::Branches,
         id: id.clone(),
-        label: tree::short_label(nodes, index),
+        label: missed_label(nodes, index),
         parent_label: nodes[index].parent.map(|at| nodes[at].label.clone()),
     });
+}
+
+/// The name of a branch that could not be read. When not even its header could, its file's name, after the
+/// name of what holds it.
+fn missed_label(nodes: &[Node], index: usize) -> String {
+    let node = &nodes[index];
+    if node.typed || node.title.is_some() {
+        return tree::short_label(nodes, index);
+    }
+    let file = Path::new(&node.id);
+    let named = if node.dir.is_some() {
+        file.parent().and_then(Path::file_name)
+    } else {
+        file.file_stem()
+    };
+    let name = named.map_or_else(
+        || node.label.clone(),
+        |name| name.to_string_lossy().into_owned(),
+    );
+    match node.parent {
+        Some(parent) => format!("{} · {name}", nodes[parent].label),
+        None => name,
+    }
 }
 
 fn read_part(reading: &Reading<'_>, gathered: &mut Gathered, nodes: &[Node], index: usize) {

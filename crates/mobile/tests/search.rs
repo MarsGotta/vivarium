@@ -1,6 +1,7 @@
 //! The phone searches the invented fixture space through the bridge, and gets the desktop's payloads.
 
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 use serde_json::Value;
@@ -98,5 +99,66 @@ fn it_reads_the_conversation_a_result_is_in_from_its_own_files() -> Tested {
         space.stored_conversation(work(), "../index".to_owned())?,
         "null"
     );
+    Ok(())
+}
+
+async fn searched(space: &Space, words: &str) -> Result<Value, Box<dyn std::error::Error>> {
+    Ok(json(&space.search_work(work(), words.to_owned()).await?)?)
+}
+
+/// Damages the file, or shuts it.
+fn spoil(path: &Path, damaged: bool) -> std::io::Result<()> {
+    if damaged {
+        fs::write(path, [0xff, 0xfe])
+    } else {
+        fs::set_permissions(path, fs::Permissions::from_mode(0o000))
+    }
+}
+
+/// The one thing the report says it could not read is `name`.
+fn assert_told_alone(report: &Value, name: &str, file: &str) {
+    assert_eq!(report["unread"][0]["label"], name, "{file}");
+    assert_eq!(report["unread"].as_array().map(Vec::len), Some(1), "{file}");
+}
+
+/// Gives the file back as it was.
+fn mend(path: &Path, kept: &[u8]) -> std::io::Result<()> {
+    fs::set_permissions(path, fs::Permissions::from_mode(0o644))?;
+    fs::write(path, kept)
+}
+
+/// Damaged and then shut, the file is told by `name`; one with no word of the search changes no count.
+async fn told_each_way(space: &Space, path: &Path, name: &str, whole: &Value) -> Tested {
+    let kept = fs::read(path)?;
+    let own = String::from_utf8(kept.clone())?.contains("Iris");
+    let file = path.display();
+    for damaged in [true, false] {
+        spoil(path, damaged)?;
+        let report = searched(space, "iris").await?;
+        assert_told_alone(&report, name, &file.to_string());
+        assert!(own || report["counts"]["branches"] == *whole, "{file}");
+        mend(path, &kept)?;
+    }
+    Ok(())
+}
+
+/// E96, on a device that keeps no version to fall back on: a part or a whole group whose file is damaged or
+/// shut is told by a name she can find, and nothing else is lost with it.
+#[tokio::test]
+async fn a_part_or_a_group_that_cannot_be_read_is_told_and_takes_nothing_with_it() -> Tested {
+    let (dir, space) = opened()?;
+    let branches = dir.path().join("tidewater/branches");
+    let cases = [
+        ("ep4-the-storm/ch-08-nora/part-2.md", "Capítulo 8 · part-2"),
+        (
+            "ep4-the-storm/ch-08-nora/branch.md",
+            "4 · El temporal · ch-08-nora",
+        ),
+        ("ep4-the-storm/branch.md", "ep4-the-storm"),
+    ];
+    let whole = searched(&space, "iris").await?["counts"]["branches"].clone();
+    for (file, name) in cases {
+        told_each_way(&space, &branches.join(file), name, &whole).await?;
+    }
     Ok(())
 }

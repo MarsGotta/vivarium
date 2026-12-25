@@ -10,6 +10,7 @@ import { ChatBody } from '../src/review/chat';
 import type { ChatController } from '../src/review/use-chat';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 
+jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: null, reload: () => undefined }) }));
 jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: jest.fn() } }));
 let mockQueue: Queued[] = [];
 const mockDiscard = jest.fn();

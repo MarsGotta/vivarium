@@ -229,8 +229,13 @@ export class SearchSession {
     if (!answer || !trip || !ports) return null;
     const at = positionOf(answer.report.counts, filter, trip.ordinal) + delta;
     if (at < 0 || at >= totalOf(answer.report.counts, filter)) return null;
-    const page = JSON.parse(await ports.searchPage(this.work, answer.words, filter ?? undefined, undefined, at)) as { results: SearchResult[] };
-    const found = page.results[0];
+    let found: SearchResult | undefined;
+    try {
+      const page = JSON.parse(await ports.searchPage(this.work, answer.words, filter ?? undefined, undefined, at)) as { results: SearchResult[] };
+      found = page.results[0];
+    } catch {
+      return null;
+    }
     if (!found || this.state.answer !== answer) return null;
     await this.bringIn(found);
     this.choose(found.ordinal);

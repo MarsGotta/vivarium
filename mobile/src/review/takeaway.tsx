@@ -50,7 +50,7 @@ function ImageLine({ cover, file }: { cover: CoverController; file: string }) {
   };
   return (
     <View testID="publish-image" style={{ flexDirection: 'row', gap: 12, padding: 16, borderTopWidth: 1, borderTopColor: p.line }}>
-      <Image testID="publish-thumbnail" source={{ uri: fileUri(file) }} resizeMode="contain" style={{ width: 84, height: 44, borderRadius: 6 }} />
+      <Image testID="publish-thumbnail" source={{ uri: fileUri(file) }} resizeMode="cover" style={{ width: 84, height: 44, borderRadius: 6 }} />
       <View style={{ flex: 1, alignItems: 'flex-start' }}>
         <Text style={{ fontSize: 15, lineHeight: 21, color: p.ink }}>{es.cover.publishLine}</Text>
         <View style={{ marginLeft: -14, marginTop: 4 }}>

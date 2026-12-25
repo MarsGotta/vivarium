@@ -7,7 +7,7 @@ export function scriptFor(message: ToEditor): string {
   return `window.vivariumEditor.receive(${JSON.stringify(JSON.stringify(message))});true;`;
 }
 
-const KINDS = new Set<FromEditor['type']>(['ready', 'loaded', 'edit', 'edits', 'focus', 'answer', 'leaf', 'spellEdited', 'spellMenu', 'error']);
+const KINDS = new Set<FromEditor['type']>(['ready', 'loaded', 'edit', 'edits', 'focus', 'answer', 'leaf', 'spellEdited', 'spellMenu', 'selected', 'noteTitle', 'noteEdit', 'marks', 'retry', 'error']);
 
 /** What the page posted, or null when it is not one of the page's messages. */
 export function parseFromEditor(data: string): FromEditor | null {

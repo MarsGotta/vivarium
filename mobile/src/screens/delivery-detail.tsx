@@ -1,11 +1,11 @@
 // A part's detail in Entregas, opened in place (`iPhoneEntregasDetalle`, the column of `iPadEntregas`): what it is about, when it
 // goes out, where it stands and what she can do about it. A day that went by changes nothing; it only offers what she may say.
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Clipboard, Text, TextInput, View } from 'react-native';
 import { es, fill } from '@ui/copy/es';
 import { copiedWithout } from '@ui/rules/phrases';
-import { dayNear, dayShort, standing, standingWord, type Kind } from '@ui/rules/deliveries';
+import { dayNear, dayShort, dayTitle, standing, standingWord, type Kind } from '@ui/rules/deliveries';
 import type { CopyReceipt, Delivery } from '@engine/bindings';
 
 import { ask, type Answered, type Copied } from '../lib/board';
@@ -105,6 +105,7 @@ function Steps({ part, kind }: { part: Delivery; kind: Kind }) {
       <Text style={{ fontSize: 13, color: p.ink3 }}>{es.calendar.standing}</Text>
       {steps.map((step, at) => (
         <View key={at} accessible accessibilityState={{ selected: at === reached }} style={{ flexDirection: 'row', gap: 10 }}>
+          {at < steps.length - 1 ? <View testID="step-line" style={{ position: 'absolute', left: 5, top: 17, bottom: -12, width: 1.5, backgroundColor: p.line2 }} /> : null}
           <View style={{ width: 11, height: 11, marginTop: 4, borderRadius: 6, borderWidth: 1.5, borderColor: at <= reached ? p.moss : p.line2, backgroundColor: at <= reached ? p.moss : 'transparent' }} />
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 14, color: p.ink, fontWeight: at === reached ? '600' : '400' }}>{typeof step.name === 'string' ? step.name : step.name[kind.gender]}</Text>
@@ -112,6 +113,20 @@ function Steps({ part, kind }: { part: Delivery; kind: Kind }) {
           </View>
         </View>
       ))}
+    </View>
+  );
+}
+
+/** «Cuándo» in the iPad's column: the name over the day, and the button that changes it beside the day. */
+function When({ date, action }: { date: string | null | undefined; action: ReactNode }) {
+  const p = usePalette();
+  return (
+    <View style={{ paddingVertical: 10, gap: 4, borderTopWidth: 1, borderTopColor: p.line }}>
+      <Text style={{ fontSize: 13, color: p.ink3 }}>{es.calendar.when}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, fontWeight: '600', color: p.ink }}>{date ? dayTitle(date) : es.calendar.none}</Text>
+        {action}
+      </View>
     </View>
   );
 }
@@ -130,7 +145,10 @@ export function DeliveryDetail({ ports, part }: { ports: DetailPorts; part: Deli
   // The column says where it stands in its first line; the sheet says it among its facts.
   const over = wide ? `${standingWord(part, kind.gender)} · ${reading}` : reading;
   const change = ports.moving ? es.calendar.cancel : part.date ? (wide ? es.calendar.change : es.calendar.touch.change) : es.calendar.give;
-  const mover = out ? null : <TextAction label={change} testID="delivery-move" onPress={() => ports.setMoving(!ports.moving)} />;
+  // `ki-button` secondary as both boards draw it: outlined, its own width; small and at the left in the iPad's column.
+  const outlined = { alignSelf: wide ? ('flex-start' as const) : ('center' as const), borderWidth: 1, borderColor: p.line2, backgroundColor: 'transparent' };
+  const move = () => ports.setMoving(!ports.moving);
+  const mover = out ? null : <TextAction label={change} testID="delivery-move" onPress={move} />;
   const copy = () => {
     const outcome = ask<Copied>(() => ports.copyPart(part.branchId));
     setFailed(!outcome.ok);
@@ -146,12 +164,7 @@ export function DeliveryDetail({ ports, part }: { ports: DetailPorts; part: Deli
       <Summary>{ports.summary}</Summary>
       {wentBy(part, ports.today) ? <Past ports={ports} part={part} onOut={() => setPublishing(true)} /> : null}
       {wide ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <View style={{ flex: 1 }}>
-            <Fact name={es.calendar.when} value={part.date ? lowerDay(part.date) : es.calendar.none} />
-          </View>
-          {mover}
-        </View>
+        <When date={part.date} action={out ? null : <Btn small variant="secondary" style={outlined} label={change} testID="delivery-move" onPress={move} />} />
       ) : (
         <>
           <Fact name={es.calendar.when} value={part.date ? lowerDay(part.date) : es.calendar.none} />
@@ -161,11 +174,11 @@ export function DeliveryDetail({ ports, part }: { ports: DetailPorts; part: Deli
       {part.reopened ? <Fact name={es.calendar.standing} value={male ? es.calendar.changedAfterMasculine : es.calendar.changedAfter} /> : null}
       {wide ? <Steps part={part} kind={kind} /> : <Fact name={es.calendar.touch.then} value={after(part, kind)} />}
       {publishing ? <Published ports={ports} part={part} onCancel={() => setPublishing(false)} /> : null}
-      <View style={{ gap: 6, marginTop: 12, alignItems: 'center' }}>
+      <View style={{ gap: 6, marginTop: 12, alignItems: wide ? 'flex-start' : 'center' }}>
         {at === 'draft' ? (
-          <Btn wide variant="secondary" label={part.reopened ? es.calendar.again : male ? es.calendar.approveMasculine : es.calendar.approve} onPress={() => ports.approve(part)} testID="delivery-approve" />
+          <Btn small={wide} style={outlined} variant="secondary" label={part.reopened ? es.calendar.again : male ? es.calendar.approveMasculine : es.calendar.approve} onPress={() => ports.approve(part)} testID="delivery-approve" />
         ) : null}
-        {at === 'approved' ? <Btn wide variant="secondary" label={copied ? es.calendar.copied : es.calendar.copy} onPress={copy} testID="delivery-copy" /> : null}
+        {at === 'approved' ? <Btn wide={!wide} small={wide} style={wide ? outlined : undefined} variant="secondary" label={copied ? es.calendar.copied : es.calendar.copy} onPress={copy} testID="delivery-copy" /> : null}
         {failed ? <Text accessibilityRole="alert" style={{ fontSize: 14, color: p.ink }}>{es.calendar.copyFailed}</Text> : null}
         {at === 'approved' && copied && !publishing ? <TextAction label={male ? es.calendar.alreadyOutMasculine : es.calendar.alreadyOut} testID="delivery-out" onPress={() => setPublishing(true)} /> : null}
         {wide ? null : mover}

@@ -12,6 +12,8 @@ import { knowsCards, type KnowsBy, type KnowsCard, type KnowsRow } from '../mode
 import { review as shell, roots as copy } from '../model/copy';
 import { shellFor } from '../model/layout';
 import { PhoneSheet } from '../review/frame';
+import { FoundUnlisted, inKnowledge } from '../search/found';
+import { SearchStrip } from '../search/strip';
 import { WideBar } from '../shell/bar';
 import { NavBar, PhoneScreen } from '../shell/phone';
 import { Detail } from '../shell/wide';
@@ -291,7 +293,9 @@ export function WhoKnowsScreen() {
     return (
       <Detail tone="window" testID="quien-sabe">
         <WideBar title={words.title} />
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 24 }}>
+        <SearchStrip here={inKnowledge} />
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 24, gap: 12 }}>
+          <FoundUnlisted />
           <Body knows={knows} wide width={width - 320} />
         </ScrollView>
       </Detail>
@@ -300,7 +304,9 @@ export function WhoKnowsScreen() {
   return (
     <PhoneScreen testID="quien-sabe">
       <NavBar back={{ label: 'Raíces', onPress: () => router.back() }} title={<BarTitle>{words.title}</BarTitle>} />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}>
+      <SearchStrip here={inKnowledge} />
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24, gap: 12 }}>
+        <FoundUnlisted />
         <Body knows={knows} wide={false} width={width} />
       </ScrollView>
     </PhoneScreen>

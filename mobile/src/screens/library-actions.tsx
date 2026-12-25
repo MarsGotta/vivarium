@@ -1,7 +1,7 @@
 // What a tree's «…» and its state open (`iPhoneBibliotecaEstado`, `EstadosArbol`): the states, its name, «Archivar» and «Eliminar…»,
 // on a sheet on the iPhone and on a menu beside the card on the iPad.
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { AccessibilityInfo, Pressable, Text, TextInput, View, findNodeHandle } from 'react-native';
+import { AccessibilityInfo, Pressable, Text, View, findNodeHandle } from 'react-native';
 
 import { es, fill } from '@ui/copy/es';
 import { TREE_STATES, stateOf, treeHolds, treeLine } from '@ui/rules/library';
@@ -14,7 +14,8 @@ import type { WorkSummary } from '../model/payload';
 import { useSync } from '../lib/use-sync';
 import { usePalette } from '../theme/palette';
 import { Icon } from '../ui/Icon';
-import { Btn, IconButton, Sec, prose } from '../ui/kit';
+import { Btn, IconButton, Sec } from '../ui/kit';
+import { NameDialog } from '../ui/name-dialog';
 import { Dialog, Menu, Sheet, type Spot } from '../ui/sheet';
 import { StateGlyph } from '../ui/state-glyph';
 import { WaitButton } from '../ui/waits';
@@ -128,40 +129,7 @@ function MoreMenu({ work, at, actions, show, open }: { work: WorkSummary; at: Sp
 }
 
 function Rename({ work, actions, close }: { work: WorkSummary; actions: LibraryActions; close: () => void }) {
-  const p = usePalette();
-  const [name, setName] = useState(work.title);
-  const [why, setWhy] = useState<string | null>(null);
-  const save = () => {
-    const failed = actions.rename(work, name);
-    if (failed === null) return close();
-    setWhy(failed);
-  };
-  return (
-    <Dialog onClose={close} testID="rename-dialog">
-      <Text accessibilityRole="header" style={{ marginBottom: 10, fontSize: 17, fontWeight: '600', color: p.ink }}>
-        {es.library.rename}
-      </Text>
-      <TextInput
-        testID="rename-field"
-        accessibilityLabel={es.library.nameOf}
-        value={name}
-        onChangeText={setName}
-        onSubmitEditing={save}
-        autoFocus
-        returnKeyType="done"
-        style={[prose(), { minHeight: 44, paddingHorizontal: 12, borderRadius: 8, borderWidth: 1, borderColor: p.line2, fontSize: 19, color: p.ink }]}
-      />
-      {why ? (
-        <Text accessibilityRole="alert" style={{ marginTop: 6, fontSize: 13, lineHeight: 18, color: p.ink }}>
-          {why}
-        </Text>
-      ) : null}
-      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
-        <Btn small variant="quiet" label={es.bringIn.cancel} onPress={close} testID="rename-cancel" />
-        <Btn small label={es.bringIn.save} onPress={save} testID="rename-save" />
-      </View>
-    </Dialog>
-  );
+  return <NameDialog title={es.library.rename} label={es.library.nameOf} from={work.title} save={(name) => actions.rename(work, name)} close={close} />;
 }
 
 /** «¿Eliminar «…»?», or why the tree is still in its place. The focus starts on «Cancelar». */

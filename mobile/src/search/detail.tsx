@@ -78,7 +78,7 @@ function Body({ result, asked, work, verdict, onOpen, onRemove }: DetailProps) {
         {before ? <Text style={around}>{before}</Text> : null}
         <Text testID="search-sentence" style={[around, { color: p.ink }]}>
           {said.slice(0, said.length - result.text.length)}
-          <Hits text={result.text} matches={result.matches} />
+          <Hits serif text={result.text} matches={result.matches} />
         </Text>
         {after ? <Text style={around}>{after}</Text> : null}
       </View>

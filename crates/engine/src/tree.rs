@@ -266,18 +266,27 @@ pub(crate) fn scan_readable(
     .nodes()
 }
 
-/// A branch's file for a scan that loses none: whatever its bytes say, or what it last said.
+/// A branch's file for a scan that loses none: whatever its bytes say, or what it last said when they are
+/// no text any more.
 fn whatever_reads(
     directory: &store::Directory,
     file: &Path,
     saved: &dyn Fn(&Path) -> Option<Vec<u8>>,
 ) -> Option<String> {
-    let bytes = match directory.read(file) {
-        Ok(bytes) => bytes,
+    let damaged = match directory.read(file).map(String::from_utf8) {
+        Ok(Ok(text)) => return Some(text),
+        Ok(Err(bytes)) => Some(bytes.into_bytes()),
         Err(error) if error.kind() == io::ErrorKind::NotFound => return None,
-        Err(_) => saved(file).unwrap_or_else(|| HEADLESS_FILE.as_bytes().to_vec()),
+        Err(_) => None,
     };
-    Some(String::from_utf8_lossy(&bytes).into_owned())
+    let names_a_branch = |bytes: Vec<u8>| {
+        let text = String::from_utf8_lossy(&bytes).into_owned();
+        read_branch_header(split(&text).front).map(|_| text)
+    };
+    let found = damaged
+        .and_then(names_a_branch)
+        .or_else(|| saved(file).and_then(names_a_branch));
+    Some(found.unwrap_or_else(|| HEADLESS_FILE.to_owned()))
 }
 
 struct Scan<'a> {

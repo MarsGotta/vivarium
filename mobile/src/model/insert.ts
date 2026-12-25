@@ -22,10 +22,15 @@ export interface PhoneInsert {
   /** Whether a draft can be asked for. */
   readonly draft: boolean;
   readonly connected: boolean;
+  /** A note of the notebook: it is no part, and there is no text to link, mention or comment from. */
+  readonly note?: boolean;
 }
 
+const NOT_IN_A_NOTE: readonly InsertId[] = ['scene', 'mention', 'part', 'comment', 'draft', 'ask'];
+
 export function phoneMenu(query: string, at: PhoneInsert): InsertMenu {
-  const without = new Set<InsertId>([...PHONE_WITHOUT, at.scenes ? 'rule' : 'scene', ...(at.draft || !at.connected ? [] : (['draft'] as const))]);
-  const menu = insertMenu(query, { ...DOCUMENT, part: true, group: at.group, leaf: at.leaf, without, connected: at.connected });
+  const out: readonly InsertId[] = at.note ? NOT_IN_A_NOTE : [at.scenes ? 'rule' : 'scene', ...(at.draft || !at.connected ? [] : (['draft'] as const))];
+  const without = new Set<InsertId>([...PHONE_WITHOUT, ...out]);
+  const menu = insertMenu(query, { ...DOCUMENT, part: !at.note, group: at.group, leaf: at.leaf, without, connected: at.connected });
   return menu ?? { sections: [], none: null, needsAi: null };
 }

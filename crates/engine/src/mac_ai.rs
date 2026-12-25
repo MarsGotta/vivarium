@@ -11,7 +11,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::ai::chat::{ChatAction, ChatRequest};
+use crate::ai::chat::{ChatAction, ChatRequest, ConversationChange};
 use crate::engine::DraftAction;
 
 /// What the phone asks.
@@ -45,6 +45,29 @@ pub enum AiCall {
     Conversations {
         /// The work.
         work_id: String,
+    },
+    /// «Cambiar el nombre», «Fijar arriba» or «Dejar de fijar» of a conversation, answered with the conversations as they stand.
+    ChangeConversation {
+        /// The work.
+        work_id: String,
+        /// The conversation.
+        conversation_id: String,
+        /// What she changes of it.
+        change: ConversationChange,
+    },
+    /// «Eliminar…», answered with the conversations that are left.
+    DeleteConversation {
+        /// The work.
+        work_id: String,
+        /// The conversation.
+        conversation_id: String,
+    },
+    /// «Deshacer» of the conversation deleted last, answered with the conversations as they stand.
+    RestoreConversation {
+        /// The work.
+        work_id: String,
+        /// The conversation.
+        conversation_id: String,
     },
     /// One conversation, as saved.
     Conversation {
@@ -357,6 +380,9 @@ impl AiCall {
             | Self::Watch { work_id, .. }
             | Self::Conversations { work_id }
             | Self::Conversation { work_id, .. }
+            | Self::ChangeConversation { work_id, .. }
+            | Self::DeleteConversation { work_id, .. }
+            | Self::RestoreConversation { work_id, .. }
             | Self::Decide { work_id, .. }
             | Self::Stop { work_id, .. }
             | Self::Draft { work_id, .. }

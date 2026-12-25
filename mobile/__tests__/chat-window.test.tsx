@@ -3,6 +3,7 @@ import renderer, { act } from 'react-test-renderer';
 
 import { ChatPlace } from '../src/review/chat-place';
 
+jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: null, reload: () => undefined }) }));
 jest.mock('../src/review/chat', () => ({ ChatBody: (props: { hold: string; chip: string | null }) => {
   mockBody = props;
   return null;

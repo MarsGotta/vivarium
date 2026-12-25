@@ -214,6 +214,8 @@ describe('what she takes with her when publishing', () => {
   it('shows the image line only when there is an image', () => {
     draw();
     expect(has('publish-image')).toBe(true);
+    // Both `Publicar` boards fill the thumbnail with the picture.
+    expect(tree.root.findAll((node) => node.props.testID === 'publish-thumbnail')[0]!.props.resizeMode).toBe('cover');
     act(() => tree.unmount());
     held = { cover: null, file: null };
     draw();
@@ -249,5 +251,25 @@ describe('what she takes with her when publishing', () => {
     await run(() => outputs.save());
     expect(space.saveOutputs).not.toHaveBeenCalled();
     expect(words()).toContain(es.outputs.cancelled);
+  });
+});
+
+describe('a description written while another is still being saved', () => {
+  it('ends on disk as the last one she wrote (E113)', async () => {
+    space.describePartCover.mockImplementation((_work: string, _part: string, alt: string) => {
+      held = { ...held, cover: { ...FARO, alt } };
+      return done({ revision: 'r2', cover: null });
+    });
+    let release!: () => void;
+    const slow = new Promise<undefined>((resolve) => (release = () => resolve(undefined)));
+    const flush = jest.spyOn(saver.current, 'flush').mockImplementationOnce(() => slow);
+    draw();
+    await run(() => cover.describe('Un faro de'));
+    await run(() => cover.describe('Un faro de noche'));
+    await run(() => cover.describe('Un faro de noche, apagado'));
+    await run(release);
+    expect(held.cover?.alt).toBe('Un faro de noche, apagado');
+    expect(space.describePartCover).toHaveBeenCalledTimes(2);
+    flush.mockRestore();
   });
 });

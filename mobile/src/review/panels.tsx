@@ -64,6 +64,8 @@ function CommentsSeg({ width, count, tab, onTab }: { width?: number; count: numb
 export interface ReviewPanelProps {
   /** The iPad's chat at the whole screen (E82), where it can be opened, and her place in the conversation. */
   readonly onWhole?: (() => void) | undefined;
+  /** «Buscar en toda la obra», from the list of conversations. */
+  readonly onSearch?: ((words?: string) => void) | undefined;
   readonly place?: ChatPlace | undefined;
   readonly panel: PanelName | null;
   readonly wide: boolean;
@@ -174,7 +176,7 @@ export function ReviewPanel(props: ReviewPanelProps) {
   const body =
     panel === 'comments' ? (
       props.tab === 'chat' ? (
-        <ChatBody list={list} chat={props.chat} quoted={props.quoted} onClearQuote={props.onClearQuote} onDraft={props.onDraft} prefill={props.prefill} hold={props.hold} />
+        <ChatBody list={list} chat={props.chat} quoted={props.quoted} onClearQuote={props.onClearQuote} onDraft={props.onDraft} prefill={props.prefill} hold={props.hold} onSearch={props.onSearch} />
       ) : (
         <CommentsBody ctl={comments} catalogue={props.catalogue} onRoot={props.onRoot} onAsk={props.onAsk} hold={props.hold} />
       )

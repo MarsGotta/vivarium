@@ -72,3 +72,22 @@ body { -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; over
 .vv-outside-new { background: var(--vv-moss-tint); animation: vv-outside-out 1.6s ease-out 12s forwards; }
 @keyframes vv-outside-out { to { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .vv-outside-new { animation: none; } }
+
+/* A note (iPhoneNota, iPhoneNotaConversacion, iPhoneNotaNueva): its title, then its text or the messages of a kept
+   conversation. `--vv-scale` is the system's text size over the usual one. */
+.vv-note-title { display: block; width: 100%; box-sizing: border-box; margin: 0 0 12px; padding: 0; border: 0; outline: 0; resize: none; overflow: hidden; background: transparent; color: var(--vv-ink); font-family: var(--vv-font-prose); font-size: calc(26px * var(--vv-scale, 1)); line-height: 1.27; font-weight: 500; }
+.vv-note-title::placeholder { color: var(--vv-ink-3); }
+.vv-place .vv-prose.ProseMirror { font-size: calc(var(--vv-prose-size, 18px) * var(--vv-scale, 1)); line-height: 1.6; }
+.vv-place .vv-prose > :last-child { margin-bottom: 0; }
+.vv-place .vv-prose > p:not(:last-child) { margin-bottom: 14px; }
+.vv-failed { margin: 0 0 14px; padding: 12px 14px; border-radius: 10px; background: var(--vv-panel); font-family: var(--vv-font-ui); font-size: calc(15px * var(--vv-scale, 1)); line-height: 1.45; }
+.vv-failed p { margin: 0; }
+.vv-retry { min-height: 44px; padding: 0; border: 0; background: none; color: var(--vv-moss); font: 600 calc(15px * var(--vv-scale, 1)) var(--vv-font-ui); }
+
+.vv-talk .vv-message { display: flex; flex-direction: column; align-items: flex-start; margin-bottom: 18px; }
+.vv-speaker { display: block; margin-bottom: 4px; font-family: var(--vv-font-ui); font-size: calc(13px * var(--vv-scale, 1)); line-height: 1.35; font-weight: 600; color: var(--vv-ink-3); }
+.vv-talk .vv-place { align-self: stretch; }
+.vv-talk .vv-place .vv-prose.ProseMirror { font-family: var(--vv-font-ui); font-size: calc(17px * var(--vv-scale, 1)); line-height: 1.47; }
+.vv-talk .vv-mine { align-items: flex-end; }
+.vv-talk .vv-mine .vv-place { align-self: flex-end; max-width: 78%; padding: 10px 14px; border-radius: 14px 14px 4px 14px; background: var(--vv-sunk); }
+.vv-talk .vv-proposal .vv-place { align-self: stretch; box-sizing: border-box; padding: 10px 14px; border: 1px solid var(--vv-line); border-radius: 12px; }

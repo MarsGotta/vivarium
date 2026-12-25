@@ -160,5 +160,40 @@ export function useChat(ports: ReviewPorts, panel = 'chat') {
     [follow],
   );
 
-  return { standing, conversations, current, trouble, deciding, asking: known !== here.current, lost, load, send, decide, stop, pick, running: isRunning(current), conversationId: current?.id ?? null };
+  /** Asks the Mac to rename, pin, delete or take back a conversation. Answers why it was not done, or nothing once it is. */
+  const manage = useCallback(
+    async (change: { readonly type: string; readonly conversationId: string; readonly [key: string]: unknown }): Promise<string | null> => {
+      if (!client) return 'away';
+      const asked = `${work}/${part}`;
+      const answer = await client.ask(call({ ...change, workId: work }), false);
+      if (answer.kind === 'away') return 'away';
+      const reply = answer.reply;
+      if (reply.type !== 'conversations') return reply.type === 'refused' ? reply.reason : 'bad';
+      if (here.current !== asked) return null;
+      const items = reply.items;
+      setConversations(items);
+      setCurrent((was) => {
+        if (change.type === 'deleteConversation' && was?.id === change.conversationId) return null;
+        const found = items.find((one) => one.id === was?.id);
+        // Only what she changed: a reply being written here is further on than what the Mac has saved of it.
+        return was && found ? { ...was, title: found.title, pinned: found.pinned } : was;
+      });
+      return null;
+    },
+    [client, work, part],
+  );
+
+  /** Opens one of the work's conversations by its name in the engine, as a note kept from it asks. */
+  const openById = useCallback(
+    async (id: string) => {
+      const answer = await client?.ask(call({ type: 'conversations', workId: work }), false);
+      if (answer?.kind !== 'reply' || answer.reply.type !== 'conversations') return;
+      setConversations(answer.reply.items);
+      const item = answer.reply.items.find((one) => one.id === id);
+      if (item) pick(item);
+    },
+    [client, work, pick],
+  );
+
+  return { manage, openById, work, standing, conversations, current, trouble, deciding, asking: known !== here.current, lost, load, send, decide, stop, pick, running: isRunning(current), conversationId: current?.id ?? null };
 }
