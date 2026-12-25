@@ -425,6 +425,8 @@ export const client = {
   closeChat: (workId: string, conversationId: string) => call<void>('close_chat', { workId, conversationId }),
   changeConversation: (workId: string, conversationId: string, change: ConversationChange) =>
     call<Conversation>('change_conversation', { workId, conversationId, change }),
+  saveConversationAsNote: (workId: string, conversationId: string) =>
+    call<MarkedEntry>('save_conversation_as_note', { workId, conversationId }),
   deleteConversation: (workId: string, conversationId: string) =>
     call<void>('delete_conversation', { workId, conversationId }),
   restoreConversation: (workId: string, conversationId: string) =>

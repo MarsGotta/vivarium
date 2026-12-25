@@ -10,7 +10,7 @@ const WHOLE_PAGES: ReadonlySet<string> = new Set(['biblioteca', 'ajustes', 'voz'
 const FOLDED: ReadonlySet<string> = new Set(['documento', 'entregas', 'metricas']);
 
 const ROOTS: ReadonlySet<string> = new Set(['raices', 'raiz', 'mapa', 'cronologia', 'quien-sabe', 'canon', 'tipo']);
-const NOTEBOOK: ReadonlySet<string> = new Set(['cuaderno', 'decisiones', 'revisiones', 'entregas', 'metricas']);
+const NOTEBOOK: ReadonlySet<string> = new Set(['cuaderno', 'decisiones', 'revisiones', 'notas', 'entregas', 'metricas']);
 const YOU: ReadonlySet<string> = new Set(['tu', 'biblioteca', 'ajustes', 'voz']);
 
 /** The four tabs themselves, and the screens that keep them in sight: every other one is pushed over them, with a way back. */

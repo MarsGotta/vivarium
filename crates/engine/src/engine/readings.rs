@@ -3,7 +3,6 @@
 //! part's history when a whole part was read and what it held then, so that «desde entonces has cambiado 2 párrafos»
 //! can be told.
 
-use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -321,18 +320,25 @@ fn done_of(entry: &Value) -> Option<ReadingDone> {
     })
 }
 
-/// How many paragraphs differ: those that are new, or those that are gone when none is new.
+/// How many paragraphs differ: those that are new, gone or somewhere else. None differs only when the text is the one that was
+/// read, in its order: a part is approved by itself on that word.
 pub(super) fn changed(read: &[String], now: &[String]) -> u32 {
-    let mut left: HashMap<&String, i64> = HashMap::new();
+    // The longest run both share in the same order, a row of the table at a time.
+    let mut shared = vec![0_usize; now.len() + 1];
     for mark in read {
-        *left.entry(mark).or_default() += 1;
+        let mut before = 0;
+        for (at, other) in now.iter().enumerate() {
+            let above = shared[at + 1];
+            shared[at + 1] = if mark == other {
+                before + 1
+            } else {
+                above.max(shared[at])
+            };
+            before = above;
+        }
     }
-    for mark in now {
-        *left.entry(mark).or_default() -= 1;
-    }
-    let gone: i64 = left.values().filter(|count| **count > 0).sum();
-    let new: i64 = -left.values().filter(|count| **count < 0).sum::<i64>();
-    u32::try_from(gone.max(new)).unwrap_or(u32::MAX)
+    let kept = shared.last().copied().unwrap_or_default();
+    u32::try_from(read.len().max(now.len()) - kept).unwrap_or(u32::MAX)
 }
 
 #[cfg(test)]

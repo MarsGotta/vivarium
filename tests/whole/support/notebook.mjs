@@ -37,7 +37,7 @@ export const mainText = (browser) => browser.execute(() => document.querySelecto
 /** The title of the page in the main region. */
 export const pageTitle = (browser) => browser.execute(() => document.querySelector('main h1')?.textContent.trim() ?? '');
 
-/** Opens a page of the Cuaderno from the lateral, as the author does («Decisiones» or «Revisiones»), and waits for it. */
+/** Opens a page of the Cuaderno from the lateral, as the author does («Decisiones», «Revisiones» or «Notas»), and waits for it. */
 export async function openNotebook(browser, section = 'Decisiones') {
   await page(browser, 'click', 'Cuaderno', 'navigator');
   await page(browser, 'click', section, 'navigator');

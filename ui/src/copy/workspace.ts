@@ -125,6 +125,7 @@ export const workspaceCopy = {
     memory: 'Memoria de la obra',
     decisions: 'Decisiones',
     reviews: 'Revisiones',
+    notes: 'Notas',
     deliveries: 'Entregas',
     modesLabel: 'Pestañas del lateral',
     spaceTip: 'Biblioteca, tu voz, la guía y los ajustes del espacio de autoría, no de esta obra',

@@ -23,8 +23,14 @@ pub(crate) const FOLDER: &str = "notebook";
 pub(crate) const DECISION: &str = "decision";
 /// The kind of entry every work has for a dated note on a part, and its folder.
 pub(crate) const REVISION: &str = "revision";
+/// The kind of entry every work has for a loose idea, and its folder. A note decides nothing.
+pub(crate) const NOTE: &str = "note";
 
 const REVISION_TYPE: &str = "Revision";
+const NOTE_TYPE: &str = "Note";
+
+/// The key of a note that holds a conversation of the chat, with the conversation it was: its text is not only the author's.
+pub(crate) const CONVERSATION: &str = "x-vivarium-conversation";
 
 /// The keys of a revision Vivarium noted: the passage as it read and as it reads.
 pub(crate) const BEFORE: &str = "x-vivarium-before";
@@ -41,7 +47,7 @@ pub(crate) struct KindDef {
     pub(crate) type_id: String,
     /// The folder under `notebook/`.
     pub(crate) folder: String,
-    /// The name the kit gives its section; the two kinds every work has are named by the interface.
+    /// The name the kit gives its section; the kinds every work has are named by the interface.
     pub(crate) label: Option<String>,
     pub(crate) hint: Option<String>,
     /// Whether the section also shows the roots that declare who knows what.
@@ -50,33 +56,33 @@ pub(crate) struct KindDef {
     pub(crate) in_roots: bool,
 }
 
-impl DecisionsConfig {
-    /// The kind every work has for what the author decided.
-    pub(crate) fn decision_kind(&self) -> KindDef {
-        KindDef {
-            id: DECISION.to_owned(),
-            type_id: self.decision_type.clone(),
-            folder: "decisions".to_owned(),
+impl KindDef {
+    /// A kind that needs no kit.
+    fn of_every_work(id: &str, type_id: &str, folder: &str) -> Self {
+        Self {
+            id: id.to_owned(),
+            type_id: type_id.to_owned(),
+            folder: folder.to_owned(),
             label: None,
             hint: None,
             ledger: false,
             in_roots: false,
         }
     }
+}
 
-    /// The kinds of the work: decisions, revisions, then what the kit adds.
+impl DecisionsConfig {
+    /// The kind every work has for what the author decided.
+    pub(crate) fn decision_kind(&self) -> KindDef {
+        KindDef::of_every_work(DECISION, &self.decision_type, "decisions")
+    }
+
+    /// The kinds of the work: decisions, revisions, notes, then what the kit adds.
     pub(crate) fn kinds(&self) -> Vec<KindDef> {
         let mut kinds = vec![
             self.decision_kind(),
-            KindDef {
-                id: REVISION.to_owned(),
-                type_id: REVISION_TYPE.to_owned(),
-                folder: "revisions".to_owned(),
-                label: None,
-                hint: None,
-                ledger: false,
-                in_roots: false,
-            },
+            KindDef::of_every_work(REVISION, REVISION_TYPE, "revisions"),
+            KindDef::of_every_work(NOTE, NOTE_TYPE, "notes"),
         ];
         kinds.extend(self.notebook.kinds.iter().map(|kind| KindDef {
             id: kind.id.clone(),
@@ -103,7 +109,7 @@ pub struct NotebookEntry {
     pub id: String,
     /// The hash of the file as read: what a save is based on.
     pub revision: String,
-    /// The kind: `decision`, `revision` or one the kit adds.
+    /// The kind: `decision`, `revision`, `note` or one the kit adds.
     pub kind: String,
     /// What the entry is called.
     pub title: String,
@@ -133,6 +139,10 @@ pub struct NotebookEntry {
     pub retired: bool,
     /// Where it was brought in from, when it was: a file of the author's, as its path says.
     pub origin: Option<String>,
+    /// The conversation of the chat this note was saved from, when it was: what it says is not only the author's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub conversation: Option<String>,
     /// Who the entry is about, when it says what somebody knows.
     pub who: Option<String>,
     /// Until when what it says holds, as the author wrote it.
@@ -448,6 +458,7 @@ pub(crate) fn entry_of(
         state: text_of(&header, &config.state),
         retired: config.retired_states.contains(&state),
         origin: text_of(&header, &keys.notebook.origin),
+        conversation: text_of(&header, CONVERSATION),
         who: text_of(&header, &keys.notebook.who)
             .or_else(|| told(parts.body, &keys.notebook.told.who)),
         until: text_of(&header, &keys.notebook.until)
@@ -556,18 +567,32 @@ fn quoted(key: &str, value: &str) -> String {
     format!("{key}: {}", vivarium_core::quote(value))
 }
 
+/// What a new entry starts with.
+#[derive(Default)]
+pub(crate) struct NewEntry<'a> {
+    /// The kind it is of.
+    pub(crate) kind: &'a str,
+    pub(crate) title: &'a str,
+    /// The day it is made.
+    pub(crate) date: &'a str,
+    /// The branch it is about, when it is about one.
+    pub(crate) about: Option<&'a str>,
+    /// The conversation it was saved from, when it was.
+    pub(crate) conversation: Option<&'a str>,
+    /// Its text, when it already has one.
+    pub(crate) body: &'a str,
+}
+
 /// The file of a new entry of `kind`.
-pub(crate) fn new_file(
-    keys: &DecisionsConfig,
-    kind: &KindDef,
-    title: &str,
-    date: &str,
-    about: Option<&str>,
-) -> String {
-    let mut lines = vec![quoted(&keys.notebook.date, date)];
-    if let Some(about) = about.filter(|about| !about.is_empty()) {
+fn new_file(keys: &DecisionsConfig, kind: &KindDef, title: &str, new: &NewEntry<'_>) -> String {
+    let mut lines = vec![quoted(&keys.notebook.date, new.date)];
+    if let Some(about) = new.about.filter(|about| !about.is_empty()) {
         lines.push(quoted(&keys.notebook.about, about));
     }
+    lines.extend(
+        new.conversation
+            .map(|conversation| quoted(CONVERSATION, conversation)),
+    );
     if kind.id == DECISION {
         lines.push(format!("{}: decidida", keys.state));
     }
@@ -577,7 +602,7 @@ pub(crate) fn new_file(
         draft: false,
         lines,
         sources: Vec::new(),
-        body: "",
+        body: new.body,
     })
 }
 
@@ -586,19 +611,16 @@ pub(crate) fn create(
     store: &mut Store,
     work: &Directory,
     keys: &DecisionsConfig,
-    kind: &str,
-    title: &str,
-    date: &str,
-    about: Option<&str>,
+    new: &NewEntry<'_>,
 ) -> Result<NotebookEntry, EngineError> {
-    let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
+    let title = new.title.split_whitespace().collect::<Vec<_>>().join(" ");
     if title.is_empty() {
         return Err(EngineError::Invalid("an entry needs a title".to_owned()));
     }
     let kind = keys
-        .kind(kind)
+        .kind(new.kind)
         .ok_or_else(|| EngineError::Invalid("unknown notebook kind".to_owned()))?;
-    let text = new_file(keys, &kind, &title, date, about);
+    let text = new_file(keys, &kind, &title, new);
     let folder = Path::new(FOLDER).join(&kind.folder);
     loop {
         let path = first_free(work, &folder, &title);

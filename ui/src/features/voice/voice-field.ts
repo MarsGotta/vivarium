@@ -162,10 +162,16 @@ export class VoiceField {
     this.timer = setTimeout(() => this.write(), PAUSE_MS);
   }
 
-  private write(): void {
-    if (this.timer === null) return;
+  /** Takes back the write that waits for the pause, and says whether there was one. */
+  private unsent(): boolean {
+    if (this.timer === null) return false;
     clearTimeout(this.timer);
     this.timer = null;
+    return true;
+  }
+
+  private write(): void {
+    if (!this.unsent()) return;
     const { prose, target } = this;
     if (!prose || !target) return;
     const edits = prose.edits();
@@ -191,10 +197,14 @@ export class VoiceField {
     this.prose.renumber(saved.blocks);
   }
 
-  /** Her words stay where she wrote them, and are told what the file says now: writing again puts hers over it. */
+  /**
+   * Her words stay where she wrote them, and are told what the file says now: writing again puts hers over it. What she typed while
+   * the write was on its way was written before she was told, so it waits with the rest.
+   */
   private refused(target: Target, now: Saved, edits: BlockEdit[]): void {
     target.was = now.was;
-    this.voice.keepRefused(target.key, edits.map((edit) => blockOfEdit(edit, () => crypto.randomUUID())).filter((block) => block !== null));
+    const kept = this.target === target && this.unsent() ? this.prose?.edits() ?? edits : edits;
+    this.voice.keepRefused(target.key, kept.map((edit) => blockOfEdit(edit, () => crypto.randomUUID())).filter((block) => block !== null));
     if (this.target === target) this.changed.set(now.was);
   }
 

@@ -6,6 +6,7 @@ import { Waits } from '../../shared/waits';
 
 const ISSUE = {
   change: es.chat.changeError,
+  note: es.chat.noteError,
   send: es.chat.sendError,
   decision: es.chat.decisionError,
   changed: es.chat.changed,

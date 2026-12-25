@@ -7,6 +7,9 @@ mod block_move;
 mod canon;
 mod chat;
 mod continuity;
+mod conversation_note;
+#[cfg(test)]
+mod conversation_note_tests;
 mod cycle;
 mod decisions;
 mod deleted;

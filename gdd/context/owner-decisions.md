@@ -162,3 +162,14 @@ Taken by the author after using the app for a day, in a list of changes, and dra
 - **The chat in the whole window** is the same conversation as in the panel.
 - **A second reading before approving,** by the model that did not write the draft. It only leaves comments and never blocks.
 - **Choices made under these decisions,** told to the author with the change: the questions of the metrics that are set aside live in `.vivarium/metrics-set-aside.json`, and the trees whose spelling is off in `.vivarium/spelling-ignored.json`, both plain files beside the work; an approved part stays locked, and one that is unlocked and changed returns to draft and says why; «Programada» stops being a state that is seen; the phone goes on passing its changes straight to the Mac.
+
+## Decided 25 December
+
+Answers of the author to what the round of 24 December left open.
+
+- **The state of a tree is kept under English keys.** `x-vivarium-state` and `x-vivarium-archived`, in the tree's `index.md`, like every other key of the format.
+- **«Notas» is the third section of the Cuaderno.** It holds loose notes, as Markdown files in `notebook/notes/` with the type `Note`. A note decides nothing and retires nothing: «Comprobar» does not read it, and the AI is told so when it reads the Cuaderno. It is there for any kind of document, whatever the kit.
+- **A conversation of the chat can be kept as a note** («Guardar como nota en el Cuaderno», in its menu on the Mac). The note holds what the author asked, quoted, and what was answered, as it was written; a question with no answer is left out, and so are the proposals. The conversation stays as it was, and «Deshacer» takes the note back.
+- **No publishing platform is named in the interface.** The notices say «donde publiques», because Vivarium is for any kind of document.
+- **«Buscar en toda la obra» waits for a board.** No board draws it, so it is not built.
+- **Choices made under these decisions,** told to the author with the change: no board draws «Notas», so its page follows the sections the Cuaderno already has; a note is taken away with «Quitar», which asks first and leaves a copy in Versiones; on the phone and tablet the notes are read, written and started, and keeping a conversation or taking a note away is done on the Mac.

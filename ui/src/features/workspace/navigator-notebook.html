@@ -12,6 +12,12 @@
       <span class="vv-count">{{ count }}</span>
     }
   </button>
+  <button type="button" class="vv-row vv-row-link" data-document="notes" [attr.aria-current]="isSection('note') ? 'page' : null" (click)="openSection('note')">
+    <ki-icon name="sticky-note" aria-hidden="true" /><span>{{ copy.notes }}</span>
+    @if (notes(); as count) {
+      <span class="vv-count">{{ count }}</span>
+    }
+  </button>
   <button type="button" class="vv-row vv-row-link" data-view="calendar" [attr.aria-current]="views.calendarOpen() ? 'page' : null" (click)="view.emit('calendar')">
     <ki-icon name="calendar-days" aria-hidden="true" />{{ copy.deliveries }}
   </button>

@@ -100,7 +100,7 @@ export const languageCopy = {
   },
   publish: {
     title: '¿Marcar {article} {label} como {published}?',
-    body: 'Vivarium no publica por ti. Hazlo en Wattpad y vuelve aquí para marcarla.',
+    body: 'Vivarium no publica por ti. Hazlo donde sueles publicar y vuelve aquí para marcarla.',
     marking: 'Al marcarla',
     cycleClose: 'Se abre el cierre de ciclo para dejar escrito lo que cambió.',
     facts: '{count} hechos que salen de esta parte pasan de borrador a firmes: {list}.',

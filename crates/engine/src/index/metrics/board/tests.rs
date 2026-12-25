@@ -2,7 +2,7 @@
 
 use std::{error::Error, fs, path::Path, path::PathBuf, sync::mpsc};
 
-use crate::{AsideChange, Engine, MetricsBoard, QuestionKind};
+use crate::{AsideChange, Engine, MetricsBoard, QuestionKind, SharedName};
 
 type Test = Result<(), Box<dyn Error>>;
 
@@ -245,6 +245,49 @@ fn a_shared_name_counts_for_neither_until_the_author_says_whose_it_is() -> Test 
         .filter(|name| name.starts_with("Clara"))
         .collect();
     assert_eq!(names, ["Clara Vega"]);
+    Ok(())
+}
+
+/// Two names the same two roots share are asked about one by one: whose «Clara» is says nothing of «Clarita».
+#[test]
+fn two_names_the_same_roots_share_are_asked_about_apart() -> Test {
+    let run = tidewater(|work| {
+        for (file, title) in [("clara-reed", "Clara Reed"), ("clara-vega", "Clara Vega")] {
+            root(
+                work,
+                &format!("roots/characters/{file}.md"),
+                "Character",
+                &format!("title: {title}\nx-vivarium-alias: [Clara, Clarita]"),
+            )?;
+        }
+        part(work, 7, "Clara llegó tarde.\n\nClarita no dijo nada.")
+    })?;
+    let asked = |board: &MetricsBoard| -> Vec<(String, String)> {
+        let first = |name: &SharedName| {
+            let mention = name.mentions.first();
+            mention.map_or_else(String::new, |mention| mention.sentence.clone())
+        };
+        let shared = board.shared_names.iter();
+        shared
+            .map(|name| (name.name.clone(), first(name)))
+            .collect()
+    };
+    let clarita = ("Clarita".to_owned(), "Clarita no dijo nada.".to_owned());
+    assert_eq!(
+        asked(&board(&run)?),
+        [
+            ("Clara".to_owned(), "Clara llegó tarde.".to_owned()),
+            clarita.clone()
+        ]
+    );
+    run.engine.set_metrics_aside(
+        WORK,
+        AsideChange::Name {
+            name: "clara".to_owned(),
+            root: Some("roots/characters/clara-vega.md".to_owned()),
+        },
+    )?;
+    assert_eq!(asked(&board(&run)?), [clarita]);
     Ok(())
 }
 

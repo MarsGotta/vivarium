@@ -193,6 +193,8 @@ pub(crate) struct Edge {
     pub(crate) start: u32,
     pub(crate) end: u32,
     pub(crate) sentence: String,
+    /// The name as the text writes it.
+    pub(crate) words: String,
     #[serde(default)]
     former_name: Option<String>,
     #[serde(default)]
@@ -296,10 +298,9 @@ impl Mentions {
             entries
         };
         // The number changes whenever the way the index reads a block does, so that rows made the
-        // earlier way are read again: 6 is the one that marks the words of headings, lists, quotes
-        // and tables.
+        // earlier way are read again: 7 is the one that keeps the name as the text writes it.
         let rules = serde_json::to_vec(&(
-            6,
+            7,
             sorted(names.entries()),
             sorted(names.former().entries()),
             &dismissals,
@@ -572,6 +573,7 @@ fn edge_for(paragraph: &MentionParagraph, root: &str, hit: &vivarium_core::Appea
         start: units(&paragraph.text[..hit.range.start]),
         end: units(&paragraph.text[..hit.range.end]),
         sentence: hit.sentence.to_owned(),
+        words: paragraph.text[hit.range.clone()].to_owned(),
         former_name: None,
         excerpt: None,
     }

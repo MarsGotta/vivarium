@@ -29,6 +29,7 @@ import '@kimen/elements/icons/folder-input';
 import '@kimen/elements/icons/arrow-up-down';
 import '@kimen/elements/icons/archive';
 import '@kimen/elements/icons/history';
+import '@kimen/elements/icons/sticky-note';
 import '@kimen/elements/icons/leaf';
 import '@kimen/elements/icons/list-ordered';
 import '@kimen/elements/icons/list-checks';

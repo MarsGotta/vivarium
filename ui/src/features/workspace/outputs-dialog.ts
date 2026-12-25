@@ -9,7 +9,7 @@ import { WorkStore } from '../../state/work.store';
 import { Waits } from '../../shared/waits';
 
 /**
- * «Preparar HTML y PDF»: the part's text as a file to paste in Wattpad and a file to read on the phone,
+ * «Preparar HTML y PDF»: the part's text as a file to paste where she publishes and a file to read on the phone,
  * written to a folder the author chose, never inside her prose. The branch's menu opens it.
  */
 @Component({

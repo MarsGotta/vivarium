@@ -17,6 +17,7 @@ use super::relation_scenes_tests::tidewater;
 use super::tool_server_tests::{PART_2, Run, Test, WORK, started};
 use crate::ai::chat::ChatRequest;
 use crate::ai::test_runs;
+use crate::mac_ai::{AiCall, AiContext, AiReply};
 use crate::payload::{DiscussionRequest, ReviewStage};
 use crate::settings::{Model, Task};
 use crate::{PresenceScope, ReadingRequest};
@@ -326,6 +327,67 @@ fn a_chat_turn_names_only_its_own_tools() -> Test {
         },
         "chat",
     )
+}
+
+/// E35 from the phone: a reading it asked for tells it how it ended, so that it can say why and go on with another model.
+#[test]
+fn a_reading_asked_from_the_phone_tells_it_how_it_ended() -> Test {
+    let run = started()?;
+    let index = run.space.path().join(WORK).join("index.md");
+    fs::write(
+        index,
+        "---\nokf_version: \"0.3\"\ntitle: Tidewater\nx-vivarium-kit: long-form-narrative\nx-vivarium-form: serial\n---\n",
+    )?;
+    run.open_work()?;
+    let fake = Fake::new(&run.engine)?;
+    let failed =
+        json!({ "type": "turn.failed", "error": { "message": "You've hit your usage limit." } });
+    fake.set("events", &format!("{failed}\n"))?;
+    let hub = tempfile::tempdir()?;
+    let id = crate::space::keep_id(run.space.path(), None)?;
+    let context = AiContext {
+        folder: hub.path(),
+        device: "iPhone de prueba",
+        space: Some(&id),
+    };
+    let read = AiCall::Read {
+        id: "phone-1".to_owned(),
+        work_id: WORK.to_owned(),
+        branch_id: PART_2.to_owned(),
+        request: Box::new(ReadingRequest {
+            readings: vec!["story".to_owned()],
+            revision: run.engine.open_branch(WORK, PART_2)?.revision,
+            selection: None,
+            model: Some(Model::Codex),
+        }),
+    };
+    let reply = run.engine.serve_phone_ai(&context, read);
+    assert!(matches!(reply, AiReply::Started { .. }), "{reply:?}");
+    the_phone_hears_the_usage_limit(&run.engine, &context)
+}
+
+/// Asks for the readings of the part, as the phone does, until they say that the limit of use was reached.
+fn the_phone_hears_the_usage_limit(engine: &Engine, context: &AiContext<'_>) -> Test {
+    let until = Instant::now() + Duration::from_secs(60);
+    loop {
+        let asked = AiCall::Reading {
+            work_id: WORK.to_owned(),
+            branch_id: PART_2.to_owned(),
+        };
+        let AiReply::Reading {
+            running, progress, ..
+        } = engine.serve_phone_ai(context, asked)
+        else {
+            return Err("not the readings".into());
+        };
+        if progress[0]["stage"] == "usageLimit" {
+            assert_eq!(progress[0]["provider"], "codex");
+            assert!(!running, "it is over");
+            return Ok(());
+        }
+        assert!(Instant::now() < until, "the phone never heard: {progress}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }
 
 /// «¿Qué hilos quedan?», with no part: the author took it off the question.

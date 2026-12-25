@@ -1,4 +1,4 @@
-// gdd:outputs-1 … outputs-7 — The HTML for Wattpad and the PDF for the phone, from the saved text, written to a
+// gdd:outputs-1 … outputs-7 — The HTML to paste where the work is published and the PDF for the phone, from the saved text, written to a
 // folder the author chose and never inside the prose.
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';

@@ -1,7 +1,7 @@
 // gdd:part-cover-1 part-cover-2 part-cover-3 part-cover-4 part-cover-5 part-cover-8
 // Round 7: a part of the novel can carry a header image above its text. The text stays prose only: the picture is a field of the part's front
 // matter and a file beside the part, it is set by dropping a picture above the text or from «⋯», it takes a description, it can be taken
-// away, it is allowed on a published part because it does not touch the text, the publish step says it is uploaded in Wattpad by hand,
+// away, it is allowed on a published part because it does not touch the text, the publish step says it is uploaded by hand where the work is published,
 // and the copied text never holds it.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -134,14 +134,14 @@ test('part-cover-3 · a published part takes a header image too, because the tex
     { published: true },
   ));
 
-test('part-cover-4 · the publish step says the header image is uploaded in Wattpad by hand and shows it in the Finder; the copied text never holds it', async () => {
+test('part-cover-4 · the publish step says the header image is uploaded by hand where the work is published and shows it in the Finder; the copied text never holds it', async () => {
   const restore = await saveClipboard();
   try {
     await inPart(async ({ browser, space }) => {
       await dropAbove(browser, 'Cabecera.png', 'image/png');
       await eventually(() => fileOf(space), (now) => now.includes('x-vivarium-cover'), { message: 'saved' });
       const words = await openDialogFromTitleBar(browser);
-      await eventually(() => page(browser, 'shownWords', 'topDialog'), (shown) => shown.some((w) => w.startsWith('Imagen de cabecera: súbela en Wattpad al principio de la parte')), { message: 'the line about the header image' });
+      await eventually(() => page(browser, 'shownWords', 'topDialog'), (shown) => shown.some((w) => w.startsWith('Imagen de cabecera: súbela donde publiques, al principio de la parte')), { message: 'the line about the header image' });
       assert.ok(words.length > 0);
       assert.ok((await page(browser, 'find', 'Mostrar en el Finder', 'topDialog')).length > 0, '«Mostrar en el Finder»');
       await page(browser, 'click', 'Copiar el texto para publicar', 'topDialog');

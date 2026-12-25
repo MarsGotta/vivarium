@@ -146,6 +146,29 @@ fn the_same_text_with_another_name_is_the_same_text() -> Test {
     Ok(())
 }
 
+/// Of two alike that went, nobody can say which one came back: the comments of one never go to the other.
+#[test]
+fn a_text_that_could_be_either_of_two_that_went_is_told_as_new() -> Test {
+    let mut folder = Folder::new()?;
+    let text = "---\ntype: Branch\n---\nIgual.\n";
+    folder.put("branches/a.md", text)?;
+    folder.put("branches/b.md", text)?;
+    folder.told();
+    fs::remove_file(folder.whole("branches/a.md"))?;
+    fs::rename(folder.whole("branches/b.md"), folder.whole("branches/c.md"))?;
+    let mut told = folder.told();
+    told.sort_by(|left, right| left.1.cmp(&right.1));
+    assert_eq!(
+        told,
+        [
+            (OutsideKind::Missing, "branches/a.md".to_owned(), None),
+            (OutsideKind::Missing, "branches/b.md".to_owned(), None),
+            (OutsideKind::New, "branches/c.md".to_owned(), None),
+        ]
+    );
+    Ok(())
+}
+
 #[test]
 fn a_root_renamed_and_edited_is_known_by_its_title() -> Test {
     let mut folder = Folder::new()?;

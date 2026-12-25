@@ -1,4 +1,4 @@
-//! The outputs of a part: an HTML file ready to paste in Wattpad and a PDF to read on the phone,
+//! The outputs of a part: an HTML file ready to paste on a website and a PDF to read on the phone,
 //! both made from the same text.
 //!
 //! The part's title, its scene markers and its notes never reach an output. A marker or a note is

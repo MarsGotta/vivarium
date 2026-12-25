@@ -99,6 +99,11 @@ function codeJson(block: Extract<RichBlock, { type: 'code' }>): NodeJson {
   return block.text ? { ...node, content: [{ type: 'text', text: block.text }] } : node;
 }
 
+/** What a folding block folds away. One that folds nothing yet keeps an empty line, where she can write it. */
+function foldedJson(content: readonly RichBlock[]): NodeJson[] {
+  return content.length ? content.map(richJson) : [{ type: 'paragraph' }];
+}
+
 /** The editor's node for a block the engine sent. */
 export function richJson(block: RichBlock): NodeJson {
   switch (block.type) {
@@ -111,7 +116,7 @@ export function richJson(block: RichBlock): NodeJson {
     case 'quote':
       return { type: QUOTE, attrs: { notice: block.notice }, content: block.content.map(richJson) };
     case 'details':
-      return { type: DETAILS, content: [inline(DETAILS_SUMMARY, block.summary), { type: DETAILS_CONTENT, content: block.content.map(richJson) }] };
+      return { type: DETAILS, content: [inline(DETAILS_SUMMARY, block.summary), { type: DETAILS_CONTENT, content: foldedJson(block.content) }] };
     case 'table':
       return {
         type: TABLE,
@@ -190,7 +195,11 @@ function quoteOf(node: NodeJson): RichBlock {
 
 function detailsOf(node: NodeJson): RichBlock {
   const [summary, content] = node.content ?? [];
-  return { type: 'details', summary: summary ? runsOf(summary) : [], content: blocksIn(content) };
+  const folded = blocksIn(content);
+  const [only] = folded;
+  // The empty line it is given to write in is not in the file.
+  const nothing = folded.length === 1 && only?.type === 'paragraph' && only.runs.length === 0;
+  return { type: 'details', summary: summary ? runsOf(summary) : [], content: nothing ? [] : folded };
 }
 
 function drawnOf(node: NodeJson): RichBlock {

@@ -8,6 +8,9 @@ import { NotebookStore } from '../../state/notebook.store';
 import { WorkStore } from '../../state/work.store';
 import { WorkspaceViews } from '../../state/workspace-views';
 
+/** The sections every work has. */
+type Section = 'decision' | 'revision' | 'note';
+
 /** How many entries a section holds, or nothing when the work keeps none. */
 function entryCount(sections: readonly NotebookSection[], kind: string): number | null {
   return sections.find((section) => section.kind === kind)?.entries.length ?? null;
@@ -32,10 +35,13 @@ export class NavigatorNotebook {
   private readonly engine = inject(Engine);
   private readonly notebook = inject(NotebookStore);
 
-  /** What the notebook keeps, read once when the tab comes on screen; a row whose count cannot be read says nothing. */
+  /** What the notebook keeps, read when the tab comes on screen and when something is kept from elsewhere; a row whose count cannot be read says nothing. */
   private readonly read = resource({
-    params: () => this.store.work()?.id,
-    loader: async ({ params }) => (await this.engine.notebook(params)).sections,
+    params: () => {
+      const work = this.store.work()?.id;
+      return work ? { work, changes: this.notebook.changes() } : undefined;
+    },
+    loader: async ({ params }) => (await this.engine.notebook(params.work)).sections,
   });
   /** The open Cuaderno's own sections once they are read, so that a new entry counts at once. */
   private readonly sections = computed(() => {
@@ -44,13 +50,14 @@ export class NavigatorNotebook {
   });
   protected readonly decisions = computed(() => entryCount(this.sections(), 'decision'));
   protected readonly reviews = computed(() => entryCount(this.sections(), 'revision'));
+  protected readonly notes = computed(() => entryCount(this.sections(), 'note'));
 
-  protected openSection(section: 'decision' | 'revision'): void {
+  protected openSection(section: Section): void {
     void this.store.openNotebook(null, section).then(() => this.opened.emit());
   }
 
   /** Whether the page of that section is the place the author is in. */
-  protected isSection(section: 'decision' | 'revision'): boolean {
+  protected isSection(section: Section): boolean {
     return this.store.roots.notebookOpen() && this.store.roots.notebookSection() === section && !this.views.centreTaken();
   }
 }

@@ -1,9 +1,9 @@
-//! The HTML file of a part: its blocks, ready to paste in Wattpad.
+//! The HTML file of a part: its blocks, ready to paste on a website.
 
 use crate::publishing::escape_html;
 use crate::{OutputBlock, Run};
 
-/// The HTML file of a part: its blocks, ready to paste in Wattpad.
+/// The HTML file of a part: its blocks, ready to paste on a website.
 #[must_use]
 pub fn html_output(blocks: &[OutputBlock]) -> String {
     html_output_with_cover(blocks, None)

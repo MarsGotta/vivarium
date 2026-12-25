@@ -46,12 +46,13 @@ pub(super) fn read(ctx: &Ctx<'_>, kind: Option<&str>) -> Result<Value, String> {
                     "decision": entry.decision, "replaces": entry.replaces,
                     "retiredPhrases": entry.phrases, "state": entry.state,
                     "text": clip(&entry.text, TEXT_CHARS).0,
+                    "savedFromChat": entry.conversation.is_some(),
                 })).collect::<Vec<_>>(),
             })
         })
         .collect::<Vec<_>>();
     Ok(json!({
         "kinds": kinds,
-        "note": "The notebook is the work's working memory, not what the text names. Its entries are the author's; propose changes, never assume them. A retired phrase of any entry is one no run may write or keep.",
+        "note": "The notebook is the work's working memory, not what the text names. Its entries are the author's; propose changes, never assume them. A note is a loose idea, never something decided or true in the work, and one with savedFromChat keeps what an AI answered in a chat (the author's questions are the quoted lines). A retired phrase of any entry is one no run may write or keep.",
     }))
 }

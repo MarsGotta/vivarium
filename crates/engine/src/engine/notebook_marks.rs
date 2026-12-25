@@ -103,7 +103,7 @@ impl Engine {
             .map_err(|_| EngineError::ExternalEditConflict)
     }
 
-    fn kept_entry(
+    pub(super) fn kept_entry(
         &self,
         work_id: &str,
         entry: NotebookEntry,

@@ -181,7 +181,7 @@ export const publicationCopy = {
     title: 'Preparar HTML y PDF',
     close: 'Cerrar',
     button: 'Guardar HTML y PDF…',
-    hint: 'Un HTML para pegar en Wattpad y un PDF para leer en el móvil, con el mismo texto, sin título, sin marcas de escena y sin notas.',
+    hint: 'Un HTML para pegar donde publiques y un PDF para leer en el móvil, con el mismo texto, sin título, sin marcas de escena y sin notas.',
     chosen: 'Carpeta: {folder}',
     choose: 'Elegir carpeta…',
     done: 'Guardados {files} en {folder}',

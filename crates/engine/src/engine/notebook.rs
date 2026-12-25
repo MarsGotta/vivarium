@@ -40,9 +40,9 @@ pub struct LedgerRow {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct NotebookSection {
-    /// The kind: `decision`, `revision` or one the kit adds.
+    /// The kind: `decision`, `revision`, `note` or one the kit adds.
     pub kind: String,
-    /// The name the kit gives the section; the interface names the two every work has.
+    /// The name the kit gives the section; the interface names those every work has.
     pub label: Option<String>,
     /// What the section keeps, in a line, when the kit says.
     pub hint: Option<String>,
@@ -173,7 +173,14 @@ impl Engine {
         let day = today.get(..10).unwrap_or(&today);
         let work = Directory::open(&path)?;
         let _files = store::review::lock_at(&work)?;
-        notebook::create(&mut state.store, &work, &config, kind, title, day, about)
+        let new = notebook::NewEntry {
+            kind,
+            title,
+            date: day,
+            about,
+            ..Default::default()
+        };
+        notebook::create(&mut state.store, &work, &config, &new)
     }
 
     /// Takes an old note out of the notebook: its file goes and a copy stays in the versions, the way a
@@ -201,7 +208,7 @@ impl Engine {
         Ok(())
     }
 
-    fn notebook_config(
+    pub(super) fn notebook_config(
         &self,
         work: &std::path::Path,
     ) -> Result<crate::kit::DecisionsConfig, EngineError> {

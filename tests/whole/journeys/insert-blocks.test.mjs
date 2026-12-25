@@ -184,6 +184,25 @@ test('insert-5 · a notice, a folding block and a table are kept as any reader o
   assert.equal((await size()).length, 4, 'and each is one step of the history');
 });
 
+test('insert-10 · a folding block that folds nothing yet has a line to write in when it is opened again', async (t) => {
+  const { space, browser } = await start(t, { space: seeded(), open: openSeed });
+  const original = text(space, SEED).trimEnd();
+  const empty = `${original}\n\n<details>\n<summary>Quién va</summary>\n\n</details>\n`;
+  writeFileSync(path.join(space, SEED), empty);
+  await eventually(() => browser.execute(() => document.querySelector('.vv-prose .vv-fold-line')?.textContent), (line) => line === 'Quién va', { message: 'the folding block read from the file' });
+  assert.equal(await browser.execute(() => document.querySelectorAll('.vv-prose .vv-fold-body > p').length), 1, 'a line to write in');
+  await browser.execute(() => {
+    const line = document.querySelector('.vv-prose .vv-fold-line');
+    line.closest('[contenteditable="true"]').focus();
+    getSelection().collapse(line, line.childNodes.length);
+  });
+  await sleep(120);
+  await browser.keys('Enter');
+  assert.equal(text(space, SEED), empty, 'looking at it changes nothing');
+  await typeKeys(browser, 'Nora y Theo.');
+  assert.equal(await saved(space, SEED, 'Nora y Theo.'), empty.replace('</summary>\n\n', '</summary>\n\nNora y Theo.\n\n'));
+});
+
 test('insert-6 · a document offers first what was used last', async (t) => {
   const { browser } = await start(t, { space: seeded(), open: openSeed });
   await newLine(browser);

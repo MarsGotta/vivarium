@@ -23,7 +23,7 @@ export const COPY = {
   copy: 'Copiar el texto para publicar',
   copyShort: 'Copiar para publicar',
   title: '¿Marcar la parte (II) como publicada?',
-  body: 'Vivarium no publica por ti. Hazlo en Wattpad y vuelve aquí para marcarla.',
+  body: 'Vivarium no publica por ti. Hazlo donde sueles publicar y vuelve aquí para marcarla.',
   reading: 'Unos 2 minutos de lectura',
   open: 'Queda abierto: 3 avisos y 2 comentarios tuyos',
   notBlocking: 'No impide publicar.',

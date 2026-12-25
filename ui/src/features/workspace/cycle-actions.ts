@@ -264,7 +264,7 @@ export class CycleActions {
     const result = await this.store.copyForPublishing(workId, branch.id);
     this.copying = false;
     const copied = typeof result !== 'string';
-    // The header image is no part of the copied text: it is uploaded in Wattpad by hand.
+    // The header image is no part of the copied text: it is uploaded by hand where she publishes.
     const cover = copied && this.store.cover() ? ` ${es.cover.publishLine}.` : '';
     this.notice.set({ text: `${copyNotice(branch, result)}${cover}`, copied });
     this.noticeTimer = setTimeout(() => this.notice.set(null), NOTICE_MS);

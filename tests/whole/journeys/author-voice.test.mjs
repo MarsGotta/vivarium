@@ -1,6 +1,6 @@
 // gdd:voice-1, voice-2, voice-3, voice-4, voice-5, voice-6, voice-7, voice-8, voice-9
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { waitForText } from '../support/claude-review.mjs';
@@ -128,7 +128,9 @@ test('P14 · what the author declares is saved by itself, and not over what the 
   await writeInField(browser, 'Lo que declaras para tu voz ideal', 'Que el final no se explique.');
   await eventually(() => text(space, IDEAL), (source) => source === VOICE_FILES[IDEAL].replace(DECLARED, 'Que el final no se explique.'), { message: 'saved' });
   const outside = text(space, IDEAL).replace('Que el final no se explique.', 'Que los silencios digan.');
-  writeFileSync(path.join(space, IDEAL), outside);
+  // Saved whole, as an editor saves: a file read half written is another case.
+  writeFileSync(path.join(space, `${IDEAL}.tmp`), outside);
+  renameSync(path.join(space, `${IDEAL}.tmp`), path.join(space, IDEAL));
   await writeInField(browser, 'Lo que declaras para tu voz ideal', 'Que el final calle.');
   await waitForText(browser, 'Ahora dice: «Que los silencios digan.»');
   assert.equal(text(space, IDEAL), outside);
@@ -138,6 +140,8 @@ test('P14 · what the author declares is saved by itself, and not over what the 
   await askToClose(browser);
   const question = await waitForQuestion(browser);
   assert.equal(question.body, 'Lo que has escrito en Tu voz se perderá si cierras Vivarium ahora.');
+  // Also when she was told while still typing: what she typed before being told is not put over the file by leaving.
+  assert.equal(text(space, IDEAL), outside);
   await answer(browser, KEEP_WRITING);
   await eventually(() => fieldWords(browser, 'Lo que declaras para tu voz ideal').catch(() => null), (words) => words === 'Que el final calle.', { message: 'back at her words' });
   assert.ok(stillOpen(app), 'the app stays open');

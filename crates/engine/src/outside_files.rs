@@ -413,16 +413,22 @@ fn pair_renamed(all: &mut Vec<Turned>) {
     let missing: Vec<usize> = kinds(all, OutsideKind::Missing);
     let mut paired = BTreeSet::new();
     for alike in [same_file, same_bytes, same_name] {
-        for &from in &missing {
-            if paired.contains(&from) {
+        let new = kinds(all, OutsideKind::New);
+        let could_be: Vec<(usize, usize)> = missing
+            .iter()
+            .filter(|from| !paired.contains(*from))
+            .flat_map(|&from| new.iter().map(move |&to| (from, to)))
+            .filter(|&(from, to)| alike(&all[from], &all[to]))
+            .collect();
+        for &(from, to) in &could_be {
+            // Two that could be the same one say nothing, whether they went or came.
+            let rivals = could_be
+                .iter()
+                .filter(|(gone, come)| *gone == from || *come == to)
+                .count();
+            if rivals > 1 {
                 continue;
             }
-            let found: Vec<usize> = kinds(all, OutsideKind::New)
-                .into_iter()
-                .filter(|&to| alike(&all[from], &all[to]))
-                .collect();
-            // Two that could be the same one say nothing.
-            let &[to] = found.as_slice() else { continue };
             let gone = all[from].clone();
             let come = &mut all[to];
             come.was = Some(gone.path);

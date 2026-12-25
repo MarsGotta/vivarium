@@ -2,6 +2,7 @@ import { Injectable, computed, inject, linkedSignal } from '@angular/core';
 import type { Conversation } from '../engine/bindings';
 import { groupedByAge, speakingOf } from '../rules/conversations';
 import { ChatStore } from './chat.store';
+import { NotebookStore } from './notebook.store';
 import { WorkStore } from './work.store';
 
 /** The list of the work's conversations: what is searched in it, the name being changed and the one she is asked about before it goes. */
@@ -9,6 +10,7 @@ import { WorkStore } from './work.store';
 export class ConversationsStore {
   private readonly chat = inject(ChatStore);
   private readonly work = inject(WorkStore);
+  private readonly notebook = inject(NotebookStore);
   /** The words she looks for, in the names and inside the messages. */
   readonly query = linkedSignal<string>(() => this.forWork(''));
   private readonly found = computed(() => speakingOf(this.chat.rows(), this.query()));
@@ -31,6 +33,14 @@ export class ConversationsStore {
 
   pin(row: Conversation): Promise<boolean> {
     return this.chat.change(row.id, { kind: 'pin', pinned: row.pinned !== true });
+  }
+
+  /** Keeps a conversation as a note of the Cuaderno. What is said in it from then on does not reach the note. */
+  async saveAsNote(id: string): Promise<void> {
+    this.chat.issue.set(null);
+    // One notice at a time: what she has just done takes the place of the one before.
+    if (await this.notebook.keepConversation(id)) this.chat.deleted.set(null);
+    else this.chat.issue.set('note');
   }
 
   /** Asks before a conversation goes. One that is still answering is not deleted, and that is said at once. */
