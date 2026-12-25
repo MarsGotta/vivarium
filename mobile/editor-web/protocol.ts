@@ -30,6 +30,8 @@ export interface NotePlace {
   readonly speaker: string | null;
   readonly mine: boolean;
   readonly proposal: boolean;
+  /** The number its first block has among those of the file, as a result of the search counts them. */
+  readonly first: number;
   /** The blocks of the file, and the ones to show. */
   readonly base: readonly Block[];
   readonly held: readonly Block[];

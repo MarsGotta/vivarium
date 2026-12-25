@@ -6,7 +6,7 @@ import type { Block } from '../../src/model/blocks';
 
 const run = (text: string, bold = false) => ({ text, bold, italic: false, strike: false, code: false, link: null });
 const paragraph = (id: string, ...runs: ReturnType<typeof run>[]): Block => ({ kind: 'paragraph', id, runs });
-const place = (speaker: string | null, blocks: Block[], mine = false): NotePlace => ({ speaker, mine, proposal: false, base: blocks, held: blocks });
+const place = (speaker: string | null, blocks: Block[], mine = false, first = 0): NotePlace => ({ speaker, mine, proposal: false, first, base: blocks, held: blocks });
 const labels = { title: 'Título', text: 'Nota', placeholder: 'Escribe lo que quieras. Se guarda solo.', question: 'Tu pregunta', answer: 'La respuesta' };
 const note = (places: NotePlace[], more: Partial<NoteShown> = {}): NoteShown => ({ title: 'El faro', places, labels, startTitle: false, scale: 1, ...more });
 
@@ -49,5 +49,22 @@ it('says under the title that her words are not saved, with the way to try again
   expect(posted).toContainEqual({ type: 'retry' });
   host.receive({ type: 'failed', failure: null });
   expect((root.querySelector('.vv-failed') as HTMLElement).hidden).toBe(true);
+  host.destroy();
+});
+
+it('marks a result in the message the search saw it in, also when another says the same', () => {
+  const { root, host } = drawn(note([place('Tú', [paragraph('b0', run('Zarpan hoy.'))], true, 1), place('Claude', [paragraph('b0', run('Sí.')), paragraph('b1', run('Zarpan hoy.')), paragraph('b2', run('Zarpan hoy.'))], false, 3)]));
+  const marked = () => [...root.querySelectorAll('.vv-place')].map((one) => [...one.querySelectorAll('p')].map((line) => line.querySelectorAll('.vv-hit').length));
+  const found = (index: number) => host.receive({ type: 'found', mark: { text: 'Zarpan hoy.', matches: [{ start: 0, end: 6 }], block: { index, offset: 0 } } });
+  found(1);
+  expect(marked()).toEqual([[1], [0, 0, 0]]);
+  found(4);
+  expect(marked()).toEqual([[0], [0, 1, 0]]);
+  found(5);
+  expect(marked()).toEqual([[0], [0, 0, 1]]);
+  // The message it was in no longer says it: the first that does.
+  found(3);
+  host.receive({ type: 'found', mark: null });
+  expect(marked()).toEqual([[0], [0, 0, 0]]);
   host.destroy();
 });

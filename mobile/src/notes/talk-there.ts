@@ -4,7 +4,7 @@ import type { Conversation } from '@engine/bindings';
 
 import { useAi } from '../lib/ai-context';
 import { useSpace } from '../lib/space-context';
-import { storedIn, type Stored } from '../lib/search-provider';
+import { storedIn, type Stored } from '../lib/stored-talk';
 
 /** The conversation, or null while it is not known to be there. */
 export function useTalkThere(work: string, id: string | null): Conversation | null {

@@ -77,6 +77,7 @@ export const NoteWeb = forwardRef<NoteWebHandle, Props>(function NoteWeb(props, 
 
   useEffect(() => show(), [doc, show]);
   useEffect(() => send({ type: 'scheme', scheme }), [scheme, send]);
+  useEffect(() => send({ type: 'text', text }), [text, send]);
   useEffect(() => send({ type: 'failed', failure }), [failure, send]);
   useEffect(() => send({ type: 'found', mark: found }), [found, send]);
 

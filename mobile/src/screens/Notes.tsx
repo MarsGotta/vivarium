@@ -39,13 +39,14 @@ import { Filters, useNotebook } from './notebook-parts';
 /** `.n-r`'s column on the iPad's board, narrower in a window held upright. */
 const COLUMN = 452;
 
-/** The lines of the list: the notes of the notebook, newest first, with the ones that have no file yet on top. */
+/** The lines of the list: the notes of the notebook, newest first, with the ones that have no file, yet or any more, on top. */
 function linesOf(entries: readonly NotebookEntry[], store: NoteStore, work: string): Line[] {
   const day = today();
+  const listed = new Set(entries.map((entry) => entry.id));
   const drafts = store
     .unsaved(work)
-    .filter((note) => note.id === null)
-    .map((note) => draftRow(note.key, note.title, note.held.flatMap(wordsOf), note.state === 'failed'));
+    .filter((note) => note.id === null || !listed.has(note.id))
+    .map((note) => draftRow(note.key, note.title, note.held.flatMap(wordsOf), note.state === 'failed' || note.state === 'conflict'));
   const filed = entries.map((entry) => {
     const key = store.keyOf(work, entry.id);
     const held = store.note(work, key);

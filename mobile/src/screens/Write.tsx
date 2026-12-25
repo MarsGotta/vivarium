@@ -8,7 +8,7 @@ import { Animated, AppState, Pressable, StyleSheet, Text, View, useWindowDimensi
 import { es, agree, fill } from '@ui/copy/es';
 import { outsideBody, outsideTitle } from '@ui/rules/phrases';
 import { firstSentences, namesList, planExcerpt, castOf, practiceLine, shortName } from '@ui/rules/preparation';
-import type { TypeInfo, Conversation } from '@engine/bindings';
+import type { TypeInfo } from '@engine/bindings';
 import { WINDOW_TIMERS } from '@ui/rules/autosave';
 
 import { EditorView, type EditorHandle } from '../editor/EditorView';
@@ -22,6 +22,7 @@ import { painted } from '../lib/use-wait';
 import { shellFor } from '../model/layout';
 import { places, write } from '../model/copy';
 import { useSearchSession, useTrip } from '../lib/search-context';
+import { storedIn, type Stored } from '../lib/stored-talk';
 import { markFor, partOf } from '../search/open';
 import { SearchStrip } from '../search/strip';
 import { useTravel } from '../search/use-travel';
@@ -102,11 +103,6 @@ export interface WriteProps {
 
 /** How often the engine is told the author is still typing: a few times a minute at most. */
 const TYPING_TELL_MS = 10_000;
-
-/** What reads a conversation from this device's own files. */
-interface Stored {
-  storedConversation(workId: string, conversationId: string): string;
-}
 
 export function Write({ work, part: partId, title, proof, focus, panel: firstPanel, spell, asks, opens }: WriteProps) {
   const p = usePalette();
@@ -504,7 +500,7 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
     const key = `${talk.ordinal}:${partId}`;
     if (talked.current === key) return;
     talked.current = key;
-    const stored = JSON.parse((space as unknown as Stored).storedConversation(work, talk.place.conversationId)) as Conversation | null;
+    const stored = storedIn(space as unknown as Stored, work, talk.place.conversationId);
     if (!stored) return;
     if (talk.at.kind === 'message') chatPlace.aim(talk.at.turnId);
     chat.pick(stored);

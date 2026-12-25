@@ -35,8 +35,11 @@ const mockSpace = {
   readNote: (_work: string, note: string) => {
     const found = mockEntries.find((one) => one.id === note)!;
     const voices = found.conversation ? ['Tú', 'Claude'] : [null];
-    return JSON.stringify({ entry: found, source: 'x', title: found.title, parts: voices.map((speaker) => ({ speaker, mine: speaker !== 'Claude', proposal: false, blocks: [paragraph] })) });
+    return JSON.stringify({ entry: found, source: 'x', title: found.title, parts: voices.map((speaker) => ({ speaker, mine: speaker !== 'Claude', proposal: false, first: 0, blocks: [paragraph] })) });
   },
+  // The file is gone, so nothing is written over it.
+  saveNote: () => 'null',
+  keepBothNotes: () => void mockCalls.push('both'),
   removeNote: (_work: string, note: string) => {
     mockCalls.push(`remove ${note}`);
     mockEntries = mockEntries.filter((one) => one.id !== note);
@@ -194,4 +197,18 @@ it('tries again to open a note that could not be read, beside the way to Salud (
   } finally {
     mockSpace.readNote = read;
   }
+});
+
+it('keeps in the list a note whose file is gone while it holds words of hers, to be opened and chosen', () => {
+  const tree = make();
+  press(tree, `note-${id('cocina')}`);
+  act(() => (mockWeb['onTitle'] as (title: string) => void)('La cocina de Nora'));
+  mockEntries = mockEntries.filter((one) => one.id !== id('cocina'));
+  press(tree, 'nav-back');
+  act(() => tree.unmount());
+  const again = make();
+  expect(node(again, `note-${id('cocina')}`)!.props.accessibilityLabel).toContain('La cocina de Nora');
+  press(again, `note-${id('cocina')}`);
+  expect(node(again, 'keep-mine')).toBeDefined();
+  expect(mockCalls).toContain('both');
 });

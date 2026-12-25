@@ -77,6 +77,8 @@ function labelOf(place: NotePlace, note: NoteShown): string {
 
 interface Held {
   readonly editors: ProseEditor[];
+  /** The number of the first block of each place in the file. */
+  firsts: readonly number[];
   /** The place the bar acts on: the one she last wrote or selected in. */
   active: number;
   title: HTMLTextAreaElement | null;
@@ -130,6 +132,7 @@ function editorFor(box: HTMLElement, note: NoteShown, at: number, held: Held, po
 function draw(root: HTMLElement, note: NoteShown, held: Held, post: Post): void {
   for (const editor of held.editors.splice(0)) editor.destroy();
   held.active = 0;
+  held.firsts = note.places.map((place) => place.first);
   root.replaceChildren();
   root.style.setProperty('--vv-scale', String(note.scale));
   const talk = note.places.some((place) => place.speaker !== null);
@@ -154,10 +157,18 @@ function tell(box: HTMLElement | null, failure: NoteFailure | null, post: Post):
   retry.addEventListener('click', () => post({ type: 'retry' }));
 }
 
-/** The words of a result of the search, marked in the first place that holds them. */
+/** The place a result is read in: the one the search saw it in while it still says it, else the first that does. */
+function placeOf(held: Held, mark: FoundMark): number {
+  const says = (at: number): boolean => held.editors[at]?.dom().textContent?.includes(mark.text) ?? false;
+  const seen = mark.block ? held.firsts.filter((first) => first <= mark.block!.index).length - 1 : -1;
+  return says(seen) ? seen : held.editors.findIndex((_, at) => says(at));
+}
+
+/** The words of a result of the search, marked where it is read; its block is counted from the first of that place. */
 function found(held: Held, mark: FoundMark | null): void {
-  const first = mark ? held.editors.findIndex((editor) => editor.dom().textContent?.includes(mark.text)) : -1;
-  held.editors.forEach((editor, at) => showFound(editor.dom(), at === first ? mark : null));
+  const here = mark ? placeOf(held, mark) : -1;
+  const block = mark?.block ? { ...mark.block, index: mark.block.index - (held.firsts[here] ?? 0) } : null;
+  held.editors.forEach((editor, at) => showFound(editor.dom(), mark && at === here ? { ...mark, block } : null));
 }
 
 /** For tests only: selects the characters `from` to `to` of the block `index` of the whole note, as her finger would. */
@@ -208,7 +219,7 @@ function toWords(editor: ProseEditor, message: ToEditor, post: Post): void {
 }
 
 export function createNoteHost(root: HTMLElement, post: Post): NoteHost {
-  const held: Held = { editors: [], active: 0, title: null, failure: null };
+  const held: Held = { editors: [], firsts: [], active: 0, title: null, failure: null };
   const receive = (message: ToEditor): void => {
     try {
       if (message.type === 'note') return draw(root, message.note, held, post);

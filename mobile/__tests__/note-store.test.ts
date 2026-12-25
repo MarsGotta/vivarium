@@ -11,7 +11,7 @@ jest.mock('../src/lib/held-notes', () => ({
 const WORK = 'mareas';
 const ID = 'notebook/notes/faro.md';
 const entry = (revision: string) => ({ id: ID, revision, kind: 'note', title: 'El faro', date: '2026-12-20', edited: null });
-const page = (revision: string) => ({ entry: entry(revision), source: 'Uno.\n', title: 'El faro', parts: [{ speaker: null, mine: true, proposal: false, blocks: [{ kind: 'paragraph', id: 'b0', runs: [] }] }] });
+const page = (revision: string) => ({ entry: entry(revision), source: 'Uno.\n', title: 'El faro', parts: [{ speaker: null, mine: true, proposal: false, first: 0, blocks: [{ kind: 'paragraph', id: 'b0', runs: [] }] }] });
 const words = (text: string) => [{ kind: 'paragraph' as const, id: 'b0', runs: [{ text, bold: false, italic: false, strike: false, code: false, link: null }] }];
 
 let calls: string[];
