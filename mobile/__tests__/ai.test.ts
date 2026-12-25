@@ -69,6 +69,8 @@ describe('the conversation as the screen draws it', () => {
     expect(live.thinking).toBe(true);
     expect(live.reading).toBe('Leyendo: la raíz');
     expect(turnView(turn()).reading).toBe('Leyó: la raíz');
+    expect(turnView(turn()).hasRead).toBe('Ha leído: la raíz');
+    expect(turnView(turn({ stage: 'thinking' })).hasRead).toBeNull();
     expect(turnView(turn({ stage: 'disconnected' })).note).toContain('Claude no está conectado');
     expect(turnView(turn()).note).toBeNull();
   });

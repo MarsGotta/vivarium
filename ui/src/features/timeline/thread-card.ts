@@ -3,17 +3,20 @@ import { KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { TimelineThread } from '../../engine/bindings';
 import { setupText } from '../../rules/story';
+import { threadState } from '../../rules/timeline-tips';
+import { Side } from '../../shared/side';
 import { StoryChecksStore } from '../../state/story-checks.store';
 
 @Component({
   selector: 'vv-timeline-thread-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton],
+  imports: [KiButton, Side],
   templateUrl: './thread-card.html',
   styleUrl: './card.css',
 })
 export class TimelineThreadCard {
   readonly thread = input.required<TimelineThread>();
+  readonly closed = output<void>();
   readonly openRoot = output<string>();
   protected readonly copy = es.timeline;
   protected readonly storyCopy = es.story;
@@ -23,12 +26,7 @@ export class TimelineThreadCard {
     const found = this.checks.setups()?.items.find((item) => item.rootId === this.thread().root.id);
     return found ? { text: setupText(found), quote: found.quote ? fill(this.storyCopy.quote, { quote: found.quote }) : null } : null;
   });
-  protected readonly state = computed(() => {
-    const thread = this.thread();
-    if (thread.state === 'closed') return this.copy.stateClosed;
-    if (thread.state === 'abandoned') return this.copy.stateAbandoned;
-    return thread.waiting ? this.copy.stateWaiting : this.copy.stateOpen;
-  });
+  protected readonly state = computed(() => threadState(this.thread()));
   constructor() {
     this.checks.watch(inject(DestroyRef));
   }

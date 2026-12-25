@@ -5,6 +5,8 @@
     <p>{{ copy.failed }}</p>
     <ki-button size="sm" variant="secondary" (click)="retry.emit()">{{ copy.retry }}</ki-button>
   </div>
+} @else if (kind() === 'scope') {
+  <p class="message vv-meta" role="status">{{ copy.emptyScope }}</p>
 } @else {
-  <p class="message vv-meta" role="status">{{ kind() === 'scope' ? copy.emptyScope : copy.loading }}</p>
+  <vv-wait class="waiting" shape="log" [label]="copy.loading" (retry)="retry.emit()" />
 }

@@ -16,23 +16,128 @@
 <style>
 body{margin:0;background:var(--vv-window)}
 a{color:var(--vv-moss)}
+.vm-doc-h{display:flex;align-items:center;gap:6px;margin:0 4px 4px;font-size:13px;color:var(--vv-ink-3)}
+.vm-doc-h ki-icon{width:14px;height:14px;color:var(--vv-moss)}
+.vm-h1{margin:0 4px 8px;font-family:var(--vv-font-prose);font-size:30px;line-height:36px;font-weight:500}
+.vm-stops{position:relative;margin-left:6px}
+.vm-stop{position:relative;display:grid;grid-template-columns:28px 1fr;gap:10px;padding-bottom:14px}
+.vm-stop::before{content:"";position:absolute;left:13px;top:24px;bottom:-2px;width:2px;background:var(--vv-line-2)}
+.vm-stop[data-on]::before{background:var(--vv-moss)}
+.vm-stop:last-child::before{display:none}
+.vm-dotn{position:relative;z-index:1;width:28px;height:28px;border-radius:14px;box-sizing:border-box;border:2px solid var(--vv-line-2);background:var(--vv-paper);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:var(--vv-ink-3)}
+.vm-dotn[data-st="pub"]{background:var(--vv-moss);border-color:var(--vv-moss);color:var(--vv-on-accent)}
+.vm-dotn[data-st="bor"]{background:var(--vv-moss-tint);border-color:var(--vv-moss);color:var(--vv-moss-ink);box-shadow:0 0 0 4px rgba(var(--vv-moss-rgb),.16)}
+.vm-stop h3{margin:3px 0 0;font-size:16px;line-height:21px;font-weight:600;display:flex;align-items:baseline;gap:8px}
+.vm-stop h3 span{font-size:13px;font-weight:400;color:var(--vv-ink-3)}
+.vm-stop .vm-ln{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:5px;font-size:12px;color:var(--vv-ink-3)}
+.vm-cap{display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:4px;font-size:11px;font-weight:500;background:var(--vv-hilo-1-bg);color:var(--vv-hilo-1)}
+.vm-cap[data-h="2"]{background:var(--vv-hilo-2-bg);color:var(--vv-hilo-2)}
+.vm-sqs{display:inline-flex;gap:2px;margin-left:auto}
+.vm-sqs i{width:8px;height:8px;border-radius:2px;box-sizing:border-box;border:1.5px solid var(--vv-ink-4)}
+.vm-sqs i[data-st="pub"]{background:var(--vv-ink-3);border-color:var(--vv-ink-3)}
+.vm-sqs i[data-st="bor"]{border-color:var(--vv-ink-3);background:linear-gradient(90deg,var(--vv-ink-3) 50%,transparent 50%)}
+.vm-hil{display:inline-flex;gap:3px}
+.vm-hil i{width:7px;height:7px;border-radius:4px;background:var(--vv-ink-4)}
+.vm-hil i[data-c]{background:var(--vv-moss)}
+.vm-here{margin-top:8px;border-radius:12px;background:var(--vv-raised);box-shadow:0 0 0 1px var(--vv-moss-line),0 0 0 4px var(--vv-moss-tint);overflow:hidden}
+.vm-here .vm-row{font-size:15px;min-height:40px;padding:8px 12px}
+.vm-here .vm-row+.vm-row::before{left:12px}
+.vm-stat{display:flex;gap:18px;margin:0 4px 14px;font-size:13px;color:var(--vv-ink-3)}
+.vm-stat b{display:block;font-family:var(--vv-font-prose);font-size:22px;line-height:26px;font-weight:500;color:var(--vv-ink)}
+.vm-col{display:flex;gap:10px;overflow:hidden;margin:0 -16px;padding:0 16px}
+.vm-colc{width:300px;flex:none;display:flex;flex-direction:column;gap:8px}
+.vm-colc header{display:flex;align-items:baseline;gap:8px;font-size:15px;font-weight:600;padding:0 2px}
+.vm-colc header span{font-size:13px;font-weight:400;color:var(--vv-ink-3)}
+.vm-tc{display:block;padding:10px 12px;background:var(--vv-raised);border-radius:10px;border-left:3px solid var(--vv-hilo-1);box-shadow:0 0 0 1px var(--vv-line);text-decoration:none;color:inherit}
+.vm-tc[data-h="2"]{border-left-color:var(--vv-hilo-2)}.vm-tc[data-h="3"]{border-left-color:var(--vv-hilo-3)}
+.vm-tc b{display:flex;align-items:center;font-size:14px;font-weight:600}
+.vm-tc b .vv-st{margin-left:auto}
+.vm-tc p{margin:3px 0 0;font-family:var(--vv-font-prose);font-size:14px;line-height:20px;color:var(--vv-ink-2)}
+.vm-tc[data-st="no"]{background:transparent;box-shadow:inset 0 0 0 1.5px var(--vv-line-2)}
+.vm-tc[data-cur]{box-shadow:0 0 0 1px var(--vv-moss-line),0 0 0 4px var(--vv-moss-tint)}
+.vm-pager{display:flex;justify-content:center;gap:6px;margin-top:10px}
+.vm-pager i{width:7px;height:7px;border-radius:4px;background:var(--vv-line-2)}
+.vm-pager i[data-on]{background:var(--vv-ink-2)}
+.vm-hero{border-radius:14px;padding:16px 18px;background:var(--vv-moss-wash);box-shadow:0 0 0 1px rgba(var(--vv-moss-rgb),.14)}
+.vm-hero h2{margin:4px 0 0;font-family:var(--vv-font-prose);font-size:28px;line-height:34px;font-weight:500;font-style:italic}
+.vm-hero p{margin:6px 0 0;font-family:var(--vv-font-prose);font-size:16px;line-height:24px;color:var(--vv-ink-soft)}
+.vm-q{margin-top:12px;padding:12px 14px;border-radius:10px;background:var(--vv-raised)}
+.vm-q b{display:block;font-family:var(--vv-font-prose);font-size:18px;line-height:24px;font-weight:500;margin-top:2px}
+.vm-pj{display:flex;gap:12px;padding:12px 14px;border-radius:12px;background:var(--vv-raised);box-shadow:0 0 0 1px var(--vv-line);border-top:3px solid var(--vv-hilo-2)}
+.vm-pj[data-h="1"]{border-top-color:var(--vv-hilo-1)}
+.vm-pj .vv-ini{background:var(--vv-hilo-2-bg);color:var(--vv-hilo-2);flex:none}
+.vm-pj[data-h="1"] .vv-ini{background:var(--vv-hilo-1-bg);color:var(--vv-hilo-1)}
+.vm-pj b{font-size:15px}.vm-pj b span{font-weight:400;color:var(--vv-ink-3);font-size:13px}
+.vm-pj p{margin:3px 0 0;font-size:14px;line-height:19px;color:var(--vv-ink-2)}
+.vm-ok{display:inline-flex;align-items:center;gap:4px;color:var(--vv-moss);font-weight:500;font-size:12px}
+.vm-ok ki-icon{width:12px;height:12px}
+.vm-dial{padding:12px 16px;position:relative}
+.vm-dial+.vm-dial::before{content:"";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--vv-line)}
+.vm-dial b{font-size:15px;font-weight:600}
+.vm-trk{position:relative;height:6px;margin:12px 0 6px;border-radius:3px;background:var(--vv-sunk)}
+.vm-trk s{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--vv-moss-3)}
+.vm-trk i{position:absolute;top:50%;width:22px;height:22px;border-radius:11px;transform:translate(-50%,-50%);background:var(--vv-raised);box-shadow:0 0 0 2px var(--vv-moss),0 1px 3px rgba(var(--vv-shadow-rgb),.2)}
+.vm-ends{display:flex;justify-content:space-between;font-size:12px;color:var(--vv-ink-3)}
+.vm-heads{display:flex;gap:8px;overflow:hidden;margin:0 -16px;padding:0 16px}
+.vm-head{width:250px;flex:none;padding:12px 14px;border-radius:12px;background:var(--vv-raised);box-shadow:0 0 0 1px var(--vv-line);border-top:3px solid var(--vv-hilo-1)}
+.vm-head[data-h="2"]{border-top-color:var(--vv-hilo-2)}.vm-head[data-h="3"]{border-top-color:var(--vv-hilo-3)}
+.vm-head b{font-size:15px}
+.vm-head p{margin:4px 0 0;font-size:14px;line-height:19px;color:var(--vv-ink-2)}
+.vm-head em{display:block;margin-top:8px;padding:8px 10px;border-radius:6px;background:var(--vv-panel);font-family:var(--vv-font-prose);font-style:normal;font-size:14px;line-height:20px;color:var(--vv-ink-soft)}
+.vm-week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:10px 12px}
+.vm-week span{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;border-radius:8px;font-size:13px;font-weight:500;font-variant-numeric:tabular-nums}
+.vm-week span small{font-size:10px;font-weight:400;color:var(--vv-ink-4)}
+.vm-week span i{width:10px;height:10px;border-radius:5px;box-sizing:border-box;border:1.5px solid var(--vv-ink-4)}
+.vm-week span[data-st="pub"] i{background:var(--vv-moss);border-color:var(--vv-moss)}
+.vm-week span[data-st="skip"] i{border-style:dashed}
+.vm-week span[data-st="hoy"]{background:var(--vv-moss-tint);color:var(--vv-moss-ink)}
+.vm-week span[data-st="hoy"] i{border:2px solid var(--vv-moss)}
+.vm-ex{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.vm-ex div{padding:8px 10px;border-radius:8px;background:var(--vv-raised);font-family:var(--vv-font-prose);font-size:14px;line-height:20px;color:var(--vv-ink-soft)}
+.vm-ex small{display:block;font-family:var(--vv-font-ui);font-size:11px;font-weight:600;color:var(--vv-ink-3);margin-bottom:2px}
+.vm-sq9{display:flex;gap:3px}
+.vm-sq9 i{width:14px;height:14px;border-radius:3px;background:var(--vv-raised);box-shadow:inset 0 0 0 1.5px var(--vv-moss-3)}
+.vm-sq9 i[data-on]{background:var(--vv-moss);box-shadow:none}
+.vm-chk{width:24px;height:24px;flex:none;border-radius:6px;box-sizing:border-box;border:2px solid var(--vv-line-2)}
+.vm-chk[data-on]{background:var(--vv-moss);border-color:var(--vv-moss)}
 
+.vm-body{overflow:auto!important}.t-e .vv-st{align-self:center}
+.t-q{padding:12px 16px 6px;border-top:1px solid var(--vv-line);font-size:16px;line-height:22px}.t-q:first-child{border-top:0}.t-q div{display:flex;gap:18px;margin-top:2px}.t-q button,.t-l{min-height:40px;font-size:15px;color:var(--vv-moss);font-weight:500}
+.t-r{display:grid;grid-template-columns:104px 1fr;gap:8px;align-items:center;width:100%;min-height:46px;padding:0 16px;border-top:1px solid var(--vv-line);font-size:16px;box-sizing:border-box}.t-r:first-child{border-top:0}.t-r>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t-c{display:flex;gap:2px}.t-c i{flex:1;height:16px;border-radius:3px;background:var(--vv-sunk)}.t-c i[data-v="1"]{background:var(--vv-moss-4)}.t-c i[data-v="2"]{background:var(--vv-moss-3)}.t-c i[data-v="3"]{background:var(--vv-moss)}
+.t-b{padding:0 20px 34px;flex:1;min-height:0;overflow:auto;font-size:16px;line-height:23px}.t-p{font-family:var(--vv-font-prose);font-size:18px;line-height:27px;color:var(--vv-ink-2);margin:4px 0 14px}
+.t-d{display:grid;grid-template-columns:96px 1fr;gap:10px;padding:11px 0;border-top:1px solid var(--vv-line)}.t-d span:first-child{color:var(--vv-ink-3)}
+.t-a{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.t-n{margin:0 4px 4px;font-size:14px;line-height:20px;color:var(--vv-ink-2)}
+.t-bar{flex:1;height:120px;display:flex;align-items:flex-end;padding:0 1px!important}.t-bar i{display:block;width:100%;border-radius:3px 3px 1px 1px;background:var(--vv-moss-3)}.t-bar[data-pl] i{background:var(--vv-hilo-2)}.t-bar[data-on] i{background:var(--vv-moss)}
+.t-w{display:grid;grid-template-columns:repeat(7,1fr);row-gap:2px;padding:6px 8px 10px}.t-w>span{text-align:center;font-size:12px;color:var(--vv-ink-3);line-height:24px}
+.t-dd{height:46px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:17px;font-variant-numeric:tabular-nums}.t-dd[data-off]{visibility:hidden}.t-dd[data-hoy]{font-weight:700;color:var(--vv-moss-ink)}.t-dd[data-on]{background:var(--vv-moss-tint)}.t-dd[data-mv]{box-shadow:inset 0 0 0 1px var(--vv-moss-line)}
+.t-dd em{display:flex;gap:2px;height:6px}.t-dd em i{width:6px;height:6px;border-radius:50%;box-sizing:border-box;border:1.5px solid var(--vv-ink-4)}.t-dd em i[data-s="pub"]{background:var(--vv-moss);border-color:var(--vv-moss)}.t-dd em i[data-s="apr"]{background:var(--vv-ink-3);border-color:var(--vv-ink-3)}
+.t-e{display:grid;grid-template-columns:1fr auto;gap:0 10px;width:100%;padding:11px 16px;border-top:1px solid var(--vv-line);font-size:17px;line-height:22px;box-sizing:border-box}.t-e:first-child{border-top:0}.t-e small{grid-column:1/-1;font-size:14px;line-height:20px;color:var(--vv-ink-3)}.t-e>span:last-of-type{font-size:14px;color:var(--vv-ink-3)}
+.vm-stop h3 button{flex:1;min-height:28px}.vm-stop textarea,.t-b textarea{display:block;width:100%;box-sizing:border-box;min-height:88px;border:1px solid var(--vv-moss);border-radius:12px;padding:10px 12px;font-family:var(--vv-font-prose);font-size:18px;line-height:27px;background:var(--vv-paper);color:var(--vv-ink);outline:0;resize:none}
+.lb{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border-top:1px solid var(--vv-line);position:relative}.lb:first-child{border-top:0}.lb b{font-family:var(--vv-font-prose);font-size:20px;line-height:26px;font-weight:500;padding-right:44px}.lb span{display:flex;align-items:center;gap:7px;font-size:14px;line-height:19px;color:var(--vv-ink-3)}.lb .vm-ib{position:absolute;right:4px;top:12px}
+.lb-g{display:flex;align-items:center;gap:8px;margin:18px 4px 6px;font-size:14px;color:var(--vv-ink-2)}
+.lb-e{display:grid;grid-template-columns:18px 1fr 18px;gap:0 12px;align-items:center;width:100%;padding:11px 16px;border-top:1px solid var(--vv-line);font-size:17px;line-height:22px;box-sizing:border-box}.lb-e:first-child{border-top:0}.lb-e small{grid-column:2;font-size:14px;line-height:19px;color:var(--vv-ink-3)}.lb-e ki-icon{width:18px;height:18px;color:var(--vv-moss)}
+.lb-t{position:absolute;left:16px;right:16px;bottom:34px;z-index:30;display:flex;justify-content:center}
 </style>
 </helmet>
 <div class="vm" data-bg="grupo">
 <div class="vm-status"><span>9:41</span><span><ki-icon name="signal"></ki-icon><ki-icon name="wifi"></ki-icon><ki-icon name="battery-full"></ki-icon></span></div>
-<div class="vm-nav"><a href="#" class="vm-back"><ki-icon name="chevron-left"></ki-icon>Tú</a><span class="vm-nav-t"></span><div class="vm-nav-a"></div></div>
+<div class="vm-nav"><a href="#" class="vm-back"><ki-icon name="chevron-left"></ki-icon>Tú</a><span class="vm-nav-t"></span><div class="vm-nav-a"><a href="iPhoneAnadirArbol.dc.html" class="vm-ib" aria-label="Importar árbol" style="display:inline-flex"><ki-icon name="folder-input"></ki-icon></a><button type="button" class="vm-ib" aria-label="Nuevo árbol"><ki-icon name="plus"></ki-icon></button></div></div>
 <h1 class="vm-large">Biblioteca</h1>
-<div class="vm-body"><div style="display:flex;flex-direction:column;gap:10px"><a href="#" class="vm-card" style="display:flex;gap:14px;text-decoration:none;color:inherit;box-shadow:0 0 0 2px var(--vv-moss);"><span style="width:52px;height:68px;flex:none;border-radius:8px;background:var(--vv-hilo-2-bg);color:var(--vv-hilo-2);display:flex;align-items:center;justify-content:center;font-family:var(--vv-font-prose);font-size:30px">T</span><span style="flex:1;min-width:0"><h3 style="font-family:var(--vv-font-prose);font-size:19px;line-height:24px;font-weight:500">Tidewater</h3><p style="font-size:13px;margin-top:2px">Narrativa larga · serie por entregas</p><p style="font-size:13px;color:var(--vv-ink-3)">Episodio 4 de 9 · 17 de 41 partes publicadas</p><ki-progress value="17" max="41" size="sm" label="Avance" style="display:block;margin-top:8px"></ki-progress></span></a><a href="#" class="vm-card" style="display:flex;gap:14px;text-decoration:none;color:inherit;"><span style="width:52px;height:68px;flex:none;border-radius:8px;background:var(--vv-hilo-3-bg);color:var(--vv-hilo-3);display:flex;align-items:center;justify-content:center;font-family:var(--vv-font-prose);font-size:30px">C</span><span style="flex:1;min-width:0"><h3 style="font-family:var(--vv-font-prose);font-size:19px;line-height:24px;font-weight:500">Cartas al muelle</h3><p style="font-size:13px;margin-top:2px">Cuentos</p><p style="font-size:13px;color:var(--vv-ink-3)">3 de 8 cuentos escritos</p><ki-progress value="3" max="8" size="sm" label="Avance" style="display:block;margin-top:8px"></ki-progress></span></a><a href="#" class="vm-card" style="display:flex;gap:14px;text-decoration:none;color:inherit;"><span style="width:52px;height:68px;flex:none;border-radius:8px;background:var(--vv-hilo-1-bg);color:var(--vv-hilo-1);display:flex;align-items:center;justify-content:center;font-family:var(--vv-font-prose);font-size:30px">G</span><span style="flex:1;min-width:0"><h3 style="font-family:var(--vv-font-prose);font-size:19px;line-height:24px;font-weight:500">Guía de la marisma</h3><p style="font-size:13px;margin-top:2px">Ensayo · temario</p><p style="font-size:13px;color:var(--vv-ink-3)">Bloque 3 de 5</p><ki-progress value="9" max="17" size="sm" label="Avance" style="display:block;margin-top:8px"></ki-progress></span></a></div>
-<p class="vm-sec">Empezar otro</p><div class="vm-group"><a href="#" class="vm-row" data-ic><ki-icon name="plus"></ki-icon><span style="min-width:0">Nuevo árbol<small>Lo empiezas conversando</small></span></a><a href="#" class="vm-row" data-ic><ki-icon name="folder-down"></ki-icon><span style="min-width:0">Traer un árbol<small>Desde una carpeta de Archivos</small></span></a></div></div>
-<nav class="vm-tabs" aria-label="Secciones"><a href="#" class="vm-tab"><ki-icon name="git-branch"></ki-icon>Ramas</a><a href="#" class="vm-tab"><ki-icon name="network"></ki-icon>Raíces</a><a href="#" class="vm-tab"><ki-icon name="notebook-pen"></ki-icon>Cuaderno</a><a href="#" class="vm-tab" aria-current="page"><ki-icon name="circle-user-round"></ki-icon>Tú</a></nav>
-
+<div class="vm-body"><div style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><div class="vm-seg" style="flex:1"><button type="button" aria-pressed="{{ enA }}" onClick="{{ aA }}">Tus árboles</button><button type="button" aria-pressed="{{ enX }}" onClick="{{ aX }}">Archivados</button></div><button type="button" class="vm-ib" aria-label="{{ ol }}" onClick="{{ ord }}"><ki-icon name="arrow-up-down"></ki-icon></button></div><sc-for list="{{ gs }}" as="g" hint-placeholder-count="1"><div><sc-if value="{{ g.t }}" hint-placeholder-val="{{ false }}"><p class="lb-g"><span class="vv-es" data-e="{{ g.e }}"></span>{{ g.t }}</p></sc-if><div class="vm-group" style="margin-top:8px"><sc-for list="{{ g.l }}" as="r" hint-placeholder-count="5"><article class="lb"><b>{{ r.t }}</b><span><i class="vv-es" data-e="{{ r.st }}"></i>{{ r.sn }}</span><span>{{ r.esp }} · {{ r.n }}</span><button type="button" class="vm-ib" aria-label="Estado y más acciones" onClick="{{ r.pick }}"><ki-icon name="ellipsis"></ki-icon></button></article></sc-for></div></div></sc-for></div>
+<sc-if value="{{ d }}" hint-placeholder-val="{{ false }}"><button type="button" class="vm-scrim vv-plain" aria-label="Cerrar" onClick="{{ cierra }}" style="width:100%"></button><div class="vm-sheet" role="dialog" style="height:640px"><span class="vm-grab"></span><div class="vm-sheet-h" style="grid-template-columns:1fr auto;height:auto;padding:4px 8px 6px 20px;align-items:start"><div><p style="margin:6px 0 0;font-size:13px;line-height:18px;color:var(--vv-ink-3)">{{ d.sobre }}</p><b style="font-size:19px;line-height:26px;font-weight:600">{{ d.t }}</b></div><button type="button" class="vm-ib" aria-label="Cerrar" onClick="{{ cierra }}"><ki-icon name="x"></ki-icon></button></div><div class="t-b" style="padding:0 16px 34px"><p class="vm-sec" style="margin-top:4px">En qué punto está</p><div class="vm-group" style="background:var(--vv-panel)"><sc-for list="{{ op }}" as="o" hint-placeholder-count="5"><button type="button" class="vv-plain lb-e" role="radio" aria-checked="{{ o.on }}" onClick="{{ o.pick }}"><span class="vv-es" data-e="{{ o.e }}"></span><span>{{ o.t }}</span><sc-if value="{{ o.si }}" hint-placeholder-val="{{ false }}"><ki-icon name="check"></ki-icon></sc-if><small>{{ o.d }}</small></button></sc-for></div><div class="vm-group" style="background:var(--vv-panel);margin-top:14px"><button type="button" class="vv-plain t-e" onClick="{{ arch }}"><span style="font-size:17px;color:var(--vv-ink)">{{ at }}</span></button><button type="button" class="vv-plain t-e" style="color:var(--vv-red,var(--vv-spell))" onClick="{{ borra }}"><span style="font-size:17px;color:inherit">Eliminar…</span></button></div></div></div></sc-if><sc-if value="{{ bo }}" hint-placeholder-val="{{ false }}"><div class="vv-dlg" style="padding:0 40px"><div role="alertdialog" style="font-size:15px;line-height:21px"><h2 style="font-size:20px;line-height:27px">¿Eliminar «{{ bo }}»?</h2><p>Su carpeta pasa a Eliminados recientes, en Archivos. Ahí la guarda iCloud unos días.</p><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px"><ki-button variant="secondary" onClick="{{ noBo }}">Cancelar</ki-button><ki-button variant="primary" tone="danger" onClick="{{ siBo }}">Eliminar</ki-button></div></div></div></sc-if><sc-if value="{{ aviso }}" hint-placeholder-val="{{ false }}"><div class="lb-t"><div class="vv-toast"><ki-icon name="check"></ki-icon><span>{{ aviso }}</span><button type="button" onClick="{{ des }}">Deshacer</button></div></div></sc-if>
 <span class="vm-home" aria-hidden="true"></span></div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":393,"height":852}}'>
 class Component extends DCLogic {
   renderVals() {
-    return {};
+    const E=[{"e": "idea", "t": "Idea", "d": "Apuntes sueltos. Aún no has empezado a escribir."}, {"e": "curso", "t": "En curso", "d": "Lo estás escribiendo."}, {"e": "revision", "t": "En revisión", "d": "El texto está entero y lo estás puliendo."}, {"e": "pausa", "t": "En pausa", "d": "Lo has dejado a propósito. No cuenta como olvidado."}, {"e": "fin", "t": "Terminado", "d": "No queda nada por escribir."}], L0=[{"t": "Tidewater", "esp": "Narrativa larga", "n": "Serie · 9 episodios", "st": "curso", "i": 0, "x": 0}, {"t": "Prosa poética", "esp": "Texto breve", "n": "4 textos", "st": "revision", "i": 1, "x": 0}, {"t": "Poemas", "esp": "Poesía", "n": "7 poemas", "st": "curso", "i": 2, "x": 0}, {"t": "Las noches largas", "esp": "Narrativa larga", "n": "Sin capítulos todavía", "st": "idea", "i": 3, "x": 0}, {"t": "Cuentos", "esp": "Texto breve", "n": "2 textos", "st": "pausa", "i": 4, "x": 0}, {"t": "Cartas del puerto", "esp": "Texto breve", "n": "2 textos", "st": "fin", "i": 5, "x": 0}, {"t": "Relatos de invierno", "esp": "Texto breve", "n": "3 textos", "st": "pausa", "i": 10, "x": 1}, {"t": "El mapa de sal", "esp": "Narrativa larga", "n": "12 capítulos", "st": "fin", "i": 11, "x": 1}];
+    const s={sel:null,...(this.state??{})}, S=(o)=>this.setState(o), L=s.L??L0, v=s.v??'a', o=s.o??false, nE=(k)=>E.find(e=>e.e===k).t, q=s.sel!=null?L.find(r=>r.i===s.sel):null;
+    const fila=(r)=>({...r,sn:nE(r.st),pick:()=>S({sel:r.i,aviso:null})}), viv=L.filter(r=>v==='a'?!r.x:r.x).map(fila), pon=(p,a)=>S({antes:L,L:L.map(r=>r.i===q.i?{...r,...p}:r),sel:null,aviso:a});
+    return { enA:String(v==='a'),enX:String(v==='x'),aA:()=>S({v:'a'}),aX:()=>S({v:'x'}),ord:()=>S({o:!o}),ol:o?'Ordenado por estado':'Ordenado por último uso', gs:o?['curso','revision','idea','pausa','fin'].map(k=>({t:nE(k),e:k,l:viv.filter(r=>r.st===k)})).filter(g=>g.l.length):[{t:'',e:'',l:viv}],
+      d:q?{sobre:q.esp+' · '+q.n,t:q.t}:null, cierra:()=>S({sel:null}), op:q?E.map(e=>({...e,on:String(e.e===q.st),si:e.e===q.st,pick:()=>pon({st:e.e},q.t+': '+e.t.toLowerCase())})):[], at:q&&q.x?'Recuperar':'Archivar', arch:()=>pon({x:q.x?0:1},q.x?'Recuperado':'Archivado'), borra:()=>S({bo:q.i,sel:null}),
+      bo:s.bo!=null?(L.find(r=>r.i===s.bo)??{}).t:null, noBo:()=>S({bo:null}), siBo:()=>S({antes:L,L:L.filter(r=>r.i!==s.bo),bo:null,aviso:'Eliminado'}), aviso:s.aviso??null, des:()=>S({L:s.antes??L,aviso:null}) };
   }
 }
 </script>

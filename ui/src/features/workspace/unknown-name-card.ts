@@ -5,7 +5,7 @@ import type { RootType, UnknownNameCard } from '../../engine/bindings';
 import { UnknownNamesStore } from '../../state/unknown-names.store';
 import { WorkStore } from '../../state/work.store';
 
-/** One name «Ris» card of Comprobar: it looks like a root's name and is not one. The author decides. */
+/** One name «Ris» card of Revisar: it looks like a root's name and is not one. The author decides. */
 @Component({
   selector: 'vv-unknown-name-card',
   changeDetection: ChangeDetectionStrategy.OnPush,

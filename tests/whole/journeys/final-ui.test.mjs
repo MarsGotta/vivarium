@@ -42,7 +42,7 @@ test('final-ui-1 · the library card quotes the first line the author wrote, as 
   commitAt(space, 'Where we are', at(9, 20, 0));
   await within(space, async (browser) => {
     await waitForLibrary(browser);
-    const card = await eventually(() => browser.execute(() => document.querySelector('vv-tree-card .state')?.textContent.trim() ?? null), Boolean, { message: 'the card\'s line' });
+    const card = await eventually(() => browser.execute(() => document.querySelector('vv-tree-card .where')?.textContent.trim() ?? null), Boolean, { message: 'the card\'s line' });
     assert.match(card, /^Publicado\. El capítulo 5 está entero/);
     assert.doesNotMatch(card, /Esto se lee lo primero|<!--|\*\*/);
   });

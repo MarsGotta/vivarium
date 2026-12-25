@@ -8,6 +8,7 @@ mod commands;
 #[cfg(debug_assertions)]
 mod debug_window;
 mod dictation;
+mod dictionary;
 mod finder;
 mod hub;
 mod media;
@@ -17,6 +18,7 @@ mod settings_window;
 mod shell;
 mod speech;
 mod spelling;
+mod trash;
 mod window_controls;
 
 use std::sync::mpsc;
@@ -71,6 +73,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             // The fixed layer of a run waits in the app's cache, not in a shared temporary folder.
             app.state::<Engine>()
                 .set_cache_dir(&app.path().app_cache_dir()?);
+            hand_speller(app.handle());
+            hand_trash(app.handle());
             forward(app.handle().clone(), inbox);
             manage_services(app)?;
             let window = app
@@ -93,12 +97,29 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// Hands the engine the Mac's Trash, for a paired phone that asks to eliminate a tree.
+fn hand_trash(app: &tauri::AppHandle) {
+    app.state::<Engine>().set_trash(Box::new(trash::send));
+}
+
+/// Lets the engine ask the system's spelling checker by itself.
+fn hand_speller(app: &tauri::AppHandle) {
+    let handle = app.clone();
+    app.state::<Engine>()
+        .set_speller(Box::new(move |context, paragraphs| {
+            spelling::check(&handle, context, paragraphs)
+        }));
+}
+
 /// Hands each engine event to the window as a Tauri event.
 fn forward(handle: tauri::AppHandle, inbox: mpsc::Receiver<EngineEvent>) {
     std::thread::spawn(move || {
         inbox.into_iter().for_each(|event| match event {
             EngineEvent::BranchChangedOutside(change) => {
                 let _ = handle.emit(OUTSIDE_CHANGE_EVENT, change);
+            }
+            EngineEvent::OutsideFiles(notice) => {
+                let _ = handle.emit("outside-files", notice);
             }
             EngineEvent::Speech(event) => {
                 let _ = handle.emit("speech-phase", event);

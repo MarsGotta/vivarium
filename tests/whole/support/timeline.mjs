@@ -113,7 +113,7 @@ export function pick(browser, name) {
 
 export function detail(browser) {
   return browser.execute(() => {
-    const card = document.querySelector('vv-timeline aside.detail');
+    const card = document.querySelector('vv-timeline vv-side.detail aside');
     return card && {
       text: card.innerText.replace(/\s+/g, ' ').trim(),
       buttons: [...card.querySelectorAll('ki-button')].map((button) => button.textContent.trim()),
@@ -123,7 +123,7 @@ export function detail(browser) {
 
 export function pressInCard(browser, label) {
   return browser.execute((label) => {
-    const button = [...document.querySelectorAll('vv-timeline aside.detail ki-button')].find((item) => item.textContent.trim().startsWith(label));
+    const button = [...document.querySelectorAll('vv-timeline vv-side.detail ki-button')].find((item) => item.textContent.trim().startsWith(label));
     button.shadowRoot.querySelector('button').click();
   }, label);
 }

@@ -5,14 +5,12 @@ export const blocksCopy = {
     add: 'Insertar un bloque debajo',
     grip: 'Arrastra para mover el bloque. Púlsalo para ver sus acciones.',
     menuLabel: 'Acciones del bloque',
-    moveUp: 'Mover arriba',
-    moveDown: 'Mover abajo',
+    moveUp: 'Subir',
+    moveDown: 'Bajar',
     duplicate: 'Duplicar',
     remove: 'Eliminar',
     turnInto: 'Convertir en',
-    toTitle: 'Título',
-    toList: 'Lista',
-    toQuote: 'Cita',
+    comment: 'Comentar',
     // Said on the entries that do not apply to a block the editor shows as it is and never rewrites.
     fixed: 'Este bloque se conserva tal cual: se puede mover, pero no copiar ni eliminar.',
     // Said where the handle would be, while the text is protected.

@@ -54,6 +54,9 @@
   --vv-paper-rgb: 253, 253, 251;
   --vv-scrim-rgb: 30, 32, 28;  /* velo bajo un diálogo */
   --vv-warn: #A86A14;        /* aviso que pide atención (salud): solo el punto, nunca un fondo */
+  /* Logo (Copa): icono de la app y símbolo. La parte clara es la palabra que se está escribiendo. */
+  --vv-copa-a: #3E6A4F; --vv-copa-b: #6E9A7D; --vv-copa-ia: #A0BEAA;
+  --vv-logo-suelo: #1E201C; --vv-logo-copa: #FAFAF7; --vv-logo-palabra: #A0BEAA; --vv-logo-filo: transparent;
   --vv-dim: #EAE9E3;         /* fondo atenuado detrás de una hoja o diálogo */
   --vv-veil: rgba(var(--vv-scrim-rgb), 0.22); /* velo traslúcido detrás de un diálogo: se sigue viendo la ventana */
   --vv-light-off: #DCDBD5;   /* semáforo de ventana inactiva */
@@ -552,6 +555,8 @@
   --vv-paper-rgb: 22, 23, 20;
   --vv-scrim-rgb: 0, 0, 0;
   --vv-warn: #D9A441;
+  --vv-copa-a: #74A585; --vv-copa-b: #C4E2CD; --vv-copa-ia: #DCEFE2;
+  --vv-logo-suelo: #161714; --vv-logo-copa: #E6E5DD; --vv-logo-palabra: #88B897; --vv-logo-filo: rgba(232, 231, 224, 0.17);
   --vv-dim: #10110E;
   --vv-light-off: #3A3B36;
   --vv-shadow-pop: 0 0 0 1px rgba(232, 231, 224, 0.12), 0 12px 32px -6px rgba(0, 0, 0, 0.55);
@@ -656,13 +661,17 @@
 .root-prose.hide-sheet .ProseMirror > :is(h1, h2, h3, h4):first-child + :is(table, .tableWrapper, ul, ol) {
   display: none;
 }
-/* Secciones de un panel (PropComprobar): bloques de 14 y 16 con su línea debajo, y filas de 30 con su cifra a la derecha. */
-.vv-sec { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--vv-line); }
-.vv-sec-h { display: flex; align-items: center; gap: 4px; margin: 0 0 2px; font-size: 13px; font-weight: 600; }
-.vv-line-row { display: flex; align-items: center; gap: 8px; min-height: 30px; font-size: 13px; }
-.vv-line-n { margin-left: auto; font-size: 12px; color: var(--vv-ink-3); font-variant-numeric: tabular-nums; }
-.vv-sec-actions { display: flex; gap: 6px; }
-.vv-sec-text { margin: 0; font-size: 13px; line-height: 20px; color: var(--vv-ink-2); }
+/* Las secciones de «Revisar» (Revisar, EstadosRevision): su título, y las filas que dicen cómo va cada lectura. */
+.vv-review-h { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 13px; font-weight: 600; }
+.vv-review-h .vv-meta { font-weight: 400; }
+.vv-review-line { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--vv-line); font-size: 13px; }
+.vv-review-line.first, .vv-review-h + .vv-review-line { border-top: 0; }
+.vv-review-line.last { padding: 10px 0 0; }
+.vv-review-line strong { font-weight: 600; }
+.vv-review-line strong + .vv-meta { margin-left: 4px; }
+.vv-review-line .grow { flex: 1 1 auto; min-width: 0; }
+.vv-review-line > button, .vv-review-line > ki-button, .vv-review-line > .grow + .vv-meta { flex: none; white-space: nowrap; }
+.vv-review-line .done { flex: none; width: 14px; height: 14px; color: var(--vv-moss); }
 .vv-bars { display: flex; align-items: flex-end; gap: 2px; height: 28px; }
 .vv-bars > span { flex: 1; background: var(--vv-moss-3); border-radius: 1px; }
 /* Página de un documento de la obra (PropDocumento): lo que va sobre el título y bajo él. */
@@ -730,7 +739,7 @@
 .relation-page .root-prose table { border-collapse: separate; border-spacing: 0; table-layout: fixed; width: 100%; margin: 0 0 1em; border: 1px solid var(--vv-line); border-radius: 12px; overflow: hidden; background: var(--vv-raised); font-family: var(--vv-font-ui); font-size: var(--vv-text-ui); line-height: 20px; }
 .relation-page .root-prose :is(th, td) { padding: 10px 14px; border: 0; border-top: 1px solid var(--vv-line); text-align: left; vertical-align: top; }
 .relation-page .root-prose tr:first-child > :is(th, td) { border-top: 0; }
-.relation-page .root-prose th { background: var(--vv-panel); font-weight: 600; }
+.relation-page .root-prose th { background: var(--vv-panel); font-weight: 600; font-size: var(--vv-text-ui); color: var(--vv-ink); }
 .relation-page .root-prose :is(th, td):first-child { width: 150px; }
 .relation-page .root-prose td:first-child { color: var(--vv-ink-3); }
 .relation-page .root-prose colgroup { display: none; }
@@ -801,6 +810,8 @@
 .vv-viewer-close { color: var(--vv-ink-2); }
 /* The line under an entry's text that adds a picture, a sound or a film: moss on the leaf wash reads at 4.5:1 only in its darker ink. */
 .vv-dark vv-notebook-entry .entry-media-add ki-button::part(button) { color: var(--vv-moss-ink); }
+/* OscuroEstadosMedia: over the entry's leaf the quiet ink of a description is one step stronger. */
+.vv-dark vv-notebook-entry .entry-media { --vv-ink-3: var(--vv-ink-2); }
 /* «Quitar» belongs to its item: a small button at the corner of the picture or the sound it takes away. */
 .entry-media .vv-media { position: relative; }
 .vv-media-remove { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 28px; height: 28px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--vv-raised); box-shadow: var(--vv-shadow-pop); color: var(--vv-ink-2); cursor: pointer; }
@@ -856,3 +867,191 @@
 /* Kimen 0.14 draws small fields at body-1 (13 px); the boards draw them at caption-2 (12 px), as Kimen 0.10 did. Every
    element that re-derives the theme gets it back; Ajustes keeps its own 13 px above. */
 :root, [data-ki-theme] { --ki-input-sm-font-size: var(--ki-typography-size-caption-2); }
+
+/* ── Logo: símbolo pequeño con el estado de la IA ────────────────────────── */
+.vv-copa { display: block; flex: none; }
+.vv-copa rect { fill: var(--vv-copa-a); }
+.vv-copa .p { fill: var(--vv-copa-b); }
+.vv-copa[data-st="sin"] rect { fill: var(--vv-ink-3); }
+.vv-copa[data-st="sin"] .p { fill: none; stroke: var(--vv-ink-3); stroke-width: 6; }
+.vv-copa[data-st="ia"] .r { animation: vv-copa-ia 1.8s linear infinite; }
+.vv-copa[data-st="ia"] .r2 { animation-delay: 0.6s; }
+.vv-copa[data-st="ia"] .r3 { animation-delay: 1.2s; }
+@keyframes vv-copa-ia { 0%, 28% { fill: var(--vv-copa-ia); } 36%, 100% { fill: var(--vv-copa-a); } }
+@media (prefers-reduced-motion: reduce) { .vv-copa[data-st="ia"] .r { animation: none; } .vv-copa[data-st="ia"] .p { fill: var(--vv-copa-ia); } }
+
+/* ── Menú «/»: insertar un bloque ────────────────────────────────────────── */
+.vv-ins { display: flex; flex-direction: column; width: 300px; background: var(--vv-raised); border-radius: 12px; box-shadow: var(--vv-shadow-pop); font-family: var(--vv-font-ui); font-size: 13px; color: var(--vv-ink); overflow: hidden; }
+.vv-ins-list { padding: 6px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.vv-ins-h { padding: 8px 8px 4px; font-size: 11px; font-weight: 600; color: var(--vv-ink-3); }
+.vv-ins-h:not(:first-child) { margin-top: 4px; border-top: 1px solid var(--vv-line); }
+.vv-ins-i { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 0 8px; border-radius: 7px; border: 0; background: transparent; font: inherit; color: inherit; text-align: left; flex: none; }
+.vv-ins-i ki-icon { width: 16px; height: 16px; color: var(--vv-ink-2); flex: none; }
+.vv-ins-i[data-active] { background: var(--vv-moss-tint); color: var(--vv-moss-ink); }
+.vv-ins-i[data-active] ki-icon { color: var(--vv-moss); }
+.vv-ins-i[aria-disabled="true"], .vv-ins-i[aria-disabled="true"] ki-icon { color: var(--vv-ink-3); }
+.vv-ins-i mark { background: transparent; color: inherit; font-weight: 700; }
+.vv-ins-k { margin-left: auto; padding-left: 12px; font-size: 12px; color: var(--vv-ink-3); font-variant-ligatures: none; white-space: nowrap; }
+.vv-ins-f { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-top: 1px solid var(--vv-line); font-size: 11px; color: var(--vv-ink-3); }
+.vv-ins-f .vv-kbd { margin-right: 4px; }
+.vv-ins-p { width: 220px; background: var(--vv-raised); border-radius: 12px; box-shadow: var(--vv-shadow-pop); padding: 10px; font-family: var(--vv-font-ui); font-size: 12px; line-height: 18px; color: var(--vv-ink-2); box-sizing: border-box; }
+.vv-ins-pv { height: 104px; margin-bottom: 10px; border-radius: 8px; background: var(--vv-panel); padding: 12px; box-sizing: border-box; overflow: hidden; }
+
+/* ── Añadir a una raíz: tarjeta junto a la selección ─────────────────────── */
+.vv-ar { width: 372px; background: var(--vv-raised); border-radius: 14px; box-shadow: var(--vv-shadow-pop); font-family: var(--vv-font-ui); font-size: 13px; line-height: 20px; color: var(--vv-ink); overflow: hidden; }
+.vv-ar-h { display: flex; align-items: center; gap: 8px; padding: 10px 8px 8px 16px; font-weight: 600; }
+.vv-ar-q { margin: 0 16px 12px; padding: 8px 12px; border-radius: 8px; background: var(--vv-panel); font-family: var(--vv-font-prose); font-size: 14px; line-height: 21px; color: var(--vv-ink-2); }
+.vv-ar-s { display: flex; align-items: center; gap: 8px; margin: 0 16px 8px; padding: 0 10px; min-height: 34px; border-radius: 8px; background: var(--vv-raised); border: 1px solid var(--vv-moss); box-shadow: 0 0 0 3px rgba(var(--vv-moss-rgb), 0.16); color: var(--vv-ink); }
+.vv-ar-s ki-icon { width: 15px; height: 15px; color: var(--vv-ink-3); flex: none; }
+.vv-ar-l { padding: 0 8px 8px; display: flex; flex-direction: column; }
+.vv-ar-g { padding: 8px 8px 4px; font-size: 11px; font-weight: 600; color: var(--vv-ink-3); }
+.vv-ar-i { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 8px; border-radius: 8px; border: 0; background: transparent; font: inherit; color: inherit; text-align: left; }
+.vv-ar-i ki-icon { width: 16px; height: 16px; color: var(--vv-ink-2); flex: none; }
+.vv-ar-i small { margin-left: auto; font-size: 12px; color: var(--vv-ink-3); }
+.vv-ar-i[data-active] { background: var(--vv-moss-tint); color: var(--vv-moss-ink); }
+.vv-ar-i[data-active] ki-icon { color: var(--vv-moss); }
+.vv-ar-new { border-top: 1px solid var(--vv-line); padding: 8px; }
+.vv-ar-b { padding: 0 16px 14px; display: flex; flex-direction: column; gap: 14px; }
+.vv-ar-f { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--vv-line); background: var(--vv-panel); }
+.vv-ar-lab { display: block; margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--vv-ink-2); }
+.vv-ar-inp { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 10px; border: 1px solid var(--vv-line-2); border-radius: 8px; background: var(--vv-raised); }
+.vv-ar-inp ki-icon { width: 14px; height: 14px; margin-left: auto; color: var(--vv-ink-3); }
+.vv-ar-r { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; }
+.vv-ar-r > i { width: 16px; height: 16px; margin-top: 2px; flex: none; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--vv-ink-3); }
+.vv-ar-r[data-on] > i { border: 5px solid var(--vv-moss); }
+.vv-ar-r small { display: block; font-size: 12px; line-height: 17px; color: var(--vv-ink-3); }
+.vv-ar-pv { padding: 10px 12px; border-radius: 8px; background: var(--vv-moss-wash); }
+.vv-toast { display: inline-flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 8px 0 14px; border-radius: 10px; background: var(--vv-inverse); color: var(--vv-inverse-ink); font-family: var(--vv-font-ui); font-size: 13px; }
+.vv-toast > ki-icon { width: 14px; height: 14px; color: var(--vv-moss-3); }
+.vv-toast button { min-height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; font: inherit; font-weight: 600; color: inherit; }
+/* Quién sabe qué: la forma dice el estado */
+.vv-sabe { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid var(--vv-moss); }
+.vv-sabe[data-s="si"] { background: var(--vv-moss); }
+.vv-sabe[data-s="medio"] { background: linear-gradient(90deg, var(--vv-moss) 50%, transparent 50%); }
+.vv-sabe[data-s="no"] { border-color: var(--vv-line-2); }
+
+/* Dibujo de muestra de una imagen: es una foto, así que no cambia en modo oscuro */
+:root { --vv-foto-cielo: #4E6378; --vv-foto-suelo: #2F5540; --vv-foto-casa: #22241F; --vv-foto-luz: #EED9A0; }
+
+/* What other programs changed (CambiosFuera): a card with its title, a line for each file and the words that changed in one. */
+.vv-cf { box-sizing: border-box; border-radius: 14px; background: var(--vv-raised); box-shadow: var(--vv-shadow-pop); font-size: 13px; line-height: 20px; overflow: hidden; }
+.vv-cf-h { display: flex; align-items: flex-start; gap: 10px; padding: 14px 8px 10px 16px; }
+.vv-cf-h b { font-weight: 600; }
+.vv-cf-h small { display: block; font-size: 12px; line-height: 18px; color: var(--vv-ink-2); }
+.vv-cf-f { border-top: 1px solid var(--vv-line); padding: 9px 8px 9px 16px; }
+.vv-cf-r { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 0 10px; align-items: center; }
+.vv-cf-r ki-icon { width: 15px; height: 15px; color: var(--vv-ink-3); }
+.vv-cf-r small { color: var(--vv-ink-3); font-size: 12px; }
+.vv-cf-d { margin: 6px 8px 4px 26px; font-family: var(--vv-font-prose); font-size: 15px; line-height: 24px; overflow-wrap: anywhere; }
+.vv-cf-d.field { font-family: var(--vv-font-ui); font-size: 13px; line-height: 20px; }
+.vv-cf-a { margin-left: 18px; }
+/* The words another program added to the open text: marked for a while, and the mark goes out by itself. */
+.vv-outside-new { background: var(--vv-moss-tint); animation: vv-outside-out 1.6s ease-out 12s forwards; }
+@keyframes vv-outside-out { to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .vv-outside-new { animation: none; } }
+
+/* ── Modo foco: el asistente a un lado ───────────────────────────────────── */
+.vv-foco-b { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: transparent; opacity: 0.6; }
+.vv-foco-b:hover, .vv-foco-b[data-e="hover"] { background: var(--vv-moss-tint); opacity: 1; }
+.vv-foco-b[data-e="on"] { background: var(--vv-moss-tint); opacity: 1; }
+.vv-foco-b[data-e="lista"] { opacity: 1; }
+.vv-foco-b[data-e="lista"]::after { content: ""; position: absolute; right: 7px; top: 7px; width: 9px; height: 9px; border-radius: 50%; background: var(--vv-moss); box-shadow: 0 0 0 2px var(--vv-paper); }
+.vv-foco-b[data-e="quieto"] { opacity: 0.25; }
+.vv-foco-b:focus-visible { outline: 2px solid var(--vv-moss); outline-offset: 2px; opacity: 1; }
+@media (prefers-reduced-motion: no-preference) { .vv-foco-b { transition: opacity 200ms ease-out, background-color 150ms ease-out; } }
+.vv-foco-c { box-sizing: border-box; display: flex; flex-direction: column; background: var(--vv-raised); border-radius: 16px; box-shadow: var(--vv-shadow-pop); font-family: var(--vv-font-ui); font-size: 13px; line-height: 20px; color: var(--vv-ink); overflow: hidden; }
+.vv-foco-c > header { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; }
+.vv-foco-c > header button { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; font: inherit; font-weight: 600; color: inherit; }
+.vv-foco-m { flex: 1 1 auto; min-height: 0; overflow: hidden; padding: 6px 16px 12px; }
+.vv-foco-m p { margin: 0 0 10px; }
+.vv-foco-yo { width: fit-content; max-width: 86%; margin: 0 0 12px auto; padding: 8px 12px; border-radius: 12px 12px 4px 12px; background: var(--vv-sunk); box-sizing: border-box; }
+.vv-foco-i { display: flex; align-items: center; gap: 4px; margin: 0 10px 10px; padding: 5px 5px 5px 12px; border: 1px solid var(--vv-line-2); border-radius: 12px; }
+.vv-foco-i > span { flex: 1; color: var(--vv-ink-3); }
+.vv-foco-q { margin: 0 0 10px; padding: 8px 12px; border-radius: 8px; background: var(--vv-panel); font-family: var(--vv-font-prose); font-size: 14px; line-height: 21px; color: var(--vv-ink-2); }
+
+/* ── Vistas que se tocan: pista al pasar, selección y detalle ────────────── */
+.vv-tip { position: absolute; z-index: 20; box-sizing: border-box; width: 264px; padding: 12px 14px; border-radius: 12px; background: var(--vv-raised); box-shadow: var(--vv-shadow-pop); font-family: var(--vv-font-ui); font-size: 12px; line-height: 18px; color: var(--vv-ink-2); text-align: left; pointer-events: none; }
+.vv-tip b { display: block; font-size: 13px; line-height: 19px; font-weight: 600; color: var(--vv-ink); }
+.vv-tip p { margin: 4px 0 0; font-family: var(--vv-font-prose); font-size: 14px; line-height: 21px; color: var(--vv-ink-2); }
+.vv-tip footer { display: flex; align-items: center; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--vv-line); font-size: 12px; color: var(--vv-ink-3); }
+.vv-side { flex: 0 0 304px; min-height: 0; box-sizing: border-box; border-left: 1px solid var(--vv-line); background: var(--vv-window); padding: 24px 20px; display: flex; flex-direction: column; gap: 18px; font-size: 13px; line-height: 20px; color: var(--vv-ink); overflow-x: hidden; overflow-y: auto; }
+.vv-side h2 { margin: 0; font-size: 15px; line-height: 21px; font-weight: 600; }
+.vv-side p { margin: 0; }
+.vv-plain { border: 0; padding: 0; margin: 0; background: transparent; font: inherit; color: inherit; text-align: inherit; cursor: pointer; }
+.vv-plain:focus-visible { outline: 2px solid var(--vv-moss); outline-offset: 2px; border-radius: 4px; }
+/* The card over a view stands in the top layer, where the directive puts it. */
+.vv-tip-card { position: fixed; inset: auto; margin: 0; border: 0; overflow: visible; }
+@media (prefers-reduced-motion: no-preference) { .vv-tip { animation: vv-aparece 160ms ease-out; } }
+@keyframes vv-aparece { from { opacity: 0; } to { opacity: 1; } }
+
+/* ── Esperas: huecos que respiran, sin brillo que corre ──────────────────── */
+.vv-sk { display: block; flex: none; height: 12px; border-radius: 6px; background: var(--vv-sunk); }
+.vv-sk[data-t="serif"] { height: 16px; border-radius: 5px; }
+.vv-sk[data-t="box"] { border-radius: 12px; }
+.vv-sk[data-t="dot"] { border-radius: 50%; }
+.vv-side .vv-sk { background: var(--vv-line); }
+@media (prefers-reduced-motion: no-preference) { .vv-sk { animation: vv-respira 2.4s ease-in-out infinite; } }
+@keyframes vv-respira { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+
+/* What a tree is at: told apart by its shape, never by a colour (EstadosArbol). */
+.vv-es { display: inline-block; flex: none; box-sizing: border-box; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--vv-ink-3); }
+.vv-es[data-e="idea"] { border-style: dashed; }
+.vv-es[data-e="writing"] { background: linear-gradient(90deg, var(--vv-ink-3) 50%, transparent 50%); }
+.vv-es[data-e="reviewing"] { background: radial-gradient(circle, var(--vv-ink-3) 0 2.6px, transparent 3.1px); }
+.vv-es[data-e="paused"] { border: 0; border-radius: 0; background: linear-gradient(90deg, transparent 2px, var(--vv-ink-3) 2px 4.5px, transparent 4.5px 7.5px, var(--vv-ink-3) 7.5px 10px, transparent 10px); }
+.vv-es[data-e="finished"] { background: var(--vv-ink-3); }
+
+/* Kimen's menus as the boards draw theirs (`.vv-pop` with `.vv-mi`): a raised white surface with rows of 26 points. */
+ki-menu {
+  --ki-menu-bg: var(--vv-raised);
+  --ki-menu-border: transparent;
+  --ki-menu-shadow: var(--vv-shadow-pop);
+  --ki-menu-radius: var(--vv-r-lg);
+  --ki-menu-padding: 4px;
+  --ki-menu-meta-bg: transparent;
+  --ki-menu-item-bg: transparent;
+  --ki-menu-item-height: 26px;
+  --ki-menu-item-radius: 6px;
+  --ki-menu-item-padding: 3px;
+  --ki-menu-item-danger-bg: transparent;
+  --ki-menu-item-danger-fg: var(--vv-del);
+  --ki-menu-item-danger-hover-fg: var(--vv-del);
+  --ki-divider-color: var(--vv-line);
+}
+
+/* A shortcut is in the quiet ink of the boards' `.vv-mi-key`. */
+ki-menu-item::part(shortcut) {
+  color: var(--vv-ink-3);
+}
+
+/* The alert windows of the library's boards: 24 points of room, a serif title at the start, and no rules between the parts. */
+ki-dialog.vv-dlg {
+  --ki-dialog-radius: 16px;
+  --ki-dialog-bg: var(--vv-raised);
+  --ki-dialog-bg-image: none;
+  --ki-dialog-border: none;
+  --ki-dialog-shadow: var(--vv-shadow-pop);
+  --ki-dialog-backdrop-bg: rgba(var(--vv-scrim-rgb), 0.28);
+  --ki-dialog-backdrop-filter: none;
+  --ki-dialog-divider-width: 0;
+  --ki-dialog-heading-font-family: var(--vv-font-prose);
+  --ki-dialog-heading-font-size: 22px;
+  --ki-dialog-heading-line-height: 30px;
+  --ki-dialog-heading-font-weight: 500;
+  --ki-dialog-heading-padding-block-start: 24px;
+  --ki-dialog-heading-padding-block-end: 6px;
+  --ki-dialog-heading-padding-inline: 24px;
+  --ki-dialog-body-padding-block-start: 0;
+  --ki-dialog-body-padding-block-end: 0;
+  --ki-dialog-body-padding-inline: 24px;
+  --ki-dialog-footer-padding-block-start: 20px;
+  --ki-dialog-footer-padding-block-end: 24px;
+  --ki-dialog-footer-padding-inline: 24px;
+  --ki-dialog-gap: 8px;
+  --ki-dialog-fg: var(--vv-ink);
+  font-family: var(--vv-font-ui);
+}
+ki-dialog.vv-dlg::part(heading), ki-dialog.vv-dlg::part(body) { text-align: start; font-weight: 400; }
+ki-dialog.vv-dlg::part(heading) { font-weight: 500; }
+ki-dialog.vv-dlg > .vv-dlg-f { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 0; }
+ki-dialog.vv-dlg > .vv-dlg-f > .start { margin-inline-end: auto; }

@@ -3,6 +3,7 @@ import { KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { KnowledgeFact, RootKnowledge } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
+import { Wait } from '../../shared/wait';
 
 /** One scope of the work with what the root knows in it, or who knows the root. */
 interface Line {
@@ -19,7 +20,7 @@ interface Line {
 @Component({
   selector: 'vv-map-knowledge',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton],
+  imports: [KiButton, Wait],
   templateUrl: './knowledge.html',
   styleUrl: './knowledge.css',
 })

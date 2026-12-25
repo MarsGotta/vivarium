@@ -7,7 +7,9 @@ import { type EditorState, Plugin, PluginKey, type Transaction } from '@tiptap/p
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { NormPiece, NormSlip } from '../engine/bindings';
 import { BLOCK_ID, FIXED } from '../rules/blocks';
+import { markedRange } from '../rules/norm';
 import { hasWords, positionOfOffset, wordsOf } from './block-text';
+import type { SpellingTarget } from './spelling-marks';
 
 /** The mark ranges a read-only block's underlines cover, carried on its node decoration. */
 export interface FixedMarks {
@@ -19,7 +21,7 @@ export interface FixedMarks {
 /** The plugin key the editor uses to replace the underline set wholesale. */
 export const NORM_KEY = new PluginKey('vivarium-norm');
 
-/** The underlines: a decoration set replaced when a check or a fix says so, cleared by any edit. */
+/** The underlines: a decoration set replaced when a check or a fix says so, which follows the text while the author types. */
 export const NormMarks = Extension.create({
   name: 'normMarks',
   addProseMirrorPlugins() {
@@ -31,7 +33,7 @@ export const NormMarks = Extension.create({
           apply: (tr, old) => {
             const next = tr.getMeta(NORM_KEY) as DecorationSet | undefined;
             if (next !== undefined) return next;
-            return tr.docChanged ? DecorationSet.empty : old;
+            return tr.docChanged ? old.map(tr.mapping, tr.doc) : old;
           },
         },
         props: {
@@ -42,13 +44,16 @@ export const NormMarks = Extension.create({
   },
 });
 
+/** How what «Uno a uno» is on draws, apart from the rest. */
+const CURRENT = 'vv-leaf vv-leaf-on vv-norm-current';
+
 interface Located {
   node: ProseNode;
   pos: number;
 }
 
 /** Where each block id sits in the document. */
-function blocksById(doc: ProseNode): Map<string, Located> {
+export function blocksById(doc: ProseNode): Map<string, Located> {
   const out = new Map<string, Located>();
   doc.descendants((node, pos) => {
     const id = node.attrs[BLOCK_ID];
@@ -58,18 +63,19 @@ function blocksById(doc: ProseNode): Map<string, Located> {
   return out;
 }
 
-/** The wavy underlines for a check's slips: only the slip's own stretch, in prose and in a read-only
+/** The wavy underlines for a check's slips: only the slip's own words, in prose and in a read-only
  * block alike. A read-only block cannot carry an inline decoration, so its ranges ride on a node
  * decoration its view draws as underlined spans. */
-export function normDecorations(doc: ProseNode, slips: readonly NormSlip[], current: number | null = null): DecorationSet {
+export function normDecorations(doc: ProseNode, slips: readonly NormSlip[], current: NormSlip | SpellingTarget | null = null): DecorationSet {
   const blocks = blocksById(doc);
   const decos: Decoration[] = [];
   const fixed = new Map<string, FixedMarks>();
-  for (const [at, slip] of slips.entries()) {
+  if (current && 'word' in current) decos.push(Decoration.inline(current.from, current.to, { class: CURRENT }));
+  for (const slip of slips) {
     const block = blocks.get(slip.blockId);
     if (!block) continue;
-    if (block.node.type.name === FIXED) addFixedMark(fixed, slip, at === current);
-    else if (hasWords(block.node)) decos.push(...inlineMark(block, slip, at === current));
+    if (block.node.type.name === FIXED) addFixedMark(fixed, block, slip, slip === current);
+    else if (hasWords(block.node)) decos.push(...inlineMark(block, slip, slip === current));
   }
   for (const [id, marks] of fixed) {
     const block = blocks.get(id);
@@ -79,22 +85,24 @@ export function normDecorations(doc: ProseNode, slips: readonly NormSlip[], curr
 }
 
 /** The range of a slip in a read-only block joins the ranges its node decoration carries. */
-function addFixedMark(fixed: Map<string, FixedMarks>, slip: NormSlip, current: boolean): void {
+function addFixedMark(fixed: Map<string, FixedMarks>, { node }: Located, slip: NormSlip, current: boolean): void {
+  const range = markedRange(slip, String(node.attrs['text'] ?? ''));
   const ranges = fixed.get(slip.blockId) ?? { marks: [] };
-  ranges.marks.push([slip.markStart, slip.markEnd]);
-  if (current) ranges.current = [slip.markStart, slip.markEnd];
+  ranges.marks.push(range);
+  if (current) ranges.current = range;
   fixed.set(slip.blockId, ranges);
 }
 
 /** The underline of a slip in prose, a heading, a list, a quote or a table; the one «Uno a uno» is on draws apart. */
 function inlineMark({ node, pos }: Located, slip: NormSlip, current: boolean): Decoration[] {
-  const from = positionOfOffset(node, pos, slip.markStart);
-  const to = positionOfOffset(node, pos, slip.markEnd);
-  return to > from ? [Decoration.inline(from, to, { class: current ? 'vv-norm vv-leaf vv-leaf-on vv-norm-current' : 'vv-norm vv-leaf' })] : [];
+  const [start, end] = markedRange(slip, wordsOf(node).text);
+  const from = positionOfOffset(node, pos, start);
+  const to = positionOfOffset(node, pos, end);
+  return to > from ? [Decoration.inline(from, to, { class: current ? `vv-norm ${CURRENT}` : 'vv-norm vv-leaf' })] : [];
 }
 
 /** One replacement to make in a paragraph, in ProseMirror positions. */
-interface Op {
+export interface Op {
   from: number;
   to: number;
   text: string;
@@ -103,9 +111,11 @@ interface Op {
 /** The one transaction that fixes every slip: read-only blocks take the new text as an attribute,
  * prose is spliced piece by piece. The caller closes the undo group after dispatching it, so
  * Command-Z brings back exactly the text before the fix. */
-export function fixTransaction(state: EditorState, slips: readonly NormSlip[]): Transaction {
+export function fixTransaction(state: EditorState, slips: readonly NormSlip[], words: readonly Op[] = []): Transaction {
   const blocks = blocksById(state.doc);
   const { fixed, ops } = collectFix(slips, blocks);
+  // A word whose sentence the norm changes at the same place waits for the next check: two changes never cross.
+  ops.push(...words.filter((word) => !ops.some((op) => word.from <= op.to && op.from <= word.to)));
   const tr = state.tr;
   applyFixed(tr, fixed, blocks);
   applyOps(tr, ops, state);
@@ -157,19 +167,4 @@ function applyPieces(text: string, pieces: readonly NormPiece[]): string {
     out = out.slice(0, piece.start) + piece.replacement + out.slice(piece.end);
   }
   return out;
-}
-
-/** What a slip is and what its fix makes of it, in the words around it: «-Esta» and «—Esta». Nothing is changed. */
-export function normChange(doc: ProseNode, slip: NormSlip): { before: string; after: string } | null {
-  const block = blocksById(doc).get(slip.blockId);
-  if (!block) return null;
-  const text = block.node.type.name === FIXED ? String(block.node.attrs['text'] ?? '') : wordsOf(block.node).text;
-  const starts = [slip.markStart, ...slip.pieces.map((piece) => piece.start)];
-  const ends = [slip.markEnd, ...slip.pieces.map((piece) => piece.end)];
-  const from = Math.min(...starts);
-  let to = Math.max(...ends);
-  // A mark that is only a sign takes the word it opens, so that the change reads as words.
-  while (to < text.length && !/\s/.test(text.charAt(to))) to += 1;
-  const after = applyPieces(text.slice(from, to), slip.pieces.map((piece) => ({ ...piece, start: piece.start - from, end: piece.end - from })));
-  return { before: text.slice(from, to), after };
 }

@@ -10,7 +10,7 @@ import { waitForText } from '../support/claude-review.mjs';
 import { accept, action, authorFiles, CLOSE_FILE, closeWords, confirmed, FACT, finish, later, pending, PUBLISH_LINE, publish, ready, reopen, ROOT_FILE, SECTION, UNAVAILABLE, waitForExit, withClose } from '../support/cycle-close.mjs';
 import { assertFixedLayer, seedTeam, waitingLayers } from '../support/agent-run-layer.mjs';
 import { PART_2 } from '../support/paths.mjs';
-import { checkFromMenu, decisionLines, DECISIONS, markedBytes, openDialogFromTitleBar, pressConfirm, WORK } from '../support/publish.mjs';
+import { reviewFromMenu, decisionLines, DECISIONS, markedBytes, openDialogFromTitleBar, pressConfirm, WORK } from '../support/publish.mjs';
 import { CLOSE_PART_2, OLDER_TEXT, PART_1, TEXT, WHERE, whereWeAreFile } from '../support/resume.mjs';
 import { bytes, git, snapshot, splitBranch, text } from '../support/space.mjs';
 import { closeWork, eventually, expandAll, openBranch, openWork, page, typeAtEnd } from '../support/ui.mjs';
@@ -427,11 +427,15 @@ test('close-9 · quitting versions other parts while a close is deferred', () =>
   await typeAtEnd(browser, -1, edit);
   const saved = await eventually(() => text(space, PART_1), (source) => source.includes(edit));
   // 13 December (PropBarra `publicada`): a published part's bar has no «Comprobar»; the author checks it from the macOS menu.
-  await checkFromMenu(browser);
+  await reviewFromMenu(browser);
   await restart({ quit: true });
 
   assert.equal(git(space, 'log', '-1', '--format=%s').trim(), 'Automática');
-  assert.deepEqual(git(space, 'diff', '--name-only', head, 'HEAD').trim().split('\n').sort(), [PART_1, DECISIONS].sort());
+  // Corrected for E71 (P16): what changes in a published part is kept in «Revisiones», so its page goes in the same version.
+  const [revision, ...rest] = git(space, '-c', 'core.quotePath=false', 'diff', '--name-only', head, 'HEAD').trim().split('\n')
+    .sort((one, other) => Number(other.includes('/notebook/revisions/')) - Number(one.includes('/notebook/revisions/')));
+  assert.match(revision, new RegExp(`^${WORK}/notebook/revisions/[^/]+\\.md$`));
+  assert.deepEqual(rest.sort(), [PART_1, DECISIONS].sort());
   assert.equal(git(space, 'show', `HEAD:${PART_1}`), saved);
   const log = git(space, 'show', `HEAD:${DECISIONS}`).trim().split('\n').map(JSON.parse);
   // Corrected for pubstate-9: unlocking the published part is recorded before the check.

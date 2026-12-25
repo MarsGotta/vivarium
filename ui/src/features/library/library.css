@@ -21,6 +21,9 @@
 }
 
 .bar-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-size: 13px;
   font-weight: 600;
 }
@@ -50,11 +53,11 @@
 .column {
   width: 100%;
   max-width: 1120px;
-  padding: 44px 40px 40px;
+  padding: 40px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 32px;
+  gap: 28px;
   align-self: flex-start;
 }
 
@@ -68,7 +71,8 @@
 
 .actions {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
 }
 
 .heading {
@@ -92,8 +96,10 @@ h1 {
 .voice-cue { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .library-heading { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
 .saved-draft span { display: block; }
+/* EstadosBiblioteca, «Conversación sin terminar»: the name in ink, what the conversation holds under it in the small grey of the board. */
+.saved-draft span:not(.vv-meta) { color: var(--vv-ink-2); }
 .saved-draft { display: block; max-width: 380px; font-size: 13px; line-height: 20px; color: var(--vv-ink-2); }
-.saved-draft h2 { margin: 0; font: 500 20px/28px var(--vv-font-prose); color: var(--vv-ink-2); }
+.saved-draft h2 { margin: 0; font: 500 20px/28px var(--vv-font-prose); color: var(--vv-ink); }
 
 /* A part of the page with nothing to say takes no room, so «Seguir escribiendo» stands where the drawing puts it. */
 .column > :empty {

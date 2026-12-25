@@ -1,10 +1,10 @@
 // What the norm-check checks share: the prepared space with a part from fixtures/norm-check laid over
-// part 2, what the author sees of "Comprobar" (the panel's lines and buttons, and the marks drawn in the
+// part 2, what the author sees of "Revisar" (the panel's lines and buttons, and the marks drawn in the
 // text), the fake agents of norm-2 and norm-10, and a watch for agent processes started by the app.
 //
 // Where the check's result is read: the shown text of the right-hand panel (every shown <aside>: the
 // design draws the check panel as an <aside> too) and the underlines drawn in the editor's text. The
-// brief decides how a slip is marked: a leaf highlight (.vv-norm, PropComprobar), on the screen only.
+// brief decides how a slip is marked: a leaf highlight (.vv-norm, Revisar), on the screen only.
 import { execFile } from 'node:child_process';
 import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -22,14 +22,13 @@ const run = promisify(execFile);
 
 /** The copy the brief and the design canvas draw. */
 export const COPY = {
-  heading: 'Comprobar antes de publicar',
-  // T28 of the third design review: the row is labelled «Norma», with «en orden» at its right.
-  clean: 'Norma',
-  stale: 'La parte ha cambiado desde la comprobación. Vuelve a comprobarla.',
-  three: 'Norma: 2 guiones en vez de raya, 1 comillas rectas',
+  heading: 'Al momento',
+  row: 'Rayas y comillas',
+  inOrder: 'en orden',
+  /** Nothing to say of the part: one line instead of the three rows (EstadosRevision). */
+  clear: 'sin faltas ni avisos',
   fix3: 'Arreglar los 3',
-  step: 'Sin IA',
-  done: 'Hecho',
+  step: 'sin IA',
 };
 
 export const fixtureBytes = (name) => readFileSync(path.join(FIXTURES, 'norm-check', name));
@@ -153,7 +152,7 @@ export function normHelpers() {
       return wordsOf(document.documentElement);
     },
     // The editor's blocks as drawn: each block's text (spaces kept) and the ranges of its norm underlines.
-    // design/canvas/Comprobar.dc.html:36 also shows a spelling underline alongside the norm check.
+    // design/canvas/Revisar.dc.html also shows a spelling underline alongside the norm check.
     blocks() {
       const ed = editorRoot();
       if (!ed) return null;
@@ -166,7 +165,7 @@ export function normHelpers() {
         for (const el of [block, ...block.querySelectorAll('*')]) {
           if (el.hasAttribute('data-spelling')) continue;
           const cs = getComputedStyle(el);
-          // A norm slip is a leaf highlight (PropComprobar), with no underline of the spelling's.
+          // A norm slip is a leaf highlight (Revisar), with no underline of the spelling's.
           if (!el.classList.contains('vv-norm')) continue;
           const inside = document.createRange();
           inside.selectNodeContents(el);
@@ -182,13 +181,13 @@ export function normHelpers() {
       }
       return out;
     },
-    // What the check panel and the title bar's "Comprobar" look like, in numbers, on the app and on a drawing.
+    // What the panel and the title bar's "Revisar" look like, in numbers, on the app and on a drawing.
     design(copy) {
       const root = panelRoot();
       const header = all().find((e) => e.localName === 'header' && shown(e)) || null;
       const result = { viewport: { width: innerWidth, height: innerHeight }, dark: matchMedia('(prefers-color-scheme: dark)').matches, panel: null, titleBar: null, pieces: {}, icons: [], words: [] };
       if (header) {
-        const button = wholeText(header, 'Comprobar');
+        const button = wholeText(header, 'Revisar');
         const toolbar = button ? [...(function* () { for (let a = up(button); a; a = up(a)) yield a; })()].find((a) => a.getAttribute && a.getAttribute('role') === 'toolbar') : null;
         const icon = button ? all(button).find((e) => e.localName === 'ki-icon') : null;
         result.titleBar = {
@@ -210,11 +209,10 @@ export function normHelpers() {
       const piece = (el, withFont, text) => (el ? { box: text ? textBox(el, text) : box(el), ...(withFont ? { font: fontOf(el) } : {}) } : null);
       result.pieces.heading = piece(ownText(root, copy.heading), true, copy.heading);
       result.pieces.step = piece(ownText(root, copy.step), true, copy.step);
-      result.pieces.done = piece(ownText(root, copy.done), true, copy.done);
       const line = ownText(root, copy.line);
       result.pieces.line = piece(line, true, copy.line);
       result.pieces.fix = piece(wholeText(root, copy.fix), false);
-      result.pieces.close = piece(labelled(root, 'Cerrar'), false);
+      result.pieces.close = piece(labelled(root, 'Cerrar y volver al chat'), false);
       // The gap between the norm line's row and what sits above it, and where the line and its button sit in the row.
       let row = line;
       while (row && row.parentElement && row.parentElement !== root && !(result.pieces.fix && row.contains(wholeText(root, copy.fix)))) row = row.parentElement;
@@ -249,12 +247,15 @@ export async function openPart2(browser) {
   return openBranch(browser, 'Parte (II)');
 }
 
-/** Presses the title bar's "Comprobar". */
-export async function pressComprobar(browser) {
+/** Opens «Revisar» from the title bar; when its panel is open already, closes it and opens it again, so that it reads anew. */
+export async function pressReview(browser) {
+  const open = () => browser.execute(() => Boolean(document.querySelector('vv-review-panel')));
   try {
-    await page(browser, 'click', 'Comprobar', 'titleBar');
+    if (await open()) await page(browser, 'click', 'Revisar', 'titleBar');
+    await eventually(open, (now) => !now, { timeout: 2000, interval: 40, message: 'the panel closed before it is opened again' });
+    await page(browser, 'click', 'Revisar', 'titleBar');
   } catch (error) {
-    throw new Error(`the author cannot press "Comprobar" in the title bar: ${firstLine(error)}`);
+    throw new Error(`the author cannot press "Revisar" in the title bar: ${firstLine(error)}`);
   }
 }
 
@@ -270,17 +271,29 @@ export async function pressInPanel(browser, label) {
 export const panelWords = async (browser) => (await norm(browser, 'panelWords')) ?? [];
 export const panelControls = async (browser) => (await norm(browser, 'panelControls')) ?? [];
 
-/** The panel's result line: the count of norm warnings, the clean line, or the stale line. */
-export const resultLineOf = (words) => words.find((w) => /^Norma: |^Norma$|^La parte ha cambiado desde la comprobación/.test(w)) ?? null;
+/** How many slips of the norm the panel counts: 0 when that row, or the whole part, is in order, and null while it says nothing. */
+export function slipsOf(words) {
+  if (words.includes(COPY.clear)) return 0;
+  const said = words[words.indexOf(COPY.row) + 1] ?? '';
+  if (!words.includes(COPY.row)) return null;
+  return said === COPY.inOrder ? 0 : Number(/^(\d+) avisos?$/.exec(said)?.[1] ?? Number.NaN);
+}
 
-/** Waits until the panel shows a result line (any) and returns it with the panel's words. */
+/** Waits until the panel says how many slips there are and returns the count with the panel's words. */
 export async function waitForResult(browser, { timeout = 15_000, interval = 100 } = {}) {
-  const words = await eventually(() => panelWords(browser), (w) => resultLineOf(w) !== null, {
+  const words = await eventually(() => panelWords(browser), (w) => slipsOf(w) !== null, {
     timeout,
     interval,
     message: 'the check panel saying how many norm warnings it found (or that it found none)',
   });
-  return { line: resultLineOf(words), words };
+  return { slips: slipsOf(words), words };
+}
+
+/** Waits for the panel to count exactly `slips` slips of the norm, and returns its words. */
+export async function waitForSlips(browser, slips, { timeout = 15_000, interval = 100, message } = {}) {
+  return eventually(() => panelWords(browser), (w) => slipsOf(w) === slips, {
+    timeout, interval, message: message ?? `the panel counting ${slips} slips of the norm`,
+  });
 }
 
 /** Waits for the panel to say `line` and returns the panel's words. */

@@ -47,7 +47,7 @@ describe('Raíces, the list', () => {
   const list = rootsList(catalogue, tide, documents);
 
   it('draws the views the work has, and the canon counted in episodes', () => {
-    expect(list.views.map((row) => row.id)).toEqual(['map', 'chronology', 'canon']);
+    expect(list.views.map((row) => row.id)).toEqual(['map', 'chronology', 'knows', 'canon']);
     expect(list.views.find((row) => row.id === 'canon')?.meta).toBe('3 episodios');
   });
 

@@ -2,23 +2,45 @@
 // answer a raised bubble on the left, and each proposal a card that says what it would change and shows the exact text the Mac will
 // write: «Aplicar» asks the Mac to write it, «Descartar» sets it aside (with a reason if she gives one). What she asks while the Mac is
 // away waits under the conversation with its state. Without a Mac the chat says so in one line and keeps what she writes.
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import type { Conversation } from '@engine/bindings';
 
 import { useAi } from '../lib/ai-context';
 import { queueState, standingLine, turnView, type ProposalView, type Standing, type TurnView } from '../model/ai';
 import { ai as words } from '../model/copy';
+import type { Work } from '../lib/use-wait';
+import type { Outcome } from '../model/waits';
 import { usePalette } from '../theme/palette';
 import { es } from '@ui/copy/es';
 import { prose } from '../ui/kit';
 import { Icon } from '../ui/Icon';
+import { Lines } from '../ui/skeletons';
+import { AnswerWait, WaitButton, WaitIcon } from '../ui/waits';
 import { Pill } from './comments';
+import type { ChatList } from './chat-place';
 import type { ChatController, Quoted } from './use-chat';
 import { useHeldText } from '../lib/held-text';
 
+/** The whole screen draws the conversation as the desktop's window does: hers on a quiet ground at the right, the answer as prose. */
+const Wide = createContext(false);
+
 function Bubble({ mine, children, dimmed, testID }: { mine?: boolean; children: React.ReactNode; dimmed?: boolean; testID?: string }) {
   const p = usePalette();
+  if (useContext(Wide)) {
+    return (
+      <View
+        testID={testID}
+        style={{
+          marginBottom: 16,
+          opacity: dimmed ? 0.7 : 1,
+          ...(mine ? { alignSelf: 'flex-end', maxWidth: '78%', paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14, borderBottomRightRadius: 4, backgroundColor: p.sunk } : null),
+        }}
+      >
+        {children}
+      </View>
+    );
+  }
   return (
     <View
       testID={testID}
@@ -40,7 +62,7 @@ function Bubble({ mine, children, dimmed, testID }: { mine?: boolean; children: 
 }
 
 /** `.vm-prop`: a proposal. The struck words are what is there; the green ones are exactly what the Mac would write. */
-function Proposal({ view, busy, onApply, onSetAside }: { view: ProposalView; busy: boolean; onApply: () => void; onSetAside: (reason: string | null) => void }) {
+function Proposal({ view, busy, onApply, onSetAside }: { view: ProposalView; busy: boolean; onApply: Work; onSetAside: (reason: string | null) => Promise<Outcome> }) {
   const p = usePalette();
   const [reasoning, setReasoning] = useState(false);
   const [reason, setReason] = useState('');
@@ -73,13 +95,13 @@ function Proposal({ view, busy, onApply, onSetAside }: { view: ProposalView; bus
             style={{ minHeight: 40, paddingHorizontal: 12, borderRadius: 10, backgroundColor: p.sunk, fontSize: 15, color: p.ink }}
           />
           <View style={{ flexDirection: 'row', gap: 6 }}>
-            <Pill label={words.setAside} variant="secondary" disabled={busy} onPress={() => onSetAside(reason)} testID={`proposal-confirm-${view.id}`} />
+            <WaitButton small label={words.setAside} doing={words.setAside} variant="secondary" disabled={busy} work={() => onSetAside(reason)} testID={`proposal-confirm-${view.id}`} />
             <Pill label="Cancelar" variant="quiet" onPress={() => setReasoning(false)} />
           </View>
         </View>
       ) : (
         <View style={{ flexDirection: 'row', gap: 6, marginTop: 10 }}>
-          <Pill label={words.applyWord} variant="primary" disabled={busy} onPress={onApply} testID={`proposal-apply-${view.id}`} />
+          <WaitButton small label={words.applyWord} doing={words.applyWord} disabled={busy} work={onApply} testID={`proposal-apply-${view.id}`} />
           <Pill label={words.setAside} variant="secondary" disabled={busy} onPress={() => setReasoning(true)} testID={`proposal-aside-${view.id}`} />
         </View>
       )}
@@ -118,21 +140,35 @@ function Places({ view }: { view: TurnView }) {
   );
 }
 
-function Turn({ view, deciding, ctl }: { view: TurnView; deciding: string | null; ctl: ChatController }) {
+function Turn({ view, deciding, ctl, list }: { view: TurnView; deciding: string | null; ctl: ChatController; list?: ChatList | undefined }) {
   const p = usePalette();
+  const whole = useContext(Wide);
+  const mine = whole ? p.ink : p.onAccent;
+  const read = whole ? view.hasRead ?? view.reading : view.reading;
   return (
-    <View testID={`turn-${view.id}`}>
+    <View testID={`turn-${view.id}`} onLayout={list ? (event) => list.laid(view.id, event.nativeEvent.layout.y) : undefined}>
       <Bubble mine>
-        {view.quote ? <Text style={[prose(false), { marginBottom: 4, fontSize: 14, lineHeight: 20, color: p.onAccent, opacity: 0.85 }]}>{`«${view.quote}»`}</Text> : null}
-        <Text style={{ fontSize: 15, lineHeight: 21, color: p.onAccent }}>{view.question}</Text>
+        {view.quote ? <Text style={[prose(false), { marginBottom: 4, fontSize: 14, lineHeight: 20, color: mine, opacity: 0.85 }]}>{`«${view.quote}»`}</Text> : null}
+        <Text style={{ fontSize: 15, lineHeight: 21, color: mine }}>{view.question}</Text>
       </Bubble>
-      {view.reading ? <Text style={{ marginBottom: 6, fontSize: 13, color: p.ink3 }}>{view.reading}</Text> : null}
+      {read && (view.answer || !view.thinking) ? <Text style={{ marginBottom: 6, fontSize: 13, color: p.ink3 }}>{read}</Text> : null}
       {view.answer ? (
         <Bubble testID={`answer-${view.id}`}>
           <Text style={{ fontSize: 15, lineHeight: 21, color: p.ink }}>{view.answer}</Text>
         </Bubble>
       ) : view.thinking ? (
-        <Text testID="chat-thinking" style={{ marginBottom: 8, fontSize: 14, color: p.ink3 }}>{words.thinkingLine}</Text>
+        // Each answer of the Mac about the run says that it is still at it.
+        <AnswerWait
+          who={es.waits.mac}
+          title={view.reading ?? words.thinkingLine}
+          beat={ctl.current}
+          onStop={ctl.stop}
+          onGoOn={() => ctl.pick(ctl.current)}
+          testID="chat-thinking"
+          style={{ marginBottom: 12 }}
+        >
+          <Lines widths={['94%', '100%', '58%']} />
+        </AnswerWait>
       ) : null}
       <Places view={view} />
       {view.note ? <Text style={{ marginBottom: 8, fontSize: 13, color: p.ink3 }}>{view.note}</Text> : null}
@@ -141,8 +177,8 @@ function Turn({ view, deciding, ctl }: { view: TurnView; deciding: string | null
           key={proposal.id}
           view={proposal}
           busy={deciding !== null}
-          onApply={() => void ctl.decide(proposal, 'apply')}
-          onSetAside={(reason) => void ctl.decide(proposal, { reject: reason })}
+          onApply={() => ctl.decide(proposal, 'apply')}
+          onSetAside={(reason) => ctl.decide(proposal, { reject: reason })}
         />
       ))}
     </View>
@@ -181,7 +217,7 @@ function Waiting({ chat }: { chat: ChatController }) {
 }
 
 /** `.vm-input`: the pill she writes in, with the keyboard's own dictation behind the microphone. */
-function Composer({ hold, initial, quoted, onClear, onSend, running, onStop, onDraft, standing }: { hold: string; initial: string; quoted: Quoted | null; onClear: () => void; onSend: (text: string) => void; running: boolean; onStop: () => void; onDraft?: () => void; standing: Standing }) {
+function Composer({ hold, initial, quoted, onClear, onSend, running, onStop, onDraft, standing }: { hold: string; initial: string; quoted: Quoted | null; onClear: () => void; onSend: (text: string) => void; running: boolean; onStop: Work; onDraft?: () => void; standing: Standing }) {
   const p = usePalette();
   // Held outside the field: the iPhone's sheet and the iPad's column are two views, and a window that changes width draws the other one.
   const [text, setText] = useHeldText(hold, initial);
@@ -210,9 +246,7 @@ function Composer({ hold, initial, quoted, onClear, onSend, running, onStop, onD
           style={{ flex: 1, maxHeight: 110, paddingVertical: 10, fontSize: 16, color: p.ink }}
         />
         {running ? (
-          <Pressable testID="chat-stop" accessibilityRole="button" accessibilityLabel={words.stop} onPress={onStop} style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="square" size={18} color={p.moss} />
-          </Pressable>
+          <WaitIcon name="square" size={18} color={p.moss} label={words.stop} work={onStop} testID="chat-stop" />
         ) : ready ? (
           <Pressable
             testID="chat-send"
@@ -241,33 +275,51 @@ function Composer({ hold, initial, quoted, onClear, onSend, running, onStop, onD
   );
 }
 
+/** No conversation here, which until the Mac has said it is not known. */
+function NoTurns({ asking }: { asking: boolean }) {
+  const p = usePalette();
+  if (!asking) return <Text style={{ marginBottom: 12, fontSize: 15, lineHeight: 21, color: p.ink2 }}>{words.empty}</Text>;
+  return (
+    <AnswerWait who={es.waits.mac} title={es.waits.askingMac} testID="chat-asking" style={{ marginBottom: 12 }}>
+      <Lines widths={['100%', '72%']} />
+    </AnswerWait>
+  );
+}
+
 /** The chat's body: the line about the Mac, the conversation, what waits, and the place to write. */
 /** `onDraft` is left out where no part is open to write a draft in (a root's page). */
 /** `hold` names where the chat is open (the part, or a root's page), so what she has not sent yet is kept for that place. */
-export function ChatBody({ chat, quoted, onClearQuote, onDraft, prefill, hold = '' }: { chat: ChatController; quoted: Quoted | null; onClearQuote: () => void; onDraft?: () => void; prefill?: string | null; hold?: string }) {
+export function ChatBody({ chat, quoted, onClearQuote, onDraft, prefill, hold = '', list, wide = false, chip = null }: { chat: ChatController; quoted: Quoted | null; onClearQuote: () => void; onDraft?: () => void; prefill?: string | null; hold?: string; list?: ChatList | undefined; wide?: boolean; /** «En: 8 (III)»: what her question is about, over the place she writes in. */ chip?: string | null }) {
   const p = usePalette();
   const line = standingLine(chat.standing);
   const conversation: Conversation | null = chat.current;
   const turns = conversation ? conversation.turns.map(turnView) : [];
   const { queue } = useAi();
-  const empty = turns.length === 0 && !queue.some((item) => item.kind === 'chat');
+  const nothing = turns.length === 0 && !queue.some((item) => item.kind === 'chat');
+  // `load` is another one when the place she is in changes.
+  const { load } = chat;
   useEffect(() => {
-    void chat.load();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-    return (
+    void load();
+  }, [load]);
+  return (
+    <Wide.Provider value={wide}>
     <View testID="chat-body" style={{ flexGrow: 1, justifyContent: 'space-between' }}>
       <View>
         {line ? (
           <Text testID="chat-standing" accessibilityLiveRegion="polite" style={{ marginBottom: 12, fontSize: 14, lineHeight: 20, color: p.ink2 }}>{line}</Text>
         ) : null}
         {chat.lost && conversation && chat.running ? <Text style={{ marginBottom: 10, fontSize: 13, color: p.ink3 }}>{words.away}</Text> : null}
-        {empty ? <Text style={{ marginBottom: 12, fontSize: 15, lineHeight: 21, color: p.ink2 }}>{words.empty}</Text> : null}
+        {nothing ? <NoTurns asking={chat.asking && chat.standing === 'ready'} /> : null}
         {turns.map((turn) => (
-          <Turn key={turn.id} view={turn} deciding={chat.deciding} ctl={chat} />
+          <Turn key={turn.id} view={turn} deciding={chat.deciding} ctl={chat} list={list} />
         ))}
         <Waiting chat={chat} />
         {chat.trouble ? <Text testID="chat-trouble" accessibilityLiveRegion="polite" style={{ marginBottom: 8, fontSize: 13, color: p.warn }}>{chat.trouble}</Text> : null}
       </View>
+      <View>
+      {chip ? (
+        <Text testID="chat-chip" style={{ alignSelf: 'flex-start', marginTop: 8, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden', fontSize: 12, color: p.mossInk, backgroundColor: p.mossTint }}>{chip}</Text>
+      ) : null}
       <Composer
         key={prefill ?? 'free'}
         hold={`chat:${hold}:${prefill ?? ''}`}
@@ -275,11 +327,13 @@ export function ChatBody({ chat, quoted, onClearQuote, onDraft, prefill, hold = 
         quoted={quoted}
         onClear={onClearQuote}
         running={chat.running}
-        onStop={() => void chat.stop()}
+        onStop={chat.stop}
         onSend={(text) => void chat.send(text, quoted)}
         onDraft={onDraft}
         standing={chat.standing}
       />
+      </View>
     </View>
+    </Wide.Provider>
   );
 }

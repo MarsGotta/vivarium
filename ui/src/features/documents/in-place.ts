@@ -95,6 +95,8 @@ export class InPlace {
   /** Whether the caret was here when the text was held for a moment: it comes back when the text opens again. */
   private focused = false;
   private readonly outside = (event: PointerEvent): void => {
+    // The menu of the text is over the paragraph and acts on it.
+    if (event.target instanceof Element && event.target.closest('[data-text-menu]')) return;
     if (event.target instanceof Node && !this.element.contains(event.target)) void this.leave();
   };
 

@@ -1,16 +1,19 @@
 <div class="review-card-head">
-  @if (label(); as label) {
-    <ki-badge size="xs" [tone]="label === 'continuidad' ? 'info' : 'neutral'">{{ copy.labels[label] }}</ki-badge>
+  @if (group(); as group) {
+    <ki-badge size="xs" [tone]="group.info ? 'info' : 'neutral'">{{ group.label }}</ki-badge>
   }
+  <span class="vv-meta" [hidden]="!finer()">{{ finer() }}</span>
   <span class="vv-meta" [hidden]="!scene()">{{ scene() }}</span>
   <span class="vv-meta" [class.review-byline]="!confirming() && !threaded() && item().author !== 'author'">{{ byline() }}</span>
+  <span class="vv-meta review-byline" [hidden]="!reader()">{{ reader() }}</span>
   <vv-comment-menu [card]="card()" [shown]="menuShown()" />
 </div>
 @if (confirming()) {
-  <ki-button-group [label]="copy.reason" class="review-actions">
-    <ki-button variant="outline" size="xs" toggle (click)="store.reject('error')">{{ copy.errorReason }}</ki-button>
-    <ki-button variant="outline" size="xs" toggle (click)="store.reject('estilo')">{{ copy.styleReason }}</ki-button>
-  </ki-button-group>
+  <div class="review-actions" role="group" [attr.aria-label]="copy.reason">
+    <button type="button" class="vv-chip" aria-pressed="false" (click)="store.reject('error')">{{ copy.errorReason }}</button>
+    <button type="button" class="vv-chip" aria-pressed="false" (click)="store.reject('estilo')">{{ copy.styleReason }}</button>
+  </div>
+  <span class="vv-meta">{{ copy.styleHelp }}</span>
   <div class="review-actions">
     <ki-button variant="quaternary" size="xs" (click)="store.reject(null)">{{ copy.noReason }}</ki-button>
     <ki-button variant="quaternary" size="xs" (click)="store.confirming.set(null)">{{ copy.cancel }}</ki-button>
@@ -26,12 +29,12 @@
     </p>
   }
   @if (!resolved() && !item().proposalUpdated) {
-    <p class="review-rationale">{{ rationale() | markdownLine }}</p>
+    <p class="review-rationale" [class.review-own]="item().author === 'author'">{{ rationale() | markdownLine }}</p>
   }
   @if (threaded()) {
     <div class="review-thread" [class.review-thread-updated]="item().proposalUpdated">
       @for (message of item().thread; track $index) {
-        <span><strong>{{ message.author === 'author' ? copy.you : copy.claude }}</strong>&ngsp;{{ message.text | markdownLine }}</span>
+        <span><strong>{{ speaker(message) }}</strong>&ngsp;{{ message.text | markdownLine }}</span>
       }
     </div>
   }

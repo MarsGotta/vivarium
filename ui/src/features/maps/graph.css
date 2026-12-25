@@ -133,7 +133,6 @@ svg .hit:focus-visible { stroke: rgba(var(--vv-moss-rgb), 0.25); }
 }
 
 .vv-node button:hover { border-color: var(--node-hover); }
-.vv-node button.shaded { background: var(--vv-panel); }
 .vv-node button.dashed { border-style: dashed; }
 
 .vv-node button.selected { border-color: var(--vv-moss); }

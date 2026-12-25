@@ -28,8 +28,8 @@ const trail = (browser) => browser.execute(() => ({
   fold: document.querySelector('header .trail .fold')?.getAttribute('aria-label') ?? null,
 }));
 
-/** The entries of the lateral that say they are the place the author is in. */
-const marked = (browser) => browser.execute(() => [...document.querySelectorAll('nav[aria-label="Navegador del árbol"] [aria-current="page"]')]
+/** The entries of the lateral, and the views of the bar, that say they are the place the author is in. */
+const marked = (browser) => browser.execute(() => [...document.querySelectorAll('nav[aria-label="Navegador del árbol"] [aria-current="page"], vv-title-views [aria-pressed="true"]')]
   .filter((entry) => entry.getClientRects().length && !entry.closest('[role="tree"]') && !entry.closest('.vv-seg'))
   .map((entry) => entry.textContent.trim()));
 
@@ -38,10 +38,9 @@ test('trail-1 · the work level returns from the map to the same open part, and 
   assert.deepEqual(before.levels.map((level) => level.text), ['Tidewater', 'Episodio 3', 'Capítulo 5', 'Parte (II)'], 'the work, then the way to the part');
   assert.equal(before.editor, 'Parte (II)');
   await openView(browser, 'Mapa');
-  const inMap = await eventually(() => trail(browser), (shown) => shown.levels.length === 3 && shown.levels[2].text.startsWith('Mapa'), { message: 'the map crumb' });
-  assert.deepEqual(inMap.levels.map((level) => level.text).slice(0, 2), ['Tidewater', 'Raíces']);
-  assert.deepEqual(inMap.levels.map((level) => level.link), [true, false, false]);
-  assert.equal(inMap.levels[2].current, 'page');
+  const inMap = await eventually(() => trail(browser), (shown) => shown.levels.length === 2 && shown.levels[1].text.startsWith('Mapa'), { message: 'the map crumb' });
+  assert.deepEqual(inMap.levels.map((level) => level.link), [true, false]);
+  assert.equal(inMap.levels[1].current, 'page');
   assert.equal(inMap.editor, null, 'the editor is not on screen in the map');
   await browser.execute(() => document.querySelector('header .level.work').click());
   const back = await eventually(() => trail(browser), (shown) => shown.editor === 'Parte (II)', { message: 'the same part is open again' });
@@ -56,13 +55,13 @@ test('trail-2 · the author space menu at the foot of the lateral opens the libr
   await waitForLibrary(browser, 'Tidewater');
 }));
 
-test('trail-3 · the lateral stays beside every view of the work and marks the one that is open', () => inPart(async (browser) => {
+test('trail-3 · the lateral stays beside every view of the work, and the lateral or the bar marks the one that is open', () => inPart(async (browser) => {
   assert.deepEqual(await marked(browser), [], 'no view is marked while writing');
   for (const view of ['Mapa', 'Cronología', 'Canon', 'Calendario', 'Métricas']) {
     const entry = view === 'Calendario' ? 'Entregas' : view;
     await openView(browser, view);
-    await eventually(() => marked(browser), (found) => found.includes(entry), { message: `${entry} marked in the lateral` });
-    assert.equal((await page(browser, 'find', 'Ramas', 'navigator')).length, 1, `the lateral is still on screen in ${view}`);
+    await eventually(() => marked(browser), (found) => found.includes(entry), { message: `${entry} marked` });
+    assert.ok((await page(browser, 'find', 'Ramas', 'navigator')).length > 0, `the lateral is still on screen in ${view}`);
   }
   // Going back to the writing takes the lateral to the branches again.
   await page(browser, 'click', 'Ramas', 'navigator');

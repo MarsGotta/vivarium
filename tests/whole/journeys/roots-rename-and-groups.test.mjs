@@ -24,7 +24,8 @@ test('rename-1, rename-2, rename-6 · former names are continuity comments and p
       (marks) => marks.length === 6 && marks.every((mark) => mark === 'Rose'), { message: 'six marked occurrences' });
     assert.deepEqual(await browser.execute(() => [...document.querySelectorAll('.tiptap .vv-fixed .vv-leaf')].map((leaf) => leaf.textContent)), ['Rose', 'Rose']);
     const panel = await page(browser, 'shownText', 'panel');
-    assert.ok(panel.includes('Continuidad'));
+    // Since 24 December 2026 a continuity comment is named after its reading, «Historia».
+    assert.ok(panel.includes('Historia'));
     assert.deepEqual(bytes(space, PART_2), manuscript);
     assert.deepEqual(bytes(space, INBOUND), inbound);
     await eventually(() => git(space, 'show', `HEAD:${ROSE}`), (source) => source === expected, { message: 'rename recorded in the store version' });

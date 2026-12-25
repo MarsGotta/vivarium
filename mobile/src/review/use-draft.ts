@@ -7,6 +7,7 @@ import type { DraftCursor, DraftState } from '@engine/bindings';
 import { useAi } from '../lib/ai-context';
 import { draftCall, requestDraft, refusalText } from '../model/ai';
 import { ai as words } from '../model/copy';
+import type { Outcome } from '../model/waits';
 import type { ReviewPorts } from './use-review';
 
 const POLL_MS = 2_000;
@@ -19,6 +20,8 @@ export function useDraft(ports: ReviewPorts) {
   const [state, setState] = useState<DraftState | null>(null);
   const [trouble, setTrouble] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** The Mac took it, and has not said yet where the draft stands. */
+  const [asked, setAsked] = useState(false);
   /** The part whose draft is being polled. */
   const polling = useRef<string | null>(null);
   /** The part on screen now: an answer about the one it left changes nothing of what it shows. */
@@ -48,12 +51,14 @@ export function useDraft(ports: ReviewPorts) {
       await new Promise((resolve) => setTimeout(resolve, POLL_MS));
     }
     if (polling.current === mine) polling.current = null;
+    if (here.current === mine) setAsked(false);
   }, [read, work, part]);
 
   useEffect(() => {
     setState(null);
     setTrouble(null);
     setBusy(false);
+    setAsked(false);
   }, [work, part]);
 
   /** Asks the Mac for a draft; away from the Mac it waits in the queue. */
@@ -62,17 +67,23 @@ export function useDraft(ports: ReviewPorts) {
       if (!client || !direction.trim()) return false;
       setTrouble(null);
       await saver.current?.flush();
-      const sent = await client.submit(draftCall(work, part, requestDraft(direction, cursor)), part);
+      const going = client.submit(draftCall(work, part, requestDraft(direction, cursor)), part);
+      // It is kept from this moment: the box over the text says so while the Mac is reached.
       refresh();
-      if (sent.kind === 'sent') void poll();
+      const sent = await going;
+      if (sent.kind === 'sent') {
+        if (here.current === `${work}/${part}`) setAsked(true);
+        void poll();
+      }
+      refresh();
       return true;
     },
     [client, work, part, saver, refresh, poll],
   );
 
   const act = useCallback(
-    async (action: unknown, then?: () => void) => {
-      if (!client) return;
+    async (action: unknown, then?: () => void): Promise<Outcome> => {
+      if (!client) return undefined;
       setBusy(true);
       setTrouble(null);
       // What she typed is in the file, and so on the Mac, before it writes.
@@ -81,15 +92,15 @@ export function useDraft(ports: ReviewPorts) {
       if (here.current !== `${work}/${part}`) {
         // The Mac did it all the same: what it wrote is still brought here.
         if (answer.kind === 'reply' && answer.reply.type === 'draft') then?.();
-        return;
+        return undefined;
       }
-      if (answer.kind === 'away') setTrouble(words.decisionNeedsMac);
-      else if (answer.reply.type === 'draft') {
-        setState(answer.reply.state);
-        then?.();
-        if (answer.reply.state.stage === 'thinking') void poll();
-      } else if (answer.reply.type === 'refused') setTrouble(refusalText(answer.reply.reason));
       setBusy(false);
+      if (answer.kind === 'away') return { failed: words.decisionNeedsMac };
+      if (answer.reply.type !== 'draft') return { failed: answer.reply.type === 'refused' ? refusalText(answer.reply.reason) : words.decisionFailed };
+      setState(answer.reply.state);
+      then?.();
+      if (answer.reply.state.stage === 'thinking') void poll();
+      return undefined;
     },
     [client, work, part, saver, poll],
   );
@@ -104,6 +115,8 @@ export function useDraft(ports: ReviewPorts) {
   );
   const again = useCallback((id: string) => act({ kind: 'again', id, model: null }), [act]);
   const discard = useCallback((id: string) => act({ kind: 'discard', id }), [act]);
+  /** Stops the one the Mac is writing. */
+  const stop = useCallback(() => act({ kind: 'stop' }), [act]);
 
-  return { state, trouble, busy, ask, accept, again, discard, load: read, resume: poll };
+  return { state, trouble, busy, asked, ask, accept, again, discard, stop, load: read, resume: poll };
 }

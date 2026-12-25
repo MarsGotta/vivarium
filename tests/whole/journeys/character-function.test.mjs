@@ -7,7 +7,8 @@ import { waitForText } from '../support/claude-review.mjs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { accept, action, authorFiles as closeFiles, later, pending, publish, waitForExit, withClose } from '../support/cycle-close.mjs';
 import { openMetrics } from '../support/metrics.mjs';
-import { decisionLines, openPart2, pressComprobar, proseOf, TYPED } from '../support/publish.mjs';
+import { decisionLines, openPart2, pressReview, proseOf, TYPED } from '../support/publish.mjs';
+import { waitForResult } from '../support/norm.mjs';
 import { openRootView, unfoldRootTypes } from '../support/roots.mjs';
 import { authorFiles, inFunction, stripCells, waitForStoryCards } from '../support/story-function.mjs';
 import { bytes, text } from '../support/space.mjs';
@@ -27,7 +28,7 @@ test('charfunc-6, charfunc-7, charfunc-1 · Comprobar says who moves nothing and
   inFunction(async (browser, space) => {
     const before = authorFiles(space);
     await openPart2(browser);
-    await pressComprobar(browser);
+    await pressReview(browser);
     const cards = await waitForStoryCards(browser, ['function']);
     const card = cards.find((item) => item.group === 'function');
     assert.match(card.text, QUIET);
@@ -39,19 +40,17 @@ test('charfunc-6, charfunc-7, charfunc-1 · Comprobar says who moves nothing and
     assert.deepEqual(authorFiles(space), before, 'looking at the checks writes nothing');
   }));
 
-test('charfunc-6, charfunc-7 · Métricas shows the same warnings, and a part nobody looked at ends the run', () =>
+// E72: Metricas.dc.html draws no warnings of the story; they stay in Comprobar, where this is seen now.
+test('charfunc-6, charfunc-7 · a part nobody looked at ends the run', () =>
   inFunction(async (browser, space) => {
-    await openWork(browser);
-    await openMetrics(browser);
-    const cards = await waitForStoryCards(browser, ['function']);
-    assert.match(cards[0].text, QUIET);
-    assert.match(cards[0].text, STALLED);
     // Nora's third part is not looked at: her run is cut in two and neither is long enough.
-    const third = path.join(space, 'tidewater/branches/ep3-harvest-festival/ch-05-iris/part-3.md');
-    const source = text(space, 'tidewater/branches/ep3-harvest-festival/ch-05-iris/part-3.md');
-    writeFileSync(third, source.replace(/x-vivarium-moves:\n  - "Iris: bebe sola"\n/, ''));
-    await eventually(() => browser.execute(() => document.querySelector('vv-story-warnings')?.innerText ?? ''),
-      (shown) => !QUIET.test(shown.replace(/\s+/g, ' ')), { message: 'the run cut at the part nobody looked at', timeout: 15_000 });
+    const third = 'tidewater/branches/ep3-harvest-festival/ch-05-iris/part-3.md';
+    writeFileSync(path.join(space, third), text(space, third).replace(/x-vivarium-moves:\n  - "Iris: bebe sola"\n/, ''));
+    await openWork(browser);
+    await pressReview(browser);
+    await waitForResult(browser);
+    const shown = await browser.execute(() => document.querySelector('vv-check-panel')?.innerText.replace(/\s+/g, ' ') ?? '');
+    assert.doesNotMatch(shown, QUIET);
   }));
 
 test('charfunc-8 · the root card of a character draws a cell for each part and the arc card the parts that advance it', () =>

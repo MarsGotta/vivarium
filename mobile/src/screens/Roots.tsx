@@ -3,18 +3,21 @@ import { router, useGlobalSearchParams, useSegments } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { TextInput, View } from 'react-native';
 import type { RootType } from '@engine/bindings';
+import { es } from '@ui/copy/es';
 
 import { useCatalogue } from '../lib/use-roots';
 import { useSpace } from '../lib/space-context';
 import { roots as copy, tabs } from '../model/copy';
-import { documentRoute, rootsList, type RootsListModel, type TypeRow, type ViewRow } from '../model/roots-list';
+import { rootsList, type RootsListModel, type TypeRow, type ViewRow } from '../model/roots-list';
 import { NewRoot } from './NewRoot';
 import { NavBar, LargeTitle, PhoneBody, PhoneScreen } from '../shell/phone';
+import { WideBar } from '../shell/bar';
 import { Detail, SideRow, SideSec } from '../shell/wide';
 import { NoTree } from './NoTree';
 import { usePalette } from '../theme/palette';
 import { Icon } from '../ui/Icon';
-import { Group, Row, Sec } from '../ui/kit';
+import { Foot, Group, Row, Sec } from '../ui/kit';
+import { RootsGaps } from '../ui/skeletons';
 
 /** `.vm-search`: the field that filters the roots by name and alias. */
 export function SearchField({ value, onChange, compact, placeholder = copy.search }: { value: string; onChange: (text: string) => void; compact?: boolean; placeholder?: string }) {
@@ -53,13 +56,8 @@ export function SearchField({ value, onChange, compact, placeholder = copy.searc
 
 /** Where a row of the list leads. */
 function open(workId: string, view: ViewRow['id']): void {
-  const pathname = view === 'map' ? '/mapa' : view === 'chronology' ? '/cronologia' : '/canon';
+  const pathname = view === 'map' ? '/mapa' : view === 'chronology' ? '/cronologia' : view === 'knows' ? '/quien-sabe' : '/canon';
   router.push({ pathname, params: { work: workId } });
-}
-
-/** Opens one of the work's documents (the Semilla or the Tono) with Raíces as the way back, which says «Raíces» in its bar. */
-export function openDocument(workId: string, kind: 'zeed' | 'tone'): void {
-  router.push(documentRoute(workId, kind));
 }
 
 export function openRoot(workId: string, rootId: string): void {
@@ -78,9 +76,21 @@ function useRootsList(query: string): { model: RootsListModel | null; workId: st
 export function RootsPage() {
   return (
     <Detail tone="paper" testID="raices">
-      <View style={{ height: 50 }} />
+      <WideBar title="" />
       <NoTree />
     </Detail>
+  );
+}
+
+/** The tab while the roots are read: its title, and the shape of its lists. With no tree there is nothing to read. */
+export function PhoneRootsGaps() {
+  const { current } = useSpace();
+  return (
+    <PhoneScreen testID="raices">
+      <NavBar />
+      <LargeTitle>{tabs.raices}</LargeTitle>
+      <PhoneBody>{current ? <RootsGaps /> : null}</PhoneBody>
+    </PhoneScreen>
   );
 }
 
@@ -95,18 +105,9 @@ export function PhoneRoots() {
       <PhoneBody>
         <NoTree />
         {workId ? <SearchField value={query} onChange={setQuery} /> : null}
+        {workId && !model ? <Foot>{es.roots.listFailed}</Foot> : null}
         {model && workId ? (
           <>
-            {model.docs.length ? (
-              <>
-                <Sec>{copy.work}</Sec>
-                <Group testID="roots-docs">
-                  {model.docs.map((doc) => (
-                    <Row key={doc.id} icon={doc.icon} title={doc.name} chevron="right" onPress={() => openDocument(workId, doc.kind)} testID={`doc-${doc.icon}`} />
-                  ))}
-                </Group>
-              </>
-            ) : null}
             {model.views.length ? (
               <>
                 <Sec>{copy.views}</Sec>
@@ -183,18 +184,17 @@ export function SidebarRoots() {
   const { root: current, type: shownType } = useGlobalSearchParams<{ root?: string; type?: string }>();
   const [toggled, setToggled] = useState<ReadonlyMap<string, boolean>>(new Map());
   const segment = useSegments().at(-1) ?? '';
-  const here = segment === 'mapa' ? 'map' : segment === 'cronologia' ? 'chronology' : segment === 'canon' ? 'canon' : '';
-  if (!model || !workId) return null;
+  const here = segment === 'cronologia' ? 'chronology' : segment === 'canon' ? 'canon' : segment === 'quien-sabe' ? 'knows' : '';
+  if (!workId) return null;
+  if (!model) return <Foot>{es.roots.listFailed}</Foot>;
+  // The map is always in the bar over the detail: here it would be said twice.
+  const views = model.views.filter((row) => row.id !== 'map');
   const isOpen = (row: TypeRow): boolean => toggled.get(row.id) ?? (row.open || row.roots.some((item) => item.id === current) || query.trim() !== '');
   return (
     <View testID="sidebar-roots">
       <SearchField value={query} onChange={setQuery} compact />
-      {model.docs.length ? <SideSec>{copy.work}</SideSec> : null}
-      {model.docs.map((doc) => (
-        <SideRow key={doc.id} icon={doc.icon} title={doc.name} onPress={() => openDocument(workId, doc.kind)} testID={`doc-${doc.icon}`} />
-      ))}
-      {model.views.length ? <SideSec>{copy.views}</SideSec> : null}
-      {model.views.map((row) => (
+      {views.length ? <SideSec>{copy.views}</SideSec> : null}
+      {views.map((row) => (
         <SideRow
           key={row.id}
           icon={row.icon}

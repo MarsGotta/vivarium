@@ -23,6 +23,8 @@ export interface EditorHandle {
 
 interface Props {
   readonly blocks: readonly Block[] | null;
+  /** What text these blocks are: new blocks of the same one are followed, keeping the caret, and another's are loaded. */
+  readonly doc?: string;
   readonly verse?: boolean;
   readonly scheme: Scheme;
   readonly backgroundColor: string;
@@ -40,6 +42,8 @@ interface Props {
   readonly onSpellEdited?: (whole: boolean) => void;
   /** The author pressed a marked word. */
   readonly onSpellMenu?: (target: SpellingTarget) => void;
+  /** Words are selected in the text, or no longer. */
+  readonly onSelected?: (words: boolean) => void;
   readonly onError?: (message: string) => void;
   /** The page's process was ended and its text is gone: the screen gives `blocks` as the file holds them now. */
   readonly onLost?: () => void;
@@ -53,7 +57,7 @@ interface Waiting<T> {
 }
 
 export const EditorView = forwardRef<EditorHandle, Props>(function EditorView(props, ref) {
-  const { blocks, verse = false, scheme, backgroundColor, onLoaded, onEdit, onEdits, onFocus, onLeaf, onSpellEdited, onSpellMenu, onError, onLost, editable = true, testID } = props;
+  const { blocks, doc, verse = false, scheme, backgroundColor, onLoaded, onEdit, onEdits, onFocus, onLeaf, onSpellEdited, onSpellMenu, onSelected, onError, onLost, editable = true, testID } = props;
   const web = useRef<WebView<object>>(null);
   const ready = useRef(false);
   const queue = useRef<ToEditor[]>([]);
@@ -98,9 +102,13 @@ export const EditorView = forwardRef<EditorHandle, Props>(function EditorView(pr
   useEffect(() => send({ type: 'scheme', scheme }), [scheme, send]);
   useEffect(() => send({ type: 'text', text }), [text, send]);
   useEffect(() => send({ type: 'editable', editable }), [editable, send]);
+  const held = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (blocks) send({ type: 'load', blocks: [...blocks], verse });
-  }, [blocks, verse, send]);
+    if (!blocks) return;
+    const same = doc !== undefined && held.current === doc && ready.current;
+    held.current = doc;
+    send(same ? { type: 'follow', blocks: [...blocks] } : { type: 'load', blocks: [...blocks], verse });
+  }, [blocks, doc, verse, send]);
 
   const onMessage = useCallback(
     (event: WebViewMessageEvent) => {
@@ -112,7 +120,7 @@ export const EditorView = forwardRef<EditorHandle, Props>(function EditorView(pr
           // What was asked before the page was there goes now, in order; the scheme first so the first paint is right.
           const first: ToEditor[] = [{ type: 'scheme', scheme: latest.current.scheme }, { type: 'text', text: latest.current.text }];
           if (latest.current.blocks) first.push({ type: 'load', blocks: [...latest.current.blocks], verse: latest.current.verse });
-          const rest = queue.current.filter((m) => m.type !== 'scheme' && m.type !== 'text' && m.type !== 'load');
+          const rest = queue.current.filter((m) => m.type !== 'scheme' && m.type !== 'text' && m.type !== 'load' && m.type !== 'follow');
           queue.current = [];
           for (const m of [...first, ...rest]) web.current?.injectJavaScript(scriptFor(m));
           break;
@@ -142,6 +150,9 @@ export const EditorView = forwardRef<EditorHandle, Props>(function EditorView(pr
         case 'spellEdited':
           onSpellEdited?.(message.whole);
           break;
+        case 'selected':
+          onSelected?.(message.words);
+          break;
         case 'spellMenu':
           onSpellMenu?.(message.target);
           break;
@@ -153,7 +164,7 @@ export const EditorView = forwardRef<EditorHandle, Props>(function EditorView(pr
           break;
       }
     },
-    [onEdit, onEdits, onFocus, onLeaf, onSpellEdited, onSpellMenu, onError, onLoaded],
+    [onEdit, onEdits, onFocus, onLeaf, onSpellEdited, onSpellMenu, onSelected, onError, onLoaded],
   );
 
   /** The process is gone: nothing asked of it will be answered, and nothing waiting to be sent to it is about its next page. */

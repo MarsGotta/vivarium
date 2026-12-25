@@ -1,96 +1,25 @@
-<main>
-  <div class="content" [class.craft]="store.view() === 'craft'">
-    <div class="top">
-      <div class="intro">
-        <h1>{{ store.view() === 'craft' ? craftTitle() : copy.rootsTitle }}</h1>
-        <p>{{ store.view() === 'craft' ? craftIntro() : copy.rootsIntro }}</p>
-      </div>
-      <nav [attr.aria-label]="copy.title">
-        <a href="#raices" [attr.aria-current]="store.view() === 'roots' ? 'page' : null" (click)="choose($event, 'roots')">{{ copy.roots }}</a>
-        <a href="#oficio" [attr.aria-current]="store.view() === 'craft' ? 'page' : null" (click)="choose($event, 'craft')">{{ copy.craft }}</a>
-      </nav>
-      @if (store.view() === 'roots' && types().length) {
-        <ki-select #filter [label]="copy.filter" [value]="type()" size="sm" (change)="type.set(filter.value)">
-          <ki-option value="">{{ copy.all }}</ki-option>
-          @for (kind of types(); track kind.id) {
-            <ki-option [value]="kind.id">{{ kind.plural }}</ki-option>
-          }
-        </ki-select>
+@if (report(); as data) {
+  @if (!data.board.columns.length) {
+    <div class="nothing" role="status">
+      <ki-icon name="chart-column" aria-hidden="true" />
+      <h1>{{ copy.emptyTitle }}</h1>
+      <p>{{ emptyDetail() }}</p>
+      @if (data.board.unwritten.length) {
+        <ki-button variant="secondary" size="sm" (click)="write()">{{ writeFirst() }}</ki-button>
       }
     </div>
-
-    @if (report(); as data) {
-      @if (store.view() === 'roots' && !hasRoots()) {
-        <ki-empty-state class="nothing" icon-name="chart-column" [heading]="copy.nothingTitle" role="status">{{ copy.nothingDetail }}</ki-empty-state>
-      } @else if (store.view() === 'roots') {
-        <vv-metric-cards view="roots" [report]="data" [rows]="rows()" />
-        <div class="legend">
-          <span><span class="dot" data-presence="published"></span>{{ copy.published }}</span>
-          <span><span class="dot" data-presence="draft"></span>{{ copy.draft }}</span>
-        </div>
-        <div class="table" role="table" [attr.aria-label]="copy.table">
-          <div class="table-row headings" role="row">
-            <span role="columnheader">{{ copy.root }}</span>
-            <span role="columnheader">{{ copy.mentions }}</span>
-            <span role="columnheader">{{ groupLabel() }}</span>
-            <span role="columnheader">{{ copy.latest }}</span>
-          </div>
-          @for (root of rows(); track root.id) {
-            <div class="table-row" role="row">
-              <span class="root" role="cell">
-                <ki-icon [name]="root.icon ?? 'file-text'" aria-hidden="true" />
-                <strong>{{ root.name }}</strong>
-              </span>
-              <span class="number" role="cell">{{ root.count }}</span>
-              <div role="cell" class="dots">
-                @for (presence of root.presence; track $index) {
-                  <span class="dot" [attr.data-presence]="presence" [title]="data.groups[$index] + ' · ' + copy[presence]">
-                    <span class="visually-hidden">{{ data.groups[$index] }} · {{ copy[presence] }}</span>
-                  </span>
-                }
-              </div>
-              <span class="vv-meta" role="cell">{{ root.latest ?? copy.emptyValue }}</span>
-            </div>
-          } @empty {
-            <p class="empty">{{ copy.noRoots }}</p>
-          }
-        </div>
-      } @else {
-        <div class="table" role="table" [attr.aria-label]="craftTitle()">
-          <div class="table-row headings" role="row">
-            <span role="columnheader">{{ data.partLabel || copy.branch }}</span>
-            <span role="columnheader">{{ copy.reading }}</span>
-            <span role="columnheader">{{ copy.rhythm }}</span>
-            <span role="columnheader">{{ copy.dialogue }}</span>
-            <span role="columnheader">{{ copy.repeats }}</span>
-          </div>
-          @for (part of data.parts; track part.id) {
-            <div class="table-row" [class.current]="part.id === active()" role="row">
-              <span class="part" role="cell"><strong>{{ part.label }}</strong><span class="vv-meta">{{ status(part.status) }}</span></span>
-              <span role="cell">{{ part.craft.minutes }} {{ copy.minute }}</span>
-              <div class="rhythm" role="cell" [attr.aria-label]="rhythmNote(part)">
-                @for (paragraph of part.craft.rhythm; track $index) {
-                  <span class="sentence-group" [attr.aria-label]="wordLengths(paragraph)" role="img">
-                    @for (sentence of paragraph; track $index) {
-                      <span class="sentence" [style.height.px]="height(sentence)"></span>
-                    }
-                  </span>
-                }
-              </div>
-              <span class="dialogue" role="cell">
-                <span class="track" aria-hidden="true"><span [style.width.%]="part.craft.dialogue"></span></span>
-                <span class="number">{{ part.craft.dialogue }} %</span>
-              </span>
-              <span class="repeats" role="cell">{{ repetition(part) }}</span>
-            </div>
-          } @empty {
-            <p class="empty">{{ copy.noParts }}</p>
-          }
-        </div>
-        <vv-metric-cards view="craft" [report]="data" [rows]="rows()" />
-      }
-    } @else {
-      <p class="empty" role="status">{{ statusMessage() }}</p>
-    }
+  } @else if (store.view() === 'craft') {
+    <vv-metrics-writing [board]="data.board" [crutch]="data.crutchWords" [words]="words()" (openPart)="openPart.emit($event)" />
+  } @else {
+    <vv-metrics-story [board]="data.board" [types]="data.types" [words]="words()"
+      (openRoot)="openRoot.emit($event)" (openPart)="openPart.emit($event)" (openOutline)="openOutline.emit()" />
+  }
+} @else if (store.metrics.error()) {
+  <div class="waiting">
+    <vv-wait shape="metrics" [label]="copy.loading" [failed]="unavailable" (retry)="store.metrics.reload()" />
   </div>
-</main>
+} @else {
+  <div class="waiting">
+    <vv-wait shape="metrics" [label]="copy.loading" (retry)="store.metrics.reload()" />
+  </div>
+}

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { es } from '../../copy/es';
 import type { LateralMode } from './navigator-places';
 
-/** The control of the three modes of the lateral, as PropLateral draws it: macOS's segmented control, the chosen one raised. */
+/** The three tabs of the lateral, as PropLateral draws them: macOS's segmented control, the chosen one raised. */
 @Component({
   selector: 'vv-navigator-modes',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -13,7 +13,7 @@ import type { LateralMode } from './navigator-places';
       }
     </div>
   `,
-  styles: ':host { display: block; flex: none; padding: 12px 10px 10px; }',
+  styles: ':host { display: block; flex: none; padding: 8px 10px; }',
 })
 export class NavigatorModes {
   readonly mode = input.required<LateralMode>();

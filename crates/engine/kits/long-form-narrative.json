@@ -3,6 +3,7 @@
   "name": "Narrativa larga",
   "description": "Novela y ficción por entregas",
   "whole": "La temporada",
+  "insert": { "group": "Para la historia", "dash": true },
   "openingQuestion": "Cuéntame de qué va. No hace falta que esté claro: con una imagen, un personaje o una pregunta me vale.",
   "defaultForm": "serial",
   "introduction": "Un árbol es tu obra entera: sus ramas son los capítulos y sus raíces, todo lo que sabes de ella. Tres datos y a conversar.",
@@ -42,6 +43,7 @@
       "bringInWords": ["Parte"]
     }
   ],
+  "additions": {"draftNote": "borrador", "aiNote": "propuesta de la IA que aceptaste", "quotesHeading": "Citas guardadas", "learnsLabel": "Alguien se entera aquí", "togetherLabel": "Escena juntas", "knowerTypes": ["Character"], "singleFields": ["x-vivarium-age", "x-vivarium-role", "x-vivarium-appearance", "x-vivarium-owner", "x-vivarium-state", "x-vivarium-location", "x-vivarium-label", "x-vivarium-when", "x-vivarium-where"]},
   "preparation": {
         "planLabel": "Plan del episodio",
     "practiceGuide": "practice/narrative-guide.md",
@@ -52,7 +54,6 @@
     "relationshipMembers": "x-vivarium-between",
     "relationshipLabel": "x-vivarium-label",
     "knowledge": "x-vivarium-known-by",
-    "knowledgeColumns": ["who", "since"],
     "unaware": "x-vivarium-unknown-by"
   },
   "scenes": {
@@ -91,6 +92,7 @@
   },
   "publishFacts": {
     "knownBy": "{who} sabe de {what}",
+    "suspects": "{who} sospecha de {what}",
     "sourced": "{name}"
   },
   "reviewLenses": [
@@ -133,6 +135,11 @@
       "labels": ["norma"],
       "criteria": "Check the work's language norms. Preserve deliberate usage and the author's style."
     }
+  ],
+  "readings": [
+    {"id": "story", "label": "Historia", "about": "Si contradice lo publicado, las raíces o lo que sabe cada personaje", "chosen": true, "lenses": ["continuity"]},
+    {"id": "writing", "label": "Escritura", "about": "Oficio, voz y tono", "chosen": true, "lenses": ["craft", "voice", "polish", "tone"]},
+    {"id": "copyedit", "label": "Corrección", "about": "Puntuación fina y estilo", "lenses": ["norm"]}
   ],
   "functions": {
     "characterTypes": ["Character"],
@@ -645,7 +652,7 @@
     "on": ["el"],
     "of": "de",
     "outline": {
-      "turning": ["punto de giro", "giro", "se tuerce", "cambia de rumbo"]
+      "turning": ["punto de giro", "giro", "se tuerce", "cambia de rumbo"], "threads": ["hilos"], "marks": ["asoma", "pesa", "momento clave"], "weekdays": ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"]
     },
     "zeed": {
       "title": ["título"],

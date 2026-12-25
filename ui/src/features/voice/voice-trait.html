@@ -1,0 +1,51 @@
+@if (item() || fresh()) {
+  <article>
+    <div class="head">
+      <input #name class="name" type="text" [value]="item()?.name ?? ''" [placeholder]="copy.namePlaceholder" [attr.aria-label]="copy.nameLabel"
+        (change)="named(name)" (keydown.enter)="named(name)" />
+      @if (item()) {
+        <ki-icon-button id="voice-trait-more" variant="quaternary" size="sm" [label]="copy.more"><ki-icon name="ellipsis" /></ki-icon-button>
+        <ki-menu anchor="voice-trait-more" [label]="copy.more" (ki-select)="chose($event)">
+          <ki-menu-item value="duplicate">{{ copy.duplicate }}</ki-menu-item>
+          <ki-menu-item value="history">{{ copy.history }}</ki-menu-item>
+          <ki-menu-item value="remove">{{ copy.remove }}</ki-menu-item>
+        </ki-menu>
+      }
+    </div>
+    <section>
+      <p class="vz-lab">{{ copy.how }}</p>
+      <vv-voice-field [key]="howKey()" [blocks]="item()?.howBlocks ?? none" [markdown]="item()?.how ?? ''" [label]="copy.how" [placeholder]="copy.howPlaceholder" [save]="saveHow()" />
+    </section>
+    <section class="when">
+      <p class="vz-lab">{{ copy.whenNot }} <span>{{ copy.optional }}</span></p>
+      <vv-voice-field [key]="whenKey()" [blocks]="item()?.whenBlocks ?? none" [markdown]="item()?.whenNot ?? ''" [label]="copy.whenNot" [save]="saveWhen()" />
+    </section>
+    <section class="sounds">
+      <p class="vz-lab">{{ copy.sounds }} <span>{{ copy.soundsHint }}</span></p>
+      @for (example of item()?.examples ?? []; track $index) {
+        <vv-voice-example [example]="example" (removed)="removeExample($index)" (replaced)="useSentence($index, $event)" (kept)="keep(example.text)" />
+      }
+      @if (adding(); as how) {
+        <vv-voice-passage-add [mode]="how" [kind]="kindId()" [index]="openIndex()" (closed)="adding.set(null)" />
+      }
+      <div class="row">
+        <ki-button [variant]="fresh() ? 'secondary' : 'quaternary'" [size]="fresh() ? 'xs' : 'sm'" (click)="add('search')">
+          <ki-icon slot="start" [name]="fresh() ? 'search' : 'plus'" />{{ fresh() ? copy.findPassage : copy.addPassage }}
+        </ki-button>
+        <ki-button variant="quaternary" [size]="fresh() ? 'xs' : 'sm'" (click)="add('paste')"><ki-icon slot="start" name="clipboard" />{{ copy.pastePassage }}</ki-button>
+      </div>
+    </section>
+    @if (item(); as item) {
+      <footer>
+        <span>{{ copy.keepQuestion }}</span>
+        <div class="vv-seg" role="group" [attr.aria-label]="copy.keepQuestion">
+          <button type="button" [attr.aria-pressed]="!item.change" (click)="mark(false)">{{ copy.keep }}</button>
+          <button type="button" [attr.aria-pressed]="item.change" (click)="mark(true)">{{ copy.change }}</button>
+        </div>
+        <span class="vv-meta">{{ copy.changeHint }}</span>
+      </footer>
+      <vv-voice-trait-dialogs [name]="item.name" [confirming]="confirming()" [versions]="versions()"
+        (kept)="confirming.set(false)" (removed)="remove()" (seen)="versions.set(null)" (back)="restore($event)" />
+    }
+  </article>
+}

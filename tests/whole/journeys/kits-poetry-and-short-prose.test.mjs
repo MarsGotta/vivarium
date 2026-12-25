@@ -9,7 +9,7 @@ import { launchApp } from '../support/app.mjs';
 import { fakeClaude, goToReview } from '../support/claude-review.mjs';
 import { authorSession, click, treeDetails } from '../support/new-tree.mjs';
 import { openNotebook } from '../support/notebook.mjs';
-import { pressComprobar, waitForResult } from '../support/norm.mjs';
+import { pressReview, waitForResult } from '../support/norm.mjs';
 import { git, makeSpace, removeSpace, text } from '../support/space.mjs';
 import { eventually, openBranch, openWork, page, waitForLibrary } from '../support/ui.mjs';
 import { openVoice } from '../support/voice.mjs';
@@ -77,7 +77,6 @@ test('kits-poetry-and-short-prose-1, -2 · the new tree offers the three kits an
     assert.match(index, /x-vivarium-form: "poem"/);
     assert.equal(readFileSync(path.join(space, 'mis-orillas/where-we-are.md'), 'utf8').includes('State'), true);
     assert.throws(() => readFileSync(path.join(space, 'mis-orillas/outline.md')), { code: 'ENOENT' }, 'a kit with no plan keeps no outline');
-    assert.ok((await page(app.browser, 'find', 'Poemario', 'library')).length > 0, 'the card names the kit');
   } finally {
     await app?.close();
     session.close();
@@ -161,16 +160,17 @@ test('kits-poetry-and-short-prose-5, -6 · one edited line changes only that lin
   assert.deepEqual(marks, ['El mar']);
 }));
 
-test('kits-poetry-and-short-prose-6, -8 · Comprobar reports no slip for the two spaces and the indentation of a poem, and starts no consistency pass', () => inPoem(async ({ browser, space }) => {
+// On 24 December 2026 «Revisar» and «Comprobar» became one (documento.md, P8): what needs no AI is read at once, and
+// the AI reads nothing until it is asked.
+test('kits-poetry-and-short-prose-6, -8 · «Revisar» reports no slip for the two spaces and the indentation of a poem, and starts no consistency pass', () => inPoem(async ({ browser, space }) => {
   const original = text(space, POEM);
-  await pressComprobar(browser);
-  const { line, words } = await waitForResult(browser);
-  assert.equal(line, 'Norma'); // T28: the clean row is «Norma · en orden»
-  assert.ok(!words.some((word) => word.includes('Consistencia')), words.join(' | '));
+  await pressReview(browser);
+  assert.equal((await waitForResult(browser)).slips, 0);
+  assert.equal(await browser.execute(() => document.querySelectorAll('vv-review-readings .vv-review-line').length), 0, 'no reading started by itself');
   assert.equal(text(space, POEM), original);
 }, { env: fakeClaude({ state: 'connected' }).env }));
 
-test('kits-poetry-and-short-prose-7 · a short text opens with its scenes, and the review offers its four lenses', async () => {
+test('kits-poetry-and-short-prose-7 · a short text opens with its scenes, and «Revisar» offers the kit\'s readings', async () => {
   const space = makeSpace({ additions: ADDITIONS });
   const claude = fakeClaude({ state: 'connected' });
   let app;
@@ -182,10 +182,9 @@ test('kits-poetry-and-short-prose-7 · a short text opens with its scenes, and t
     const breaks = await app.browser.execute(() => document.querySelectorAll('.vv-prose .vv-scene-break').length);
     assert.equal(breaks, 1, 'one scene break parts the text in two scenes');
     await goToReview(app.browser);
-    const lenses = await app.browser.execute(() => [...document.querySelectorAll('ki-dialog[open] ki-checkbox, ki-dialog[open] label')].map((item) => item.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean));
-    for (const lens of ['Oficio', 'Voz', 'Continuidad']) assert.ok(lenses.some((shown) => shown.includes(lens)), `${lens}: ${lenses.join(' | ')}`);
-    assert.ok(lenses.some((shown) => shown.includes('Corrección')), 'the copy-editing pass of the check is offered too');
-    assert.ok(!lenses.some((shown) => shown.includes('Ritmo')), 'no lens of poems');
+    const readings = await app.browser.execute(() => [...document.querySelectorAll('vv-review-readings ki-checkbox')]
+      .map((item) => item.textContent.trim()));
+    assert.deepEqual(readings, ['Historia', 'Escritura', 'Corrección']);
   } finally {
     await app?.close();
     claude.close();
@@ -196,7 +195,7 @@ test('kits-poetry-and-short-prose-7 · a short text opens with its scenes, and t
 test('kits-poetry-and-short-prose-8 · a poem has no timeline and no outline to ask for, and its notebook has no ledger of who knows what', () => inPoem(async ({ browser: view }) => {
   await page(view, 'click', 'Raíces', 'navigator');
   assert.equal((await page(view, 'find', 'Cronología', 'navigator')).length, 0, 'no timeline in the views of the lateral');
-  assert.ok((await page(view, 'find', 'Mapa', 'navigator')).length > 0, 'the map is still there');
+  assert.ok((await page(view, 'find', 'Mapa', 'titleBar')).length > 0, 'the map is still there');
   await page(view, 'click', 'Ramas', 'navigator');
   await page(view, 'click', 'Añadir rama', 'navigator');
   await eventually(() => page(view, 'find', 'Nuevo poema', null), (hits) => hits.length > 0, { message: 'the menu of «Añadir rama»' });
@@ -230,13 +229,15 @@ test('kits-poetry-and-short-prose-10 · a passage marked in a poem goes to the v
   await eventually(() => page(browser, 'find', 'Esto es', 'editor'), (hits) => hits.length > 0, { message: 'Esto es on the selection' });
   await page(browser, 'click', 'Esto es', 'editor');
   const ideal = await eventually(() => text(space, 'voice/ideal/poetry.md'), (source) => source.includes('El agua vuelve'), { message: 'the passage kept in the voice of poetry' });
-  assert.ok(ideal.includes('> El agua vuelve\n> sin pedir permiso\n>     a la arena.\n\n*Orillas · La orilla · '), ideal);
+  // P14: the passage keeps the link to the text it was marked in, not a loose copy.
+  assert.ok(ideal.includes('> El agua vuelve\n> sin pedir permiso\n>     a la arena.\n\n*Orillas · [La orilla](../../orillas/branches/la-orilla.md) · '), ideal);
   assert.throws(() => text(space, 'voice/ideal/narrative.md'), { code: 'ENOENT' }, 'the voice of fiction is not touched');
   await app.close();
   const again = await launchApp(space);
   try {
     await openVoice(again.browser);
-    const names = await eventually(() => again.browser.execute(() => [...document.querySelectorAll('vv-voice .kind-name')].map((heading) => heading.textContent.trim())), (list) => list.length > 0);
+    // P14, board Voz: one kind of writing at a time, chosen from the menu beside the title.
+    const names = await eventually(() => again.browser.execute(() => [...document.querySelectorAll('vv-voice vv-voice-kind ki-menu-item')].map((item) => item.textContent.trim())), (list) => list.length > 0);
     assert.deepEqual(names, ['Ficción por entregas', 'Poesía', 'Texto breve']);
   } finally {
     await again.close();

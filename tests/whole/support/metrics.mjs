@@ -33,7 +33,8 @@ export async function metricsFixture(t, { appearance, problems = false, state = 
     writeFileSync(path.join(space, 'tidewater', file + '.md'), `---\ntype: ${type}\n---\n`);
   }
   rmSync(path.join(space, 'tidewater/roots/objects/unreadable.md'));
-  const early = 'tidewater/branches/ep3-harvest-festival/ch-04-low-tide/branch.md';
+  // E72: Métricas counts the parts that have text, so the object is named in one of them.
+  const early = 'tidewater/branches/ep3-harvest-festival/ch-04-low-tide/part-1.md';
   writeFileSync(path.join(space, early), text(space, early) + '\nLa brújula brilló.\n');
   writeFileSync(path.join(space, 'tidewater/roots/objects/compass.md'), '---\ntype: Object\ntitle: La brújula\n---\n');
   const part = splitBranch(Buffer.from(text(space, PART_2)));
@@ -61,11 +62,33 @@ export async function metricsFixture(t, { appearance, problems = false, state = 
   };
 }
 
+// E72 (Metricas.dc.html, MetricasOficio.dc.html): the two tabs are «La historia» and «La escritura».
 export async function openMetrics(browser, craft = false) {
   await openView(browser, 'Métricas');
-  if (craft) await page(browser, 'click', 'Oficio', null);
-  const title = craft ? 'Oficio por parte' : 'Métricas de consistencia';
+  if (craft) {
+    await eventually(() => browser.execute(() => {
+      const tab = [...document.querySelectorAll('vv-metrics-tabs button')].find((item) => item.textContent.trim() === 'La escritura');
+      tab?.click();
+      return Boolean(tab);
+    }), Boolean, { message: 'the tab of the writing' });
+  }
+  const title = craft ? 'Cómo suena' : 'Quién sale y cuándo';
   return eventually(() => page(browser, 'shownText', 'editor'), (value) => value?.includes(title), { message: title });
+}
+
+/** The names of the rows of «La historia», top to bottom. */
+export function gridNames(browser) {
+  return browser.execute(() => [...document.querySelectorAll('vv-metrics-grid .name')].map((name) => name.textContent.trim()));
+}
+
+/** On «La escritura», chooses the part of the list whose name says `place`, opening the whole list first. */
+export async function choosePart(browser, place) {
+  await eventually(() => browser.execute((place) => {
+    document.querySelector('vv-metrics-parts .all')?.click();
+    const part = [...document.querySelectorAll('vv-metrics-parts .part')].find((item) => item.querySelector('b').textContent.includes(place));
+    part?.click();
+    return Boolean(part);
+  }, place), Boolean, { message: `the part ${place} in the list` });
 }
 
 export async function openHealth(browser) {

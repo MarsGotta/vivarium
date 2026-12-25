@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { es, fill } from '../copy/es';
 import type {
-  BibleKind, ConflictChoice, ConflictTexts, FileDecision, GroupDecision, GroupKind, Migration, MigrationOffer, MigrationProblem, ReviewStage,
+  BibleKind, ConflictChoice, ConflictTexts, FileDecision, FolderOffer, GroupDecision, GroupKind, Migration, MigrationOffer, MigrationProblem, ReviewStage,
   SpacePlan,
 } from '../engine/bindings';
 import { Engine } from '../engine/engine.service';
@@ -89,6 +89,12 @@ export class MigrationStore {
     const candidates = this.candidates();
     if (candidates.length === 1 && candidates[0]) await this.show(candidates[0].folder);
     else this.view.set(null);
+  }
+
+  /** Goes on with one folder of the space: through its whole proposal, or through the plan of the space, which converts folders of texts. */
+  async bring(offer: FolderOffer): Promise<void> {
+    if (offer.whole) await this.show(offer.folder);
+    else await this.start();
   }
 
   /** Reads the plan of the whole space, and shows it. */

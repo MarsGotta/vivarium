@@ -1,0 +1,10 @@
+vv-voice-field { display: block; min-width: 0; }
+.vv-voice-text .vv-prose { font-family: var(--vv-font-prose); font-size: 17px; line-height: 28px; color: var(--vv-ink); outline: none; min-height: 28px; }
+.vv-voice-text .vv-prose p { margin: 0 0 10px; }
+.vv-voice-text .vv-prose > :last-child { margin-bottom: 0; }
+.vv-voice-text .vv-prose p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: var(--vv-ink-3); }
+.vv-voice-tools { position: fixed; z-index: 40; transform: translateY(calc(-100% - 6px)); display: flex; gap: 2px; padding: 4px; }
+.vv-voice-tools button { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--vv-ink); cursor: pointer; }
+.vv-voice-tools button:hover { background: var(--vv-moss-tint); color: var(--vv-moss-ink); }
+.vv-voice-tools ki-icon { width: 14px; height: 14px; }
+.vv-voice-tools input { width: 240px; border: 0; background: transparent; color: var(--vv-ink); font: inherit; padding: 4px 8px; }

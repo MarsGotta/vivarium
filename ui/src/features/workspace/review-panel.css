@@ -1,0 +1,64 @@
+/* «Revisar» as Revisar.dc.html draws it: a header with its close button, then sections of 14 and 16 points, each with a line
+   under it but the last. Colors, sizes and type come from the tokens. */
+:host {
+  display: contents;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 12px 12px 16px;
+  border-bottom: 1px solid var(--vv-line);
+}
+
+.glyph {
+  width: 16px;
+  height: 16px;
+  color: var(--vv-moss);
+}
+
+.title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.close {
+  margin-left: auto;
+}
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.body::-webkit-scrollbar {
+  display: none;
+}
+
+.sec {
+  display: block;
+  flex: none;
+  padding: 14px 16px;
+  border-top: 1px solid var(--vv-line);
+}
+
+.sec:first-child {
+  border-top: 0;
+}
+
+/* The caps with nothing to say take no room and no line. */
+.sec:empty {
+  display: none;
+}
+
+.foot {
+  margin: auto 16px 0;
+  padding: 16px 0;
+  line-height: 18px;
+}

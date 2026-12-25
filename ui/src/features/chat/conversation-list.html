@@ -1,0 +1,19 @@
+<div class="head">
+  <b>{{ copy.conversations }}</b>
+  <ki-icon-button class="new" variant="quaternary" size="sm" [label]="newTitle" [disabled]="chat.busy()" (click)="chosen.emit(null)"><ki-icon name="plus" /></ki-icon-button>
+  <ki-icon-button class="fold" variant="quaternary" size="sm" [label]="copy.fold" (click)="folded.emit()"><ki-icon name="panel-left" /></ki-icon-button>
+</div>
+<label class="search">
+  <ki-icon name="search" aria-hidden="true" />
+  <input #field type="text" role="searchbox" [attr.aria-label]="copy.searchLabel" [placeholder]="copy.search" [value]="conversations.query()"
+    spellcheck="false" autocorrect="off" autocapitalize="off" (input)="conversations.query.set(field.value)" (keydown.escape)="clear($event)" />
+</label>
+<div class="rows">
+  @for (group of conversations.groups(); track group.age) {
+    @if (group.age; as age) { <p class="age">{{ copy.ages[age] }}</p> } @else { <span class="kept"></span> }
+    @for (row of group.rows; track row.id) {
+      <vv-conversation-row [row]="row" (chosen)="chosen.emit(row.id)" />
+    }
+  }
+</div>
+<p class="nothing" role="status" [hidden]="!nothing()">{{ nothing() }}</p>

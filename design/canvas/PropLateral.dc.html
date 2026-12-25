@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Pieza · Lateral</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.pl-scroll{flex:1 1 auto;min-height:0;overflow:hidden;padding:0 10px 8px;display:flex;flex-direction:column;gap:1px}
+.pl-tw{width:14px;height:14px;color:var(--vv-ink-3);flex:none}
+.vv-row.pl-group{color:var(--vv-ink-2)}
+</style>
+</helmet>
+<nav aria-label="Lateral del árbol" class="vv-window" style="width: 100%; height: 820px; box-sizing: border-box; display: flex; flex-direction: column;">
+  <div style="padding: 10px 10px 8px; display: flex; flex-direction: column; gap: 1px;">
+    <div class="vv-side-h" style="position: static; margin-top: 0;">Árbol<ki-tooltip label="Árbol (Tree) · La obra entera. Estas cuatro páginas están siempre a mano, en cualquier pestaña." placement="bottom"><ki-icon-button variant="quaternary" size="xs" label="Qué es el árbol"><ki-icon name="circle-help"></ki-icon></ki-icon-button></ki-tooltip></div>
+    <a class="vv-row" href="DocSemilla.dc.html" aria-current="{{cur.semilla}}"><ki-icon name="sprout"></ki-icon>Semilla</a>
+    <a class="vv-row" href="DocTono.dc.html" aria-current="{{cur.tono}}"><ki-icon name="audio-lines"></ki-icon>Tono</a>
+    <a class="vv-row" href="DocEscaleta.dc.html" aria-current="{{cur.escaleta}}"><ki-icon name="list-ordered"></ki-icon>Escaleta</a>
+    <a class="vv-row" href="DocDonde.dc.html" aria-current="{{cur.donde}}"><ki-icon name="map-pin"></ki-icon>Dónde estamos<span class="vv-row-meta">hoy</span></a>
+  </div>
+  <div style="padding: 8px 10px 8px; border-top: 1px solid var(--vv-line);">
+    <div class="vv-seg" role="tablist" aria-label="Pestañas del lateral">
+      <a href="Main.dc.html" role="tab" aria-current="{{tab.ramas}}" aria-selected="{{sel.ramas}}">Ramas</a>
+      <a href="Raiz.dc.html" role="tab" aria-current="{{tab.raices}}" aria-selected="{{sel.raices}}">Raíces</a>
+      <a href="Decisiones.dc.html" role="tab" aria-current="{{tab.cuaderno}}" aria-selected="{{sel.cuaderno}}">Cuaderno</a>
+    </div>
+  </div>
+
+  <sc-if value="{{ esRamas }}" hint-placeholder-val="{{ true }}">
+    <div class="pl-scroll" role="tree" aria-label="Ramas">
+      <div class="vv-side-h">Episodios y partes<ki-tooltip label="Rama (Branch) · Un trozo de texto que puede contener otros: episodio, capítulo, parte." placement="bottom"><ki-icon-button variant="quaternary" size="xs" label="Qué es una rama"><ki-icon name="circle-help"></ki-icon></ki-icon-button></ki-tooltip><span style="margin-left: auto;"><ki-icon-button variant="quaternary" size="xs" label="Añadir rama"><ki-icon name="plus"></ki-icon></ki-icon-button></span></div>
+      <a class="vv-row pl-group" href="#" style="padding-left: 6px;"><ki-icon name="chevron-right" class="pl-tw"></ki-icon>1 · La primera marea</a>
+      <a class="vv-row pl-group" href="#" style="padding-left: 6px;"><ki-icon name="chevron-right" class="pl-tw"></ki-icon>2 · El faro apagado</a>
+      <a class="vv-row pl-group" href="#" style="padding-left: 6px;"><ki-icon name="chevron-right" class="pl-tw"></ki-icon>3 · La fiesta del puerto</a>
+      <a class="vv-row" href="#" style="padding-left: 6px;"><ki-icon name="chevron-down" class="pl-tw"></ki-icon>4 · La carta perdida</a>
+      <a class="vv-row" href="#" style="padding-left: 28px;">Víspera · Lucía<span class="vv-row-meta">publicada</span></a>
+      <a class="vv-row pl-group" href="#" style="padding-left: 22px;"><ki-icon name="chevron-right" class="pl-tw"></ki-icon>7 · Iris</a>
+      <a class="vv-row" href="#" style="padding-left: 22px;"><ki-icon name="chevron-down" class="pl-tw"></ki-icon>8 · Nora</a>
+      <a class="vv-row" href="#" aria-current="{{cur.parte1}}" style="padding-left: 44px;">Parte (I)<span class="vv-row-meta">publicada</span></a>
+      <a class="vv-row" href="#" style="padding-left: 44px;">Parte (II)<span class="vv-row-meta">publicada</span></a>
+      <a class="vv-row" href="Main.dc.html" aria-current="{{cur.parte3}}" style="padding-left: 44px;">Parte (III)<span class="vv-row-meta">borrador</span></a>
+      <a class="vv-row" href="Borrador.dc.html" aria-current="{{cur.parte4}}" style="padding-left: 44px;">Parte (IV)<span class="vv-row-meta">borrador</span></a>
+      <a class="vv-row pl-group" href="#" style="padding-left: 6px;"><ki-icon name="chevron-right" class="pl-tw"></ki-icon>5 · El naufragio</a>
+      <a class="vv-row pl-group" href="#" style="padding-left: 6px;"><ki-icon name="chevron-right" class="pl-tw"></ki-icon>6 · La segunda red</a>
+      <a class="vv-row pl-group" href="#" style="padding-left: 6px;"><ki-icon name="chevron-right" class="pl-tw"></ki-icon>7 · Invierno</a>
+      <a class="vv-row pl-group" href="#" style="padding-left: 6px;"><ki-icon name="chevron-right" class="pl-tw"></ki-icon>8 · Deshielo</a>
+      <a class="vv-row pl-group" href="#" style="padding-left: 6px;"><ki-icon name="chevron-right" class="pl-tw"></ki-icon>9 · La última marea</a>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ esRaices }}" hint-placeholder-val="{{ false }}">
+    <div class="pl-scroll" aria-label="Raíces">
+      <label style="display: flex; align-items: center; gap: 6px; flex: none; height: 28px; margin-bottom: 4px; padding: 0 8px; border-radius: 6px; background: var(--vv-sunk); color: var(--vv-ink-3);"><ki-icon name="search" style="width: 14px; height: 14px;"></ki-icon><input type="search" aria-label="Buscar raíces por nombre o alias" placeholder="Buscar raíces" style="flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 12px; color: var(--vv-ink); outline: none;"></label>
+      <div class="vv-side-h">Vistas</div>
+      <a class="vv-row" href="Cronologia.dc.html" aria-current="{{cur.crono}}"><ki-icon name="milestone"></ki-icon>Cronología</a>
+      <a class="vv-row" href="QuienSabe.dc.html" aria-current="{{cur.quien}}"><ki-icon name="key-round"></ki-icon>Quién sabe qué</a>
+      <a class="vv-row" href="Canon.dc.html" aria-current="{{cur.canon}}"><ki-icon name="tv"></ki-icon>Canon<span class="vv-row-meta">8 episodios</span></a>
+      <div class="vv-side-h">Fuente de la verdad<ki-tooltip label="Raíz (Root) · Personajes, lugares, relaciones y secretos: lo que el texto no puede contradecir." placement="bottom"><ki-icon-button variant="quaternary" size="xs" label="Qué es una raíz"><ki-icon name="circle-help"></ki-icon></ki-icon-button></ki-tooltip><span style="margin-left: auto;"><ki-icon-button variant="quaternary" size="xs" label="Añadir raíz o grupo"><ki-icon name="plus"></ki-icon></ki-icon-button></span></div>
+      <a class="vv-row" href="#" style="padding-left: 6px;"><ki-icon name="chevron-down" class="pl-tw"></ki-icon>Personajes<span class="vv-count">12</span></a>
+      <a class="vv-row" href="Raiz.dc.html" aria-current="{{cur.nora}}" style="padding-left: 26px;"><ki-icon name="user"></ki-icon>Nora Vance</a>
+      <a class="vv-row" href="#" style="padding-left: 26px;"><ki-icon name="user"></ki-icon>Iris Calloway</a>
+      <a class="vv-row" href="#" style="padding-left: 26px;"><ki-icon name="user"></ki-icon>Theo Marlow</a>
+      <a class="vv-row" href="#" style="padding-left: 26px; color: var(--vv-ink-3);">9 más</a>
+      <a class="vv-row" href="#" style="padding-left: 6px;"><ki-icon name="chevron-down" class="pl-tw"></ki-icon>Relaciones<span class="vv-count">9</span></a>
+      <a class="vv-row" href="Relacion.dc.html" aria-current="{{cur.noraeiris}}" style="padding-left: 26px;"><ki-icon name="link-2"></ki-icon>Nora e Iris</a>
+      <sc-if value="{{ noLugar }}" hint-placeholder-val="{{ true }}"><a class="vv-row pl-group" href="#" style="padding-left: 6px;"><ki-icon name="chevron-right" class="pl-tw"></ki-icon>Lugares<span class="vv-count">13</span></a></sc-if>
+      <sc-if value="{{ esLugar }}" hint-placeholder-val="{{ false }}"><a class="vv-row" href="#" style="padding-left: 6px;"><ki-icon name="chevron-down" class="pl-tw"></ki-icon>Lugares<span class="vv-count">13</span></a><a class="vv-row" href="AnadirRaizFicha.dc.html" aria-current="page" style="padding-left: 26px;"><ki-icon name="map-pin"></ki-icon>Casa de los Vance</a></sc-if>
+      <a class="vv-row pl-group" href="#" style="padding-left: 6px;"><ki-icon name="chevron-right" class="pl-tw"></ki-icon>Objetos<span class="vv-count">3</span></a>
+      <a class="vv-row pl-group" href="#" style="padding-left: 6px;"><ki-icon name="chevron-right" class="pl-tw"></ki-icon>Secretos<span class="vv-count">4</span></a>
+      <a class="vv-row pl-group" href="#" style="padding-left: 6px;"><ki-icon name="chevron-right" class="pl-tw"></ki-icon>Hilos y arcos<span class="vv-count">13</span></a>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ esCuaderno }}" hint-placeholder-val="{{ false }}">
+    <div class="pl-scroll" aria-label="Cuaderno">
+      <div class="vv-side-h">Memoria de la obra</div>
+      <a class="vv-row" href="Decisiones.dc.html" aria-current="{{cur.decisiones}}"><ki-icon name="flag"></ki-icon>Decisiones<span class="vv-count">44</span></a>
+      <a class="vv-row" href="Revisiones.dc.html" aria-current="{{cur.revisiones}}"><ki-icon name="history"></ki-icon>Revisiones<span class="vv-count">22</span></a>
+      <a class="vv-row" href="Entregas.dc.html" aria-current="{{cur.entregas}}"><ki-icon name="calendar-days"></ki-icon>Entregas</a>
+    </div>
+  </sc-if>
+
+  <div style="border-top: 1px solid var(--vv-line); padding: 8px 10px;">
+    <button type="button" class="vv-row" aria-haspopup="menu" style="width: 100%; border: 0; background: transparent; font: inherit; cursor: default;"><span class="vv-ini" style="width: 22px; height: 22px; font-size: 10px;">LM</span>Lía Montero<ki-icon name="chevrons-up-down" style="margin-left: auto; width: 14px; height: 14px; color: var(--vv-ink-3);"></ki-icon></button>
+  </div>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"modo": {"editor": "enum", "options": ["ramas", "raices", "cuaderno"], "default": "ramas"}, "activo": {"editor": "text", "default": "parte3"}, "$preview": {"width": 264, "height": 820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const modo = this.props.modo ?? 'ramas';
+    const activo = this.props.activo ?? 'parte3';
+    const ids = ['escaleta','parte1','parte3','parte4','semilla','tono','crono','quien','canon','nora','noraeiris','donde','decisiones','revisiones','entregas','secreto'];
+    const cur = {};
+    ids.forEach((k) => { cur[k] = activo === k ? 'page' : undefined; });
+    const m = (k) => (modo === k ? 'page' : undefined);
+    return {
+      esRamas: modo === 'ramas', esRaices: modo === 'raices', esCuaderno: modo === 'cuaderno',
+      tab: { ramas: m('ramas'), raices: m('raices'), cuaderno: m('cuaderno') },
+      sel: { ramas: String(modo === 'ramas'), raices: String(modo === 'raices'), cuaderno: String(modo === 'cuaderno') },
+      cur, esLugar: activo === 'lugar', noLugar: activo !== 'lugar',
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,17 +1,19 @@
 //! Language, craft and publishing: norm, spelling, listening, metrics and the copy for publishing.
 
 use super::{Reply, blocking};
-use crate::{clipboard, shell, speech, spelling};
-use tauri::{AppHandle, State};
+use crate::{clipboard, dictionary, finder, shell, speech, spelling};
+use tauri::{AppHandle, State, WebviewWindow};
 use vivarium_engine::{
-    BlockEdit, CommentEditState, CommentPlacement, CopyReceipt, Engine, IgnoreEdit, IgnoredWords,
-    ListenSettings, NormReport, NormSlip, PreferenceEdit, PreferencesView, PublishInfo,
-    PublishReceipt, SaveReceipt, SpeechControl, SpeechVoice, SpellingCheck, SpellingEdit,
-    SpellingParagraph, SpellingSettings, StyleCapsView, StyleReport, UnknownNameCard,
+    ApiError, BlockEdit, CommentEditState, CommentPlacement, CopyReceipt, EditAction, Engine,
+    ErrorCode, IgnoreEdit, IgnoredWords, ListenSettings, LookUpIn, NormReport, NormSlip,
+    PasteOffer, PreferenceEdit, PreferencesView, PublishInfo, PublishReceipt, SaveReceipt,
+    SpeechControl, SpeechVoice, SpellingCheck, SpellingEdit, SpellingParagraph, SpellingSettings,
+    StyleCapsView, StyleReport, UnknownNameCard, WordEntry,
 };
 
 area! {
     copy_for_publishing,
+    copy_part,
     check_norm,
     fix_norm,
     publish_info,
@@ -22,8 +24,13 @@ area! {
     speech_voices,
     speech_control,
     work_metrics,
+    set_metrics_aside,
     spelling_suggestions,
     ignore_spelling,
+    look_up_word,
+    open_word,
+    paste_offer,
+    edit_text,
     unknown_names,
     crutch_words,
     style_caps,
@@ -55,14 +62,37 @@ async fn copy_for_publishing(
     .await
 }
 
+/// Puts a part's saved text on the clipboard from Entregas, without opening it.
+#[tauri::command]
+async fn copy_part(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+) -> Reply<CopyReceipt> {
+    blocking(&engine, move |engine| {
+        engine.copy_part(
+            &work_id,
+            &branch_id,
+            &shell::decision_date(),
+            clipboard::write,
+        )
+    })
+    .await
+}
+
 #[tauri::command]
 async fn check_norm(
     engine: State<'_, Engine>,
     work_id: String,
     branch_id: String,
+    noted: bool,
 ) -> Reply<NormReport> {
     blocking(&engine, move |engine| {
-        engine.check_norm(&work_id, &branch_id, &shell::decision_date())
+        if noted {
+            engine.check_norm(&work_id, &branch_id, &shell::decision_date())
+        } else {
+            engine.norm_now(&work_id, &branch_id)
+        }
     })
     .await
 }
@@ -74,10 +104,10 @@ async fn fix_norm(
     branch_id: String,
     base: String,
     placements: Option<Vec<CommentPlacement>>,
-    only: Option<NormSlip>,
+    only: Option<Vec<NormSlip>>,
 ) -> Reply<SaveReceipt> {
     blocking(&engine, move |engine| {
-        engine.fix_norm(&work_id, &branch_id, &base, placements, only.as_ref())
+        engine.fix_norm(&work_id, &branch_id, &base, placements, only.as_deref())
     })
     .await
 }
@@ -153,6 +183,18 @@ fn speech_control(engine: State<'_, Engine>, control: SpeechControl) -> Reply<()
 }
 
 #[tauri::command]
+async fn set_metrics_aside(
+    engine: State<'_, Engine>,
+    work_id: String,
+    change: vivarium_engine::AsideChange,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.set_metrics_aside(&work_id, change)
+    })
+    .await
+}
+
+#[tauri::command]
 async fn work_metrics(
     engine: State<'_, Engine>,
     work_id: String,
@@ -166,10 +208,7 @@ async fn work_metrics(
 async fn spelling_suggestions(app: AppHandle, word: String) -> Reply<Vec<String>> {
     tauri::async_runtime::spawn_blocking(move || spelling::suggestions(&app, &word))
         .await
-        .map_err(|error| vivarium_engine::ApiError {
-            code: vivarium_engine::ErrorCode::Io,
-            detail: Some(error.to_string()),
-        })?
+        .map_err(|error| failed(&error))?
         .map_err(|error| error.to_api())
 }
 
@@ -183,6 +222,43 @@ async fn ignore_spelling(
         engine.ignore_spelling(&work_id, edit)
     })
     .await
+}
+
+/// What the Mac's dictionary says of a word, or nothing when it does not have it.
+#[tauri::command]
+async fn look_up_word(app: AppHandle, word: String) -> Reply<Option<WordEntry>> {
+    tauri::async_runtime::spawn_blocking(move || dictionary::look_up(&app, &word))
+        .await
+        .map_err(|error| failed(&error))?
+        .map_err(|error| error.to_api())
+}
+
+/// Opens a word in Diccionario or looks it up in the web. The address is built here: the window only says the word.
+#[tauri::command]
+async fn open_word(engine: State<'_, Engine>, word: String, place: LookUpIn) -> Reply<()> {
+    blocking(&engine, move |_| {
+        finder::url(&vivarium_engine::look_up_address(&word, place))
+    })
+    .await
+}
+
+/// What the clipboard holds that a text can take.
+#[tauri::command]
+fn paste_offer() -> PasteOffer {
+    clipboard::offer()
+}
+
+/// Cuts, copies or pastes where the keyboard is in the window that asks.
+#[tauri::command]
+fn edit_text(window: WebviewWindow, action: EditAction) -> Reply<()> {
+    clipboard::edit(&window, action).map_err(|error| failed(&error))
+}
+
+fn failed(error: &impl std::fmt::Display) -> ApiError {
+    ApiError {
+        code: ErrorCode::Io,
+        detail: Some(error.to_string()),
+    }
 }
 
 #[tauri::command]

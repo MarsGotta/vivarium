@@ -1,0 +1,44 @@
+@if (list.shown()) {
+  <vv-conversation-list (folded)="fold()" (chosen)="choose($event)" />
+}
+<main class="conversation" [attr.aria-label]="title()">
+  <div class="top">
+    @if (!list.shown() || list.narrow()) {
+      <ki-tooltip [label]="copy.unfold" placement="bottom">
+        <ki-icon-button #unfolds class="unfold" variant="quaternary" size="sm" [label]="copy.unfold" (click)="fold()"><ki-icon name="panel-left" /></ki-icon-button>
+      </ki-tooltip>
+    }
+    <vv-conversation-pick wide />
+    <span class="grow"></span>
+    <ki-button class="back" variant="quaternary" size="sm" (click)="leave.emit()"><ki-icon slot="start" name="minimize-2" />{{ copy.back }}</ki-button>
+  </div>
+  @if (chat.noAi() && chat.rows().length) { <p class="saved">{{ copy.savedOnly }}</p> }
+  <div class="thread" #thread>
+    <div class="history" #history>
+      @if (chat.opening()) { <vv-wait shape="conversation" [label]="copy.opening" /> }
+      <vv-chat-turns wide />
+      <div class="empty" [hidden]="!empty()">
+        <strong>{{ copy.welcome }}</strong>
+        @for (text of starters(); track text) {
+          <ki-button variant="secondary" size="xs" (click)="suggest(text)">{{ text }}</ki-button>
+        }
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    @if (follower.away()) {
+      <ki-button class="end" variant="secondary" size="xs" (click)="toEnd()"><ki-icon slot="start" name="arrow-down" />{{ copy.toEnd }}</ki-button>
+    }
+    @if (chat.disconnected()) {
+      <div class="without">
+        <span>{{ copy.withoutAi }}</span>
+        <ki-button variant="secondary" size="xs" (click)="connections.open()">{{ copy.connect }}</ki-button>
+      </div>
+    } @else {
+      <vv-chat-composer wide />
+    }
+  </div>
+</main>
+<!-- The list stands over the conversation in a narrow window: a click anywhere else folds it. -->
+<button type="button" class="vv-plain veil" tabindex="-1" [attr.aria-label]="copy.fold" (click)="fold()"></button>
+<vv-conversation-removal />

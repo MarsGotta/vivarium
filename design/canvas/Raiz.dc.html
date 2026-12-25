@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>Vivarium · Raíz Las cartas</title>
+<title>Propuesta · Raíz de personaje</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="ds/kimen/components/bundle.css">
 <link rel="stylesheet" href="vivarium.css">
@@ -13,104 +13,89 @@
 <helmet>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
 <style>
-.vv-fields{grid-template-columns:200px minmax(0,1fr)}body{margin:0;background:var(--vv-window)}a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}</style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.pp-rail h3{margin:0 0 8px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--vv-ink-3)}
+.pp-link{display:flex;align-items:center;gap:10px;min-height:40px;padding:4px 8px;margin:0 -8px;border-radius:8px;text-decoration:none;color:var(--vv-ink)}
+.pp-link:hover{background:var(--vv-sunk)}
+.pp-link small{display:block;font-size:12px;color:var(--vv-ink-3)}
+.pp-strip{display:grid;grid-template-columns:repeat(18,minmax(0,1fr));gap:2px}
+.pp-strip span{height:18px;border-radius:2px;background:var(--vv-sunk)}
+.pp-strip span[data-v="2"]{background:var(--vv-moss)}
+.pp-strip span[data-v="1"]{background:var(--vv-moss-3)}
+</style>
 </helmet>
 <div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
-  <dc-import name="BarraTitulo" crumb="Raíces / Secretos / Las cartas" acciones="raiz" hint-size="100%,52px"></dc-import>
-
-  <div style="display: flex; flex-wrap: wrap; border-top: 1px solid var(--vv-line);">
+  <dc-import name="PropBarra" crumb="Raíces / Personajes / Nora Vance" acciones="raiz" hint-size="100%,52px"></dc-import>
+  <div style="display: flex; flex-wrap: wrap; flex: 1 1 auto; border-top: 1px solid var(--vv-line);">
     <div style="flex: 1 1 248px; min-width: 0; height: 820px; border-right: 1px solid var(--vv-line); overflow: hidden;">
-      <dc-import name="Navegador" tab="raices" active="secreto" hint-size="100%,820px"></dc-import>
+      <dc-import name="PropLateral" modo="raices" activo="nora" hint-size="100%,820px"></dc-import>
     </div>
-
-    <main style="flex: 999 1 560px; min-width: 0; height: 820px; overflow: hidden; background: var(--vv-paper); padding: 24px 32px; box-sizing: border-box;">
-      <div style="max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px;">
-        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;">
-          <header style="flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 16px;">
-            <span class="vv-ini" data-size="lg" aria-hidden="true"><ki-icon name="key-round" style="width: 20px; height: 20px;"></ki-icon></span>
-            <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0;">
-              <p class="vv-meta" style="margin: 0; display: flex; align-items: center; gap: 6px;">Secreto<ki-badge size="xs" tone="success">Firme</ki-badge></p>
-              <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 32px; line-height: 40px; font-weight: 500; letter-spacing: -0.01em;">Las cartas</h1>
-            </div>
-            <div style="margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end;">
-              <span class="vv-meta">También</span><span class="vv-chip">cartas</span><span class="vv-chip">el fajo</span>
-              <button type="button" class="vv-chip" style="background: transparent; color: var(--vv-moss);"><ki-icon name="plus"></ki-icon>Alias</button>
-            </div>
-          </header>
-        </div>
-
-        <div style="display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 48px;">
-          <div style="min-width: 0; display: flex; flex-direction: column; gap: 20px;">
-            <dl class="vv-fields">
-              <dt>Quién lo sabe</dt>
-              <dd style="display: flex; flex-direction: column; gap: 8px;">
-                <span><a href="#">Nora Vance</a> · desde Ep. 1 · Cap. 2</span>
-                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: var(--vv-moss-wash); border-radius: 8px; padding: 6px 6px 6px 10px;">
-                  <span class="vv-add" style="padding: 0 4px;">Theo · las ha visto desde Ep. 3 · Cap. 5 · (II)</span>
-                  <span class="vv-meta">Propuesta de Claude · quedará como borrador</span>
-                  <div style="margin-left: auto; display: flex; gap: 4px;">
-                    <ki-button variant="primary" size="xs">Aceptar</ki-button>
-                    <ki-button variant="quaternary" size="xs">Rechazar</ki-button>
-                  </div>
-                </div>
-              </dd>
-              <dt>Quién no</dt>
-              <dd><a href="#">Iris</a></dd>
-            </dl>
-            <p style="margin: 0; max-width: 640px; font-family: var(--vv-font-prose); font-size: 16px; line-height: 27px;">Nora guarda el fajo en el abrigo desde el capítulo 2 y aún no ha abierto la última carta. Sostiene la temporada 2: quién las escribió y por qué Iris sale en todas.</p>
+    <main style="flex: 999 1 560px; min-width: 0; height: 820px; overflow: hidden; background: var(--vv-paper);">
+      <div style="width: 100%; max-width: 980px; margin: 0 auto; padding: 36px 40px 0; box-sizing: border-box;">
+        <header style="display: flex; align-items: center; gap: 16px;">
+          <span class="vv-ini" data-size="lg" aria-hidden="true">NV</span>
+          <div style="min-width: 0;">
+            <p class="vv-meta" style="margin: 0; display: flex; align-items: center; gap: 6px;">Personaje<ki-badge size="xs" tone="success">Firme</ki-badge></p>
+            <h1 style="margin: 2px 0 0; font-family: var(--vv-font-prose); font-size: 32px; line-height: 40px; font-weight: 500;">Nora Vance</h1>
           </div>
-          <aside aria-label="Conexiones de Las cartas" style="display: flex; flex-direction: column; gap: 24px;">
+          <div style="margin-left: auto; display: flex; gap: 6px; align-items: center;">
+            <span class="vv-meta">También</span><span class="vv-chip">Nora</span><span class="vv-chip">Vance</span>
+            <button type="button" class="vv-chip" style="background: transparent; color: var(--vv-moss);"><ki-icon name="plus"></ki-icon>Alias</button>
+          </div>
+        </header>
+
+        <div style="display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 48px; margin-top: 28px;">
+          <div style="min-width: 0;">
+            <dl class="vv-fields">
+              <dt>Edad y curso</dt><dd>19 años, en la lonja</dd>
+              <dt>Papel</dt><dd>Quien busca en esta temporada</dd>
+              <dt>Qué quiere</dt><dd>Que Iris no pregunte qué guarda en el abrigo</dd>
+              <dt>Qué esconde</dt><dd><a href="#">Las cartas</a></dd>
+            </dl>
+            <button type="button" class="vv-chip" style="margin-top: 10px; background: transparent; color: var(--vv-ink-3); padding-left: 0;"><ki-icon name="plus"></ki-icon>Añadir un campo</button>
+
+            <div class="vv-prose" style="margin-top: 20px; font-size: 16px; line-height: 1.7;">
+              <p>Llega a la temporada con la red rota y los bolsillos vacíos: ni la lonja, ni Simón, ni el trato. Necesita que le hagan caso y, sin embargo, mide con lupa lo que dice y delante de quién lo suelta.</p>
+              <p style="margin: 0;">Theo es el único ante quien baja la guardia, y a medias. Si está a solas con Iris intenta retenerla; si Iris saca el nombre de Simón, cambia de tema.</p>
+            </div>
+          </div>
+
+          <aside class="pp-rail" aria-label="Conexiones de Nora" style="display: flex; flex-direction: column; gap: 24px;">
             <section>
-              <h3 style="margin: 0 0 8px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--vv-ink-3);">Aparece</h3>
-              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(6px, 1fr)); gap: 2px;" aria-label="Un cuadro por capítulo: oscuro, aparece en lo publicado; claro, solo en borrador">
-                <span style="height: 18px; border-radius: 2px; background: var(--vv-moss);"></span><span style="height: 18px; border-radius: 2px; background: var(--vv-moss);"></span><span style="height: 18px; border-radius: 2px; background: var(--vv-moss-3);"></span><span style="height: 18px; border-radius: 2px; background: var(--vv-sunk);"></span><span style="height: 18px; border-radius: 2px; background: var(--vv-moss-3);"></span>
-              </div>
-              <p class="vv-meta" style="margin: 8px 0 0;">12 menciones en 5 capítulos · la última, 3 · 5 · (II)</p>
+              <h3>Relaciones</h3>
+              <a class="pp-link" href="Relacion.dc.html"><span class="vv-ini">IC</span><span>Iris Calloway<small>la marea entre ellas · 38 escenas</small></span></a>
+              <a class="pp-link" href="#"><span class="vv-ini">TM</span><span>Theo Marlow<small>vecinos · 23 escenas</small></span></a>
+              <a class="pp-link" href="#"><span class="vv-ini">VM</span><span>Vera Marlow<small>su madre · 37 escenas</small></span></a>
+              <a href="#" class="vv-meta" style="display: inline-block; margin-top: 4px; text-decoration: none; color: var(--vv-moss);">4 más</a>
             </section>
             <section>
-              <h3 style="margin: 0 0 8px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--vv-ink-3);">Fuente</h3>
-              <p class="vv-meta" style="margin: 0;">roots/secrets/las-cartas.md</p>
+              <h3>Sabe</h3>
+              <p style="margin: 0; font-size: 13px; line-height: 20px;"><ki-icon name="key-round" style="width: 13px; height: 13px; color: var(--vv-ink-3);"></ki-icon> Las cartas · desde siempre<br><ki-icon name="key-round" style="width: 13px; height: 13px; color: var(--vv-ink-3);"></ki-icon> El trato · desde 8 (II)</p>
+            </section>
+            <section>
+              <h3>Aparece</h3>
+              <div class="pp-strip" aria-label="Capítulos 1 a 18: oscuro, aparece en lo publicado; claro, solo en borrador">
+                <span data-v="2"></span><span data-v="2"></span><span data-v="2"></span><span data-v="2"></span><span data-v="2"></span><span data-v="2"></span><span data-v="2"></span><span data-v="2"></span><span data-v="1"></span><span data-v="1"></span><span data-v="1"></span><span></span><span data-v="1"></span><span data-v="1"></span><span></span><span></span><span></span><span></span>
+              </div>
+              <p class="vv-meta" style="margin: 8px 0 0;">863 menciones en 14 capítulos · la última, 8 · Nora (III)</p>
+            </section>
+            <section>
+              <h3>Fuente</h3>
+              <p class="vv-meta" style="margin: 0;">raices/personajes/nora-vance.md · sustituye a la ficha 04 de la biblia</p>
             </section>
           </aside>
-        </div>
-        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; padding-top: 8px;">
-          <section style="grid-column: span 2; display: flex; flex-direction: column; gap: 10px;">
-            <div style="display: flex; align-items: baseline; gap: 8px;">
-              <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Menciones</h2>
-              <span class="vv-meta">por nombre y alias · 12 en 5 capítulos</span>
-            </div>
-            <div style="display: flex; flex-direction: column;">
-              <sc-for list="{{mentions}}" as="m" hint-placeholder-count="4">
-                <a href="#" style="display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 16px; padding: 10px 0; border-top: 1px solid var(--vv-line); text-decoration: none; color: inherit;">
-                  <span class="vv-meta">{{m.where}}</span>
-                  <span style="font-family: var(--vv-font-prose); font-size: 14px; line-height: 22px; color: var(--vv-ink-2);">{{m.text}}</span>
-                </a>
-              </sc-for>
-            </div>
-          </section>
-          <section style="display: flex; flex-direction: column; gap: 10px;">
-            <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Historial</h2>
-            <span class="vv-meta">Verificada por ti el 21 de noviembre</span>
-          </section>
         </div>
       </div>
     </main>
   </div>
-
-  <dc-import name="BarraEstado" ai="Claude · listo" ai-tone="success" hint-size="100%,32px"></dc-import>
+  <dc-import name="PropEstado" ia="listo" salud="ok" faltas="" hint-size="100%,28px"></dc-import>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 900}}'>
 class Component extends DCLogic {
   renderVals() {
-    return {
-      mentions: [
-        { where: 'Ep. 3 · Cap. 5 · (II)', text: '…allí seguía el fajo de cartas, atado con un cordel que ya no aguantaba otro nudo.' },
-        { where: 'Ep. 3 · Cap. 4', text: 'Escondió las cartas en la lata de galletas del armario.' },
-        { where: 'Ep. 2 · Cap. 3', text: 'El fajo apareció un día en la barca, sin remitente.' },
-        { where: 'Ep. 1 · Cap. 2', text: 'Las cartas venían sin remite y con un sello de otro puerto.' }
-      ]
-    };
+    return {};
   }
 }
 </script>

@@ -1,0 +1,23 @@
+@if (outside.shown() === 'card' && words(); as said) {
+  <section class="vv-cf" role="status" [attr.aria-label]="copy.region">
+    <div class="vv-cf-h">
+      <div class="said"><b>{{ said.title }}</b><small>{{ said.body }}</small></div>
+      <ki-icon-button variant="quaternary" size="xs" [label]="copy.close" (click)="outside.close()"><ki-icon name="x" /></ki-icon-button>
+    </div>
+    <vv-outside-rows [rows]="listed()" [few]="few()" (openText)="openText.emit($event)" />
+    @if (!few()) {
+      <div class="vv-cf-f foot"><ki-button variant="quaternary" size="xs" (click)="openList.emit()">{{ seeAll() }}</ki-button></div>
+    }
+    @if (acts(); as row) {
+      <div class="vv-cf-f foot">
+        @if (row.change === 'changed') {
+          <ki-button variant="quaternary" size="xs" [attr.aria-expanded]="passages() !== null" (click)="outside.toggle(row)">{{ passages() === null ? copy.seeChanges : copy.hide }}</ki-button>
+        }
+        <vv-outside-actions [row]="row" />
+        @if (passages(); as shown) { <vv-outside-passages class="alone" [passages]="shown" /> }
+      </div>
+    }
+  </section>
+} @else if (outside.shown() === 'line') {
+  <ki-button class="line" variant="quaternary" size="xs" (click)="outside.look()"><ki-icon slot="start" name="history" />{{ line() }}</ki-button>
+}

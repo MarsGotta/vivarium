@@ -1,0 +1,17 @@
+@for (line of lines(); track line.row.id) {
+  <div class="vv-cf-f">
+    <div class="vv-cf-r">
+      <ki-icon [name]="line.row.icon" aria-hidden="true" />
+      <span class="name">{{ line.row.full }} <small>{{ line.state }}</small></span>
+      <ki-button variant="quaternary" size="xs" [attr.aria-label]="line.button + ': ' + line.row.full" [attr.aria-expanded]="line.row.change === 'new' ? null : line.shown" (click)="press(line.row)">{{ line.button }}</ki-button>
+    </div>
+    @if (line.passages; as passages) {
+      @if (line.why) {
+        <p class="vv-cf-d field">{{ line.why }}</p>
+        <vv-outside-actions class="vv-cf-a" [row]="line.row" />
+      } @else {
+        <vv-outside-passages [passages]="passages" />
+      }
+    }
+  </div>
+}

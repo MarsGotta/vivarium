@@ -11,7 +11,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
 import { makeListenSpace, openListenPart } from '../support/listen.mjs';
 import { marks } from '../support/mentions.mjs';
-import { pressComprobar, pressInPanel, waitForResult } from '../support/norm.mjs';
+import { pressReview, pressInPanel, waitForResult } from '../support/norm.mjs';
 import { LEAVES } from '../support/publish.mjs';
 import { ROOTS } from '../support/roots.mjs';
 import { removeSpace, text } from '../support/space.mjs';
@@ -99,7 +99,7 @@ test('comments-9 · a comment stands on a word of a table header, with no place 
 
 test('norm-15 · the slips in a heading, a list item and a quote are underlined where they are written and fixed in place', async (t) => {
   const { dir, browser } = await opened(t);
-  await pressComprobar(browser);
+  await pressReview(browser);
   await waitForResult(browser);
   const found = await eventually(() => underlined(browser, '.tiptap .vv-norm'), (items) => items.length === 3, { message: 'three slips are underlined' });
   assert.deepEqual(found.sort(), ['  ', '"siempre"', '...'].sort());

@@ -21,11 +21,13 @@ export function needsSearch(entry: Pick<NotebookEntry, 'retired' | 'phrases'>): 
 }
 
 /** The places of the work's search that tell one of an entry's own phrases, with only those sentences; never the entry's own file. */
-export function placesTelling(places: readonly RetiredPlace[], entry: Pick<NotebookEntry, 'id' | 'phrases'>): readonly RetiredPlace[] {
+export function placesTelling(places: readonly RetiredPlace[], entry: Pick<NotebookEntry, 'id' | 'phrases' | 'kept'>): readonly RetiredPlace[] {
   const own = new Set(entry.phrases.map((phrase) => phrase.toLocaleLowerCase('es')));
+  // What the author said already tells it right («Ya está en el texto») is not asked about again.
+  const kept = new Set(entry.kept);
   return places
     .filter((place) => place.id !== entry.id)
-    .map((place) => ({ ...place, hits: place.hits.filter((hit) => own.has(hit.phrase.toLocaleLowerCase('es'))) }))
+    .map((place) => ({ ...place, hits: place.hits.filter((hit) => own.has(hit.phrase.toLocaleLowerCase('es')) && !kept.has(`${place.id}#${hit.phrase}`)) }))
     .filter((place) => place.hits.length > 0);
 }
 
@@ -85,4 +87,11 @@ export function pendingWhere(places: readonly RetiredPlace[], work: WorkPlaces):
 /** Every place that still tells what a decision replaced, named as a line names it: parts, notes, documents, roots, entries. */
 export function placesAffected(places: readonly RetiredPlace[], work: WorkPlaces): string[] {
   return places.map((place) => placeName(place, work));
+}
+
+/** The entries with the ones about the same part together, in the order each part first appears. */
+export function byPart<T extends Pick<NotebookEntry, 'about'>>(entries: readonly T[]): T[] {
+  const first = new Map<string | null, number>();
+  entries.forEach((entry, at) => first.has(entry.about) || first.set(entry.about, at));
+  return [...entries].sort((a, b) => (first.get(a.about) ?? 0) - (first.get(b.about) ?? 0));
 }

@@ -25,7 +25,7 @@ pub(crate) const WORK_FILES: [&str; 5] = [
 ];
 
 /// A local condition the author can resolve without changing their prose automatically.
-#[derive(Serialize, TS)]
+#[derive(Clone, Serialize, TS)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
@@ -36,6 +36,12 @@ pub enum HealthFinding {
     MissingFile { path: String },
     /// A root needs valid YAML and a type.
     MalformedRoot { path: String },
+    /// What another program left in a text of the open work cannot be read: the last good one is shown meanwhile.
+    Unreadable {
+        place: PlaceKind,
+        id: String,
+        title: String,
+    },
     /// A local link does not resolve within the work.
     BrokenLink {
         root_id: String,

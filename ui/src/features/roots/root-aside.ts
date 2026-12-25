@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, resource } from '@angular/core';
 import { es, fill } from '../../copy/es';
 import { Engine } from '../../engine/engine.service';
+import { RootKept } from './root-kept';
 import { rootHistory } from '../../rules/roots';
 import { RootStore } from '../../state/root.store';
 import { WorkStore } from '../../state/work.store';
@@ -20,6 +21,7 @@ function shortOf(day: Date, thisYear: number): string {
 @Component({
   selector: 'vv-root-aside',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RootKept],
   templateUrl: './root-aside.html',
   styleUrl: './root-aside.css',
 })
@@ -37,6 +39,12 @@ export class RootAside {
       return work ? { work, root: this.rootId() } : undefined;
     },
     loader: ({ params }) => this.engine.rootVersions(params.work, params.root).then((list) => list.versions),
+  });
+  /** The sections of the root that keep facts and are no field of its sheet («Citas guardadas»). */
+  protected readonly sections = computed(() => {
+    const fields = new Set((this.roots.view()?.fields ?? []).map((row) => row.field.label));
+    const kept = this.roots.kept.hasValue() ? this.roots.kept.value() : [];
+    return [...new Set(kept.map((fact) => fact.heading).filter((heading) => heading && !fields.has(heading)))];
   });
   protected readonly lines = computed(() => {
     const history = this.versions.hasValue() ? rootHistory(this.versions.value()) : null;

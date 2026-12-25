@@ -1,9 +1,8 @@
 // Ramas: the tree of the open work as the phone and the tablet list it, from the payloads the Mac's navigator gets.
-import { es } from '@ui/copy/es';
 import { plainText } from '@ui/rules/plain';
 import { branches, sync } from './copy';
 import type { BranchNode, Resume, TypeInfo, WorkSummary, WorkView } from './payload';
-import { publishedLine, unitCounts, unitOf } from './library';
+import { unitOf } from './library';
 
 export interface FollowCard {
   readonly eyebrow: string;
@@ -12,23 +11,6 @@ export interface FollowCard {
   /** The first line of «Dónde estamos» in plain words, when the work has it. */
   readonly line: string | null;
   readonly branchId: string | null;
-}
-
-export interface OutlineLine {
-  readonly id: string;
-  readonly name: string;
-  readonly waits: boolean;
-  /** «9 episodios · 17 de 41 partes publicadas». */
-  readonly meta: string;
-}
-
-/** A document of the work that opens as a view: the Semilla and the Tono hang from the tree as the desktop lists them. */
-export interface DocumentLine {
-  readonly kind: 'zeed' | 'tone';
-  readonly name: string;
-  readonly icon: string;
-  /** Both devices changed it, and it waits for her choice. */
-  readonly waits: boolean;
 }
 
 export interface BranchRow {
@@ -53,9 +35,6 @@ const NOTHING_WAITS: Waits = () => false;
 export interface RamasModel {
   readonly title: string;
   readonly follow: FollowCard | null;
-  readonly outline: OutlineLine | null;
-  /** The Semilla and the Tono, when the work has them. */
-  readonly documents: readonly DocumentLine[];
   /** «Episodios y partes». */
   readonly heading: string;
   readonly rows: readonly BranchRow[];
@@ -137,24 +116,6 @@ function holds(nodes: readonly BranchNode[], node: BranchNode, unit: TypeInfo | 
   return `${inside.length} ${inside.length === 1 ? unit.noun : unit.plural}`;
 }
 
-function outlineOf(view: WorkView, summary: WorkSummary, waits: Waits): OutlineLine | null {
-  const document = view.documents.find((item) => item.kind === 'outline');
-  if (!document) return null;
-  const unit = unitOf(view);
-  const { done, total } = unitCounts(view);
-  const meta = [summary.outline, unit && total > 0 ? publishedLine(done, total, unit) : null].filter(Boolean).join(' · ');
-  return { id: document.id, name: document.name ?? branches.fallbackOutline, meta, waits: waits(document.id) };
-}
-
-const DOCUMENT_ICONS = { zeed: 'sprout', tone: 'audio-lines' } as const;
-
-function documentsOf(view: WorkView, waits: Waits): DocumentLine[] {
-  return (['zeed', 'tone'] as const).flatMap((kind) => {
-    const found = view.documents.find((item) => item.kind === kind);
-    return found ? [{ kind, name: found.name ?? es.documents[kind], icon: DOCUMENT_ICONS[kind], waits: waits(found.id) }] : [];
-  });
-}
-
 /** «Episodios y partes»: the outermost level and the one that is published. */
 export function headingOf(view: WorkView): string {
   const outer = view.nodes.find((node) => node.depth === 0)?.level;
@@ -181,8 +142,6 @@ export function ramasModel(
           branchId: resume?.follow?.branchId ?? null,
         }
       : null,
-    outline: outlineOf(view, summary, waits),
-    documents: documentsOf(view, waits),
     heading: headingOf(view),
     rows: visibleRows(view.nodes, open, unitOf(view), waits),
   };

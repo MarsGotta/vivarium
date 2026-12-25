@@ -60,4 +60,14 @@ h2 {
 .polish {
   display: block;
   padding-top: 6px;
+  --ki-switch-label-font-size: var(--vv-text-ui);
+}
+
+/* AprobarEstados, «El ajuste»: the name of the setting in semibold, what it does in normal weight. */
+.polish::part(label) {
+  font-weight: 600;
+}
+
+.polish::part(help) {
+  font-weight: 400;
 }

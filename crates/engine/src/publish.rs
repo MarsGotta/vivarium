@@ -24,10 +24,12 @@ use std::{
 
 use vivarium_core::{Document, Kit, RootHeader, is_published, mark_published, split};
 
+use crate::additions::{draft_facts, firm};
 use crate::comments::{CommentEditState, CommentPlacement};
 use crate::engine::{Open, advance_review, blocks_of, reading_minutes};
 use crate::error::EngineError;
-use crate::kit::{preparation, publish_facts};
+use crate::kit::{additions, preparation, publish_facts};
+use crate::knowers;
 use crate::payload::{BlockEdit, PublishOutcome, PublishReceipt};
 use crate::roots::{link_path, reference_path, root_sources};
 use crate::store::{self, Stamp, Store};
@@ -50,38 +52,40 @@ pub(crate) fn established_facts(
             .find(|root| root.id == id)
             .map_or_else(|| id.to_owned(), |root| root.name.clone())
     };
-    let columns = preparation.knowledge_columns;
-    let sources = ["resource".to_owned()];
+    let config = additions(kit);
     let mut facts: Vec<String> = Vec::new();
     for root in &roots {
         let Some(header) = RootHeader::read(split(&root.source).front) else {
             continue;
         };
-        let known = header
-            .records(&preparation.knowledge, &columns)
+        let known = knowers::entries(&header, &preparation.knowledge)
             .into_iter()
-            .filter_map(|row| match row.as_slice() {
-                [Some(who), Some(since)]
-                    if reference(&root.id, since).as_deref() == Some(branch_id) =>
-                {
-                    reference(&root.id, who)
-                }
-                _ => None,
+            .filter(|line| {
+                line.since
+                    .is_some_and(|since| reference(&root.id, since).as_deref() == Some(branch_id))
             })
-            .map(|who| {
-                words
-                    .known_by
-                    .replace("{who}", &name_of(&who))
-                    .replace("{what}", &root.name)
+            .filter_map(|line| {
+                let said = if line.suspects {
+                    &words.suspects
+                } else {
+                    &words.known_by
+                };
+                let who = reference(&root.id, line.who)?;
+                Some(
+                    said.replace("{who}", &name_of(&who))
+                        .replace("{what}", &root.name),
+                )
             });
         let sourced = header
-            .records("sources", &sources)
+            .records("sources", &["resource".to_owned()])
             .into_iter()
             .filter_map(|row| row.into_iter().flatten().next().map(str::to_owned))
             .filter_map(link_path)
             .filter(|path| reference(&root.id, path).as_deref() == Some(branch_id))
             .map(|_| words.sourced.replace("{name}", &root.name));
-        for fact in known.chain(sourced) {
+        let added = (!draft_facts(root, branch_id, &config).is_empty())
+            .then(|| words.sourced.replace("{name}", &root.name));
+        for fact in known.chain(sourced).chain(added) {
             if !facts.contains(&fact) {
                 facts.push(fact);
             }
@@ -211,6 +215,9 @@ fn write_mark(
     };
     hold_write();
     open.write_from(store, marked.source(), base)?;
+    if let Ok(directory) = store::Directory::open(work) {
+        firm(store, &directory, &open.branch_id, &additions(kit));
+    }
     advance_review(review, store, &revision);
     Ok(marked)
 }

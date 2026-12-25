@@ -89,14 +89,38 @@ export function press(browser, label, nth = 0) {
   return page(browser, 'click', label, null, nth);
 }
 
-/** Types in the field the voice screen opened, as the author does. */
-export function writeInField(browser, value) {
-  return browser.execute((text) => {
-    const field = document.querySelector('vv-voice textarea');
-    field.value = text;
-    field.dispatchEvent(new Event('input', { bubbles: true }));
-  }, value);
+/** A text of the voice, by its accessible name: «Cómo es», «Cuándo no», what the author declares. */
+const field = (label) => `vv-voice vv-voice-field [contenteditable][aria-label="${label}"]`;
+
+/** Writes `value` over what a field of the voice holds, as the author does (E77: no «Guardar», it saves by itself). */
+export async function writeInField(browser, label, value) {
+  await eventually(() => browser.execute((selector, text) => {
+    const found = document.querySelector(selector);
+    if (!found) return false;
+    found.focus();
+    getSelection().selectAllChildren(found);
+    document.execCommand('insertText', false, text);
+    return true;
+  }, field(label), value), Boolean, { message: `the field «${label}»` });
 }
+
+/** What a field of the voice shows, or null while it is not there. */
+export const fieldWords = (browser, label) => browser.execute((selector) => document.querySelector(selector)?.innerText.trim() ?? null, field(label));
+
+/** Presses the control of Tu voz that says `words`, or is named so. */
+export async function pressIn(browser, words, scope = 'vv-voice') {
+  await eventually(() => browser.execute((within, wanted) => {
+    const controls = [...document.querySelectorAll(`${within} button, ${within} ki-button, ${within} ki-icon-button, ${within} a, ${within} ki-menu-item, ${within} ki-radio`)];
+    const found = controls.find((item) => [item.textContent, item.getAttribute('label'), item.getAttribute('aria-label')]
+      .some((said) => said?.replace(/\s+/g, ' ').trim() === wanted));
+    if (!found) return false;
+    found.click();
+    return true;
+  }, scope, words), Boolean, { message: `«${words}» on Tu voz` });
+}
+
+/** Leaves Tu voz, or the page of it, with Escape. */
+export const escapeVoice = (browser) => browser.execute(() => document.querySelector('vv-voice').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
 
 export const logOf = (source) => source.split('\n').filter((line) => line.startsWith('- ')).map((line) => line.slice(2).split(' · '));
 

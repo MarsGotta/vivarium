@@ -1,5 +1,5 @@
 // gdd:media-16 — Media and the blocks' handles work together: a picture has its handle and can be dragged to another place, «+» opens a
-// «/» menu that offers «Imagen o archivo» in a root, a drop of Finder files still inserts media while the grip drags a block, and the
+// «/» menu that offers «Imagen» in a root, a drop of Finder files still inserts media while the grip drags a block, and the
 // grip's drop line is the block's own, apart from the moss line of a file.
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -67,7 +67,7 @@ test('media-16 · a picture has the blocks\' handle, and dragging its grip moves
     assert.ok(lines.indexOf('![Nora en la ventana](nora-vance.assets/ventana.png)') < before.split('\n\n').indexOf('![Nora en la ventana](nora-vance.assets/ventana.png)'));
   }));
 
-test('media-16 · «+» opens the «/» menu with «Imagen o archivo» in a root, and files dropped from Finder still arrive as blocks', () =>
+test('media-16 · «+» opens the «/» menu with «Imagen» in a root, and files dropped from Finder still arrive as blocks', () =>
   inRoot(async ({ browser, space, file }) => {
     await hoverBlock(browser, 1);
     await browser.execute(() => document.querySelector('.vv-handle-add').click());
@@ -76,7 +76,7 @@ test('media-16 · «+» opens the «/» menu with «Imagen o archivo» in a root
       (rows) => rows.length > 0,
       { message: 'the «/» menu' },
     );
-    assert.ok(options.includes('Imagen o archivo'), options.join(' | '));
+    assert.ok(options.includes('Imagen'), options.join(' | '));
     await browser.keys('Escape');
     await browser.execute(() => document.execCommand('delete'));
     const count = (await blocks(browser)).filter((block) => block === 'media').length;

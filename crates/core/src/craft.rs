@@ -62,7 +62,8 @@ impl Document {
     pub fn craft_with(&self, tracked: &[String]) -> Craft {
         let mut tally = Tally::new(tracked);
         for (block_index, block) in self.blocks().iter().enumerate() {
-            if block.kind != BlockKind::Paragraph && !fixed_is_prose(self.text_of(block)) {
+            let prose = block.kind == BlockKind::Paragraph || fixed_is_prose(self.text_of(block));
+            if !prose || self.work_block(block).is_some() {
                 continue;
             }
             let prose: String = publishing_runs(self.text_of(block))
@@ -239,7 +240,7 @@ fn flat_runs(sentences: &[(usize, usize, usize)]) -> Vec<FlatRun> {
     runs
 }
 
-fn dialogue_words(prose: &str) -> usize {
+pub(crate) fn dialogue_words(prose: &str) -> usize {
     let mut in_dialogue = false;
     let mut speaking = false;
     let mut words = 0;
@@ -321,7 +322,7 @@ const STOPWORDS: [&str; 51] = [
 
 /// Which way of counting the rest of a craft is in force (what a name, a dialogue tag or a quoted line adds to the
 /// repetitions). Raise it when `Document::craft_with` counts differently, so that a craft kept in a cache is measured again.
-const MEASURE: u32 = 4;
+const MEASURE: u32 = 5;
 
 /// A token for the rules that measure a craft: the stop words and the way of counting. A craft kept in the index carries
 /// it, so that a part whose text has not changed is still measured again when the rules did.
@@ -337,7 +338,7 @@ pub fn craft_rules() -> String {
 }
 
 /// Whether a word says something of its own: not a short one, a function word or the verb of a dialogue tag.
-fn content_word(word: &str) -> bool {
+pub(crate) fn content_word(word: &str) -> bool {
     word.chars().count() > 2 && !STOPWORDS.contains(&word)
 }
 
@@ -438,7 +439,7 @@ mod tests {
         // The token of the rules in force at this writing: when the stop words or `MEASURE` change on purpose, this changes with them.
         assert_eq!(
             craft_rules(),
-            "2f869ed4bae67c8c",
+            "656d9fa764cc9265",
             "the rules that measure a craft changed: update the token here and the crafts in every index are measured again"
         );
     }

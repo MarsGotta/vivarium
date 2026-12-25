@@ -66,6 +66,12 @@ fn fill_archive(work: &Path) -> Test {
     put(work, MOTIF, MOTIF_TEXT)?;
     put(work, CANONICAL, CANONICAL_TEXT)?;
     put(work, TAKEN, TAKEN_TEXT)?;
+    // A file a note keeps beside it, like a picture: it is no note of the archive, whatever its header says.
+    put(
+        work,
+        "archive/notas/los-faroles.assets/copia.md",
+        MOTIF_TEXT,
+    )?;
     put(
         work,
         "archive/notas/sin-tipo.md",

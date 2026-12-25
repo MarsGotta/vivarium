@@ -5,12 +5,13 @@ import type { RootSummary } from '../../engine/bindings';
 import { BranchDialogs } from '../../state/branch-dialogs';
 import { type RootDialog } from '../../state/root.store';
 import { WorkStore } from '../../state/work.store';
+import { Waits } from '../../shared/waits';
 
 /** The two small dialogs of the roots: «Nueva relación» and «Marcar como obsoleta…». */
 @Component({
   selector: 'vv-root-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiInput, KiOption, KiSelect],
+  imports: [KiButton, KiInput, KiOption, KiSelect, Waits],
   templateUrl: './root-dialog.html',
   styleUrl: './root-dialog.css',
 })

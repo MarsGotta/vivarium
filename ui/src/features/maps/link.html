@@ -11,7 +11,7 @@
   @if (suggestions().length) {
     <div class="usual" role="group" [attr.aria-label]="copy.suggestions">
       @for (word of suggestions(); track word) {
-        <ki-button variant="secondary" size="xs" [disabled]="busy()" (click)="use(word)">{{ word }}</ki-button>
+        <ki-button variant="secondary" size="xs" [waits]="busy()" (click)="use(word)">{{ word }}</ki-button>
       }
     </div>
   }
@@ -24,12 +24,12 @@
     <span class="vv-meta" role="status">{{ copy.failed }}</span>
   }
   <div class="actions">
-    <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="cancelled.emit()">{{ copy.cancel }}</ki-button>
+    <ki-button variant="quaternary" size="sm" [waits]="busy()" (click)="cancelled.emit()">{{ copy.cancel }}</ki-button>
     @if (between()) {
-      <ki-button variant="secondary" size="sm" [disabled]="busy() || !target()" (click)="save(false)">{{ copy.onlyLink }}</ki-button>
-      <ki-button variant="primary" size="sm" [disabled]="busy() || !target()" (click)="save(true)">{{ copy.newRelation }}</ki-button>
+      <ki-button variant="secondary" size="sm" [disabled]="!target()" [waits]="busy()" (click)="save(false)">{{ copy.onlyLink }}</ki-button>
+      <ki-button variant="primary" size="sm" [disabled]="!target()" [waits]="busy()" (click)="save(true)">{{ copy.newRelation }}</ki-button>
     } @else {
-      <ki-button variant="primary" size="sm" [disabled]="busy() || !target()" (click)="save(false)">{{ copy.save }}</ki-button>
+      <ki-button variant="primary" size="sm" [disabled]="!target()" [waits]="busy()" (click)="save(false)">{{ copy.save }}</ki-button>
     }
   </div>
 </div>

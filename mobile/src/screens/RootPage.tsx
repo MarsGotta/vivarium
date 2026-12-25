@@ -13,7 +13,7 @@ import { useReads } from '../lib/use-roots';
 import { useSpace } from '../lib/space-context';
 import { ai as aiWords, roots as copy } from '../model/copy';
 import { rootChatPart } from '../model/entries';
-import { PANEL, SIDEBAR, panelPlacement, shellFor } from '../model/layout';
+import { PANEL, SIDEBAR, shellFor } from '../model/layout';
 import { relationModel, type RelationModel } from '../model/relation';
 import { rootCard, type FieldLine, type RootCardModel } from '../model/root-card';
 import {
@@ -27,11 +27,13 @@ import {
   readTogether,
   type RootsReads,
 } from '../model/roots-reads';
+import { BarButton, WideBar } from '../shell/bar';
 import { NavBar, PhoneBody, PhoneScreen } from '../shell/phone';
+import { usePanelPlacement, useSide } from '../shell/side';
 import { Detail } from '../shell/wide';
 import { usePalette } from '../theme/palette';
 import { Group, IconButton, Row, Sec, Foot } from '../ui/kit';
-import { Bars, BarButton, BarTitle, DetailBar, Hero, Ini, Kv, Tags } from '../ui/roots-kit';
+import { Bars, BarTitle, Hero, Ini, Kv, Tags } from '../ui/roots-kit';
 import { RootChat } from './RootChat';
 import { openRoot } from './Roots';
 
@@ -226,17 +228,18 @@ function CardColumns({ model, work, tones, columns }: { model: RootCardModel; wo
 
 function CardWide({ model, work, tones }: { model: RootCardModel; work: string; tones: readonly string[] }) {
   const { width } = useWindowDimensions();
+  const { shown } = useSide();
+  const placement = usePanelPlacement();
   const asking = useAsking(work);
   const chat = asking.open && asking.part !== null;
   // Beside the sidebar (and the chat's column, while it is open) the detail may be too narrow for two columns (an iPad held upright):
   // the connections then go under the sheet.
-  const columns = width - SIDEBAR - (chat && panelPlacement(width) === 'beside' ? PANEL : 0) >= 760;
+  const columns = width - (shown ? SIDEBAR : 0) - (chat && placement === 'beside' ? PANEL : 0) >= 760;
   return (
     <Detail tone="window" testID="raiz">
-      <DetailBar crumb={model.back} title={model.name}>
-        <BarButton label={copy.card.seeOnMap} icon="waypoints" onPress={() => seeOnMap(work, model.id)} testID="bar-map" />
+      <WideBar crumb={model.back} title={model.name} centre={model.id} panel={chat}>
         <BarButton label={es.roots.askAi} icon="sparkles" disabled={asking.part === null} onPress={() => asking.setOpen(!asking.open)} testID="bar-ask" />
-      </DetailBar>
+      </WideBar>
       <View style={{ flex: 1, flexDirection: 'row' }}>
         <CardColumns model={model} work={work} tones={tones} columns={columns} />
         {chat && asking.part ? <RootChat work={work} part={asking.part} name={model.name} wide onClose={() => asking.setOpen(false)} launchAsk={asking.launchAsk} /> : null}
@@ -315,7 +318,7 @@ function RelationPhone({ model, work, tones }: { model: RelationModel; work: str
 function RelationWide({ model, work, tones }: { model: RelationModel; work: string; tones: readonly string[] }) {
   return (
     <Detail tone="window" testID="relacion">
-      <DetailBar crumb={model.back} title={model.name} />
+      <WideBar crumb={model.back} title={model.name} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 24 }}>
         <View style={{ maxWidth: 720, width: '100%', alignSelf: 'center' }}>
           <RelationBody model={model} work={work} tones={tones} />
@@ -345,7 +348,7 @@ export function RootPage() {
   if (!work || page.kind === 'missing') {
     return wide ? (
       <Detail tone="window" testID="raiz">
-        <DetailBar title="" />
+        <WideBar title="" />
         <Text style={{ padding: 28, color: p.ink3 }}>{copy.missing}</Text>
       </Detail>
     ) : (

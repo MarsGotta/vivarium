@@ -1,5 +1,5 @@
 // What the scene checks share: the prepared Tidewater space whose part 2 holds four scenes that disagree about
-// the story's time and about who knows what (fixtures/scene-story), and what the author sees of them in Comprobar.
+// the story's time and about who knows what (fixtures/scene-story), and what the author sees of them in «Revisar».
 //
 // Part 2 (the draft): scene 1 on the 16th at 20:30, where Nora asks about the cartas before the scene where she
 // learns of them and Iris asks for the fajo though the author says she does not know it, and Mara says «Ris», a
@@ -9,7 +9,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { FIXTURES, PART_2 } from './paths.mjs';
 import { languageApp, languageSpace } from './language.mjs';
-import { pressComprobar, waitForResult } from './norm.mjs';
+import { pressReview, waitForResult } from './norm.mjs';
 import { eventually, openBranch, openWork } from './ui.mjs';
 
 export { PART_2 };
@@ -45,9 +45,9 @@ export async function storyApp(t, space, options, word = 'Nora llegó al muelle'
   return app;
 }
 
-/** Presses «Comprobar» and waits until the cards of the scenes have been read. */
+/** Opens «Revisar» and waits until the cards of the scenes have been read. */
 export async function checked(browser) {
-  await pressComprobar(browser);
+  await pressReview(browser);
   await waitForResult(browser);
   return eventually(() => cards(browser), (list) => list.length > 0, { message: 'the cards of the scenes' });
 }

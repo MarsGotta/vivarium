@@ -8,7 +8,7 @@
     </div>
   }
   @if (store.loading()) {
-    <p class="vv-meta" role="status">{{ copy.loading }}</p>
+    <vv-wait [label]="copy.loading" (retry)="store.refresh()" />
   } @else if (store.unavailable() && !store.context()) {
     <p class="vv-meta" role="status">{{ copy.failed }}
       <ki-button variant="secondary" size="xs" (click)="store.refresh()">{{ copy.retry }}</ki-button>

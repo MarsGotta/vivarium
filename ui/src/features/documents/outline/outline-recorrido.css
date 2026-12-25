@@ -2,18 +2,13 @@
 vv-outline-recorrido { display: block; }
 vv-outline-recorrido .de-head { display: flex; align-items: flex-end; gap: 32px; }
 vv-outline-recorrido .de-intro { min-width: 0; }
-vv-outline-recorrido .de-eyebrow { margin: 0; display: flex; align-items: center; gap: 6px; }
-vv-outline-recorrido .de-eyebrow-icon { width: 14px; height: 14px; color: var(--vv-moss); }
-vv-outline-recorrido .de-title { margin: 2px 0 0; font-family: var(--vv-font-prose); font-size: 32px; line-height: 40px; font-weight: 500; letter-spacing: -0.01em; color: var(--vv-ink); }
-vv-outline-recorrido .de-sum { margin: 4px 0 0; font-family: var(--vv-font-prose); font-size: 16px; line-height: 26px; color: var(--vv-ink-2); max-width: 680px; }
-vv-outline-recorrido .de-stats { margin-left: auto; display: flex; gap: 24px; align-items: flex-end; flex: none; }
-vv-outline-recorrido .de-stat b { display: block; font-family: var(--vv-font-prose); font-size: 26px; line-height: 30px; font-weight: 500; color: var(--vv-ink); font-variant-numeric: tabular-nums; }
-vv-outline-recorrido .de-stat span { font-size: 12px; color: var(--vv-ink-3); }
-vv-outline-recorrido .de-pub { width: 190px; }
-vv-outline-recorrido .de-pub-row { display: flex; justify-content: space-between; }
+vv-outline-recorrido .de-title { margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500; color: var(--vv-ink); }
+vv-outline-recorrido .de-sum { margin: 2px 0 0; font-family: var(--vv-font-prose); font-size: 16px; line-height: 26px; color: var(--vv-ink-2); max-width: 680px; }
+vv-outline-recorrido .de-stats { margin-left: auto; display: flex; gap: 24px; align-items: center; flex: none; font-size: 12px; color: var(--vv-ink-3); }
+vv-outline-recorrido .de-pub { width: 210px; }
+vv-outline-recorrido .de-pub-row { display: flex; justify-content: space-between; gap: 12px; }
 vv-outline-recorrido .de-pub-n { font-variant-numeric: tabular-nums; }
 vv-outline-recorrido .de-progress { margin-top: 6px; display: block; }
-vv-outline-recorrido .de-range { display: block; margin-top: 6px; }
 vv-outline-recorrido .de-card { margin-top: 16px; padding: 12px 20px 12px; background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px; }
 vv-outline-recorrido .de-card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 2px; }
 vv-outline-recorrido .de-grid { display: grid; grid-template-columns: 150px repeat(9, minmax(0, 1fr)); align-items: center; }
@@ -64,19 +59,26 @@ vv-outline-recorrido .de-lane[data-c="on"] .de-mk[data-v="2"] { background: var(
 vv-outline-recorrido .de-key { position: relative; z-index: 1; width: 20px; height: 20px; border-radius: 50%; background: var(--vv-leaf); color: var(--vv-hilo-2); display: flex; align-items: center; justify-content: center; }
 vv-outline-recorrido .de-key ki-icon { width: 12px; height: 12px; }
 vv-outline-recorrido .de-parts { display: flex; justify-content: center; gap: 3px; flex-wrap: wrap; padding: 0 4px; }
-vv-outline-recorrido .de-sq { width: 10px; height: 10px; border-radius: 2px; box-sizing: border-box; border: 1.5px solid var(--vv-ink-4); }
+vv-outline-recorrido .de-sq { display: block; width: 10px; height: 10px; border-radius: 2px; box-sizing: border-box; border: 1.5px solid var(--vv-ink-4); }
 vv-outline-recorrido .de-sq[data-st="pub"] { background: var(--vv-ink-3); border-color: var(--vv-ink-3); }
 vv-outline-recorrido .de-sq[data-st="bor"] { border-color: var(--vv-ink-3); background: linear-gradient(90deg, var(--vv-ink-3) 50%, transparent 50%); }
 vv-outline-recorrido .de-legend { display: flex; gap: 16px; align-items: center; font-size: 11px; color: var(--vv-ink-3); margin-left: auto; }
 vv-outline-recorrido .de-legend > span { display: inline-flex; align-items: center; gap: 5px; }
-vv-outline-recorrido .de-empty { margin: 8px 0 4px; }
-vv-outline-recorrido .de-sec { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
+vv-outline-recorrido .de-sec { position: relative; display: flex; align-items: center; gap: 10px; margin-top: 16px; }
 vv-outline-recorrido .de-actions { margin-left: auto; display: flex; gap: 4px; }
-vv-outline-recorrido .de-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
-vv-outline-recorrido .de-part { display: flex; flex-direction: column; gap: 8px; padding: 12px; min-height: 118px; box-sizing: border-box; background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 10px; color: inherit; min-width: 0; }
+vv-outline-recorrido .de-strip { display: flex; margin-top: 10px; overflow-x: auto; padding: 3px; margin-inline: -3px; }
+vv-outline-recorrido vv-outline-unit { display: contents; }
+vv-outline-recorrido .de-gap { flex: 0 0 14px; }
+vv-outline-recorrido .de-mas { flex: 0 0 14px; display: flex; align-items: center; justify-content: center; padding: 0; color: var(--vv-moss); }
+vv-outline-recorrido .de-mas ki-icon { width: 14px; height: 14px; opacity: 0; }
+vv-outline-recorrido .de-mas:hover ki-icon,
+vv-outline-recorrido .de-mas:focus-visible ki-icon { opacity: 1; }
+vv-outline-recorrido .de-part { display: flex; flex-direction: column; gap: 8px; padding: 12px; flex: 1 1 0; min-width: 132px; min-height: 150px; box-sizing: border-box; background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 10px; color: inherit; transition: border-color 150ms ease-out; }
 vv-outline-recorrido .de-part:focus-visible { outline: 2px solid var(--vv-moss); outline-offset: 1px; }
 vv-outline-recorrido .de-part h3 { margin: 0; font-size: 13px; line-height: 18px; font-weight: 600; display: flex; align-items: center; gap: 6px; color: var(--vv-ink); }
-vv-outline-recorrido .de-part p { margin: 0; font-family: var(--vv-font-prose); font-size: 13px; line-height: 19px; color: var(--vv-ink-2); flex: 1; }
+vv-outline-recorrido .de-part:hover { border-color: var(--vv-line-2); }
+vv-outline-recorrido .de-part[data-ed] { border-color: var(--vv-moss); box-shadow: 0 0 0 3px var(--vv-moss-tint); }
+vv-outline-recorrido .de-part[data-changed] vv-outline-summary p { background: var(--vv-moss-tint); }
 vv-outline-recorrido .de-part footer { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--vv-ink-3); }
 vv-outline-recorrido .de-part[data-cur] { border-color: var(--vv-moss-line); box-shadow: 0 0 0 3px var(--vv-moss-tint); }
 vv-outline-recorrido .de-part[data-st="no"] { background: transparent; border-style: dashed; }
@@ -84,4 +86,43 @@ vv-outline-recorrido .vv-pov[data-h="0"] { background: var(--vv-sunk); color: va
 vv-outline-recorrido .de-rules { margin: 10px 0 0; padding: 12px 16px; list-style: none; display: grid; gap: 6px; background: var(--vv-panel); border-radius: 10px; font-size: 13px; line-height: 20px; color: var(--vv-ink-2); }
 vv-outline-recorrido .de-rule b { color: var(--vv-ink); font-weight: 600; }
 /* The parts of the Recorrido draw straight into its card and its column, as the board's markup does. */
-vv-outline-head, vv-outline-route, vv-outline-rows, vv-outline-lanes, vv-outline-strip, vv-outline-sentence { display: contents; }
+vv-outline-head, vv-outline-route, vv-outline-rows, vv-outline-lanes, vv-outline-strip, vv-outline-sentence, vv-outline-thread-form { display: contents; }
+vv-outline-recorrido .de-say p { transition: background-color 600ms ease-out; }
+@media (prefers-reduced-motion: reduce) { vv-outline-recorrido .de-say p { transition: none; } }
+vv-outline-recorrido .de-legend .de-chips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+vv-outline-recorrido .de-chip { min-height: 22px; font-size: 11px; cursor: default; }
+vv-outline-recorrido .de-new-thread ki-icon { width: 12px; height: 12px; }
+vv-outline-recorrido .de-stop:hover { background: var(--vv-panel); border-radius: 10px; }
+vv-outline-recorrido .de-stop.de-sel { background: var(--vv-moss-wash); }
+vv-outline-recorrido .de-cap { margin: 0; border: 0; cursor: default; }
+vv-outline-recorrido .de-cap:hover,
+vv-outline-recorrido .de-cap:focus-visible { box-shadow: 0 0 0 2px currentColor; }
+vv-outline-recorrido .de-unit { padding: 3px 1px; line-height: 0; }
+vv-outline-recorrido .de-units .de-parts { gap: 0; }
+vv-outline-recorrido .de-at { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; width: 26px; height: 20px; padding: 0; }
+vv-outline-recorrido .de-at:hover > span,
+vv-outline-recorrido .de-at:focus-visible > span { outline: 2px solid var(--vv-moss); outline-offset: 2px; }
+/* The card of a station, beside its heading. */
+vv-outline-recorrido vv-outline-station-card { position: absolute; right: 0; top: calc(100% + 6px); z-index: 15; }
+vv-outline-recorrido .de-station { width: 320px; box-sizing: border-box; display: grid; gap: 10px; padding: 14px; border-radius: 12px; background: var(--vv-raised); box-shadow: var(--vv-shadow-pop); }
+vv-outline-recorrido .de-station label { display: grid; gap: 4px; font-size: 12px; font-weight: 600; color: var(--vv-ink-2); }
+vv-outline-recorrido .de-station-foot { display: flex; justify-content: flex-end; }
+vv-outline-recorrido .de-input { box-sizing: border-box; width: 100%; height: 32px; padding: 0 10px; border: 1px solid var(--vv-line-2); border-radius: 8px; background: var(--vv-raised); color: var(--vv-ink); font: inherit; font-size: 13px; font-weight: 400; }
+vv-outline-recorrido .de-input:focus { outline: 2px solid var(--vv-moss); outline-offset: -1px; }
+vv-outline-recorrido .de-input.de-prose { font-family: var(--vv-font-prose); }
+/* A new thread. */
+vv-outline-recorrido .de-thread { border-top: 1px solid var(--vv-line); padding: 12px 0 4px; display: grid; gap: 10px; justify-items: start; }
+vv-outline-recorrido .de-thread .de-input { max-width: 380px; }
+vv-outline-recorrido .de-thread p { margin: 0; font-size: 13px; color: var(--vv-ink-2); }
+vv-outline-recorrido .de-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+vv-outline-recorrido .de-pick { display: grid; justify-items: center; gap: 2px; min-width: 30px; padding: 4px; border-radius: 6px; font-size: 11px; color: var(--vv-ink-3); }
+vv-outline-recorrido .de-pick:hover { background: var(--vv-panel); }
+vv-outline-recorrido .de-mark { width: 8px; height: 8px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--vv-line-2); }
+vv-outline-recorrido .de-mark[data-v="1"] { border: 0; background: var(--vv-ink-4); }
+vv-outline-recorrido .de-mark[data-v="2"] { width: 12px; height: 12px; border: 0; background: var(--vv-ink-2); }
+vv-outline-recorrido .de-mark[data-v="3"] { width: 14px; height: 14px; border: 3px solid var(--vv-leaf); background: var(--vv-hilo-2); }
+vv-outline-recorrido .de-buttons { display: flex; gap: 6px; }
+vv-outline-recorrido .de-nothing { margin-top: 10px; padding: 16px; border: 1px dashed var(--vv-line-2); border-radius: 10px; font-size: 13px; color: var(--vv-ink-2); }
+vv-outline-recorrido .de-nothing p { margin: 0 0 8px; }
+vv-outline-strip .de-keys { display: none; margin: 8px 0 0; }
+vv-outline-strip:has(.de-field) .de-keys { display: block; }

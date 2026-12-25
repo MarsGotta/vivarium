@@ -5,12 +5,12 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { waitForText } from '../support/claude-review.mjs';
 import { accept, pending, reopen, withClose } from '../support/cycle-close.mjs';
-import { pressComprobar, waitForResult } from '../support/norm.mjs';
+import { pressReview, waitForResult } from '../support/norm.mjs';
 import {
   authorFiles, changeCount, decisionText, DECISION, FIRST, inDecisions, IRIS, listedPlaces, openDecision,
   OUTLINE, PART_1, PART_2, pressChange,
 } from '../support/plot-decisions.mjs';
-import { pressWhenReady, startEntry } from '../support/notebook.mjs';
+import { openEntry, pressWhenReady, writeDecision } from '../support/notebook.mjs';
 import { editInput } from '../support/roots.mjs';
 import { snapshotDiff, text } from '../support/space.mjs';
 import { eventually, openBranch, page } from '../support/ui.mjs';
@@ -25,7 +25,7 @@ async function check(browser) {
   await page(browser, 'click', 'Ramas', 'navigator');
   await openBranch(browser, 'Parte (II)');
   await eventually(() => page(browser, 'shownText', 'editor'), (shown) => shown.includes('El muelle olía a sal'), { message: 'part 2' });
-  await pressComprobar(browser);
+  await pressReview(browser);
   await waitForResult(browser);
 }
 
@@ -34,15 +34,13 @@ test('decisions-1 · the author creates a decision from the Cuaderno, as a file 
   const before = authorFiles(space);
   await page(browser, 'click', 'Cuaderno', 'navigator');
   await page(browser, 'click', 'Decisiones', 'navigator');
-  await eventually(() => page(browser, 'find', 'Nueva entrada', 'titleBar'), (hits) => hits.length > 0, { message: 'the page of the decisions, with «Nueva entrada» in the bar' });
-  await startEntry(browser);
-  await eventually(() => page(browser, 'find', 'Título de la entrada', 'editor'), (hits) => hits.length > 0, { message: 'the title field' });
-  await editInput(browser, 'vv-notebook-new-entry input', 'La barca se hunde');
-  await pressWhenReady(browser, 'Crear');
+  // P16, board Decisiones: a new one is written at the top of the page, and its form is there to complete.
+  await writeDecision(browser, 'La barca se hunde');
   const file = 'tidewater/notebook/decisions/la-barca-se-hunde.md';
   const source = await eventually(() => (existsSync(path.join(space, file)) ? text(space, file) : ''), Boolean, { message: 'the decision to be written' });
   assert.match(source, /^type: "?Decision"?$/m);
   assert.ok(source.includes('x-vivarium-date:') && source.includes('x-vivarium-state: decidida'));
+  await openEntry(browser, 'La barca se hunde');
   const shown = await eventually(() => browser.execute(() => document.querySelector('main')?.innerText ?? ''), (words) => words.includes('Frases retiradas'), { message: 'the fields' });
   for (const label of ['Fecha', 'Quién lo decidió', 'Lo que vale ahora', 'Lo que sustituyó', 'Frases retiradas', 'Estado']) assert.ok(shown.includes(label), label);
   const after = authorFiles(space);

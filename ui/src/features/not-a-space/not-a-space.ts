@@ -3,6 +3,7 @@ import { KiAlert, KiButton } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { Engine } from '../../engine/engine.service';
 import { SpaceStore } from '../../state/space.store';
+import { Waits } from '../../shared/waits';
 
 /**
  * The folder given at launch has no vivarium.yml at its root: nothing is opened and nothing is created
@@ -11,7 +12,7 @@ import { SpaceStore } from '../../state/space.store';
 @Component({
   selector: 'vv-not-a-space',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiAlert, KiButton],
+  imports: [KiAlert, KiButton, Waits],
   templateUrl: './not-a-space.html',
   styleUrl: './not-a-space.css',
 })

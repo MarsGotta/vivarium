@@ -47,11 +47,6 @@ pub(crate) const TREE: &[Option<Entry>] = &[
         key: Some("Cmd+Alt+B"),
     }),
     Some(Entry {
-        id: "check",
-        label: "Comprobar antes de publicar",
-        key: Some("Cmd+Alt+C"),
-    }),
-    Some(Entry {
         id: "publish",
         label: "Marcar como publicada…",
         key: None,

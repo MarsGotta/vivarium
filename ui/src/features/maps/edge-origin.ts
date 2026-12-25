@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output, signal } f
 import { KiButton, KiInput, KiOption, KiSelect } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { EdgeOrigin, RootSummary } from '../../engine/bindings';
+import { Waits } from '../../shared/waits';
 
 /** One row of a line's fields: «Escenas juntas · 38, en 14 capítulos». */
 export interface EdgeField {
@@ -13,7 +14,7 @@ export interface EdgeField {
 @Component({
   selector: 'vv-map-edge-origin',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiInput, KiOption, KiSelect],
+  imports: [KiButton, KiInput, KiOption, KiSelect, Waits],
   templateUrl: './edge-origin.html',
   styleUrl: './edge-origin.css',
 })

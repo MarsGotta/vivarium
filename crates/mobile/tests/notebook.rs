@@ -172,3 +172,35 @@ fn it_reads_the_voice_and_writes_it_by_hand_through_the_store() -> Tested {
     );
     Ok(())
 }
+
+/// E77: «Quiero cambiarlo» keeps the trait in the current voice, shows it in La distancia and notes it in the Registro.
+#[test]
+fn it_changes_a_trait_and_remembers_what_is_not_her() -> Tested {
+    let (dir, space) = opened()?;
+    let voice = json(&space.voice()?)?;
+    let trait_ = &voice["kinds"][0]["items"][0];
+    let at = serde_json::json!({"index": 0, "stamp": trait_["stamp"]});
+    let after = json(&space.change_voice(
+        "narrative".to_owned(),
+        serde_json::json!({"type": "markTrait", "at": at, "change": true}).to_string(),
+    )?)?;
+    assert_eq!(after["kinds"][0]["items"][0]["change"], true);
+    assert!(after["log"].as_array().is_some_and(|log| !log.is_empty()));
+    assert!(dir.path().join(".vivarium/voice.json").exists());
+    Ok(())
+}
+
+#[test]
+fn it_searches_her_parts_and_the_versions_of_a_trait_for_tu_voz() -> Tested {
+    let (_dir, space) = opened()?;
+    let voice = json(&space.voice()?)?;
+    let name = voice["kinds"][0]["items"][0]["name"]
+        .as_str()
+        .ok_or("no name")?
+        .to_owned();
+    space.voice_history("narrative".to_owned(), name)?;
+    let found = json(&space.voice_sentences("barca".to_owned())?)?;
+    assert!(found.as_array().is_some_and(|found| !found.is_empty()));
+    space.decline_voice("Explica de más.".to_owned())?;
+    Ok(())
+}

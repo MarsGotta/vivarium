@@ -20,7 +20,7 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
 .st-sheet{background:var(--vv-raised);border-radius:14px;box-shadow:0 0 0 1px rgba(var(--vv-ink-rgb), 0.08),0 12px 32px -8px rgba(var(--vv-shadow-rgb), 0.22);padding:20px;display:flex;flex-direction:column;gap:12px}
 </style>
 </helmet>
-<div class="vv-window" style="width: 1440px; min-height: 1360px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+<div class="vv-window" style="width: 1440px; min-height: 1120px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
   <div style="display: flex; flex-direction: column; gap: 6px;">
     <p class="vv-eyebrow">Estados · P2 y P3</p>
     <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Biblioteca y nuevo árbol</h1>
@@ -49,10 +49,10 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
       <div class="st-frame" style="align-items: center; justify-content: center; text-align: center; gap: 12px;">
         <div aria-hidden="true" style="width: 44px; height: 44px; border-radius: 12px; background: var(--vv-moss-tint); color: var(--vv-moss); display: flex; align-items: center; justify-content: center;"><ki-icon name="sprout" style="width: 22px; height: 22px;"></ki-icon></div>
         <span style="font-family: var(--vv-font-prose); font-size: 22px; line-height: 30px; font-weight: 500;">Aún no hay árboles</span>
-        <span style="font-size: 13px; line-height: 20px; color: var(--vv-ink-2); max-width: 300px;">Empieza uno hablando con la IA, o trae el que ya estás escribiendo.</span>
+        <span style="font-size: 13px; line-height: 20px; color: var(--vv-ink-2); max-width: 300px;">Empieza uno hablando con la IA, o importa el que ya estás escribiendo.</span>
         <div style="display: flex; flex-direction: column; gap: 6px; padding-top: 6px;">
           <ki-button variant="primary" size="sm">Empezar un árbol conversando</ki-button>
-          <ki-button variant="quaternary" size="sm">Traer un árbol existente</ki-button>
+          <ki-button variant="quaternary" size="sm">Importar un árbol</ki-button>
         </div>
       </div>
     </div>
@@ -61,7 +61,7 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
       <p class="vv-eyebrow">Árbol que ya no está en su carpeta</p>
       <div class="st-frame">
         <ki-card variant="outlined" style="display: block;">
-          <h2 slot="header" style="margin: 0; font-family: var(--vv-font-prose); font-size: 20px; line-height: 28px; font-weight: 500; color: var(--vv-ink-2);">Relatos de invierno</h2>
+          <h3 slot="header" style="margin: 0; font-family: var(--vv-font-prose); font-size: 20px; line-height: 28px; font-weight: 500; color: var(--vv-ink-2);">Relatos de invierno</h3>
           <div style="display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 20px;">
             <span style="display: inline-flex; align-items: center; gap: 6px;"><ki-status tone="warning"></ki-status>No encontramos su carpeta</span>
             <span style="font-family: var(--vv-font-mono); font-size: 12px; color: var(--vv-ink-3);">lia-montero/relatos-invierno/</span>
@@ -72,7 +72,7 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
         </ki-card>
         <p class="vv-eyebrow" style="padding-top: 8px;">P3 · Conversación sin terminar</p>
         <ki-card variant="outlined" style="display: block;">
-          <h2 slot="header" style="margin: 0; font-family: var(--vv-font-prose); font-size: 20px; line-height: 28px; font-weight: 500;">Las noches largas</h2>
+          <h3 slot="header" style="margin: 0; font-family: var(--vv-font-prose); font-size: 20px; line-height: 28px; font-weight: 500;">Las noches largas</h3>
           <div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">
             <span>Nuevo árbol · la conversación quedó a medias ayer.</span>
             <span class="vv-meta">Semilla con premisa · 2 raíces propuestas</span>
@@ -93,19 +93,9 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
       <div style="display: flex; gap: 6px;"><ki-button variant="primary" size="sm">Crear el árbol</ki-button><ki-button variant="quaternary" size="sm">Conectar una IA</ki-button></div>
     </div>
   </div>
-  <div class="st-cell" style="max-width: 640px;">
-    <p class="vv-eyebrow">Tu voz con propuestas del último cierre</p>
-    <div class="st-frame">
-      <div style="display: flex; flex-direction: column; gap: 6px;">
-        <p class="vv-eyebrow">Espacio de autoría</p>
-        <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 34px; line-height: 42px; font-weight: 500; letter-spacing: -0.015em;">Ria Lenta</h1>
-        <p class="vv-meta" style="margin: 0; display: flex; align-items: center; gap: 4px;">Tu voz tiene una propuesta del último cierre.<ki-button variant="quaternary" size="xs">Verla</ki-button></p>
-      </div>
-    </div>
-  </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1360}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1120}}'>
 class Component extends DCLogic {
   renderVals() {
     return {};

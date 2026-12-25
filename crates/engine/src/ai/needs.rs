@@ -33,10 +33,15 @@ pub(super) fn missing(server: &Vivarium, name: &str, arguments: &JsonObject) -> 
 
 type Needs = Vec<Option<String>>;
 
+/// The part the reply is about, when it is about one.
+fn open_part(server: &Vivarium) -> Option<String> {
+    server.chat()?.part().map(str::to_owned)
+}
+
 fn of_a_chat(server: &Vivarium, name: &str, arguments: &JsonObject) -> Needs {
     match name {
         "propose_prose" => {
-            let branch = server.chat().map(|chat| chat.branch.id.clone());
+            let branch = open_part(server);
             vec![
                 branch.and_then(|branch| the_quoted(server, &branch, arguments)),
                 the_decisions(server),
@@ -44,7 +49,7 @@ fn of_a_chat(server: &Vivarium, name: &str, arguments: &JsonObject) -> Needs {
         }
         // A draft quotes nothing: the author may go on writing while it is made.
         "propose_draft" => {
-            let branch = server.chat().map(|chat| chat.branch.id.clone());
+            let branch = open_part(server);
             vec![
                 branch
                     .filter(|branch| !server.had(branch))

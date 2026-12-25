@@ -9,6 +9,7 @@ import { useAi } from '../lib/ai-context';
 import { useSync } from '../lib/use-sync';
 import { refusalText } from '../model/ai';
 import { ai as words } from '../model/copy';
+import type { Outcome } from '../model/waits';
 import { attributeCall, attributionCall, canonEntry, decideLineCall, type Attribution, type LineDecision } from '../model/entries';
 
 export type AttributionController = ReturnType<typeof useAttribution>;
@@ -17,6 +18,7 @@ export function useAttribution(work: string, mine: CanonDocumentView | null) {
   const { client, standing, queue, refresh, onSent } = useAi();
   const sync = useSync();
   const [answer, setAnswer] = useState<Attribution | null>(null);
+  const [sending, setSending] = useState(false);
   const [deciding, setDeciding] = useState<string | null>(null);
   const [trouble, setTrouble] = useState<string | null>(null);
   const live = useRef(0);
@@ -52,26 +54,34 @@ export function useAttribution(work: string, mine: CanonDocumentView | null) {
   useEffect(() => onSent((sent) => (sent.conversationId === 'canon' && sent.workId === work && document ? void follow(document) : undefined)), [onSent, work, document, follow]);
 
   const attribute = useCallback(async () => {
-    if (!client || !document) return;
+    if (!client || !document || sending) return;
     setTrouble(null);
-    const sent = await client.submit(attributeCall(work, document), '');
-    refresh();
-    if (sent.kind === 'sent') await follow(document);
-  }, [client, work, document, refresh, follow]);
+    setSending(true);
+    try {
+      const sent = await client.submit(attributeCall(work, document), '');
+      if (sent.kind === 'sent') void follow(document);
+    } finally {
+      refresh();
+      setSending(false);
+    }
+  }, [client, work, document, sending, refresh, follow]);
 
   const decide = useCallback(
-    async (line: string, action: LineDecision) => {
-      if (!client || !document) return;
+    async (line: string, action: LineDecision): Promise<Outcome> => {
+      if (!client || !document) return undefined;
       setDeciding(line);
       setTrouble(null);
-      const asked = await client.ask(decideLineCall(work, document, line, action), true);
-      if (asked.kind === 'away') setTrouble(words.decisionNeedsMac);
-      else if (asked.reply.type === 'attribution') {
+      try {
+        const asked = await client.ask(decideLineCall(work, document, line, action), true);
+        if (asked.kind === 'away') return { failed: words.decisionNeedsMac };
+        if (asked.reply.type !== 'attribution') return { failed: asked.reply.type === 'refused' ? refusalText(asked.reply.reason) : words.decisionFailed };
         setAnswer(asked.reply);
         // The Mac wrote the line in the document: a sync brings its new text here.
         sync.now();
-      } else setTrouble(asked.reply.type === 'refused' ? refusalText(asked.reply.reason) : words.decisionFailed);
-      setDeciding(null);
+        return undefined;
+      } finally {
+        setDeciding(null);
+      }
     },
     [client, work, document, sync],
   );
@@ -85,5 +95,5 @@ export function useAttribution(work: string, mine: CanonDocumentView | null) {
   );
 
   const entry = canonEntry({ mine, answer, queue, standing });
-  return { ...entry, trouble, deciding, attribute, decide, discard };
+  return { ...entry, answer, running: answer?.running === true, trouble, sending, deciding, attribute, decide, discard };
 }

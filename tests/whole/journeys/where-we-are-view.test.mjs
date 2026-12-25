@@ -3,15 +3,18 @@
 // describes it, starts the debug build with the clock at Tuesday 15 December 2026 at 10:00, opens Cuaderno › Dónde estamos and
 // reads what the author sees.
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { removeSpace, snapshotDiff } from '../support/space.mjs';
 import { eventually, page } from '../support/ui.mjs';
-import { CLOSE_NOTE, LOOSE_LINE, authorFiles, inWhere, openWhere, readView, whereSpace } from '../support/where-we-are.mjs';
+import { CLOSE_NOTE, LOOSE_LINE, WORK, authorFiles, inWhere, openWhere, readView, whereSpace } from '../support/where-we-are.mjs';
 
-const inSpace = async (run) => {
+const inSpace = async (run, decisions = {}) => {
   const space = whereSpace();
   try {
+    for (const [name, text] of Object.entries(decisions)) writeFileSync(path.join(space, WORK, 'notebook/decisions', name), text);
     return await inWhere(space, (app) => run(app, space));
   } finally {
     removeSpace(space);
@@ -94,4 +97,28 @@ test('where-view-4 · a paragraph the view does not recognise sits under «Notas
       LOOSE_LINE,
     ], 'where-view-4: «Notas» holds every paragraph the view does not use, in order');
     assert.ok(!view.notes.some((note) => note.includes(CLOSE_NOTE)), 'where-view-4: the close note is repeated under «Notas»');
+  }));
+
+const cut = (title, own) => `---
+type: Decision
+title: "${title}"
+x-vivarium-decided-on: "2026-12-14"
+x-vivarium-decided-by: La autora
+x-vivarium-state: decidida
+---
+
+Repaso de la cena del faro, hecho con Lena una tarde, porque la cena quedaba larga. ${own}
+`;
+
+test('where-view-7 · decisions of one day that begin with the same words share one title, and each line says what it decides', () =>
+  inSpace(async ({ browser }) => {
+    const view = await openWhere(browser);
+    assert.equal(view.feed[0], '14 dic dec Repaso de la cena del faro · decididas por La autora');
+    assert.equal(view.feed.filter((line) => line.includes('Repaso de la cena')).length, 1, 'one title for the three');
+    const each = await browser.execute(() => [...document.querySelectorAll('.dw-feed .each li')].map((line) => line.textContent.trim()));
+    assert.deepEqual(each, ['Theo no compra el farol.', 'Lena no baja al bar.', 'Iris se queda en la barca.']);
+  }, {
+    'repaso-1.md': cut('Repaso de la cena del faro, hecho con Lena una tarde…', 'Theo no compra el farol. Queda en el muelle.'),
+    'repaso-2.md': cut('Repaso de la cena del faro, hecho con…', 'Lena no baja al bar.'),
+    'repaso-3.md': cut('Repaso de la cena del faro, hecho con Lena una tarde…', 'Iris se queda en la barca.'),
   }));

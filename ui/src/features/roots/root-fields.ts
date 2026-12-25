@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { RootValue } from '../../engine/bindings';
+import { RootKept } from './root-kept';
 import { RootStore } from '../../state/root.store';
 import { RootDraftFields } from './root-draft-fields';
 import { RootFieldValue } from './root-field-value';
@@ -23,7 +24,7 @@ function rowKey(row: RootValue): string {
 @Component({
   selector: 'vv-root-fields',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon, RootDraftFields, RootFieldValue, RootProposals],
+  imports: [KiIcon, RootDraftFields, RootFieldValue, RootKept, RootProposals],
   templateUrl: './root-fields.html',
   styleUrl: './root-fields.css',
 })
@@ -38,7 +39,8 @@ export class RootFields {
   });
   private readonly rootId = computed(() => this.roots.view()?.summary.id);
   private readonly all = computed(() => (this.roots.view()?.fields ?? []).filter((row) => row.field.key !== SOURCES));
-  private readonly filled = (row: RootValue): boolean => row.values.length > 0 || row.records.length > 0;
+  private readonly keptUnder = computed(() => new Set((this.roots.kept.hasValue() ? this.roots.kept.value() : []).map((fact) => fact.heading)));
+  private readonly filled = (row: RootValue): boolean => row.values.length > 0 || row.records.length > 0 || this.keptUnder().has(row.field.label);
   protected readonly shown = computed(() => this.all().filter((row) => this.filled(row)
     || this.opened().has(rowKey(row)) || (row.own === null && (this.proposed().has(row.field.key) || this.roots.changed(row.field.key)))));
   protected readonly hidden = computed(() => this.all().filter((row) => row.editable && !this.shown().includes(row)));

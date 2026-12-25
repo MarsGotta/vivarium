@@ -193,13 +193,13 @@ test('prepare-view-5 · a running preparation shows a quiet line, never blocks t
   await eventually(() => fake.saw('view-marks-reading'), Boolean, { message: 'the fake model reading', timeout: 30_000 });
   const running = await shown(browser);
   assert.ok(running.lines.includes('La IA está leyendo el documento…'), running.lines.join(' | '));
-  assert.deepEqual(running.buttons, ['Detener']);
+  assert.deepEqual(running.buttons, ['Parar']);
   await showText(browser);
   assert.equal((await inView(browser, 'read')).proseShown, true, 'the text stays editable while the AI reads');
   await showVista(browser);
   // Back in the Vista, the run still says it reads and can still be stopped.
-  await eventually(() => shown(browser), (now) => now.lines.includes('La IA está leyendo el documento…') && now.buttons.includes('Detener'), { message: 'the run still shown after «Texto» and back' });
-  await press(browser, 'Detener', PREPARE);
+  await eventually(() => shown(browser), (now) => now.lines.includes('La IA está leyendo el documento…') && now.buttons.includes('Parar'), { message: 'the run still shown after «Texto» and back' });
+  await press(browser, 'Parar', PREPARE);
   const stopped = await eventually(() => shown(browser), (now) => now.lines.includes('Detenido. Lo que ya había propuesto sigue aquí.'), { message: 'the stopped line', timeout: 30_000 });
   assert.equal(stopped.cards.length, 0);
   assert.equal(snapshotDiff(before, authorFiles(space)), '');

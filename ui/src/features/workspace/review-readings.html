@@ -1,0 +1,58 @@
+<section [attr.aria-label]="heading()">
+  <h3 class="vv-review-h">{{ heading() }}</h3>
+  <vv-reading-notice />
+  @if (rowsShown()) {
+    @for (row of reading.rows(); track row.id) {
+      <div class="vv-review-line" [attr.data-state]="row.state">
+        @switch (row.state) {
+          @case ('done') { <ki-icon name="check" class="done" aria-hidden="true" /> }
+          @case ('reading') { <ki-progress shape="circular" indeterminate [label]="copy.label" class="turning" /> }
+          @default { <span class="next" aria-hidden="true"></span> }
+        }
+        <span class="grow"><strong>{{ row.label }}</strong>&ngsp;<span class="vv-meta">{{ row.reader ? models[row.reader] : '' }}</span></span>
+        @if (row.state !== 'done') {
+          <span class="vv-meta">{{ row.state === 'reading' ? copy.under : copy.next }}</span>
+        } @else if (row.comments) {
+          <button type="button" class="found vv-meta" (click)="showComments(row.id)">{{ commentsLine(row.comments) }}</button>
+        } @else {
+          <span class="vv-meta">{{ commentsLine(0) }}</span>
+        }
+      </div>
+    }
+  }
+  @if (reading.active()) {
+    <div class="vv-review-line last">
+      <ki-button variant="secondary" size="sm" [disabled]="!reading.canStop()" (click)="reading.stop()">{{ copy.stop }}</ki-button>
+      <span class="vv-meta">{{ copy.goOnWriting }}</span>
+    </div>
+  } @else if (!connections.anyConnected()) {
+    <p class="needs">{{ needsAi() }}</p>
+    <ki-button variant="secondary" size="sm" (click)="connections.open()">{{ copy.connect }}</ki-button>
+  } @else if (read(); as done) {
+    <div class="vv-review-line">
+      <ki-icon name="check" class="done" aria-hidden="true" />
+      <span class="grow"><strong>{{ done.names }}</strong>&ngsp;<span class="vv-meta">{{ done.when }}</span></span>
+      @if (done.comments) {
+        <button type="button" class="found vv-meta" (click)="showComments(null)">{{ commentsLine(done.comments) }}</button>
+      } @else {
+        <span class="vv-meta">{{ commentsLine(0) }}</span>
+      }
+    </div>
+    <div class="vv-review-line last">
+      <ki-button variant="secondary" size="sm" (click)="again.set(true)">{{ copy.again }}</ki-button>
+      <span class="vv-meta">{{ copy.unchanged }}</span>
+    </div>
+  } @else if (!reading.stopped()) {
+    <div role="group" [attr.aria-label]="copy.lookAt">
+      @for (option of reading.offered(); track option.id) {
+        <ki-checkbox class="option" [helpText]="option.about" [checked]="reading.chosen().includes(option.id)" (change)="reading.toggle(option.id)">{{ option.label }}</ki-checkbox>
+      }
+    </div>
+    <div class="ask">
+      <ki-button variant="secondary" size="sm" [disabled]="taken() || !reading.chosen().length" (pointerdown)="$event.preventDefault()" (click)="reading.start()">
+        <ki-icon slot="start" name="sparkles" />{{ readLabel() }}
+      </ki-button>
+      <span class="vv-meta">{{ copy.arrives }}</span>
+    </div>
+  }
+</section>

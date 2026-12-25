@@ -33,20 +33,21 @@ for (const appearance of ['light', 'dark']) {
     assert.equal(lock.radius, '8px');
 
     // The state popover.
-    await pressState(browser, 'Programar…');
-    await eventually(() => page(browser, 'find', 'Programar', 'dialog'), (hits) => hits.length > 0);
-    await checkContrast(browser, `the state popover in ${appearance}`, ['Programar', 'Volver a borrador']);
+    // P16: «Programada» is Aprobada with its day, so the popover asks for the date (EntregasEstados, «Elegir la fecha»).
+    await pressState(browser, 'Poner fecha…');
+    await eventually(() => page(browser, 'find', 'Poner fecha', 'dialog'), (hits) => hits.length > 0);
+    await checkContrast(browser, `the state popover in ${appearance}`, ['Fecha', 'Poner fecha']);
     await closeState(browser);
 
     // The calendar.
-    await openView(browser, 'Calendario');
+    await openView(browser, 'Entregas');
     await eventually(() => page(browser, 'find', 'Entregas', 'editor'), (hits) => hits.length > 0);
-    await checkContrast(browser, `the calendar in ${appearance}`, ['diciembre 2026', 'Publicada', 'Sin fecha', 'Aprobada']);
+    await checkContrast(browser, `the calendar in ${appearance}`, ['Diciembre 2026', 'publicada', 'Sin fecha', 'aprobada']);
     const grid = await browser.execute(() => {
-      const css = getComputedStyle(document.querySelector('vv-calendar .day:not(.blank)'));
+      const css = getComputedStyle(document.querySelector('vv-calendar .day:not([data-off])'));
       return { radius: css.borderTopLeftRadius, background: css.backgroundColor };
     });
-    assert.equal(grid.radius, '8px', 'each day is a cell of its own, as Entregas.dc.html draws it');
+    assert.equal(grid.radius, '10px', 'each day is a cell of its own, as Entregas.dc.html draws it');
     // The lateral keeps the entry of the view that is open marked, in its Cuaderno mode, and the bar names the place.
     assert.equal((await page(browser, 'find', 'Entregas', 'navigator')).length, 1);
     assert.ok((await page(browser, 'shownText', 'titleBar')).includes('Entregas'));

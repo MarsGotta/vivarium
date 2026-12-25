@@ -1,0 +1,56 @@
+:host { display: contents; }
+/* The turns are a Kimen conversation: the user's bubble is drawn by the message, through its tokens and parts. */
+.turns {
+  display: block;
+  flex: none;
+  --ki-conversation-gap: var(--vv-chat-gap);
+  --ki-conversation-max-width: none;
+  --ki-message-user-bg: var(--vv-sunk);
+  --ki-message-radius: var(--vv-r-lg);
+  --ki-layout-conversation-bubble-end-radius: var(--vv-r-lg);
+  --ki-layout-conversation-user-max-width: var(--vv-chat-bubble);
+  --ki-message-padding: var(--vv-chat-inset) var(--vv-s3);
+  --ki-typography-size-body-2: var(--vv-text-ui);
+  --ki-typography-line-height-body-2: var(--vv-s5);
+  --ki-typography-weight-body-normal: 400;
+  font-size: var(--vv-text-ui);
+  line-height: var(--vv-s5);
+}
+.turns ki-message::part(avatar) { display: none; }
+ki-message[message-role="user"] { white-space: pre-wrap; overflow-wrap: anywhere; }
+ki-message[message-role="user"] .quote { display: -webkit-box; margin-block-end: var(--vv-r-sm); }
+.quote {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  border-inline-start: 2px solid var(--vv-line-2);
+  padding-inline-start: var(--vv-chat-inset);
+  font-family: var(--vv-font-prose);
+  color: var(--vv-ink-2);
+  overflow-wrap: anywhere;
+}
+.reply { display: flex; flex-direction: column; gap: var(--vv-s2); }
+.context { display: flex; align-items: center; gap: var(--vv-r-sm); }
+.context ki-icon { width: var(--vv-chat-gap); height: var(--vv-chat-gap); flex: none; }
+ki-markdown {
+  --ki-typography-size-body-2: var(--vv-text-ui);
+  --ki-typography-line-height-body-2: var(--vv-s5);
+  overflow-wrap: anywhere;
+}
+/* The card of focus mode: the words, without the names of who says them. */
+.turns[hidden] { display: none; }
+:host(.brief) .turns { --ki-message-padding: 8px 12px; --ki-layout-conversation-user-max-width: 86%; --ki-layout-conversation-bubble-end-radius: 4px; --ki-conversation-gap: 12px; margin-block-end: 10px; }
+/* The whole window: the column's own sizes, and a bubble with its last corner nearly square (ChatVentana). */
+:host(.wide) .turns {
+  --ki-conversation-gap: 18px;
+  --ki-message-radius: 14px;
+  --ki-layout-conversation-bubble-end-radius: 4px;
+  --ki-layout-conversation-user-max-width: 78%;
+  --ki-message-padding: 10px 14px;
+  --ki-typography-size-body-2: 14px;
+  --ki-typography-line-height-body-2: 23px;
+  font-size: 14px;
+  line-height: 23px;
+}
+:host(.wide) ki-markdown { --ki-typography-size-body-2: 14px; --ki-typography-line-height-body-2: 23px; }

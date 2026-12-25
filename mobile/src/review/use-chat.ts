@@ -9,6 +9,7 @@ import { useSpace } from '../lib/space-context';
 import { conversationRows, decideCall, isRunning, refusalText, sendCall, watchCall, type AiReply, type ProposalView } from '../model/ai';
 import { ai as words } from '../model/copy';
 import { isConversation } from '../model/entries';
+import type { Outcome } from '../model/waits';
 import type { ReviewPorts } from './use-review';
 
 /** What she selected, to ask about it: the words and where they are. */
@@ -32,6 +33,8 @@ export function useChat(ports: ReviewPorts, panel = 'chat') {
   const [deciding, setDeciding] = useState<string | null>(null);
   /** The Mac did not answer the last time it was asked, so a run that is under way is not being followed. */
   const [lost, setLost] = useState(false);
+  /** The place whose conversations the Mac was asked for, once it answered or could not: until then, there being none is not known. */
+  const [known, setKnown] = useState<string | null>(null);
   const live = useRef(0);
   const currentId = useRef<string | null>(null);
   currentId.current = current?.id ?? null;
@@ -60,15 +63,17 @@ export function useChat(ports: ReviewPorts, panel = 'chat') {
   );
 
   const load = useCallback(async () => {
-    if (!client) return;
+    const asked = `${work}/${part}`;
+    if (!client) return setKnown(asked);
     const answer = await client.ask(call({ type: 'conversations', workId: work }), false);
-    if (here.current !== `${work}/${part}`) return;
+    if (here.current !== asked) return;
+    setKnown(asked);
     if (answer.kind === 'away') return setLost(true);
     if (answer.reply.type !== 'conversations') return;
     const items = answer.reply.items;
     setConversations(items);
     if (currentId.current !== null) return;
-    const mine = conversationRows(items).find((item) => item.turns[item.turns.length - 1]?.branch.id === part);
+    const mine = conversationRows(items).find((item) => item.turns[item.turns.length - 1]?.branch?.id === part);
     if (mine) {
       setCurrent(mine);
       if (isRunning(mine)) void follow(mine.id);
@@ -102,7 +107,10 @@ export function useChat(ports: ReviewPorts, panel = 'chat') {
       const revision = saver.current?.revision ?? '';
       const selection = quoted ? { revision, ranges: quoted.ranges } : null;
       const body = sendCall({ workId: work, branchId: part, text, conversationId: currentId.current, selection, panel });
-      const sent = await client.submit(body, part);
+      const going = client.submit(body, part);
+      // It is kept from this moment, so her words are on the screen while the Mac is reached.
+      refresh();
+      const sent = await going;
       refresh();
       if (sent.kind === 'sent' && here.current === `${work}/${part}`) await follow(sent.conversationId);
       return true;
@@ -112,8 +120,8 @@ export function useChat(ports: ReviewPorts, panel = 'chat') {
 
   /** She decided on a proposal: the Mac writes it, and the phone then syncs, so that the change reaches it. */
   const decide = useCallback(
-    async (view: ProposalView, choice: 'apply' | { readonly reject: string | null }) => {
-      if (!client || !current) return;
+    async (view: ProposalView, choice: 'apply' | { readonly reject: string | null }): Promise<Outcome> => {
+      if (!client || !current) return undefined;
       setDeciding(view.id);
       setTrouble(null);
       // What she typed is in the file, and so on the Mac, before it writes.
@@ -123,14 +131,17 @@ export function useChat(ports: ReviewPorts, panel = 'chat') {
       // The Mac wrote it; a read after a sync brings the change here, whatever part is on screen by now.
       const bring = () => client.ask(call({ type: 'conversation', workId: work, conversationId: current.id }), true);
       if (here.current !== `${work}/${part}`) return void (written && (await bring()));
-      if (answer.kind === 'away') setTrouble(words.decisionNeedsMac);
-      else if (answer.reply.type === 'conversation') {
+      try {
+        if (answer.kind === 'away') return { failed: words.decisionNeedsMac };
+        if (answer.reply.type !== 'conversation') return { failed: answer.reply.type === 'refused' ? refusalText(answer.reply.reason) : words.decisionFailed };
         setCurrent(answer.reply.conversation);
         await bring();
         reload();
         if (choice === 'apply' && view.proposal.target.endsWith(part)) ports.reread();
-      } else setTrouble(answer.reply.type === 'refused' ? refusalText(answer.reply.reason) : words.decisionFailed);
-      setDeciding(null);
+        return undefined;
+      } finally {
+        setDeciding(null);
+      }
     },
     [client, current, work, part, saver, reload, ports],
   );
@@ -149,5 +160,5 @@ export function useChat(ports: ReviewPorts, panel = 'chat') {
     [follow],
   );
 
-  return { standing, conversations, current, trouble, deciding, lost, load, send, decide, stop, pick, running: isRunning(current), conversationId: current?.id ?? null };
+  return { standing, conversations, current, trouble, deciding, asking: known !== here.current, lost, load, send, decide, stop, pick, running: isRunning(current), conversationId: current?.id ?? null };
 }

@@ -34,6 +34,13 @@ fn change_of(result: Result<vivarium_engine::DocumentViewReceipt, EngineError>) 
     }
 }
 
+/// An argument the app sends as JSON.
+pub(crate) fn parsed<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, MobileError> {
+    serde_json::from_str(text).map_err(|error| MobileError::Failed {
+        detail: error.to_string(),
+    })
+}
+
 #[uniffi::export]
 impl Space {
     /// What the Vista of one of the work's documents shows (`DocumentViewData`), as JSON. It is read from the file: the part the
@@ -62,10 +69,7 @@ impl Space {
         action_json: String,
         today: String,
     ) -> Result<ViewChange, MobileError> {
-        let action: DocumentViewAction =
-            serde_json::from_str(&action_json).map_err(|error| MobileError::Failed {
-                detail: error.to_string(),
-            })?;
+        let action: DocumentViewAction = parsed(&action_json)?;
         Ok(change_of(self.engine.document_view_action(
             &work_id,
             &document_id,
@@ -75,6 +79,38 @@ impl Space {
         )))
     }
 
+    /// Whether moving a branch on the Escaleta (`BranchMove` as JSON) would break the story's days (`OutlineMoveCheck`), as
+    /// JSON. Nothing is written.
+    pub fn outline_move_check(
+        &self,
+        work_id: String,
+        branch_id: String,
+        action_json: String,
+    ) -> Result<String, MobileError> {
+        let action = parsed(&action_json)?;
+        json(
+            &self
+                .engine
+                .outline_move_check(&work_id, &branch_id, &action)?,
+        )
+    }
+
+    /// One change of the Escaleta's views (`OutlineChange` as JSON), by the desktop's own `outline_change`; answers with its
+    /// `OutlineReceipt` as JSON.
+    pub fn outline_change(
+        &self,
+        work_id: String,
+        change_json: String,
+    ) -> Result<String, MobileError> {
+        let change = parsed(&change_json)?;
+        json(&self.engine.outline_change(&work_id, &change)?)
+    }
+
+    /// «Deshacer» on the last move of the Escaleta.
+    pub fn outline_undo(&self, work_id: String, token: String) -> Result<(), MobileError> {
+        Ok(self.engine.outline_undo(&work_id, &token)?)
+    }
+
     /// «Dar por asentado» or a tick on the practice guide (`GuideViewAction` as JSON), over the revision its view was read from.
     pub fn guide_view_action(
         &self,
@@ -82,10 +118,7 @@ impl Space {
         action_json: String,
         today: String,
     ) -> Result<ViewChange, MobileError> {
-        let action: GuideViewAction =
-            serde_json::from_str(&action_json).map_err(|error| MobileError::Failed {
-                detail: error.to_string(),
-            })?;
+        let action: GuideViewAction = parsed(&action_json)?;
         Ok(change_of(
             self.engine.guide_view_action(&base, &action, &today),
         ))
@@ -111,6 +144,7 @@ pub(crate) fn open_guide(space: &Space) -> Result<PartView, MobileError> {
         parent: None,
         status: "none".to_owned(),
         locked: false,
+        reopened: false,
         blocks_json: json(&view.blocks)?,
         words,
         reading_minutes: words.div_ceil(200).max(1),

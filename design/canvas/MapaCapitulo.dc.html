@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>Vivarium · Mapa de un capítulo</title>
+<title>Mapa de un capítulo</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="ds/kimen/components/bundle.css">
 <link rel="stylesheet" href="vivarium.css">
@@ -15,87 +15,74 @@
 <style>
 body{margin:0;background:var(--vv-window)}
 a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
-.vv-node{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:6px}
-.vv-node button{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;background:var(--vv-window);border:1px solid rgba(var(--vv-ink-rgb), 0.16);font:inherit;font-size:12px;color:var(--vv-ink-2);white-space:nowrap;cursor:pointer}
-.vv-node button[data-ini]{height:30px;padding:0 12px 0 6px;background:var(--vv-raised);font-weight:500;color:var(--vv-ink)}
-.vv-node button[data-ini]::before{content:attr(data-ini);display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--vv-moss-tint);color:var(--vv-moss-ink);font-size:9px;font-weight:600}
-.vv-node button[data-k="me"]{height:38px;padding:0 16px 0 6px;font-size:14px;font-weight:600;border:2px solid var(--vv-moss);box-shadow:0 0 0 6px var(--vv-moss-wash)}
-.vv-node button[data-k="me"]::before{width:26px;height:26px;font-size:10px}
-.vv-node button[aria-pressed="true"]{border-color:var(--vv-moss)}
-.vv-node ki-icon{width:13px;height:13px;color:var(--vv-ink-3)}
-.vv-knows{font-size:12px;line-height:16px;color:var(--vv-ink-2);background:var(--vv-paper);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:6px;padding:4px 8px;white-space:nowrap;display:flex;flex-direction:column;align-items:center}
-.vv-edge-label{position:absolute;transform:translate(-50%,-50%);font-size:11px;line-height:16px;color:var(--vv-ink-3);background:var(--vv-paper);padding:0 4px;border-radius:4px;white-space:nowrap}
-.vv-edge-label[data-on]{color:var(--vv-moss-ink);font-weight:600}
-.map-legend{position:absolute;left:16px;bottom:14px;display:flex;flex-direction:column;gap:4px}
-.map-legend p{align-self:flex-start;margin:0;padding:0 4px;border-radius:6px;background:var(--vv-paper)}
-.map-legend .kinds{display:flex;flex-wrap:wrap;gap:14px}
-.map-legend .kinds span{display:inline-flex;align-items:center;gap:6px}
-.map-legend i{width:16px;height:0}
+.pm-node{position:absolute;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px 0 6px;border-radius:999px;border:1px solid var(--vv-line-2);background:var(--vv-raised);font-size:12px;font-weight:500;color:var(--vv-ink);white-space:nowrap}
+.pm-node .vv-ini{width:20px;height:20px;font-size:9px}
+.pm-node[data-k="far"]{height:26px;padding:0 10px;color:var(--vv-ink-2);font-weight:400;background:var(--vv-window)}
+.pm-node[data-k="far"] ki-icon{width:13px;height:13px;color:var(--vv-ink-3)}
+.pm-node[data-k="me"]{height:38px;padding:0 16px 0 6px;font-size:14px;font-weight:600;border:2px solid var(--vv-moss);box-shadow:0 0 0 6px var(--vv-moss-wash)}
+.pm-node[data-k="me"] .vv-ini{width:26px;height:26px;font-size:10px}
+.pm-lab{position:absolute;transform:translate(-50%,-50%);font-size:11px;color:var(--vv-ink-3);background:var(--vv-paper);padding:0 4px;white-space:nowrap}
+.pm-lab[data-on]{color:var(--vv-moss-ink);font-weight:600}
+.mc-sabe{position:absolute;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;white-space:nowrap;font-size:11px;line-height:16px;color:var(--vv-ink-2)}
+.mc-sabe span{padding:0 6px;border-radius:4px;background:var(--vv-paper)}
 </style>
 </helmet>
 <div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
-  <dc-import name="BarraTitulo" crumb="Raíces / Mapa · Capítulo 5" acciones="ninguna" hint-size="100%,52px"></dc-import>
-  <div style="display: flex; flex-wrap: wrap;">
-    <div style="flex: 1 1 248px; min-width: 0; height: 820px; border-right: 1px solid var(--vv-line); border-top: 1px solid var(--vv-line); overflow: hidden;">
-      <dc-import name="Navegador" modo="raices" activo="mapa" hint-size="100%,820px"></dc-import>
+  <dc-import name="PropBarra" crumb="Mapa" acciones="vista" inspector="{{ true }}" vista="mapa" hint-size="100%,52px"></dc-import>
+  <div style="display: flex; flex-wrap: wrap; flex: 1 1 auto; border-top: 1px solid var(--vv-line);">
+    <div style="flex: 1 1 248px; min-width: 0; height: 820px; border-right: 1px solid var(--vv-line); overflow: hidden;">
+      <dc-import name="PropLateral" modo="raices" activo="" hint-size="100%,820px"></dc-import>
     </div>
-  <main aria-label="Mapa del capítulo 5" style="flex: 999 1 560px; min-width: 0; height: 820px; overflow: hidden; border-top: 1px solid var(--vv-line); background: var(--vv-paper); display: flex; flex-direction: column;">
-    <div style="display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--vv-line); background: var(--vv-window); overflow: hidden;">
-      <div class="vv-seg" role="group" aria-label="Vista del mapa" style="width: 250px; flex: none;">
-        <button type="button" aria-pressed="false">Alrededor de</button><button type="button" aria-pressed="true">Un capítulo</button><button type="button" aria-pressed="false">Todo</button>
+    <main style="flex: 999 1 560px; min-width: 0; height: 820px; overflow: hidden; background: var(--vv-paper); display: flex; flex-direction: column;">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--vv-line); background: var(--vv-window);">
+        <div class="vv-seg" role="tablist" aria-label="Qué dibujar" style="width: 250px;">
+          <button type="button" role="tab">Alrededor de</button><button type="button" role="tab" aria-pressed="true">Un capítulo</button><button type="button" role="tab">Todo</button>
+        </div>
+        <button type="button" class="vv-chip" aria-haspopup="listbox" style="background: var(--vv-raised); box-shadow: inset 0 0 0 1px var(--vv-line-2);">8 · Nora<ki-icon name="chevron-down"></ki-icon></button>
+        <span aria-hidden="true" style="width: 1px; height: 20px; background: var(--vv-line-2);"></span>
+        <button type="button" class="vv-chip" aria-pressed="true">Personajes</button>
+        <button type="button" class="vv-chip" aria-pressed="true">Lugares</button>
+        <button type="button" class="vv-chip" aria-haspopup="menu">6 más<ki-icon name="chevron-down"></ki-icon></button>
+        <span style="margin-left: auto; display: inline-flex; align-items: center; gap: 6px;"><ki-switch size="sm" aria-label="Sugerencias de las escenas"></ki-switch><span class="vv-meta">Sugerencias</span></span>
       </div>
-      <button type="button" class="vv-chip" aria-haspopup="listbox" style="height: 24px; padding: 0 9px; background: var(--vv-raised); box-shadow: inset 0 0 0 1px var(--vv-line-2); font-size: 12px;">Capítulo 5<ki-icon name="chevron-down"></ki-icon></button>
-      <span style="margin-left: auto; display: inline-flex; align-items: center; gap: 6px; flex: none;"><ki-switch size="sm" aria-label="Sugerencias de las escenas"></ki-switch><span class="vv-meta">Sugerencias</span></span>
-    </div>
-    <div style="position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background-color: var(--vv-paper); background-image: radial-gradient(rgba(var(--vv-ink-rgb), 0.10) 1px, transparent 1px); background-size: 24px 24px;">
-    <div style="position: absolute; left: 50%; top: 0; width: 1440px; height: 816px; margin-left: -720px;">
-      <svg aria-hidden="true" width="1440" height="816" viewBox="0 0 1440 816" style="position: absolute; inset: 0;">
-        <g fill="none" stroke-linecap="round">
-          <path d="M 491.6 133.8 Q 583.6 128.6 675.6 123.4" style="stroke: var(--vv-moss); stroke-width: 1.5;"/>
-          <path d="M 793.4 121.6 Q 872.2 123.8 950.9 126.0" style="stroke: var(--vv-ink-4); stroke-width: 1.5;"/>
-        </g>
-      </svg>
-      <span class="vv-edge-label" style="left: 584px; top: 129px;">la marea entre ellas</span>
-      <span class="vv-edge-label" style="left: 872px; top: 124px;">allies</span>
 
-      <div class="vv-node" style="left: 735px; top: 135px;">
-        <button type="button" data-ini="NV" aria-pressed="true">Nora Vance</button>
-        <span class="vv-knows"><span>sabe: Las cartas</span></span>
+      <div style="position: relative; flex: 1 1 auto; min-height: 0; background-image: radial-gradient(rgba(var(--vv-ink-rgb), 0.10) 1px, transparent 1px); background-size: 20px 20px;">
+        <svg aria-hidden="true" width="100%" height="100%" viewBox="0 0 850 716" preserveAspectRatio="none" style="position: absolute; inset: 0;">
+          <line x1="400" y1="330" x2="660" y2="330" style="stroke: var(--vv-moss); stroke-width: 2.5;"></line><line x1="400" y1="330" x2="330" y2="560" style="stroke: var(--vv-ink-4); stroke-width: 1.5;"></line><line x1="400" y1="330" x2="600" y2="560" style="stroke: var(--vv-ink-4); stroke-width: 1.5;"></line><line x1="400" y1="330" x2="210" y2="150" style="stroke: var(--vv-ink-4); stroke-width: 1; stroke-dasharray: 2 4;"></line><line x1="330" y1="560" x2="210" y2="150" style="stroke: var(--vv-ink-4); stroke-width: 1; stroke-dasharray: 2 4;"></line><line x1="660" y1="330" x2="690" y2="130" style="stroke: var(--vv-ink-4); stroke-width: 1; stroke-dasharray: 2 4;"></line>
+        </svg>
+        <div style="position: absolute; inset: 0;">
+          <span class="pm-lab" style="left: calc(530 / 850 * 100%); top: calc(330 / 716 * 100%);">la marea entre ellas</span><span class="pm-lab" style="left: calc(366 / 850 * 100%); top: calc(445 / 716 * 100%);">vecinos</span><span class="pm-lab" style="left: calc(500 / 850 * 100%); top: calc(445 / 716 * 100%);">su madre</span>
+          <button type="button" class="pm-node" data-k="me" style="left: calc(400 / 850 * 100%); top: calc(330 / 716 * 100%);"><span class="vv-ini">NV</span>Nora Vance</button><span class="mc-sabe" style="left: calc(400 / 850 * 100%); top: calc(354 / 716 * 100%);"><span>sabe: las cartas</span></span>
+          <button type="button" class="pm-node" style="left: calc(660 / 850 * 100%); top: calc(330 / 716 * 100%);"><span class="vv-ini">IC</span>Iris Calloway</button><span class="mc-sabe" style="left: calc(660 / 850 * 100%); top: calc(354 / 716 * 100%);"><span>no sabe: las cartas</span></span>
+          <button type="button" class="pm-node" style="left: calc(330 / 850 * 100%); top: calc(560 / 716 * 100%);"><span class="vv-ini">TM</span>Theo Marlow</button><span class="mc-sabe" style="left: calc(330 / 850 * 100%); top: calc(584 / 716 * 100%);"><span>sospecha: las cartas · borrador</span></span>
+          <button type="button" class="pm-node" style="left: calc(600 / 850 * 100%); top: calc(560 / 716 * 100%);"><span class="vv-ini">VM</span>Vera Marlow</button>
+          <button type="button" class="pm-node" data-k="far" style="left: calc(210 / 850 * 100%); top: calc(150 / 716 * 100%);"><ki-icon name="key-round"></ki-icon>Las cartas</button>
+          <button type="button" class="pm-node" data-k="far" style="left: calc(690 / 850 * 100%); top: calc(130 / 716 * 100%);"><ki-icon name="bookmark"></ki-icon>La campana</button>
+        </div>
+        <p class="vv-meta" style="position: absolute; left: 16px; bottom: 14px; margin: 0; display: flex; gap: 14px; flex-wrap: wrap;"><span>━ Relación</span><span>┅ Sugerida por las escenas</span><span>··· Enlace a un lugar o secreto</span></p>
+        <div style="position: absolute; right: 14px; bottom: 10px; display: flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--vv-raised); box-shadow: var(--vv-shadow-pop);">
+          <ki-icon-button variant="quaternary" size="sm" label="Alejar"><ki-icon name="zoom-out"></ki-icon></ki-icon-button>
+          <ki-icon-button variant="quaternary" size="sm" label="Acercar"><ki-icon name="zoom-in"></ki-icon></ki-icon-button>
+          <ki-icon-button variant="quaternary" size="sm" label="Centrar el mapa"><ki-icon name="locate-fixed"></ki-icon></ki-icon-button>
+        </div>
       </div>
-      <div class="vv-node" style="left: 452px; top: 151px;">
-        <button type="button" data-ini="I">Iris</button>
-        <span class="vv-knows"><span>sabe: Las cartas</span></span>
-      </div>
-      <div class="vv-node" style="left: 989px; top: 150px;">
-        <button type="button" data-ini="T">Theo</button>
-        <span class="vv-knows" style="border-style: dashed;"><span>sabe: El trato</span><span>ha visto: Las cartas · borrador</span></span>
-      </div>
-      <div class="vv-node" style="left: 452px; top: 198px;">
-        <button type="button" style="border-style: dashed;"><ki-icon name="bookmark" aria-hidden="true"></ki-icon>La campana</button>
-      </div>
-      <div class="vv-node" style="left: 726px; top: 192px;">
-        <button type="button" style="background: var(--vv-panel);"><ki-icon name="key-round" aria-hidden="true"></ki-icon>Las cartas</button>
-      </div>
-    </div>
+    </main>
 
-    <div class="map-legend">
-      <p class="vv-meta">Solo las raíces que aparecen en este capítulo, y qué sabe cada una al final de él.</p><p class="vv-meta kinds"><span><i aria-hidden="true" style="border-top: 1.5px solid var(--vv-ink-4);"></i>Relación</span><span><i aria-hidden="true" style="border-top: 1px dashed var(--vv-ink-4);"></i>Sugerida por las escenas</span><span><i aria-hidden="true" style="border-top: 1.5px dotted var(--vv-ink-4);"></i>Enlace a un lugar o secreto</span></p>
-    </div>
-    <div class="vv-pop" role="toolbar" aria-label="Zoom" style="position: absolute; right: 20px; bottom: 20px; display: flex; gap: 2px; padding: 4px; border-radius: 10px;">
-      <ki-icon-button variant="quaternary" size="sm" label="Alejar"><ki-icon name="zoom-out"></ki-icon></ki-icon-button>
-      <ki-icon-button variant="quaternary" size="sm" label="Acercar"><ki-icon name="zoom-in"></ki-icon></ki-icon-button>
-      <ki-icon-button variant="quaternary" size="sm" label="Centrar el mapa"><ki-icon name="locate"></ki-icon></ki-icon-button>
-    </div>
-    </div>
-  </main>
+    <aside aria-label="Qué sabe cada una" style="flex: 0 0 340px; height: 820px; box-sizing: border-box; border-left: 1px solid var(--vv-line); background: var(--vv-window); display: flex; flex-direction: column; padding: 16px;">
+      <div style="display: flex; align-items: center; gap: 8px;"><h2 style="margin: 0; font-size: 13px; font-weight: 600;">Qué sabe cada personaje</h2><ki-icon-button variant="quaternary" size="xs" label="Cerrar" style="margin-left: auto;"><ki-icon name="x"></ki-icon></ki-icon-button></div>
+      <p class="vv-meta" style="margin: 2px 0 12px;">Al acabar 8 · Nora, con lo publicado y tu borrador</p>
+      <div style="display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid var(--vv-line);"><span class="vv-ini">NV</span><div style="font-size: 13px; line-height: 19px;"><b style="font-weight: 600;">Nora</b><div style="color: var(--vv-ink-2);">Sabe lo de las cartas desde 2 (I).</div></div></div><div style="display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid var(--vv-line);"><span class="vv-ini">IC</span><div style="font-size: 13px; line-height: 19px;"><b style="font-weight: 600;">Iris</b><div style="color: var(--vv-ink-2);">No sabe lo de las cartas. Oyó la campana en 8 (I).</div></div></div><div style="display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid var(--vv-line);"><span class="vv-ini">TM</span><div style="font-size: 13px; line-height: 19px;"><b style="font-weight: 600;">Theo</b><div style="color: var(--vv-ink-2);">Sospecha lo de las cartas desde 8 (III). Es borrador hasta que la publiques.</div></div></div><div style="display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid var(--vv-line);"><span class="vv-ini">VM</span><div style="font-size: 13px; line-height: 19px;"><b style="font-weight: 600;">Vera</b><div style="color: var(--vv-ink-2);">Nada nuevo en este capítulo.</div></div></div>
+      <p class="vv-meta" style="margin: auto 0 0;">Solo salen las raíces que aparecen en este capítulo.</p>
+    </aside>
   </div>
-
-  <dc-import name="BarraEstado" ai="Claude · listo" ai-tone="success" hint-size="100%,32px"></dc-import>
+  <dc-import name="PropEstado" ia="listo" salud="ok" faltas="" hint-size="100%,28px"></dc-import>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 900}}'>
 class Component extends DCLogic {
-  renderVals() { return {}; }
+  renderVals() {
+    return {};
+  }
 }
 </script>
 </body>

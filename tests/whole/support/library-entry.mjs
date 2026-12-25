@@ -49,7 +49,7 @@ export function versionsCard(browser) {
 /** The «Próxima entrega prevista» line of the card of the tree in progress: what it says and how it looks, or null when it has none. */
 export function deliveryLine(browser) {
   return browser.execute(() => {
-    const line = document.querySelector('vv-library vv-tree-card .featured .vv-work-foot .delivery');
+    const line = document.querySelector('vv-library vv-tree-card .featured .delivery');
     if (!line) return null;
     const css = getComputedStyle(line);
     return { text: line.textContent.replace(/\s+/g, ' ').trim(), look: [css.color, css.fontSize, css.fontWeight, css.fontFamily].join('|') };

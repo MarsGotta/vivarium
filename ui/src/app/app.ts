@@ -1,8 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, afterRenderEffect, computed, inject, signal } from '@angular/core';
 import { AuthorSpace } from '../features/author-space';
 import { BringIn } from '../features/bring-in';
 import { NewTree } from '../features/new-tree';
 import { Connections } from '../features/connections';
+import { dropSplash } from '../shared/splash';
+import { TextMenu } from '../shared/text-menu';
+import { AddToRoot } from '../state/add-to-root.store';
 import { AppMenu } from '../state/app-menu';
 import { ChatStore } from '../state/chat.store';
 import { TrayStore } from '../state/tray.store';
@@ -19,6 +22,7 @@ import { AuthorPage, Workspace } from '../features/workspace';
 import { HeldForms } from '../state/held-forms';
 import { SpaceStore } from '../state/space.store';
 import { WorkStore } from '../state/work.store';
+import { OpeningWork } from './opening-work';
 import { UnsavedDialog } from './unsaved-dialog';
 
 type Screen = 'loading' | 'library' | 'notASpace' | 'voice' | 'workspace' | 'authorSpace' | 'newTree';
@@ -26,7 +30,7 @@ type Screen = 'loading' | 'library' | 'notASpace' | 'voice' | 'workspace' | 'aut
 @Component({
   selector: 'vv-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AuthorSpace, BringIn, Connections, Library, NewTree, NotASpace, AuthorPage, UnsavedDialog, Workspace],
+  imports: [AuthorSpace, BringIn, Connections, Library, NewTree, NotASpace, OpeningWork, AuthorPage, TextMenu, UnsavedDialog, Workspace],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
@@ -39,6 +43,10 @@ export class App {
   private readonly tray = inject(TrayStore);
   protected readonly connections = inject(ConnectionsStore);
   protected readonly migration = inject(MigrationStore);
+
+  private readonly addToRoot = inject(AddToRoot);
+  /** The tree the menu of the text acts on, if one is open. */
+  protected readonly openWork = computed(() => this.work.work()?.id ?? null);
 
   protected readonly newTree = signal<string | null>(null);
   private readonly voice = inject(VoiceStore);
@@ -66,6 +74,10 @@ export class App {
     const engine = inject(Engine);
     const pages = inject(AuthorPages);
     inject(HeldForms).holdForSettings();
+    // The picture of the start stays over the empty screen until the first one is drawn (see index.html).
+    afterRenderEffect(() => {
+      if (this.screen() !== 'loading') dropSplash(document);
+    });
     void engine.onSpaceChanged(() => {
       pages.dropAll();
       void this.work.closeWork();
@@ -78,6 +90,11 @@ export class App {
     void this.space.load().then(() => {
       if (this.space.status()?.kind === 'none') this.connections.welcome();
     });
+  }
+
+  /** «Crear una raíz» with a word the dictionary does not have. */
+  protected createRoot(name: string): void {
+    void this.addToRoot.create({ name });
   }
 
   /** Prepares the team in the open work and tells Settings how it went; the window comes to the front only when it started. */

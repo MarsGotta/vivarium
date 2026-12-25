@@ -77,6 +77,30 @@ fn file_dropped_into<'a>(
     nodes[parent].dir.is_none().then(|| &nodes[parent])
 }
 
+/// A move worked out and not yet written: the branch's identifier once it lands, the branches that change identifier
+/// and the files it changes.
+pub(crate) struct Planned {
+    pub(crate) to: String,
+    pub(crate) moves: Vec<(String, String)>,
+    pub(crate) changes: Vec<Change>,
+    pictures: Vec<AssetsMove>,
+}
+
+impl Planned {
+    /// Writes the move, together with `more` changes to other files.
+    pub(crate) fn apply(
+        mut self,
+        store: &mut Store,
+        work: &Directory,
+        more: Vec<Change>,
+    ) -> Result<Vec<Change>, EngineError> {
+        self.changes.extend(more);
+        store.reorder(work, &self.changes).map_err(refused)?;
+        assets::clear_emptied(work.path(), &self.pictures);
+        Ok(self.changes)
+    }
+}
+
 /// Writes a move whose place is known: the new orders, the files that change folders and what hangs from them.
 fn apply_move(
     store: &mut Store,
@@ -86,6 +110,19 @@ fn apply_move(
     place: &Placement,
     open: Option<(&str, &str)>,
 ) -> Result<String, EngineError> {
+    let planned = plan(work, nodes, at, place, open)?;
+    let to = planned.to.clone();
+    planned.apply(store, work, Vec::new())?;
+    Ok(to)
+}
+
+fn plan(
+    work: &Directory,
+    nodes: &[Node],
+    at: usize,
+    place: &Placement,
+    open: Option<(&str, &str)>,
+) -> Result<Planned, EngineError> {
     let mut locations = Locations::read(work)?;
     let moves = destination_paths(work, nodes, at, place.parent, &locations)?;
     let to = moves
@@ -94,9 +131,31 @@ fn apply_move(
         .unwrap_or_else(|| nodes[at].id.clone());
     let mut changes = ordered_changes(work, nodes, at, place, &moves, open)?;
     let pictures = move_metadata(work, &moves, &mut locations, &mut changes)?;
-    store.reorder(work, &changes).map_err(refused)?;
-    assets::clear_emptied(work.path(), &pictures);
-    Ok(to)
+    Ok(Planned {
+        to,
+        moves,
+        changes,
+        pictures,
+    })
+}
+
+/// The move `action` asks of the branch `id`, worked out without writing it. None when it would stay where it is. The
+/// target of a drop into a branch must already be a folder.
+pub(crate) fn planned_move(
+    work: &Directory,
+    nodes: &[Node],
+    id: &str,
+    action: &BranchMove,
+    open: Option<(&str, &str)>,
+) -> Result<Option<Planned>, EngineError> {
+    let at = find(nodes, id)?;
+    if !movable(nodes, at) {
+        return Err(invalid_move());
+    }
+    let Some(place) = destination(nodes, at, action)? else {
+        return Ok(None);
+    };
+    plan(work, nodes, at, &place, open).map(Some)
 }
 
 /// A branch dropped into a file makes it a folder first, and then goes into it.
@@ -636,7 +695,8 @@ pub(super) fn move_metadata(
     carry_pictures(work, moves, changes)
 }
 
-/// The folder of pictures of each moved file goes with it, and a header image's path says the folder's new name when it changed.
+/// The folder of pictures of each moved file goes with it, and the header image and the links of its text say the folder's new name when
+/// it changed.
 fn carry_pictures(
     work: &Directory,
     moves: &[(String, String)],
@@ -655,7 +715,7 @@ fn carry_pictures(
                 let source = String::from_utf8_lossy(bytes).into_owned();
                 let kept = vivarium_core::with_part_cover_folder(&source, old, new)
                     .ok_or_else(invalid_move)?;
-                *bytes = kept.into_bytes();
+                *bytes = vivarium_core::with_folder_renamed(&kept, old, new).into_bytes();
             }
         }
         moved.push(one);

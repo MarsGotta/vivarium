@@ -1,7 +1,8 @@
-// gdd:design-docs-1 — A document of the work (Semilla) and the practice guide, written in the editor, match the design canvas:
-// «Documento.dc.html» and «GuiaPractica.dc.html» (and their Oscuro twins), at 1440×900. Each is rendered in WebKit and measured with
-// the same page-side function as the app: where the eyebrow, the title, the line under it and the text start, their type and their
-// colors. The width of a word is not compared, because the drawing is rendered without the fonts the app ships.
+// gdd:design-docs-1 — A document of the work (Semilla) and the practice guide, written in the editor, look as SemillaTexto.dc.html draws
+// the text of a document, at 1440×900, light and dark. SemillaTexto took the place of «Documento» and «GuiaPractica» on the canvas of
+// 24 December; it has no dark twin, so the board itself is drawn under the dark theme. Each is rendered in WebKit and measured with the
+// same page-side function as the app: where the eyebrow, the title, the line under it and the text start, their type and their colors.
+// The width of a word is not compared, because the drawing is rendered without the fonts the app ships.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -52,15 +53,17 @@ const measure = (spec) => `return ${MEASURE}(${specSource(spec)})`;
 
 function compare(app, drawn, what, { guide }) {
   const d = new Differences(what);
-  // The guide has no line under its eyebrow (R65 of the design review): the page is the author's text alone.
-  for (const name of guide ? ['eyebrow', 'first', 'heading'] : ['eyebrow', 'title', 'line', 'prose']) {
+  // The guide has no line under its eyebrow (R65 of the design review): the page is the author's text alone, and its own first
+  // heading stands where the board draws the title of the document.
+  for (const [name, as] of guide ? [['eyebrow', 'eyebrow'], ['first', 'title'], ['heading', 'heading']] : [['eyebrow', 'eyebrow'], ['title', 'title'], ['line', 'line'], ['prose', 'prose']]) {
     const a = app[name];
-    const b = drawn[name];
+    const b = drawn[as];
     if (!a || !b) {
       d.ok(`${name} is shown in the app and in the drawing`, false, `app ${Boolean(a)}, drawing ${Boolean(b)}`);
       continue;
     }
-    d.near(`${name}: top (drawn ${b.top})`, a.top, b.top, 2);
+    // Under the guide's heading stands its own text, which the board's document does not have: only where it starts from the left.
+    if (!(guide && name === 'heading')) d.near(`${name}: top (drawn ${b.top})`, a.top, b.top, 2);
     d.near(`${name}: left (drawn ${b.left})`, a.left, b.left, 2);
     if (name !== 'prose') d.equal(`${name}: size, weight, color, leading and face`, a.type, b.type);
   }
@@ -69,20 +72,26 @@ function compare(app, drawn, what, { guide }) {
 }
 
 const CASES = [
-  { name: 'Semilla', board: 'Documento', spec: ZEED, guide: false },
-  { name: 'the practice guide', board: 'GuiaPractica', spec: GUIDE, guide: true },
+  { name: 'Semilla', spec: ZEED, guide: false },
+  { name: 'the practice guide', spec: GUIDE, guide: true },
 ];
+const darken = () => {
+  document.body.classList.add('vv-dark');
+  document.body.setAttribute('data-ki-theme', 'vivarium');
+  document.body.setAttribute('data-ki-color-scheme', 'dark');
+};
 
-for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
-  for (const { name, board, spec, guide } of CASES) {
-    test(`design-docs-1 · in the ${appearance} appearance ${name} matches ${prefix}${board}.dc.html in place, type and colors`, async () => {
+for (const appearance of ['light', 'dark']) {
+  for (const { name, spec, guide } of CASES) {
+    test(`design-docs-1 · in the ${appearance} appearance ${name} matches SemillaTexto.dc.html in place, type and colors`, async () => {
       const renderer = await artboardRenderer();
       const space = spaceWith(['zeed.md', 'tone.md']);
       let app;
       try {
-        const { page: drawing } = await renderer.render(`${prefix}${board}`);
+        const { page: drawing } = await renderer.render('SemillaTexto');
+        if (appearance === 'dark') await drawing.evaluate(`(${darken.toString()})()`);
         await sleep(300);
-        const drawn = await drawing.evaluate(`(${MEASURE})(${specSource(spec)})`);
+        const drawn = await drawing.evaluate(`(${MEASURE})(${specSource(ZEED)})`);
         app = await launchAt(space, new Date(2026, 11, 13, 10, 0, 0), { appearance });
         const { browser } = app;
         await sizeViewport(browser, 1440, 900);
@@ -104,7 +113,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
         await eventually(() => browser.execute('return document.fonts.status'), (status) => status === 'loaded', { message: 'the fonts' });
         await sleep(500);
         const measured = await browser.execute(measure(spec));
-        compare(measured, drawn, `${name} in the ${appearance} appearance does not match ${prefix}${board}.dc.html`, { guide });
+        compare(measured, drawn, `${name} in the ${appearance} appearance does not match SemillaTexto.dc.html`, { guide });
         assert.equal(measured.mainWidth > 1000, true);
       } finally {
         await app?.close();

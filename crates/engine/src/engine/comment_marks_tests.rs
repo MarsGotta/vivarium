@@ -59,6 +59,8 @@ fn propose(run: &Run, id: &str, quote: &str, start: u32) -> Test {
             checked_revision: None,
             rationale: "Mira esta palabra.",
             proposal: Some("niebla"),
+            model: None,
+            second_reading: false,
             at: "2026-12-09T12:00:00Z",
         }],
     )?;

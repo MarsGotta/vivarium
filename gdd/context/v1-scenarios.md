@@ -5,7 +5,7 @@ date: 2026-12-08
 
 # Vivarium · v1 scenarios
 
-v1 meets these 60 scenarios. The original writes them in Gherkin in Spanish so they also serve as acceptance tests; this copy translates them to English Gherkin. In parentheses, the screen where they happen (P1–P15, as in [v1-spec.md](v1-spec.md); E59 and E60 happen on every screen of an open work).
+v1 meets these 84 scenarios. The original writes them in Gherkin in Spanish so they also serve as acceptance tests; this copy translates them to English Gherkin. In parentheses, the screen where they happen (P1–P23, as in [v1-spec.md](v1-spec.md); E59 and E60 happen on every screen of an open work). E61 to E84, and the corrections of E10, E16, E17, E22, E45, E46, E50, E54, E55, E59 and E60, come from the document of 24 December 2026.
 
 Project health needs no scenarios of its own: each P15 check shows up as a notice with its fix and never prevents writing.
 
@@ -72,7 +72,7 @@ Feature: Library and works (P2, P3, P4)
     Then it is created with a blank Zeed to fill in by hand
 
   Scenario: E10 Migrate "Tidewater"
-    Given the author chooses Bring in an existing tree on the folder of "Tidewater"
+    Given the author chooses Import a tree and the folder of "Tidewater"
     When they accept the plan and the proposals of each group
     Then each profile, relationship and secret in the bible becomes a root
     And each episode, chapter and part becomes a branch
@@ -110,12 +110,12 @@ Feature: Writing (P5)
   Scenario: E16 Changes made outside Vivarium
     Given a file of the work changes from another program
     When Vivarium detects it
-    Then it reloads the file and recomputes the graph
+    Then it reloads the file, recomputes the graph and tells it in a notice that can be closed
     And if there was unsaved text in that file, it asks which version to keep
 
   Scenario: E17 Focus mode
     When the author turns on focus mode
-    Then only the text remains, without columns or bars
+    Then only the text remains and, to one side, Vivarium's mark, without columns or bars
 ```
 
 ```gherkin
@@ -144,7 +144,7 @@ Feature: Mentions, spelling and metrics (P5, P6, P13)
   Scenario: E22 A planted object that does not come back
     Given an Object root appears in chapter 3 and in no later chapter
     When the author opens Metrics
-    Then that object appears in "Planted and not returned"
+    Then one of the questions says where that object came up and that it has not come back
 
   Scenario: E23 Spelling knows the roots
     When the author writes "Iris" and "Calloway"
@@ -216,10 +216,10 @@ Feature: Chat (P7)
 Feature: Review and comments (P8)
 
   Scenario: E35 Review a branch
-    When the author presses Review on chapter 5, part I
+    When the author presses Review on chapter 5, part I, and asks for the AI to read it
     Then comments appear anchored to their fragments
     And each one carries a label, a quote, a rationale and, if there is one, a proposal
-    And the continuity ones link the root that the text contradicts
+    And the Story ones link the root that the text contradicts
 
   Scenario: E36 Accept a comment
     When the author accepts a comment that has a proposal
@@ -271,18 +271,18 @@ Feature: AI drafts (P9)
 ```
 
 ```gherkin
-Feature: Consistency, publishing and close (P10, P11)
+Feature: Story, publishing and close (P8, P10, P11)
 
-  Scenario: E45 A contradiction with the bible
+  Scenario: E45 A contradiction with a root
     Given Daniel's root says he spent hours believing he was to blame
     And chapter 3 says it was weeks
-    When the author presses Check before publishing
-    Then a continuity comment appears on "weeks" that links Daniel's root
+    When the author presses Review and asks for the Story reading
+    Then a Story comment appears on "weeks" that links Daniel's root
 
   Scenario: E46 Someone knows something they do not know yet
     Given the secret "Nora's plan is aimed at Margot" says that Theo does not know it
     When a new part has Theo act as if he knew it
-    Then the check flags it with a continuity comment
+    Then the Story reading flags it with a comment
 
   Scenario: E47 Mark a part as published
     When the author marks part II of chapter 5 as published
@@ -303,14 +303,14 @@ Feature: Voice, models and health (P14, P15)
     Then the paragraph is added to the ideal voice with its work and its date
 
   Scenario: E50 One writes, another reviews, with a model down
-    Given consistency is assigned to Codex and Codex is disconnected
-    When the author presses Check before publishing
-    Then the check is done with Claude
+    Given the Story reading is assigned to Codex and Codex is disconnected
+    When the author presses Review and asks for the Story reading
+    Then the reading is done with Claude
     And a notice says that this time the same model drafts and reviews
 ```
 
 ```gherkin
-Feature: Navigator, listening, norm, craft, deliveries and appearance (P2, P5, P10, P13, P15)
+Feature: Navigator, listening, norm, craft, deliveries and appearance (P2, P5, P8, P10, P13, P15)
 
   Scenario: E51 Reorder a part by dragging
     When the author drags part (II) of chapter 5 to chapter 6
@@ -329,12 +329,12 @@ Feature: Navigator, listening, norm, craft, deliveries and appearance (P2, P5, P
 
   Scenario: E54 Fix the norm without AI
     Given the part has two lines of dialogue with a hyphen instead of the em dash (raya) and a pair of straight quotes
-    When the author presses Check before publishing
-    Then the AI-free phase shows 3 norm warnings
+    When the author presses Review
+    Then the block "Right away" shows 3 norm warnings
     And Fix all 3 corrects them in a single change that can be undone
 
   Scenario: E55 See the craft of the parts, with no score
-    When the author opens Metrics and chooses Craft
+    When the author opens Metrics and chooses The writing
     Then they see, per part, the reading time, the sentence rhythm, the dialogue ratio and what repeats most
     And they see no score, goal or comparison
 
@@ -358,10 +358,10 @@ Feature: Navigator, listening, norm, craft, deliveries and appearance (P2, P5, P
 Feature: Navigation (all screens)
 
   Scenario: E59 The lateral does not go away
-    Given the author is writing part (II) of chapter 5
-    When they open the Map from Roots
-    Then the map opens in the centre
-    And the lateral stays in view, now in Roots mode
+    Given the author is writing part (III) of chapter 8
+    When they open the Map from the bar
+    Then the map opens in the centre, in the place of the part
+    And the lateral stays in view, with the Tree at the top
     And they return to the part with Branches or with Back
 
   Scenario: E60 Writing without AI, calmly
@@ -369,5 +369,174 @@ Feature: Navigation (all screens)
     When the author opens a part
     Then the panel says "You write without AI" with no red notice
     And the status bar shows no counter of misspellings or of health
-    And Check before publishing still does the phase that needs no AI
+    And Review still does everything that needs no AI
+
+  Scenario: E64 Reviewing in one place
+    Given part (III) of chapter 8 has 1 misspelling and 3 norm warnings
+    When the author presses Review
+    Then the panel shows the 4 warnings right away, without waiting for the AI
+    And it offers the readings Story, Writing and Correction, as they were last chosen
+    And when they mark the part as published they see what is still open and can publish it all the same
+```
+
+```gherkin
+Feature: The work's documents (P19)
+
+  Scenario: E61 The Outline at a glance
+    Given the work has nine episodes and 8 (III) is being written
+    When the Outline is opened
+    Then the Journey shows "You are here" on episode 4
+    And below each episode are its chapters, the day before, the threads and the status of its parts
+    And in a work of the Essay Kit the same screen has the name that Kit gives it
+
+  Scenario: E62 The view comes from the text
+    Given the Zeed has a paragraph that starts in bold and carries "(decidido)"
+    When the Zeed is opened
+    Then that paragraph is seen as a decision card
+    And the paragraphs Vivarium does not recognise appear in "Notes", at the end
+    And in Text no Markdown symbol is seen
+```
+
+```gherkin
+Feature: iPhone and iPad
+
+  Scenario: E63 Going on with the iPhone
+    Given the author left part (III) of chapter 8 half written on the Mac
+    When they open Vivarium on the iPhone
+    Then Branches shows "You go on with 8 (III)" and opens it with one tap
+    And opening the chat raises a sheet, with the part still in view above it
+    And on the iPad the same part opens with the lateral and the panel, as on the Mac
+```
+
+```gherkin
+Feature: Inserting, adding to a root and revisions (P16, P20, P21)
+
+  Scenario: E65 Insert a block with the keyboard
+    Given the author is on an empty line of part (III)
+    When they write "/graf" and press ↵ on Bar chart
+    Then the chart appears on that line, ready to be filled in
+    And in the file it is a block of text that can be read without Vivarium
+
+  Scenario: E66 The hyphen writes the dialogue dash
+    When the author starts a paragraph of a part with a hyphen
+    Then it becomes the dialogue dash and not a list
+    And in a document of the work the same hyphen does start a list
+
+  Scenario: E67 A working block is not published
+    Given the part has a task list
+    When the author copies the text for publishing
+    Then the list is not copied and the notice says so
+    And the list stays in the part, marked "Not in what is published"
+
+  Scenario: E68 Keep a sentence in a root that exists
+    When the author selects a sentence about the Tidewater boathouse, presses Add to a root and keeps it as a Fact of the card
+    Then the card of the boathouse shows the fact with the part as its source
+    And as the part is a draft, so is the fact
+    And the text of the part does not change
+
+  Scenario: E69 Create a root from the text
+    Given there is no root for "the lantern"
+    When the author selects it, presses Add to a root and creates "Iris's lantern" as an Object
+    Then the root is born as a draft, with "the lantern" as an alias
+    And "the lantern" is underlined as a mention across the work
+
+  Scenario: E70 The card says something else
+    Given Theo's card says that his boat is blue
+    When the author keeps in it a sentence where it is grey
+    Then Vivarium shows both values and asks what to do
+    And it does not change the card until the author chooses
+
+  Scenario: E71 A revision writes itself down
+    When the author reworks a passage of a published part
+    Then Revisions keeps the before, the now and the date
+    And it leaves the reason to be written, with no notice asking for it
+```
+
+```gherkin
+Feature: Views that are touched, waits, focus mode and voice (P5, P13, P14, P16, P19)
+
+  Scenario: E72 Understand a metric without help
+    Given June has not appeared since part 5 (II) and 8 more parts have been written
+    When the author opens Metrics
+    Then a question says so in a whole sentence
+    And pressing See it opens June's journey on the right, without leaving the view
+    And pressing "It is fine like this" sets the question aside, and it does not return while the fact stays the same
+
+  Scenario: E73 Move a delivery and undo it
+    Given part 9 (I) is planned for Friday, December 18
+    When the author drags it to Tuesday the 22nd
+    Then the delivery stays on Tuesday the 22nd and a notice offers Undo
+    And pressing Undo takes it back to Friday the 18th
+    And a published part cannot be dragged
+
+  Scenario: E74 Change the Outline without opening the text
+    When the author presses episode 5 in the Journey
+    Then its parts open below
+    And pressing the summary of 9 (II) lets them write it right there
+    And the change is in escaleta.md and is seen the same in Text
+
+  Scenario: E75 Waiting without getting lost
+    When the author presses Copy for publishing and it takes more than 200 ms
+    Then the button is disabled and spins without changing its width
+    And when it ends it says "Copied" and after two seconds it goes back to rest
+    And if it fails, the reason comes out beside it and the button says "Try again"
+
+  Scenario: E76 Ask in focus mode
+    Given the author is in focus mode with a sentence selected
+    When they press Vivarium's mark
+    Then a card opens beside the text, the text does not move and the question is about that sentence
+    And after closing it they can go on writing while the AI thinks
+    And a dot on the mark says that there is an answer
+
+  Scenario: E77 Change a trait of the voice
+    When the author opens the trait "Explains the emotion after the gesture" and presses "I want to change it"
+    Then the trait stays in the current voice and appears in The distance
+    And the log writes down the change with its date
+    And everything is saved without pressing any button
+```
+
+```gherkin
+Feature: Trees, right click, the chat enlarged and approving (P2, P4, P5, P7, P23)
+
+  Scenario: E78 Change the state of a tree
+    Given "Cuentos" is In progress
+    When the author presses its state and chooses On hold
+    Then the card shows On hold and a notice offers Undo
+    And sorted by state it comes out in the group On hold
+
+  Scenario: E79 Archive and delete a tree
+    When the author archives "Cuentos"
+    Then it goes to Archived without asking and its folder does not move
+    And when they press Delete, an alert says what goes with it and offers Archive or Cancel
+    And if they confirm, the whole folder goes to the Mac's Trash
+
+  Scenario: E80 Add a tree from a folder that was found
+    Given the author space has a folder that already is a tree and is not in the Library
+    When the author presses Import tree and chooses it
+    Then it is added as it is, without going through the plan
+    And a folder Vivarium cannot import is seen but cannot be chosen
+
+  Scenario: E81 Right click on the text
+    Given the author has selected "farol"
+    When they right-click and choose Look up
+    Then the macOS dictionary opens with that word
+    And choosing Turn off spelling takes the underlines away and the action becomes Turn on spelling
+
+  Scenario: E82 The chat in the whole window
+    Given the author has a question half written in the panel
+    When they enlarge the chat to the whole window
+    Then they see the same conversation, with the question half written
+    And back in the panel they are in the same part, where they were
+
+  Scenario: E83 A second reading when approving
+    Given the second reading is on and Claude wrote the draft
+    When the author approves part 8 (III)
+    Then Codex reads it and the author can go on writing
+    And if it leaves comments, the part stays a draft until the author presses Approve
+    And if it leaves none, the part is approved and that can be undone
+
+  Scenario: E84 The second reading fails
+    When the connection is cut during the reading
+    Then Vivarium says why and offers to try again, to have the other model read it or to approve without a reading
+    And the part stays a draft
 ```

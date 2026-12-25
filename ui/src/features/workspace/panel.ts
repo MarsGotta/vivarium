@@ -1,10 +1,11 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, output, signal, untracked } from '@angular/core';
 import { KiButton, KiIcon, KiIconButton, KiList, KiListItem } from '@kimen/angular';
 import type { KiListChangeDetail, KiListCustomEvent } from '@kimen/elements/components';
 import { es, fill } from '../../copy/es';
 import { Chat } from '../chat';
 import { MemoryPanel, TrayOffer } from '../memory';
+import { OutsideList } from '../outside-files';
 import { ChatStore } from '../../state/chat.store';
 import { ConnectionsStore } from '../../state/connections.store';
 import { CommentsStore } from '../../state/comments.store';
@@ -12,19 +13,24 @@ import { NOW, nowWhen, versionsOf } from '../../rules/versions';
 import { DraftStore } from '../../state/draft.store';
 import { MapPanel } from '../../state/map-panel';
 import { NormStore } from '../../state/norm.store';
+import type { OutsideRow } from '../../rules/outside-files';
+import { OutsideStore } from '../../state/outside.store';
 import { WorkStore } from '../../state/work.store';
-import { CheckPanel } from './check-panel';
 import { CommentPanel } from './comment-panel';
+import { ReviewPanel } from './review-panel';
 
-/** The side panel shows the norm check, chat, branch comments or version history. */
+/** The side panel shows «Revisar», chat, branch comments or version history. */
 @Component({
   selector: 'vv-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, KiIconButton, KiList, KiListItem, NgTemplateOutlet, CheckPanel, CommentPanel, Chat, MemoryPanel, TrayOffer],
+  imports: [KiButton, KiIcon, KiIconButton, KiList, KiListItem, NgTemplateOutlet, CommentPanel, Chat, MemoryPanel, OutsideList, ReviewPanel, TrayOffer],
   templateUrl: './panel.html',
   styleUrl: './panel.css',
 })
 export class Panel {
+  /** A text of the list of what changed outside, to open in the centre. */
+  readonly openText = output<OutsideRow>();
+  protected readonly outside = inject(OutsideStore);
   protected readonly store = inject(WorkStore);
   private readonly comments = inject(CommentsStore);
   protected readonly drafts = inject(DraftStore);
@@ -52,7 +58,7 @@ export class Panel {
   });
   protected readonly copy = es.panel;
   protected readonly versions = es.versions;
-  protected readonly normHeading = es.norm.heading;
+  protected readonly normHeading = es.review.action;
   /** What the map has chosen takes the panel for a while, as the check does. */
   protected readonly mapDetail = inject(MapPanel).detail;
   protected readonly norm = inject(NormStore);

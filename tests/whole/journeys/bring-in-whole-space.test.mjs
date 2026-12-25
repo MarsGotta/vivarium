@@ -7,7 +7,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
-import { libraryReady, press, screenText } from '../support/bring-in.mjs';
+import { importTree, libraryReady, press, screenText } from '../support/bring-in.mjs';
 import { fakeClaude, waitForText } from '../support/claude-review.mjs';
 import { makeChatSpace, sendChat } from '../support/chat.mjs';
 import { openComments } from '../support/review-comments.mjs';
@@ -17,7 +17,6 @@ import { makeSpace, removeSpace, snapshot } from '../support/space.mjs';
 import { eventually, page, waitForLibrary } from '../support/ui.mjs';
 
 const read = (space, ...parts) => readFileSync(path.join(space, ...parts), 'utf8');
-const TITLE = 'Traer un árbol existente';
 /** The files of the author: everything but what the app keeps in its own `.vivarium/` folder. */
 const authorFiles = (space) => Object.fromEntries(Object.entries(snapshot(space)).filter(([name]) => !name.includes('.vivarium')));
 
@@ -67,7 +66,7 @@ const toggle = (browser, name) => browser.execute((label) => {
 }, name);
 
 const confirmDisabled = (browser) => browser.execute(() => {
-  const found = [...document.querySelectorAll('vv-space-step ki-button')].find((b) => b.textContent.trim() === 'Traer el espacio');
+  const found = [...document.querySelectorAll('vv-space-step ki-button')].find((b) => b.textContent.trim() === 'Importar el espacio');
   return found?.shadowRoot.querySelector('button').disabled;
 });
 
@@ -79,7 +78,7 @@ test('real-17, real-18, real-19, real-20 · the plan lists every work with its k
   const { browser } = app;
   try {
     await libraryReady(browser);
-    await press(browser, TITLE);
+    await importTree(browser, 'poemas');
     await waitForText(browser, 'Esto es lo que hay en tu espacio');
     // real-17: each work with its kit and its name, and the name of the space, with nothing written.
     const works = await eventually(() => planned(browser), (rows) => rows.length === 7, { message: 'the seven works of the space' });
@@ -100,7 +99,7 @@ test('real-17, real-18, real-19, real-20 · the plan lists every work with its k
     assert.match(await screenText(browser), /obras\/La orilla\.md obras\/prosa-poetica\/la-orilla\.md El texto es el mismo\./);
     // real-18: a work nothing names asks for its kit, and the plan cannot be confirmed until it is chosen.
     assert.equal(await confirmDisabled(browser), false);
-    assert.equal(await toggle(browser, 'Traer Apunte suelto'), true);
+    assert.equal(await toggle(browser, 'Importar Apunte suelto'), true);
     await eventually(() => confirmDisabled(browser), (disabled) => disabled === true, { message: 'the plan waiting for a kit' });
     await choose(browser, 'Clase de escrito de Apunte suelto', 'Texto breve');
     await eventually(() => confirmDisabled(browser), (disabled) => disabled === false, { message: 'the plan ready' });
@@ -108,7 +107,7 @@ test('real-17, real-18, real-19, real-20 · the plan lists every work with its k
     await commit(browser, 'Nombre de Poemas', 'Poemas del mar');
     await eventually(() => planned(browser), (rows) => rows.some((row) => row.name === 'Poemas del mar'), { message: 'the new name of the poems' });
     // real-20: confirming names the space and makes a work of each folder of texts; the novel goes on.
-    await press(browser, 'Traer el espacio');
+    await press(browser, 'Importar el espacio');
     await waitForText(browser, 'Ver el plan');
     await eventually(() => {
       try {

@@ -185,7 +185,7 @@ h1 {
 }
 
 /* fix pass: write — the guide stands as every document of the work stands (PropDocumento, S41): the same 640 column in the
-   pane, its eyebrow 36 below the top on a row of 24, and the guide's own first heading as the page's 32-point title. */
+   pane, its eyebrow 40 below the top on a row of 24 (SemillaTexto), and the guide's own first heading as the page's 32-point title. */
 :host(.framed) main {
   padding: 0 32px;
   /* The pane's thin scrollbar, as the editor's: the column then sits where every document's sits. */
@@ -195,28 +195,12 @@ h1 {
 
 :host(.framed) .content {
   max-width: calc(var(--vv-text-measure, 640px) + 40px);
-  padding-top: 36px;
-  gap: 8px;
+  padding-top: 40px;
+  gap: 6px;
 }
 
 :host(.framed) .eyebrow {
   min-height: 24px;
-}
-
-/* The guide (P19): «Vista · Texto» at the top right of the page, over the line of its eyebrow. */
-.content {
-  position: relative;
-}
-
-.doc-toggle {
-  position: absolute;
-  top: 32px;
-  right: 0;
-  z-index: 1;
-}
-
-:host(:not(.framed)) .doc-toggle {
-  top: -4px;
 }
 
 .prose-frame {
@@ -232,8 +216,7 @@ h1 {
   display: none;
 }
 
-/* The guide's Vista takes the board's column (DocGuia: 1040 wide) and its 22 of air above, with «Vista · Texto» over the
-   line of its head. */
+/* The guide's Vista takes the board's column (DocGuia: 1040 wide) and its 22 of air above. */
 .content.vista,
 :host(.framed) .content.vista {
   max-width: 1040px;
@@ -241,8 +224,4 @@ h1 {
 
 :host(.framed) .content.vista {
   padding-top: 22px;
-}
-
-:host(.framed) .content.vista .doc-toggle {
-  top: 18px;
 }

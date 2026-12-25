@@ -3,6 +3,7 @@ import { KiButton } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { ParagraphProposal } from '../../engine/bindings';
 import { paragraphChange } from '../../rules/view-marks';
+import { Waits } from '../../shared/waits';
 
 /**
  * One paragraph the AI proposed for a document: its exact old and new raw text, with what only the old one has in red
@@ -13,7 +14,7 @@ import { paragraphChange } from '../../rules/view-marks';
 @Component({
   selector: 'vv-paragraph-proposal',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton],
+  imports: [KiButton, Waits],
   templateUrl: './paragraph-proposal-card.html',
   styleUrl: './paragraph-proposal-card.css',
 })

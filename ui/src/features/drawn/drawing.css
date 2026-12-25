@@ -1,0 +1,42 @@
+/* What every drawn block shares: its fields and, when it cannot be drawn, its words. Measures from InsertarBloques. */
+:host { display: block; min-width: 0; font-family: var(--vv-font-ui); }
+
+.title { margin: 0; font-size: 13px; line-height: 18px; font-weight: 600; }
+
+.fill { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; max-width: 420px; }
+.pair { display: flex; gap: 8px; }
+.pair ki-input { flex: 1; min-width: 0; }
+.pair ki-input.short, .fill ki-input.short { flex: 0 0 112px; max-width: 160px; }
+
+.words { margin: 10px 0 0; white-space: pre-wrap; font: 13px/20px var(--vv-font-mono, ui-monospace, monospace); color: var(--vv-ink-2); }
+
+.chart {
+  --ki-chart-1: var(--vv-moss);
+  --ki-chart-2: var(--vv-hilo-2);
+  --ki-chart-3: var(--vv-hilo-3);
+  --ki-chart-4: var(--vv-hilo-4);
+  --ki-chart-neutral: var(--vv-moss-3);
+  --ki-chart-bg: transparent;
+  --ki-chart-border-width: 0;
+  --ki-chart-padding: 0;
+  --ki-chart-section-gap: 10px;
+  --ki-chart-gap: 10px;
+}
+
+.chart::part(heading) { font-size: 13px; line-height: 18px; font-weight: 600; }
+.chart::part(description) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.chart[data-untitled]::part(heading) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.figure {
+  --ki-stat-bg: transparent;
+  --ki-stat-border-width: 0;
+  --ki-stat-padding: 0;
+  --ki-stat-value-size: 44px;
+  --ki-stat-value-line-height: 48px;
+  --ki-stat-value-font-family: var(--vv-font-prose);
+  --ki-stat-emphasis-weight: 400;
+}
+
+/* The number first and what it counts under it: the element's own label stays for assistive technology. */
+.figure::part(label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.said { margin: 0; font-size: 13px; line-height: 20px; color: var(--vv-ink-2); }

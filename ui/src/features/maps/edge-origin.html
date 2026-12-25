@@ -9,18 +9,18 @@
   </dl>
   <div class="actions">
     @if (origin().kind === 'suggestion') {
-      <ki-button variant="primary" size="sm" [disabled]="busy()" (click)="suggest.emit()">{{ copy.accept }}</ki-button>
-      <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="dismiss.emit()">{{ copy.dismiss }}</ki-button>
+      <ki-button variant="primary" size="sm" [waits]="busy()" (click)="suggest.emit()">{{ copy.accept }}</ki-button>
+      <ki-button variant="quaternary" size="sm" [waits]="busy()" (click)="dismiss.emit()">{{ copy.dismiss }}</ki-button>
       <span class="vv-meta">{{ copy.dismissHelp }}</span>
     } @else {
-      <ki-button variant="secondary" size="sm" [disabled]="busy()" (click)="open.emit()">{{ openLabel() }}</ki-button>
+      <ki-button variant="secondary" size="sm" [waits]="busy()" (click)="open.emit()">{{ openLabel() }}</ki-button>
       @if (named()) {
-        <ki-button variant="quaternary" size="sm" [disabled]="busy()" [attr.aria-expanded]="changing()" (click)="changing.set(!changing())">{{ copy.changeEnd }}</ki-button>
+        <ki-button variant="quaternary" size="sm" [waits]="busy()" [attr.aria-expanded]="changing()" (click)="changing.set(!changing())">{{ copy.changeEnd }}</ki-button>
       }
       @if (origin().kind === 'labelled') {
-        <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="remove.emit()">{{ copy.remove }}</ki-button>
+        <ki-button variant="quaternary" size="sm" [waits]="busy()" (click)="remove.emit()">{{ copy.remove }}</ki-button>
       } @else if (origin().kind === 'text') {
-        <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="hide.emit()">{{ copy.hide }}</ki-button>
+        <ki-button variant="quaternary" size="sm" [waits]="busy()" (click)="hide.emit()">{{ copy.hide }}</ki-button>
         <span class="vv-meta">{{ copy.hideHelp }}</span>
       }
     }
@@ -38,7 +38,7 @@
           <ki-option [value]="root.id">{{ root.name }}</ki-option>
         }
       </ki-select>
-      <ki-button variant="secondary" size="sm" [disabled]="busy() || !replacement()" (click)="saveEnd()">{{ copy.saveEnd }}</ki-button>
+      <ki-button variant="secondary" size="sm" [disabled]="!replacement()" [waits]="busy()" (click)="saveEnd()">{{ copy.saveEnd }}</ki-button>
     </div>
   }
 </div>

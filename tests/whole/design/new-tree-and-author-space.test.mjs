@@ -7,6 +7,7 @@ import { artboardRenderer } from '../support/artboard.mjs';
 import { waitForText } from '../support/claude-review.mjs';
 import { sizeViewport } from '../support/design-page.mjs';
 import { authorSession, click, sendIdea, typeIn } from '../support/new-tree.mjs';
+import { matchesBoard } from '../support/same-words.mjs';
 import { makeSpace, removeSpace } from '../support/space.mjs';
 
 function heading() {
@@ -47,26 +48,8 @@ function conversation() {
 /** The cards of the empty library and the first rows of its column, which the stopped-conversions host must not push down. */
 function emptyLibrary() {
   const cards = [...document.querySelectorAll('ki-card h2')].map((node) => node.textContent.trim());
-  const intro = document.querySelector('.empty p, h2 + p')?.textContent.includes('trae la que ya estás escribiendo');
+  const intro = document.querySelector('.empty p, h2 + p')?.textContent.includes('importa la que ya estás escribiendo');
   return { cards, intro };
-}
-
-function missingCard() {
-  const card = [...document.querySelectorAll('ki-card')].find((item) => item.textContent.includes('No encontramos su carpeta'));
-  const title = getComputedStyle(card.querySelector('h2'));
-  const body = getComputedStyle(card.querySelector('div'));
-  return {
-    title: [title.fontSize, title.lineHeight, title.fontWeight, title.color],
-    body: [body.fontSize, body.lineHeight, body.rowGap],
-    actions: [...card.querySelectorAll('ki-button')].map((button) => [button.getAttribute('variant'), button.getAttribute('size')]),
-  };
-}
-
-function manualZeed() {
-  const panel = document.querySelector('.manual-seed, .st-frame:has(ki-textarea)');
-  const { backgroundColor, borderTopColor, borderRadius, paddingLeft, rowGap } = getComputedStyle(panel);
-  const fields = [...panel.querySelectorAll('ki-textarea')].map((field) => [field.label, field.rows]);
-  return { backgroundColor, borderTopColor, borderRadius, paddingLeft, rowGap, fields };
 }
 
 for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
@@ -79,6 +62,8 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       app = await session.launch(folder, undefined, appearance);
       const { browser } = app;
       await sizeViewport(browser, 1440, 900);
+      // The dark twins name Kimen's theme on their wrapper, which gives the body of a card the theme's own typeface.
+      const themed = (ignoring) => (appearance === 'dark' ? { ignoring: [...ignoring, 'family'] } : {});
       const compare = async (artboard, measure) => {
         const drawing = await renderer.render(prefix + artboard);
         assert.deepEqual(await browser.execute(measure), await drawing.page.evaluate(measure), artboard);
@@ -97,10 +82,17 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       await compare('EspacioAutoraExistente', versionsBox);
       await click(browser, 'Abrir el espacio');
       await waitForText(browser, 'Aún no hay árboles');
-      await compare('BibliotecaVacia', heading);
+      // BibliotecaVacia draws the space's heading at 36 points; Biblioteca, drawn later the same day, at 34. The newer board wins and
+      // library-trees compares it, so here the words of the empty library are compared, which that board does not draw.
+      const interactive = 'ki-card draws an interactive card\'s title as its own control, at 700; the h2 the board writes is 600';
+      await matchesBoard(browser, renderer, `${prefix}BibliotecaVacia`, {
+        within: 'vv-library', drawnWithin: 'main', least: 7, but: { 'Empezar un árbol': interactive, 'Importar un árbol': interactive },
+        ...themed([]),
+      });
       assert.equal(await browser.execute(() => getComputedStyle(document.querySelector('vv-stopped-list')).display), 'contents');
       const empty = await browser.execute(emptyLibrary);
-      assert.deepEqual(empty.cards, ['Empezar un árbol', 'Traer un árbol existente']);
+      // BibliotecaVacia (24-12): «Importar», where the board before said «Traer».
+      assert.deepEqual(empty.cards, ['Empezar un árbol', 'Importar un árbol']);
       assert.equal(empty.intro, true);
       await click(browser, 'Empezar un árbol');
       await waitForText(browser, 'Empieza un árbol');
@@ -113,18 +105,28 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       await sendIdea(browser);
       await compare('NuevaObraConversacion', conversation);
       await compare('NuevaObraConversacion', thread);
+      await click(browser, 'Guardar y seguir luego');
+      await waitForText(browser, 'la conversación quedó a medias');
+      await matchesBoard(browser, renderer, `${prefix}EstadosBiblioteca`, { cell: 'Árbol que ya no está en su carpeta', within: 'vv-library ki-card.saved-draft', least: 4,
+        ...themed(['surface']),
+      });
+      await click(browser, 'Retomar la conversación');
+      await waitForText(browser, 'La nieta');
       await click(browser, 'Crear el árbol');
       await waitForText(browser, 'Tus árboles');
       await compare('Biblioteca', heading);
       renameSync(path.join(folder, 'las-noches-largas'), path.join(folder, '.moved-tree'));
       await waitForText(browser, 'No encontramos su carpeta');
-      await compare('EstadosBiblioteca', missingCard);
+      await matchesBoard(browser, renderer, `${prefix}EstadosBiblioteca`, { cell: 'Árbol que ya no está en su carpeta', within: 'vv-library ki-card.missing', least: 3,
+        ...themed(['surface']),
+        but: { 'Las noches largas': 'the cell names its unfinished conversation so; here it is the moved tree, greyed like «Relatos de invierno»' },
+      });
       session.setConnection('signedOut');
       await click(browser, 'Nuevo árbol');
       await typeIn(browser, 'vv-new-tree ki-input', 'Sin nombre aún');
       await click(browser, 'Continuar');
       await waitForText(browser, 'Sin IA no hay conversación');
-      await compare('EstadosBiblioteca', manualZeed);
+      await matchesBoard(browser, renderer, `${prefix}EstadosBiblioteca`, { cell: 'P3 · Sin IA conectada: Semilla en blanco', within: 'vv-new-tree', least: 4, ...themed(['surface']) });
     } finally {
       await app?.close();
       await renderer.close();

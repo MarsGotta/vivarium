@@ -72,11 +72,11 @@ test('design-docs-md · no screen shows a Markdown mark or an ISO day outside th
     await openWork(browser);
     await scan('Dónde estamos al volver');
     await page(browser, 'click', 'Raíces', 'navigator');
-    for (const label of ['Mapa', 'Cronología', 'Quién sabe qué']) await visit('navigator', label);
+    for (const label of ['Cronología', 'Quién sabe qué']) await visit('navigator', label);
     await page(browser, 'click', 'Cuaderno', 'navigator');
-    for (const label of ['Dónde estamos', 'Decisiones', 'Revisiones', 'Entregas', 'Métricas']) await visit('navigator', label);
+    for (const label of ['Decisiones', 'Revisiones', 'Entregas', 'Dónde estamos', 'Escaleta']) await visit('navigator', label);
+    for (const label of ['Mapa', 'Métricas']) await visit('titleBar', label);
     await page(browser, 'click', 'Ramas', 'navigator');
-    await visit('navigator', 'Escaleta');
     await expandAll(browser);
     await openBranch(browser, 'Parte (II)');
     await scan('Parte (II) con Preparar plegado');

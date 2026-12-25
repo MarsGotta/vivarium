@@ -1,0 +1,25 @@
+@if (confirming()) {
+  <ki-dialog open [heading]="heading()" (ki-close)="kept.emit()">
+    <p>{{ copy.removeBody }}</p>
+    <ki-button slot="footer" variant="quaternary" size="sm" (click)="kept.emit()">{{ copy.cancel }}</ki-button>
+    <ki-button slot="footer" variant="primary" tone="danger" size="sm" (click)="removed.emit()">{{ copy.remove }}</ki-button>
+  </ki-dialog>
+}
+@if (versions(); as list) {
+  <section [attr.aria-label]="copy.history">
+    <div class="vz-h">
+      <h2>{{ copy.history }}</h2>
+      <ki-icon-button variant="quaternary" size="xs" [label]="copy.cancel" (click)="seen.emit()"><ki-icon name="x" /></ki-icon-button>
+    </div>
+    <ul>
+      @for (version of list; track version.id) {
+        <li>
+          <span class="vv-meta">{{ day(version) }}</span>
+          <span>{{ said(version) }}</span>
+          @if (version.current) { <span class="vv-meta">{{ copy.now }}</span> }
+          @else { <ki-button variant="quaternary" size="xs" (click)="back.emit(version.id)">{{ copy.backTo }}</ki-button> }
+        </li>
+      }
+    </ul>
+  </section>
+}

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cuaderno: revisiones</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.cq{width:100%;max-width:760px;margin:0 auto;padding:36px 32px 0;box-sizing:content-box}
+.cq-new{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;min-height:44px;margin-top:20px;padding:0 14px;border:1px solid var(--vv-line);border-radius:12px;background:var(--vv-raised);font-size:14px;color:var(--vv-ink-3)}.cq-new:hover{border-color:var(--vv-line-2)}.cq-new ki-icon{width:16px;height:16px;color:var(--vv-moss)}
+.cq-ed{margin-top:20px;padding:14px;border:1px solid var(--vv-moss);border-radius:12px;background:var(--vv-raised);box-shadow:0 0 0 3px var(--vv-moss-tint)}
+.cq textarea{display:block;width:100%;box-sizing:border-box;border:0;outline:0;resize:none;padding:0;background:transparent;font:inherit;font-size:14px;line-height:22px;color:var(--vv-ink)}
+.cq-r{border-top:1px solid var(--vv-line);margin:0 -14px;padding:0 14px;transition:background-color 150ms ease-out}.cq-r:hover{background:var(--vv-panel)}
+.cq-r[data-on]{border:1px solid var(--vv-line);border-radius:12px;background:var(--vv-raised);margin:6px -14px}.cq-r[data-on]+.cq-r{border-top-color:transparent}
+.cq-h{display:grid;grid-template-columns:minmax(0,1fr) auto 16px;gap:4px 14px;width:100%;padding:13px 0;font-size:14px;line-height:20px}.cq-h b{font-weight:600}.cq-h ki-icon{width:14px;height:14px;margin-top:3px;color:var(--vv-ink-3);transition:transform 160ms ease-out}.cq-r[data-on] .cq-h ki-icon{transform:rotate(180deg)}
+.cq-h small{grid-column:1/-1;font-size:12px;line-height:18px;color:var(--vv-ink-3)}
+.cq-b{padding:0 0 12px;font-size:13px;line-height:21px;color:var(--vv-ink-2)}.cq-b p{margin:0}
+.cq-a{display:flex;gap:4px;margin:10px 0 0 -8px}
+.cq-t{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--vv-ink-3)}.cq-t[data-p]{color:var(--vv-ink);font-weight:600}
+.cq-d{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:8px}.cq-d p{margin:4px 0 0;font-family:var(--vv-font-prose);font-size:15px;line-height:24px;color:var(--vv-ink)}
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <dc-import name="PropBarra" crumb="Cuaderno / Revisiones" acciones="ninguna" hint-size="100%,52px"></dc-import>
+  <div style="display: flex; flex-wrap: wrap; flex: 1 1 auto; border-top: 1px solid var(--vv-line);">
+    <div style="flex: 1 1 248px; min-width: 0; height: 820px; border-right: 1px solid var(--vv-line); overflow: hidden;">
+      <dc-import name="PropLateral" modo="cuaderno" activo="revisiones" hint-size="100%,820px"></dc-import>
+    </div>
+    <sc-if value="{{ cargando }}" hint-placeholder-val="{{ false }}"><main aria-busy="true" aria-label="Cargando" style="flex:999 1 560px;min-width:0;height:820px;overflow:hidden;background:var(--vv-paper)"><div class="cq"><span class="vv-sk" data-t="serif" style="width:190px;height:30px;"></span><span class="vv-sk" style="width:460px;height:13px;margin-top:18px"></span><span class="vv-sk" data-t="box" style="width:100%;height:44px;margin-top:26px"></span><div style="padding:20px 0 0;display:flex;flex-direction:column;gap:10px"><span class="vv-sk" style="width:430px;height:14px;"></span><span class="vv-sk" style="width:150px;height:11px;"></span></div><div style="padding:20px 0 0;display:flex;flex-direction:column;gap:10px"><span class="vv-sk" style="width:340px;height:14px;"></span><span class="vv-sk" style="width:150px;height:11px;"></span></div><div style="padding:20px 0 0;display:flex;flex-direction:column;gap:10px"><span class="vv-sk" style="width:470px;height:14px;"></span><span class="vv-sk" style="width:150px;height:11px;"></span></div><div style="padding:20px 0 0;display:flex;flex-direction:column;gap:10px"><span class="vv-sk" style="width:390px;height:14px;"></span><span class="vv-sk" style="width:150px;height:11px;"></span></div><div style="padding:20px 0 0;display:flex;flex-direction:column;gap:10px"><span class="vv-sk" style="width:300px;height:14px;"></span><span class="vv-sk" style="width:150px;height:11px;"></span></div></div></main></sc-if>
+    <sc-if value="{{ listo }}" hint-placeholder-val="{{ true }}">
+    <main style="flex:999 1 560px;min-width:0;height:820px;overflow:hidden;background:var(--vv-paper);position:relative"><div class="cq">
+      <h1 style="margin:0;font-family:var(--vv-font-prose);font-size:32px;line-height:40px;font-weight:500">Revisiones</h1><p style="margin:6px 0 0;font-size:14px;line-height:22px;color:var(--vv-ink-2)">Qué rehiciste y por qué. El cambio se apunta solo; el motivo lo pones tú.</p>
+      
+      <div style="display:flex;gap:6px;margin:18px 0 12px"><sc-for list="{{ fil }}" as="f" hint-placeholder-count="4"><button type="button" class="vv-chip" aria-pressed="{{ f.on }}" onClick="{{ f.pick }}">{{ f.t }}</button></sc-for></div>
+      <sc-for list="{{ filas }}" as="r" hint-placeholder-count="5"><article class="cq-r" data-on="{{ r.on }}"><button type="button" class="vv-plain cq-h" aria-expanded="{{ r.exp }}" onClick="{{ r.pick }}"><b>{{ r.t }}</b><span class="cq-t" data-p="{{ r.p }}">{{ r.e }}</span><ki-icon name="chevron-down"></ki-icon><small>{{ r.m }}</small></button><sc-if value="{{ r.ab }}" hint-placeholder-val="{{ false }}"><div class="cq-b"><sc-if value="{{ r.lee }}" hint-placeholder-val="{{ true }}"><p>{{ r.mot }}</p></sc-if><sc-if value="{{ r.falta }}" hint-placeholder-val="{{ false }}"><div style="margin-left:-8px"><ki-button variant="quaternary" size="xs" onClick="{{ r.edita }}"><ki-icon slot="start" name="pen-line"></ki-icon>Escribir por qué</ki-button></div></sc-if><sc-if value="{{ r.esc }}" hint-placeholder-val="{{ false }}"><div class="cq-ed" style="margin:0"><textarea rows="2" aria-label="Por qué" placeholder="Qué no funcionaba" value="{{ txt }}" onChange="{{ teclea }}"></textarea><div style="display:flex;gap:4px;margin-top:8px"><ki-button variant="secondary" size="xs" onClick="{{ r.guarda }}">Listo</ki-button><ki-button variant="quaternary" size="xs" onClick="{{ cancela }}">Cancelar</ki-button></div></div></sc-if><div class="cq-d"><div><span class="vv-meta">Antes</span><p><span class="vv-del">{{ r.a }}</span></p></div><div><span class="vv-meta">Ahora</span><p><span class="vv-add">{{ r.n }}</span></p></div></div><div class="cq-a"><a href="Versiones.dc.html" style="text-decoration:none"><ki-button style="pointer-events:none" tabindex="-1" variant="quaternary" size="xs">Ver las dos versiones</ki-button></a><ki-button variant="quaternary" size="xs" onClick="{{ r.edita }}">Cambiar el motivo</ki-button><ki-button variant="quaternary" size="xs">Convertir en decisión</ki-button></div></div></sc-if></article></sc-for>
+      <sc-if value="{{ vacio }}" hint-placeholder-val="{{ false }}"><p style="margin:28px 0;font-size:14px;color:var(--vv-ink-2)">No hay nada en este filtro.</p></sc-if>
+      <p class="vv-meta" style="margin:14px 0 0">{{ resto }}</p>
+    </div><sc-if value="{{ aviso }}" hint-placeholder-val="{{ false }}"><div role="status" style="position:absolute;left:0;right:0;bottom:24px;display:flex;justify-content:center;pointer-events:none"><div class="vv-toast" style="pointer-events:auto"><ki-icon name="check"></ki-icon><span>{{ aviso }}</span><button type="button" onClick="{{ deshacer }}">Deshacer</button></div></div></sc-if></main>
+    </sc-if>
+  </div>
+  <dc-import name="PropEstado" ia="listo" salud="ok" faltas="" hint-size="100%,28px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"cargando": {"editor": "boolean", "default": false}, "$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s=this.state??{}; const S=(o)=>this.setState(o); const L=s.L??[{"t": "8 (II): la despedida pierde una frase", "m": "13 dic · publicada", "p": "La imagen de la verja ya decía lo mismo.", "a": "Amarró la barca despacio, por alargar un rato más la tarde en el muelle.", "n": "Amarró la barca despacio.", "pub": 1}, {"t": "8 (I): la red queda entre los dos bancos", "m": "13 dic · publicada", "p": "Con la red tendida en medio, ni un recado cruzaba el banco sin testigos.", "a": "Remendaban juntas desde el verano.", "n": "Cada una remendaba en su banco, de espaldas.", "pub": 1}, {"t": "8 (III): el farol se queda encendido", "m": "13 dic · borrador", "p": "", "a": "Iris apagó el farol.", "n": "Iris dejó el farol encendido.", "pub": 0}, {"t": "7 (II), rehecha: menos explicación en el muelle", "m": "12 dic · publicada", "p": "La narración explicaba el silencio de Iris.", "a": "No saludó: saludar era dar el brazo a torcer.", "n": "No saludó.", "pub": 1}, {"t": "7 (I): dos escenas cambian de orden", "m": "12 dic · publicada", "p": "La cena prepara mejor la conversación.", "a": "La conversación, y luego la cena.", "n": "La cena, y luego la conversación.", "pub": 1}], f=s.f??'t', on=s.on===undefined?0:s.on; const ed=!!s.ed;
+    const ok={t:()=>true,p:x=>x.pub,s:x=>!x.p}; const carg=this.props.cargando===true||this.props.cargando==='true';
+    return { cargando:carg,listo:!carg, fil:[['t','Todas · 22'],['p','En partes publicadas · 9'],['s','Sin motivo · '+L.filter(ok.s).length]].map(([k,t])=>({t,on:String(f===k),pick:()=>S({f:k,on:null,ed:false})})),
+      filas:L.map((x,i)=>({...x,i})).filter(ok[f]).map(x=>({...x,p:undefined,mot:x.p,e:x.p?'':'Sin motivo',on:on===x.i?'':undefined,exp:String(on===x.i),ab:on===x.i,lee:!ed&&!!x.p,falta:!ed&&!x.p,esc:ed,pick:()=>S({on:on===x.i?null:x.i,ed:false}),edita:()=>S({ed:true,txt:x.p}),
+        guarda:()=>S({antes:L,L:L.map((y,j)=>j===x.i?{...y,p:(s.txt??'').trim()}:y),ed:false,aviso:'Motivo guardado'})})), txt:s.txt??'', teclea:(e)=>S({txt:e.target.value}), cancela:()=>S({ed:false}),
+      vacio:!L.some(ok[f]), resto:f==='t'?'Y 17 más antiguas':'', aviso:s.aviso??null, deshacer:()=>S({L:s.antes??L,aviso:null}) };
+  }
+}
+</script>
+</body>
+</html>

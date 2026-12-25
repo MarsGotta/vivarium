@@ -22,6 +22,8 @@ export interface Part {
   readonly parent: string | null;
   readonly status: PartStatus;
   readonly locked: boolean;
+  /** Changed after it was approved: a draft again until she says. */
+  readonly reopened: boolean;
   readonly blocks: Block[];
   readonly words: number;
   readonly readingMinutes: number;
@@ -41,6 +43,7 @@ export interface PartRecord {
   readonly parent?: string | undefined;
   readonly status: string;
   readonly locked: boolean;
+  readonly reopened?: boolean | undefined;
   readonly blocksJson: string;
   readonly words: number;
   readonly readingMinutes: number;
@@ -62,6 +65,7 @@ export function parsePart(record: PartRecord): Part {
     parent: record.parent ?? null,
     status,
     locked: record.locked,
+    reopened: record.reopened === true,
     blocks: JSON.parse(record.blocksJson) as Block[],
     words: record.words,
     readingMinutes: record.readingMinutes,

@@ -1,24 +1,28 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, inject, input, output, viewChild } from '@angular/core';
 import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
+import { addToRoot } from '../../copy/add-to-root';
 import { es } from '../../copy/es';
+import { type SelectionPlace, barPlace } from '../../rules/selection-bar';
 
 /** What the bar over a selection offers; the editor says which of its actions work here. */
-export interface SelectionBarState {
-  readonly top: number;
-  readonly left: number;
+export interface SelectionBarState extends SelectionPlace {
+  /** The words are out of sight, over or under the text's area. */
+  readonly away: boolean;
   readonly comment: boolean;
   readonly ask: boolean;
   readonly listen: boolean;
 }
 
-/** The bar that opens over selected text, as Revision.dc.html and SinIA.dc.html draw it. */
+/**
+ * The bar that opens over selected text, as Revision.dc.html and SinIA.dc.html draw it. It stands over the whole window, always
+ * whole and on one line, whatever the width of the text and of the columns beside it.
+ */
 @Component({
   selector: 'vv-selection-bar',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [KiButton, KiIcon, KiIconButton],
   template: `
-    <div class="vv-pop bar" role="toolbar" [attr.aria-label]="comments.selection"
-      [style.top.px]="point().top" [style.left.px]="point().left">
+    <div #bar class="vv-pop bar" popover="manual" role="toolbar" [attr.aria-label]="comments.selection">
       <div class="row">
         <ki-icon-button variant="quaternary" size="sm" [label]="editor.bold" (pointerdown)="keep($event)" (click)="mark.emit('bold')">
           <ki-icon name="bold" />
@@ -31,6 +35,11 @@ export interface SelectionBarState {
           <ki-button variant="quaternary" size="sm" (pointerdown)="keep($event)" (click)="commented.emit()">
             <ki-icon slot="start" name="message-square-plus" />{{ comments.comment }}
           </ki-button>
+        }
+        <ki-button variant="quaternary" size="sm" (pointerdown)="keep($event)" (click)="kept.emit()">
+          <ki-icon slot="start" name="network" />{{ roots.title }}
+        </ki-button>
+        @if (point().comment) {
           <ki-button variant="quaternary" size="sm" [disabled]="!point().ask" (pointerdown)="keep($event)" (click)="asked.emit()">
             <ki-icon slot="start" name="message-circle-question" />{{ chat.ask }}
           </ki-button>
@@ -51,19 +60,37 @@ export interface SelectionBarState {
   `,
   styles: `
     .bar {
-      position: absolute;
-      display: flex;
+      position: fixed;
+      inset: auto;
+      margin: 0;
+      border: 0;
+      color: var(--vv-ink);
+      overflow: visible;
+      width: max-content;
+      max-width: calc(100vw - 16px);
       flex-direction: column;
       gap: 4px;
       padding: var(--vv-s1);
       border-radius: var(--vv-review-toolbar-radius);
-      z-index: 1;
+    }
+
+    .bar:popover-open {
+      display: flex;
+    }
+
+    /* A question covers the window: the bar is under it. */
+    :host-context([inert]) .bar {
+      display: none;
     }
 
     .row {
       display: flex;
       align-items: center;
       gap: 2px;
+    }
+
+    .row ki-button {
+      white-space: nowrap;
     }
 
     .divider {
@@ -81,8 +108,10 @@ export interface SelectionBarState {
 })
 export class SelectionBar {
   readonly point = input.required<SelectionBarState>();
+  private readonly bar = viewChild.required<ElementRef<HTMLElement>>('bar');
   readonly mark = output<'bold' | 'italic'>();
   readonly commented = output();
+  readonly kept = output();
   readonly asked = output();
   readonly voiced = output();
   readonly listened = output();
@@ -91,6 +120,23 @@ export class SelectionBar {
   protected readonly chat = es.chat;
   protected readonly voice = es.voice;
   protected readonly listen = es.listen;
+  protected readonly roots = addToRoot;
+
+  constructor() {
+    afterRenderEffect(() => this.place(this.point()));
+    // Its buttons take their size after it opens, and their number changes with what is selected.
+    const observer = new ResizeObserver(() => this.place(this.point()));
+    afterNextRender(() => observer.observe(this.bar().nativeElement));
+    inject(DestroyRef).onDestroy(() => observer.disconnect());
+  }
+
+  private place(point: SelectionBarState): void {
+    const bar = this.bar().nativeElement;
+    if (!bar.matches(':popover-open')) bar.showPopover();
+    const { top, left } = barPlace(point, { width: bar.offsetWidth, height: bar.offsetHeight }, { width: innerWidth, height: innerHeight });
+    bar.style.top = `${top}px`;
+    bar.style.left = `${left}px`;
+  }
 
   /** The selection stays where it is: the press never moves the focus out of the text. */
   protected keep(event: PointerEvent): void {

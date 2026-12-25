@@ -5,10 +5,18 @@ use vivarium_core::{Passage, field, split};
 use super::{Engine, lock};
 use crate::ai;
 use crate::error::EngineError;
-use crate::payload::{VoiceChange, VoiceSkillReceipt, VoiceToward, VoiceView};
+use crate::payload::{
+    TypeInfo, VoiceAction, VoiceChange, VoiceMoved, VoicePlace, VoiceQuote, VoiceSentence,
+    VoiceSkillReceipt, VoiceToward, VoiceVersion, VoiceView,
+};
 use crate::store::Directory;
 use crate::tree::{self, Node};
+use crate::voice::edits::{Found, Session};
+use crate::voice::memory::Memory;
 use crate::{store, taken_back, voice};
+
+/// The most sentences a search for a passage hands back.
+const SENTENCES: usize = 20;
 
 /// Which of the two voices the author edits by hand.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,6 +40,7 @@ impl Engine {
         let mut view = voice::view_of(&root, &mut state.store, &kinds)?;
         drop(state);
         view.pending = self.pending_voice(&root);
+        self.locate_passages(&root, &mut view)?;
         for gap in view.kinds.iter_mut().flat_map(|kind| kind.gaps.iter_mut()) {
             gap.frequency = gap
                 .cut
@@ -70,21 +79,14 @@ impl Engine {
                         continue;
                     };
                     if proposal.status == crate::payload::CloseStatus::Pending {
-                        pending.push(crate::payload::VoicePending {
-                            work_id: crate::space::folder_name(&work),
-                            branch_id: node.id.clone(),
-                            id: proposal.id.clone(),
-                            toward: change.toward,
-                            text: proposal.replacement.clone(),
-                            quote: proposal.quote.clone(),
-                            cut: change.cut.clone(),
-                            evidence: evidence(
-                                &work,
-                                &nodes,
-                                node,
-                                (&proposal.quote, change.cut.as_deref()),
-                            ),
-                        });
+                        let waiting = Waiting {
+                            work: &work,
+                            nodes: &nodes,
+                            node,
+                            proposal,
+                            change,
+                        };
+                        pending.push(waiting.view(root));
                     }
                 }
             }
@@ -238,13 +240,23 @@ impl Engine {
             work: title,
             place,
             date: self.today(),
+            link: Some(part_link(work_id, branch_id)),
+            ..Passage::default()
         };
-        voice::mark(
-            &mut state.store,
-            &root,
-            self.voice_kind_for(&work),
-            &passage,
-        )
+        let kind = self.voice_kind_for(&work);
+        let date = passage.date.clone();
+        let state = &mut *state;
+        let mut session = Session {
+            store: &mut state.store,
+            space: Directory::open(&root)?,
+            kind,
+            date: &date,
+        };
+        let step = session.around(None, |session| {
+            voice::mark(session.store, &root, session.kind, &passage)
+        })?;
+        state.voice_steps.push(step);
+        Ok(())
     }
 
     /// Replaces the traits of the current voice, or what is declared for the ideal one.
@@ -261,17 +273,218 @@ impl Engine {
         let root = state.root()?.to_path_buf();
         let date = self.today();
         let kind = match kind {
-            Some(id) => crate::kit::registry()
-                .iter()
-                .map(|data| &data.voice)
-                .find(|known| known.id == id)
-                .ok_or_else(|| EngineError::NotFound(id.to_owned()))?,
+            Some(id) => known_kind(id)?,
             None => &self.voice_kind,
         };
         match part {
-            VoicePart::Current => voice::edit_current(&mut state.store, &root, kind, text, &date),
+            VoicePart::Current => {
+                voice::phone::edit_current(&mut state.store, &root, kind, text, &date)
+            }
             VoicePart::Ideal => voice::edit_declared(&mut state.store, &root, kind, text, &date),
         }
+    }
+
+    /// Makes one change to the voice of a kind of writing and reads the voice again.
+    ///
+    /// # Errors
+    /// When the voice cannot be written, or what the action is about is no longer what it was.
+    pub fn change_voice(&self, kind: &str, action: VoiceAction) -> Result<VoiceView, EngineError> {
+        let kind = known_kind(kind)?;
+        let found = self.found_for(&action)?;
+        {
+            let mut state = lock(&self.state);
+            let root = state.root()?.to_path_buf();
+            if voice::blocked(&root) {
+                return Err(EngineError::Invalid(
+                    "a work already uses the folder name of the voice".to_owned(),
+                ));
+            }
+            let date = self.today();
+            let state = &mut *state;
+            let mut session = Session {
+                store: &mut state.store,
+                space: Directory::open(&root)?,
+                kind,
+                date: &date,
+            };
+            let step = session.act(action, found)?;
+            state.voice_steps.push(step);
+        }
+        self.voice()
+    }
+
+    /// Undoes the last change made to the voice in this run of the app.
+    ///
+    /// # Errors
+    /// When the files changed outside since, which are then left as they are.
+    pub fn undo_voice(&self) -> Result<VoiceView, EngineError> {
+        {
+            let mut state = lock(&self.state);
+            let root = state.root()?.to_path_buf();
+            let state = &mut *state;
+            state.voice_steps.undo(&mut state.store, &root)?;
+        }
+        self.voice()
+    }
+
+    /// Remembers that a proposal is not the author's, so that it is not made again.
+    ///
+    /// # Errors
+    /// When the app was not launched on a space or the record cannot be written.
+    pub fn decline_voice(&self, text: &str) -> Result<(), EngineError> {
+        let mut state = lock(&self.state);
+        let root = state.root()?.to_path_buf();
+        let space = Directory::open(&root)?;
+        let mut memory = Memory::read(&space)?;
+        let text = text.trim().to_owned();
+        if !text.is_empty() && !memory.declined.contains(&text) {
+            memory.declined.push(text);
+            memory.save(&mut state.store, &space)?;
+        }
+        Ok(())
+    }
+
+    /// Starts the current voice of a kind from a Markdown document: its text is copied as it is,
+    /// and its list items are read as traits. Only when that voice holds nothing yet.
+    ///
+    /// # Errors
+    /// When the document cannot be read or the voice already says something.
+    pub fn bring_voice(&self, kind: &str, document: &Path) -> Result<(), EngineError> {
+        let kind = known_kind(kind)?;
+        let text = std::fs::read_to_string(document)
+            .map_err(|error| EngineError::Io(error.to_string()))?;
+        let date = self.today();
+        let mut state = lock(&self.state);
+        let root = state.root()?.to_path_buf();
+        let state = &mut *state;
+        let mut session = Session {
+            store: &mut state.store,
+            space: Directory::open(&root)?,
+            kind,
+            date: &date,
+        };
+        let step = session.around(None, |session| session.bring(&text))?;
+        state.voice_steps.push(step);
+        Ok(())
+    }
+
+    /// The versions of a trait, newest first.
+    ///
+    /// # Errors
+    /// When the app was not launched on a space or the record cannot be read.
+    pub fn voice_history(&self, kind: &str, name: &str) -> Result<Vec<VoiceVersion>, EngineError> {
+        let root = lock(&self.state).root()?.to_path_buf();
+        let space = Directory::open(&root)?;
+        let memory = Memory::read(&space)?;
+        let current = voice::read(
+            &space,
+            &voice::target(VoiceToward::Current, &known_kind(kind)?.id),
+        )?
+        .unwrap_or_default();
+        let now = vivarium_core::trait_items(&current)
+            .into_iter()
+            .find(|found| found.item.name == name)
+            .map(|found| current[found.span].to_owned());
+        let mut marked = false;
+        Ok(memory
+            .history(kind, name)
+            .into_iter()
+            .map(|version| {
+                let current = !marked && now.as_deref() == Some(version.lines.as_str());
+                marked |= current;
+                VoiceVersion {
+                    id: version.id.clone(),
+                    date: version.date.clone(),
+                    kind: version.what.clone(),
+                    name: version.name.clone(),
+                    agent: version.agent.clone(),
+                    current,
+                }
+            })
+            .collect())
+    }
+
+    /// The sentences of the space's parts that hold what the author is looking for.
+    ///
+    /// # Errors
+    /// When the app was not launched on a space.
+    pub fn voice_sentences(&self, query: &str) -> Result<Vec<VoiceSentence>, EngineError> {
+        let root = lock(&self.state).root()?.to_path_buf();
+        let wanted = vivarium_core::folded(query.trim());
+        let mut out = Vec::new();
+        if wanted.is_empty() {
+            return Ok(out);
+        }
+        for work in work_folders(&root) {
+            let kit = self.work_kit(&work);
+            let nodes = tree::scan(&work, &kit);
+            let parts = nodes.iter().enumerate();
+            // The parts hold the prose; plans and records are not the author's passages.
+            for (index, node) in parts.filter(|(_, node)| {
+                kit.node_type(&node.level.id)
+                    .is_some_and(|level| level.publishable)
+            }) {
+                let Ok(source) = std::fs::read_to_string(work.join(&node.id)) else {
+                    continue;
+                };
+                let found = vivarium_core::sentences_of(&source)
+                    .into_iter()
+                    .filter(|sentence| vivarium_core::folded(sentence).contains(&wanted));
+                for text in found {
+                    out.push(VoiceSentence {
+                        work_id: crate::space::folder_name(&work),
+                        branch_id: node.id.clone(),
+                        label: place(&nodes, index),
+                        text,
+                    });
+                    if out.len() == SENTENCES {
+                        return Ok(out);
+                    }
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// Where a passage the author adds was found, as the voice's file says it.
+    fn found_for(&self, action: &VoiceAction) -> Result<Option<Found>, EngineError> {
+        let VoiceAction::AddExample { example, .. } = action else {
+            return Ok(None);
+        };
+        let (Some(work_id), Some(branch_id)) = (&example.work_id, &example.branch_id) else {
+            return Ok(None);
+        };
+        let work = lock(&self.state).work(work_id)?;
+        let (title, place) = self.origin(&work, work_id, branch_id)?;
+        Ok(Some(Found {
+            label: format!("{title} · {place}"),
+            link: part_link(work_id, branch_id),
+        }))
+    }
+
+    /// Finds the part each passage was taken from, and whether it still says it.
+    fn locate_passages(&self, root: &Path, view: &mut VoiceView) -> Result<(), EngineError> {
+        let kept = Memory::read(&Directory::open(root)?)?.kept;
+        let mut parts = Parts {
+            engine: self,
+            works: work_folders(root),
+            read: Vec::new(),
+            kept,
+        };
+        for kind in &mut view.kinds {
+            for example in kind
+                .items
+                .iter_mut()
+                .flat_map(|item| item.examples.iter_mut())
+            {
+                example.at = parts.find(example.link.as_deref(), None, &example.text);
+            }
+            for passage in &mut kind.passages {
+                passage.at =
+                    parts.find(passage.link.as_deref(), Some(&passage.work), &passage.text);
+            }
+        }
+        Ok(())
     }
 
     /// The kinds of writing whose voice the space shows: the first kit's, and each other kit's when
@@ -351,15 +564,18 @@ impl Engine {
         };
         let kind = self.voice_kind_for(work_path);
         let known = voice::view(&root, &mut state.store, kind)?;
-        check_proposal(&known, toward, &proposal.text)?;
-        let (title, place) = self.origin(work_path, &work_id(work_path), branch)?;
+        check_proposal(&known, toward, &proposal.text, proposal.replaces.as_deref())?;
+        let declined = Memory::read(&Directory::open(&root)?)?.declined;
+        if declined.iter().any(|seen| seen == proposal.text.trim()) {
+            return Err(EngineError::Invalid(
+                "the author said that one is not them".to_owned(),
+            ));
+        }
         let change = VoiceChange {
             toward,
             kind: kind.id.clone(),
             kind_name: kind.name.clone(),
-            cut: proposal.cut,
-            work: title,
-            place,
+            ..self.proposed_change(state, work_path, branch, &proposal)?
         };
         crate::roots::proposals::Record::read(work, branch)?.propose_voice(
             &mut state.store,
@@ -369,6 +585,33 @@ impl Engine {
             &proposal.quote,
             change,
         )
+    }
+
+    /// What a proposal says beside its words: where it comes from and who makes it.
+    fn proposed_change(
+        &self,
+        state: &super::State,
+        work_path: &Path,
+        branch: &str,
+        proposal: &ai::close::VoiceProposal,
+    ) -> Result<VoiceChange, EngineError> {
+        let (title, place) = self.origin(work_path, &work_id(work_path), branch)?;
+        let also = proposal.also.iter().map(|more| VoiceQuote {
+            quote: more.quote.clone(),
+            cut: more.cut.clone(),
+        });
+        Ok(VoiceChange {
+            toward: VoiceToward::Current,
+            kind: String::new(),
+            kind_name: String::new(),
+            cut: proposal.cut.clone(),
+            work: title,
+            place,
+            how: proposal.how.clone().filter(|how| !how.trim().is_empty()),
+            replaces: proposal.replaces.clone(),
+            also: also.collect(),
+            agent: Some(self.close_agent_name(state, work_path)?),
+        })
     }
 
     pub(super) fn close_voice_reader(&self, work: &Path) -> ai::close::VoiceReader {
@@ -499,7 +742,12 @@ fn missing() -> EngineError {
 }
 
 /// Why a proposal to the voice is refused before it is recorded, if it is.
-fn check_proposal(known: &VoiceView, toward: VoiceToward, text: &str) -> Result<(), EngineError> {
+fn check_proposal(
+    known: &VoiceView,
+    toward: VoiceToward,
+    text: &str,
+    replaces: Option<&str>,
+) -> Result<(), EngineError> {
     let refuse = |why: &str| Err(EngineError::Invalid(why.to_owned()));
     if known.blocked {
         return refuse("a work already uses the folder name of the voice");
@@ -507,10 +755,11 @@ fn check_proposal(known: &VoiceView, toward: VoiceToward, text: &str) -> Result<
     if toward == VoiceToward::Ideal && !known.polish {
         return refuse("polish is off, so nothing is proposed toward the ideal voice");
     }
-    let repeated = known
-        .kinds
-        .iter()
-        .any(|seen| seen.traits.iter().any(|item| *item == text.trim()));
+    let names = || known.kinds.iter().flat_map(|kind| kind.items.iter());
+    if replaces.is_some_and(|old| !names().any(|item| item.name == old)) {
+        return refuse("there is no trait of that name to change");
+    }
+    let repeated = replaces.is_none() && names().any(|item| item.name == text.trim());
     if toward == VoiceToward::Current && repeated {
         return refuse("that trait is already in the current voice");
     }
@@ -556,3 +805,227 @@ fn saved_outside(root: &Path, target: &Path) -> bool {
 
 /// A kind of writing, what its voice says today and the log.
 type ExportedVoice<'a> = (&'a crate::kit::VoiceKind, String, Option<String>);
+
+fn known_kind(id: &str) -> Result<&'static crate::kit::VoiceKind, EngineError> {
+    crate::kit::registry()
+        .iter()
+        .map(|data| &data.voice)
+        .find(|known| known.id == id)
+        .ok_or_else(|| EngineError::NotFound(id.to_owned()))
+}
+
+/// The folders of the space that are works, in name order.
+fn work_folders(root: &Path) -> Vec<std::path::PathBuf> {
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return Vec::new();
+    };
+    let mut works: Vec<_> = entries
+        .flatten()
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+        .map(|entry| entry.path())
+        .filter(|path| path.join("index.md").is_file())
+        .collect();
+    works.sort();
+    works
+}
+
+/// The link a voice file keeps to a part of a work of the space.
+fn part_link(work_id: &str, branch_id: &str) -> String {
+    format!("../../{work_id}/{branch_id}")
+}
+
+/// The parts of the space, read once each while the passages of the voice are looked for.
+struct Parts<'a> {
+    engine: &'a Engine,
+    works: Vec<std::path::PathBuf>,
+    read: Vec<(std::path::PathBuf, vivarium_core::Kit, Vec<Node>)>,
+    kept: Vec<String>,
+}
+
+impl Parts<'_> {
+    fn tree(&mut self, work: &Path) -> usize {
+        if let Some(at) = self.read.iter().position(|(seen, _, _)| seen == work) {
+            return at;
+        }
+        let kit = self.engine.work_kit(work);
+        let nodes = tree::scan(work, &kit);
+        self.read
+            .push((work.to_path_buf(), kit.into_owned(), nodes));
+        self.read.len() - 1
+    }
+
+    /// The part a link of the voice names, when it is one of the tree of its work.
+    fn linked(&mut self, link: &str) -> Option<(std::path::PathBuf, usize)> {
+        let (folder, branch) = link.strip_prefix("../../")?.split_once('/')?;
+        let work = self
+            .works
+            .iter()
+            .find(|work| work.file_name().is_some_and(|name| name == folder))?
+            .clone();
+        let at = self.tree(&work);
+        let index = self.read[at].2.iter().position(|node| node.id == branch)?;
+        Some((work, index))
+    }
+
+    /// The first part of the work of that title that says `text`.
+    fn saying(&mut self, title: &str, text: &str) -> Option<(std::path::PathBuf, usize)> {
+        let work = self.works.iter().find(|work| titled(work, title))?.clone();
+        let at = self.tree(&work);
+        let said = vivarium_core::shown_words(text);
+        let index = self.read[at].2.iter().position(|node| {
+            std::fs::read_to_string(work.join(&node.id))
+                .is_ok_and(|source| vivarium_core::shown_words(split(&source).body).contains(&said))
+        })?;
+        Some((work, index))
+    }
+
+    /// The part a passage is from: the one its link names, or, for a passage without one, the part of
+    /// the work of that title that says it. A link is only followed to a part of the work's own tree.
+    fn find(&mut self, link: Option<&str>, title: Option<&str>, text: &str) -> Option<VoicePlace> {
+        let (work, index) = match link {
+            Some(link) => self.linked(link)?,
+            None => self.saying(title?, text)?,
+        };
+        let at = self.tree(&work);
+        let (_, kit, nodes) = &self.read[at];
+        let node = &nodes[index];
+        let file = work.join(&node.id);
+        let source = std::fs::read_to_string(&file).ok()?;
+        Some(VoicePlace {
+            work_id: crate::space::folder_name(&work),
+            branch_id: node.id.clone(),
+            label: place(nodes, index),
+            published: kit.is_publishable(&node.level.id)
+                && node.saved_status == Some(vivarium_core::Status::Stable),
+            moved: moved(&file, &source, text).filter(|_| !self.kept.iter().any(|k| k == text)),
+        })
+    }
+}
+
+/// What happened to a passage a part no longer says.
+fn moved(file: &Path, source: &str, text: &str) -> Option<VoiceMoved> {
+    let sentences = vivarium_core::sentences_of(source);
+    let said = vivarium_core::shown_words(text);
+    let whole = vivarium_core::shown_words(&sentences.join(" "));
+    if whole.contains(&said) || vivarium_core::shown_words(split(source).body).contains(&said) {
+        return None;
+    }
+    let changed = std::fs::metadata(file)
+        .and_then(|meta| meta.modified())
+        .ok()?;
+    Some(VoiceMoved {
+        date: day_of(changed),
+        sentence: vivarium_core::closest_sentence(&sentences, text),
+    })
+}
+
+/// The day of an instant, as `YYYY-MM-DD`, in the calendar of UTC.
+fn day_of(instant: std::time::SystemTime) -> String {
+    let seconds = instant
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs());
+    let days = i64::try_from(seconds / 86_400).unwrap_or(0) + 719_468;
+    let era = days / 146_097;
+    let day = days - era * 146_097;
+    let year = (day - day / 1_460 + day / 36_524 - day / 146_096) / 365;
+    let of_year = day - (365 * year + year / 4 - year / 100);
+    let shifted = (5 * of_year + 2) / 153;
+    let month = if shifted < 10 {
+        shifted + 3
+    } else {
+        shifted - 9
+    };
+    format!(
+        "{:04}-{month:02}-{:02}",
+        year + era * 400 + i64::from(month <= 2),
+        of_year - (153 * shifted + 2) / 5 + 1
+    )
+}
+
+/// A voice proposal of a close, still to decide, as Tu voz shows it.
+struct Waiting<'a> {
+    work: &'a Path,
+    nodes: &'a [Node],
+    node: &'a Node,
+    proposal: &'a crate::payload::CloseProposal,
+    change: &'a VoiceChange,
+}
+
+impl Waiting<'_> {
+    fn view(&self, root: &Path) -> crate::payload::VoicePending {
+        let (proposal, change) = (self.proposal, self.change);
+        let closed = self
+            .node
+            .parent
+            .map_or(self.node, |parent| &self.nodes[parent]);
+        let mut quotes = vec![VoiceQuote {
+            quote: proposal.quote.clone(),
+            cut: change.cut.clone(),
+        }];
+        quotes.extend(change.also.iter().cloned());
+        let (replaced_how, wanted) = self.replaced(root);
+        let at = self.nodes.iter().position(|node| node.id == self.node.id);
+        crate::payload::VoicePending {
+            work_id: crate::space::folder_name(self.work),
+            branch_id: self.node.id.clone(),
+            id: proposal.id.clone(),
+            toward: change.toward,
+            text: proposal.replacement.clone(),
+            quote: proposal.quote.clone(),
+            cut: change.cut.clone(),
+            evidence: evidence(
+                self.work,
+                self.nodes,
+                self.node,
+                (&proposal.quote, change.cut.as_deref()),
+            ),
+            how: change.how.clone(),
+            replaces: change.replaces.clone(),
+            replaced_how,
+            quotes,
+            agent: change.agent.clone(),
+            level: TypeInfo::from(&closed.level),
+            number: closed.number,
+            place: at.map_or_else(String::new, |at| place(self.nodes, at)),
+            kind: change.kind.clone(),
+            toward_declared: wanted,
+        }
+    }
+
+    /// What the trait the proposal changes says now, and whether changing it goes toward what she
+    /// declares: she wants to change it and there is an ideal voice.
+    fn replaced(&self, root: &Path) -> (String, bool) {
+        let read = |role: &str| {
+            std::fs::read_to_string(
+                root.join(voice::FOLDER)
+                    .join(role)
+                    .join(format!("{}.md", self.change.kind)),
+            )
+            .unwrap_or_default()
+        };
+        let Some(name) = &self.change.replaces else {
+            return (String::new(), false);
+        };
+        let found = vivarium_core::trait_items(&read("current"))
+            .into_iter()
+            .find(|found| found.item.name == *name);
+        let declared = !vivarium_core::declared(&read("ideal")).is_empty();
+        found.map_or_else(
+            || (String::new(), false),
+            |found| (found.item.how, found.item.change && declared),
+        )
+    }
+}
+
+impl Engine {
+    /// Who the close of this work runs on, by the name the author knows it by.
+    fn close_agent_name(&self, state: &super::State, work: &Path) -> Result<String, EngineError> {
+        let work = Directory::open(work)?;
+        let model = self.model_in_work(state.root()?, Some(&work), crate::Task::Close, None)?;
+        Ok(match model {
+            crate::settings::Model::Claude => "Claude",
+            crate::settings::Model::Codex => "Codex",
+        }
+        .to_owned())
+    }
+}

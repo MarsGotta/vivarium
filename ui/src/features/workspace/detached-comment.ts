@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { es } from '../../copy/es';
 import type { Comment } from '../../engine/bindings';
+import { speaker } from '../../rules/review';
 
 @Component({
   selector: 'article[vv-detached-comment]',
@@ -12,4 +13,5 @@ import type { Comment } from '../../engine/bindings';
 export class DetachedComment {
   readonly comment = input.required<Comment>();
   protected readonly copy = es.comments;
+  protected readonly speaker = speaker;
 }

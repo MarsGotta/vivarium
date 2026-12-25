@@ -8,7 +8,8 @@ import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
 import { openPart } from '../support/appearance.mjs';
-import { BLOCKS_PART, blocksOf, bottomOf, dragGripTo, handleState, hoverBlock, openMenu, marginSelect, order, press, savedPart, topOf } from '../support/blocks.mjs';
+import { BLOCKS_PART, blocksOf, bottomOf, chooseEntry, dragGripTo, handleState, hoverBlock, menuLabels, openMenu, marginSelect, order, press, savedPart, topOf } from '../support/blocks.mjs';
+import { offered } from '../support/insert.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { git, makeSpace, removeSpace, text } from '../support/space.mjs';
 import { eventually, openWork, page } from '../support/ui.mjs';
@@ -117,9 +118,10 @@ test('block-handles-4 · the grip\'s menu moves a block down, duplicates it and 
   };
   await open(0);
   assert.deepEqual(await browser.execute(() => [...document.querySelectorAll('.vv-blocks-host ki-menu-item')].map((i) => i.textContent.trim() + (i.disabled ? ' (off)' : ''))),
-    ['Mover arriba (off)', 'Mover abajo', 'Duplicar', 'Eliminar', 'Texto', 'Cita'], 'a part\'s prose offers «Convertir en» its own two kinds, and the first block cannot go up');
+    // P21 adds «Añadir a una raíz…», between «Convertir en» and «Comentar».
+    ['Convertir en', 'Añadir a una raíz…', 'Comentar', 'Duplicar', 'Subir (off)', 'Bajar', 'Eliminar'], 'the menu of InsertarEstados «El asa de un bloque», and the first block cannot go up');
   assert.deepEqual(await browser.execute(() => [document.querySelector('.vv-handle-grip').hasAttribute('data-open'), document.querySelectorAll('.vv-prose .vv-block-acting').length]), [true, 1], 'the grip stays tinted and the block washed while the menu is open');
-  await choose('Mover abajo');
+  await choose('Bajar');
   assert.deepEqual((await order(browser)).slice(0, 3), ['Dos', 'Uno', 'Tres']);
   await open(1);
   await choose('Duplicar');
@@ -127,8 +129,7 @@ test('block-handles-4 · the grip\'s menu moves a block down, duplicates it and 
   await open(0);
   await choose('Eliminar');
   assert.deepEqual((await order(browser)).slice(0, 3), ['Uno', 'Uno', 'Tres'], 'the block is gone');
-  await savedPart(space, original);
-  assert.deepEqual(fileBlocks(space), [BLOCK_1, BLOCK_1, BLOCK_3, RULE, CUATRO, NOTE, CINCO]);
+  await eventually(() => fileBlocks(space).join('\n'), (blocks) => blocks === [BLOCK_1, BLOCK_1, BLOCK_3, RULE, CUATRO, NOTE, CINCO].join('\n'), { timeout: 12_000, message: 'the file says the three changes' });
   for (let step = 0; step < 3; step += 1) {
     await browser.keys(['Meta', 'z']);
     await sleep(500);
@@ -138,21 +139,21 @@ test('block-handles-4 · the grip\'s menu moves a block down, duplicates it and 
   assert.equal(text(space, PART_2), original, 'the file is as it was');
 });
 
-test('block-handles-5 · Cmd+Shift+Up/Down move the block, Esc selects it, Shift+Down extends, Backspace takes the selection away, Cmd+D copies, and Cmd+Z undoes each', async (t) => {
+test('block-handles-5 · Option+Up/Down move the block, Esc selects it, Shift+Down extends, Backspace takes the selection away, Cmd+D copies, and Cmd+Z undoes each', async (t) => {
   const { space, browser, original } = await start(t);
   await page(browser, 'caret', 1, 'end');
-  await press(browser, 'ArrowDown', ['meta', 'shift']);
-  assert.deepEqual((await order(browser)).slice(0, 3), ['Uno', 'Tres', 'Dos'], 'Cmd+Shift+Down moves the block under the caret one place down');
-  await press(browser, 'ArrowUp', ['meta', 'shift']);
-  await press(browser, 'ArrowUp', ['meta', 'shift']);
-  assert.deepEqual((await order(browser)).slice(0, 3), ['Dos', 'Uno', 'Tres'], 'and Cmd+Shift+Up moves it up');
-  await press(browser, 'ArrowUp', ['meta', 'shift']);
+  await press(browser, 'ArrowDown', ['alt']);
+  assert.deepEqual((await order(browser)).slice(0, 3), ['Uno', 'Tres', 'Dos'], 'Option+Down moves the block under the caret one place down');
+  await press(browser, 'ArrowUp', ['alt']);
+  await press(browser, 'ArrowUp', ['alt']);
+  assert.deepEqual((await order(browser)).slice(0, 3), ['Dos', 'Uno', 'Tres'], 'and Option+Up moves it up');
+  await press(browser, 'ArrowUp', ['alt']);
   assert.deepEqual((await order(browser)).slice(0, 3), ['Dos', 'Uno', 'Tres'], 'the first block does not go higher');
   await press(browser, 'Escape');
   assert.deepEqual((await blocksOf(browser)).map((b) => b.selected).slice(0, 3), [true, false, false], 'Esc selects the block');
   await press(browser, 'ArrowDown', ['shift']);
   assert.deepEqual((await blocksOf(browser)).map((b) => b.selected).slice(0, 3), [true, true, false], 'Shift+Down extends the selection');
-  await press(browser, 'ArrowDown', ['meta', 'shift']);
+  await press(browser, 'ArrowDown', ['alt']);
   assert.deepEqual((await order(browser)).slice(0, 3), ['Tres', 'Dos', 'Uno'], 'the two selected blocks move together');
   await press(browser, 'Backspace');
   assert.deepEqual((await order(browser)).slice(0, 2), ['Tres', 'Escena 2'], 'Backspace takes the two selected blocks away');
@@ -175,8 +176,9 @@ test('block-handles-6 · «+» opens the «/» menu in a new line under the bloc
   await hoverBlock(browser, 1);
   await browser.execute(() => document.querySelector('.vv-handle-add').click());
   await eventually(() => page(browser, 'find', 'Cambio de escena', null), (hits) => hits.length > 0, { message: 'the «/» menu is open' });
-  assert.deepEqual((await order(browser)).slice(0, 4), ['Uno', 'Dos', '/', 'Tres'], 'a new line holding the slash sits under the block');
-  assert.deepEqual(await browser.execute(() => [...document.querySelectorAll('.slash-menu [role="option"]')].map((o) => o.textContent.trim())), ['Texto', 'Cita', 'Cambio de escena', 'Comentario', 'Pedir un borrador aquí'], 'the menu is the one of a part\'s prose');
+  const lines = await order(browser);
+  assert.deepEqual([lines[0], lines[1], lines[2][0], lines[3]], ['Uno', 'Dos', '/', 'Tres'], 'a new line holding the slash sits under the block');
+  assert.equal((await offered(browser))[0], 'Cambio de escena', 'the menu is the one of a part, with the blocks of its kit first');
   await browser.keys('Escape');
   await browser.execute(() => document.execCommand('delete'));
   await sleep(2500);
@@ -192,7 +194,7 @@ test('block-handles-7 · in an approved part there is no handle, only a lock tha
   assert.equal(await browser.execute(() => getComputedStyle(document.querySelector('.vv-handle-grip')).display), 'none', 'no grip');
   assert.equal(await browser.execute(() => getComputedStyle(document.querySelector('.vv-handle-add')).display), 'none', 'no «+»');
   assert.equal(await browser.execute(() => document.querySelector('.vv-handle-lock').title), 'El texto está protegido: desbloquéalo para mover o cambiar bloques.');
-  await press(browser, 'ArrowDown', ['meta', 'shift']);
+  await press(browser, 'ArrowDown', ['alt']);
   await press(browser, 'Escape');
   await marginSelect(browser, 0, 2);
   await sleep(400);
@@ -221,12 +223,12 @@ test('block-handles-8 · in a document the grip\'s menu also turns a block into 
   await eventually(() => order(browser), (blocks) => blocks.length === 3, { message: 'the Tono opens in the editor' });
   await hoverBlock(browser, 1);
   await openMenu(browser);
-  const labels = await browser.execute(() => [...document.querySelectorAll('.vv-blocks-host ki-menu-item')].map((i) => i.textContent.trim()));
-  assert.deepEqual(labels, ['Mover arriba', 'Mover abajo', 'Duplicar', 'Eliminar', 'Texto', 'Título', 'Lista', 'Cita']);
-  await browser.execute(() => {
-    const item = [...document.querySelectorAll('.vv-blocks-host ki-menu-item')].find((i) => i.textContent.trim() === 'Título');
-    item.shadowRoot.querySelector('[part="item"]').click();
-  });
+  // P21 adds «Añadir a una raíz…», between «Convertir en» and «Comentar».
+  assert.deepEqual(await menuLabels(browser), ['Convertir en', 'Añadir a una raíz…', 'Comentar', 'Duplicar', 'Subir', 'Bajar', 'Eliminar']);
+  await chooseEntry(browser, 'Convertir en');
+  // InsertarEstados «Convertir en»: only the forms that lose nothing.
+  assert.deepEqual(await menuLabels(browser), ['Texto', 'Título 1', 'Título 2', 'Título 3', 'Lista', 'Lista de tareas', 'Desplegable', 'Cita', 'Aviso destacado']);
+  await chooseEntry(browser, 'Título 1');
   await eventually(() => browser.execute(() => document.querySelector('.vv-prose').children[1].localName), (tag) => tag === 'h1', { message: 'the block is a title' });
   const saved = await eventually(() => text(space, 'tidewater/tone.md'), (source) => source.includes('# Nada de adverbios.'), { timeout: 12_000, message: 'the Tono is saved' });
   assert.equal(saved, '---\ntype: Tone\n---\n\nFrases cortas.\n\n# Nada de adverbios.\n\nLa voz es de Nora.\n');

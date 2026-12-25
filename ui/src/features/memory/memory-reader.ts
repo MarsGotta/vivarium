@@ -3,12 +3,13 @@ import { KiButton } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { MemoryStore } from '../../state/memory.store';
 import { Markdown } from '../../shared/markdown';
+import { Waits } from '../../shared/waits';
 
 /** One memory, as the file holds it, with the only way to delete it: the author's own. */
 @Component({
   selector: 'vv-memory-reader',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, Markdown],
+  imports: [KiButton, Markdown, Waits],
   templateUrl: './memory-reader.html',
   styleUrl: './memory-reader.css',
 })

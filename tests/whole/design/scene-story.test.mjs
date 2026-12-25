@@ -1,7 +1,7 @@
 // gdd:scene-timeline-8 (@assumed, owner decision of 2026-12-12) — No artboard draws the scenes' warnings or lanes, so they are held
 // to the system the canvas draws beside them, in light and dark: the card of Comprobar has the surface, border, radius,
 // padding, gap and type of the name card Comprobar.dc.html draws, and the scene chip of Cronología has the radius and the type of
-// the node chips of Mapa.dc.html; every text in both keeps 4.5:1.
+// the chips of Cronologia.dc.html (redrawn on 24 December 2026); every text in both keeps 4.5:1.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -22,10 +22,9 @@ function measureCard(selector) {
   };
 }
 
+// Cronologia.dc.html draws no scene lane: its chips are the round ones of the timeline, which the scene chips are held to.
 function measureChip() {
-  const chip = [...document.querySelectorAll('main .vv-node button, main button.vv-node, main .vv-event button')].find((item) => getComputedStyle(item).boxShadow === 'none')
-    ?? document.querySelector('.vv-scene-chip button');
-  const look = getComputedStyle(chip);
+  const look = getComputedStyle(document.querySelector('.vv-chip'));
   return { radius: look.borderTopLeftRadius, family: look.fontFamily.split(',')[0] };
 }
 
@@ -59,7 +58,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
   test(`scene-timeline-8 · the scene chips of Cronología use the canvas's radius and type in ${appearance}, readable`, async (t) => {
     const renderer = await artboardRenderer();
     t.after(() => renderer.close());
-    const drawn = await (await renderer.render(`${prefix}Mapa`)).page.evaluate(measureChip);
+    const drawn = await (await renderer.render(`${prefix}Cronologia`)).page.evaluate(measureChip);
     const space = storySpace(t);
     const { browser } = await storyApp(t, space, { appearance });
     await sizeViewport(browser, 1440, 900);

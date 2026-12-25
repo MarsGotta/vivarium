@@ -1,10 +1,11 @@
-import { afterNextRender, ChangeDetectionStrategy, Component, computed, ElementRef, inject, Injector, input, viewChild } from '@angular/core';
+import { afterNextRender, booleanAttribute, ChangeDetectionStrategy, Component, computed, ElementRef, inject, Injector, input, viewChild } from '@angular/core';
 import { KiButton, KiIcon, KiTextarea } from '@kimen/angular';
-import { es, fill } from '../../copy/es';
-import type { ChatProposal } from '../../engine/bindings';
+import { agree, es, fill } from '../../copy/es';
+import type { ChatProposal, ChatTurn } from '../../engine/bindings';
 import { dayOf } from '../../rules/calendar';
 import { acceptedEntry } from '../../rules/plot-decision';
 import { type ChatProseCard, ChatStore } from '../../state/chat.store';
+import { ChatPlacesStore } from '../../state/chat-places.store';
 import { type HeldPlace, heldForm } from '../../state/held-forms';
 import { WorkStore } from '../../state/work.store';
 
@@ -33,20 +34,38 @@ function diff(quote: string, replacement: string): { prefix: string; removed: st
 })
 export class ChatProposalCard {
   protected readonly chat = inject(ChatStore);
+  private readonly work = inject(WorkStore);
   protected readonly copy = es.chat;
   readonly proposal = input<ChatProposal>();
   readonly prose = input<ChatProseCard>();
-  readonly branchLabel = input('');
+  /** The turn a change to a part belongs to. */
+  readonly turn = input<ChatTurn>();
+  private readonly branch = computed(() => this.turn()?.branch ?? null);
+  /** In the card of focus mode: the change and its two answers, «Aplicar» and «Descartar». */
+  readonly brief = input(false, { transform: booleanAttribute });
+  /** The whole window, where the part is not beside it: a change to one offers to go and see it there. */
+  readonly wide = input(false, { transform: booleanAttribute });
+  private readonly places = inject(ChatPlacesStore);
+  protected readonly focusCopy = es.focus;
   /** A plot decision: the card shows the whole entry it would add to the notebook, exactly. */
   protected readonly decision = computed(() => this.proposal()?.kind === 'decision');
   protected readonly heading = computed(() => {
     const proposal = this.proposal();
     if (proposal?.kind === 'decision') return fill(this.copy.plotDecision, { title: proposal.label });
     const paragraph = this.prose()?.paragraph;
-    const target = this.proposal()?.label || this.branchLabel() || this.copy.outline;
+    const target = this.proposal()?.label || this.partName() || this.copy.outline;
+    const words = this.wide() ? this.copy.whole : this.copy;
     return paragraph === null || paragraph === undefined
-      ? fill(this.copy.proposal, { target })
-      : fill(this.copy.proseProposal, { target, paragraph: String(paragraph) });
+      ? fill(words.proposal, { target })
+      : fill(words.proseProposal, { target, paragraph: String(paragraph) });
+  });
+  /** The part of the tree the change is for; the window, with no tree beside it, names it with where it is: «8 · Nora (III)». */
+  private readonly node = computed(() => this.work.work()?.nodes.find((node) => node.id === this.branch()?.id));
+  private readonly partName = computed(() => (this.wide() && this.node()?.short) || this.branch()?.label);
+  /** «Ver en la parte», in the word of the kit. */
+  protected readonly seeIn = computed(() => {
+    const level = this.wide() && this.prose() ? this.node()?.level : undefined;
+    return level ? fill(agree(this.copy.whole.seeIn, level.gender), { noun: level.noun }) : null;
   });
   protected readonly status = computed(() => this.proposal()?.status ?? this.prose()?.card.comment.status);
   /** «Aceptada · la raíz cambió y el mapa se recalculó», «Rechazada · ningún archivo cambió». */
@@ -62,7 +81,6 @@ export class ChatProposalCard {
   });
   protected readonly pending = computed(() => this.proposal()?.pending);
   protected readonly placed = computed(() => !this.prose() || Boolean(this.prose()?.card.ranges.length));
-  private readonly work = inject(WorkStore);
   private readonly heldKey = computed(() => this.proposal()?.id ?? this.prose()?.id ?? '');
   private readonly heldAt = (): HeldPlace => {
     const work = this.work.work()?.id;
@@ -82,6 +100,12 @@ export class ChatProposalCard {
     this.proposal()?.quote ?? this.prose()?.card.comment.quote ?? '', this.edited() ?? this.replacement(),
   ));
 
+  /** Opens the part at the words the change is for, with the conversation beside it. */
+  protected see(): void {
+    const [branch, turn, prose] = [this.branch(), this.turn(), this.prose()];
+    if (branch && turn && prose) this.places.open(turn.id, { kind: 'branch', ...branch, quote: prose.card.comment.quote });
+  }
+
   protected async accept(): Promise<void> {
     const replacement = this.edited() ?? this.replacement();
     const proposal = this.proposal();
@@ -100,7 +124,7 @@ export class ChatProposalCard {
     const proposal = this.proposal();
     const prose = this.prose();
     const reason = this.reason();
-    if (proposal && reason === null && !this.pending()) {
+    if (proposal && reason === null && !this.pending() && !this.brief()) {
       this.edited.drop();
       this.reason.begin('');
       // The button she pressed became the field: the keyboard goes on in it.

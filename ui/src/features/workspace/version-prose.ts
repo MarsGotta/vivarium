@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, effect, inject, input } from '@angular/core';
 import { richElement } from '../../editor/rich-view';
+import { DrawnViews } from '../drawn';
 import type { Block } from '../../engine/bindings';
 
 /** The element a block of a version is drawn as: formatted text, a rule, or a block the editor cannot model, as its source. */
@@ -39,6 +40,10 @@ export class VersionProse {
 
   constructor() {
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-    effect(() => host.replaceChildren(...this.blocks().map(blockElement)));
+    const drawn = inject(DrawnViews);
+    effect((cleanup) => {
+      host.replaceChildren(...this.blocks().map(blockElement));
+      cleanup(drawn.still(host));
+    });
   }
 }

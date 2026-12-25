@@ -1,29 +1,20 @@
-:host {
-  display: flex;
-  flex-direction: column;
-  gap: 32px;
-}
+/* The distances between the pieces are the drawing's (Biblioteca), not one gap for all. */
+:host { display: block; }
 
-.section { margin: 0 0 -22px; display: flex; align-items: center; gap: 6px; }
-.trees { display: flex; align-items: center; gap: 4px; margin: 0 0 -22px; }
-.trees .section { margin: 0; }
+.section { margin: 0 0 10px; }
+.current { margin-bottom: 30px; }
+.bar { display: flex; align-items: center; margin: 0 0 12px; }
+/* With no tree in progress above, the switch stands two points lower than the column's gap (BibliotecaEstado). */
+.bar:first-child { margin-top: 2px; }
+.vv-seg { width: 250px; }
+.grow { flex: 1 1 auto; }
+.order { display: inline-flex; align-items: center; gap: 7px; min-height: 26px; padding: 0 9px 0 7px; border: 0; border-radius: 7px; background: transparent; font: inherit; font-size: 12px; color: var(--vv-ink-2); cursor: pointer; }
+.order:hover, .order[aria-expanded='true'] { background: var(--vv-sunk); }
+.order:focus-visible { outline: 2px solid var(--vv-moss); outline-offset: 2px; }
+.order ki-icon { width: 13px; height: 13px; }
 
-.grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-}
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 
-.bring-in {
-  align-items: flex-start;
-  justify-content: center;
-  border-style: dashed;
-  background: transparent;
-  color: var(--vv-ink-2);
-  font: inherit;
-  font-size: 14px;
-  text-align: left;
-  cursor: pointer;
-}
-
-.bring-in ki-icon { width: 18px; height: 18px; }
+.group { margin-bottom: 18px; }
+.group h3 { display: flex; align-items: center; gap: 8px; margin: 0; padding-bottom: 8px; font-size: 13px; font-weight: 600; }
+.count { font-weight: 400; color: var(--vv-ink-3); }

@@ -10,10 +10,10 @@
       <p class="vv-meta" role="status">{{ copy.saveFailed }}</p>
     }
     <div class="actions">
-      <ki-button variant="primary" size="sm" [disabled]="store.busy()" (click)="store.save()">{{ copy.save }}</ki-button>
-      <ki-button variant="quaternary" size="sm" [disabled]="store.busy()" (click)="store.back()">{{ copy.cancel }}</ki-button>
+      <ki-button variant="primary" size="sm" [waits]="store.busy()" (click)="store.save()">{{ copy.save }}</ki-button>
+      <ki-button variant="quaternary" size="sm" [waits]="store.busy()" (click)="store.back()">{{ copy.cancel }}</ki-button>
       @if (restorable()) {
-        <ki-button variant="quaternary" size="sm" [disabled]="store.busy()" (click)="store.save('')">{{ copy.restore }}</ki-button>
+        <ki-button variant="quaternary" size="sm" [waits]="store.busy()" (click)="store.save('')">{{ copy.restore }}</ki-button>
       }
     </div>
   </div>

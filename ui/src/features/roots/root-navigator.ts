@@ -7,6 +7,7 @@ import { rootGroups } from '../../rules/roots';
 import { WorkStore } from '../../state/work.store';
 import { RootContextItems } from './root-context-items';
 import { RootTree } from './root-tree';
+import { Wait } from '../../shared/wait';
 
 interface MenuEntry {
   readonly id: string;
@@ -24,7 +25,7 @@ interface ContextMenu {
 @Component({
   selector: 'vv-root-navigator',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon, KiIconButton, KiInput, KiTooltip, RootContextItems, RootTree],
+  imports: [KiIcon, KiIconButton, KiInput, KiTooltip, RootContextItems, RootTree, Wait],
   templateUrl: './root-navigator.html',
   styleUrl: './root-navigator.css',
   host: {

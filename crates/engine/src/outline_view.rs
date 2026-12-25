@@ -5,8 +5,10 @@
 //! end) and from the roots. What none of them says shows empty or is left out; nothing is invented. The kit's data
 //! decides what the outline is called and what it stands on.
 
+mod change;
 mod days;
 mod lines;
+mod snapshot;
 mod stations;
 mod text;
 
@@ -15,6 +17,9 @@ use ts_rs::TS;
 
 use crate::payload::{Run, TypeInfo};
 
+pub use change::{OutlineChange, OutlineReceipt, SchemeStation, ThreadAt};
+pub(crate) use snapshot::{Snapshot, SnapshotInput};
+pub(crate) use stations::heading;
 pub(crate) use text::{OutlineInput, move_check, read};
 
 /// Where a station or a unit stands, said by its shape in the views: full, half or empty (`.vv-st`).
@@ -121,6 +126,26 @@ pub struct OutlineUnit {
     pub movable: bool,
 }
 
+/// Someone a unit can be told by: a root of a type that is present in scenes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct OutlineVoice {
+    /// The root.
+    pub root: String,
+    /// Its name.
+    pub name: String,
+}
+
+/// The kind of thread an author adds.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct OutlineThreadType {
+    /// The root type.
+    pub id: String,
+    /// Its name, as the kit writes it.
+    pub label: String,
+}
+
 /// Where a line of the Recorrido appears at one station.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -162,6 +187,8 @@ pub struct OutlineStation {
     pub eve_narrator: Option<String>,
     /// Its units, in reading order.
     pub units: Vec<OutlineUnit>,
+    /// What the outline says it tells: the first paragraph of its section.
+    pub summary: String,
     /// Where each line appears in it.
     pub marks: Vec<OutlineMark>,
 }
@@ -208,6 +235,12 @@ pub struct OutlineRulesView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct OutlineView {
+    /// Who a unit can be told by.
+    pub people: Vec<OutlineVoice>,
+    /// What the author places at stations when she adds a thread: the kit's first line type, when it has one.
+    pub thread_type: Option<OutlineThreadType>,
+    /// What a thread does at a station, from the lightest to the key moment.
+    pub mark_words: Vec<String>,
     /// What the work calls its outline: the author's name for it, or the kit's («Escaleta», «Índice»).
     pub name: String,
     /// What the «?» beside the name says.
@@ -307,7 +340,7 @@ pub struct OutlineNaming {
     pub kit_name: String,
 }
 
-pub(crate) fn declarations(config: &ts_rs::Config) -> [String; 15] {
+pub(crate) fn declarations(config: &ts_rs::Config) -> [String; 21] {
     [
         OutlineState::decl(config),
         OutlineSegment::decl(config),
@@ -324,5 +357,11 @@ pub(crate) fn declarations(config: &ts_rs::Config) -> [String; 15] {
         OutlineBreak::decl(config),
         OutlineMoveCheck::decl(config),
         OutlineNaming::decl(config),
+        OutlineVoice::decl(config),
+        OutlineThreadType::decl(config),
+        change::OutlineChange::decl(config),
+        change::ThreadAt::decl(config),
+        change::SchemeStation::decl(config),
+        change::OutlineReceipt::decl(config),
     ]
 }

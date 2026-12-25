@@ -3,9 +3,9 @@
 use super::{Reply, blocking};
 use tauri::State;
 use vivarium_engine::{
-    CloseDecision, CloseProposal, DecisionReport, Engine, KnowledgeView, Notebook, NotebookEdit,
-    NotebookEntry, OutlinePerson, OutlineReference, OutlineStructure, PlotDecision, RetiredFinding,
-    RetiredPlace, ReviewStage,
+    CloseDecision, CloseProposal, DecisionMark, DecisionReport, Engine, KnowledgeView, MarkedEntry,
+    Notebook, NotebookEdit, NotebookEntry, OutlinePerson, OutlineReference, OutlineStructure,
+    PlotDecision, RetiredFinding, RetiredPlace, ReviewStage,
 };
 
 area! {
@@ -17,6 +17,9 @@ area! {
     create_notebook_entry,
     delete_notebook_entry,
     save_notebook_entry,
+    edit_notebook_entry,
+    mark_decision,
+    write_down_decision,
     plot_decisions,
     decision_report,
     branch_retired,
@@ -190,6 +193,49 @@ async fn decide_propagation(
 ) -> Reply<()> {
     blocking(&engine, move |engine| {
         engine.decide_propagation(&work_id, &decision_id, &id, choice)
+    })
+    .await
+}
+
+/// Saves an entry's changes so that they can be taken back.
+#[tauri::command]
+async fn edit_notebook_entry(
+    engine: State<'_, Engine>,
+    work_id: String,
+    id: String,
+    base: String,
+    edit: NotebookEdit,
+) -> Reply<MarkedEntry> {
+    blocking(&engine, move |engine| {
+        engine.edit_notebook_entry(&work_id, &id, &base, &edit)
+    })
+    .await
+}
+
+/// Does one of a decision's actions.
+#[tauri::command]
+async fn mark_decision(
+    engine: State<'_, Engine>,
+    work_id: String,
+    id: String,
+    base: String,
+    mark: DecisionMark,
+) -> Reply<MarkedEntry> {
+    blocking(&engine, move |engine| {
+        engine.mark_decision(&work_id, &id, &base, mark)
+    })
+    .await
+}
+
+/// Writes down a new decision.
+#[tauri::command]
+async fn write_down_decision(
+    engine: State<'_, Engine>,
+    work_id: String,
+    text: String,
+) -> Reply<MarkedEntry> {
+    blocking(&engine, move |engine| {
+        engine.write_down_decision(&work_id, &text)
     })
     .await
 }

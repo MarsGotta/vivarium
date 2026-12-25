@@ -8,6 +8,7 @@ import { RulesStore } from '../../state/rules.store';
 import { SpaceStore } from '../../state/space.store';
 import { ProposalCard } from './proposal-card';
 import { RuleCard } from './rule-card';
+import { Waits } from '../../shared/waits';
 
 const BLANK: PreferenceEdit = { rule: '', scene: '', before: '', after: '' };
 /** Where the forms of the rules are held, one for each rule and one for a new one. */
@@ -17,7 +18,7 @@ const HELD = 'preference/';
 @Component({
   selector: 'vv-preferences',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, ProposalCard, RuleCard],
+  imports: [KiButton, ProposalCard, RuleCard, Waits],
   templateUrl: './preferences.html',
   styleUrl: './rules.css',
   host: { '[class.vv-window]': '!framed()', '[class.framed]': 'framed()', '(keydown.escape)': 'rules.hide()' },

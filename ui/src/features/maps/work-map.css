@@ -21,7 +21,7 @@
   position: relative;
   flex: 1;
   overflow: hidden;
-  background: var(--vv-paper) radial-gradient(rgba(var(--vv-ink-rgb), 0.10) 1px, transparent 1px) 0 0 / var(--vv-s6) var(--vv-s6);
+  background: var(--vv-paper) radial-gradient(rgba(var(--vv-ink-rgb), 0.10) 1px, transparent 1px) 0 0 / var(--vv-s5) var(--vv-s5);
   touch-action: none;
 }
 

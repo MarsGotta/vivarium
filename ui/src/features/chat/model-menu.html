@@ -1,0 +1,12 @@
+<ki-button [attr.id]="anchor()" class="model" variant="quaternary" [size]="size()" [attr.title]="chat.turn()?.model">
+  {{ modelName() }}<ki-icon slot="end" name="chevron-down" />
+</ki-button>
+<ki-menu [anchor]="anchor()" [placement]="placement()" [label]="copy.modelLabel" (ki-select)="chose($event)">
+  <ki-menu-group [label]="copy.modelHeading">
+    @for (option of models(); track option.model) {
+      <ki-menu-item type="radio" [value]="option.model" [checked]="option.checked" [disabled]="!option.offered" [shortcut]="option.state">{{ option.name }}</ki-menu-item>
+    }
+  </ki-menu-group>
+  <ki-divider />
+  <ki-menu-item value="settings">{{ copy.modelsInSettings }}</ki-menu-item>
+</ki-menu>

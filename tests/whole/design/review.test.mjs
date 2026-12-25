@@ -1,9 +1,10 @@
-// gdd:review-8
+// gdd:review-8 — The connection cards match ConexionesVacia, Bienvenida and EstadosConexiones, light and dark, and the mark in
+// the status bar rests once a review has ended (PropEstado).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
 import { artboardRenderer } from '../support/artboard.mjs';
-import { fakeClaude, goToReview, startReview, waitForText } from '../support/claude-review.mjs';
+import { fakeClaude, startReview, waitForRead, waitForText } from '../support/claude-review.mjs';
 import { sizeViewport } from '../support/design-page.mjs';
 import { makeReviewSpace, openComments } from '../support/review-comments.mjs';
 import { installCodex } from '../support/settings.mjs';
@@ -50,43 +51,8 @@ function errorCardMeasures() {
   };
 }
 
-function limitMeasures() {
-  const alert = document.querySelector('ki-alert[tone="warning"]');
-  const action = [...alert.querySelectorAll('ki-button')].find((item) => item.textContent.trim() === 'Más tarde');
-  return [alert.getAttribute('tone'), action.getAttribute('variant'), action.getAttribute('size'), action.getAttribute('slot'),
-    getComputedStyle(alert.parentElement).rowGap, getComputedStyle(alert.nextElementSibling).columnGap];
-}
-
-// The artboard's question is a plain box; the app's is Kimen's dialog, whose sections carry the padding. What is compared is the
-// outer width, the 18 points of air above the title, the corners, the surface, the shadow and the lenses (workspace audit, item 32).
-function drawnDialogMeasures() {
-  const dialog = document.querySelector('[role="dialog"][aria-label="Revisar"]');
-  const css = getComputedStyle(dialog);
-  return [parseFloat(css.width) + parseFloat(css.paddingLeft) + parseFloat(css.paddingRight), css.paddingTop, css.borderRadius, css.backgroundColor, css.boxShadow,
-    ...[...dialog.querySelectorAll('ki-checkbox')].map((checkbox) => [checkbox.textContent.trim(), checkbox.checked])];
-}
-
-function dialogMeasures() {
-  const host = document.querySelector('ki-dialog[open]');
-  const surface = host.shadowRoot.querySelector('dialog');
-  const css = getComputedStyle(surface);
-  const heading = getComputedStyle(host.shadowRoot.querySelector('[part="heading"]'));
-  // The dialog is still settling into place when it is first measured, a fraction of a point short of its size.
-  const width = surface.getBoundingClientRect().width;
-  return [Math.abs(width - 436) <= 1 ? 436 : width, heading.paddingTop, css.borderRadius, css.backgroundColor, css.boxShadow,
-    ...[...host.querySelectorAll('ki-checkbox')].map((checkbox) => [checkbox.textContent.trim(), checkbox.checked])];
-}
-
-function statusMeasures() {
-  const bar = document.querySelector('footer.vv-window');
-  const status = [...bar.querySelectorAll('[data-tone]')].find((item) => item.parentElement.textContent.trim() === 'Revisión terminada');
-  const label = status.parentElement;
-  return [bar.getBoundingClientRect().height, getComputedStyle(bar).backgroundColor, getComputedStyle(label).fontSize,
-    getComputedStyle(label).color, getComputedStyle(label).columnGap, status.getAttribute('data-tone')];
-}
-
 for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
-  test(`review-8 · connection cards, review dialog and review status match the ${appearance} artboards`, async () => {
+  test(`review-8 · the connection cards match the ${appearance} artboards`, async () => {
     const space = makeReviewSpace();
     const fake = fakeClaude({ state: 'signedOut' });
     // The drawing's Codex card is the signed-out one, so the command is on this Mac and not signed in.
@@ -98,14 +64,8 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       const emptyMeasures = await empty.page.evaluate(connectionMeasures);
       const connected = await renderer.render(`${prefix}Bienvenida`);
       const connectedMeasures = await connected.page.evaluate(connectionMeasures);
-      const states = await renderer.render(`${prefix}EstadosRevision`, { height: 2200 });
-      const expectedDialog = await states.page.evaluate(drawnDialogMeasures);
-      // Owner decision of 2026-12-11 (discuss-4): the dialog follows the artboard, whose norm lens is unchecked.
-      const limit = await states.page.evaluate(limitMeasures);
       const connections = await renderer.render(`${prefix}EstadosConexiones`);
       const error = await connections.page.evaluate(errorCardMeasures);
-      const review = await renderer.render(`${prefix}Revision`);
-      const expectedStatus = await review.page.evaluate(statusMeasures);
 
       app = await launchApp(space, { appearance, env: fake.env });
       const { browser } = app;
@@ -126,31 +86,19 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       // offered one the app shows here, so the buttons' own height is not compared: their distance from the note is.
       assert.deepEqual({ ...(await browser.execute(connectionMeasures)), continueAt: 0 }, { ...connectedMeasures, continueAt: 0 });
       await page(browser, 'click', 'Continuar');
+      // «Revisar» is a panel beside the part since 24 December 2026 (Revisar.dc.html, norm-check-panel.test.mjs); what stops a
+      // reading is held to EstadosRevision.dc.html in consistency-and-codex.test.mjs. PropEstado: the mark rests when it ends.
       await openComments(browser);
-      await goToReview(browser);
-      const actualDialog = await eventually(() => browser.execute(dialogMeasures), Array.isArray, { message: 'measurable review dialog' });
-      assert.deepEqual(actualDialog, expectedDialog);
-      await page(browser, 'click', 'Revisar', 'dialog');
-      await waitForText(browser, 'Revisión terminada');
-      assert.deepEqual(await browser.execute(statusMeasures), expectedStatus);
-
-      fake.set('connected', 'limit');
       await startReview(browser);
-      await waitForText(browser, 'Claude llegó a su límite de uso.');
-      assert.deepEqual(await browser.execute(limitMeasures), limit);
-      const notice = await browser.execute(() => {
-        const alert = document.querySelector('vv-review-notice ki-alert');
-        return [alert.getAttribute('heading'), alert.textContent.replace(/\s+/g, ' ').trim(),
-          [...document.querySelectorAll('.lens-summary ki-badge')].map((badge) => badge.textContent.trim())];
-      });
-      assert.deepEqual(notice, ['La revisión se detuvo en la lente Voz',
-        'Claude llegó a su límite de uso. El comentario ya creado se queda. Más tarde', ['Oficio 1', 'Voz · sin terminar']]);
-      await page(browser, 'click', 'Más tarde', 'panel');
+      await waitForRead(browser);
+      assert.equal(await browser.execute(() => document.querySelector('vv-status-bar svg.vv-copa').getAttribute('data-st')), null);
 
       await closeWork(browser);
       fake.set('error', 'success');
       await openConnectionsScreen(browser);
       await waitForText(browser, 'No responde');
+      await eventually(() => browser.execute(() => [...document.querySelectorAll('ki-card')].some((card) => card.textContent.includes('No responde') && card.querySelector('ki-button'))),
+        Boolean, { message: 'the card of the connection that does not answer, whole' });
       assert.deepEqual(await browser.execute(errorCardMeasures), error);
     } finally {
       await app?.close();

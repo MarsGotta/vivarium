@@ -93,9 +93,6 @@ for (const [appearance, artboard] of [['light', 'DocDonde'], ['dark', 'OscuroDoc
     const space = whereSpace();
     try {
       const { page: drawing } = await renderer.render(artboard);
-      const drawn = await measureOnArtboard(drawing);
-      assert.ok(drawn.next && drawn.calendar && drawn.note, `the artboard ${artboard} does not draw the view`);
-      writeFileSync(path.join(OUT, `where-view-${appearance}-artboard.png`), await drawing.screenshot({ type: 'png' }));
       await inWhere(space, async ({ browser }) => {
         await sizeViewport(browser, 1440, 900);
         await openWhere(browser);
@@ -106,6 +103,13 @@ for (const [appearance, artboard] of [['light', 'DocDonde'], ['dark', 'OscuroDoc
         writeFileSync(path.join(OUT, `where-view-${appearance}-app.png`), Buffer.from(await browser.takeScreenshot(), 'base64'));
         t.diagnostic(`screenshots for the reviewer and the person: ${OUT}`);
         const app = await measureInApp(browser);
+        // How many lines the figures take decides how tall both cards of the hero are: the drawing is given the app's two
+        // figures, so that only the design differs.
+        const figures = await browser.execute(() => [...document.querySelectorAll('vv-doc-where-view dd')].map((dd) => dd.textContent.trim()));
+        await drawing.evaluate((said) => document.querySelectorAll('dd').forEach((dd, i) => { dd.textContent = said[i] ?? dd.textContent; }), figures);
+        const drawn = await measureOnArtboard(drawing);
+        assert.ok(drawn.next && drawn.calendar && drawn.note, `the artboard ${artboard} does not draw the view`);
+        writeFileSync(path.join(OUT, `where-view-${appearance}-artboard.png`), await drawing.screenshot({ type: 'png' }));
         const d = new Differences(`«Dónde estamos» in the ${appearance} appearance does not match ${artboard}.dc.html`);
         compareHead(d, app, drawn);
         compareBody(d, app, drawn);

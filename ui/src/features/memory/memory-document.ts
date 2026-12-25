@@ -3,12 +3,13 @@ import { KiButton, KiTextarea } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import { characters } from '../../rules/memory';
 import { MemoryStore } from '../../state/memory.store';
+import { Waits } from '../../shared/waits';
 
 /** One of the author's documents for the team, as plain text: she writes it, and Vivarium keeps it as a file of her folder. */
 @Component({
   selector: 'vv-memory-document',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiTextarea],
+  imports: [KiButton, KiTextarea, Waits],
   templateUrl: './memory-document.html',
   styleUrl: './memory-document.css',
 })

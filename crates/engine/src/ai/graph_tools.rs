@@ -104,8 +104,14 @@ fn passage(server: &Vivarium, work: &Directory) -> Result<String, String> {
     if let Some(quote) = chat.as_ref().and_then(|chat| chat.quote.clone()) {
         return Ok(quote);
     }
+    if chat.as_ref().is_some_and(|chat| chat.part().is_none()) {
+        return Err(
+            "this question is about the whole work, with no passage: give root, or from and to"
+                .to_owned(),
+        );
+    }
     let branch = chat
-        .map(|chat| chat.branch.id.clone())
+        .and_then(|chat| chat.part().map(str::to_owned))
         .or_else(|| server.scope.as_ref().map(|scope| scope.branch.clone()))
         .or_else(|| server.close.as_ref().map(|scope| scope.branch.clone()))
         .ok_or("that tool needs an active editorial run")?;

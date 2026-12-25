@@ -14,7 +14,7 @@ use crate::ai::{
     Vivarium,
     chat::{
         self, ChatAction, ChatAnchor, ChatBranch, ChatRequest, ChatStage, ChatTurn, Conversation,
-        Kept, ProseProposal, TurnRecord,
+        ConversationChange, Kept, ProseProposal, TurnRecord,
     },
     review::AgentRun,
 };
@@ -437,24 +437,14 @@ impl Engine {
                 prepare,
                 ..
             } => {
-                let open = state
-                    .open
-                    .as_ref()
-                    .filter(|open| open.work_id == work_id && open.branch_id == branch_id)
-                    .ok_or_else(|| EngineError::NotFound(branch_id.clone()))?;
-                let branch = tree::scan_open(work, &self.work_kit(work.path()))
-                    .into_iter()
-                    .find(|node| node.id == branch_id)
-                    .map(|node| ChatBranch {
-                        id: node.id,
-                        label: node.label,
-                    })
-                    .ok_or(EngineError::NotFound(branch_id))?;
+                let part = branch_id
+                    .map(|id| self.asked_part(work, (work_id, id), state.open.as_ref()))
+                    .transpose()?;
                 new_turn(
                     work,
                     &now,
                     (conversation_id, text, prepare.unwrap_or(false)),
-                    (branch, open, selection),
+                    (part, selection),
                 )?
             }
             ChatRequest::Retry {
@@ -469,6 +459,69 @@ impl Engine {
             .map_err(refused)?;
         Ok(conversation)
     }
+
+    /// The part a question is about, which is the one the author has open.
+    fn asked_part<'a>(
+        &self,
+        work: &Directory,
+        (work_id, id): (&str, String),
+        open: Option<&'a Open>,
+    ) -> Result<(ChatBranch, &'a Open), EngineError> {
+        let open = open
+            .filter(|open| open.work_id == work_id && open.branch_id == id)
+            .ok_or_else(|| EngineError::NotFound(id.clone()))?;
+        let branch = tree::scan_open(work, &self.work_kit(work.path()))
+            .into_iter()
+            .find(|node| node.id == id)
+            .map(|node| ChatBranch {
+                id: node.id,
+                label: node.label,
+            })
+            .ok_or(EngineError::NotFound(id))?;
+        Ok((branch, open))
+    }
+
+    /// Changes the name of a conversation of the work, or keeps it on top of the list. What was said in it, when it was
+    /// last used and anything this version does not know stay as they are, and a reply being written goes on.
+    ///
+    /// # Errors
+    /// If the name is empty or longer than a line, there is no such conversation, or the store cannot save it.
+    pub fn change_conversation(
+        &self,
+        work_id: &str,
+        conversation_id: &str,
+        change: ConversationChange,
+    ) -> Result<Conversation, EngineError> {
+        let (key, value) = match change {
+            ConversationChange::Rename { title } => ("title", named(&title)?.into()),
+            ConversationChange::Pin { pinned } => ("pinned", pinned.into()),
+        };
+        let work = lock(&self.server).tools(work_id)?.directory().clone();
+        let mut state = lock(&self.state);
+        let _files = store::review::lock_at(&work)?;
+        let mut file = chat::file(&work, conversation_id)?;
+        load(&file, conversation_id)?;
+        let mut saved = file
+            .decode::<serde_json::Map<String, serde_json::Value>>()?
+            .unwrap_or_default();
+        saved.insert(key.to_owned(), value);
+        file.save(&mut state.store, &saved).map_err(refused)?;
+        load(&file, conversation_id)
+    }
+}
+
+/// The longest name a conversation takes, in characters.
+const NAME: usize = 120;
+
+/// The name on one line, or why it cannot be one.
+fn named(title: &str) -> Result<String, EngineError> {
+    let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
+    if title.is_empty() || title.chars().count() > NAME {
+        return Err(EngineError::Invalid(
+            "a conversation needs a name of one line".to_owned(),
+        ));
+    }
+    Ok(title)
 }
 
 impl WorkServer {
@@ -510,16 +563,17 @@ fn new_turn(
     work: &Directory,
     now: &str,
     (id, text, prepare): (Option<String>, String, bool),
-    (branch, open, selection): (ChatBranch, &Open, Option<ReviewSelection>),
+    (part, selection): (Option<(ChatBranch, &Open)>, Option<ReviewSelection>),
 ) -> Result<(Sidecar, Conversation), EngineError> {
     let question = text.trim().to_owned();
     if question.is_empty() {
         return Err(missing_turn());
     }
-    let captured = selection
-        .as_ref()
-        .map(|selection| selected_quote(open, selection))
-        .transpose()?;
+    let captured = match (&selection, &part) {
+        (None, _) => None,
+        (Some(selection), Some((_, open))) => Some(selected_quote(open, selection)?),
+        (Some(_), None) => return Err(missing_turn()),
+    };
     let (quote, anchor) = captured.unzip();
     let (file, mut conversation) = conversation_for(work, id, &question, now)?;
     if let Some(last) = conversation.turns.last_mut()
@@ -529,7 +583,7 @@ fn new_turn(
     }
     conversation.turns.push(ChatTurn {
         id: random::uuid()?,
-        branch,
+        branch: part.map(|(branch, _)| branch),
         quote,
         question,
         selection,
@@ -578,6 +632,7 @@ fn conversation_for(
             title,
             updated_at: now.to_owned(),
             model: None,
+            pinned: false,
             turns: Vec::new(),
         },
     ))
@@ -695,7 +750,7 @@ impl ConversationWriter {
         // Decisions on earlier turns and unrecognized fields stay as they are on disk.
         let current = Conversation::deserialize(&bytes).map_err(std::io::Error::other)?;
         file.save(&mut state.store, &bytes).map_err(refused)?;
-        self.announce_proposals(&turn.branch.id, created);
+        self.announce_proposals(turn.part().unwrap_or_default(), created);
         self.announce_tray(waits);
         *conversation = current;
         Ok(())
@@ -747,7 +802,7 @@ impl ConversationWriter {
             what: "chat",
             conversation: &conversation.id,
             work: &self.work_id,
-            branch: &turn.branch.id,
+            branch: turn.part().unwrap_or_default(),
             tools: &record.tools,
             proposals: &record.proposals,
             unknown: &record.unknown,
@@ -794,12 +849,13 @@ impl ConversationWriter {
         turn: &ChatTurn,
         raw: ProseProposal,
     ) -> Result<comments::Comment, EngineError> {
-        let bytes = self.work.read(Path::new(&turn.branch.id))?;
+        let part = turn.part().ok_or_else(missing_turn)?;
+        let bytes = self.work.read(Path::new(part))?;
         let revision = store::hash(&bytes);
         if turn.selection.is_none() && revision != raw.revision {
             return Err(EngineError::ExternalEditConflict);
         }
-        let verse = crate::tree::is_verse(self.work.path(), &turn.branch.id);
+        let verse = crate::tree::is_verse(self.work.path(), part);
         let document = Document::parse_as(
             String::from_utf8(bytes).map_err(std::io::Error::other)?,
             verse,
@@ -827,12 +883,14 @@ impl ConversationWriter {
             checked_revision: None,
             label: None,
             root: None,
+            model: None,
+            second_reading: false,
             at: &(self.now)(),
         };
         comments::propose_with_id(
             store,
             &self.work,
-            &self.work.path().join(&turn.branch.id),
+            &self.work.path().join(part),
             &proposal,
             raw.id,
         )

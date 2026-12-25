@@ -15,11 +15,11 @@ use super::Engine;
 use super::migration_part_labels_tests::{FOLDER, prepared};
 use super::relation_scenes_tests::tidewater;
 use super::tool_server_tests::{PART_2, Run, Test, WORK, started};
-use crate::PresenceScope;
 use crate::ai::chat::ChatRequest;
 use crate::ai::test_runs;
 use crate::payload::{DiscussionRequest, ReviewStage};
 use crate::settings::{Model, Task};
+use crate::{PresenceScope, ReadingRequest};
 
 const SCRIPT: &str = r#"#!/bin/sh
 here=${0%/*}
@@ -312,7 +312,7 @@ fn a_chat_turn_names_only_its_own_tools() -> Test {
         |run| {
             let request = ChatRequest::Send {
                 conversation_id: None,
-                branch_id: PART_2.to_owned(),
+                branch_id: Some(PART_2.to_owned()),
                 text: "¿Qué pasa aquí?".to_owned(),
                 selection: None,
                 model: None,
@@ -326,6 +326,53 @@ fn a_chat_turn_names_only_its_own_tools() -> Test {
         },
         "chat",
     )
+}
+
+/// «¿Qué hilos quedan?», with no part: the author took it off the question.
+fn about_the_whole_work() -> ChatRequest {
+    ChatRequest::Send {
+        conversation_id: None,
+        branch_id: None,
+        text: "¿Qué hilos quedan?".to_owned(),
+        selection: None,
+        model: None,
+        panel: None,
+        screen: None,
+        prepare: None,
+    }
+}
+
+#[test]
+fn a_question_about_the_whole_work_carries_no_part() -> Test {
+    let run = started()?;
+    run.open_work()?;
+    run.engine.open_branch(WORK, PART_2)?;
+    on_codex(&run.engine, &[Task::Chat])?;
+    let fake = Fake::new(&run.engine)?;
+    let id = run
+        .engine
+        .start_chat(WORK.to_owned(), about_the_whole_work())?;
+    fake.done()?;
+    let prompt = fake.read("prompt")?;
+    assert!(
+        prompt.contains("none, the author asks about the whole work"),
+        "«dónde estás» says so"
+    );
+    assert!(prompt.contains("answering about the whole work"));
+    assert!(
+        !prompt.contains(PART_2),
+        "the part she has open is not named"
+    );
+    let turns: Vec<_> = run
+        .engine
+        .conversations(WORK)?
+        .into_iter()
+        .filter(|conversation| conversation.id == id)
+        .flat_map(|conversation| conversation.turns)
+        .map(|turn| turn.branch.is_none())
+        .collect();
+    assert_eq!(turns, [true]);
+    Ok(())
 }
 
 #[test]
@@ -358,18 +405,21 @@ fn a_review_names_only_its_own_tools() -> Test {
             )?;
             let opened = run.engine.open_work(WORK)?;
             run.engine.serve_work(WORK);
-            let lenses = opened
-                .review_lenses
+            let reading = opened
+                .readings
                 .iter()
-                .map(|lens| lens.id.clone())
-                .take(2);
-            run.engine.open_branch(WORK, PART_2)?;
-            run.engine.start_review(
+                .find(|reading| reading.id == "writing")
+                .ok_or("no reading")?;
+            let revision = run.engine.open_branch(WORK, PART_2)?.revision;
+            run.engine.start_readings(
                 WORK.to_owned(),
                 PART_2.to_owned(),
-                lenses.collect(),
-                None,
-                Some(Model::Codex),
+                ReadingRequest {
+                    readings: vec![reading.id.clone()],
+                    revision,
+                    selection: None,
+                    model: Some(Model::Codex),
+                },
             )?;
             Ok(())
         },

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { openMetrics } from '../support/metrics.mjs';
+import { gridNames, openMetrics } from '../support/metrics.mjs';
 import { launchApp } from '../support/app.mjs';
 import { editInput, openRootView } from '../support/roots.mjs';
 import { makeSpace, removeSpace, snapshot, snapshotDiff, text } from '../support/space.mjs';
@@ -12,6 +12,7 @@ import {
   pressInCard, pressOnEvent, threads, toldIn,
 } from '../support/timeline.mjs';
 import { eventually, openWork, page, openView } from '../support/ui.mjs';
+import { pointAt, press } from '../support/views.mjs';
 
 const authorFiles = (space) => Object.fromEntries(Object.entries(snapshot(space)).filter(([file]) => !file.includes('/.vivarium/')));
 
@@ -31,11 +32,9 @@ test('threads-1 · a thread is a root of the kit: the author creates it and the 
   await openRootView(browser, 'La carta sin abrir');
   const shown = await page(browser, 'shownText', 'editor');
   for (const label of ['Qué abre', 'Dónde se planta', 'Cómo debería cerrarse', 'Estado']) assert.ok(shown.includes(label), label);
+  // E72, Metricas.dc.html: the planted card gives way to the grid, where a thread the text names has its row.
   await openMetrics(browser);
-  const planted = await eventually(() => browser.execute(() => [...document.querySelectorAll('main section')]
-    .find((section) => section.textContent.includes('Plantados que no han vuelto'))?.innerText), Boolean, { message: 'the planted card' });
-  assert.match(planted, /Las promesas rotas/);
-  assert.match(planted, /Hilo con/);
+  await eventually(() => gridNames(browser), (names) => names.includes('Las promesas rotas') && !names.includes('La carta sin abrir'), { message: 'the thread in the grid' });
 }));
 
 test('threads-2 and threads-3 · an open thread waits and runs on, a closed one ends where it is last named', () => inTimeline(async (browser) => {
@@ -96,11 +95,11 @@ test('timeline-2 · an episode whose «Cuándo» says no day gets a dashed band,
   const dated = path.join(space, EPISODE, 'ch-04-faro/branch.md');
   writeFileSync(dated, `${text(space, `${EPISODE}/ch-04-faro/branch.md`)}\n**Cuándo.** El sábado 28 de noviembre de 1998.\n`);
   await openView(browser, 'Cronología', { days: true });
-  const bands = await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-timeline-days .ep')].map((band) => ({ title: band.getAttribute('title'), left: parseFloat(band.style.left), undated: band.classList.contains('undated') }))), (found) => found.length === 2, { message: 'a dated and an undated band' });
+  const bands = await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-timeline-days .ep')].map((band) => ({ left: parseFloat(band.style.left), undated: band.classList.contains('undated') }))), (found) => found.length === 2, { message: 'a dated and an undated band' });
   const [first, second] = bands;
   assert.equal(first.undated, false);
   assert.equal(second.undated, true);
-  assert.match(second.title, /^Capítulo 5 · sin fecha, colocado por orden$/);
+  assert.deepEqual(await pointAt(browser, 'vv-timeline-days .ep.undated'), { title: 'Capítulo 5', body: '', foot: 'sin fecha, colocado por orden' });
   assert.ok(second.left > first.left, 'the undated band comes after the dated one, by order');
 }));
 
@@ -116,8 +115,9 @@ test('timeline-2 · a telling too long to name each part draws them as short pil
   assert.equal(drawn.compact, 26, 'the parts are short pills');
   assert.ok(drawn.over <= 1, `nothing scrolls sideways (${drawn.over} px over)`);
   assert.equal(drawn.pager, false, 'no arrows to page sideways');
-  const named = await browser.execute(() => [...document.querySelectorAll('vv-timeline .vv-part button')].every((button) => button.getAttribute('aria-label') && button.getAttribute('title')));
-  assert.ok(named, 'each short pill keeps its name for the title and the screen reader');
+  const named = await browser.execute(() => [...document.querySelectorAll('vv-timeline .vv-part button')].every((button) => button.getAttribute('aria-label')));
+  assert.ok(named, 'each short pill keeps its name for the screen reader');
+  assert.ok((await pointAt(browser, 'vv-timeline .vv-part button')).title.length > 0, 'and says it when it is pointed at');
 }));
 
 test('timeline-4 · an event the words do not place is arranged by keyboard or by dragging, and only its own file gains one line', () => inTimeline(async (browser, space) => {
@@ -171,6 +171,21 @@ test('timeline-7 · opening the timeline, browsing its chapters and picking even
   await pick(browser, 'La disputa');
   await eventually(() => detail(browser), Boolean, { message: 'the card' });
   assert.equal(snapshotDiff(before, authorFiles(space)), '');
+}));
+
+test('timeline-10 · one click on a part of the chronology shows its detail at the right, and only «Abrir la parte» or a double click leaves the view', () => inTimeline(async (browser) => {
+  await openTimeline(browser);
+  await press(browser, 'vv-timeline .vv-part button', 'Capítulo 4 · Parte (I)');
+  const card = await eventually(() => detail(browser), Boolean, { message: 'the detail of the part' });
+  assert.match(card.text, /Se cuenta El naufragio, La tormenta/);
+  assert.match(card.text, /Se planta El pacto del faro/);
+  assert.deepEqual(card.buttons, ['Abrir la parte']);
+  await pressInCard(browser, 'Abrir la parte');
+  await eventually(() => page(browser, 'shownText', 'titleBar'), (title) => title.includes('Parte (I)'), { message: 'the part to open' });
+  await page(browser, 'click', 'Atrás', 'titleBar');
+  await eventually(() => detail(browser), (now) => now?.text === card.text, { message: 'the chronology as it was left, with the part chosen' });
+  await press(browser, 'vv-timeline .vv-part button', 'Capítulo 4 · Parte (II)', 2);
+  await eventually(() => page(browser, 'shownText', 'titleBar'), (title) => title.includes('Parte (II)'), { message: 'the part to open with a double click' });
 }));
 
 test('timeline-9 · with no in-story dates yet, Cronología says what it will show and how to fill it, and opens the current part', async () => {

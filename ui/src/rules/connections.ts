@@ -1,5 +1,4 @@
 // Plain TypeScript, no framework: what the root pages say about how a root connects to the rest of the work.
-import { fill } from '../copy/es';
 import type { BranchNode, LedgerRow, MapView } from '../engine/bindings';
 
 /** Whether a chapter (or episode) has something in it that is published, only drafts, or nothing. */
@@ -199,17 +198,4 @@ export function knownBy(rows: readonly LedgerRow[], name: string): Known[] {
     const hit = row.knows.find((who) => who.name === name);
     return hit ? [{ secret: row.name, since: hit.since }] : [];
   });
-}
-
-/** Who knows a thing, said compactly: the people who know it from the same point together, by first name, «Aida, Greta y Lev, desde siempre». */
-export function knowersLine(knows: readonly { readonly name: string; readonly since: string | null }[], words: { readonly since: string; readonly always: string; readonly and: string }): string {
-  const first = (name: string): string => name.trim().split(/\s+/)[0] ?? name;
-  const firsts = knows.map((who) => first(who.name));
-  const named = (name: string): string => (firsts.filter((word) => word === first(name)).length > 1 ? name : first(name));
-  const groups = new Map<string | null, string[]>();
-  for (const who of knows) groups.set(who.since, [...(groups.get(who.since) ?? []), named(who.name)]);
-  return [...groups].map(([since, names]) => {
-    const list = spokenList(names, words.and);
-    return since === null ? fill(words.always, { name: list }) : fill(words.since, { name: list, since });
-  }).join('; ');
 }

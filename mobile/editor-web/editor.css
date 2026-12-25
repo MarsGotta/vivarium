@@ -51,5 +51,20 @@ body { -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; over
 .vv-mention { color: inherit; text-decoration: underline; text-decoration-color: var(--vv-moss-line); text-decoration-thickness: 1px; text-underline-offset: 4px; text-decoration-style: dotted; }
 .vv-mention-on { background: var(--vv-moss-wash); text-decoration-style: solid; border-radius: 2px; }
 .vv-spell { text-decoration: underline wavy var(--vv-spell); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+/* A tree that goes without underlines: its misspellings stay marked for Revisar and nothing shows in the text. */
+.vv-no-underlines .vv-spell { text-decoration: none; }
 .vv-unknown-name { text-decoration: underline dashed var(--vv-ink-4) 1px; text-underline-offset: 4px; }
 .vv-norm-current { outline: 1.5px solid var(--vv-moss); outline-offset: 1px; padding: 1px 2px; }
+
+/* The reading form of a chart, a figure and a form. */
+.vv-prose .vv-reading { margin: 0 0 14px; font-family: var(--vv-font-ui); font-size: 15px; line-height: 22px; }
+.vv-reading .vv-title { font-weight: 600; margin-bottom: 4px; }
+.vv-reading .vv-row { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--vv-line); }
+.vv-reading .vv-name, .vv-reading .vv-caption { color: var(--vv-ink-2); }
+.vv-reading .vv-bar { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--vv-moss); }
+.vv-reading .vv-figure { font-family: var(--vv-font-prose); font-size: 36px; line-height: 44px; }
+
+/* What a sync brought to the text she has open (E16), washed until it fades: the desktop's `.vv-outside-new`. */
+.vv-outside-new { background: var(--vv-moss-tint); animation: vv-outside-out 1.6s ease-out 12s forwards; }
+@keyframes vv-outside-out { to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .vv-outside-new { animation: none; } }

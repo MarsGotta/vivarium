@@ -6,6 +6,7 @@ import { BY_DEFAULT, EFFORT_CHOICES, chosen, modelOptions, shown } from '../../r
 import { AgentModelsStore } from '../../state/agent-models.store';
 import { SecondReadingStore } from '../../state/second-reading.store';
 import { HealthSettings } from './health-settings';
+import { Wait } from '../../shared/wait';
 
 /**
  * The «Modelos y salud» panel of Ajustes.dc.html: one row for each task, with who runs it on which model and how hard it
@@ -14,7 +15,7 @@ import { HealthSettings } from './health-settings';
 @Component({
   selector: 'vv-models-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HealthSettings, KiOption, KiSelect, KiSwitch],
+  imports: [HealthSettings, KiOption, KiSelect, KiSwitch, Wait],
   templateUrl: './models-settings.html',
   styleUrl: './models-settings.css',
 })

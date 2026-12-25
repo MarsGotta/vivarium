@@ -1,11 +1,10 @@
 // The frame of a page that hangs from the Cuaderno or from Tú, as the boards draw it: on the iPhone a navigation bar with the way
 // back, the title in the middle and the actions at the right; on the iPad the detail's bar with the title and the actions.
-import { KiButton } from '@kimen/react-native/ki-button';
-import { KiIcon } from '@kimen/react-native/ki-icon';
 import { type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
-import { shellFor } from '../model/layout';
+import { BAR, shellFor } from '../model/layout';
+import { BarButton, WideBar } from '../shell/bar';
 import { Detail } from '../shell/wide';
 import { NavBar, PhoneScreen } from '../shell/phone';
 import { usePalette, withAlpha } from '../theme/palette';
@@ -22,7 +21,7 @@ export interface PageAction {
 }
 
 /** `.vm-nav-t`: the title of a pushed page. */
-function NavTitle({ children }: { children: string }) {
+export function NavTitle({ children }: { children: string }) {
   const p = usePalette();
   return (
     <Text accessibilityRole="header" numberOfLines={1} style={{ fontSize: 17, fontWeight: '600', color: p.ink }}>
@@ -43,6 +42,8 @@ export function Page({
   max,
   centered,
   wideBack,
+  over,
+  panel,
   children,
 }: {
   testID: string;
@@ -51,11 +52,14 @@ export function Page({
   actions?: readonly PageAction[];
   max: number;
   centered?: boolean;
-  /** The iPad's bar shows the way back in place of the title, and the title in the middle (the voice's board). */
+  /** A page of the author space: its bar on the iPad is the way back, with no sidebar and none of the work's views. */
   wideBack?: boolean;
+  /** What lies over the page without moving it: the notice with its «Deshacer», the iPhone's sheet. */
+  over?: ReactNode;
+  /** The iPad's column at the right of the page. */
+  panel?: ReactNode;
   children: ReactNode;
 }) {
-  const p = usePalette();
   const { width } = useWindowDimensions();
   if (shellFor(width) === 'tabs') {
     return (
@@ -67,59 +71,52 @@ export function Page({
             <IconButton key={action.label} name={action.icon} label={action.label} onPress={action.onPress} disabled={action.disabled ?? !action.onPress} testID={action.testID} />
           ))}
         />
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }} contentInsetAdjustmentBehavior="never">
+        <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }} contentInsetAdjustmentBehavior="never">
           {children}
         </ScrollView>
+        {over}
       </PhoneScreen>
     );
   }
+  const buttons = actions.map((action) => (
+    <BarButton key={action.label} label={action.label} icon={action.icon} disabled={action.disabled} onPress={action.onPress} testID={action.testID} />
+  ));
   return (
     <Detail tone="window" testID={testID}>
-      <View style={{ height: 50, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12 }}>
-        {wideBack ? (
-          <>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={back.label}
-              onPress={back.onPress}
-              testID="nav-back"
-              style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', maxWidth: 150 }}
-            >
-              <Icon name="chevron-left" size={24} color={p.moss} />
-              <Text numberOfLines={1} style={{ fontSize: 17, color: p.moss }}>
-                {back.label}
-              </Text>
-            </Pressable>
-            <View style={{ flex: 1 }} />
-            <NavTitle>{title}</NavTitle>
-            <View style={{ flex: 1 }} />
-          </>
-        ) : (
-          <>
-            <View style={{ paddingLeft: 8 }}>
-              <NavTitle>{title}</NavTitle>
-            </View>
-            <View style={{ flex: 1 }} />
-          </>
-        )}
-        {actions.map((action) => (
-          <KiButton
-            key={action.label}
-            variant="quaternary"
-            size="sm"
-            disabled={action.disabled ?? !action.onPress}
-            onClick={action.onPress}
-            start={<KiIcon name={action.icon} />}
-            testID={action.testID}
-          >
-            {action.label}
-          </KiButton>
-        ))}
+      {wideBack ? <BackBar title={title} back={back}>{buttons}</BackBar> : <WideBar title={title}>{buttons}</WideBar>}
+      <View style={{ flex: 1, flexDirection: 'row' }}>
+        <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 24 }}>
+          <View style={{ maxWidth: max, width: '100%', alignSelf: centered ? 'center' : 'flex-start' }}>{children}</View>
+        </ScrollView>
+        {panel}
       </View>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 24 }}>
-        <View style={{ maxWidth: max, width: '100%', alignSelf: centered ? 'center' : 'flex-start' }}>{children}</View>
-      </ScrollView>
+      {over}
     </Detail>
+  );
+}
+
+/** The iPad's bar of a page of the author space: the way back at the left and the title in the middle, as the voice's board draws it. */
+function BackBar({ title, back, children }: { title: string; back: { label: string; onPress: () => void }; children?: ReactNode }) {
+  const p = usePalette();
+  return (
+    <View style={{ height: BAR, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12 }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={back.label}
+        onPress={back.onPress}
+        testID="nav-back"
+        style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', maxWidth: 150 }}
+      >
+        <Icon name="chevron-left" size={24} color={p.moss} />
+        <Text numberOfLines={1} style={{ fontSize: 17, color: p.moss }}>
+          {back.label}
+        </Text>
+      </Pressable>
+      <View style={{ flex: 1 }} />
+      <NavTitle>{title}</NavTitle>
+      <View style={{ flex: 1 }} />
+      {children}
+    </View>
   );
 }
 

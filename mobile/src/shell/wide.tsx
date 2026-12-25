@@ -1,9 +1,11 @@
-// The iPad's frame: the 320 point sidebar with its three modes and the author's menu in its foot, and the detail beside it.
+// The iPad's frame: the 320 point sidebar, with the Árbol fixed over its three tabs and the author's menu in its foot, and the detail
+// beside it.
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { library, sidebar, tabs, you } from '../model/copy';
+import { BAR, SIDEBAR } from '../model/layout';
 import { usePalette, withAlpha } from '../theme/palette';
 import { Icon } from '../ui/Icon';
 import { IconButton } from '../ui/kit';
@@ -65,6 +67,7 @@ export function SideRow({
   current,
   warn,
   mark,
+  trailing,
   onPress,
   testID,
 }: {
@@ -78,6 +81,8 @@ export function SideRow({
   warn?: boolean;
   /** What waits for her, in words after the same dot: under the title, which keeps the width of the narrow sidebar. */
   mark?: string;
+  /** What stands at the end in place of `meta` until it is known. */
+  trailing?: ReactNode;
   onPress?: () => void;
   testID?: string;
 }) {
@@ -117,9 +122,10 @@ export function SideRow({
         ) : null}
       </View>
       {warn ? <View testID={testID ? `${testID}-warn` : undefined} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: p.warn }} /> : null}
-      {meta || chevron ? (
+      {meta || chevron || trailing ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           {meta ? <Text style={{ fontSize: 15, color: p.ink3 }}>{meta}</Text> : null}
+          {trailing}
           {chevron ? <Icon name={chevron === 'right' ? 'chevron-right' : 'chevron-down'} size={16} color={p.ink4} /> : null}
         </View>
       ) : null}
@@ -128,10 +134,10 @@ export function SideRow({
 }
 
 /** `.vm-sec` inside the sidebar: 12 points. */
-export function SideSec({ children }: { children: string }) {
+export function SideSec({ children, first }: { children: string; first?: boolean }) {
   const p = usePalette();
   return (
-    <Text style={{ marginTop: 14, marginHorizontal: 12, marginBottom: 4, fontSize: 12, lineHeight: 18, color: p.ink3, textTransform: 'uppercase', letterSpacing: 0.24 }}>
+    <Text style={{ marginTop: first ? 0 : 14, marginHorizontal: 12, marginBottom: 4, fontSize: 12, lineHeight: 18, color: p.ink3, textTransform: 'uppercase', letterSpacing: 0.24 }}>
       {children}
     </Text>
   );
@@ -158,20 +164,40 @@ export function Avatar({ name, large }: { name: string; large?: boolean }) {
   );
 }
 
-/** `.vt-side`: the sidebar. `children` is the list of the chosen mode. */
-export function Sidebar({ mode, author, onMode, children }: { mode: Mode; author: string; onMode: (mode: Mode) => void; children: ReactNode }) {
+interface SidebarProps {
+  /** The open work's name, over everything that is about it. */
+  readonly title: string;
+  readonly author: string;
+  /** The Árbol, which stays where it is while the list scrolls. */
+  readonly tree: ReactNode;
+  readonly mode: Mode;
+  readonly onMode: (mode: Mode) => void;
+  readonly onHide: () => void;
+  /** The list of the chosen tab: the only part that scrolls. */
+  readonly children: ReactNode;
+}
+
+/** `.vt-side`: the sidebar. */
+export function Sidebar({ title, author, tree, mode, onMode, onHide, children }: SidebarProps) {
   const p = usePalette();
   const insets = useInsets();
   const [menu, setMenu] = useState(false);
   return (
     <View
       testID="sidebar"
-      style={{ width: 320, backgroundColor: p.panel, borderRightWidth: 1, borderRightColor: p.line, paddingTop: insets.top }}
+      style={{ width: SIDEBAR, backgroundColor: p.panel, borderRightWidth: 1, borderRightColor: p.line, paddingTop: insets.top }}
     >
-      <View style={{ height: 50, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10 }}>
+      <View style={{ height: BAR, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10 }}>
+        <IconButton name="panel-left" label={sidebar.hide} onPress={onHide} testID="hide-sidebar" />
+        <Text accessibilityRole="header" numberOfLines={1} style={{ flex: 1, fontSize: 15, fontWeight: '600', color: p.ink }}>
+          {title}
+        </Text>
+      </View>
+      {tree}
+      <View style={{ flexDirection: 'row', paddingVertical: 8, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: p.line }}>
         <Segmented mode={mode} onSelect={onMode} />
       </View>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 10, paddingVertical: 4 }}>
+      <ScrollView testID="sidebar-list" style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 10, paddingVertical: 4 }}>
         {children}
       </ScrollView>
       <Pressable

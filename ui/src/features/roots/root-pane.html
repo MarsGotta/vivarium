@@ -14,11 +14,11 @@
       } @else if (roots.issue() === 'save') {
         <ki-alert tone="danger" [heading]="copy.saveFailed">
           <ki-button slot="actions" variant="quaternary" size="sm" (click)="retry()">{{ copy.retry }}</ki-button>
-          <ki-button slot="actions" variant="quaternary" size="sm" [disabled]="roots.busy()" (click)="roots.discardAndReload()">{{ copy.discard }}</ki-button>
+          <ki-button slot="actions" variant="quaternary" size="sm" [waits]="roots.busy()" (click)="roots.discardAndReload()">{{ copy.discard }}</ki-button>
         </ki-alert>
       } @else if (roots.issue() === 'conflict') {
         <ki-alert tone="warning" [heading]="copy.conflict">
-          <ki-button slot="actions" variant="quaternary" size="sm" [disabled]="roots.busy()" (click)="roots.discardAndReload()">{{ copy.discard }}</ki-button>
+          <ki-button slot="actions" variant="quaternary" size="sm" [waits]="roots.busy()" (click)="roots.discardAndReload()">{{ copy.discard }}</ki-button>
         </ki-alert>
       }
 

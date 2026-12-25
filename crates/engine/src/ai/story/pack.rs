@@ -655,6 +655,7 @@ fn knowledge(env: &Env<'_, '_>) -> Value {
                 "learnsHere": learns,
                 "knownOnlyThroughADraft": draft,
                 "doesNotKnow": names_of(&at_end["unaware"], MAX_NAMES),
+                "onlySuspects": names_of(&at_end["onlySuspects"], MAX_NAMES),
             })
         })
         .collect();
@@ -664,7 +665,7 @@ fn knowledge(env: &Env<'_, '_>) -> Value {
         "roots": roots,
         "rootsTotal": listed.len(),
         "scopedToScene": narrowed.is_some(),
-        "note": "learnsHere is what the root learns in this scope: it cannot act on it before. knownOnlyThroughADraft is known only through an unpublished part.",
+        "note": "learnsHere is what the root learns in this scope: it cannot act on it before. knownOnlyThroughADraft is known only through an unpublished part. onlySuspects is a suspicion, not knowledge.",
     })
 }
 

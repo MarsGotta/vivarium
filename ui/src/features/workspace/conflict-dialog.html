@@ -12,13 +12,13 @@
   <ki-dialog #dialog open [heading]="title()" (ki-close)="askAgain()">
     <span class="body">{{ body() }}</span>
     <ng-container [ngTemplateOutlet]="differences" />
-    <ng-container [ngTemplateOutlet]="buttons" />
+    <div slot="footer" class="actions"><ng-container [ngTemplateOutlet]="buttons" /></div>
   </ki-dialog>
 }
 <ng-template #buttons>
-  <ki-button [attr.slot]="embedded() ? null : 'footer'" variant="primary" size="sm" (click)="follow()">{{ followLabel() }}</ki-button>
-  <ki-button [attr.slot]="embedded() ? null : 'footer'" variant="secondary" size="sm" (click)="keep()">{{ keepLabel() }}</ki-button>
-  <ki-button [attr.slot]="embedded() ? null : 'footer'" variant="quaternary" size="sm" (click)="toggleDifferences()">{{ versions() === null ? copy.diff : copy.hideDiff }}</ki-button>
+  <ki-button variant="secondary" size="sm" (click)="follow()">{{ copy.followOutside }}</ki-button>
+  <ki-button variant="secondary" size="sm" (click)="keep()">{{ copy.keepMine }}</ki-button>
+  <ki-button variant="quaternary" size="sm" (click)="toggleDifferences()">{{ versions() === null ? copy.diff : copy.hideDiff }}</ki-button>
 </ng-template>
 <ng-template #differences>
   @if (versions(); as shown) {
@@ -35,7 +35,7 @@
           }
         </section>
         <section class="version">
-          <h2 class="vv-eyebrow">{{ mineLabel() }}</h2>
+          <h2 class="vv-eyebrow">{{ copy.mineColumn }}</h2>
           @for (block of shown.mine; track $index) {
             <ng-container [ngTemplateOutlet]="part" [ngTemplateOutletContext]="{ $implicit: block }" />
           }

@@ -5,12 +5,13 @@ import { heldForm } from '../../state/held-forms';
 import { NotebookStore } from '../../state/notebook.store';
 import { WorkStore } from '../../state/work.store';
 import type { PartChoice } from './notebook-rules';
+import { Waits } from '../../shared/waits';
 
 /** «Nueva entrada» of one section: a title, and for a revision the part it is about. The day is today's. */
 @Component({
   selector: 'vv-notebook-new-entry',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiOption, KiSelect],
+  imports: [KiButton, KiOption, KiSelect, Waits],
   template: `
     <form class="new-entry" (submit)="create($event)" (keydown.escape)="cancel()">
       <label class="field">
@@ -27,8 +28,8 @@ import type { PartChoice } from './notebook-rules';
         </ki-select>
       }
       <div class="actions">
-        <ki-button type="button" variant="primary" size="sm" [disabled]="store.busy() || !name().trim()" (click)="create($event)">{{ copy.create }}</ki-button>
-        <ki-button type="button" variant="quaternary" size="sm" [disabled]="store.busy()" (click)="cancel()">{{ copy.cancel }}</ki-button>
+        <ki-button type="button" variant="primary" size="sm" [disabled]="!name().trim()" [waits]="store.busy()" (click)="create($event)">{{ copy.create }}</ki-button>
+        <ki-button type="button" variant="quaternary" size="sm" [waits]="store.busy()" (click)="cancel()">{{ copy.cancel }}</ki-button>
       </div>
     </form>
   `,

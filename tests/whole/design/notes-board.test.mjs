@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { artboardRenderer } from '../support/artboard.mjs';
 import { Differences, sizeViewport } from '../support/design-page.mjs';
-import { WORK, inNotebook, openNotebook } from '../support/notebook.mjs';
+import { WORK, inNotebook, openNotebook, openRow } from '../support/notebook.mjs';
 import { eventually, page } from '../support/ui.mjs';
 
 const MEASURE = `(function () {
@@ -45,8 +45,13 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
         writeFileSync(path.join(space, WORK, 'notebook/decisions/la-marea.md'), '---\ntype: Decision\ntitle: La marea ya no se apunta\nx-vivarium-decided-on: "2026-12-12"\nx-vivarium-retired-phrases:\n  - la marea de los martes\nx-vivarium-state: decidida\n---\n\nIris ya no apunta las mareas.\n');
         await sizeViewport(browser, 1440, 900);
         await openNotebook(browser);
-        await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-notebook-entry')].some((entry) => entry.textContent.includes('Ir a la frase'))), Boolean, { message: 'the pending decision' });
-        await browser.execute(() => [...document.querySelectorAll('vv-notebook-entry')].find((entry) => entry.textContent.includes('La marea ya no se apunta')).querySelector('.entry-meta .link').click());
+        // Decisiones.dc.html draws each decision as a row: opened where it is, «Ir a la frase» leads to the notes.
+        await openRow(browser, 'La marea ya no se apunta');
+        await eventually(() => browser.execute(() => {
+          const button = [...document.querySelectorAll('main .row[data-open] ki-button')].find((item) => item.textContent.trim() === 'Ir a la frase');
+          button?.click();
+          return Boolean(button);
+        }), Boolean, { message: 'the pending decision' });
         await eventually(() => page(browser, 'shownText', 'editor'), (text) => text.includes('la marea de los martes'), { message: 'the notes' });
         await eventually(() => browser.execute('return document.fonts.status'), (status) => status === 'loaded', { message: 'the fonts' });
         await sleep(500);

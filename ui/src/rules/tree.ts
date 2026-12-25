@@ -85,11 +85,9 @@ export interface BranchMenuItem {
   readonly separated: boolean;
 }
 
-/** What the menu needs to know of the AI: the draft and the review need it. */
+/** What the menu needs to know of the AI: the draft needs it. */
 export interface MenuAi {
   readonly connected: boolean;
-  /** Whether the kit has any review lens: without them there is no «Revisar». */
-  readonly lenses: boolean;
 }
 
 /** Whether the branch, or something inside it, is published: nothing published is archived. */
@@ -119,9 +117,10 @@ function publishableItems(
   // MenusEscribir draws «Pedir borrador» on every part: on protected text it is there, greyed, saying why.
   if (published || locked) items.push(item('draft', copy.draft, { blocked: copy.draftProtected, hint, separated: true }));
   else items.push(item('draft', copy.draft, { blocked: needsAi, hint, separated: true }));
-  if (ai.lenses) items.push(item('review', copy.review, { blocked: needsAi, hint }));
+  // «Revisar» works without AI too: what it asks of one is chosen in its panel.
+  items.push(item('review', copy.review));
   if (!published) items.push(item('publish', fill(copy.publish, { published: agree(es.status.published, node.level.gender) })));
-  items.push(item('outputs', copy.outputs, { separated: published && !ai.lenses }));
+  items.push(item('outputs', copy.outputs));
   return items;
 }
 

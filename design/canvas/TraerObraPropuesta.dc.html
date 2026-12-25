@@ -37,7 +37,7 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
         <p class="vv-eyebrow" style="padding: 0 8px 6px;">Grupos</p>
         <a class="vv-row" href="#"><ki-icon name="circle-check" style="width: 16px; height: 16px; color: var(--vv-moss);" aria-hidden="true"></ki-icon>Personajes<span class="vv-row-meta">aceptado</span></a>
         <a class="vv-row" href="#" aria-current="page"><ki-icon name="link-2" style="width: 16px; height: 16px;" aria-hidden="true"></ki-icon>Relaciones<span class="vv-row-meta">3</span></a>
-        <a class="vv-row" href="#"><ki-icon name="key-round" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Secretos<span class="vv-row-meta">2</span></a>
+        <a class="vv-row" href="#"><ki-icon name="lock" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Secretos<span class="vv-row-meta">2</span></a>
         <a class="vv-row" href="#"><ki-icon name="git-branch" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Ramas<span class="vv-row-meta">22</span></a>
       </div>
     </nav>
@@ -71,7 +71,7 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
             </div>
           </sc-for>
 
-          <ki-alert tone="warning" heading="Un hecho queda como borrador">«Theo y Nora hacen las paces» sale del capítulo 5, parte (II), que aún no está publicada.</ki-alert>
+          <ki-alert tone="warning" heading="Un hecho queda como borrador">«Theo y Nora hacen las paces» sale del 8 (III), que aún no está publicada.</ki-alert>
         </div>
       </div>
       <div style="height: 72px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 0 40px; border-top: 1px solid var(--vv-line);">
@@ -90,8 +90,8 @@ class Component extends DCLogic {
     return {
       rels: [
         { name: 'Nora e Iris', status: 'firme', who: 'Nora Vance · Iris', label: 'la marea entre ellas', quote: 'Comparten un barco desde los quince y nunca han hablado de quién lo paga.' },
-        { name: 'Nora y Theo', status: 'firme', who: 'Nora Vance · Theo', label: 'primos', quote: 'Comparten abuela y una barca vieja que ninguno quiere vender.' },
-        { name: 'Theo y Nora, después', status: 'borrador', who: 'Theo · Nora Vance', label: 'tregua', quote: 'Theo y Nora hacen las paces.' }
+        { name: 'Nora y Theo', status: 'firme', who: 'Nora Vance · Theo', label: 'vecinos', quote: 'Comparten abuela y una barca vieja que ninguno quiere vender.' },
+        { name: 'Theo y Nora, después', status: 'borrador', who: 'Theo · Nora Vance', label: 'distancia', quote: 'Theo y Nora hacen las paces.' }
       ]
     };
   }

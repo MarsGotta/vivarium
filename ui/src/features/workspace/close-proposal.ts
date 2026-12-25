@@ -6,10 +6,11 @@ import { closeDiff } from '../../rules/close-proposal';
 import { closeForm, withText } from '../../state/close-form';
 import { WorkStore } from '../../state/work.store';
 import { CloseUndo } from './close-undo';
+import { Waits } from '../../shared/waits';
 
 @Component({
   selector: 'vv-close-proposal',
-  imports: [KiButton, KiIcon, KiTextarea, CloseUndo],
+  imports: [KiButton, KiIcon, KiTextarea, CloseUndo, Waits],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './close-proposal.html',
   styleUrl: './close-proposal.css',

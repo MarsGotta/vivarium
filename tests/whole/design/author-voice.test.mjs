@@ -1,136 +1,163 @@
-// gdd:voice-2 — Compare "Tu voz" with both of its 1440 × 900 artboards.
-import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
-import { test } from 'node:test';
-import { artboardRenderer } from '../support/artboard.mjs';
-import { Differences, settled, sizeViewport } from '../support/design-page.mjs';
-import { removeSpace } from '../support/space.mjs';
-import { eventually } from '../support/ui.mjs';
-import { DECLARED, GAP, LOG_LINES, launchVoice, makeVoiceSpace, NARRATIVE, openVoice, PASSAGES, PLACE, TRAITS } from '../support/voice.mjs';
+// gdd:voice-2 — «Tu voz» says what it shares with its boards as they draw it, light and dark: the overview with "Voz.dc.html",
+// a trait with "VozActual.dc.html", the ideal voice with "VozIdeal.dc.html", a proposal with "VozPropuesta.dc.html", and what it
+// shows with little or nothing written with the cells of "VozEstados.dc.html".
+import { sizeViewport } from '../support/design-page.mjs';
+import { later, publish, waitForExit, withClose } from '../support/cycle-close.mjs';
+import { boards } from '../support/same-words.mjs';
+import { PART_2 } from '../support/paths.mjs';
+import { git, makeSpace, removeSpace } from '../support/space.mjs';
+import { eventually, closeWork, page } from '../support/ui.mjs';
+import { waitForText } from '../support/claude-review.mjs';
+import {
+  CURRENT, DECLARED, IDEAL, INDEX, VOICE_FILES, launchVoice, makeVoiceSpace, openVoice, pressIn, writeVoice,
+} from '../support/voice.mjs';
 
-function measures(selector, author) {
-  const root = selector ? document.querySelector(selector) : document.body;
-  const norm = (text) => text.replace(/\s+/g, ' ').trim();
-  const inner = (text, nth = 0, within = root) => {
-    const hits = [...within.querySelectorAll('*')].filter((element) => norm(element.textContent) === text);
-    return hits.filter((element) => !hits.some((other) => other !== element && element.contains(other)))[nth] ?? null;
-  };
-  const measure = (element) => {
-    if (!element) return null;
-    const { x, y, width, height } = element.getBoundingClientRect();
-    const style = getComputedStyle(element);
-    // The drawing's Kimen controls take a font of their own in its dark twin; the app's are the app's.
-    const family = element.localName.startsWith('ki-') ? '' : style.fontFamily;
-    return {
-      box: { x, y, width, height },
-      style: [style.backgroundColor, style.color, style.fontSize, style.lineHeight, style.fontWeight, family,
-        style.paddingTop, style.paddingBottom, style.paddingLeft, style.columnGap, style.borderTopWidth, style.borderTopColor,
-        style.borderRadius, style.textDecorationLine].join('|'),
-    };
-  };
-  const header = root.querySelector('header');
-  const title = root.querySelector('h1');
-  const sections = [...root.querySelectorAll('section')];
-  const named = {
-    slot: header.querySelector('.vv-controls-slot, .vv-lights'),
-    author: inner(author, 0, header),
-    separator: inner('/', 0, header),
-    crumb: inner('Tu voz', 0, header),
-    title,
-    intro: title.nextElementSibling,
-    ...Object.fromEntries(sections.map((section, i) => [`section ${i}`, section])),
-    ...Object.fromEntries(['Voz actual', 'Voz ideal', 'La distancia', 'Registro'].map((name) => [name, inner(name)])),
-    'Editar 0': inner('Editar', 0),
-    'Editar 1': inner('Editar', 1),
-    narrative: inner('__NARRATIVE__'),
-    'ideal hint': inner('Lo que declaras y lo que marcas como «esto es»'),
-    'distance hint': inner('Dónde la actual aún no llega a la ideal'),
-    ...Object.fromEntries(__TRAITS__.map((text, i) => [`trait ${i}`, inner(text)])),
-    declared: inner('__DECLARED__'),
-    ...Object.fromEntries(__PASSAGES__.map((text, i) => [`quote ${i}`, inner(text)])),
-    'marked 0': inner('Esto es · __PLACE__', 0),
-    'marked 1': inner('Esto es · __PLACE__', 1),
-    'gap title': inner('__GAP_TITLE__'),
-    'gap example': inner('«__GAP_BEFORE____GAP_CUT__»'),
-    'gap cut': inner('__GAP_CUT__'),
-    'gap meta': inner('0 veces en el capítulo 5', 0, sections[2]),
-    ...Object.fromEntries(__LOG__.flatMap(([date, text], i) => [[`date ${i}`, inner(date)], [`log ${i}`, inner(text)]])),
-  };
-  const gap = named['gap title'].parentElement;
-  const elements = Object.entries({ ...named, 'gap card': gap }).map(([name, element]) => [name, measure(element)]);
-  return {
-    words: norm(root.innerText),
-    icons: [...root.querySelectorAll('ki-icon')].map((icon) => icon.getAttribute('name')),
-    elements,
-  };
-}
+const head = (role) => `---\ntype: Voice\nx-vivarium-voice: ${role}\n---\n\n# Ficción por entregas\n`;
+const passage = (text, date, note) => `> ${text}\n\n*Tidewater · 8 (III) · ${date}*\n${note ? `\nNota: ${note}\n` : ''}`;
 
-const days = ['2 dic', '21 nov', '14 nov'];
-const source = `(${measures.toString()})`
-  .replace(/__NARRATIVE__/g, NARRATIVE)
-  .replace(/__DECLARED__/g, DECLARED)
-  .replace(/__PLACE__/g, PLACE)
-  .replace(/__GAP_TITLE__/g, GAP.title)
-  .replace(/__GAP_BEFORE__/g, GAP.before)
-  .replace(/__GAP_CUT__/g, GAP.cut)
-  .replace(/__TRAITS__/g, JSON.stringify(TRAITS))
-  .replace(/__PASSAGES__/g, JSON.stringify(PASSAGES))
-  .replace(/__LOG__/g, JSON.stringify([...LOG_LINES].reverse().map(([, text], i) => [days[i], text])));
+/** The voice the boards draw, in the fixture's own Markdown. */
+const DRAWN = {
+  ...VOICE_FILES,
+  [CURRENT]: `${head('current')}
+- **Frases cortas en la tensión**
 
-function pruneDrawing(author) {
-  document.querySelector('ki-alert').remove();
-  const crumb = [...document.querySelectorAll('header span')].find((item) => item.textContent === 'Lía Montero');
-  crumb.textContent = author;
-  const meta = [...document.querySelectorAll('span')].find((item) => item.textContent.startsWith('4 veces'));
-  // Owner decision of 2026-12-11 (A10, voicefreq-1): the gap says how often its cut is in the latest chapter. The fixture's
-  // only published chapter is 5, which does not hold the phrase, so there is no earlier chapter to compare with.
-  meta.textContent = '0 veces en el capítulo 5';
-}
+  Cuando la tensión sube, las frases se acortan y nadie comenta lo que hace. Se alargan después, cuando la escena respira y queda algo sin decir.
 
-for (const [appearance, drawing] of [['light', 'Voz'], ['dark', 'OscuroVoz']]) {
-  test(`voice-2 · the ${appearance} voice screen matches the canvas`, async () => {
-    const space = makeVoiceSpace();
-    const author = path.basename(space);
-    const renderer = await artboardRenderer();
-    let expected;
-    let app;
+  **Cuándo no:** En las escenas de feria, frases largas y sin pausa.
+
+  **Así suena**
+
+  > Amarró la barca despacio. No dijo nada.
+
+  > Dejó el farol en la verja. Esperó.
+
+- **Diálogo que esquiva, casi sin acotar**
+
+  Lo importante va en lo que no contesta.
+
+- **Cosas que reaparecen**
+
+  El fajo, la campana, el farol.
+
+- **Nombra el sentir cuando ya se ha visto**
+
+  Cuando el gesto ya lo había dicho.
+
+  *Quiero cambiarlo.*
+`,
+  [IDEAL]: `${head('ideal')}\n${DECLARED}\n\nQue el paisaje diga el ánimo antes que una réplica.\n\n## Esto es\n\n${[
+    passage('Tenía la cara de quien ha decidido algo y todavía no sabe qué.', '2026-12-13', 'El gesto carga con todo lo que se siente.'),
+    passage('Ninguna estaba hecha para un muelle a oscuras.', '2026-12-13'),
+    passage('La campana siguió sonando sola.', '2026-12-02'),
+  ].join('\n')}`,
+};
+
+const inVoice = (options) => async (appearance, run) => {
+  const space = makeVoiceSpace(options);
+  if (options?.files) writeVoice(space, { files: options.files });
+  let app;
+  try {
+    app = await launchVoice(space, { appearance });
+    await sizeViewport(app.browser, 1440, 900);
+    await openVoice(app.browser);
+    await run({ browser: app.browser, space, app });
+  } finally {
     try {
-      const { page } = await renderer.render(drawing);
-      await page.evaluate(pruneDrawing, author);
-      const font = await readFile(new URL('../../../ui/dist/vivarium/browser/fonts/literata-latin-opsz-normal.woff2', import.meta.url));
-      await page.evaluate(async (data) => {
-        const face = new FontFace('Literata', `url(data:font/woff2;base64,${data})`, { weight: '200 900' });
-        document.fonts.add(await face.load());
-      }, font.toString('base64'));
-      expected = await page.evaluate(`${source}(null, ${JSON.stringify(author)})`);
-    } finally {
-      await renderer.close();
-    }
-    try {
-      app = await launchVoice(space, { appearance });
-      const { browser } = app;
-      await sizeViewport(browser, 1440, 900);
-      await openVoice(browser);
-      await eventually(() => browser.execute(() => document.fonts.check('500 30px Literata')), Boolean, { message: 'Literata reaching the voice screen' });
-      const shown = await settled(browser, () => browser.execute(`return ${source}('vv-voice', ${JSON.stringify(author)});`));
-      assert.ok(shown && expected);
-      assert.equal(shown.words, expected.words);
-      assert.deepEqual(shown.icons, expected.icons);
-      const differences = new Differences(drawing);
-      differences.equal('the elements it measures', shown.elements.map(([name]) => name).join(', '), expected.elements.map(([name]) => name).join(', '));
-      shown.elements.forEach(([name, item], i) => {
-        const wanted = expected.elements[i][1];
-        differences.ok(`${name} is on screen`, item && wanted);
-        if (!item || !wanted) return;
-        for (const edge of Object.keys(item.box)) differences.near(`${name} ${edge}`, item.box[edge], wanted.box[edge], 1);
-        // The window controls are drawn as three dots and shown by the window itself: only their box is compared.
-        if (name !== 'slot') differences.equal(`${name} computed style`, item.style, wanted.style);
-      });
-      differences.assertNone();
-    } finally {
       await app?.close();
+    } finally {
       removeSpace(space);
     }
-  });
-}
+  }
+};
+
+const chip = { 'Ficción por entregas': 'a chip while the space has one kind of writing; the app gives the drawn menu when there are several' };
+const overview = async ({ browser }) => {
+  await browser.execute(() => document.querySelector('vv-voice').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+  await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-voice-overview'))), Boolean, { message: 'the overview of Tu voz' });
+};
+
+boards('voice-2 · Tu voz', inVoice({ files: DRAWN }), [
+  { board: 'Voz', within: 'vv-voice', least: 24, but: chip },
+  { go: ({ browser }) => pressIn(browser, 'Editar la voz actual'), board: 'VozActual', within: 'vv-voice', least: 22,
+    // The title of the open trait is a field, whose words are not read: only its name in the list is, against the drawn title.
+    but: { ...chip, 'Frases cortas en la tensión': 'the drawn title is a field in the app' } },
+  {
+    go: async (context) => {
+      await overview(context);
+      await pressIn(context.browser, 'Editar la voz ideal');
+    },
+    board: 'VozIdeal', within: 'vv-voice', least: 14, but: chip,
+  },
+]);
+
+boards('voice-2 · a trait, new and removed', inVoice({ files: DRAWN }), [
+  { go: ({ browser }) => pressIn(browser, 'Añadir un rasgo'), board: 'VozEstados', cell: 'Rasgo nuevo', within: 'vv-voice main', least: 3 },
+  {
+    go: async (context) => {
+      await overview(context);
+      await pressIn(context.browser, 'Editar la voz actual');
+      await pressIn(context.browser, 'Cosas que reaparecen', 'vv-voice nav');
+      await pressIn(context.browser, 'Más: duplicar, ver cambios, eliminar');
+      await pressIn(context.browser, 'Eliminar');
+    },
+    board: 'VozEstados', cell: 'Eliminar un rasgo', within: 'vv-voice ki-dialog', drawnWithin: '[data-chosen]', least: 4,
+    but: { '¿Eliminar «Cosas que reaparecen»?': 'Kimen\'s dialog, as every dialog of the app; the cell draws a plain box', 'Sale de tu voz en todos los árboles. Podrás recuperarlo desde el Registro.': 'the body of that dialog' },
+  },
+]);
+
+boards('voice-2 · a voice still blank', inVoice({ voice: false }), [
+  { board: 'VozEstados', cell: 'Sin voz todavía', within: 'vv-voice', least: 4 },
+]);
+
+boards('voice-2 · a voice with no ideal yet', inVoice({ files: { [INDEX]: VOICE_FILES[INDEX], [CURRENT]: VOICE_FILES[CURRENT] }, voice: false, polish: false }), [
+  { board: 'VozEstados', cell: 'Hay voz actual, pero no ideal', within: 'vv-voice', least: 3 },
+  { board: 'VozEstados', cell: 'La distancia, sin datos', within: 'vv-voice', least: 2 },
+  { board: 'VozEstados', cell: 'Sin IA, o con Pulir mi voz apagado', within: 'vv-voice', least: 1 },
+]);
+
+const withProposal = (appearance, run) => withClose(
+  { appearance, review: 'close-voice', prepare: (space) => writeVoice(space, { polish: false }) },
+  async ({ browser, space }) => {
+    await publish(browser);
+    await waitForText(browser, 'Cortas la explicación después del gesto.');
+    await later(browser);
+    await waitForExit(browser);
+    await closeWork(browser);
+    await waitForText(browser, 'Tu voz tiene una propuesta del último cierre.');
+    await page(browser, 'click', 'Verla', null);
+    await waitForText(browser, 'Voz actual');
+    await pressIn(browser, 'Ver la propuesta');
+    await waitForText(browser, 'Nada cambia hasta que decidas.');
+    await sizeViewport(browser, 1440, 900);
+    await run({ browser, space });
+  },
+);
+
+boards('voice-2 · a proposal', withProposal, [{ board: 'VozPropuesta', within: 'vv-voice', least: 8, but: chip }]);
+
+// With several kinds of writing the head names the one shown in a menu, as Voz draws it (VozVarias, a heading for each, was
+// withdrawn).
+const severalKinds = async (appearance, run) => {
+  const space = makeSpace({ additions: [['mark-published/part-2.md', PART_2], ['space-additions/orillas', 'orillas']], gitRepo: false });
+  writeVoice(space, { files: DRAWN });
+  git(space, 'init', '-q', '-b', 'main');
+  git(space, 'config', 'user.name', 'Lía Montero');
+  git(space, 'config', 'user.email', 'lia@example.invalid');
+  git(space, 'add', '-A');
+  git(space, 'commit', '-q', '-m', 'Prepared space');
+  let app;
+  try {
+    app = await launchVoice(space, { appearance });
+    await sizeViewport(app.browser, 1440, 900);
+    await openVoice(app.browser);
+    await run({ browser: app.browser, space, app });
+  } finally {
+    try {
+      await app?.close();
+    } finally {
+      removeSpace(space);
+    }
+  }
+};
+
+boards('voice-2 · several kinds of writing', severalKinds, [{ board: 'Voz', within: 'vv-voice', least: 24, must: ['Ficción por entregas'] }]);

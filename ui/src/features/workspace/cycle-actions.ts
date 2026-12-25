@@ -9,13 +9,15 @@ import { DraftStore } from '../../state/draft.store';
 import { ListenStore } from '../../state/listen.store';
 import { NormStore } from '../../state/norm.store';
 import { CommentsStore } from '../../state/comments.store';
-import { ConsistencyStore } from '../../state/consistency.store';
-import { ReviewStore } from '../../state/review.store';
+import { ConnectionsStore } from '../../state/connections.store';
+import { ReadingStore } from '../../state/reading.store';
+import { SecondReadingStore } from '../../state/second-reading.store';
 import { ShellActions } from '../../state/shell-actions';
 import { WorkStore } from '../../state/work.store';
 import { carriesCover, chooseCover } from './cover-actions';
 import { documentOf } from './navigator-places';
 import { Toast } from './toast';
+import { ActionButton, type ActionOutcome } from '../../shared/action-button';
 
 interface Notice {
   readonly text: string;
@@ -35,7 +37,7 @@ const NOTICE_MS = 5000;
 @Component({
   selector: 'vv-cycle-actions',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiDivider, KiIcon, KiIconButton, KiMenu, KiMenuItem, Toast],
+  imports: [KiButton, KiDivider, KiIcon, KiIconButton, KiMenu, KiMenuItem, Toast, ActionButton],
   templateUrl: './cycle-actions.html',
   styleUrl: './cycle-actions.css',
   host: {
@@ -51,21 +53,20 @@ export class CycleActions {
   protected readonly norm = inject(NormStore);
   protected readonly drafts = inject(DraftStore);
   protected readonly draftsCopy = es.drafts;
-  protected readonly consistency = inject(ConsistencyStore);
   protected readonly chat = inject(ChatStore);
-  protected readonly review = inject(ReviewStore);
+  private readonly reading = inject(ReadingStore);
+  private readonly second = inject(SecondReadingStore);
+  private readonly connections = inject(ConnectionsStore);
   protected readonly reviewCopy = es.review;
   private readonly shell = inject(ShellActions);
   private readonly dialogs = inject(BranchDialogs);
-  private readonly menu = viewChild<ElementRef<HTMLKiMenuElement>>('menu');
+  private readonly menu = viewChild<string, ElementRef<HTMLKiMenuElement>>('menu', { read: ElementRef });
   private noticeTimer: ReturnType<typeof setTimeout> | undefined;
   private copying = false;
 
   readonly cycleClose = output<void>();
-  readonly closingCycle = input(false);
   /** Whether the actions of a part belong to what is open: a view, a root or the notebook has none. */
   readonly active = input(true);
-  readonly busy = input(false);
   readonly returnToEditor = output<void>();
   protected readonly closeCopy = es.cycleClose;
 
@@ -91,9 +92,9 @@ export class CycleActions {
     return id !== undefined && (this.store.work()?.documents ?? []).some((document) => document.id === id);
   });
   /** Whether the group of actions is drawn: a branch is open and it is not a document of the work or an episode's notes. */
-  protected readonly shown = computed(() => this.active() && this.store.current() !== null && !this.isDocument() && !this.store.isNote());
+  readonly shown = computed(() => this.active() && this.store.current() !== null && !this.isDocument() && !this.store.isNote());
   /** Whether the open part is published: it offers to copy it for publishing and nothing else of the cycle. */
-  protected readonly published = computed(() => !this.closingCycle() && this.branch() !== null && this.store.current()?.status === 'published');
+  protected readonly published = computed(() => this.branch() !== null && this.store.current()?.status === 'published');
   /** The group's name, as BarraTitulo.dc.html draws it, with the open branch's own level. */
   protected readonly groupLabel = computed(() => {
     const view = this.store.current();
@@ -113,7 +114,7 @@ export class CycleActions {
     if (!this.branch()) return this.holderItems();
     const state = this.stateLabel();
     if (state) add('state', state);
-    if (!this.closingCycle()) add('close', this.closeCopy.action);
+    add('close', this.closeCopy.action);
     if (this.canName()) add('named', this.copy.named, this.copy.namedShortcut);
     if (!this.published()) add('copy', this.copy.copy, this.copy.shortcut);
     const cover = this.coverLabel();
@@ -143,16 +144,20 @@ export class CycleActions {
     return this.store.cover() ? es.cover.menuChange : es.cover.menuAdd;
   });
   protected readonly notice = signal<Notice | null>(null);
-  /** With no AI connected, «Revisar» and «Borrador» wait for one and say how to connect it (E05), as the row's menu does. */
-  protected readonly noAi = computed(() => (this.review.connections.connected() ? null : es.branchMenu.needsAi));
+  /** With no AI connected, «Borrador» waits for one and says how to connect it (E05), as the row's menu does. */
+  protected readonly noAi = computed(() => (this.connections.connected() ? null : es.branchMenu.needsAi));
 
-  /** What «⋯» offers for the part's state, in full words: «Aprobar…» a draft, «Programar…» an approved part, «Cambiar la programación…». */
+  /** What «⋯» offers for the part's state, in full words: «Aprobar» a draft, or without waiting for its reading, and the day of an approved part. */
   protected readonly stateLabel = computed(() => {
     if (!this.shell.can('state')) return null;
     const status = this.store.current()?.status;
     const control = es.control;
-    return status === 'approved' ? control.schedule : status === 'scheduled' ? control.scheduled : status === 'draft' ? control.approve : null;
+    return status === 'approved' ? control.schedule : status === 'scheduled' ? control.scheduled : status === 'draft' ? this.approveLabel() : null;
   });
+
+  private approveLabel(): string {
+    return this.second.active()?.trigger === 'approve' ? es.secondReading.approveWithout : es.control.approve;
+  }
 
   /** Whether a named version can be saved of the open branch: it has a place for versions and it is not a version being read. */
   protected readonly canName = computed(() => this.branch() !== null && this.store.keepsVersions() && !this.store.reading());
@@ -160,11 +165,9 @@ export class CycleActions {
   constructor() {
     const destroy = inject(DestroyRef);
     destroy.onDestroy(() => clearTimeout(this.noticeTimer));
-    const working = (): boolean => this.busy() || this.chat.running() || this.drafts.busy() || this.consistency.busy() || this.review.busy();
     const owned = [
-      this.shell.register('review', () => this.openReview(), () => this.branch() !== null && this.review.hasLenses() && this.review.connections.connected() && !working()),
-      this.shell.register('draft', () => this.requestDraft(), () => this.groupLabel() !== null && !this.busy() && this.drafts.canRequest()),
-      this.shell.register('check', () => this.check(), () => this.store.current() !== null && !this.busy()),
+      this.shell.register('review', () => this.review(), () => this.store.current() !== null),
+      this.shell.register('draft', () => this.requestDraft(), () => this.groupLabel() !== null && this.drafts.canRequest()),
       this.shell.register('named', () => this.openNamed(), () => this.canName()),
       this.shell.register('copy', () => void this.choose(), () => this.branch() !== null),
     ];
@@ -188,24 +191,19 @@ export class CycleActions {
     return fill(this.copy.toolbar, { of: `${agree(this.copy.of, branch.level.gender)} ${branch.level.noun}` });
   }
 
-  /** "Comprobar": the group's menu closes, then the open branch is checked. */
-  protected check(): void {
+  /** «Revisar»: the text comes back to view and its panel opens beside it; pressed again while it is open, it reads the text anew. */
+  protected review(): void {
     this.closeMenu();
     this.returnToEditor.emit();
     this.listen.stop();
-    void this.norm.check();
+    this.store.panelShown.set(true);
+    void this.norm.show();
   }
 
   /** "Borrador": the request is asked in the editor, so the screen the author is on gives way first. */
   protected requestDraft(): void {
     this.returnToEditor.emit();
     this.drafts.openRequest();
-  }
-
-  protected openReview(): void {
-    this.closeMenu();
-    this.returnToEditor.emit();
-    this.review.open();
   }
 
   /** "Marcar como publicada": opens the publish dialog. */
@@ -247,6 +245,13 @@ export class CycleActions {
     event.preventDefault();
     void this.choose();
   }
+
+  /** The button of the bar: how it went is told by the button, and the rest in the notice under it. */
+  protected readonly copyPart = async (): Promise<ActionOutcome> => {
+    await this.choose();
+    const said = this.notice();
+    return said && !said.copied ? said.text : null;
+  };
 
   protected async choose(): Promise<void> {
     this.closeMenu();

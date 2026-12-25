@@ -1,0 +1,44 @@
+@if (card()) {
+  <section class="card" role="dialog" [attr.aria-label]="copy.assistant">
+    <header>
+      <vv-copa [size]="18" [state]="state()" />
+      <vv-chat-model plain anchor="focus-model" placement="bottom-start" />
+      <span class="ways">
+        <ki-icon-button variant="quaternary" size="sm" [label]="copy.toPanel" (click)="toPanel.emit()"><ki-icon name="panel-right" /></ki-icon-button>
+        <ki-icon-button variant="quaternary" size="sm" [label]="copy.close" (click)="close()"><ki-icon name="x" /></ki-icon-button>
+      </span>
+    </header>
+    <div #thread class="thread">
+      <div #history>
+        @if (empty()) {
+          <p class="soft">{{ intro() }}</p>
+          <div class="starters">
+            @for (question of starters(); track question) {
+              <button type="button" class="vv-chip" (click)="suggest(question)">{{ question }}</button>
+            }
+          </div>
+        }
+        <vv-chat-turns brief />
+        @if (quote(); as words) {
+          <p class="quote">{{ words }}</p>
+          <p class="soft">{{ copy.aboutQuote }}</p>
+        }
+      </div>
+    </div>
+    <vv-chat-composer brief [hint]="hint()" />
+  </section>
+} @else {
+  @if (offer()) {
+    <div class="offer vv-pop">
+      {{ copy.writing }}
+      <ki-button variant="secondary" size="xs" (click)="connections.open()">{{ copy.connect }}</ki-button>
+    </div>
+  }
+  <button type="button" class="mark" [class.on]="offer() || state() === 'working'" [class.answered]="answered()"
+    [attr.aria-label]="label()" [attr.aria-expanded]="open()" (click)="toggle()">
+    <vv-copa [size]="24" [state]="state()" />
+  </button>
+  @if (!offer()) {
+    <span class="tip" aria-hidden="true">{{ label() }}@if (state() === 'rest' && !answered()) {<span class="keys">{{ copy.keys }}</span>}</span>
+  }
+}

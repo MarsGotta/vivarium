@@ -1,249 +1,423 @@
-// P10 «Comprobar antes de publicar»: the three steps of the board. The first needs no model and runs here: the norm's slips (fixed all
-// at once or one by one, each showing the exact words that will be written), the names that look like a root's and the warnings of the
-// story's scenes. The second and third ask a model, so they are drawn and wait for the AI through the Mac. Under them the part's
-// craft, and «Marcar como publicada», which nothing here blocks.
+// «Revisar»: one place for the whole review of a part. Above, what Vivarium sees by itself, without AI, with its fixes; below, the
+// readings the AI makes on the Mac when she asks. And the confirmation of publishing, which nothing here blocks.
+import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
-import { es, fill } from '@ui/copy/es';
-import type { NormKind } from '@engine/bindings';
+import { agree, es, fill } from '@ui/copy/es';
+import type { Gender } from '@engine/bindings';
+import { warningText } from '@ui/rules/story-warnings';
 
-import { changeLine, craftRows, fixAllLabel, stepLine, summaryLine, warningLines, type PublishModel } from '../model/check';
-import { misspeltRows, type SpellingState } from '../model/spelling';
-import { ai as aiWords, review as words } from '../model/copy';
-import { usePalette } from '../theme/palette';
-import { Group, Sec, Foot } from '../ui/kit';
+import {
+  craftLines,
+  footLine,
+  nowModel,
+  readingRows,
+  readLabel,
+  sameModelNote,
+  stepWords,
+  stoppedModel,
+  upToDate,
+  type NowStep,
+  type PublishModel,
+  type ReadingRow,
+} from '../model/check';
+import { standingLine } from '../model/ai';
+import { review as words } from '../model/copy';
+import type { SpellingState } from '../model/spelling';
+import { usePalette, withAlpha } from '../theme/palette';
+import { Btn, Group, Sec, Foot, prose } from '../ui/kit';
 import { Icon } from '../ui/Icon';
-import { Pill, type AskTheMac } from './comments';
+import { LinesGaps } from '../ui/skeletons';
+import { WaitButton, WaitMark } from '../ui/waits';
+import { Pill } from './comments';
 import { useRing } from './frame';
-import type { CheckController } from './use-review';
+import type { NowController } from './use-review';
+import type { ReadingController } from './use-reading';
+import type { Work } from '../lib/use-wait';
 
-/** `.vm-step`: a numbered step of the check; the first is done in moss, a step that waits is plain. */
-function Step({ n, state, title, children, first }: { n: number; state: 'ok' | 'wait' | 'ready'; title: string; children: React.ReactNode; first?: boolean }) {
+/** A row of the groups of «Revisar»: a name and, at the far end, what there is of it. */
+function Line({ title, meta, onPress, testID, separator }: { title: string; meta: string; onPress?: () => void; testID: string; separator?: number }) {
   const p = usePalette();
   return (
-    <View style={{ flexDirection: 'row', gap: 12, paddingVertical: 12, paddingHorizontal: 16, borderTopWidth: first ? 0 : 1, borderTopColor: p.line }}>
-      <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: state === 'ok' ? p.moss : p.sunk }}>
-        {state === 'ok' ? <Icon name="check" size={15} color={p.onAccent} /> : <Text style={{ fontSize: 13, fontWeight: '600', color: p.ink2 }}>{String(n)}</Text>}
-      </View>
-      <View style={{ flex: 1, opacity: state === 'wait' ? 0.6 : 1 }}>
-        <Text style={{ fontSize: 16, fontWeight: '600', color: p.ink }}>{title}</Text>
-        {children}
-      </View>
+    <Pressable
+      testID={testID}
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={`${title}, ${meta}`}
+      disabled={!onPress}
+      onPress={onPress}
+      style={{ minHeight: 44, paddingVertical: 10, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}
+    >
+      {separator !== undefined ? <View style={{ position: 'absolute', top: 0, left: separator, right: 0, height: 1, backgroundColor: p.line }} /> : null}
+      <Text style={{ flexShrink: 1, fontSize: 17, lineHeight: 22, color: p.ink }}>{title}</Text>
+      <Text style={{ marginLeft: 'auto', fontSize: 15, color: p.ink3 }}>{meta}</Text>
+    </Pressable>
+  );
+}
+
+function Block({ children, separator, testID }: { children: React.ReactNode; separator?: number; testID?: string }) {
+  const p = usePalette();
+  return (
+    <View testID={testID} style={{ paddingVertical: 12, paddingHorizontal: 16 }}>
+      {separator !== undefined ? <View style={{ position: 'absolute', top: 0, left: separator, right: 0, height: 1, backgroundColor: p.line }} /> : null}
+      {children}
     </View>
   );
 }
 
-function Small({ children }: { children: React.ReactNode }) {
-  const p = usePalette();
-  return <Text style={{ marginTop: 2, fontSize: 14, lineHeight: 20, color: p.ink2 }}>{children}</Text>;
-}
+const actions = { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 } as const;
 
-/** The words the spelling check marks: each once, with how many times, and the way to the first of its marks, where its menu opens. */
-const SHOWN = 8;
-function Misspelt({ spelling, onGoTo }: { spelling: SpellingState; onGoTo: (index: number) => void }) {
+/** «Uno a uno»: what she is on, in its sentence, why it is one and what to do with it. */
+function Steps({ now }: { now: NowController }) {
   const p = usePalette();
-  const rows = misspeltRows(spelling.words);
-  if (rows.length === 0) return null;
-  const more = rows.length - SHOWN;
+  const step = now.steps[now.at ?? -1] as NowStep;
+  const { title, why } = stepWords(now.steps, now.at ?? 0);
   return (
-    <View testID="misspelt" style={{ marginTop: 10, borderRadius: 10, backgroundColor: p.mossWash, paddingHorizontal: 12 }}>
-      {rows.slice(0, SHOWN).map((row, index) => (
-        <View
-          key={row.word}
-          testID={`misspelt-${row.word}`}
-          style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: p.line }}
-        >
-          <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 15, lineHeight: 20, fontWeight: '600', color: p.ink }}>
-            {`«${row.word}»`}
-            {row.times > 1 ? <Text style={{ fontWeight: '400', color: p.ink3 }}>{` ×${row.times}`}</Text> : null}
-          </Text>
-          <View style={{ marginLeft: 'auto' }}>
-            <Pill label={es.norm.goToSpelling} variant="quiet" onPress={() => onGoTo(row.index)} testID={`go-misspelt-${row.word}`} />
-          </View>
+    <Group ring={useRing()}>
+      <Block testID="now-step">
+        <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={{ fontSize: 15, fontWeight: '600', color: p.ink }}>
+          {title}
+        </Text>
+        <Text testID="step-passage" style={[prose(false), { marginTop: 8, fontSize: 16, lineHeight: 25, color: p.ink }]}>
+          {step.passage.map((piece, index) => (
+            <Text
+              key={index}
+              accessibilityLabel={piece.kind === 'same' ? undefined : `${piece.kind === 'del' ? words.now.goes : words.now.comes} ${piece.text}`}
+              style={
+                piece.kind === 'del'
+                  ? { color: p.del, backgroundColor: p.delBg, textDecorationLine: 'line-through' }
+                  : piece.kind === 'add'
+                    ? { color: p.add, backgroundColor: p.addBg }
+                    : undefined
+              }
+            >
+              {piece.text}
+            </Text>
+          ))}
+        </Text>
+        <Text style={{ marginTop: 8, fontSize: 13, lineHeight: 18, color: p.ink3 }}>{why}</Text>
+        <View style={[actions, { marginTop: 12 }]}>
+          <WaitButton small label={es.norm.fixOne} doing={es.waits.saving} disabled={now.busy} work={now.fixCurrent} testID="fix-this" />
+          <Pill label={es.norm.leave} variant="quiet" onPress={now.leave} testID="leave" />
+          <WaitButton small variant="quiet" label={es.norm.fixRest} doing={es.waits.saving} disabled={now.busy} work={now.fixAll} testID="fix-rest" />
         </View>
-      ))}
-      {more > 0 ? (
-        <Text style={{ paddingVertical: 10, fontSize: 13, color: p.ink3 }}>{more === 1 ? 'y una falta más' : `y ${more} faltas más`}</Text>
-      ) : null}
-    </View>
+      </Block>
+    </Group>
   );
 }
 
-/** What the first step says and offers. */
-function FirstStep({ ctl, spelling, onGoToSpelling, onOpenRoot }: { ctl: CheckController; spelling: SpellingState; onGoToSpelling: (index: number) => void; onOpenRoot: (id: string) => void }) {
+interface NowProps {
+  readonly now: NowController;
+  readonly spelling: SpellingState;
+  readonly onGoToSpelling: (index: number) => void;
+  readonly onOpenRoot: (id: string) => void;
+}
+
+function Cards({ now, onOpenRoot }: Pick<NowProps, 'now' | 'onOpenRoot'>) {
   const p = usePalette();
-  const report = ctl.report;
-  if (!report) {
-    return <Small>{ctl.busy ? words.check.checking : ctl.trouble ? words.check.unsaved : words.check.checking}</Small>;
-  }
-  const slips = ctl.stale ? [] : report.slips;
-  const total = slips.length;
   return (
     <>
-      <Small>{ctl.stale ? es.norm.stale : summaryLine({ spelling: typeof spelling.count === 'number' ? spelling.count : null, slips, names: ctl.names })}</Small>
-      <Misspelt spelling={spelling} onGoTo={onGoToSpelling} />
-      {total > 0 && ctl.step === null ? (
-        <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>
-          <Pill label={total > 1 ? 'Arreglar todo' : fixAllLabel(total)} variant="primary" disabled={ctl.busy} onPress={() => void ctl.fix(null)} testID="fix-all" />
-          <Pill label={es.norm.oneByOne} variant="secondary" onPress={() => void ctl.go(0)} testID="one-by-one" />
-        </View>
-      ) : null}
-      {total > 0 && ctl.step !== null ? (
-        <View style={{ marginTop: 8, gap: 8 }}>
-          <Text testID="step-line" accessibilityLiveRegion="polite" style={{ fontSize: 13, color: p.ink3 }}>
-            {stepLine(ctl.step, total)}
-          </Text>
-          {slips[ctl.step] ? (
-            <Text testID="step-change" style={{ fontSize: 15, lineHeight: 21, color: p.ink }}>
-              {changeLine(slips[ctl.step]?.kind as NormKind, ctl.change) ?? ''}
-            </Text>
-          ) : null}
-          <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
-            <Pill label={es.norm.fixThis} variant="primary" disabled={ctl.busy} onPress={() => void ctl.fix(ctl.step)} testID="fix-this" />
-            <Pill label={es.norm.previous} variant="secondary" onPress={() => void ctl.go(((ctl.step ?? 0) - 1 + total) % total)} testID="step-previous" />
-            <Pill label={es.norm.next} variant="secondary" onPress={() => void ctl.go(((ctl.step ?? 0) + 1) % total)} testID="step-next" />
-            <Pill label={es.norm.stepsDone} variant="quiet" onPress={() => void ctl.go(null)} testID="step-done" />
-          </View>
-        </View>
-      ) : null}
-      {ctl.names.map((card) => (
-        <View key={card.word} testID={`name-${card.word}`} style={{ marginTop: 10, padding: 10, borderRadius: 10, backgroundColor: p.mossWash }}>
+      {now.names.map((card) => (
+        <View key={card.word} testID={`name-${card.word}`} style={{ marginTop: 10, padding: 12, borderRadius: 12, backgroundColor: p.mossWash }}>
           <Text style={{ fontSize: 14, lineHeight: 20, color: p.ink2 }}>
             <Text style={{ fontWeight: '600', color: p.ink }}>{`«${card.word}» `}</Text>
             {es.norm.unknownName.looksLike}
           </Text>
-          <View style={{ flexDirection: 'row', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-            {card.rootId ? <Pill label={fill(es.norm.unknownName.alias, { name: card.rootName ?? card.word })} variant="secondary" onPress={() => ctl.alias(card)} testID={`alias-${card.word}`} /> : null}
+          <View style={[actions, { marginTop: 8 }]}>
+            {card.rootId ? <Pill label={fill(es.norm.unknownName.alias, { name: card.rootName ?? card.word })} variant="secondary" onPress={() => now.alias(card)} testID={`alias-${card.word}`} /> : null}
             {card.rootId ? <Pill label={card.rootName ?? ''} variant="quiet" onPress={() => onOpenRoot(card.rootId as string)} /> : null}
-            <Pill label={es.norm.unknownName.ignore} variant="quiet" onPress={() => ctl.ignore(card)} testID={`ignore-${card.word}`} />
+            <Pill label={es.norm.unknownName.ignore} variant="quiet" onPress={() => now.ignore(card)} testID={`ignore-${card.word}`} />
           </View>
         </View>
       ))}
-      {ctl.warnings.length > 0 ? (
-        <View style={{ marginTop: 10, gap: 6 }}>
-          <Text style={{ fontSize: 13, fontWeight: '600', color: p.ink3 }}>{words.check.warnings}</Text>
-          {warningLines(ctl.warnings).map((line, index) => (
-            <Text key={index} style={{ fontSize: 14, lineHeight: 20, color: p.ink2 }}>
-              {line}
-            </Text>
-          ))}
+      {now.warnings.map((warning, index) => (
+        <View key={index} testID="story-warning" style={{ marginTop: 10, padding: 12, borderRadius: 12, backgroundColor: p.mossWash }}>
+          <Text style={{ fontSize: 14, lineHeight: 20, color: p.ink2 }}>{warningText(warning)}</Text>
         </View>
-      ) : null}
-      {ctl.stale ? (
-        <View style={{ marginTop: 8 }}>
-          <Pill label={words.check.again} variant="secondary" onPress={() => void ctl.run()} testID="check-again" />
-        </View>
-      ) : null}
+      ))}
     </>
   );
 }
 
-export function CheckBody({
-  ctl,
-  spelling,
-  onGoToSpelling,
-  published,
-  onMark,
-  onOpenRoot,
-  onAsk,
-}: {
-  ctl: CheckController;
-  /** What the spelling check marks in the text now. */
-  spelling: SpellingState;
-  onGoToSpelling: (index: number) => void;
-  /** The part is already published: the foot's action opens its close in place of marking it. */
-  published: boolean;
-  onMark: () => void;
-  onOpenRoot: (id: string) => void;
-  /** The model's parts ask the Mac's team through the chat. */
-  onAsk: AskTheMac;
-}) {
+/** «Al momento, sin IA»: three rows, the craft of the part and the two ways of correcting. */
+function Now({ now, spelling, onGoToSpelling, onOpenRoot }: NowProps) {
   const p = usePalette();
   const ring = useRing();
-  const rows = ctl.report ? craftRows(ctl.report.craft, ctl.paragraphs) : [];
-  return (
-    <View testID="check-body" style={{ flexGrow: 1 }}>
-      <Group ring={ring}>
-        <Step n={1} state="ok" title={words.check.step1} first>
-          <FirstStep ctl={ctl} spelling={spelling} onGoToSpelling={onGoToSpelling} onOpenRoot={onOpenRoot} />
-        </Step>
-        <Step n={2} state="ready" title={words.check.step2}>
-          <Small>{words.check.consistency}</Small>
-          <View style={{ marginTop: 8, alignSelf: 'flex-start' }}>
-            <Pill label={words.check.ask} variant="secondary" onPress={() => onAsk(aiWords.entry.consistency, 'send')} testID="check-consistency" />
-          </View>
-        </Step>
-        <Step n={3} state="ready" title={words.check.step3}>
-          <Small>{words.check.copyedit}</Small>
-          <View style={{ marginTop: 8, alignSelf: 'flex-start' }}>
-            <Pill label={words.check.ask} variant="secondary" onPress={() => onAsk(aiWords.entry.copyedit, 'send')} testID="check-copyedit" />
-          </View>
-        </Step>
-      </Group>
-      {rows.length > 0 ? (
-        <>
-          <Sec>{words.check.craft}</Sec>
+  if (now.at !== null) return <Steps now={now} />;
+  const misspelled = Math.max(0, (typeof spelling.count === 'number' ? spelling.count : 0) - now.leftWords);
+  const model = nowModel({ steps: now.steps, misspelled, names: now.names.length, warnings: now.warnings.length });
+  const head = (
+    <Sec first>{`${es.norm.heading}, ${es.norm.withoutAi}`}</Sec>
+  );
+  if (!now.report) {
+    return (
+      <>
+        {head}
+        {now.trouble ? (
           <Group ring={ring}>
-            {rows.map((row) => (
-              <View key={row.label} style={{ minHeight: 44, paddingVertical: 10, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <Text style={{ flexShrink: 1, fontSize: 17, lineHeight: 22, color: p.ink }}>{row.label}</Text>
-                <Text style={{ marginLeft: 'auto', fontSize: 15, color: p.ink3 }}>{row.value}</Text>
-              </View>
-            ))}
+            <Block>
+              <Text style={{ marginBottom: 8, fontSize: 15, lineHeight: 21, color: p.ink2 }}>{now.trouble === 'stale' ? words.now.unsaved : words.now.unreadable}</Text>
+              <WaitButton small variant="secondary" label={words.now.again} doing={words.now.checking} work={async () => void (await now.run())} testID="check-again" />
+            </Block>
           </Group>
-        </>
-      ) : null}
-      <Foot>{words.check.nothing}</Foot>
-      <View style={{ flexGrow: 1, minHeight: 20 }} />
-      <Pressable
-        testID="mark-published"
-        accessibilityRole="button"
-        accessibilityLabel={published ? words.publish.closeCycle : es.norm.mark}
-        onPress={onMark}
-        style={{ minHeight: 50, borderRadius: 12, backgroundColor: p.ink, alignItems: 'center', justifyContent: 'center' }}
-      >
-        <Text style={{ fontSize: 17, fontWeight: '600', color: p.paper }}>{published ? words.publish.closeCycle : es.norm.mark}</Text>
-      </Pressable>
+        ) : (
+          <View accessibilityLabel={words.now.checking}>
+            <LinesGaps widths={['94%', '62%']} />
+          </View>
+        )}
+      </>
+    );
+  }
+  const craft = craftLines(now.report.craft);
+  return (
+    <>
+      {head}
+      <Group ring={ring} testID="now">
+        {model.clear ? (
+          <Line title={es.norm.heading} meta={es.norm.clear} testID="now-clear" />
+        ) : (
+          [
+            <Line
+              key="spelling"
+              title={es.norm.spelling}
+              meta={model.spelling}
+              onPress={misspelled > 0 ? () => onGoToSpelling(0) : undefined}
+              testID="now-spelling"
+            />,
+            <Line key="marks" title={es.norm.marks} meta={model.marks} testID="now-marks" />,
+            <Line key="names" title={es.norm.names} meta={model.names} testID="now-names" />,
+          ]
+        )}
+        <Block testID="now-craft">
+          <Text style={{ fontSize: 17, lineHeight: 22, color: p.ink }}>{craft.title}</Text>
+          <Text style={{ fontSize: 13, lineHeight: 18, color: p.ink3 }}>{craft.detail}</Text>
+          {model.oneByOne ? (
+            <View style={[actions, { marginTop: 10 }]}>
+              {model.fix ? <WaitButton small variant="secondary" label={model.fix} doing={es.waits.saving} disabled={now.busy} work={now.fixAll} testID="fix-all" /> : null}
+              <Pill label={es.norm.oneByOne} variant="quiet" onPress={now.oneByOne} testID="one-by-one" />
+            </View>
+          ) : null}
+        </Block>
+      </Group>
+      {now.report.recorded ? null : <Foot>{es.norm.unrecorded}</Foot>}
+      <Cards now={now} onOpenRoot={onOpenRoot} />
+    </>
+  );
+}
+
+/** `.vm-check`: the box of a reading, marked or not. */
+function Choice({ label, about, on, onPress, testID, separator }: { label: string; about: string; on: boolean; onPress: () => void; testID: string; separator?: number }) {
+  const p = usePalette();
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: on }}
+      accessibilityLabel={`${label}, ${about}`}
+      onPress={onPress}
+      style={{ minHeight: 44, paddingVertical: 10, paddingHorizontal: 16, flexDirection: 'row', gap: 12 }}
+    >
+      {separator !== undefined ? <View style={{ position: 'absolute', top: 0, left: separator, right: 0, height: 1, backgroundColor: p.line }} /> : null}
+      <View style={{ width: 24, height: 24, borderRadius: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? p.moss : 'transparent', borderWidth: on ? 0 : 1.5, borderColor: p.line2 }}>
+        {on ? <Icon name="check" size={16} color={p.onAccent} /> : null}
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontSize: 17, lineHeight: 22, color: p.ink }}>{label}</Text>
+        <Text style={{ fontSize: 13, lineHeight: 18, color: p.ink3 }}>{about}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+function Reading({ row, onComments, separator }: { row: ReadingRow; onComments: () => void; separator?: number }) {
+  const p = usePalette();
+  const found = row.state === 'done' && row.comments > 0;
+  return (
+    <Pressable
+      testID={`reading-${row.id}`}
+      accessibilityRole={found ? 'button' : undefined}
+      accessibilityLabel={`${row.label} ${row.reader}, ${row.says}`}
+      disabled={!found}
+      onPress={onComments}
+      style={{ minHeight: 44, paddingVertical: 10, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}
+    >
+      {separator !== undefined ? <View style={{ position: 'absolute', top: 0, left: separator, right: 0, height: 1, backgroundColor: p.line }} /> : null}
+      <WaitMark waiting={row.state === 'reading'} doing={es.review.label}>
+        {row.state === 'done' ? (
+          <Icon name="check" size={18} color={p.moss} />
+        ) : row.state === 'next' ? (
+          <Icon name="circle" size={16} color={p.ink3} />
+        ) : (
+          <View style={{ width: 16, height: 16 }} />
+        )}
+      </WaitMark>
+      <Text style={{ flexShrink: 1, fontSize: 17, lineHeight: 22, fontWeight: '600', color: p.ink }}>
+        {row.label}
+        {row.reader ? <Text style={{ fontWeight: '400', fontSize: 13, color: p.ink3 }}>{` ${row.reader}`}</Text> : null}
+      </Text>
+      <Text style={{ marginLeft: 'auto', fontSize: 15, color: found ? p.moss : p.ink3 }}>{row.says}</Text>
+    </Pressable>
+  );
+}
+
+interface ReadingsProps {
+  readonly reading: ReadingController;
+  readonly gender: Gender;
+  /** «parte». */
+  readonly noun: string;
+  /** She has words selected: only those are read. */
+  readonly selected: boolean;
+  readonly onComments: () => void;
+}
+
+/** «Para que la lea la IA, conecta Claude o Codex», or what keeps the Mac from reading now. */
+function NoReader({ reading, gender }: Pick<ReadingsProps, 'reading' | 'gender'>) {
+  const p = usePalette();
+  const unconnected = reading.standing === 'none' || reading.standing === 'noAgent';
+  return (
+    <Block testID="no-reader">
+      <Text style={{ fontSize: 15, lineHeight: 21, color: p.ink2 }}>{unconnected ? agree(es.review.needsAi, gender) : standingLine(reading.standing)}</Text>
+      {unconnected ? <Btn small variant="secondary" label={es.review.connect} onPress={() => router.push('/ajustes')} style={{ alignSelf: 'flex-start', marginTop: 10 }} testID="connect" /> : null}
+    </Block>
+  );
+}
+
+function Stopped({ reading }: { reading: ReadingController }) {
+  const p = usePalette();
+  const model = reading.news ? stoppedModel(reading.news, reading.offered) : null;
+  if (!model) return null;
+  return (
+    <View testID="reading-stopped" accessibilityLiveRegion="polite" style={{ marginBottom: 10, padding: 14, borderRadius: 12, backgroundColor: p.raised, boxShadow: `0 0 0 1px ${p.line}` }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Icon name="triangle-alert" size={18} color={p.warn} />
+        <Text style={{ flexShrink: 1, fontSize: 15, fontWeight: '600', color: p.ink }}>{model.title}</Text>
+      </View>
+      <Text style={{ marginTop: 4, fontSize: 14, lineHeight: 20, color: p.ink }}>{model.body}</Text>
+      <View style={[actions, { marginTop: 10 }]}>
+        <WaitButton
+          small
+          variant="secondary"
+          label={model.codex ? es.review.continueWithCodex : es.review.retry}
+          doing={es.review.label}
+          work={() => reading.goOn(model.from, model.codex ? 'codex' : null)}
+          testID="reading-go-on"
+        />
+        <Pill label={es.review.later} variant="quiet" onPress={reading.dismiss} testID="reading-later" />
+      </View>
     </View>
   );
 }
 
-/** What marking the part as published tells before it does: Vivarium publishes nothing, and what the marking changes. */
-export function PublishBody({ model, busy, trouble, onConfirm, onCancel }: { model: PublishModel; busy: boolean; trouble: string | null; onConfirm: () => void; onCancel: () => void }) {
+/** «Que la lea la IA»: what to look at, the readings under way or what the last one was. */
+function Readings({ reading, gender, noun, selected, onComments }: ReadingsProps) {
+  const p = usePalette();
+  const ring = useRing();
+  const { news, offered, running } = reading;
+  const note = news ? sameModelNote(news, offered) : null;
+  const stopped = news ? stoppedModel(news, offered) : null;
+  const rows = news && (running || stopped) ? readingRows(news, offered) : [];
+  const read = !selected && !reading.again ? upToDate(reading.last, reading.chosen, offered, gender, Date.now() / 1000) : null;
+  const body = () => {
+    if (running) {
+      return [
+        ...rows.map((row) => <Reading key={row.id} row={row} onComments={onComments} />),
+        <Block key="stop">
+          <View style={actions}>
+            <WaitButton small variant="secondary" label={es.review.stop} doing={es.review.stop} work={reading.stop} testID="reading-stop" />
+            <Text style={{ flexShrink: 1, fontSize: 13, lineHeight: 18, color: p.ink3 }}>{es.review.goOnWriting}</Text>
+          </View>
+        </Block>,
+      ];
+    }
+    if (reading.standing !== 'ready') return <NoReader reading={reading} gender={gender} />;
+    if (stopped) return rows.map((row) => <Reading key={row.id} row={row} onComments={onComments} />);
+    if (read) {
+      return [
+        <Line key="read" title={read.names} meta={read.comments} onPress={onComments} testID="read" />,
+        <Block key="again">
+          <Text style={{ fontSize: 13, lineHeight: 18, color: p.ink3, marginBottom: 8 }}>{`${read.when.replace(/^./, (letter) => letter.toUpperCase())}. ${es.review.unchanged}`}</Text>
+          <Pill label={es.review.again} variant="secondary" onPress={reading.readAgain} testID="read-again" />
+        </Block>,
+      ];
+    }
+    return [
+      ...offered.map((option) => (
+        <Choice key={option.id} label={option.label} about={option.about} on={reading.chosen.includes(option.id)} onPress={() => reading.toggle(option.id)} testID={`choice-${option.id}`} />
+      )),
+      <Block key="ask">
+        <View style={{ alignItems: 'flex-start' }}>
+          <WaitButton small label={readLabel(noun, gender, selected)} doing={es.review.label} disabled={reading.chosen.length === 0} work={reading.start} testID="read-part" />
+        </View>
+      </Block>,
+    ];
+  };
+  return (
+    <>
+      <Sec>{agree(es.review.heading, gender)}</Sec>
+      <Stopped reading={reading} />
+      {note ? (
+        <View testID="same-model" style={{ marginBottom: 10, padding: 14, borderRadius: 12, backgroundColor: withAlpha(p.mossRgb, 0.08) }}>
+          <Text style={{ fontSize: 15, fontWeight: '600', color: p.ink }}>{note.title}</Text>
+          <Text style={{ marginTop: 4, fontSize: 14, lineHeight: 20, color: p.ink2 }}>{note.body}</Text>
+        </View>
+      ) : null}
+      <Group ring={ring} testID="readings">
+        {body()}
+      </Group>
+    </>
+  );
+}
+
+export interface ReviewBodyProps extends NowProps, ReadingsProps {
+  readonly published: boolean;
+  /** Whether the part is one that gets published, and so is read by the AI. */
+  readonly readable: boolean;
+}
+
+export function ReviewBody(props: ReviewBodyProps) {
+  const { reading, published, readable } = props;
+  return (
+    <View testID="review-body" style={{ flexGrow: 1 }}>
+      <Now now={props.now} spelling={props.spelling} onGoToSpelling={props.onGoToSpelling} onOpenRoot={props.onOpenRoot} />
+      {readable ? <Readings reading={reading} gender={props.gender} noun={props.noun} selected={props.selected} onComments={props.onComments} /> : null}
+      <Foot>{footLine(reading.last, reading.running || (!reading.again && upToDate(reading.last, reading.chosen, reading.offered, props.gender, Date.now() / 1000) !== null), published, Date.now() / 1000)}</Foot>
+    </View>
+  );
+}
+
+/** What «Publicar» says before it marks the part: Vivarium publishes nothing, and what is still open blocks nothing. */
+export function PublishBody({ model, onCopy, onReview, onConfirm, notice }: { model: PublishModel; onCopy: Work; onReview: () => void; onConfirm: Work; notice: string | null }) {
   const p = usePalette();
   return (
     <View testID="publish-body" style={{ flexGrow: 1 }}>
-      <Text accessibilityRole="header" style={{ fontSize: 20, lineHeight: 26, fontWeight: '600', color: p.ink }}>
-        {model.title}
-      </Text>
-      <Text style={{ marginTop: 8, fontSize: 15, lineHeight: 21, color: p.ink2 }}>{es.publish.body}</Text>
-      <Sec>{es.publish.marking}</Sec>
-      <Group>
-        {[es.publish.cycleClose, model.facts, model.reading, model.comments]
+      <Text style={{ marginHorizontal: 4, fontSize: 15, lineHeight: 21, color: p.ink2 }}>{es.publish.body}</Text>
+      <View style={{ marginTop: 14 }}>
+        <WaitButton wide variant="secondary" icon="copy" label={`${es.cycle.copy} · ${model.reading}`} doing={es.cycle.copy} work={onCopy} testID="publish-copy" />
+      </View>
+      {notice ? (
+        <Text testID="publish-notice" accessibilityLiveRegion="polite" style={{ marginTop: 8, marginHorizontal: 4, fontSize: 14, lineHeight: 20, color: p.ink2 }}>
+          {notice}
+        </Text>
+      ) : null}
+      {model.open ? (
+        <View testID="publish-open" style={{ marginTop: 14, padding: 14, borderRadius: 12, backgroundColor: p.raised, boxShadow: `0 0 0 1px ${p.line}` }}>
+          <Text style={{ fontSize: 15, lineHeight: 21, fontWeight: '600', color: p.ink }}>{model.open}</Text>
+          <Text style={{ marginTop: 4, fontSize: 14, lineHeight: 20, color: p.ink2 }}>{model.since}</Text>
+          <View style={{ alignItems: 'flex-start', marginTop: 10 }}>
+            <Pill label={es.publish.review} variant="secondary" onPress={onReview} testID="publish-review" />
+          </View>
+        </View>
+      ) : null}
+      <View style={{ marginTop: 14, marginHorizontal: 4, gap: 4 }}>
+        <Text style={{ fontSize: 13, fontWeight: '600', color: p.ink3 }}>{es.publish.marking}</Text>
+        {[model.facts, es.publish.cycleClose]
           .filter((line): line is string => line !== null)
           .map((line) => (
-            <View key={line} style={{ minHeight: 44, paddingVertical: 10, paddingHorizontal: 16, justifyContent: 'center' }}>
-              <Text style={{ fontSize: 15, lineHeight: 21, color: p.ink }}>{line}</Text>
-            </View>
+            <Text key={line} style={{ fontSize: 13, lineHeight: 18, color: p.ink3 }}>
+              {line}
+            </Text>
           ))}
-      </Group>
-      {trouble ? <Foot>{trouble}</Foot> : null}
-      <View style={{ flexGrow: 1, minHeight: 20 }} />
-      <View style={{ gap: 8 }}>
-        <Pressable
-          testID="publish-confirm"
-          accessibilityRole="button"
-          accessibilityLabel={es.publish.confirm}
-          accessibilityState={{ disabled: busy }}
-          disabled={busy}
-          onPress={onConfirm}
-          style={{ minHeight: 50, borderRadius: 12, backgroundColor: p.ink, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.5 : 1 }}
-        >
-          <Text style={{ fontSize: 17, fontWeight: '600', color: p.paper }}>{es.publish.confirm}</Text>
-        </Pressable>
-        <Pressable testID="publish-cancel" accessibilityRole="button" accessibilityLabel={es.publish.cancel} onPress={onCancel} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontSize: 17, color: p.moss }}>{es.publish.cancel}</Text>
-        </Pressable>
       </View>
+      <View style={{ flexGrow: 1, minHeight: 20 }} />
+      <WaitButton wide label={es.publish.confirm} doing={es.waits.saving} work={onConfirm} testID="publish-confirm" />
     </View>
   );
 }

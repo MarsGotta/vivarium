@@ -13,7 +13,7 @@
     @if (archived(); as gone) {
       <div class="block" role="status">
         <span class="origin">{{ copy.archiveHelp }}</span>
-        <ki-button variant="secondary" size="sm" [disabled]="busy()" (click)="restore()">{{ gone.name }}: {{ copy.restore }}</ki-button>
+        <ki-button variant="secondary" size="sm" [waits]="busy()" (click)="restore()">{{ gone.name }}: {{ copy.restore }}</ki-button>
       </div>
     }
     @for (origin of origins(); track $index) {
@@ -24,8 +24,8 @@
     }
     @if (relationOrigin(); as origin) {
       <div class="relation-actions">
-        <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="archive(origin)">{{ copy.archive }}</ki-button>
-        <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="askDelete(origin)">{{ copy.delete }}…</ki-button>
+        <ki-button variant="quaternary" size="sm" [waits]="busy()" (click)="archive(origin)">{{ copy.archive }}</ki-button>
+        <ki-button variant="quaternary" size="sm" [waits]="busy()" (click)="askDelete(origin)">{{ copy.delete }}…</ki-button>
       </div>
     }
     @if (failed()) {
@@ -34,6 +34,6 @@
   } @else if (detail.error()) {
     <span class="vv-meta" role="status">{{ copy.failed }}</span>
   } @else {
-    <span class="vv-meta" role="status">{{ copy.loading }}</span>
+    <vv-wait [label]="copy.loading" (retry)="detail.reload()" />
   }
 </aside>

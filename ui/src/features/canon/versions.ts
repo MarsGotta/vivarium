@@ -3,6 +3,7 @@ import { KiButton, KiIcon, KiList, KiListItem } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { Engine } from '../../engine/engine.service';
 import { NOW, versionName, versionRows } from '../../rules/versions';
+import { Waits } from '../../shared/waits';
 
 /**
  * The versions of one canon document, as the Versions tab of a part gives them: «Ahora» and each version that changed the file,
@@ -11,7 +12,7 @@ import { NOW, versionName, versionRows } from '../../rules/versions';
 @Component({
   selector: 'vv-canon-versions',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, KiList, KiListItem],
+  imports: [KiButton, KiIcon, KiList, KiListItem, Waits],
   templateUrl: './versions.html',
   styleUrl: './versions.css',
 })

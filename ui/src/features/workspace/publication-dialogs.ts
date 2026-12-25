@@ -11,7 +11,7 @@ import { PublishDialog } from './publish-dialog';
   template: `@if (outputsOnly()) {
     <vv-outputs-dialog [workId]="workId()" [branch]="branch()" (closed)="closed.emit()" />
   } @else {
-    <vv-publish-dialog [workId]="workId()" [branch]="branch()" (closed)="closed.emit()" (published)="published.emit()" />
+    <vv-publish-dialog [workId]="workId()" [branch]="branch()" (closed)="closed.emit()" (published)="published.emit()" (review)="review.emit()" />
   }`,
 })
 export class PublicationDialogs {
@@ -20,4 +20,5 @@ export class PublicationDialogs {
   readonly outputsOnly = input(false);
   readonly closed = output<void>();
   readonly published = output<void>();
+  readonly review = output<void>();
 }

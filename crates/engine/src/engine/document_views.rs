@@ -154,9 +154,10 @@ impl Engine {
         let words = kit::view_words(&self.work_kit(&work));
         // On the phone a view's change is made beside the part being written, which stays open: its next save then finds
         // another file, or its own untouched.
-        let beside = self
-            .phone
-            .then(|| self.read_branch(&work, work_id, document_id, None));
+        let beside = self.phone.then(|| {
+            let good = |now: &[u8]| state.good_text(work_id, document_id, now);
+            self.read_branch(&work, (work_id, document_id), None, good)
+        });
         let mut beside = beside.transpose()?.map(|(_, open)| open);
         let State {
             open,
@@ -205,7 +206,8 @@ impl Engine {
         let path = tree::resolve(work, document_id)
             .ok_or_else(|| EngineError::NotFound(document_id.to_owned()))?;
         let bytes = Directory::open(work)?.read(Path::new(document_id))?;
-        let source = String::from_utf8(bytes)
+        let good = self.good_text(work_id, document_id, &bytes);
+        let source = String::from_utf8(good.unwrap_or(bytes))
             .map_err(|_| EngineError::Invalid("the file is not UTF-8 text".to_owned()))?;
         Ok(Source {
             revision: store::hash(source.as_bytes()),

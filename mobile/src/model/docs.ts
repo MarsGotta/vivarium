@@ -8,9 +8,6 @@ import type {
   DocumentViewData,
   GuideItemView,
   GuideView,
-  OutlineStation,
-  OutlineUnit,
-  OutlineView,
   PendingDecisions,
   Run,
   ToneHeadView,
@@ -21,7 +18,7 @@ import type {
   ZeedView,
 } from '@engine/bindings';
 import { decisionCount, savedDay, viewDay } from '@ui/rules/document-views';
-import { agreeing, composition, reached, shapeOf, stopDay, storyRange, unitFoot, unitsDone, columnMeta, visibleLines, type Shape } from '@ui/rules/outline-views';
+import { reached, type Shape } from '@ui/rules/outline-views';
 import { markdownLine } from '@ui/rules/markdown';
 import { richText } from '@ui/rules/rich';
 import { calendarOf } from '@ui/rules/time';
@@ -51,7 +48,6 @@ export const docTitle: Readonly<Record<DocKind, string>> = {
 export const docCopy = {
   view: es.docViews.view,
   text: es.docViews.text,
-  loading: es.docViews.loading,
   failed: es.docViews.failed,
   retry: es.docViews.retry,
   notes: es.docViews.notes,
@@ -341,138 +337,6 @@ export function guideModel(guide: GuideView, author: string, savedAt: number, no
     updated: updated(es.zeedView.updated, savedAt, now),
     notes: guide.notes,
   };
-}
-
-// ── Escaleta ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
-
-export interface StopModel {
-  readonly index: number;
-  readonly id: string;
-  readonly number: string;
-  readonly name: string;
-  readonly day: string;
-  readonly shape: Shape;
-  /** The moss line from the stop before runs to this one. */
-  readonly reached: boolean;
-  readonly here: boolean;
-  readonly caps: readonly { text: string; tone: number }[];
-  readonly eve: string | null;
-  /** One dot for each of the lines drawn: filled when the station has a mark on it. */
-  readonly threads: readonly boolean[];
-  readonly squares: readonly Shape[];
-  readonly units: readonly UnitRow[];
-}
-
-export interface UnitRow {
-  readonly id: string;
-  readonly code: string;
-  readonly narrator: string | null;
-  readonly tone: number;
-  readonly shape: Shape;
-  readonly current: boolean;
-  readonly line: string;
-  readonly foot: string;
-  readonly eve: boolean;
-}
-
-export interface OutlineModel {
-  readonly name: string;
-  /** What the kit calls the eve of a station: «Víspera». */
-  readonly eveLabel: string;
-  readonly stats: readonly { n: string; label: string }[];
-  readonly doneLine: string;
-  /** «17/41» and «partes publicadas»: the third figure of the iPhone's head. */
-  readonly publishedStat: { n: string; label: string };
-  readonly range: string;
-  readonly premise: OutlineView['premise'];
-  readonly title: string;
-  readonly stops: readonly StopModel[];
-  readonly lines: readonly { root: string; name: string; kind: string; tone: number; marks: readonly ({ strength: number; key: string | null } | null)[] }[];
-  readonly hereIndex: number | null;
-  readonly legend: { published: string; underway: string; toWrite: string };
-  readonly rules: { title: string; count: string } | null;
-}
-
-const unitRow = (unit: OutlineUnit, view: OutlineView): UnitRow => ({
-  id: unit.id,
-  code: unit.code,
-  narrator: unit.narrator,
-  tone: toneIndex(unit.tone),
-  shape: shapeOf(unit.state),
-  current: unit.current,
-  line: plain(unit.line),
-  foot: unitFoot(unit, view),
-  eve: unit.eve,
-});
-
-function stopModel(station: OutlineStation, index: number, view: OutlineView, visible: readonly number[], lastReached: number): StopModel {
-  const caps = station.groups.map((group) => ({
-    text: `${group.number ?? ''} · ${(group.narrator ?? '').slice(0, 1).toLocaleUpperCase('es')}`.trim(),
-    tone: toneIndex(group.tone),
-  }));
-  return {
-    index,
-    id: station.id,
-    number: station.number ?? String(index + 1),
-    name: station.name,
-    day: stopDay(station.from),
-    shape: shapeOf(station.state),
-    reached: index > 0 && index <= lastReached,
-    here: view.here === index,
-    caps,
-    eve: station.hasEve ? (station.eveNarrator ?? es.outlineViews.undecided) : null,
-    threads: visible.map((line) => station.marks.some((mark) => mark.line === line)),
-    squares: station.units.map((unit) => shapeOf(unit.state)),
-    units: station.units.map((unit) => unitRow(unit, view)),
-  };
-}
-
-/** The outline as the phone draws it; `chosen` is the lines she chose to draw (null: the outline's own). */
-export function outlineModel(view: OutlineView, chosen: readonly string[] | null = null): OutlineModel {
-  const visible = visibleLines(view.lines, chosen);
-  const last = reached(view);
-  const stats = [
-    { n: String(view.stations.length), label: view.stationType.plural },
-    ...(view.groupType ? [{ n: String(view.groups), label: view.groupType.plural }] : []),
-    { n: String(view.units), label: view.unitType.plural },
-  ];
-  return {
-    name: view.name,
-    eveLabel: view.eveType?.label ?? '',
-    stats,
-    doneLine: unitsDone(view),
-    publishedStat: { n: `${view.published}/${view.units}`, label: `${view.unitType.plural} ${agreeing(view.states[0] ?? '', view.unitType.gender, true)}` },
-    range: storyRange(view.from, view.to),
-    premise: view.premise,
-    title: view.title,
-    stops: view.stations.map((station, index) => stopModel(station, index, view, visible, last)),
-    lines: visible.map((at) => {
-      const line = view.lines[at];
-      return {
-        root: line?.root ?? '',
-        name: line?.name ?? '',
-        kind: line?.kind ?? '',
-        tone: toneIndex(line?.tone),
-        marks: view.stations.map((station) => {
-          const mark = station.marks.find((found) => found.line === at);
-          return mark ? { strength: mark.strength, key: mark.key } : null;
-        }),
-      };
-    }),
-    hereIndex: view.here,
-    legend: { published: view.states[0] ?? '', underway: view.states[1] ?? '', toWrite: view.states[2] ?? '' },
-    rules: view.rules ? { title: view.rules.title, count: fill(es.outlineViews.rules, { title: view.rules.title, n: String(view.rules.rules.length), rules: view.rules.rules.length === 1 ? es.outlineViews.ruleWords.one : es.outlineViews.ruleWords.many }) } : null,
-  };
-}
-
-/** «Episodio 4 · La carta perdida» with its days and what it holds: the head of the open station. */
-export function stationHead(station: OutlineStation, view: OutlineView): { heading: string; meta: string } {
-  const days = station.from ? fill(es.outlineViews.fromTo, { from: stopDay(station.from), to: stopDay(station.to ?? station.from) }) : '';
-  return { heading: station.heading, meta: [days, composition(station, view)].filter(Boolean).join(' · ') };
-}
-
-export function boardColumn(station: OutlineStation, view: OutlineView): string {
-  return columnMeta(station, view);
 }
 
 // ── Dónde estamos ────────────────────────────────────────────────────────────────────────────────────────────────────────

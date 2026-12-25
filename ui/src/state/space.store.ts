@@ -1,5 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
-import type { SpaceStatus } from '../engine/bindings';
+import type { SpaceStatus, WorkSummary } from '../engine/bindings';
 import { Engine } from '../engine/engine.service';
 
 /** What was opened at launch: no folder, a folder that is not a space, or a space and its works. */
@@ -14,6 +14,13 @@ export class SpaceStore {
   apply(status: SpaceStatus): void {
     this.loadId += 1;
     this.status.set(status);
+  }
+
+  /** Shows a tree as the author has just left it, while the engine writes it. */
+  patch(work: WorkSummary): void {
+    const status = this.status();
+    if (status?.kind !== 'space') return;
+    this.apply({ ...status, works: status.works.map((other) => (other.id === work.id ? work : other)) });
   }
 
   /** The author allowed versions: the engine starts them and says how the space stands now. */

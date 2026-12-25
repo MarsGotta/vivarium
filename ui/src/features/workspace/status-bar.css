@@ -34,27 +34,6 @@
   gap: 5px;
 }
 
-/* The state of the AI and of the rest, as PropEstado draws it: a 7-point dot, moss when ready and hollow when there is no AI. */
-.dot {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  box-sizing: border-box;
-}
-
-.dot[data-tone='success'] {
-  background: var(--vv-moss);
-}
-
-.dot[data-tone='neutral'] {
-  border: 1.5px solid var(--vv-ink-4);
-}
-
-.dot[data-tone='warning'] {
-  background: var(--vv-warn);
-}
-
 .grow {
   flex: 1 1 auto;
 }
@@ -91,15 +70,4 @@
 
 .text {
   flex: 1 1 auto;
-}
-
-/* The review's progress, as EstadosEditor draws it: a small circle before the words. */
-.working {
-  --ki-progress-circular-size: 12px;
-  --ki-progress-circular-track-width: 2px;
-  flex: none;
-}
-
-.item:has(.working) {
-  gap: 8px;
 }

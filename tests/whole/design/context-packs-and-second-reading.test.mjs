@@ -1,97 +1,121 @@
-// gdd:second-3, second-8 — The second reading is drawn in the visual system of the review panel and of the state
-// popover, in light and dark: calm, no warning color, every text at 4.5:1 or more, and the setting is a switch of
-// «Modelos y salud» like «Pulir mi voz».
+// gdd:second-3, second-8 — Approving a part and its second reading look as SegundaLectura, SegundaLecturaFin,
+// SegundaLecturaFallo and the cells of AprobarEstados draw them, light and dark: calm, no warning color, and the setting is a
+// switch of «Modelos y salud». Redrawn on 24 December 2026: the reading is a card under the title, not the state popover.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
-import { openPart } from '../support/appearance.mjs';
-import { fakeClaude, waitForText } from '../support/claude-review.mjs';
+import { fakeClaude } from '../support/claude-review.mjs';
 import { checkContrast } from '../support/contrast.mjs';
-import { LEAVES, makeReviewSpace } from '../support/review-comments.mjs';
-import { closeState, pressState } from '../support/publication.mjs';
+import { makeReviewSpace } from '../support/review-comments.mjs';
+import { boards } from '../support/same-words.mjs';
+import { approve, cardOf, FINDING, press, toastOf, until, withReading } from '../support/second-reading.mjs';
 import { openSection } from '../support/settings.mjs';
 import { removeSpace } from '../support/space.mjs';
 import { eventually, page, waitForLibrary } from '../support/ui.mjs';
 
-const READ = 'Segunda lectura hecha con Claude: 1 comentario.';
+const CARD = 'vv-second-reading .card';
+/** AprobarEstados draws the card small; SegundaLecturaFallo, the whole screen, says how its buttons look. */
+const SMALL = 'the small button of the cell stands for the one the whole screens (SegundaLecturaFin, SegundaLecturaFallo) draw';
+const second = { quote: 'Iris caminaba delante', label: 'oficio', rationale: '«Todavía» sale tres veces en seis líneas.', proposal: 'Iris iba delante' };
 
-for (const appearance of ['light', 'dark']) {
-  test(`second-3 · the second reading in the state popover and in the review panel is calm and legible in ${appearance}`, async (t) => {
-    const space = makeReviewSpace();
-    const claude = fakeClaude({ review: 'second' });
-    t.after(() => { claude.close(); removeSpace(space); });
-    const app = await launchApp(space, { appearance, env: claude.env });
-    t.after(() => app.close());
-    const { browser } = app;
-    await waitForLibrary(browser);
-    await openPart(browser);
-    await pressState(browser, 'Aprobar…');
-    await waitForText(browser, READ, 'dialog');
-    await checkContrast(browser, `the state popover in ${appearance}`, [READ, 'Aprobar']);
-    const drawn = await browser.execute(() => {
-      const popover = document.querySelector('vv-publication-state [role="dialog"]');
-      const block = popover.querySelector('.reading');
-      const css = getComputedStyle(block);
-      const root = getComputedStyle(document.documentElement);
-      return {
-        width: popover.getBoundingClientRect().width,
-        radius: css.borderTopLeftRadius,
-        radiusToken: root.getPropertyValue('--vv-r-sm').trim(),
-        alerts: popover.querySelectorAll('ki-alert, ki-status, [tone="warning"], [tone="error"]').length,
-        buttons: [...popover.querySelectorAll('ki-button')].map((button) => button.getAttribute('variant')),
-      };
-    });
-    assert.equal(drawn.width, 318, 'the popover keeps the width the state board draws');
-    assert.equal(drawn.radius, drawn.radiusToken, 'the block takes the small radius of the system');
-    assert.equal(drawn.alerts, 0, 'no alert, no warning: the reading is told, not announced');
-    // S33 of the second design review: one ink action per screen, the bar's «Marcar como publicada»; the popover's is not ink.
-    assert.deepEqual(drawn.buttons, ['secondary']);
-    await closeState(browser);
+const reading = (options) => (appearance, work) => withReading({ ...options, appearance }, (context) => work(context));
 
-    // The review panel carries the same fact as one line of its summary.
-    await page(browser, 'click', 'Comentarios', 'panel');
-    await waitForText(browser, 'Segunda lectura · Claude · 1 comentario', 'panel');
-    await checkContrast(browser, `the review panel in ${appearance}`, ['Segunda lectura · Claude · 1 comentario']);
-    const line = await browser.execute(() => {
-      const meta = [...document.querySelectorAll('vv-comment-panel .vv-meta')].find((item) => item.textContent.includes('Segunda lectura'));
-      const sibling = document.querySelector('vv-comment-panel .review-summary .vv-meta:not(.second-reading)');
-      const css = getComputedStyle(meta);
-      const ref = getComputedStyle(sibling ?? meta);
-      return { size: css.fontSize, refSize: ref.fontSize, color: css.color, refColor: ref.color };
-    });
-    assert.equal(line.size, line.refSize, 'the line is set like the review description');
-    assert.equal(line.color, line.refColor);
-    assert.ok(LEAVES);
-  });
+/** No alert and no ink button on the card: the reading is told, not announced (S33). */
+async function calm(browser) {
+  const drawn = await browser.execute((card) => ({
+    alerts: document.querySelectorAll(`${card} :is(ki-alert, [tone="warning"], [tone="error"])`).length,
+    ink: [...document.querySelectorAll(`${card} ki-button`)].filter((button) => button.getAttribute('variant') === 'primary').length,
+  }), CARD);
+  assert.deepEqual(drawn, { alerts: 0, ink: 0 });
+}
 
-  test(`second-8 · the setting is a switch, and «Pulir mi voz» is not in Modelos, in ${appearance}`, async (t) => {
-    const space = makeReviewSpace();
-    const claude = fakeClaude({});
-    t.after(() => { claude.close(); removeSpace(space); });
-    const app = await launchApp(space, { appearance, env: claude.env });
-    t.after(() => app.close());
-    const { browser } = app;
-    await waitForLibrary(browser);
+boards('second-3, E83 · while the part is read', reading({ orders: { hold: true } }), [
+  { go: async ({ browser, codex }) => {
+    await approve(browser);
+    await cardOf(browser, 'Codex está leyendo la parte (II)');
+    // The board is drawn at its second reading of the three.
+    codex.letRuns(1);
+    await until(browser, (shown) => shown.card?.phases[1] === 'Escritura:now', 'the second reading of the three');
+    await calm(browser);
+    await checkContrast(browser, 'the reading under way', ['Parar', 'Puedes seguir escribiendo']);
+  }, board: 'SegundaLectura', within: CARD, drawnWithin: '.sl', least: 6 },
+]);
+
+boards('second-3, E84 · read, with comments', reading({ codex: [FINDING, second] }), [
+  { go: async ({ browser }) => {
+    await approve(browser);
+    await cardOf(browser, 'Codex la ha leído y deja 2 comentarios');
+    await until(browser, (shown) => shown.groups?.length === 1, 'the group of the panel');
+    await calm(browser);
+    await checkContrast(browser, 'the reading ended', ['Aprobar', 'Seguir en borrador']);
+  }, board: 'SegundaLecturaFin', within: CARD, drawnWithin: '.sl', least: 3 },
+  { board: 'AprobarEstados', cell: 'Con comentarios', within: CARD, least: 3, but: { Aprobar: SMALL, 'Seguir en borrador': SMALL } },
+  { go: async ({ browser }) => {
+    await press(browser, 'Aprobar');
+    await toastOf(browser, 'Parte (II) aprobada');
+  }, board: 'AprobarEstados', cell: 'Sin IA', within: 'ki-toast', least: 1 },
+]);
+
+boards('second-3 · it could not be read', reading({ orders: { run: 'expired' }, claude: { review: 'second' } }), [
+  { go: async ({ browser }) => {
+    await approve(browser);
+    await cardOf(browser, 'Codex no ha podido leerla');
+  }, board: 'SegundaLecturaFallo', within: CARD, drawnWithin: '.sl', least: 3 },
+  { board: 'AprobarEstados', cell: 'No ha podido leerla', within: CARD, least: 3,
+    but: { 'Volver a intentarlo': SMALL, 'Que la lea Claude': SMALL, 'Aprobar sin lectura': SMALL } },
+]);
+
+boards('second-3 · the usage limit', reading({ orders: { run: 'limit' } }), [
+  { go: async ({ browser }) => {
+    await approve(browser);
+    await cardOf(browser, 'Codex ha llegado a su límite');
+  }, board: 'AprobarEstados', cell: 'Límite de uso', within: CARD, least: 2,
+    but: { 'Que la lea Claude': SMALL, 'Aprobar sin lectura': SMALL } },
+]);
+
+boards('second-3 · stopped', reading({ codex: [FINDING], orders: { hold: true } }), [
+  { go: async ({ browser }) => {
+    await approve(browser);
+    await cardOf(browser, 'Codex está leyendo la parte (II)');
+    await press(browser, 'Parar');
+    await toastOf(browser, 'Lectura parada');
+  }, board: 'AprobarEstados', cell: 'Parar', within: 'ki-toast', least: 2 },
+]);
+
+boards('second-3 · with a single model', reading({ codex: null, claude: { review: 'hold' }, settings: { secondReading: true } }), [
+  { go: async ({ browser }) => {
+    await approve(browser);
+    await cardOf(browser, 'Claude está leyendo la parte (II)');
+  }, board: 'AprobarEstados', cell: 'Con un solo modelo conectado', within: CARD, least: 1 },
+]);
+
+const settings = async (appearance, work) => {
+  const space = makeReviewSpace();
+  const claude = fakeClaude({});
+  let app;
+  try {
+    app = await launchApp(space, { appearance, env: claude.env });
+    await waitForLibrary(app.browser);
+    await work({ app, browser: app.browser });
+  } finally {
+    await app?.close();
+    claude.close();
+    removeSpace(space);
+  }
+};
+
+boards('second-8 · the setting is a switch, and «Pulir mi voz» is not in Modelos', settings, [
+  { go: async ({ browser }) => {
     await openSection(browser, 'Modelos y salud', 'Segunda lectura antes de aprobar');
-    // The one list of the tasks (P15) puts the health below the window: a row of it fades in once it is looked at, so the
-    // panel is measured once its rows have been in view.
+    // A row of the health fades in once it is looked at, so the panel is measured once its rows have been in view.
     await browser.execute(() => document.querySelector('vv-health-settings').scrollIntoView({ block: 'start' }));
     await eventually(() => page(browser, 'shownText', null), (shown) => /Modelo (sin descargar|descargado)\./.test(shown), { message: 'the health rows' });
-    await checkContrast(browser, `the models panel in ${appearance}`, ['Segunda lectura antes de aprobar']);
-    const shape = await browser.execute(() => {
+    await browser.execute(() => document.querySelector('vv-models-settings ki-switch').scrollIntoView({ block: 'center' }));
+    await eventually(() => browser.execute(() => document.getAnimations().every((animation) => animation.playState !== 'running' || animation.effect.getTiming().iterations === Infinity)),
+      Boolean, { message: 'the rows faded in' });
+    await checkContrast(browser, 'the models panel', ['Segunda lectura antes de aprobar']);
+    assert.deepEqual(await browser.execute(() => {
       const switches = [...document.querySelectorAll('vv-models-settings ki-switch')];
-      const reading = switches.find((item) => item.textContent.includes('Segunda lectura antes de aprobar'));
-      return {
-        count: switches.length,
-        help: reading.getAttribute('help-text') ?? reading.helpText,
-        display: getComputedStyle(reading).display,
-        padding: getComputedStyle(reading).paddingTop,
-        sameClass: reading.className,
-      };
-    });
-    assert.match(shape.help, /otro modelo la lee de nuevo/);
-    assert.equal(shape.display, 'block');
-    assert.match(shape.sameClass, /polish/, 'it is set like the switches of the panels');
-    assert.equal(shape.count, 1, '«Pulir mi voz» lives only in Ajustes › Voz (PropEstados cell 8)');
-  });
-}
+      return [switches.length, switches[0].textContent.trim(), getComputedStyle(switches[0]).display];
+    }), [1, 'Segunda lectura antes de aprobar', 'block'], '«Pulir mi voz» lives only in Ajustes › Voz (PropEstados cell 8)');
+  }, board: 'AprobarEstados', cell: 'El ajuste', within: 'vv-models-settings ki-switch', least: 2 },
+]);

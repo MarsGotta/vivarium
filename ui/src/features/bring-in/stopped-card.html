@@ -6,6 +6,6 @@
       <span class="vv-meta">{{ when }}</span>
     }
   </div>
-  <ki-button slot="footer" variant="primary" size="sm" [disabled]="busy()" (click)="resumed.emit()">{{ copy.resume }}</ki-button>
-  <ki-button slot="footer" variant="quaternary" size="sm" [disabled]="busy()" (click)="undone.emit()">{{ copy.undo }}</ki-button>
+  <ki-button slot="footer" variant="primary" size="sm" [waits]="busy()" (click)="resumed.emit()">{{ copy.resume }}</ki-button>
+  <ki-button slot="footer" variant="quaternary" size="sm" [waits]="busy()" (click)="undone.emit()">{{ copy.undo }}</ki-button>
 </ki-card>

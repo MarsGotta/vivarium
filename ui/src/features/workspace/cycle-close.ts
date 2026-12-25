@@ -10,12 +10,12 @@ import { StoryChecksStore } from '../../state/story-checks.store';
 import { WorkStore } from '../../state/work.store';
 import { CloseProposalCard } from './close-proposal';
 import { CloseSide } from './close-side';
-import { StatusBar } from './status-bar';
-import { TitleBar } from './title-bar';
+import { Waits } from '../../shared/waits';
+import { Thinking } from '../../shared/thinking';
 
 @Component({
   selector: 'vv-cycle-close',
-  imports: [KiButton, StatusBar, TitleBar, CloseProposalCard, CloseSide],
+  imports: [KiButton, CloseProposalCard, CloseSide, Thinking, Waits],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './cycle-close.html',
   styleUrl: './cycle-close.css',
@@ -26,17 +26,16 @@ export class CycleCloseScreen {
   private readonly workStore = inject(WorkStore);
   private readonly story = inject(StoryChecksStore);
   private readonly models = inject(ModelsStore);
+  protected readonly reader = computed(() => this.models.namesFor('close').model);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
 
   readonly workId = input.required<string>();
-  readonly work = input.required<string>();
   readonly branch = input.required<BranchView>();
   readonly justPublished = input(false);
   readonly run = input.required<(workId: string, branchId: string, prepared: boolean) => Promise<ReviewStage>>();
   readonly closed = output<void>();
-  readonly backToLibrary = output<void>();
-  readonly openMap = output<void>();
-  readonly openMetrics = output<void>();
+  /** Whether the close was prepared, for the status bar to say so. */
+  readonly ready = output<boolean>();
 
   protected readonly copy = es.cycleClose;
   protected readonly view = signal<CycleClose | null>(null);
@@ -64,10 +63,6 @@ export class CycleCloseScreen {
   });
   /** The right column: the plan, the voice and the practice log. */
   protected readonly sideProposals = computed(() => (this.view()?.proposals ?? []).filter((proposal) => proposal.voice !== null || proposal.kind !== 'root'));
-  protected readonly crumb = computed(() => {
-    const parent = this.view()?.parent ?? this.branch().trail.at(-2);
-    return [this.copy.crumb, parent, this.branch().label].filter(Boolean).join(es.titleBar.crumbSeparator);
-  });
   protected readonly publication = computed(() => {
     const branch = this.branch();
     // A part that is still a draft can be closed too: its line says so where a published one says when.
@@ -116,6 +111,7 @@ export class CycleCloseScreen {
       const result = await this.run()(this.workId(), this.branch().id, view.prepared);
       await this.reload();
       this.stage.set(result);
+      this.ready.emit(result === 'done');
     } catch {
       this.stage.set('error');
     } finally {

@@ -5,6 +5,7 @@ import { fakeClaude } from './claude-review.mjs';
 import { snapshot } from './space.mjs';
 import { makeSpace, removeSpace } from './space.mjs';
 import { eventually, openWork, page } from './ui.mjs';
+import { openEntry } from './notebook.mjs';
 
 export const WORK = 'tidewater';
 export const DECISION = `${WORK}/roots/decisions/nora-espera-sola.md`;
@@ -42,8 +43,8 @@ export async function inDecisions(run, { review = 'propagate', appearance, state
 export async function openDecision(browser) {
   await page(browser, 'click', 'Cuaderno', 'navigator');
   await page(browser, 'click', 'Decisiones', 'navigator');
-  await eventually(() => page(browser, 'find', 'Nora espera sola', 'editor'), (hits) => hits.length > 0, { message: 'the decision in the Cuaderno' });
-  await page(browser, 'click', 'Nora espera sola', 'editor');
+  // P16, board Decisiones: a row opens where it is, and «Editar» shows its form with the places.
+  await openEntry(browser, 'Nora espera sola');
   await eventually(() => decisionText(browser), (shown) => shown.includes('Dónde sigue contándose lo anterior'), { message: "the decision's page" });
   // The page of the places is below the entry's fields: scroll to it, as the author does.
   await browser.execute(() => document.querySelector('vv-root-decision')?.scrollIntoView({ block: 'start' }));

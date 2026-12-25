@@ -11,7 +11,7 @@ pub(super) mod ledger;
 mod named;
 pub(super) mod phone;
 mod snapshot;
-pub(crate) use chosen::{PREFIX as NAMED_PREFIX, record_with};
+pub(crate) use chosen::{PREFIX as NAMED_PREFIX, record_together, record_with};
 pub(crate) use named::{close_saved, record_close};
 pub(crate) use snapshot::{is_snapshot, record_snapshot};
 
@@ -233,6 +233,11 @@ impl CheckedOut {
 }
 
 impl SavedFile {
+    /// What it holds, or none when it is gone.
+    pub(super) fn held(&self) -> Option<&[u8]> {
+        (self.mode != "0").then_some(self.bytes.as_slice())
+    }
+
     pub(super) fn digest(&self) -> [u8; 32] {
         super::integrity::digest(&self.bytes)
     }

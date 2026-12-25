@@ -1,5 +1,5 @@
 // gdd:presence-1 presence-4 — «Quién está en cada escena» looks as its two artboards draw it (Presencia, OscuroPresencia):
-// the quiet line, the question before the check runs, the proposal's card, and the same check inside Comprobar.
+// the quiet line, the question before the check runs, the proposal's card, and the same check inside «Revisar», which took in «Comprobar» on 24 December 2026.
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -51,7 +51,7 @@ function measure(selector) {
 
 const DRAWN = { line: '[data-d="relation"] [data-d="line"]', asking: '[data-d="relation"] [data-d="asking"]', card: '[data-d="relation"] [data-d="card"]', panelCard: '[data-d="panel"] [data-d="card"]' };
 const RELATION = 'vv-root-together vv-presence-check';
-const PANEL = 'vv-check-panel vv-presence-check';
+const PANEL = 'vv-review-panel vv-presence-check';
 
 for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
   test(`presence-1, presence-4 · the check of who is present matches Presencia in ${appearance}`, () => inRootActions(async ({ browser, fake }) => {
@@ -71,11 +71,11 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       await press(browser, 'Comprobar', RELATION);
       await eventually(() => browser.execute((selector) => document.querySelectorAll(selector).length, `${RELATION} .card`), (count) => count === 1, { message: 'the card', timeout: 30_000 });
       shown.card = await browser.execute(measure, `${RELATION} .card`);
-      // The same check in Comprobar, for the part in the editor: no «where» line, because the part is the place.
+      // The same check in «Revisar», for the part in the editor: no «where» line, because the part is the place.
       await showAllScenes(browser);
   await browser.execute(() => [...document.querySelectorAll('vv-root-together .together-scene ki-button')].at(-1).click());
       await eventually(() => page(browser, 'shownText', 'editor'), (text) => text.includes('se miraron'), { message: 'the part in the editor' });
-      await page(browser, 'click', 'Comprobar', 'titleBar');
+      await page(browser, 'click', 'Revisar', 'titleBar');
       await eventually(() => browser.execute((selector) => Boolean(document.querySelector(`${selector} .line`)), PANEL), Boolean, { message: 'the check in the panel' });
       const panelLine = await browser.execute(measure, `${PANEL} .presence`);
       await press(browser, 'Comprobar quién está', PANEL);

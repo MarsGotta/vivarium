@@ -1,0 +1,54 @@
+<div class="filters">
+  <div class="chips" role="group" [attr.aria-label]="copy.filters">
+    <button type="button" class="vv-chip" [attr.aria-pressed]="filter() === ''" (click)="filtering.emit('')">{{ copy.all }}</button>
+    @for (kind of chips(); track kind.id) {
+      <button type="button" class="vv-chip" [attr.aria-pressed]="filter() === kind.id" (click)="filtering.emit(kind.id)">{{ kind.plural }}</button>
+    }
+  </div>
+  <span class="legend vv-meta">
+    {{ copy.little }}
+    <span class="square"><i data-v="1"></i></span><span class="square"><i data-v="2"></i></span><span class="square"><i data-v="3"></i></span>
+    {{ copy.lot }}
+    <span class="square draft"><i data-v="2"></i></span>{{ copy.inDraft }}
+  </span>
+</div>
+
+<div class="grid" role="grid" [attr.aria-label]="label()">
+  @if (board().groups.length) {
+    <div class="line groups" role="presentation">
+      <span class="corner"></span>
+      @for (group of board().groups; track $index) {
+        <span class="group" [style.width.px]="group.columns * 36" [title]="group.label">{{ group.label }}</span>
+      }
+    </div>
+  }
+  <div class="line heads" role="row">
+    <span class="corner"></span>
+    @for (column of board().columns; track column.part.id; let at = $index) {
+      <button type="button" class="vv-plain head" role="columnheader" [attr.data-row]="-1" [attr.data-col]="at"
+        [class.on]="pickedPart(column)" [attr.aria-label]="column.part.name" [vvTip]="columnTip(at)"
+        (click)="picks.emit({ kind: 'column', part: column.part.id })" (opens)="openPart.emit({ id: column.part.id, block: null, sentence: '' })">{{ column.part.short }}</button>
+    }
+  </div>
+  @for (row of rows(); track row.id; let line = $index) {
+    <div class="line root" role="row">
+      <button type="button" class="vv-plain name" role="rowheader" [attr.data-row]="line" [attr.data-col]="-1" [class.on]="pickedRoot(row)"
+        (click)="picks.emit({ kind: 'route', root: row.id })" (opens)="openRoot.emit(row.id)">
+        <ki-icon [name]="row.icon ?? 'file-text'" aria-hidden="true" />
+        <span>{{ row.name }}</span>
+      </button>
+      @for (column of board().columns; track column.part.id; let at = $index) {
+        @if (recounting(column)) {
+          <span class="square" role="gridcell"><span class="vv-sk"></span></span>
+        } @else {
+          <button type="button" class="vv-plain square" role="gridcell" [attr.data-row]="line" [attr.data-col]="at"
+            [class.draft]="column.status !== 'published'" [class.on]="pickedCell(row, column)" [attr.aria-label]="cellLabel(row, at)" [vvTip]="cellTip(row, at)"
+            (click)="picks.emit({ kind: 'cell', root: row.id, part: column.part.id })" (opens)="openPart.emit({ id: column.part.id, block: null, sentence: '' })">
+            <i [attr.data-v]="level(row.counts[at])"></i>
+          </button>
+        }
+      }
+    </div>
+  }
+</div>
+@if (countingLine(); as line) { <p class="vv-meta counting" role="status">{{ line }}</p> }

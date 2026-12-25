@@ -1,24 +1,37 @@
-<section>
-  <div class="heading"><h2>{{ copy.ideal }}</h2><ki-button variant="quaternary" size="xs" [hidden]="editor.text() !== null" (click)="editor.begin()">{{ copy.edit }}</ki-button></div>
-  <span class="vv-meta kind">{{ copy.idealHint }}</span>
-  @if (editor.text() !== null) {
-    <label class="form">{{ copy.declaredField }}
-      <textarea rows="5" [value]="editor.text()" (input)="editor.type($event)" spellcheck="false"></textarea>
-    </label>
-    <p class="vv-meta" role="status" [hidden]="!editor.notice()">{{ editor.notice() }}</p>
-    <div class="form-actions">
-      <ki-button variant="secondary" size="xs" [disabled]="voice.busy()" (click)="editor.save()">{{ copy.save }}</ki-button>
-      <ki-button variant="quaternary" size="xs" (click)="editor.cancel()">{{ copy.cancel }}</ki-button>
-    </div>
-  } @else {
-    <p class="declared" [hidden]="!kind().declared">{{ kind().declared }}</p>
-    @if (!kind().declared && !kind().passages.length) {
-      <p class="empty">{{ copy.empty.ideal }}</p>
-      <div class="form-actions"><ki-button variant="secondary" size="xs" (click)="editor.begin()">{{ copy.empty.idealAction }}</ki-button></div>
-    }
-  }
-  @for (passage of kind().passages; track $index) {
-    <div class="quote">{{ passage.text | markdownLine }}</div>
-    <span class="vv-meta">{{ marked(passage.place) }}</span>
-  }
-</section>
+@if (kind(); as kind) {
+  <article>
+    <h1>{{ copy.declaredTitle }}</h1>
+    <p class="sub">{{ copy.declaredSub }}</p>
+    <vv-voice-field [key]="kind.id + '/declared'" [blocks]="kind.declaredBlocks" [markdown]="kind.declared" [label]="copy.declaredLabel" [save]="save()" />
+    <section>
+      <div class="vz-h" #passages>
+        <h2>{{ copy.thisIs }} <span class="vv-meta">{{ count() }}</span></h2>
+        <ki-button variant="quaternary" size="sm" (click)="hint.set(true)"><ki-icon slot="start" name="plus" />{{ copy.addPassage }}</ki-button>
+      </div>
+      @if (hint()) { <p class="vv-meta" role="status">{{ copy.markHint }}</p> }
+      <ul>
+        @for (passage of kind.passages; track $index) {
+          <li (dblclick)="passage.at && sentences.go(passage.at, passage.text)">
+            <p class="words">{{ line(passage.text) }}</p>
+            <ki-icon-button [id]="'voice-passage-' + $index" variant="quaternary" size="xs" [label]="copy.passageMore"><ki-icon name="ellipsis" /></ki-icon-button>
+            <ki-menu [anchor]="'voice-passage-' + $index" [label]="copy.passageMore" (ki-select)="chose($event, $index, passage)">
+              @if (passage.at) { <ki-menu-item value="go">{{ copy.goToSentence }}</ki-menu-item> }
+              <ki-menu-item value="remove">{{ copy.removeFromIdeal }}</ki-menu-item>
+            </ki-menu>
+            <input #field class="note" type="text" [value]="passage.note" [placeholder]="copy.notePlaceholder" [attr.aria-label]="copy.noteLabel"
+              (change)="note($index, passage, field)" />
+            <small class="vv-meta">{{ meta(passage) }}</small>
+            @if (passage.at?.moved; as moved) {
+              <div class="actions">
+                @if (moved.sentence; as sentence) {
+                  <ki-button variant="secondary" size="xs" [title]="sentence" (click)="useSentence($index, passage, sentence)">{{ copy.useNew }}</ki-button>
+                }
+                <ki-button variant="quaternary" size="xs" (click)="keep(passage)">{{ copy.keepOld }}</ki-button>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  </article>
+}

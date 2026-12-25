@@ -4,8 +4,9 @@
   --close-heading-size: 32px;
   display: flex;
   flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
   height: 100%;
-  background: var(--vv-window);
   font-family: var(--vv-font-ui);
   color: var(--vv-ink);
 }
@@ -14,7 +15,7 @@ main {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  border-top: 1px solid var(--vv-line);
+  container-type: inline-size;
   background: var(--vv-paper);
   padding: var(--vv-s10) var(--vv-s8) 0;
   box-sizing: border-box;
@@ -63,7 +64,7 @@ h1 {
 .columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--vv-s12);
+  gap: 36px;
 }
 
 .groups {
@@ -118,7 +119,7 @@ h2 .vv-meta {
   flex: 1 1 auto;
 }
 
-@media (max-width: 800px) {
+@container (max-width: 640px) {
   .columns {
     grid-template-columns: minmax(0, 1fr);
   }

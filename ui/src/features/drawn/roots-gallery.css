@@ -1,0 +1,6 @@
+:host { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
+.tile { display: flex; padding: 0; border: 0; border-radius: 12px; background: none; font: inherit; text-align: left; cursor: pointer; }
+.tile:focus-visible { outline: 1.5px solid var(--vv-moss); outline-offset: 2px; }
+.tile ki-card { flex: 1; min-width: 0; }
+.tile img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.tile-name { display: block; font-weight: 600; }

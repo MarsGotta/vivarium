@@ -6,13 +6,13 @@
         @if (folderLine(); as line) {
           <span class="folder"><ki-icon name="folder-open" aria-hidden="true" />{{ line }}</span>
         }
-        <ki-button variant="secondary" size="sm" [disabled]="busy()" (click)="choose()">{{ copy.choose }}</ki-button>
+        <ki-button variant="secondary" size="sm" [waits]="busy()" (click)="choose()">{{ copy.choose }}</ki-button>
       </div>
       @if (notice(); as message) {
         <span class="body" role="status">{{ message }}</span>
       }
     </div>
-    <ki-button slot="footer" variant="quaternary" size="sm" autofocus [disabled]="busy()" (click)="close()">{{ copy.close }}</ki-button>
-    <ki-button slot="footer" variant="primary" size="sm" [disabled]="busy()" (click)="save()">{{ copy.button }}</ki-button>
+    <ki-button slot="footer" variant="quaternary" size="sm" autofocus [waits]="busy()" (click)="close()">{{ copy.close }}</ki-button>
+    <ki-button slot="footer" variant="primary" size="sm" [waits]="busy()" (click)="save()">{{ copy.button }}</ki-button>
   </ki-dialog>
 }

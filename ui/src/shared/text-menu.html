@@ -1,0 +1,21 @@
+<div #layer class="vv-pop layer" popover="manual" data-text-menu>
+  @if (shown(); as now) {
+    @if (now.kind === 'menu') {
+      <div class="menu" role="menu" tabindex="-1" [attr.aria-label]="copy.label" (mousedown)="$event.preventDefault()">
+        @for (group of now.groups; track $index) {
+          @if (!$first) { <div class="line" role="separator"></div> }
+          @for (row of group; track $index) {
+            <button type="button" class="vv-mi" role="menuitem" tabindex="-1" [attr.aria-disabled]="row.off ? 'true' : null"
+              [attr.data-active]="active() === indexOf(row) ? '' : null" (mouseenter)="active.set(null)" (click)="choose(row)">{{ row.label }}
+              @if (row.keys) { <span class="vv-mi-key" aria-hidden="true">{{ row.keys }}</span> }
+            </button>
+          }
+        }
+      </div>
+    } @else {
+      <vv-word-card [word]="now.word" [entry]="now.entry" [canCreate]="work() !== null"
+        (opened)="openWord(now.word, $event)" (createRoot)="newRoot(now.word)" />
+    }
+  }
+</div>
+<span class="said" role="status">{{ said() }}</span>

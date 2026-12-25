@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Estados · cambios hechos fuera</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.gi-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 24px}
+.gi-cell{display:flex;flex-direction:column;gap:10px;min-width:0}
+.gi-cell>h2{margin:0;font-size:13px;line-height:18px;font-weight:600}
+.gi-cell>p{margin:0;font-size:12px;line-height:18px;color:var(--vv-ink-2)}
+.gi-f{position:relative;box-sizing:border-box;padding:20px;border:1px solid var(--vv-line);border-radius:12px;background:var(--vv-paper);overflow:hidden}
+.gi-f .vv-prose{font-size:16px;line-height:26px}
+.gi-f .vv-prose p{margin:0 0 10px}
+.cf{position:absolute;z-index:20;width:400px;box-sizing:border-box;border-radius:14px;background:var(--vv-raised);box-shadow:var(--vv-shadow-pop);font-size:13px;line-height:20px;overflow:hidden}
+.cf-h{display:flex;align-items:flex-start;gap:10px;padding:14px 8px 10px 16px}.cf-h b{font-weight:600}.cf-h small{display:block;font-size:12px;line-height:18px;color:var(--vv-ink-2)}
+.cf-f{border-top:1px solid var(--vv-line);padding:9px 8px 9px 16px}.cf-r{display:grid;grid-template-columns:16px 1fr auto;gap:0 10px;align-items:center}.cf-r ki-icon{width:15px;height:15px;color:var(--vv-ink-3)}.cf-r small{color:var(--vv-ink-3);font-size:12px}
+.cf-d{margin:6px 8px 4px 26px;font-family:var(--vv-font-prose);font-size:15px;line-height:24px}
+</style>
+</helmet>
+<div class="vv-window" style="width: 1440px; min-height: 1246px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+  <div style="display: flex; flex-direction: column; gap: 6px;">
+    <p class="vv-eyebrow">Estados · escribir</p>
+    <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Cambios hechos fuera, caso por caso</h1>
+    <p style="margin: 0; max-width: 820px; font-size: 14px; line-height: 22px; color: var(--vv-ink-2);">Vivarium carga lo nuevo solo y lo cuenta sin parar la escritura. Solo pregunta cuando hay dos versiones de lo mismo.</p>
+  </div>
+<div class="gi-grid"><section class="gi-cell"><h2>Un archivo</h2><div class="gi-f" style="height:250px;font-size:13px;line-height:20px;"><div class="cf" style="position:relative;width:100%"><div class="cf-h"><div style="flex:1"><b>8 (II) ha cambiado fuera de Vivarium</b><small>Hoy a las 14:52. Aquí ya está al día.</small></div><ki-icon-button variant="quaternary" size="xs" label="Cerrar"><ki-icon name="x"></ki-icon></ki-icon-button></div><div class=cf-f style="padding:8px"><ki-button variant="quaternary" size="xs">Ver qué cambió</ki-button><ki-button variant="quaternary" size="xs">Volver a la de antes</ki-button></div></div></div><p>Con uno solo, el nombre va en el título.</p></section><section class="gi-cell"><h2>Muchos</h2><div class="gi-f" style="height:250px;font-size:13px;line-height:20px;"><div class="cf" style="position:relative;width:100%"><div class="cf-h"><div style="flex:1"><b>14 archivos han cambiado fuera de Vivarium</b><small>Hoy a las 14:52. Aquí ya están al día.</small></div><ki-icon-button variant="quaternary" size="xs" label="Cerrar"><ki-icon name="x"></ki-icon></ki-icon-button></div><div class="cf-f"><div class="cf-r"><ki-icon name="file-text"></ki-icon><span>8 (II) · Nora <small>cambiada</small></span><ki-button variant="quaternary" size="xs">Ver</ki-button></div></div><div class="cf-f"><div class="cf-r"><ki-icon name="user"></ki-icon><span>Theo Marlow <small>cambiada</small></span><ki-button variant="quaternary" size="xs">Ver</ki-button></div></div><div class=cf-f style="padding:8px"><ki-button variant="quaternary" size="xs">Ver los 14</ki-button></div></div></div><p>«Ver los 14» abre la lista en el panel. No crece hasta tapar el texto.</p></section><section class="gi-cell"><h2>Cerrado</h2><div class="gi-f" style="height:250px;font-size:13px;line-height:20px;"><div style="position:absolute;left:12px;bottom:12px"><ki-button variant="quaternary" size="xs"><ki-icon slot="start" name="history"></ki-icon>3 cambios de fuera</ki-button></div><p style="margin:0;color:var(--vv-ink-2)">Queda una línea abajo hasta que lo mires o cierres el árbol. No vuelve a abrirse por lo mismo.</p></div><p>Cerrar no deshace nada.</p></section><section class="gi-cell"><h2>Mientras escribes</h2><div class="gi-f" style="height:250px;font-size:13px;line-height:20px;"><div class="vv-prose" style="font-size:16px;line-height:26px"><p style="margin:0 0 6px">Se quedaron mirando la linterna del faro, que la luz<span aria-hidden="true" style="display:inline-block;width:2px;height:1.1em;background:var(--vv-moss);vertical-align:-0.18em"></span></p></div><p style="margin:16px 0 0;color:var(--vv-ink-2)">Espera a que pares unos segundos. Varios cambios seguidos salen en un solo aviso.</p></div><p>Nunca roba el cursor.</p></section><section class="gi-cell"><h2>Cambió la parte que tienes abierta</h2><div class="gi-f" style="height:250px;font-size:13px;line-height:20px;"><div class="vv-prose" style="font-size:16px;line-height:26px"><p style="margin:0 0 6px">La radio seguía con la canción de antes<mark style="background:var(--vv-moss-tint);color:inherit">, la que ninguna había elegido</mark>.</p></div><div style="position:absolute;left:18px;right:18px;bottom:18px"><div class="cf" style="position:relative;width:100%"><div class="cf-h"><div style="flex:1"><b>Esta parte ha cambiado fuera</b><small>Lo nuevo está marcado. Se apaga solo.</small></div><ki-icon-button variant="quaternary" size="xs" label="Cerrar"><ki-icon name="x"></ki-icon></ki-icon-button></div></div></div></div><p>Si no tenías nada sin guardar, el texto se actualiza y tu cursor sigue en su sitio.</p></section><section class="gi-cell"><h2>Hay dos versiones</h2><div class="gi-f" style="height:250px;font-size:13px;line-height:20px;"><div class="vv-pop" role="dialog" style="padding:18px"><b style="font-weight:600;font-size:15px">Hay dos versiones de 8 (III)</b><p style="margin:6px 0 14px;color:var(--vv-ink-2)">La cambiaste aquí y también fuera, a las 14:52. Las dos se guardan: elige con cuál sigues.</p><div style="display:flex;flex-wrap:wrap;gap:6px"><ki-button variant="secondary" size="sm">Seguir con la de fuera</ki-button><ki-button variant="secondary" size="sm">Mantener la mía</ki-button><ki-button variant="quaternary" size="sm">Ver diferencias</ki-button></div></div></div><p>Es el único caso que pregunta.</p></section><section class="gi-cell"><h2>Falta un archivo</h2><div class="gi-f" style="height:250px;font-size:13px;line-height:20px;"><div class="cf" style="position:relative;width:100%"><div class="cf-h"><div style="flex:1"><b>9 (I) ya no está en su carpeta</b><small>La borraron o la movieron fuera de Vivarium.</small></div><ki-icon-button variant="quaternary" size="xs" label="Cerrar"><ki-icon name="x"></ki-icon></ki-icon-button></div><div class=cf-f style="padding:8px"><ki-button variant="quaternary" size="xs">Recuperarla</ki-button><ki-button variant="quaternary" size="xs">Quitarla del árbol</ki-button></div></div></div><p>Recuperarla usa la última versión guardada.</p></section><section class="gi-cell"><h2>Un archivo con otro nombre</h2><div class="gi-f" style="height:250px;font-size:13px;line-height:20px;"><div class="cf" style="position:relative;width:100%"><div class="cf-h"><div style="flex:1"><b>Theo Marlow tiene otro nombre de archivo</b><small>Sigue siendo la misma raíz. Nada se ha roto.</small></div><ki-icon-button variant="quaternary" size="xs" label="Cerrar"><ki-icon name="x"></ki-icon></ki-icon-button></div></div></div><p>Lo reconoce por dentro, no por el nombre.</p></section><section class="gi-cell"><h2>No se puede leer</h2><div class="gi-f" style="height:250px;font-size:13px;line-height:20px;"><div class="cf" style="position:relative;width:100%"><div class="cf-h"><div style="flex:1"><b>La Escaleta no se puede leer</b><small>Algo se quedó a medias al cambiarla fuera. Mientras, ves la última versión buena.</small></div><ki-icon-button variant="quaternary" size="xs" label="Cerrar"><ki-icon name="x"></ki-icon></ki-icon-button></div><div class=cf-f style="padding:8px"><ki-button variant="quaternary" size="xs">Mostrar en el Finder</ki-button><ki-button variant="quaternary" size="xs">Usar la última buena</ki-button></div></div></div><p>Sin rojo ni códigos. También sale en Salud.</p></section></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 1246}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

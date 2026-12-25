@@ -18,7 +18,12 @@ use crate::{
     store::{self, index::Cache},
 };
 
-use super::{Engine, lock, maps::MapSources};
+use super::{
+    Engine,
+    kept_reads::{Kept, Sources},
+    lock,
+    maps::MapSources,
+};
 
 impl Engine {
     /// Finds appearances in changed editor paragraphs without saving any of the prose.
@@ -145,17 +150,51 @@ impl Engine {
         draft: Option<crate::MetricsDraft>,
     ) -> Result<crate::WorkMetrics, EngineError> {
         let open = self.index_work(work_id)?;
+        let draft = draft.and_then(|draft| self.compose_metrics_draft(work_id, draft));
+        // What she is still writing is not in a file: that count is hers alone and is not kept.
+        if draft.is_some() {
+            return self.read_metrics(&open, draft.as_ref());
+        }
+        let sources = || self.work_sources(&open, Vec::new());
+        open.kept
+            .metrics
+            .get(sources, || self.read_metrics(&open, None))
+    }
+
+    /// The state on disk of what the readings of the whole work come from, and the day they were made.
+    pub(super) fn work_sources(&self, open: &Work, mut also: Vec<String>) -> Sources {
+        let space = self.root().unwrap_or_default();
+        also.push(self.today());
+        Sources::read(&space, open.directory.path(), also)
+    }
+
+    fn read_metrics(
+        &self,
+        open: &Work,
+        draft: Option<&(String, String, vivarium_core::Document)>,
+    ) -> Result<crate::WorkMetrics, EngineError> {
         let space = self.root()?;
         let catalogue = roots::catalogue(open.directory.path(), &open.types)?;
         let names = Arc::new(RootNames::new(catalogue.clone()));
         let index = Mentions::read_at(open.directory.clone(), names)?;
-        let draft = draft.and_then(|draft| self.compose_metrics_draft(work_id, draft));
-        let overlay = draft
-            .as_ref()
-            .map(|(id, base, document)| (id.as_str(), base.as_str(), document));
+        let overlay = draft.map(|(id, base, document)| (id.as_str(), base.as_str(), document));
         let tracked = self.crutch_words(None)?;
         let kit = self.work_kit(open.directory.path());
         Ok(index.metrics(&space, &kit, catalogue, overlay, &tracked))
+    }
+
+    /// Sets aside something of Métricas, or takes it back, in the work's own file.
+    ///
+    /// # Errors
+    /// If the work is not there or the file cannot be written.
+    pub fn set_metrics_aside(
+        &self,
+        work_id: &str,
+        change: crate::AsideChange,
+    ) -> Result<(), EngineError> {
+        let mut state = lock(&self.state);
+        let directory = crate::store::Directory::open(&state.work(work_id)?)?;
+        crate::metrics_aside::change(&mut state.store, &directory, change)
     }
 
     fn compose_metrics_draft(
@@ -182,6 +221,19 @@ impl Engine {
     /// # Errors
     /// If the work or its root index cannot be read.
     pub fn project_health(&self, work_id: &str) -> Result<Vec<crate::HealthFinding>, EngineError> {
+        let Ok(open) = self.index_work(work_id) else {
+            return self.read_health(work_id);
+        };
+        // What the index holds decides whether it is behind the files.
+        let sources = || self.work_sources(&open, Cache::state(&open.directory));
+        let findings = open
+            .kept
+            .findings
+            .get(sources, || self.read_health(work_id))?;
+        Ok(self.with_unreadable(work_id, findings))
+    }
+
+    fn read_health(&self, work_id: &str) -> Result<Vec<crate::HealthFinding>, EngineError> {
         let mut findings = match self.index_work(work_id) {
             Ok(open) => {
                 let mut findings = lock(&open.health).query(&open.directory, &open.types)?;
@@ -289,7 +341,7 @@ impl Engine {
         Some(cache.stale_branches(&open.directory))
     }
 
-    fn index_work(&self, id: &str) -> Result<Arc<Work>, EngineError> {
+    pub(super) fn index_work(&self, id: &str) -> Result<Arc<Work>, EngineError> {
         lock(&self.mention_work)
             .as_ref()
             .filter(|work| work.id == id && work.directory.is_current())
@@ -443,6 +495,16 @@ pub(super) struct Work {
     map_sources: Mutex<Option<MapSources>>,
     /// The work's files with links that lead nowhere, as last read, and the stamps of the files they were read from.
     links: Mutex<Option<(Stamps, Vec<crate::continuity::LinkFile>)>>,
+    /// What the screens ask about the whole work every couple of seconds, kept until one of its files changes.
+    pub(super) kept: KeptReads,
+}
+
+#[derive(Default)]
+pub(super) struct KeptReads {
+    metrics: Kept<crate::WorkMetrics>,
+    findings: Kept<Vec<crate::HealthFinding>>,
+    pub(super) functions: Kept<crate::functions::StoryFunctions>,
+    pub(super) setups: Kept<crate::setups::StorySetups>,
 }
 
 /// The stamps of a work's Markdown files, by path; a file that could not be stamped has none.
@@ -479,6 +541,7 @@ impl Work {
             map_sources: Mutex::default(),
             health: Mutex::default(),
             links: Mutex::default(),
+            kept: KeptReads::default(),
         })
     }
 

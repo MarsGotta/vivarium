@@ -1,0 +1,35 @@
+@if (chart(); as chart) {
+  @if (isFigure()) {
+    @if (figure(); as figure) {
+      <ki-stat class="figure" [label]="words() || name()" [value]="figure.value" [unit]="figure.unit" />
+      <p class="said" aria-hidden="true">{{ words() }}</p>
+    }
+  } @else if (points().length > 0) {
+    <ki-chart class="chart" [type]="type()" [orientation]="orientation()" [heading]="chart.title || name()" [attr.data-untitled]="chart.title ? null : ''"
+      [description]="chart.title || name()" [data]="data()" [x]="x" [y]="y" [highlight]="highlight()" />
+  } @else if (chart.title) {
+    <p class="title">{{ chart.title }}</p>
+  }
+}
+@if (open() && isFigure()) {
+  <div class="fill">
+    <ki-input class="short" size="sm" labelHidden [label]="copy.value" [placeholder]="copy.value" [value]="value()" data-first-field
+      (focusin)="field()" (input)="write('valor', $event)" (keydown)="key($event)" />
+    <ki-input size="sm" labelHidden [label]="copy.text" [placeholder]="copy.text" [value]="words()"
+      (focusin)="field()" (input)="write('texto', $event)" (keydown)="key($event)" />
+  </div>
+} @else if (open() && chart()) {
+  <div class="fill">
+    <ki-input size="sm" labelHidden [label]="copy.title" [placeholder]="copy.title" [value]="chart()!.title" data-first-field
+      (focusin)="field()" (input)="write('titulo', $event)" (keydown)="key($event)" />
+    @for (row of lines(); track $index) {
+      <div class="pair">
+        <ki-input size="sm" labelHidden [label]="copy.label" [placeholder]="copy.label" [value]="row.name"
+          (focusin)="field()" (input)="writeRow($index, 'name', $event)" (keydown)="key($event)" />
+        <ki-input class="short" size="sm" labelHidden [label]="copy.value" [placeholder]="copy.value" [value]="row.value"
+          (focusin)="field()" (input)="writeRow($index, 'value', $event)" (keydown)="key($event)" />
+      </div>
+    }
+  </div>
+}
+@if (unread()) { <pre class="words"><code>{{ text() }}</code></pre> }

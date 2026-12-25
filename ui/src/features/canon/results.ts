@@ -4,12 +4,13 @@ import { KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { CanonHit, CanonSearch } from '../../engine/bindings';
 import { whoOf } from '../../rules/canon';
+import { Wait } from '../../shared/wait';
 
 /** The lines that answer a search, each with where it is and the way to its document. */
 @Component({
   selector: 'vv-canon-results',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton],
+  imports: [KiButton, Wait],
   templateUrl: './results.html',
   styleUrl: './results.css',
 })

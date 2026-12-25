@@ -6,6 +6,7 @@ import { Engine } from '../../engine/engine.service';
 import { folderName } from '../../rules/library';
 import { outputsNotice } from '../../rules/outputs';
 import { WorkStore } from '../../state/work.store';
+import { Waits } from '../../shared/waits';
 
 /**
  * «Preparar HTML y PDF»: the part's text as a file to paste in Wattpad and a file to read on the phone,
@@ -14,7 +15,7 @@ import { WorkStore } from '../../state/work.store';
 @Component({
   selector: 'vv-outputs-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiDialog, KiIcon],
+  imports: [KiButton, KiDialog, KiIcon, Waits],
   templateUrl: './outputs-dialog.html',
   styleUrl: './outputs-dialog.css',
 })

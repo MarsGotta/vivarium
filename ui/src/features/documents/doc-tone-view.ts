@@ -14,7 +14,7 @@ import { ToneDial, ToneLists } from './tone-parts';
 /**
  * The Tono's Vista, as DocTono draws it: how the work sounds, its three layers (this work, the author's voice and the craft;
  * the one above wins), its four dials with the author's sentence under each, a card per head that tells the work with its
- * example, and the lists of what it does and never does, with what Comprobar finds of each «nunca» rule that names one of its
+ * example, and the lists of what it does and never does, with what Revisar finds of each «nunca» rule that names one of its
  * checks. Every part is the author's own paragraph: a double click edits it in place, and what the text does not say shows
  * empty with «Añadir». Its inputs are the API the frame calls it with: the work, the document and the view's data.
  */

@@ -3,12 +3,13 @@ import { KiButton } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { ConnectionsStore } from '../../state/connections.store';
 import { RootStore } from '../../state/root.store';
+import { Thinking } from '../../shared/thinking';
 
 /** The foot of a new root: where it will be saved, and the AI that offers to fill it (RaizNueva). Nothing it proposes is written until the root is created. */
 @Component({
   selector: 'vv-root-fill',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton],
+  imports: [KiButton, Thinking],
   templateUrl: './root-fill.html',
   styleUrl: './root-fill.css',
 })

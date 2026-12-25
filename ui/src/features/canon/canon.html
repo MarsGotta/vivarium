@@ -5,7 +5,7 @@
     @if (documents.error()) {
       <p class="message" role="status">{{ copy.failed }} <ki-button size="sm" variant="secondary" (click)="documents.reload()">{{ copy.retry }}</ki-button></p>
     } @else if (!documents.hasValue()) {
-      <p class="message vv-meta" role="status">{{ copy.loading }}</p>
+      <vv-wait shape="log" [label]="copy.loading" (retry)="documents.reload()" />
     } @else if (!documents.value().length) {
       <ki-empty-state class="message empty" icon-name="library" [heading]="copy.emptyTitle" role="status">{{ copy.emptyDetail }}</ki-empty-state>
     } @else {
@@ -19,7 +19,7 @@
           <ki-button variant="quaternary" size="sm" [disabled]="versionsOpen()" (click)="versionsOpen.set(true)">
             <ki-icon slot="start" name="history" />{{ copy.versions.open }}
           </ki-button>
-          <ki-button variant="secondary" size="sm" [attr.title]="noAi()" [disabled]="attributing() || noAi() !== null" (click)="attribute()">
+          <ki-button variant="secondary" size="sm" [attr.title]="noAi()" [disabled]="noAi() !== null" [waits]="attributing()" (click)="attribute()">
             <ki-icon slot="start" name="sparkles" />{{ attributing() ? copy.attributing : copy.attribute }}
           </ki-button>
         </header>

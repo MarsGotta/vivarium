@@ -78,7 +78,10 @@ pub struct SpellingResult {
 #[derive(Serialize, TS)]
 pub struct SpellingCheck {
     pub context: String,
+    /// Whether the text is checked at all.
     pub enabled: bool,
+    /// Whether what is found is underlined in the text: a work can be checked and stay without underlines.
+    pub underlined: bool,
     pub results: Vec<SpellingResult>,
 }
 
@@ -90,6 +93,9 @@ pub struct IgnoredWords {
     pub words: Vec<String>,
     /// Capitalised words the check no longer offers as names in this work.
     pub names: Vec<String>,
+    /// Whether misspellings are underlined in this work, when its author said otherwise than the space does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub underline: Option<bool>,
 }
 
 /// Which of the work's ignored lists changes, and how.
@@ -102,10 +108,12 @@ pub enum IgnoreEdit {
     Name { word: String },
     /// Marks the word again.
     Restore { word: String },
+    /// Underlines the misspellings of this work, or leaves its text without underlines.
+    Underline { on: bool },
 }
 
 /// The sidecar of a work that holds what its author ignored.
-const IGNORED_FILE: &str = ".vivarium/spelling-ignored.json";
+pub(crate) const IGNORED_FILE: &str = ".vivarium/spelling-ignored.json";
 
 pub(crate) fn ignored(work: &Path) -> Result<IgnoredWords, EngineError> {
     let directory = store::Directory::open(work)?;
@@ -114,27 +122,37 @@ pub(crate) fn ignored(work: &Path) -> Result<IgnoredWords, EngineError> {
         .unwrap_or_default())
 }
 
+/// Changes what the work leaves alone. `space` says whether the author space underlines: a work that agrees with it keeps
+/// nothing of its own, so that it goes on following the setting.
 pub(crate) fn ignore(
     work: &Path,
     store: &mut Store,
     edit: IgnoreEdit,
+    space: bool,
 ) -> Result<IgnoredWords, EngineError> {
     let directory = store::Directory::open(work)?;
     let _files = store::review::lock_at(&directory)?;
     let mut file = store::review::space_file(&directory, IGNORED_FILE)?;
     let mut list: IgnoredWords = file.decode()?.unwrap_or_default();
-    match edit {
-        IgnoreEdit::Word { word } => remember(&mut list.words, &word)?,
-        IgnoreEdit::Name { word } => remember(&mut list.names, &word)?,
-        IgnoreEdit::Restore { word } => {
-            list.words
-                .retain(|entry| normalized(entry) != normalized(&word));
-            list.names
-                .retain(|entry| normalized(entry) != normalized(&word));
-        }
-    }
+    list.change(edit, space)?;
     file.save(store, &list)?;
     Ok(list)
+}
+
+impl IgnoredWords {
+    fn change(&mut self, edit: IgnoreEdit, space: bool) -> Result<(), EngineError> {
+        match edit {
+            IgnoreEdit::Word { word } => remember(&mut self.words, &word)?,
+            IgnoreEdit::Name { word } => remember(&mut self.names, &word)?,
+            IgnoreEdit::Restore { word } => {
+                let word = normalized(&word);
+                self.words.retain(|entry| normalized(entry) != word);
+                self.names.retain(|entry| normalized(entry) != word);
+            }
+            IgnoreEdit::Underline { on } => self.underline = (on != space).then_some(on),
+        }
+        Ok(())
+    }
 }
 
 /// Adds one word to a list unless the list already holds it, with any capitals.
@@ -268,9 +286,17 @@ pub(crate) fn crutch_words(
     Ok(cleaned)
 }
 
+/// The Mac's own spelling checker, as the app hands it to the engine.
+pub type Speller = Box<
+    dyn Fn(&SpellingContext, Vec<SpellingParagraph>) -> Result<Vec<SpellingResult>, EngineError>
+        + Send
+        + Sync,
+>;
+
 /// The accepted words for one request, from the space settings and the open work's roots.
 pub struct SpellingContext {
     enabled: bool,
+    underlined: bool,
     accepted: HashSet<String>,
     names: Arc<RootNames>,
 }
@@ -290,8 +316,10 @@ impl SpellingContext {
         for (_, name) in names.entries() {
             accepted.extend(name.unicode_words().map(normalized));
         }
+        let underlined = ignored.underline.unwrap_or(settings.enabled);
         Self {
-            enabled: settings.enabled,
+            enabled: settings.enabled || underlined,
+            underlined,
             accepted,
             names,
         }
@@ -302,6 +330,12 @@ impl SpellingContext {
         self.enabled
     }
 
+    /// The same words, asked whether or not the author wants to see the underlines.
+    pub(crate) fn asked(mut self) -> Self {
+        self.enabled = true;
+        self
+    }
+
     /// Identifies the accepted vocabulary shared by every paragraph in the reply.
     #[must_use]
     pub fn checked(&self, results: Vec<SpellingResult>) -> SpellingCheck {
@@ -309,9 +343,16 @@ impl SpellingContext {
         words.sort_unstable();
         SpellingCheck {
             context: store::hash(
-                format!("{:?}:{words:?}:{:?}", self.enabled, self.names.entries()).as_bytes(),
+                format!(
+                    "{:?}:{:?}:{words:?}:{:?}",
+                    self.enabled,
+                    self.underlined,
+                    self.names.entries()
+                )
+                .as_bytes(),
             ),
             enabled: self.enabled,
+            underlined: self.underlined,
             results,
         }
     }
@@ -558,49 +599,74 @@ mod tests {
     -> Result<(), Box<dyn std::error::Error>> {
         let work = tempfile::tempdir()?;
         let mut store = Store::default();
-        ignore(
-            work.path(),
-            &mut store,
-            IgnoreEdit::Word {
-                word: "tristesa".into(),
-            },
-        )?;
-        ignore(
-            work.path(),
-            &mut store,
-            IgnoreEdit::Word {
-                word: "Tristesa".into(),
-            },
-        )?;
-        ignore(
-            work.path(),
-            &mut store,
-            IgnoreEdit::Name { word: "Ris".into() },
-        )?;
+        let mut change = |edit| ignore(work.path(), &mut store, edit, true);
+        let word = |word: &str| IgnoreEdit::Word { word: word.into() };
+        change(word("tristesa"))?;
+        change(word("Tristesa"))?;
+        change(IgnoreEdit::Name { word: "Ris".into() })?;
+        assert!(change(word("dos palabras")).is_err());
         let list = ignored(work.path())?;
         assert_eq!(
             (list.words.as_slice(), list.names.as_slice()),
             (&["tristesa".to_owned()][..], &["Ris".to_owned()][..])
         );
         assert!(work.path().join(".vivarium/spelling-ignored.json").exists());
-        assert!(
-            ignore(
-                work.path(),
-                &mut store,
-                IgnoreEdit::Word {
-                    word: "dos palabras".into()
-                }
-            )
-            .is_err()
-        );
+        change(IgnoreEdit::Restore {
+            word: "tristesa".into(),
+        })?;
+        assert!(ignored(work.path())?.words.is_empty());
+        Ok(())
+    }
+
+    /// Whether a work is checked and whether it is underlined, with the space's check on or off.
+    fn checked_and_underlined(work: &Path, space: bool) -> Result<(bool, bool), EngineError> {
+        let settings = SpellingSettings {
+            enabled: space,
+            ..SpellingSettings::default()
+        };
+        let names = Arc::new(RootNames::from_roots(Vec::new()));
+        let context = SpellingContext::new(settings, names, &ignored(work)?);
+        Ok((context.enabled(), context.checked(Vec::new()).underlined))
+    }
+
+    #[test]
+    fn a_work_can_be_checked_without_underlines() -> Result<(), EngineError> {
+        let work = tempfile::tempdir()?;
+        let mut store = Store::default();
+        assert_eq!(checked_and_underlined(work.path(), true)?, (true, true));
         ignore(
             work.path(),
             &mut store,
-            IgnoreEdit::Restore {
-                word: "tristesa".into(),
-            },
+            IgnoreEdit::Underline { on: false },
+            true,
         )?;
-        assert!(ignored(work.path())?.words.is_empty());
+        assert_eq!(checked_and_underlined(work.path(), true)?, (true, false));
+        ignore(
+            work.path(),
+            &mut store,
+            IgnoreEdit::Underline { on: true },
+            true,
+        )?;
+        assert_eq!(
+            ignored(work.path())?.underline,
+            None,
+            "it follows the space again"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn a_work_can_be_underlined_while_the_space_is_not() -> Result<(), EngineError> {
+        let work = tempfile::tempdir()?;
+        let mut store = Store::default();
+        assert_eq!(checked_and_underlined(work.path(), false)?, (false, false));
+        ignore(
+            work.path(),
+            &mut store,
+            IgnoreEdit::Underline { on: true },
+            false,
+        )?;
+        assert_eq!(checked_and_underlined(work.path(), false)?, (true, true));
         Ok(())
     }
 
@@ -620,7 +686,7 @@ mod tests {
         assert_eq!(plain.result(&paragraph, range.clone()).ranges.len(), 1);
         let ignored = IgnoredWords {
             words: vec!["tristesa".into()],
-            names: Vec::new(),
+            ..IgnoredWords::default()
         };
         let kept = SpellingContext::new(SpellingSettings::default(), names, &ignored);
         assert!(kept.result(&paragraph, range).ranges.is_empty());

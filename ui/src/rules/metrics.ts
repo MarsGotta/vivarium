@@ -1,6 +1,6 @@
-// Plain TypeScript, no framework: the cards of the roots metrics, worked out from what the index counted.
-import { es, fill } from '../copy/es';
-import type { GroupSpan, RootMetrics, RootPair } from '../engine/bindings';
+// Plain TypeScript, no framework: what the metrics work out from what the index counted.
+import { es } from '../copy/es';
+import type { RootMetrics } from '../engine/bindings';
 
 /** How many grouping branches in a row a root has to miss to be listed as one that has not been seen for a while. */
 export const DORMANT_AFTER = 3;
@@ -24,17 +24,9 @@ export function dormantRoots(rows: readonly RootMetrics[], after = DORMANT_AFTER
 }
 
 /** "Nora e Iris": the conjunction becomes «e» before a word that starts with the sound «i». */
-export function pairName(pair: RootPair): string {
-  const second = pair.secondName.trim().toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const sound = /^(i|hi)(?![aeouy])/.test(second);
-  return `${pair.firstName} ${sound ? 'e' : 'y'} ${pair.secondName}`;
-}
-
-const FLAT_NUMBERS = ['Siete', 'Ocho', 'Nueve', 'Diez', 'Once', 'Doce'];
-
-/** «Siete frases seguidas»: the first few counts are spelled out, as the canvas writes the first one. */
-export function sentenceCount(count: number): string {
-  return FLAT_NUMBERS[count - 7] ?? String(count);
+export function pairName(first: string, second: string): string {
+  const sounded = second.trim().toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return `${first} ${/^(i|hi)(?![aeouy])/.test(sounded) ? 'e' : 'y'} ${second}`;
 }
 
 /** A word as the crutch counter compares it: case and accents do not matter. */
@@ -61,16 +53,4 @@ export function flatNote(flat: readonly { first: number; last: number }[], parag
   const third = paragraphs / 3;
   if (only.first <= third) return es.metrics.flatStart;
   return only.last > paragraphs - third ? es.metrics.flatEnd : es.metrics.flatMiddle;
-}
-
-/** «Capítulos 1 a 14 (Ep. 1 a 3)», or «Episodio 3» for one: the groups by the numbers of the first and the last, and what they sit in. */
-export function groupSpanLabel(groups: string, span: GroupSpan): string {
-  const copy = es.metrics;
-  const named = span.first === span.last
-    ? fill(copy.groupOne, { group: span.label, number: span.first })
-    : fill(copy.groupSpan, { groups, first: span.first, last: span.last });
-  if (!span.within) return named;
-  return span.withinLast
-    ? fill(copy.groupWithinSpan, { span: named, within: span.within, last: span.withinLast })
-    : fill(copy.groupWithin, { span: named, within: span.within });
 }

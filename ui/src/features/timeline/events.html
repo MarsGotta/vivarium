@@ -3,7 +3,7 @@
     <button type="button" [class]="placed.event.placement" [class.selected]="selected(placed)"
       [class.arrangeable]="arrangeable(placed.event)" [class.dragging]="dragging()?.id === placed.event.root.id"
       [attr.aria-keyshortcuts]="arrangeable(placed.event) ? 'Alt+ArrowLeft Alt+ArrowRight' : null"
-      [attr.title]="placed.event.root.name"
+      [vvTip]="tips().event(placed.event)" (opens)="openRoot.emit(placed.event.root.id)"
       (click)="picked.emit({ kind: 'event', id: placed.event.root.id })" (keydown)="keyboard($event, placed)"
       (pointerdown)="startDrag($event, placed)" (pointermove)="moveDrag($event)"
       (pointerup)="endDrag($event, placed)" (pointercancel)="cancelDrag()">

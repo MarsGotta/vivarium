@@ -26,6 +26,8 @@ const RENDER_PAGE = `<!doctype html>
 <link rel="stylesheet" href="/kimen/tokens/dist/css/tokens.css">
 <link rel="stylesheet" href="/kimen/tokens/dist/css/base.css">
 <link rel="stylesheet" href="/canvas/vivarium.css">
+<style>/* A dark twin's theme makes Kimen derive its tokens again, which brings back its own face: the drawings' is Vivarium's. */
+.vv-dark[data-ki-theme] { --ki-font-family-body: var(--vv-font-ui); --ki-font-family-display: var(--vv-font-prose); }</style>
 </head><body>
 <script type="module">
 import { defineCustomElements } from '/kimen/elements/loader/index.js';
@@ -74,7 +76,9 @@ function fill(root, vals) {
     }
     for (const attr of [...node.attributes]) {
       const whole = /^{{([^}]*)}}$/.exec(attr.value);
-      if (whole) {
+      // A board's handlers do nothing in this renderer, and some boards name one their script leaves out.
+      if (whole && attr.name.startsWith('on')) node.removeAttribute(attr.name);
+      else if (whole) {
         const value = evaluate(whole[1], vals);
         if (value === undefined || value === null || value === false) node.removeAttribute(attr.name);
         else node.setAttribute(attr.name, String(value));

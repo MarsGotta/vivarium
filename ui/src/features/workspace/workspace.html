@@ -1,5 +1,5 @@
-<div class="vv-window workspace" [class.focus-mode]="focused()" [class.hidden]="cycleClose()" [attr.inert]="covered()">
-  <vv-title-bar [hidden]="focused()" [navigatorShown]="navigatorShown()" [panelShown]="panelOpen()" [canForward]="canForward()" (toggleNavigator)="navigatorShown.set(!navigatorShown())" (togglePanel)="togglePanel()" [placeMore]="placeMore()" (revealPlace)="revealPlace()" [work]="title()" [trail]="trail()" [rootActions]="rootOpen()" [notebookActions]="notebookPage()" [partActions]="!viewOpen() && !store.roots.active()" (showOnMap)="showRootOnMap()" (askAi)="askAboutRoot()" (newEntry)="newNotebookEntry()" (workOpened)="returnToEditor()" (back)="goBack()" (forward)="goForward()" (returnToEditor)="returnToEditor()" (openPublish)="openPublish()" (openCycleClose)="openCycleClose()" />
+<div class="vv-window workspace" [class.focus-mode]="focused()" [class.quiet]="focused() && quiet()" [attr.inert]="covered()">
+  <vv-title-bar [hidden]="focused()" [navigatorShown]="lateralShown()" [panelShown]="panelOpen()" [canForward]="canForward()" (toggleNavigator)="toggleLateral()" (togglePanel)="togglePanel()" [placeMore]="placeMore()" (revealPlace)="revealPlace()" [work]="title()" [trail]="trail()" [viewShown]="mapOpen() ? 'map' : metrics.view() ? 'metrics' : null" (viewChosen)="barView($event)" [rootActions]="rootOpen()" [documentActions]="documentShown()" [notebookActions]="notebookPage()" [partActions]="!viewOpen() && !store.roots.active()" (askAi)="askAboutPlace()" (newEntry)="newNotebookEntry()" (workOpened)="returnToEditor()" (back)="goBack()" (forward)="goForward()" (returnToEditor)="returnToEditor()" (openPublish)="openPublish()" (openCycleClose)="openCycleClose()" />
   @if (focused()) {
     <div class="focus-top" data-tauri-drag-region>
       <span class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></span>
@@ -9,9 +9,9 @@
       </ki-icon-button>
     </div>
   }
-  <div class="row" [style.--vv-navigator-width]="layout.custom('navigator') ? layout.widths().navigator + 'px' : null" [style.--vv-panel-width]="layout.custom('panel') ? layout.widths().panel + 'px' : null">
-    <vv-navigator [hidden]="focused() || !navigatorShown()" (view)="openView($event)" (opened)="closeViewsForPlace()" />
-    <vv-column-handle column="navigator" [hidden]="focused() || !navigatorShown()" />
+  <div class="row" vvColumnsRoom [navigator]="!navigatorHidden()" [panel]="panelOpen()" [style.--vv-navigator-width]="layout.custom('navigator') ? layout.widths().navigator + 'px' : null" [style.--vv-panel-width]="layout.custom('panel') ? layout.widths().panel + 'px' : null">
+    <vv-navigator [hidden]="navigatorHidden()" (view)="openView($event)" (opened)="closeViewsForPlace()" />
+    <vv-column-handle column="navigator" [hidden]="navigatorHidden()" />
     <!-- The views open in the centre, with the lateral beside them; the writing stays under them, with its text and what is not saved yet. -->
     <div class="centre" [hidden]="viewOpen()">
       @if (store.roots.notebookOpen()) {
@@ -22,13 +22,14 @@
         <vv-editor-pane [focusedMode]="focused()" (focusRequested)="enterFocus()" />
       }
       <vv-dictation-pill />
+      <vv-place-wait />
     </div>
     <!-- The views take the same place, the centre column: whatever they hold, the lateral and the panel keep their widths. -->
     <div class="views" [hidden]="!viewOpen()">
     <vv-dictation-pill />
     <vv-author-page [framed]="true" />
     @if (metrics.view()) {
-      <vv-metrics-pane />
+      <vv-metrics-pane (openRoot)="openViewRoot($event)" (openPart)="openMetricsPart($event)" (openOutline)="openOutlineDocument()" />
     }
     @if (store.work(); as work) {
       @if (mapOpen()) {
@@ -41,28 +42,31 @@
       }
       <vv-roots-views [workId]="work.id" [canon]="canonOpen()" [knowledge]="knowledgeOpen()" />
     }
-    <vv-calendar [workId]="calendarWork()" [hidden]="!calendarOpen()" (openPart)="openCalendarPart($event)" />
+    @if (cycleClose(); as target) {
+      <vv-cycle-close [workId]="target.workId" [branch]="target.branch" [justPublished]="target.justPublished" [run]="runClose"
+        (closed)="cycleClose.set(null)" (ready)="closeReady.set($event)" />
+    }
+    <vv-whole-chat (leave)="leaveChat()" />
+    <vv-calendar [workId]="calendarWork()" [hidden]="!calendarOpen()" (openPart)="openCalendarPart($event)" (openChanges)="openCalendarChanges($event)" (approve)="approveFromCalendar($event)" />
     </div>
+    <!-- What other programs changed is told over the foot of the centre, whatever stands there; in focus mode it waits. -->
+    <div class="outside" [hidden]="focused()"><vv-outside-card (openText)="openOutside($event)" (openList)="listOutside()" /></div>
     <!-- The panel stands beside the editor, the resume included (owner decision 2026-12-11), and beside the map, which puts the detail of what is chosen there (PropModelo). The other places open without it until the author opens it. -->
     @if (panelAllowed()) {
       <vv-column-handle column="panel" [hidden]="!panelOpen()" />
-      <vv-panel [hidden]="!panelOpen()" />
+      <vv-panel [hidden]="!panelOpen()" (openText)="openOutside($event)" />
     }
   </div>
-  <vv-status-bar [hidden]="focused()" (openRoot)="openViewRoot($event)" (openPlace)="openPlace($event)" />
+  <vv-status-bar [hidden]="focused()" [closingCycle]="cycleClose() !== null" [closeReady]="closeReady()" (openRoot)="openViewRoot($event)" (openPlace)="openPlace($event)" />
   @if (focused()) {
-    <div class="focus-bottom"><ki-kbd size="sm" [keys]="focusCopy.escape" /> {{ focusCopy.back }}</div>
+    <vv-focus-assistant [(open)]="assistantOpen" [(quiet)]="quiet" (leave)="leaveFocus()" (toPanel)="openInPanel()" />
+    <div class="focus-bottom"><ki-kbd size="sm" [keys]="focusCopy.escape" /> {{ assistantOpen() && !chat.noAi() ? focusCopy.closeAssistant : focusCopy.back }}</div>
   }
 </div>
-@if (cycleClose(); as target) {
-  <vv-cycle-close [workId]="target.workId" [work]="title()" [branch]="target.branch" [justPublished]="target.justPublished" [run]="runClose"
-    (closed)="cycleClose.set(null)" (backToLibrary)="close()" (openMap)="cycleClose.set(null); toggleMap()" (openMetrics)="cycleClose.set(null); toggleMetrics()" />
-} @else if (publication(); as target) {
-  <vv-publication-dialogs [workId]="target.workId" [branch]="target.branch" [outputsOnly]="target.outputsOnly" (closed)="closePublish()" (published)="closePublish(); openCycleClose(true)" />
+@if (publication(); as target) {
+  <vv-publication-dialogs [workId]="target.workId" [branch]="target.branch" [outputsOnly]="target.outputsOnly" (closed)="closePublish()" (published)="closePublish(); openCycleClose(true)" (review)="reviewInstead()" />
 } @else if (drafts.requestDialog()) {
   <vv-draft-dialog />
-} @else if (review.dialog(); as target) {
-  <vv-review-dialog [branch]="target.branch" [lenses]="target.reviewLenses" />
 } @else if (branchDialogs.open(); as dialog) {
   <vv-branch-dialog [dialog]="dialog" />
 } @else if (store.conflict()) {
@@ -72,5 +76,7 @@
 } @else if (store.roots.dialog(); as dialog) {
   <vv-root-dialog [dialog]="dialog" />
 }
+<vv-add-to-root />
+<vv-toast [text]="approval.notice()?.text ?? null" [icon]="approval.notice()?.icon ?? null" [action]="approval.notice()?.action ?? null" (acted)="approval.notice()?.act?.()" />
 <vv-toast [text]="branchDialogs.notice()?.text ?? null" [action]="branchDialogs.notice()?.action ?? null"
   (acted)="branchDialogs.notice()?.undo?.(); branchDialogs.dismiss()" />

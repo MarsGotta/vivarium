@@ -16,6 +16,8 @@ pub(super) struct Tree {
     pub(super) nodes: Vec<Node>,
     /// The prose of each branch, without its front matter.
     pub(super) bodies: Vec<Option<String>>,
+    /// The story day each branch's front matter says it starts on.
+    pub(super) starts: Vec<Option<String>>,
     pub(super) narrators: Narrators,
     /// Whether each branch is a unit: published by its type, or a text when the work publishes nothing.
     pub(super) unit: Vec<bool>,
@@ -26,13 +28,24 @@ pub(super) struct Tree {
 impl Tree {
     pub(super) fn read(work: &Path, directory: &Directory, kit: &Kit) -> Self {
         let nodes = tree::scan_open(directory, kit);
-        let bodies = nodes
+        let key = crate::kit::scenes(kit).timeline.starts_key;
+        let sources: Vec<Option<String>> = nodes
             .iter()
             .map(|node| {
                 let bytes = directory.read(Path::new(&node.id)).ok()?;
-                let source = String::from_utf8(bytes).ok()?;
-                Some(split(&source).body.to_owned())
+                String::from_utf8(bytes).ok()
             })
+            .collect();
+        let starts = sources
+            .iter()
+            .map(|source| {
+                let front = split(source.as_deref()?).front;
+                vivarium_core::field(front, &key).filter(|day| vivarium_core::is_iso_date(day))
+            })
+            .collect();
+        let bodies = sources
+            .iter()
+            .map(|source| Some(split(source.as_deref()?).body.to_owned()))
             .collect();
         let publishes = nodes.iter().any(|node| kit.is_publishable(&node.level.id));
         let unit = nodes
@@ -50,6 +63,7 @@ impl Tree {
         Self {
             nodes,
             bodies,
+            starts,
             narrators,
             unit,
             resume,
@@ -148,7 +162,7 @@ pub(super) fn code(tree: &Tree, unit: usize, group: Option<usize>) -> String {
 }
 
 /// The heading of a station over its strip: «Episodio 4 · La carta perdida», or its label.
-pub(super) fn heading(node: &Node) -> String {
+pub(crate) fn heading(node: &Node) -> String {
     match (node.number, node.title.as_deref()) {
         (Some(number), Some(title)) => format!("{} · {title}", node.level.label_for(number)),
         (Some(number), None) => node.level.label_for(number),

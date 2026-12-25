@@ -1,0 +1,45 @@
+:host {
+  display: block;
+}
+
+label {
+  display: block;
+}
+
+input {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  color: inherit;
+}
+
+.kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.kinds .vv-chip {
+  min-height: 28px;
+}
+
+.alias {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+small {
+  display: block;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--vv-ink-3);
+}
+
+.born {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--vv-ink-2);
+}

@@ -26,5 +26,5 @@
     <ki-button variant="secondary" size="sm" (click)="reload()">{{ copy.retry }}</ki-button>
   </div>
 } @else if (data.isLoading()) {
-  <div class="dw-wrap state"><p class="vv-meta" role="status">{{ copy.loading }}</p></div>
+  <vv-wait class="dw-wrap" shape="today" [label]="copy.loading" (retry)="reload()" />
 }

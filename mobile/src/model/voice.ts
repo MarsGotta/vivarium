@@ -1,40 +1,65 @@
-// Tu voz: the author's voice as the engine reads it from her space. The rules are the desktop's (`ui/src/rules/voice.ts`).
-import { fill } from '@ui/copy/es';
-import type { GapFrequency, VoiceKindView, VoiceLog, VoiceView } from '@engine/bindings';
+// Tu voz (P14): the author's voice as the engine reads it from her space, and what the touch screens draw of it. The rules are the
+// desktop's (`ui/src/rules/voice.ts`).
+import type { Block, BlockEdit, Run, VoiceExample, VoiceGap, VoiceKindView, VoiceLog, VoicePassage, VoiceTrait, VoiceView } from '@engine/bindings';
+import { es, fill } from '@ui/copy/es';
 import { gapFrequency, leadIn, logText, voiceDay, voiceExample } from '@ui/rules/voice';
-
-import { voiceCopy } from './notebook-copy';
+import { markdownLine } from '@ui/rules/markdown';
 
 export function parseVoice(json: string): VoiceView {
   return JSON.parse(json) as VoiceView;
 }
 
-export interface TraitRow {
-  /** The bold opening words of a trait, or the whole line. */
-  readonly title: string;
-  /** What follows them, quiet and small. */
-  readonly detail: string | null;
+const plain = (run: Run): boolean => !run.bold && !run.italic && !run.strike && !run.code && !run.link;
+
+/**
+ * A field of the voice as the plain text the phone can edit without losing anything: one line for each paragraph. Null when it holds
+ * what a plain field would drop (formatting, a list, a quote), and it is then only read here.
+ */
+export function fieldText(blocks: readonly Block[]): string | null {
+  const lines = blocks.map((block) => (block.kind === 'paragraph' && block.runs.every(plain) ? block.runs.map((run) => run.text).join('') : null));
+  return lines.every((line) => line !== null) ? lines.join('\n') : null;
 }
 
-export function traitRows(kind: VoiceKindView): TraitRow[] {
-  return kind.traits.map((trait) => {
-    const line = leadIn(trait);
-    return line.lead ? { title: line.lead.replace(/\.$/, ''), detail: line.rest || null } : { title: line.rest, detail: null };
-  });
+/** What `text` writes over `blocks`: a paragraph for each line that says something, keeping the ids of those that were there. */
+export function fieldEdits(blocks: readonly Block[], text: string): BlockEdit[] {
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '')
+    .map((line, at) => ({ kind: 'paragraph', id: blocks[at]?.id ?? null, runs: [{ text: line, bold: false, italic: false, strike: false, code: false, link: null }] }));
 }
 
-export interface PassageCard {
-  readonly text: string;
-  /** «Capítulo 5 (I) · marcado el 14 dic». */
-  readonly meta: string;
+/** The runs of a field that is only read here, block by block. */
+export function fieldRuns(blocks: readonly Block[], markdown: string): readonly (readonly Run[])[] {
+  return blocks.every((block) => block.kind === 'paragraph')
+    ? blocks.map((block) => (block.kind === 'paragraph' ? block.runs : []))
+    : [[{ text: markdownLine(markdown), bold: false, italic: false, strike: false, code: false, link: null }]];
 }
 
-/** The passages she marked as «esto es», newest first. */
-export function passageCards(kind: VoiceKindView, year: number): PassageCard[] {
-  return [...kind.passages].reverse().map((passage) => ({
-    text: passage.text,
-    meta: fill(voiceCopy.marked, { place: passage.place, day: voiceDay(passage.date, year) }),
-  }));
+export function traitName(item: VoiceTrait): string {
+  return markdownLine(item.name).replace(/\.$/, '');
+}
+
+/** What stands under a trait's name in the list: that she wants to change it, or how it is. */
+export function traitLine(item: VoiceTrait): string | null {
+  if (item.change) return es.voice.change;
+  return markdownLine(item.how.split('\n')[0] ?? '') || null;
+}
+
+/** «8 (II) · publicada»: where an example comes from, and what happened to it there. */
+export function exampleMeta(example: VoiceExample, year: number): string {
+  const place = example.at?.label || example.label;
+  const moved = example.at?.moved;
+  if (moved) return `${place} · ${fill(es.voice.changed, { day: voiceDay(moved.date, year) })}`;
+  return example.at?.published ? `${place} · ${es.voice.published}` : place;
+}
+
+/** «8 (III) · marcado el 14 dic». */
+export function passageMeta(passage: VoicePassage, year: number): string {
+  const place = passage.at?.label || passage.place;
+  const moved = passage.at?.moved;
+  if (moved) return `${place} · ${fill(es.voice.changed, { day: voiceDay(moved.date, year) })}`;
+  return fill(es.voice.markedOn, { place, day: voiceDay(passage.date, year) });
 }
 
 export interface GapCard {
@@ -45,29 +70,27 @@ export interface GapCard {
   readonly meta: string;
 }
 
+/** La distancia: what she wants to change, then what the closes keep finding. */
 export function gapCards(kind: VoiceKindView): GapCard[] {
-  return kind.gaps.map((gap) => {
-    const shown = voiceExample(gap.text, gap.cut);
-    return { title: leadIn(gap.title).rest, ...shown, meta: gap.frequency ? gapFrequency(gap.frequency as GapFrequency) : gap.place };
-  });
+  const wanted = kind.items
+    .filter((item) => item.change)
+    .map((item) => ({ title: traitName(item), before: markdownLine(item.examples[0]?.text ?? item.how), cut: '', after: '', meta: es.voice.wantsChange }));
+  const found = kind.gaps.map((gap: VoiceGap) => ({
+    title: leadIn(gap.title).rest,
+    ...voiceExample(gap.text, gap.cut),
+    meta: gap.frequency ? gapFrequency(gap.frequency) : gap.place,
+  }));
+  return [...wanted, ...found];
 }
 
 export interface LogRow {
   readonly text: string;
   /** «14 dic», «sep». */
   readonly day: string;
+  /** The id «Volver a esta» puts back, when there is one. */
+  readonly restore: string | null;
 }
 
 export function logRows(log: readonly VoiceLog[], year: number): LogRow[] {
-  return log.map((entry) => ({ text: logText(entry.kind, entry.text).replace(/\.$/, ''), day: voiceDay(entry.date, year) }));
-}
-
-/** The kinds of writing she has a voice for: all of them, with their names. */
-export function hasVoice(kind: VoiceKindView): boolean {
-  return kind.traits.length > 0 || kind.declared.length > 0 || kind.passages.length > 0 || kind.gaps.length > 0;
-}
-
-/** The text a trait list is edited as: one trait for each line, as the desktop edits it. */
-export function traitsText(kind: VoiceKindView): string {
-  return kind.traits.join('\n');
+  return log.map((entry) => ({ text: markdownLine(logText(entry.kind, entry.text)).replace(/\.$/, ''), day: voiceDay(entry.date, year), restore: entry.restore }));
 }

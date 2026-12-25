@@ -42,6 +42,16 @@ const NEVER_TOUCHED: [&str; 3] = ["AGENTS.md", "CLAUDE.md", ".remember"];
 /// Files of a folder of texts that are not texts of the work.
 const NOT_TEXTS: [&str; 2] = ["index.md", "README.md"];
 
+/// Whether a folder of the space is the author's own layer, or one that is never touched: it is no work to add.
+pub(crate) fn is_the_authors_own(name: &str) -> bool {
+    NOT_WORKS.contains(&name) || NEVER_TOUCHED.contains(&name)
+}
+
+/// Whether a folder holds works, one for each folder inside it.
+pub(crate) fn holds_works(name: &str) -> bool {
+    WORK_FOLDERS.contains(&name)
+}
+
 /// What a work is made of, in the space.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]

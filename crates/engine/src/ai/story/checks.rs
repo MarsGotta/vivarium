@@ -1,5 +1,5 @@
 //! `read_scene_checks`, and the scene side of `read_knowledge`: the scenes in story order with the
-//! warnings Comprobar shows about their times and about who knows what, and the ledger at one scene.
+//! warnings Revisar shows about their times and about who knows what, and the ledger at one scene.
 //! Everything is computed by Vivarium from the author's files; what the agents conclude from it stays
 //! a proposal.
 
@@ -292,6 +292,6 @@ pub(super) fn ledger_at(
         "factsTotal": total,
         "restrictedNicknames": nicknames_at(ctx, &study, &book, spot),
         "warnings": mine.iter().map(|w| warning(ctx, w)).collect::<Vec<_>>(),
-        "note": "Computed from the roots' known-by and alias-used-by lines and the scenes' order in the telling. An indirect use (a character acting on what they could not know, without naming it) is yours to judge; propose a comment only with the exact quote.",
+        "note": "Computed from the roots' known-by and alias-used-by lines and the scenes' order in the telling; an entry that only suspects counts as not knowing. An indirect use (a character acting on what they could not know, without naming it) is yours to judge; propose a comment only with the exact quote.",
     }))
 }

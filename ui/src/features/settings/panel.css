@@ -76,7 +76,8 @@
   border: 0;
   background: transparent;
   font: inherit;
-  font-size: var(--vv-text-sm);
+  /* AjustesSecciones: the choices at 12, one step under the lines of Ajustes (whose «small» is 13). */
+  font-size: 12px;
   padding: 4px 12px;
   border-radius: var(--vv-r-sm);
   color: var(--vv-ink-2);

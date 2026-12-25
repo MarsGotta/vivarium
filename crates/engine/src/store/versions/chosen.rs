@@ -3,7 +3,7 @@
 //! It holds the branch's file as it is on disk, even when an earlier version already holds those bytes:
 //! the marker in its message is what lists it for that branch.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::named::scoped_path;
 use super::{
@@ -42,38 +42,71 @@ pub(crate) fn record_with(
         Some(bytes) => bytes,
         None => work.read(branch).ok()?,
     };
-    let version = prepare(
-        &git,
-        work,
-        &SavedFile::new(&work.path().join(branch), bytes),
-        &path,
-        subject,
-        date,
-    )?;
+    let file = SavedFile::new(&work.path().join(branch), bytes);
+    let version = prepare(&git, work, &[(path, file)], (subject, date), true)?;
+    version.publish(&git, lock, |_| {}, true)
+}
+
+/// Records in one version called `subject` what the files of a work hold now, each with its bytes, or none when it is gone. Like
+/// `record_with` it does not write them, and lists the version for each of them. A file that is as the last version has it is left out.
+pub(crate) fn record_together(
+    root: &Path,
+    work: &Directory,
+    files: &[(PathBuf, Option<Vec<u8>>)],
+    subject: &str,
+    date: &str,
+) -> Option<String> {
+    let git = Git::new(root);
+    let scope = inside(root, work.path())?;
+    if files.is_empty() || !git.keeps() || !git.idle() || !work.is_current() {
+        return None;
+    }
+    let files: Vec<(String, SavedFile)> = files
+        .iter()
+        .filter_map(|(path, bytes)| {
+            let whole = work.path().join(path);
+            let file = match bytes {
+                Some(bytes) => SavedFile::new(&whole, bytes.clone()),
+                None => SavedFile::removed(&whole),
+            };
+            Some((scoped_path(&scope, path)?, file))
+        })
+        .collect();
+    let lock = IndexLock::new(&git)?;
+    let version = prepare(&git, work, &files, (subject, date), false)?;
     version.publish(&git, lock, |_| {}, true)
 }
 
 fn prepare(
     git: &Git,
     work: &Directory,
-    file: &SavedFile,
-    path: &str,
-    subject: &str,
-    date: &str,
+    files: &[(String, SavedFile)],
+    (subject, date): (&str, &str),
+    unchanged: bool,
 ) -> Option<Prepared> {
     let head = Head::read(git)?;
     let scratch = Scratch::new(git)?;
     let index = scratch.index();
     let mut before = base_tree(git, &index, head.oid.as_deref())?;
-    let changes = changes_of(git, [(path, file)], &mut before, true)?;
+    let named = files.iter().map(|(path, file)| (path.as_str(), file));
+    let changes = changes_of(git, named, &mut before, unchanged)?;
+    if changes.is_empty() {
+        return None;
+    }
     stage_changes(git, &index, &changes)?;
     let tree = tree_of(git, &index)?;
+    let changed = |path: &str| changes.iter().any(|change| change.path == path.as_bytes());
+    let markers: Vec<String> = files
+        .iter()
+        .filter(|(path, _)| changed(path))
+        .map(|(path, _)| marker(path))
+        .collect();
     let id = commit(
         git,
         &tree,
         head.oid.as_deref(),
         subject,
-        Some(&marker(path)),
+        Some(&markers.join("\n")),
         Some(date),
     )?;
     work.is_current().then_some(Prepared {

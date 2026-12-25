@@ -1,35 +1,67 @@
-// Plain TypeScript, no framework: the sentences the check panel builds from the slips it was given.
-// The count line names only the kinds that are present, in the order the canvas lists them.
+// Plain TypeScript, no framework: the words of what Vivarium sees in a part by itself, without AI (Revisar, «Al momento»).
 import { es, fill } from '../copy/es';
 import type { NormKind, NormSlip } from '../engine/bindings';
 
-const ORDER: readonly NormKind[] = ['dash', 'quotes', 'opening', 'dots', 'space'];
-
-function label(kind: NormKind, count: number): string {
-  switch (kind) {
-    case 'dash':
-      return count === 1 ? es.norm.raya : es.norm.rayas;
-    case 'quotes':
-      return es.norm.comillas;
-    case 'opening':
-      return count === 1 ? es.norm.opening : es.norm.openings;
-    case 'dots':
-      return es.norm.dots;
-    case 'space':
-      return es.norm.space;
-  }
+/** A misspelling with the correction the checker would write, by the word it is about; the fix leaves out the ones with none. */
+export interface Misspelling {
+  readonly word: string;
+  readonly correction: string | null;
 }
 
-/** "Norma: 2 guiones en vez de raya, 1 comillas rectas" as PropComprobar words it, or "Norma" when there are none (its row then says «en orden» at its right). */
-export function normLine(slips: readonly NormSlip[]): string {
-  if (slips.length === 0) return es.norm.clean;
-  const parts = ORDER.map((kind) => ({ kind, count: slips.filter((slip) => slip.kind === kind).length }))
-    .filter((part) => part.count > 0)
-    .map((part) => `${part.count} ${label(part.kind, part.count)}`);
-  return `${es.norm.clean}: ${parts.join(', ')}`;
+/** One of the things «Uno a uno» goes through: a misspelling or a slip of the norm. */
+export type Slip =
+  | { readonly kind: 'spelling'; readonly word: string; readonly correction: string }
+  | { readonly kind: 'norm'; readonly slip: NormSlip };
+
+/** What names a slip of the norm from one check to the next, so that one the author left stays left while the text around it is the same. */
+export function slipKey(slip: NormSlip, before: string): string {
+  return `${slip.kind}:${before}`;
 }
 
-/** The fix button: "Arreglar los 3". */
+/** Where what somebody says with a dash ends: before the next dash, or with its sentence. */
+const SAID = /\s[-–—]|[.!?…]+["»”']?(?=\s|$)|\n/;
+
+/** What is marked in the text for a slip, in its block's offsets: a dash marks the words it opens, as a lone dash is hardly seen. */
+export function markedRange(slip: Pick<NormSlip, 'kind' | 'markStart' | 'markEnd'>, text: string): [number, number] {
+  if (slip.kind !== 'dash') return [slip.markStart, slip.markEnd];
+  const end = SAID.exec(text.slice(slip.markEnd));
+  if (!end) return [slip.markStart, text.length];
+  const closing = /^\s/.test(end[0]) ? 0 : end[0].length;
+  return [slip.markStart, slip.markEnd + end.index + closing];
+}
+
+/** «1 falta», «3 avisos», or «en orden» when there is nothing. */
+export function countLine(count: number, words: { readonly one: string; readonly many: string }): string {
+  if (count === 0) return es.norm.inOrder;
+  return count === 1 ? words.one : fill(words.many, { n: String(count) });
+}
+
+/** The button that corrects everything at once: «Arreglar los 4», or «Arreglar» when there is only one. */
 export function fixLabel(count: number): string {
-  return fill(es.norm.fix, { n: String(count) });
+  return count === 1 ? es.norm.fixOne : fill(es.norm.fix, { n: String(count) });
+}
+
+/** «Rayas y comillas · 2 de 3»: what the author is on, and where it stands among those of its row of the panel. */
+export function stepTitle(slips: readonly Slip[], at: number): string {
+  const current = slips[at];
+  if (!current) return '';
+  const row = slips.filter(({ kind }) => kind === current.kind);
+  return fill(es.norm.step, {
+    row: current.kind === 'spelling' ? es.norm.spelling : es.norm.marks,
+    n: String(row.indexOf(current) + 1), total: String(row.length),
+  });
+}
+
+/** Why a slip is one, in a sentence: «El diálogo se abre con raya, no con guion.». */
+export function whyLine(slip: Slip): string {
+  if (slip.kind === 'spelling') return es.norm.why.spelling;
+  return es.norm.why[slip.slip.kind satisfies NormKind];
+}
+
+/** How the sentences of a part go: all much alike, or varied. Lengths in words. */
+export function rhythmLine(lengths: readonly number[]): string {
+  if (lengths.length < 2) return es.norm.rhythmEven;
+  const mean = lengths.reduce((total, length) => total + length, 0) / lengths.length;
+  const spread = Math.sqrt(lengths.reduce((total, length) => total + (length - mean) ** 2, 0) / lengths.length);
+  return spread >= mean / 3 ? es.norm.rhythmVaried : es.norm.rhythmEven;
 }

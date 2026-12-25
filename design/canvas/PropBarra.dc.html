@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Pieza · Barra de la ventana</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.pb-crumb{display:flex;align-items:center;gap:6px;min-width:0;font-size:13px;color:var(--vv-ink-2);white-space:nowrap;overflow:hidden}
+.pb-crumb b{font-weight:600;color:var(--vv-ink)}
+.pb-sep{width:1px;height:20px;background:var(--vv-line-2);margin:0 6px}
+</style>
+</helmet>
+<header class="vv-window" style="width: 100%; min-height: 52px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 0 12px 0 18px;">
+  <div class="vv-lights" aria-hidden="true" style="margin-right: 14px;"><span></span><span></span><span></span></div>
+  <ki-icon-button variant="quaternary" size="sm" label="Mostrar u ocultar el lateral (⌃⌘S)"><ki-icon name="panel-left"></ki-icon></ki-icon-button>
+  <ki-icon-button variant="quaternary" size="sm" label="Atrás (⌘[)"><ki-icon name="chevron-left"></ki-icon></ki-icon-button>
+  <ki-icon-button variant="quaternary" size="sm" label="Adelante (⌘])"><ki-icon name="chevron-right"></ki-icon></ki-icon-button>
+  <nav aria-label="Dónde estás" class="pb-crumb" style="margin-left: 6px; flex: 0 1 auto;">
+    <b>{{obra}}</b><span aria-hidden="true" style="color: var(--vv-ink-3);">/</span><span>{{crumb}}</span>
+  </nav>
+  <div style="flex: 1 1 auto;"></div>
+  <sc-if value="{{ conVistas }}" hint-placeholder-val="{{ true }}"><nav aria-label="Vistas de la obra" style="display: flex; gap: 2px; align-items: center;">
+    <sc-if value="{{ enMapa }}" hint-placeholder-val="{{ false }}"><button type="button" class="vv-chip" aria-pressed="true" style="min-height: 28px; border-radius: 6px; padding: 0 10px;"><ki-icon name="waypoints"></ki-icon>Mapa</button></sc-if><sc-if value="{{ noMapa }}" hint-placeholder-val="{{ true }}"><ki-button variant="quaternary" size="sm" href="Mapa.dc.html"><ki-icon slot="start" name="waypoints"></ki-icon>Mapa</ki-button></sc-if>
+    <sc-if value="{{ enMetricas }}" hint-placeholder-val="{{ false }}"><button type="button" class="vv-chip" aria-pressed="true" style="min-height: 28px; border-radius: 6px; padding: 0 10px;"><ki-icon name="chart-column"></ki-icon>Métricas</button></sc-if><sc-if value="{{ noMetricas }}" hint-placeholder-val="{{ true }}"><ki-button variant="quaternary" size="sm" href="Metricas.dc.html"><ki-icon slot="start" name="chart-column"></ki-icon>Métricas</ki-button></sc-if>
+  </nav></sc-if>
+  <sc-if value="{{ conAcciones }}" hint-placeholder-val="{{ true }}"><span class="pb-sep" aria-hidden="true"></span></sc-if>
+  <sc-if value="{{ esParte }}" hint-placeholder-val="{{ true }}">
+    <div role="toolbar" aria-label="Acciones de la parte" style="display: flex; gap: 2px; align-items: center;">
+      <sc-if value="{{ revisando }}" hint-placeholder-val="{{ false }}"><button type="button" class="vv-chip" aria-pressed="true" style="min-height: 28px; border-radius: 6px; padding: 0 10px;"><ki-icon name="list-checks"></ki-icon>Revisar</button></sc-if><sc-if value="{{ noRevisando }}" hint-placeholder-val="{{ true }}"><ki-button variant="quaternary" size="sm" href="Revisar.dc.html"><ki-icon slot="start" name="list-checks"></ki-icon>Revisar</ki-button></sc-if>
+      <ki-button variant="quaternary" size="sm" disabled="{{sinia}}"><ki-icon slot="start" name="pen-line"></ki-icon>Borrador</ki-button>
+      <ki-button variant="primary" size="sm" style="margin-left: 6px;">Marcar como publicada</ki-button>
+    </div>
+  </sc-if>
+  <sc-if value="{{ esPublicada }}" hint-placeholder-val="{{ false }}">
+    <div role="toolbar" aria-label="Acciones de la parte" style="display: flex; gap: 2px; align-items: center;">
+      <ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="list-checks"></ki-icon>Revisar</ki-button>
+      <ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="clipboard-copy"></ki-icon>Copiar para publicar</ki-button>
+    </div>
+  </sc-if>
+  <sc-if value="{{ esRaiz }}" hint-placeholder-val="{{ false }}">
+    <div role="toolbar" aria-label="Acciones de la raíz" style="display: flex; gap: 2px; align-items: center;">
+      <ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="sparkles"></ki-icon>Preguntar a la IA</ki-button>
+    </div>
+  </sc-if>
+  <sc-if value="{{ esDocumento }}" hint-placeholder-val="{{ false }}">
+    <div role="toolbar" aria-label="Acciones del documento" style="display: flex; gap: 6px; align-items: center;">
+      <div class="vv-seg" role="group" aria-label="Cómo ver el documento" style="width: 168px;">
+        <button type="button" aria-pressed="{{docVista}}"><ki-icon name="layout-dashboard"></ki-icon>Vista</button>
+        <button type="button" aria-pressed="{{docTexto}}"><ki-icon name="text"></ki-icon>Texto</button>
+      </div>
+      <ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="sparkles"></ki-icon>Preguntar a la IA</ki-button>
+    </div>
+  </sc-if>
+  <sc-if value="{{ esEscaleta }}" hint-placeholder-val="{{ false }}">
+    <div role="toolbar" aria-label="Acciones de la escaleta" style="display: flex; gap: 6px; align-items: center;">
+      <div class="vv-seg" role="group" aria-label="Cómo ver la escaleta" style="width: 264px;">
+        <button type="button" aria-pressed="{{escRec}}"><ki-icon name="route"></ki-icon>Recorrido</button>
+        <button type="button" aria-pressed="{{escTab}}"><ki-icon name="columns-3"></ki-icon>Tablero</button>
+        <button type="button" aria-pressed="false"><ki-icon name="text"></ki-icon>Texto</button>
+      </div>
+      <ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="plus"></ki-icon>Episodio</ki-button>
+    </div>
+  </sc-if>
+  <sc-if value="{{ esCuaderno }}" hint-placeholder-val="{{ false }}">
+    <ki-button variant="secondary" size="sm"><ki-icon slot="start" name="plus"></ki-icon>Nueva entrada</ki-button>
+  </sc-if>
+  <ki-icon-button variant="quaternary" size="sm" label="Más" style="margin-left: 2px;"><ki-icon name="ellipsis"></ki-icon></ki-icon-button>
+  <sc-if value="{{ inspector }}" hint-placeholder-val="{{ true }}">
+    <button type="button" class="vv-chip" aria-pressed="true" aria-label="Ocultar el panel (⌥⌘0)" style="min-height: 28px; width: 32px; padding: 0; justify-content: center; border-radius: 6px;"><ki-icon name="panel-right"></ki-icon></button>
+  </sc-if>
+  <sc-if value="{{ sinInspector }}" hint-placeholder-val="{{ false }}">
+    <ki-icon-button variant="quaternary" size="sm" label="Mostrar el panel (⌥⌘0)"><ki-icon name="panel-right"></ki-icon></ki-icon-button>
+  </sc-if>
+</header>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"obra": {"editor": "text", "default": "Tidewater"}, "crumb": {"editor": "text", "default": "4 · La carta perdida / 8 · Nora / Parte (III)"}, "acciones": {"editor": "enum", "options": ["parte", "publicada", "raiz", "vista", "cuaderno", "documento", "texto", "escaleta", "tablero", "version", "ninguna"], "default": "parte"}, "inspector": {"editor": "boolean", "default": false}, "revisando": {"editor": "boolean", "default": false}, "vista": {"editor": "enum", "options": ["ninguna", "mapa", "metricas"], "default": "ninguna"}, "sinia": {"editor": "boolean", "default": false}, "$preview": {"width": 1440, "height": 52}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const a = this.props.acciones ?? 'parte';
+    const t = (v) => v === true || v === 'true';
+    const rev = t(this.props.revisando);
+    const v = this.props.vista ?? 'ninguna';
+    const ins = t(this.props.inspector);
+    return {
+      crumb: this.props.crumb ?? '4 · La carta perdida / 8 · Nora / Parte (III)',
+      esParte: a === 'parte', esPublicada: a === 'publicada', esRaiz: a === 'raiz', esCuaderno: a === 'cuaderno', esDocumento: a === 'documento' || a === 'texto', esEscaleta: a === 'escaleta' || a === 'tablero',
+      escRec: String(a === 'escaleta'), escTab: String(a === 'tablero'), obra: this.props.obra ?? 'Tidewater',
+      revisando: rev, noRevisando: !rev, sinia: t(this.props.sinia) ? '' : undefined,
+      enMapa: v === 'mapa', noMapa: v !== 'mapa', enMetricas: v === 'metricas', noMetricas: v !== 'metricas',
+      conVistas: (this.props.obra ?? 'Tidewater') === 'Tidewater', docVista: String(a !== 'texto'), docTexto: String(a === 'texto'), conAcciones: !['vista', 'version', 'ninguna'].includes(a) && (this.props.obra ?? 'Tidewater') === 'Tidewater',
+      inspector: ins, sinInspector: !ins,
+    };
+  }
+}
+</script>
+</body>
+</html>

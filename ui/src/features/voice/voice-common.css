@@ -1,0 +1,17 @@
+.vz-row { display: flex; gap: 10px; align-items: flex-start; width: 100%; padding: 11px 0; border: 0; border-top: 1px solid var(--vv-line); background: transparent; font: inherit; font-size: 13px; line-height: 20px; color: inherit; text-align: left; cursor: pointer; }
+.vz-row b { display: block; font-weight: 600; color: var(--vv-ink); }
+.vz-row > span { color: var(--vv-ink-2); min-width: 0; }
+.vz-row > ki-icon { width: 14px; height: 14px; margin: 3px 0 0 auto; color: var(--vv-ink-3); flex: none; }
+.vz-chip { display: block; width: fit-content; margin-top: 4px; padding: 0 6px; border-radius: 10px; min-height: 20px; line-height: 20px; font-size: 11px; font-weight: 400; font-style: normal; background: var(--vv-hilo-2-bg); color: var(--vv-hilo-2); }
+.vz-q { margin: 0; padding: 10px 14px; border-radius: 8px; background: var(--vv-moss-wash); font-family: var(--vv-font-prose); font-size: 15px; line-height: 24px; color: var(--vv-ink); }
+.vz-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
+.vz-h h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.vz-lab { display: flex; align-items: baseline; gap: 8px; margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--vv-ink-2); }
+.vz-lab span { font-weight: 400; color: var(--vv-ink-3); }
+.vz-pas { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: start; padding: 10px 6px 10px 14px; border-radius: 8px; background: var(--vv-moss-wash); }
+.vz-pas p { margin: 0; font-family: var(--vv-font-prose); font-size: 15px; line-height: 24px; white-space: pre-wrap; }
+.vz-pas small { font-size: 12px; color: var(--vv-ink-3); }
+.vz-pas-actions { display: flex; gap: 6px; margin-top: 8px; }
+.vz-link { margin: 0; padding: 0; border: 0; background: transparent; font: inherit; color: var(--vv-moss); cursor: pointer; text-align: left; }
+.vz-link:hover { color: var(--vv-moss-ink); }
+button:focus-visible, .vz-item:focus-visible { outline: 2px solid var(--vv-moss); outline-offset: 2px; }

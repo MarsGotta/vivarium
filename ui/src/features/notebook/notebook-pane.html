@@ -1,34 +1,40 @@
 <main class="notebook-paper" [attr.aria-label]="title()">
   <div class="notebook-card" [class.page]="page() !== null">
+    @if (!own()) {
     <header class="notebook-header">
       <p class="vv-meta notebook-type"><ki-icon class="type-icon" name="notebook" aria-hidden="true" />{{ copy.name }}</p>
       <h1>{{ title() }}</h1>
       @if (hint(); as text) {
         <p class="intro">{{ text }}</p>
       }
-      @if (decisions()) {
-        <div class="filters" role="group" [attr.aria-label]="copy.filter.label">
-          @for (item of filters(); track item.filter) {
-            <button type="button" class="vv-chip" [attr.data-filter]="item.filter" [attr.aria-pressed]="store.filter() === item.filter" (click)="choose(item.filter)">{{ item.label }}</button>
-          }
-        </div>
-      }
     </header>
+    }
 
     @if (store.data.error()) {
       <ki-alert tone="danger" [heading]="copy.loadFailed">
         <ki-button slot="actions" variant="quaternary" size="sm" (click)="store.reload()">{{ copy.retry }}</ki-button>
       </ki-alert>
-    } @else if (!store.data.hasValue()) {
-      <p class="vv-meta" role="status">{{ copy.loading }}</p>
+    } @else if (!store.loaded()) {
+      <vv-wait shape="entries" [label]="copy.loading" (retry)="store.reload()" />
     }
 
     @if (store.issue() === 'create') {
       <ki-alert tone="danger" [heading]="copy.createFailed"></ki-alert>
     }
 
-    @for (section of store.shown(); track section.kind) {
-      <vv-notebook-section [section]="section" [parts]="parts()" [page]="page() !== null" />
+    @switch (own()) {
+      @case ('decision') {
+        @if (page(); as section) { <vv-decisions-page [section]="section" [parts]="parts()" /> }
+      }
+      @case ('revision') {
+        @if (page(); as section) { <vv-revisions-page [section]="section" [parts]="parts()" /> }
+      }
+      @default {
+        @for (section of store.shown(); track section.kind) {
+          <vv-notebook-section [section]="section" [parts]="parts()" [page]="page() !== null" />
+        }
+      }
     }
   </div>
+  <vv-toast [text]="store.notice()?.text ?? null" icon="check" [action]="store.notice()?.undo ? undoLabel : null" (acted)="store.undo()" />
 </main>

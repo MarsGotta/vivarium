@@ -8,6 +8,8 @@ import { quotedExample } from '../../rules/tone-guide';
 import { ConnectionsStore } from '../../state/connections.store';
 import { WorkStore } from '../../state/work.store';
 import { InPlace } from './in-place';
+import { Waits } from '../../shared/waits';
+import { Thinking } from '../../shared/thinking';
 
 /** How many heads the section shows until the author asks to see them all. */
 const SHOWN = 4;
@@ -20,7 +22,7 @@ const SHOWN = 4;
 @Component({
   selector: 'vv-tone-head',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, InPlace],
+  imports: [KiButton, KiIcon, InPlace, Thinking, Waits],
   template: `
     <article class="dn-head" [attr.data-h]="head().thread" [vvInPlace]="head().blockId">
       <h3><span class="vv-ini" aria-hidden="true">{{ initials() }}</span>{{ head().name }}</h3>
@@ -42,19 +44,16 @@ const SHOWN = 4;
           }
           <span class="acts">
             @if (!proposed.stale) {
-              <ki-button variant="secondary" size="xs" [disabled]="busy()" (click)="accept.emit(proposed)">{{ copy.accept }}</ki-button>
+              <ki-button variant="secondary" size="xs" [waits]="busy()" (click)="accept.emit(proposed)">{{ copy.accept }}</ki-button>
             }
-            <ki-button variant="quaternary" size="xs" [disabled]="busy()" (click)="dismiss.emit(proposed)">{{ copy.dismiss }}</ki-button>
+            <ki-button variant="quaternary" size="xs" [waits]="busy()" (click)="dismiss.emit(proposed)">{{ copy.dismiss }}</ki-button>
           </span>
         </div>
       } @else if (running()) {
-        <div class="dn-ask">
-          <span class="vv-meta" role="status">{{ copy.proposing }}</span>
-          <ki-button variant="quaternary" size="xs" (click)="stop.emit()">{{ copy.stop }}</ki-button>
-        </div>
+        <div class="dn-ask"><vv-thinking line stoppable [says]="copy.proposing" (stopped)="stop.emit()" /></div>
       } @else {
         <div class="dn-ask">
-          <ki-button variant="quaternary" size="xs" [disabled]="busy() || !connected()" [attr.title]="connected() ? null : needsAi" (click)="propose.emit()">
+          <ki-button variant="quaternary" size="xs" [disabled]="!connected()" [waits]="busy()" [attr.title]="connected() ? null : needsAi" (click)="propose.emit()">
             <ki-icon slot="start" name="sparkles" />{{ copy.propose }}
           </ki-button>
           <span class="vv-meta">{{ copy.proposeNote }}</span>

@@ -63,13 +63,14 @@ test('commentmenu-2 · deleting asks first, removes only the record and logs it'
     assert.ok(decisions(space).some(({ kind, commentId }) => kind === 'deleteComment' && commentId === voice.id));
   }));
 
+// Since 24 December 2026 the menu lists the readings, not the finer labels (documento.md, P8).
 test('commentlabels-1 · the Etiquetas menu counts each label and narrows the list to the checked ones', () =>
   withComments(async ({ browser }) => {
     const items = () => browser.execute(() => [...document.querySelectorAll('ki-menu[anchor="comment-labels"] ki-menu-item')]
       .map((item) => [item.textContent.trim(), item.getAttribute('shortcut') ?? item.shortcut, item.checked]));
     await browser.execute(() => document.getElementById('comment-labels').shadowRoot.querySelector('button').click());
-    assert.deepEqual(await items(), [['Continuidad', '0', true], ['Norma', '1', true], ['Oficio', '0', true], ['Voz', '1', true], ['Gusto', '0', true]]);
-    await browser.execute(() => [...document.querySelectorAll('ki-menu[anchor="comment-labels"] ki-menu-item')].find((item) => item.textContent.trim() === 'Voz').shadowRoot.querySelector('[part~="item"]').click());
+    assert.deepEqual(await items(), [['Historia', '0', true], ['Corrección', '1', true], ['Escritura', '1', true], ['Tuyos', '0', true]]);
+    await browser.execute(() => [...document.querySelectorAll('ki-menu[anchor="comment-labels"] ki-menu-item')].find((item) => item.textContent.trim() === 'Escritura').shadowRoot.querySelector('[part~="item"]').click());
     await eventually(() => browser.execute(() => document.querySelectorAll('vv-comment-card').length), (count) => count === 1, { message: 'one card left' });
-    assert.equal((await items()).find(([name]) => name === 'Voz')[2], false);
+    assert.equal((await items()).find(([name]) => name === 'Escritura')[2], false);
   }));

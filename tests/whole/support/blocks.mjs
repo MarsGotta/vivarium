@@ -67,7 +67,7 @@ export const press = (browser, key, mods = []) =>
     const target = document.querySelector('.vv-prose');
     target.focus();
     target.dispatchEvent(new KeyboardEvent('keydown', {
-      key, bubbles: true, cancelable: true, metaKey: mods.includes('meta'), shiftKey: mods.includes('shift'),
+      key, bubbles: true, cancelable: true, metaKey: mods.includes('meta'), shiftKey: mods.includes('shift'), altKey: mods.includes('alt'),
     }));
   }, key, mods);
 
@@ -106,6 +106,9 @@ export const menuOpen = (browser) => browser.execute(() => document.querySelecto
 /** The entries of the open menu, with «(off)» after those that cannot be chosen. */
 export const menuLabels = (browser) =>
   browser.execute(() => [...document.querySelectorAll('.vv-blocks-host ki-menu-item')].map((i) => i.textContent.trim() + (i.disabled ? ' (off)' : '')));
+
+/** The entries of the menu since 24 December (InsertarEstados «El asa de un bloque»), for several blocks or an item of a list. */
+export const ACTIONS = ['Duplicar', 'Subir', 'Bajar', 'Eliminar'];
 
 /** Chooses an entry of the open menu. */
 export async function chooseEntry(browser, label) {

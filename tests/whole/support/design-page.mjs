@@ -44,7 +44,8 @@ export function designHelpers() {
   // The same five regions as ui.mjs: the title bar, the navigator, the editor, the panel and the status bar.
   const FINDERS = {
     titleBar: (e) => e.localName === 'header',
-    navigator: (e) => e.localName === 'nav' && e.getAttribute('aria-label') === 'Navegador del árbol',
+    // PropLateral names it «Lateral del árbol»; the app and the older boards, «Navegador del árbol».
+    navigator: (e) => e.localName === 'nav' && /^(Navegador|Lateral) del árbol$/.test(e.getAttribute('aria-label') ?? ''),
     editor: (e) => e.localName === 'main',
     panel: (e) => e.localName === 'aside' && e.getAttribute('aria-label') === 'Panel',
     statusBar: (e) => e.localName === 'footer',
@@ -464,7 +465,7 @@ export async function openPart2(appearance, { width = 1440, height = 900, prepar
     // so choosing it does not change the editor. These checks start from part 2 once the offer is gone, as writing-15,
     // writing-18, writing-19 and writing-20 say ("opens part 2"). Nothing is waited for where the work has no resume.
     await eventually(
-      () => page(browser, 'shownWords', null),
+      async () => (await page(browser, 'shownWords', 'editor')) ?? [],
       (words) => !showsPhrase(words, 'Dónde estamos') && !words.some((w) => /^Seguir en\b/.test(w)),
       { timeout: 10_000, message: 'the resume offer gone once part 2 is chosen in the navigator (resume-9)' },
     );

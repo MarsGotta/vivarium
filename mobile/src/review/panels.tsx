@@ -1,25 +1,32 @@
-// The review's place on the writing screen: the comments, Comprobar and Mencionar, each in the sheet of the iPhone or the column of the
-// iPad. The chat that shares the comments' segmented control waits for the AI through the Mac: it is drawn and does nothing yet.
-import { useEffect, useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import type { RootCatalogue, RootSummary } from '@engine/bindings';
+// The review's place on the writing screen: the comments, Revisar, Publicar and Mencionar, each in the sheet of the iPhone or the column of
+// the iPad.
+import { useMemo, useState, useRef, type ComponentRef } from 'react';
+import { ScrollView, Pressable, Text, View } from 'react-native';
+import type { CopyReceipt, Gender, RootCatalogue, RootSummary } from '@engine/bindings';
+import { es } from '@ui/copy/es';
+import { copyNotice } from '@ui/rules/phrases';
 
 import { commentsTitle, commentList } from '../model/review';
 import { review as words } from '../model/copy';
 import { usePalette, withAlpha } from '../theme/palette';
 import { IconButton } from '../ui/kit';
-import { publishModel } from '../model/check';
-import { CheckBody, PublishBody } from './check';
+import { openByGroup, publishModel } from '../model/check';
+import type { Outcome } from '../model/waits';
+import { PublishBody, ReviewBody } from './check';
 import { CommentsBody } from './comments';
 import { PhoneSheet, SidePanel } from './frame';
+import type { ChatPlace } from './chat-place';
 import { ChatBody } from './chat';
+import { InsertBody, InsertCard, type InsertBodyProps } from './insert';
 import { MentionBody } from './mention';
+import { AppModal } from '../ui/modal';
 import type { ChatController, Quoted } from './use-chat';
-import type { CheckController, CommentsController } from './use-review';
+import { outcomeOf, type CommentsController, type NowController } from './use-review';
+import type { ReadingController } from './use-reading';
 import type { SpellingController } from './use-spelling';
 import type { usePublish } from './use-review';
 
-export type PanelName = 'comments' | 'check' | 'mention';
+export type PanelName = 'comments' | 'review' | 'publish' | 'mention' | 'insert';
 
 export type CommentsTab = 'chat' | 'comments';
 
@@ -51,18 +58,30 @@ function CommentsSeg({ width, count, tab, onTab }: { width?: number; count: numb
 }
 
 export interface ReviewPanelProps {
+  /** The iPad's chat at the whole screen (E82), where it can be opened, and her place in the conversation. */
+  readonly onWhole?: (() => void) | undefined;
+  readonly place?: ChatPlace | undefined;
   readonly panel: PanelName | null;
   readonly wide: boolean;
   readonly onClose: () => void;
   readonly comments: CommentsController;
-  readonly check: CheckController;
+  readonly now: NowController;
+  readonly reading: ReadingController;
   readonly spelling: SpellingController;
   readonly publish: ReturnType<typeof usePublish>;
   readonly catalogue: RootCatalogue | null;
+  /** The roots were asked for and could not be read. */
+  readonly rootsUnread: boolean;
   /** «Parte (III)». */
   readonly label: string;
-  readonly gender: 'masculine' | 'feminine';
+  /** «parte», and how its words agree with it. */
+  readonly noun: string;
+  readonly gender: Gender;
   readonly published: boolean;
+  /** Whether the part is one that gets published: the AI reads those. */
+  readonly readable: boolean;
+  /** She had words selected when she opened «Revisar»: only those are read. */
+  readonly selected: boolean;
   /** The chat that the Mac's team answers, and what it was opened about. */
   readonly chat: ChatController;
   readonly tab: CommentsTab;
@@ -74,92 +93,136 @@ export interface ReviewPanelProps {
   readonly prefill: string | null;
   /** The part the review is about (`work/part`): what she types in its fields and has not sent is kept for it. */
   readonly hold: string;
-  /** The comments' «Responder» and «Mandar a la IA», and Comprobar's model parts: they ask through the chat. */
+  /** The comments' «Responder» and «Mandar a la IA»: they ask through the chat. */
   readonly onAsk: (text: string, mode: 'send' | 'edit', quote?: Quoted | null) => void;
   readonly onMention: (text: string, root: RootSummary) => void;
+  /** «Insertar»: what the menu knows of the part, the parts to link to, and what was chosen. */
+  readonly insert: Omit<InsertBodyProps, 'wide'>;
   readonly onRoot: (rootId: string) => void;
-  /** «Ir a la falta»: the panel closes and the nth marked word is shown with its menu. */
+  /** The row of the misspellings: the panel closes and the nth marked word is shown with its menu. */
   readonly onGoToSpelling: (index: number) => void;
+  /** «Revisar», from what is still open, and the comments from what a reading left. */
+  readonly onOpen: (panel: 'review' | 'comments') => void;
   /** The part was marked published: its close opens. */
   readonly onMarked: () => void;
-  /** She pressed «Cerrar el ciclo» on a part that was already published. */
-  readonly onCloseCycle: () => void;
+}
+
+/** «Publicar · Parte (III)»: what is said before marking it, with the text ready to copy. */
+function Publish(props: ReviewPanelProps) {
+  const { publish, spelling } = props;
+  const [notice, setNotice] = useState<string | null>(null);
+  const info = publish.info;
+  if (!info) return null;
+  const model = publishModel({
+    info: info.info,
+    label: props.label,
+    gender: props.gender,
+    misspelled: typeof spelling.state.count === 'number' ? spelling.state.count : 0,
+    slips: info.slips,
+    comments: openByGroup(info.comments, props.comments.readings),
+    last: props.reading.last,
+  });
+  const branch = { label: props.label, level: { gender: props.gender, noun: props.noun } } as Parameters<typeof copyNotice>[0];
+  const copy = async (): Promise<Outcome> => {
+    const out = await publish.copy();
+    if (out.kind !== 'done') return { failed: copyNotice(branch, out.kind === 'stale' ? 'outside' : 'failed') };
+    setNotice(copyNotice(branch, out.receipt as CopyReceipt));
+    return undefined;
+  };
+  const confirm = async (): Promise<Outcome> => {
+    const marked = await publish.mark();
+    if (marked === 'done') props.onMarked();
+    return outcomeOf(marked);
+  };
+  return <PublishBody model={model} notice={notice} onCopy={copy} onReview={() => props.onOpen('review')} onConfirm={confirm} />;
 }
 
 export function ReviewPanel(props: ReviewPanelProps) {
-  const { panel, wide, comments, check, publish } = props;
+  const { panel, wide, comments, place } = props;
   const p = usePalette();
-  const [confirming, setConfirming] = useState(false);
-  useEffect(() => {
-    if (panel !== 'check') setConfirming(false);
-  }, [panel]);
   const open = useMemo(() => commentList(comments.cards).open, [comments.cards]);
-  const model = useMemo(() => (publish.info ? publishModel(publish.info, props.label, props.gender) : null), [publish.info, props.label, props.gender]);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const chatting = panel === 'comments' && props.tab === 'chat';
+  const chatId = props.chat?.current?.id;
+  // Her place in the conversation, shared with the whole screen.
+  const list = useMemo(
+    () => (chatting && wide ? place?.list((y) => scroll.current?.scrollTo({ y, animated: false }), () => scroll.current?.scrollToEnd({ animated: false })) : undefined),
+    [place, chatting, wide, chatId],
+  );
 
-  const mark = async () => {
-    if (props.published) {
-      props.onCloseCycle();
-      return;
-    }
-    if (await publish.read()) setConfirming(true);
-  };
-  const confirm = async () => {
-    if (await publish.mark()) {
-      setConfirming(false);
-      props.onMarked();
-    }
-  };
+  if (panel === null) return null;
+
+  if (panel === 'insert' && wide) {
+    return (
+      <AppModal visible transparent animationType="fade" onRequestClose={props.onClose}>
+        <InsertCard onClose={props.onClose}>
+          <InsertBody {...props.insert} wide />
+        </InsertCard>
+      </AppModal>
+    );
+  }
 
   const body =
     panel === 'comments' ? (
       props.tab === 'chat' ? (
-        <ChatBody chat={props.chat} quoted={props.quoted} onClearQuote={props.onClearQuote} onDraft={props.onDraft} prefill={props.prefill} hold={props.hold} />
+        <ChatBody list={list} chat={props.chat} quoted={props.quoted} onClearQuote={props.onClearQuote} onDraft={props.onDraft} prefill={props.prefill} hold={props.hold} />
       ) : (
         <CommentsBody ctl={comments} catalogue={props.catalogue} onRoot={props.onRoot} onAsk={props.onAsk} hold={props.hold} />
       )
-    ) : panel === 'check' ? (
-      confirming && model ? (
-        <PublishBody
-          model={model}
-          busy={publish.busy}
-          trouble={publish.trouble ? words.troubles[publish.trouble] : null}
-          onConfirm={() => void confirm()}
-          onCancel={() => {
-            setConfirming(false);
-            publish.cancel();
-          }}
-        />
-      ) : (
-        <CheckBody ctl={check} spelling={props.spelling.state} onGoToSpelling={props.onGoToSpelling} published={props.published} onMark={() => void mark()} onOpenRoot={props.onRoot} onAsk={props.onAsk} />
-      )
-    ) : panel === 'mention' ? (
-      <MentionBody catalogue={props.catalogue} onPick={props.onMention} />
-    ) : null;
+    ) : panel === 'review' ? (
+      <ReviewBody
+        now={props.now}
+        spelling={props.spelling.state}
+        onGoToSpelling={props.onGoToSpelling}
+        onOpenRoot={props.onRoot}
+        reading={props.reading}
+        gender={props.gender}
+        noun={props.noun}
+        selected={props.selected}
+        onComments={() => props.onOpen('comments')}
+        published={props.published}
+        readable={props.readable}
+      />
+    ) : panel === 'publish' ? (
+      <Publish {...props} />
+    ) : panel === 'insert' ? (
+      <InsertBody {...props.insert} wide={false} />
+    ) : (
+      <MentionBody catalogue={props.catalogue} unread={props.rootsUnread} onPick={props.onMention} />
+    );
 
-  if (panel === null) return null;
+  const named = panel === 'review' ? es.review.action : panel === 'publish' ? words.publish.title : panel === 'insert' ? words.insert.title : words.mention.title;
 
   if (wide) {
     const header =
       panel === 'comments' ? (
-        <CommentsSeg count={open} tab={props.tab} onTab={props.onTab} />
+        <>
+          <CommentsSeg count={open} tab={props.tab} onTab={props.onTab} />
+          {chatting && props.onWhole ? <IconButton name="maximize-2" label={es.chat.whole.open} onPress={props.onWhole} testID="chat-whole" /> : null}
+        </>
       ) : (
         <>
           <Text accessibilityRole="header" style={{ paddingLeft: 4, fontSize: 17, fontWeight: '600', color: p.ink }}>
-            {panel === 'check' ? words.check.title : words.mention.title}
+            {named}
           </Text>
           <View style={{ flex: 1 }} />
           <IconButton name="x" label={words.close} onPress={props.onClose} testID="panel-close" />
         </>
       );
     return (
-      <SidePanel header={header} testID={`panel-${panel}`} fromTop>
+      <SidePanel
+        header={header}
+        testID={`panel-${panel}`}
+        fromTop
+        scroll={list && { ref: scroll, onScroll: ({ nativeEvent: e }) => list.scrolled(e.contentOffset.y, e.layoutMeasurement.height, e.contentSize.height) }}
+      >
         {body}
       </SidePanel>
     );
   }
 
-  const top = panel === 'comments' ? (props.tab === 'chat' ? 130 : 250) : panel === 'check' ? 110 : 330;
-  const title = panel === 'check' ? `${words.check.title} · ${props.label}` : panel === 'mention' ? words.mention.title : words.commentsHead;
+  const top = panel === 'comments' ? (props.tab === 'chat' ? 130 : 250) : panel === 'review' ? 110 : panel === 'publish' ? 320 : panel === 'insert' ? 150 : 330;
+  const title = panel === 'comments' ? words.commentsHead : panel === 'mention' || panel === 'insert' ? named : `${named} · ${props.label}`;
   return (
     <PhoneSheet visible onClose={props.onClose} top={top} title={title} center={panel === 'comments' ? <CommentsSeg width={240} count={open} tab={props.tab} onTab={props.onTab} /> : undefined} testID={`panel-${panel}`}>
       {body}

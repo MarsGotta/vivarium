@@ -2,7 +2,8 @@
 // the label that tints each one, who wrote it, its quote and what it proposes, and which actions it offers. The rules are the
 // desktop's (`ui/src/state/comments.store.ts`, `comment-card.html`); the words are the desktop's `es.comments`.
 import { es, fill } from '@ui/copy/es';
-import type { Comment, CommentAction, CommentCard, CommentLabel, CommentRange, CommentReason } from '@engine/bindings';
+import type { Comment, CommentAction, CommentCard, CommentLabel, CommentRange, CommentReason, ReviewReading } from '@engine/bindings';
+import { commentGroups, groupOf, speaker } from '@ui/rules/review';
 
 const LABELS: readonly CommentLabel[] = ['continuidad', 'norma', 'voz', 'oficio', 'gusto'];
 
@@ -27,11 +28,10 @@ export function toneOfComment(comment: Comment): number {
   }
 }
 
-/** The chip's word: «Tuyo» for the author's own notes (the board's word), the label's word for the rest. */
-export function chipWord(comment: Comment): string {
-  if (comment.author === 'author') return 'Tuyo';
+/** The chip's word: «Tuyo» for the author's own notes, and for the rest the reading of the kit it comes from: «Historia». */
+export function chipWord(comment: Comment, readings: readonly ReviewReading[] = []): string {
   const label = labelOf(comment);
-  return label ? es.comments.labels[label] : '';
+  return groupOf(comment, commentGroups(readings))?.label ?? (label ? es.comments.labels[label] : '');
 }
 
 export type CommentState = 'open' | 'accepted' | 'rejected' | 'resolved';
@@ -61,7 +61,7 @@ export interface CommentRow {
   readonly raw: { readonly before: string; readonly after: string } | null;
 }
 
-function rowOf(card: CommentCard): CommentRow {
+function rowOf(card: CommentCard, readings: readonly ReviewReading[]): CommentRow {
   const { comment, ranges } = card;
   const own = comment.author === 'author';
   const state: CommentState = comment.status === 'open' ? 'open' : comment.status;
@@ -69,14 +69,14 @@ function rowOf(card: CommentCard): CommentRow {
   const privateNote = own && comment.thread.length === 0;
   return {
     id: comment.id,
-    chip: chipWord(comment),
+    chip: chipWord(comment, readings),
     tone: toneOfComment(comment),
     state,
     byline: state === 'accepted' ? es.comments.accepted : state === 'rejected' ? es.comments.rejected : comment.proposalUpdated ? es.comments.updated : '',
     quote: comment.quote,
     proposal: comment.proposal,
     rationale: comment.author === 'vivarium' ? fill(es.roots.formerRationale, { name: comment.quote }) : comment.rationale,
-    thread: comment.thread.map((message) => ({ who: message.author === 'author' ? es.comments.you : es.comments.claude, text: message.text })),
+    thread: comment.thread.map((message) => ({ who: speaker(message), text: message.text })),
     root: comment.root,
     ranges,
     detached: open && ranges.length === 0,
@@ -104,17 +104,17 @@ export interface CommentList {
 }
 
 /** The list for a state and, optionally, a label filter, as the desktop's `CommentsStore` computes it. */
-export function commentList(cards: readonly CommentCard[] | null, options: { resolved?: boolean; label?: CommentLabel | null } = {}): CommentList {
+export function commentList(cards: readonly CommentCard[] | null, options: { resolved?: boolean; label?: CommentLabel | null; readings?: readonly ReviewReading[] } = {}): CommentList {
   const all = cards ?? [];
   const label = options.label ?? null;
   const filtered = all.filter((card) => label === null || labelOf(card.comment) === label);
   const resolved = options.resolved ?? false;
   const rows = filtered
     .filter(({ comment, ranges }) => (resolved ? comment.status !== 'open' : comment.status === 'open' && ranges.length > 0))
-    .map(rowOf);
+    .map((card) => rowOf(card, options.readings ?? []));
   const detached = resolved
     ? []
-    : filtered.filter(({ comment, ranges }) => comment.author !== 'vivarium' && comment.status === 'open' && ranges.length === 0).map(rowOf);
+    : filtered.filter(({ comment, ranges }) => comment.author !== 'vivarium' && comment.status === 'open' && ranges.length === 0).map((card) => rowOf(card, options.readings ?? []));
   const labels = LABELS.filter((known) => all.some(({ comment }) => labelOf(comment) === known));
   return {
     rows,

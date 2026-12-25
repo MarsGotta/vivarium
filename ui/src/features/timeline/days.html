@@ -2,7 +2,7 @@
   <h1>{{ copy.title }}</h1>
   <p class="vv-meta intro">{{ copy.days.intro }}</p>
   @if (layout().dated) {
-    <div #axis class="wrap" role="img" [attr.aria-label]="copy.days.axis">
+    <div #axis class="wrap" role="group" [attr.aria-label]="copy.days.axis">
       <div class="ticks">
         @for (tick of layout().ticks; track tick.left) {
           <span class="tick" [style.left.%]="tick.left">{{ tick.label }}</span>
@@ -10,24 +10,24 @@
       </div>
       <div class="lane"><span class="lab">{{ copy.days.episodes }}</span>
         @for (band of layout().episodes; track $index) {
-          <span class="ep" [class.later]="band.draft" [class.undated]="band.undated" [style.left.%]="band.left" [style.width.%]="band.width" [attr.title]="band.undated ? band.label + ' · ' + copy.days.undated : band.label">{{ bandText(band.label, band.width) }}</span>
+          <span class="ep" [class.later]="band.draft" [class.undated]="band.undated" [style.left.%]="band.left" [style.width.%]="band.width" [vvTip]="tips().episode(band.label)">{{ bandText(band.label, band.width) }}</span>
         }
       </div>
       <div class="lane"><span class="lab">{{ copy.days.parts }}</span>
         @for (dot of layout().parts; track dot.id) {
-          <button type="button" class="part" [class.draft]="dot.draft" [class.now]="dot.id === current()" [style.left.%]="dot.left" [style.width]="dotWidth(dot.room)" [attr.title]="dot.label" [attr.aria-label]="dot.label" (click)="openPart.emit(dot.id)"></button>
+          <button type="button" class="part" [class.draft]="dot.draft" [class.now]="dot.id === current()" [style.left.%]="dot.left" [style.width]="dotWidth(dot.room)" [class.chosen]="chosen('part', dot.id)" [vvTip]="tips().part(dot.id)" [attr.aria-label]="dot.label" (click)="picked.emit({ kind: 'part', id: dot.id })" (opens)="openPart.emit(dot.id)"></button>
         }
       </div>
       @if (layout().events.length) {
         <div class="lane"><span class="lab">{{ copy.days.events }}</span>
           @for (dot of layout().events; track dot.id) {
-            <button type="button" class="event" [style.left.%]="dot.left" [attr.title]="dot.label" [attr.aria-label]="dot.label" (click)="openRoot.emit(dot.root)"></button>
+            <button type="button" class="event" [style.left.%]="dot.left" [class.chosen]="chosen('event', dot.root)" [vvTip]="eventTip(dot.root)" [attr.aria-label]="dot.label" (click)="picked.emit({ kind: 'event', id: dot.root })" (opens)="openRoot.emit(dot.root)"></button>
           }
         </div>
       }
       <div class="lane threads" [style.height.px]="44 + layout().threads.length * 36"><span class="lab">{{ copy.threads }}</span>
         @for (span of layout().threads; track span.id; let row = $index) {
-          <button type="button" class="hilo" [class.open]="span.open" [class.closed]="span.closed" [style.left.%]="span.left" [style.width.%]="span.width" [style.top.px]="14 + row * 36" (click)="openRoot.emit(span.id)">{{ span.text }}</button>
+          <button type="button" class="hilo" [class.open]="span.open" [class.closed]="span.closed" [style.left.%]="span.left" [style.width.%]="span.width" [style.top.px]="14 + row * 36" [class.chosen]="chosen('thread', span.id)" [vvTip]="threadTip(span.id)" (click)="picked.emit({ kind: 'thread', id: span.id })" (opens)="openRoot.emit(span.id)">{{ span.text }}</button>
         }
       </div>
       @if (marker(); as now) {

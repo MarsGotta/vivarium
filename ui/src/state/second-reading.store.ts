@@ -1,80 +1,112 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
-import { es, fill } from '../copy/es';
-import type { Model, ReviewProgress, ReviewStage, SecondReadingSkip, SecondReadingState, SecondReadingTrigger } from '../engine/bindings';
+import type { Model, SecondReadingRequest, SecondReadingRun, SecondReadingState, SecondReadingTrigger } from '../engine/bindings';
+import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
-import { ReviewStore } from './review.store';
+import { type Refused, readingTitle } from '../rules/second-reading';
+import { ConnectionsStore } from './connections.store';
 import { WorkStore } from './work.store';
 
-const ACTIVE = new Set<ReviewStage | 'starting'>(['starting', 'readingBranch', 'readingContext', 'reviewing']);
 const SETTLE_MS = 3_000;
+const DISCONNECTED = new Set(['missing', 'outdated', 'signedOut']);
+
+/** A part of a work. */
+export interface PartId {
+  readonly workId: string;
+  readonly branchId: string;
+}
+
+/** What a reading was, and of which part. */
+export interface PartReading extends PartId {
+  readonly run: SecondReadingRun;
+}
+
+const same = (a: PartId | null, b: PartId | null): boolean => a?.workId === b?.workId && a?.branchId === b?.branchId;
+const keyOf = ({ workId, branchId }: PartId): string => `${workId}/${branchId}`;
 
 /**
- * The independent second reading of the open part: another model reads it in a fresh context and leaves
- * comments only. The engine decides which model and writes what happened to the part's history; this
- * store asks for it, follows it and tells the author whether it ran.
+ * The independent second reading of a part (P23): another model reads it in a fresh context and leaves comments only. The engine
+ * decides which model, holds how it goes and writes it to the part's history; this store asks for it and follows it, in the part
+ * that is open and in the one she left while it is read.
  */
 @Injectable({ providedIn: 'root' })
 export class SecondReadingStore {
   private readonly engine = inject(Engine);
   private readonly work = inject(WorkStore);
-  private readonly review = inject(ReviewStore);
-  private readonly copy = es.secondReading;
-  /** What the open part offers: the model that would read, and what its history says. */
-  readonly state = signal<SecondReadingState | null>(null);
-  /** «Segunda lectura antes de aprobar». On until the author turns it off. */
-  readonly enabled = signal(true);
+  private readonly connections = inject(ConnectionsStore);
+  /** «Segunda lectura antes de aprobar»: what the author chose or, until she does, whether two models are connected. */
+  readonly enabled = signal(false);
   readonly settingFailed = signal(false);
-  private readonly progress = signal<ReviewProgress | null>(null);
-  private readonly starting = signal(false);
-  readonly failed = signal(false);
+  /** The models connected when a reading was last asked for: who else could read. */
+  readonly connected = signal<readonly Model[]>([]);
+  private readonly held = signal<PartReading | null>(null);
+  private readonly refusal = signal<(PartId & { readonly refused: Refused }) | null>(null);
+  /** The parts whose last reading she has already answered: their card is not shown again. */
+  private readonly answered = signal<ReadonlySet<string>>(new Set());
+  /** The part being read now, wherever she is. */
+  private readonly going = signal<PartReading | null>(null);
+  /** The last reading that ended, told once. */
+  readonly ended = signal<PartReading | null>(null);
+  /** A part whose reading was asked for and may have ended before anything was read of it. */
+  private expected: string | null = null;
+  private readonly turns = new Map<string, number>();
   private readonly listener = this.engine
-    .onReviewProgress((progress) => this.receive(progress))
+    .onReviewProgress(({ secondReading, workId, branchId }) => {
+      if (secondReading) void this.follow({ workId, branchId });
+    })
     .catch(() => null);
 
-  /** The reading of the open part is going on. */
-  readonly running = computed(() => {
-    const progress = this.progress();
-    const here = progress?.workId === this.work.work()?.id && progress?.branchId === this.work.current()?.id;
-    return this.starting() || (here && ACTIVE.has(progress?.stage ?? 'done'));
+  readonly part = computed<PartId | null>(() => {
+    const [workId, view] = [this.work.work()?.id, this.work.loaded()?.view];
+    return workId && view?.publishable ? { workId, branchId: view.id } : null;
+  }, { equal: same });
+  /** The reading of the open part, under way or ended, while she has not answered it. */
+  readonly here = computed<SecondReadingRun | null>(() => {
+    const [held, part] = [this.held(), this.part()];
+    return held && part && same(held, part) && !this.answered().has(keyOf(held)) ? held.run : null;
   });
-  /** The model reading now, or the one that would. */
-  readonly reader = computed<Model | null>(() => this.state()?.record?.reader ?? this.state()?.reader ?? null);
-
-  /** One line for the review panel: what the reading is doing or did on this part. */
-  readonly line = computed(() => {
-    const state = this.state();
-    if (this.running()) return fill(this.copy.panelRunning, { model: this.name(state?.reader) });
-    const record = state?.record;
-    if (record?.outcome !== 'ran') return null;
-    return fill(this.copy.panelRan, { model: this.name(record.reader), found: this.found(record.comments) });
+  /** The reading of the open part that is under way. */
+  readonly active = computed(() => {
+    const run = this.here();
+    return run?.ended === null ? run : null;
+  });
+  /** A reading of the open part that could not start. */
+  readonly refused = computed(() => {
+    const refusal = this.refusal();
+    return same(refusal, this.part()) ? refusal?.refused ?? null : null;
+  });
+  /** «Codex está leyendo la parte (III)»: the status bar's line, from any view. */
+  readonly activity = computed(() => {
+    const going = this.going();
+    const node = going && this.work.work()?.id === going.workId ? this.work.work()?.nodes.find(({ id }) => id === going.branchId) : null;
+    return going && node?.level ? readingTitle(going.run, { label: node.label, level: node.level }) : null;
   });
 
   constructor() {
+    let before: PartId | null = null;
     effect(() => {
-      const key = `${this.work.work()?.id}/${this.work.current()?.id}`;
+      const part = this.part();
       untracked(() => {
-        this.progress.set(null);
-        this.failed.set(false);
-        if (key.includes('undefined')) this.state.set(null);
-        else void this.load();
+        if (before) this.leave(before);
+        before = part;
+        if (part) void this.follow(part);
+      });
+    });
+    // How much of the text is another now follows each save.
+    effect(() => {
+      this.work.savedSerial();
+      untracked(() => {
+        const part = this.part();
+        if (part && this.here()) void this.follow(part);
       });
     });
     void this.loadSetting();
-  }
-
-  name(model: Model | null | undefined): string {
-    return es.settings.modelNames[model ?? 'claude'];
-  }
-
-  found(count: number): string {
-    return count === 0 ? this.copy.foundNone : count === 1 ? this.copy.foundOne : fill(this.copy.foundMany, { count: String(count) });
   }
 
   async loadSetting(): Promise<void> {
     try {
       this.enabled.set(await this.engine.secondReadingSetting());
     } catch {
-      // The reading stays as it was: on.
+      // It stays as it was.
     }
   }
 
@@ -85,85 +117,110 @@ export class SecondReadingStore {
     } catch {
       this.settingFailed.set(true);
     }
-    await this.load();
   }
 
-  /** Reads what the history says of the open part's present text. */
-  async load(): Promise<void> {
-    const workId = this.work.work()?.id;
-    const part = this.work.current();
-    if (!workId || !part?.publishable) {
-      this.state.set(null);
-      return;
-    }
+  /** What a part offers before it is approved: whether that is on, who would read it and what its history says of its text. */
+  async offer({ workId, branchId }: PartId): Promise<SecondReadingState | null> {
+    const offer = await this.engine.secondReadingState(workId, branchId).catch(() => null);
+    if (offer) this.took(offer);
+    return offer;
+  }
+
+  /** Whether a part is being read before it is approved. */
+  reads(part: PartId): boolean {
+    return same(this.going(), part) && this.going()?.run.trigger === 'approve';
+  }
+
+  /** Has the open part read, or what she has just accepted into it, by the model asked for or the one that did not write it. */
+  async start(trigger: SecondReadingTrigger, reader: Model, model: Model | null = null): Promise<void> {
+    const part = this.part();
+    if (!part) return;
     try {
-      const state = await this.engine.secondReadingState(workId, part.id);
-      if (workId === this.work.work()?.id && part.id === this.work.current()?.id) this.state.set(state);
-    } catch {
-      this.state.set(null);
+      await this.ask(part, { trigger, model });
+    } catch (error) {
+      const busy = error instanceof EngineError && error.code === 'busy';
+      this.answer(part, true);
+      this.refusal.set({ ...part, refused: { trigger, reader: model ?? reader, busy } });
     }
   }
 
-  /** Whether the app can start a reading now: the setting is on, a model is there, nothing has read this text. */
-  readonly due = computed(() => {
-    const state = this.state();
-    return Boolean(state?.enabled && state.reader && !state.record) && !this.running() && !this.review.busy();
-  });
-
-  async start(trigger: SecondReadingTrigger): Promise<void> {
-    const workId = this.work.work()?.id;
-    const part = this.work.current();
-    if (!workId || !part || this.running() || this.review.busy()) return;
-    this.failed.set(false);
-    this.starting.set(true);
-    try {
-      if (!(await this.listener) || !(await this.work.flushPending())) throw new Error('A second reading cannot start');
-      this.progress.set(null);
-      this.state.set(await this.engine.startSecondReading(workId, part.id, trigger));
-    } catch {
-      this.failed.set(true);
-    } finally {
-      this.starting.set(false);
-    }
+  private async ask(part: PartId, request: SecondReadingRequest): Promise<void> {
+    if (!(await this.listener) || !(await this.work.flushPending()) || !same(part, this.part())) throw new Error('The part cannot be read now');
+    const told = this.ended();
+    this.took(await this.engine.startSecondReading(part.workId, part.branchId, request));
+    if (!this.going() && this.ended() === told) this.expected = keyOf(part);
+    // The card of one that failed stays until this one is known; one already answered is not shown again meanwhile.
+    if (!this.here()) this.held.set(null);
+    this.refusal.set(null);
+    this.answer(part, false);
+    await this.follow(part);
   }
 
-  /** After the author accepts a draft: the reading starts by itself when the setting is on. */
+  /** After the author accepts a draft: what she accepted is read by itself when that is on. */
   async afterDraft(): Promise<void> {
-    await this.load();
-    if (this.state()?.enabled) await this.start('draftAccepted');
+    const part = this.part();
+    const offer = part && (await this.offer(part));
+    if (offer?.enabled && offer.reader && same(part, this.part())) await this.start('draftAccepted', offer.reader);
   }
 
-  /** Goes on without the reading: stops it when it is running and writes why it was not made. */
-  async decline(trigger: SecondReadingTrigger): Promise<void> {
-    const workId = this.work.work()?.id;
-    const part = this.work.current();
-    if (!workId || !part) return;
-    if (this.running()) {
-      await this.engine.cancelReview().catch(() => undefined);
-      await this.settled();
-    } else {
-      const state = this.state() ?? (await this.engine.secondReadingState(workId, part.id).catch(() => null));
-      if (state?.record) return;
-      await this.engine.skipSecondReading(workId, part.id, this.reasonFor(state), trigger).catch(() => undefined);
-    }
-    await this.load();
-  }
-
-  private reasonFor(state: SecondReadingState | null): SecondReadingSkip {
-    if (!state?.enabled) return 'off';
-    return state.reader ? 'declined' : 'noModel';
-  }
-
-  /** Waits for the stopped reading to say it ended, so that its line in the history is the last. */
-  private async settled(): Promise<void> {
+  /** Stops the reading under way and waits until the engine says it ended, so that its line in the history is the last. */
+  async stop(): Promise<void> {
+    if (!this.going()) return;
+    await this.engine.cancelReview().catch(() => undefined);
     const until = Date.now() + SETTLE_MS;
-    while (this.running() && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, 50));
+    while (this.going() && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, 50));
   }
 
-  private receive(progress: ReviewProgress): void {
-    if (!progress.secondReading) return;
-    this.starting.set(false);
-    this.progress.set(progress);
-    if (!ACTIVE.has(progress.stage)) void this.load();
+  /** She has answered what the last reading of the open part said: its card goes, and its comments stay. */
+  putAway(): void {
+    const part = this.part();
+    if (part) this.answer(part, true);
+    this.refusal.set(null);
+  }
+
+  /** A reading that could not end is not told again when she comes back to the part; one that ended is. */
+  private leave(part: PartId): void {
+    this.refusal.set(null);
+    const held = this.held();
+    if (!same(held, part) || !held?.run.ended || held.run.ended === 'done') return;
+    this.answer(part, true);
+  }
+
+  private answer(part: PartId, is: boolean): void {
+    this.answered.update((parts) => {
+      const next = new Set(parts);
+      if (is) next.add(keyOf(part));
+      else next.delete(keyOf(part));
+      return next;
+    });
+  }
+
+  private took(offer: SecondReadingState): void {
+    this.enabled.set(offer.enabled);
+    this.connected.set(offer.connected);
+  }
+
+  /** Reads how the reading of a part goes. Of two asked at once only the last answer counts: it saw the latest. */
+  private async follow(part: PartId): Promise<void> {
+    const key = keyOf(part);
+    const turn = (this.turns.get(key) ?? 0) + 1;
+    this.turns.set(key, turn);
+    const run = await this.engine.secondReadingRun(part.workId, part.branchId).catch(() => null);
+    if (this.turns.get(key) !== turn) return;
+    const reading = run && { ...part, run };
+    if (same(part, this.part())) this.held.set(reading);
+    if (reading?.run.ended === null) this.going.set(reading);
+    else if (same(this.going(), part) || this.expected === key) this.end(reading);
+  }
+
+  private end(reading: PartReading | null): void {
+    this.going.set(null);
+    this.expected = null;
+    if (!reading) return;
+    if (DISCONNECTED.has(reading.run.ended ?? '')) {
+      this.connections.refresh();
+      this.connections.refreshCodex();
+    }
+    this.ended.set(reading);
   }
 }

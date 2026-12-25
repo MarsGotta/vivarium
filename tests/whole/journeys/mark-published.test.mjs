@@ -1,3 +1,5 @@
+// On 24 December 2026 «Revisar» and «Comprobar» became one (documento.md, P8): the panel counts the slips on one row and
+// has no «Marcar como publicada…» at its foot.
 // gdd:publish-1 … publish-6, publish-13, publish-14, publish-15 — Marking a part as published from
 // its dialog: the check's summary that blocks nothing, the dialog, the mark in the part's own file,
 // and the changes another program makes around it.
@@ -27,33 +29,30 @@ import {
   openPart2,
   panelWords,
   part2Row,
-  pressComprobar,
+  pressReview,
   pressConfirm,
   proseOf,
   publishEnv,
   withLineAtEnd,
 } from '../support/publish.mjs';
+import { slipsOf } from '../support/norm.mjs';
 import { bytes, removeSpace, snapshot, snapshotDiff } from '../support/space.mjs';
 import { eventually, page, showsPhrase } from '../support/ui.mjs';
 
 /** The dialog's line about open comments, or nothing when it says nothing about comments. */
-const commentsLine = (words) => words.find((word) => /comentarios? abiertos?/.test(word)) ?? null;
+const commentsLine = (words) => words.find((word) => /Queda abierto:.*comentario/.test(word)) ?? null;
 
-test('publish-1 · the summary counts the open findings by label: "Norma 3", then "Norma 2" once the quotes are fixed by hand and the part is checked again', async () => {
+test('publish-1 · the panel counts the open slips: 3, then 2 once the quotes are fixed by hand and the part is checked again', async () => {
   const space = makePublishSpace();
   const app = await launchApp(space, { env: publishEnv() });
   try {
     const { browser } = app;
     await openPart2(browser);
-    const first = await pressComprobar(browser);
-    assert.ok(first.includes(COPY.normThree), `the check panel says "${COPY.normThree}"; it shows: ${first.join(' | ')}`);
-    assert.ok((await page(browser, 'find', 'Norma 3', 'sidePanel')).length > 0, 'the end of the check panel shows "Norma 3"');
-    assert.equal((await panelWords(browser)).filter((word) => /^Continuidad\b/.test(word)).length, 0, 'the end of the check panel shows no continuity count');
-    // R15 of the design review (PropComprobar): no count of what is not open («Voz 0»), and the panel's foot is only its
-    // sentence: the one ink action, «Marcar como publicada», is the bar's.
-    assert.deepEqual((await panelWords(browser)).filter((word) => /^Voz\b/.test(word)), []);
-    assert.ok(showsPhrase(await panelWords(browser), COPY.nothingBlocks), `the end of the check panel says "${COPY.nothingBlocks}"`);
-    assert.equal((await page(browser, 'find', COPY.markInPanel, 'sidePanel')).length, 0, `the end of the check panel has no "${COPY.markInPanel}"`);
+    const first = await pressReview(browser);
+    assert.equal(slipsOf(first), 3, `the panel counts three slips; it shows: ${first.join(' | ')}`);
+    // R15 of the design review (PropComprobar): the one ink action, «Marcar como publicada», is the bar's.
+    assert.ok(showsPhrase(await panelWords(browser), COPY.nothingBlocks), `the end of the panel says "${COPY.nothingBlocks}"`);
+    assert.equal((await page(browser, 'find', COPY.mark, 'sidePanel')).length, 0, `the panel has no "${COPY.mark}"`);
     assert.ok((await page(browser, 'find', COPY.mark, 'titleBar')).length > 0, `the bar offers "${COPY.mark}"`);
 
     // The author replaces the straight quotes around "el Faro" with «» by hand, then stops typing.
@@ -63,14 +62,10 @@ test('publish-1 · the summary counts the open findings by label: "Norma 3", the
     assert.ok(typed.text.includes('«el Faro»'), `the editor shows the quotes replaced by hand; it shows: ${typed.text}`);
     await sleep(2500);
 
-    const second = await pressComprobar(browser);
-    assert.ok(second.includes(COPY.normTwo), `after the fix the check panel says "${COPY.normTwo}"; it shows: ${second.join(' | ')}`);
-    assert.ok((await page(browser, 'find', 'Norma 2', 'sidePanel')).length > 0, 'the end of the check panel shows "Norma 2"');
-    assert.equal((await page(browser, 'find', 'Norma 3', 'sidePanel')).length, 0, 'the end of the check panel no longer shows "Norma 3"');
-    assert.equal((await panelWords(browser)).filter((word) => /^Continuidad\b/.test(word)).length, 0, 'the end of the check panel shows no continuity count');
-    assert.deepEqual((await panelWords(browser)).filter((word) => /^Voz\b/.test(word)), []);
-    assert.ok(showsPhrase(await panelWords(browser), COPY.nothingBlocks), `the end of the check panel still says "${COPY.nothingBlocks}"`);
-    assert.equal((await page(browser, 'find', COPY.markInPanel, 'sidePanel')).length, 0, `still no "${COPY.markInPanel}" in the panel`);
+    const second = await pressReview(browser);
+    assert.equal(slipsOf(second), 2, `after the fix the panel counts two; it shows: ${second.join(' | ')}`);
+    assert.ok(showsPhrase(await panelWords(browser), COPY.nothingBlocks), `the end of the panel still says "${COPY.nothingBlocks}"`);
+    assert.equal((await page(browser, 'find', COPY.mark, 'sidePanel')).length, 0, `still no "${COPY.mark}" in the panel`);
   } finally {
     await app.close();
     removeSpace(space);
@@ -84,8 +79,8 @@ test('publish-2 · confirming with every finding still open marks the part publi
   try {
     const { browser } = app;
     await openPart2(browser);
-    const found = await pressComprobar(browser);
-    assert.ok(found.includes(COPY.normThree), `the check panel says "${COPY.normThree}"; it shows: ${found.join(' | ')}`);
+    const found = await pressReview(browser);
+    assert.equal(slipsOf(found), 3, `the panel counts three slips; it shows: ${found.join(' | ')}`);
     // R15 of the design review: the panel has no second ink button; the part is marked from the bar.
     await openDialogFromTitleBar(browser);
     await pressConfirm(browser);
@@ -100,9 +95,9 @@ test('publish-2 · confirming with every finding still open marks the part publi
     assert.equal(fields['x-vivarium-published'], TODAY, `the front matter of part-2.md reads "x-vivarium-published: ${TODAY}"`);
     assertSameBytes(bytes(space, PART_2), markedBytes(before, TODAY), 'part-2.md differs from what it was only in its two front-matter lines');
 
+    // The panel stays beside the published part, still counting them.
     const words = await panelWords(browser);
-    assert.ok(words.includes(COPY.normThree), `the three norm slips are still open: the check panel says "${COPY.normThree}"; it shows: ${words.join(' | ')}`);
-    assert.ok((await page(browser, 'find', 'Norma 3', 'sidePanel')).length > 0, 'the end of the check panel still shows "Norma 3"');
+    assert.equal(slipsOf(words), 3, `the three norm slips are still open; the panel shows: ${words.join(' | ')}`);
   } finally {
     await app.close();
     removeSpace(space);
@@ -165,7 +160,7 @@ test('publish-5 · with two comments open the dialog says what marking does and 
     const { browser } = app;
     await openPart2(browser);
     const words = await openDialogFromTitleBar(browser);
-    for (const line of [COPY.title, COPY.body, COPY.comments]) {
+    for (const line of [COPY.title, COPY.body, COPY.open, COPY.notBlocking]) {
       assert.ok(words.includes(line), `the dialog says "${line}"; it shows: ${words.join(' | ')}`);
     }
     assert.ok(words.includes(COPY.reading), `the dialog shows "${COPY.reading}"; it shows: ${words.join(' | ')}`);

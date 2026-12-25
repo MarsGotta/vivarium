@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { KiButton, KiProgress } from '@kimen/angular';
+import { KiButton } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { Engine } from '../../engine/engine.service';
+import { Thinking } from '../../shared/thinking';
 import { ChatStore } from '../../state/chat.store';
 import { TrayStore } from '../../state/tray.store';
 import { MemoryTrayEntry } from './memory-tray-entry';
@@ -14,7 +15,7 @@ const ANSWER_MS = 8000;
 @Component({
   selector: 'vv-memory-team',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiProgress, MemoryTrayEntry],
+  imports: [KiButton, MemoryTrayEntry, Thinking],
   templateUrl: './memory-team.html',
   styleUrl: './memory-section.css',
 })

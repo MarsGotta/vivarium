@@ -105,6 +105,8 @@ struct Handle {
     events: mpsc::Sender<super::EngineEvent>,
     kit: Arc<vivarium_core::Kit>,
     voice_kind: Arc<crate::kit::VoiceKind>,
+    trash: Weak<std::sync::OnceLock<super::phone_trash::Trash>>,
+    speller: Weak<std::sync::OnceLock<crate::language::Speller>>,
     server: Weak<Mutex<WorkServer>>,
     now: crate::ai::Now,
     claude: Weak<crate::ai::claude::Jobs>,
@@ -116,6 +118,7 @@ struct Handle {
 
 impl Handle {
     fn engine(&self) -> Option<Engine> {
+        let (speller, trash) = self.speller.upgrade().zip(self.trash.upgrade())?;
         Some(Engine {
             state: self.state.upgrade()?,
             mention_work: self.mention_work.upgrade()?,
@@ -123,6 +126,8 @@ impl Handle {
             events: self.events.clone(),
             kit: self.kit.clone(),
             voice_kind: self.voice_kind.clone(),
+            trash,
+            speller,
             server: self.server.upgrade()?,
             now: self.now.clone(),
             claude: self.claude.upgrade()?,
@@ -143,6 +148,8 @@ impl Engine {
             events: self.events.clone(),
             kit: self.kit.clone(),
             voice_kind: self.voice_kind.clone(),
+            trash: Arc::downgrade(&self.trash),
+            speller: Arc::downgrade(&self.speller),
             server: Arc::downgrade(&self.server),
             now: self.now.clone(),
             claude: Arc::downgrade(&self.claude),

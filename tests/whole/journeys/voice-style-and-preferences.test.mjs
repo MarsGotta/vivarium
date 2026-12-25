@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { languageApp, languageSpace, openPart } from '../support/language.mjs';
-import { pressComprobar, waitForResult } from '../support/norm.mjs';
+import { pressReview, waitForResult } from '../support/norm.mjs';
 import { eventually, page, waitForLibrary } from '../support/ui.mjs';
 
 const CAPS = 'voice/caps.md';
@@ -55,7 +55,7 @@ test('style-1 and style-2 · the caps are written in voice/caps.md, and Comproba
   await eventually(() => page(browser, 'shownWords', null), (words) => words.includes('Voz actual'), { message: 'back on Tu voz' });
   await browser.execute(() => document.querySelector('vv-voice').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
   await openPart(browser, 'gasóleo');
-  await pressComprobar(browser);
+  await pressReview(browser);
   await waitForResult(browser);
   const card = await eventually(() => browser.execute(() => document.querySelector('vv-style-findings')?.innerText.replace(/\s+/g, ' ')), Boolean, { message: 'the findings' });
   assert.match(card, /Usas «gasóleo», que has descartado\. · Párrafo 1 El muelle olía a gasóleo frío\./);

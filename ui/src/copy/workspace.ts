@@ -2,6 +2,8 @@
 import type { ByGender } from './gender';
 
 export const workspaceCopy = {
+  /** Under the logo, when the app is still starting after «Abriendo» (index.html shows it, main.ts writes it). */
+  starting: 'Iniciando',
   window: {
     controls: 'Controles de la ventana',
   },
@@ -19,8 +21,9 @@ export const workspaceCopy = {
     backTip: 'Atrás (⌘[)',
     forward: 'Adelante',
     forwardTip: 'Adelante (⌘])',
+    views: 'Vistas de la obra',
     rootActions: 'Acciones de la raíz',
-    onMap: 'Ver en el mapa',
+    documentActions: 'Acciones del documento',
     askAi: 'Preguntar a la IA',
     notebookActions: 'Acciones del Cuaderno',
   },
@@ -65,6 +68,28 @@ export const workspaceCopy = {
     leave: 'Salir del modo foco',
     escape: 'esc',
     back: 'para volver',
+    closeAssistant: 'para cerrar el asistente',
+    assistant: 'Asistente',
+    talk: 'Hablar con {model}',
+    keys: '⌥⌘J',
+    thinking: '{model} está pensando',
+    answered: '{model} ha respondido. Abrir',
+    noAi: 'Sin IA',
+    writing: 'Escribes sin IA.',
+    connect: 'Conectar',
+    toPanel: 'Abrir en el panel, fuera del modo foco',
+    close: 'Cerrar (esc)',
+    intro: {
+      masculine: 'Lee este {noun} y tus raíces. No cambia el texto por su cuenta.',
+      feminine: 'Lee esta {noun} y tus raíces. No cambia el texto por su cuenta.',
+    },
+    starters: { goOn: '¿Cómo sigo desde aquí?', knows: '¿Qué sabe {name} en este momento?', word: 'Dame otra palabra' },
+    aboutQuote: 'Pregunta lo que quieras sobre esta frase.',
+    quoteHint: '¿Suena repetido?',
+    answerHint: 'Responder…',
+    hint: { masculine: 'Pregunta sobre este {noun}…', feminine: 'Pregunta sobre esta {noun}…' },
+    apply: 'Aplicar',
+    discard: 'Descartar',
   },
   prepare: {
     title: 'Preparar',
@@ -92,15 +117,16 @@ export const workspaceCopy = {
     panel: 'Cambiar el ancho del panel',
   },
   navigator: {
-    work: 'La obra',
+    tree: 'Árbol',
+    treeHelp: 'Qué es el árbol',
+    treeTip: 'Árbol (Tree) · La obra entera. Estas páginas están siempre a mano, en cualquier pestaña.',
     views: 'Vistas',
     whoKnows: 'Quién sabe qué',
     memory: 'Memoria de la obra',
-    tracking: 'Seguimiento',
     decisions: 'Decisiones',
     reviews: 'Revisiones',
     deliveries: 'Entregas',
-    modesLabel: 'Modo del lateral',
+    modesLabel: 'Pestañas del lateral',
     spaceTip: 'Biblioteca, tu voz, la guía y los ajustes del espacio de autoría, no de esta obra',
     libraryItem: 'Biblioteca',
     moveError: 'No se pudo mover la rama. Vuelve a intentarlo.',
@@ -242,7 +268,7 @@ export const workspaceCopy = {
   },
   // The page of a document of the work, as PropDocumento draws it: where it belongs, what it is and who reads it.
   documentPage: {
-    eyebrow: { zeed: 'La obra · Semilla', tone: 'La obra · Tono', outline: 'Ramas · {name}', whereWeAre: 'Cuaderno · Dónde estamos' },
+    eyebrow: { zeed: 'La obra · Semilla', tone: 'La obra · Tono', outline: 'Ramas · {name}', whereWeAre: 'La obra · Dónde estamos' },
     help: {
       zeed: 'Semilla (Zeed) · La idea de la que nace la obra: premisa, problema central y qué historia se quiere contar.',
       tone: 'Tono · Cómo suena la obra: el registro, el ritmo y lo que nunca dirías.',
@@ -306,7 +332,7 @@ export const workspaceCopy = {
     connect: 'Conectar una IA',
     connectShort: 'Conectar',
     noAiTitle: 'Escribes sin IA',
-    noAiBody: 'El editor, las raíces, el mapa y la fase sin IA de Comprobar funcionan igual. Para idear y revisar, conecta Claude o Codex.',
+    noAiBody: 'El editor, las raíces, el mapa y lo que Revisar mira sin IA funcionan igual. Para idear y revisar, conecta Claude o Codex.',
     savedOne: 'Ver la conversación',
     saved: 'Ver las {count} conversaciones',
   },
@@ -366,24 +392,6 @@ export const workspaceCopy = {
     weekdays: ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'],
     shortWeekdays: ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'],
     months: ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'],
-  },
-  outside: {
-    title: '{Article} {label} cambió fuera de Vivarium',
-    article: { masculine: 'El', feminine: 'La' } satisfies ByGender,
-    edited: { masculine: 'lo', feminine: 'la' } satisfies ByGender,
-    body: 'Otro programa {it} editó {at}. Elige con cuál sigues.',
-    // Said only where it is true: the space keeps versions, and both texts are in one before the author picks.
-    bodyKept: 'Otro programa {it} editó {at}. Las dos versiones se guardan; elige con cuál sigues.',
-    atMany: 'a las {time}',
-    atOne: 'a la {time}',
-    followOutside: { masculine: 'Seguir con el de fuera', feminine: 'Seguir con la de fuera' } satisfies ByGender,
-    keepMine: { masculine: 'Mantener el mío', feminine: 'Mantener la mía' } satisfies ByGender,
-    diff: 'Ver diferencias',
-    hideDiff: 'Ocultar diferencias',
-    outsideColumn: 'Fuera de Vivarium',
-    mineColumn: { masculine: 'El tuyo', feminine: 'La tuya' } satisfies ByGender,
-    noDifferences: 'No se ve ninguna diferencia en el texto.',
-    unreadable: 'No se pudo leer la versión de fuera.',
   },
   // Closing with a form half filled in: its words are not in any file, and it cannot be saved as if she had pressed «Guardar».
   unsaved: {

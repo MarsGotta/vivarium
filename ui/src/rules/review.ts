@@ -1,0 +1,91 @@
+// Plain TypeScript, no framework: what «Revisar» says of the readings the AI has made, and which reading a comment comes from.
+import { agree, es, fill } from '../copy/es';
+import type { Comment, CommentLabel, CommentMessage, Gender, LastReading, ReviewReading } from '../engine/bindings';
+import { capitalize, dayWords, joinWith } from './phrases';
+import { clockOf } from './time';
+
+/** «sin comentarios», «1 comentario», «3 comentarios». */
+export function commentsLine(count: number): string {
+  const words = es.review.comments;
+  return count === 0 ? words.none : count === 1 ? words.one : fill(words.many, { n: String(count) });
+}
+
+const secondsOf = (iso: string): number => Date.parse(iso) / 1000;
+
+/** «hoy, 14:41», «ayer, 22:10». */
+export function readWhen(at: string, now: number): string {
+  const then = secondsOf(at);
+  return fill(es.review.when, { day: dayWords(then, now), time: clockOf(then).time });
+}
+
+/** «leída hoy, 14:41», or «Leída hoy, 14:41» where it opens the line. */
+export function readLine(last: LastReading, gender: Gender, now: number, opens = false): string {
+  const line = fill(agree(es.review.readAt, gender), { when: readWhen(last.at, now) });
+  return opens ? capitalize(line) : line;
+}
+
+const counted = (n: number, words: { one: string; many: string }): string => (n === 0 ? '' : n === 1 ? words.one : fill(words.many, { n: String(n) }));
+
+/** «Has cambiado 2 párrafos desde la última lectura.»; nothing when it was never read or is the same. */
+export function changedLine(last: LastReading | null): string {
+  return counted(last?.changed ?? 0, { one: es.publish.changedOne, many: es.publish.changedMany });
+}
+
+/** «Última lectura: ayer, 22:10. Desde entonces has cambiado 2 párrafos.» */
+export function lastReadLine(last: LastReading, now: number): string {
+  const since = counted(last.changed, { one: es.review.changedOne, many: es.review.changedMany });
+  return `${fill(es.review.lastRead, { when: readWhen(last.at, now) })}${since ? ` ${since}` : ''}`;
+}
+
+/** «Historia y Escritura»: the readings a text has had, by the names the kit gives them. */
+export function readingNames(last: LastReading, offered: readonly ReviewReading[]): string {
+  return joinWith(last.readings.flatMap(({ id }) => offered.find((reading) => reading.id === id)?.label ?? []), es.review.and);
+}
+
+/** A group of comments under one name: a reading of the kit, a label no reading has, or the author's own. */
+export interface CommentGroup {
+  readonly id: string;
+  /** The name on a comment: «Historia», «Tuyo». */
+  readonly label: string;
+  /** The name in the menu that filters: «Tuyos». */
+  readonly plural: string;
+  readonly labels: readonly CommentLabel[];
+  /** What a label says besides its group's name, when a group takes in several: «voz». */
+  readonly info: boolean;
+  readonly own: boolean;
+}
+
+const ORDER: readonly CommentLabel[] = ['continuidad', 'norma', 'oficio', 'voz', 'gusto'];
+/** The author's own comments are of no reading. */
+export const OWN = 'own';
+
+/** The groups the comments of a work fall in, in the order the menu lists them: what was read, then hers. */
+export function commentGroups(readings: readonly ReviewReading[]): readonly CommentGroup[] {
+  const groups: CommentGroup[] = [];
+  for (const label of ORDER) {
+    if (groups.some(({ labels }) => labels.includes(label))) continue;
+    const reading = readings.find(({ labels }) => labels.includes(label));
+    const name = reading?.label ?? es.comments.labels[label];
+    groups.push({ id: reading?.id ?? label, label: name, plural: name, labels: reading?.labels ?? [label], info: label === 'continuidad', own: false });
+  }
+  return [...groups, { id: OWN, label: es.comments.ownLabel, plural: es.comments.ownFilter, labels: [], info: false, own: true }];
+}
+
+/** «Tú:», «Codex:»: who wrote a message of a comment. The ones kept before it was noted were Claude's. */
+export function speaker({ author, model }: Pick<CommentMessage, 'author' | 'model'>): string {
+  return author === 'author' ? es.comments.you : fill(es.comments.replied, { model: es.settings.modelNames[model ?? 'claude'] });
+}
+
+/** The group of a comment. */
+export function groupOf(comment: Pick<Comment, 'author' | 'label'>, groups: readonly CommentGroup[]): CommentGroup | null {
+  if (comment.author === 'author') return groups.find(({ id }) => id === OWN) ?? null;
+  const { label } = comment;
+  return label ? groups.find(({ labels }) => labels.includes(label)) ?? null : null;
+}
+
+/** «voz», beside the group's name, when the group takes in more than one thing and this is not the one it is known by. */
+export function finerLabel(comment: Pick<Comment, 'author' | 'label'>, group: CommentGroup | null): string | null {
+  const { label } = comment;
+  if (comment.author === 'author' || !label || !group || group.labels.length < 2 || label === ORDER.find((one) => group.labels.includes(one))) return null;
+  return es.comments.labels[label].toLowerCase();
+}

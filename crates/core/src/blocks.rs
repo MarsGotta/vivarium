@@ -89,6 +89,9 @@ fn block_at(body: &str, all: &[Line], first: usize, verse: bool) -> (usize, Kind
             classify_in(&body[all[first].start..all[last].content_end], verse),
         );
     }
+    if let Some(last) = details_last(body, all, first) {
+        return (last, Kind::Rich);
+    }
     let mut last = first;
     while last + 1 < all.len()
         && !is_blank(body, &all[last + 1])
@@ -100,6 +103,17 @@ fn block_at(body: &str, all: &[Line], first: usize, verse: bool) -> (usize, Kind
         last,
         classify_in(&body[all[first].start..all[last].content_end], verse),
     )
+}
+
+/// The last line of the block that folds from line `first`, blank lines and all, when the editor models it.
+fn details_last(body: &str, all: &[Line], first: usize) -> Option<usize> {
+    if !crate::rich::opens_details(text(body, &all[first])) {
+        return None;
+    }
+    let rows: Vec<&str> = all[first..].iter().map(|line| text(body, line)).collect();
+    let used = crate::rich::details_rows(&rows)?;
+    let last = first + used - 1;
+    crate::rich::parse(&body[all[first].start..all[last].content_end]).map(|_| last)
 }
 
 /// Whether a block the editor cannot model still holds prose the norm check reads. A hard-wrapped

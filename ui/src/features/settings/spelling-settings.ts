@@ -3,11 +3,13 @@ import { KiButton, KiIcon, KiIconButton, KiInput, KiSwitch } from '@kimen/angula
 import { es, fill } from '../../copy/es';
 import type { NormKind } from '../../engine/bindings';
 import { SpellingStore } from '../../state/spelling.store';
+import { Waits } from '../../shared/waits';
+import { Wait } from '../../shared/wait';
 
 @Component({
   selector: 'vv-spelling-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, KiIconButton, KiInput, KiSwitch],
+  imports: [KiButton, KiIcon, KiIconButton, KiInput, KiSwitch, Waits, Wait],
   templateUrl: './spelling-settings.html',
   styleUrl: './spelling-settings.css',
 })

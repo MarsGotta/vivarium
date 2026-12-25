@@ -135,11 +135,30 @@ pub(crate) fn is_candidate(folder: &Path) -> bool {
     if field(split(&source).front, "x-vivarium-kit").is_some() {
         return false;
     }
-    BIBLE
-        .iter()
-        .chain(&MANUSCRIPT)
-        .any(|name| folder.join(name).is_dir())
-        || TONE.iter().any(|name| folder.join(name).is_file())
+    let shape = shape_of_folder(folder);
+    shape.bible || shape.manuscript || shape.tone
+}
+
+/// Whether a folder that has an index still keeps the author's bible or manuscript as it was: it is one to bring in, not a tree.
+pub(crate) fn is_still_to_bring_in(folder: &Path) -> bool {
+    let shape = shape_of_folder(folder);
+    (shape.bible || shape.manuscript) && is_candidate(folder)
+}
+
+/// What of a work kept outside Vivarium a folder has, by the names it uses.
+pub(crate) struct Shape {
+    pub bible: bool,
+    pub manuscript: bool,
+    pub tone: bool,
+}
+
+pub(crate) fn shape_of_folder(folder: &Path) -> Shape {
+    let holds = |names: &[&str]| names.iter().any(|name| folder.join(name).is_dir());
+    Shape {
+        bible: holds(&BIBLE),
+        manuscript: holds(&MANUSCRIPT),
+        tone: TONE.iter().any(|name| folder.join(name).is_file()),
+    }
 }
 
 /// Reads the folder.

@@ -1,0 +1,33 @@
+:host {
+  display: block;
+}
+
+.vv-ar-r {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+.vv-ar-lab {
+  margin-bottom: 2px;
+}
+
+.what {
+  display: block;
+}
+
+textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  resize: vertical;
+  font-family: var(--vv-font-prose);
+  font-size: 14px;
+  line-height: 21px;
+  color: inherit;
+}

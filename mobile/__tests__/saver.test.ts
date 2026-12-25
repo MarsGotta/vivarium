@@ -62,6 +62,17 @@ describe('saving the part as the desktop does', () => {
     expect(saver.reading).toEqual({ words: 1240, readingMinutes: 6 });
   });
 
+  it('is saving from the moment it asks for the text until the file has it', async () => {
+    const { saver, time, log } = setup([saved('rev-1')]);
+    saver.edited();
+    expect(saver.saving).toBe(false);
+    const flushed = saver.flush();
+    expect(saver.saving).toBe(true);
+    await flushed;
+    expect([saver.saving, saver.state]).toEqual([false, 'saved']);
+    expect(log.at(-1)).toBe('changed');
+    await time.advance(0);
+  });
   it('waits two seconds after the last edit, not after the first', async () => {
     const { saver, time, saves } = setup([saved('rev-1')]);
     saver.edited();

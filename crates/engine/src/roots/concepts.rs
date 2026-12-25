@@ -5,7 +5,7 @@ use serde::Serialize;
 use vivarium_core::{Document, RootHeader, alias_in_name, field, normalize_name, quote, split};
 
 use super::{RootFault, RootMedia};
-use crate::engine::{document_blocks_of, edit, refused};
+use crate::engine::{blocks_of, edit, refused};
 use crate::error::EngineError;
 use crate::payload::{
     RootCatalogue, RootCell, RootContext, RootEdits, RootField, RootFieldEdit, RootRecordEdit,
@@ -21,14 +21,14 @@ mod preparation;
 mod relations;
 mod retire;
 pub(crate) use graph::{RootGraph, link_path, mentioned_ids};
-pub(crate) use groups::{create_group, move_to_group};
+pub(crate) use groups::{create_group, move_to_group, points_to};
 pub(crate) use links::{
     DISMISSED_LINKS, HIDDEN_LINKS, LINKS, LinkChange, add_link, change_link, change_relation_end,
     change_relation_label, dismiss_suggestion, hide_text_link, remove_link, repair_link,
 };
 pub(crate) use order::reorder;
 pub(crate) use preparation::preparation_roots;
-pub(crate) use relations::{create_relation, relation_pairs};
+pub(crate) use relations::{create_relation, relation_pairs, relative};
 pub(crate) use retire::stamp_verified;
 
 const DIRECTORY: &str = "roots";
@@ -63,15 +63,30 @@ impl OpenRoot {
         let id = live_id(&directory, id).ok_or_else(|| EngineError::NotFound(id.to_owned()))?;
         let path = root_path(work, &id)?;
         let bytes = directory.read(path.strip_prefix(work).map_err(std::io::Error::other)?)?;
-        let text = String::from_utf8_lossy(&bytes);
+        Ok(Self::holding(work, id, &bytes))
+    }
+
+    fn holding(work: &Path, id: String, bytes: &[u8]) -> Self {
+        let text = String::from_utf8_lossy(bytes);
         let invalid_utf8 = matches!(text, std::borrow::Cow::Owned(_));
-        Ok(Self {
+        Self {
             work: work.to_owned(),
             id,
             document: Document::parse(text.into_owned()),
-            revision: store::hash(&bytes),
+            revision: store::hash(bytes),
             invalid_utf8,
-        })
+        }
+    }
+
+    /// The root as it last could be read, when what its file holds now cannot: `good` says so from its place and its bytes.
+    pub(crate) fn or_good(self, good: impl Fn(&str, &[u8]) -> Option<Vec<u8>>) -> Self {
+        let bytes = store::Directory::open(&self.work)
+            .and_then(|work| work.read(Path::new(&self.id)))
+            .unwrap_or_default();
+        match good(&self.id, &bytes) {
+            Some(good) => Self::holding(&self.work, self.id, &good),
+            None => self,
+        }
     }
 
     pub(crate) fn revision(&self) -> &str {
@@ -115,7 +130,7 @@ impl OpenRoot {
             fields,
             revision: self.revision.clone(),
             blocks: if unreadable.is_none() {
-                document_blocks_of(&self.document)
+                blocks_of(&self.document)
             } else {
                 Vec::new()
             },
@@ -797,6 +812,9 @@ fn read_root_source(work: &store::Directory, id: &str) -> Option<RootSource> {
     if !path.starts_with(DIRECTORY) || !concept(path) || !path.components().all(visible_component) {
         return None;
     }
+    if path.ancestors().skip(1).any(is_assets_folder) {
+        return None;
+    }
     let source = String::from_utf8(work.read(path).ok()?).ok()?;
     let header = RootHeader::read(split(&source).front)?;
     if supersession(&header).is_some() {
@@ -858,7 +876,7 @@ fn scan_root_sources(work: &store::Directory, folder: &Path, roots: &mut Vec<Roo
             continue;
         }
         let path = folder.join(name);
-        if directory {
+        if directory && !is_assets_folder(&path) {
             scan_root_sources(work, &path, roots);
         } else if let Some(id) = path.to_str()
             && let Some(root) = read_root_source(work, id)
@@ -958,23 +976,35 @@ pub(crate) fn root_files(work: &Path) -> Result<Vec<PathBuf>, EngineError> {
     Ok(files)
 }
 
+/// Whether a folder is where a file keeps its own files (`<stem>.assets/`): what it holds is never a root.
+fn is_assets_folder(folder: &Path) -> bool {
+    folder
+        .extension()
+        .is_some_and(|extension| extension == "assets")
+}
+
+/// Whether a name is a hidden one, or no name that can be read.
+fn is_hidden(name: &std::ffi::OsStr) -> bool {
+    name.to_str().is_none_or(|name| name.starts_with('.'))
+}
+
 fn scan(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), EngineError> {
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
-        if entry
-            .file_name()
-            .to_str()
-            .is_none_or(|name| name.starts_with('.'))
-        {
-            continue;
+        if !is_hidden(&entry.file_name()) {
+            scanned_entry(&entry, files)?;
         }
-        let kind = entry.file_type()?;
-        let path = entry.path();
-        if kind.is_dir() {
-            scan(&path, files)?;
-        } else if kind.is_file() && concept(&path) {
-            files.push(path);
-        }
+    }
+    Ok(())
+}
+
+fn scanned_entry(entry: &fs::DirEntry, files: &mut Vec<PathBuf>) -> Result<(), EngineError> {
+    let kind = entry.file_type()?;
+    let path = entry.path();
+    if kind.is_dir() && !is_assets_folder(&path) {
+        scan(&path, files)?;
+    } else if kind.is_file() && concept(&path) {
+        files.push(path);
     }
     Ok(())
 }
@@ -1034,7 +1064,7 @@ pub(crate) fn create(
 }
 
 /// Writes a new root whose whole text is given, at the first free file name for its title.
-fn create_text(
+pub(crate) fn create_text(
     store: &mut Store,
     work: &Path,
     kind: &RootType,
@@ -1132,7 +1162,7 @@ pub(crate) fn proposed_root(kind: &RootType, name: &str, body: &str, date: &str)
     document
 }
 
-fn template(kind: &RootType, name: &str, date: &str) -> String {
+pub(crate) fn template(kind: &RootType, name: &str, date: &str) -> String {
     root_template(kind, name, date, "human:author", false)
 }
 
@@ -1166,7 +1196,7 @@ fn root_template(
 
 /// What the data sheet at the top of the root's text says for a field: the pair whose key is the field's
 /// label or one of its other names.
-fn sheet_value(field: &RootField, sheet: &[vivarium_core::SheetPair]) -> Option<String> {
+pub(crate) fn sheet_value(field: &RootField, sheet: &[vivarium_core::SheetPair]) -> Option<String> {
     let names: Vec<String> = std::iter::once(&field.label)
         .chain(&field.words)
         .map(|name| vivarium_core::normalize_name(name))

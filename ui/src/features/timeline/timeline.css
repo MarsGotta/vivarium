@@ -15,6 +15,15 @@
   background: var(--vv-paper);
 }
 
+/* The drawing, and at its right the detail of what the author pressed: it takes its room and never covers the drawing (ComoSeUsa). */
+.body {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.body > vv-timeline-days { flex: 1 1 0; min-width: 0; }
+
 /* «En el relato» is the same page as «En la historia», in the order the parts are told: title, drawing, cards. */
 .telling {
   display: flex;

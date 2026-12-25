@@ -5,8 +5,7 @@
     }
   </span>
   @if (step() === 'running') {
-    <span role="status">{{ copy.fill.running }}</span>
-    <ki-button variant="quaternary" size="sm" (click)="roots.stopFill()">{{ copy.fill.stop }}</ki-button>
+    <vv-thinking line stoppable [says]="copy.fill.running" (stopped)="roots.stopFill()" />
   } @else {
     @if (step() === 'failed') {
       <span role="status">{{ copy.fill.failed }}</span>

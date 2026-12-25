@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
 import { openPart } from '../support/appearance.mjs';
-import { BLOCKS_PART, MORE_PART, blocksOf, chooseEntry, hoverBlock, menuLabels, menuOpen, openMenu, openMenuByKey, order, press } from '../support/blocks.mjs';
+import { BLOCKS_PART, MORE_PART, blocksOf, ACTIONS, chooseEntry, hoverBlock, menuLabels, menuOpen, openMenu, openMenuByKey, order, press } from '../support/blocks.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { makeSpace, removeSpace, text } from '../support/space.mjs';
 import { eventually, openBranch, page } from '../support/ui.mjs';
@@ -27,7 +27,7 @@ test('block-handles-13 · a real click on the grip opens the menu once and it st
   await hoverBlock(browser, 1);
   await openMenu(browser);
   assert.equal(await menuOpen(browser), true, 'pointerdown, pointerup and the click that follows leave the menu open');
-  assert.deepEqual((await menuLabels(browser)).slice(0, 4), ['Mover arriba', 'Mover abajo', 'Duplicar', 'Eliminar']);
+  assert.deepEqual((await menuLabels(browser)).slice(-4), ACTIONS);
 });
 
 test('block-handles-14 · the menu opened from the keyboard acts on the block whose grip opened it, not on one of an earlier menu', async (t) => {
@@ -98,7 +98,8 @@ test('block-handles-18 · «Convertir en» on a whole list turns every item', as
   assert.equal((await blocksOf(browser))[2].selected, true, 'the list is selected whole');
   await hoverBlock(browser, 2);
   await openMenu(browser);
-  assert.ok((await menuLabels(browser)).includes('Texto'), 'the list offers «Convertir en»');
+  assert.ok((await menuLabels(browser)).includes('Convertir en'), 'the list offers «Convertir en»');
+  await chooseEntry(browser, 'Convertir en');
   await chooseEntry(browser, 'Texto');
   assert.deepEqual((await blocksOf(browser)).slice(2, 5).map((b) => b.tag), ['p', 'p', 'p'], 'each item is a paragraph of its own');
 });

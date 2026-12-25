@@ -41,8 +41,8 @@ function pagePort(editor: RefObject<EditorHandle | null>): SpellingPagePort {
       const answer = await (editor.current as EditorHandle).ask({ kind: 'spellParagraphs', whole });
       return { token: answer.token, whole: answer.whole, paragraphs: answer.paragraphs };
     },
-    show: async (token, whole, results) => {
-      const answer = await (editor.current as EditorHandle).ask({ kind: 'spellShow', token, whole, results });
+    show: async (token, whole, results, underlined) => {
+      const answer = await (editor.current as EditorHandle).ask({ kind: 'spellShow', token, whole, results, underlined });
       return { drawn: answer.drawn, count: answer.count, words: answer.words };
     },
   };

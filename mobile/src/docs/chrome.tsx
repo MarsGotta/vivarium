@@ -1,17 +1,13 @@
-// The frame every document view shares: on the iPhone a navigation bar with the way back and the Vista / Texto switch; on the iPad the
-// detail's bar with the sidebar folded, the title, the switch and the two actions that wait for the Mac. Plus the small pieces the views
-// draw with: the initials chip, the point-of-view pill, the shapes of a state and «Notas».
-import { router } from 'expo-router';
+// The small pieces the document views draw with: the segmented control, the head of a page, the initials chip, the point-of-view pill,
+// the shapes of a state and «Notas».
 import { type ReactNode } from 'react';
-import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 
 import { docCopy, noteText } from '../model/docs';
 import { shellFor } from '../model/layout';
-import { Detail } from '../shell/wide';
-import { NavBar, PhoneScreen } from '../shell/phone';
 import { usePalette, withAlpha, type Palette } from '../theme/palette';
 import { Icon } from '../ui/Icon';
-import { IconButton, prose, proseItalic } from '../ui/kit';
+import { prose, proseItalic } from '../ui/kit';
 import type { Block } from '@engine/bindings';
 import '../ui/icons';
 
@@ -49,79 +45,6 @@ export function Segment<T extends string>({ options, value, onChange, width, lab
         );
       })}
     </View>
-  );
-}
-
-export type ViewMode = 'view' | 'text';
-
-/** The two ways to read a document: its Vista, or the plain text in the writing screen. */
-export function viewOptions(): SegmentOption<ViewMode>[] {
-  return [
-    { value: 'view', label: docCopy.view },
-    { value: 'text', label: docCopy.text },
-  ];
-}
-
-/**
- * The page of a document. `phoneNav` replaces what the iPhone's bar holds at the right (the Escaleta has two icons there and puts its
- * three-way switch in the page); `onText` is what «Texto» does.
- */
-export function DocFrame({
-  testID,
-  title,
-  back,
-  onText,
-  switchOptions,
-  switchValue,
-  onSwitch,
-  switchWidth,
-  phoneNav,
-  children,
-}: {
-  testID: string;
-  title: string;
-  back: { label: string; onPress: () => void };
-  onText: () => void;
-  /** The three-way switch of the Escaleta, which holds «Texto» as its last option. */
-  switchOptions?: readonly SegmentOption<string>[];
-  switchValue?: string;
-  onSwitch?: (value: string) => void;
-  switchWidth?: number;
-  phoneNav?: ReactNode;
-  children: ReactNode;
-}) {
-  const p = usePalette();
-  const wide = useWide();
-  const choose = (value: string) => (value === 'text' ? onText() : onSwitch?.(value));
-  const switcher = (width: number | undefined) =>
-    switchOptions ? (
-      <Segment options={switchOptions} value={switchValue ?? ''} onChange={choose} width={width} label={docCopy.view} testID="doc-switch" />
-    ) : (
-      <Segment options={viewOptions()} value="view" onChange={(value) => value === 'text' && onText()} width={width} label={docCopy.view} testID="doc-switch" />
-    );
-  if (!wide) {
-    return (
-      <PhoneScreen testID={testID}>
-        <NavBar back={back} actions={phoneNav ?? <View style={{ justifyContent: 'center', paddingRight: 4 }}>{switcher(142)}</View>} />
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }} contentInsetAdjustmentBehavior="never">
-          {children}
-        </ScrollView>
-      </PhoneScreen>
-    );
-  }
-  return (
-    <Detail tone="paper" testID={testID}>
-      <View style={{ height: 50, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12 }}>
-        <IconButton name="panel-left" label="Mostrar lateral" onPress={back.onPress} testID="nav-back" />
-        <Text accessibilityRole="header" numberOfLines={1} style={{ fontSize: 17, fontWeight: '600', color: p.ink }}>
-          {title}
-        </Text>
-        <View style={{ flex: 1 }} />
-        {switcher(switchWidth ?? 180)}
-      </View>
-      {/* The Escaleta's board fills the rest of the screen, as its columns do on the Mac. */}
-      <ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: 32 }}>{children}</ScrollView>
-    </Detail>
   );
 }
 
@@ -236,25 +159,3 @@ export function Notes({ notes }: { notes: readonly Block[] }) {
     </View>
   );
 }
-
-/** What a view says while it reads, and when it could not. */
-export function ReadState({ failed, onRetry }: { failed: boolean; onRetry: () => void }) {
-  const p = usePalette();
-  return (
-    <View style={{ marginTop: 24, alignItems: 'center', gap: 8 }}>
-      <Text style={{ fontSize: 15, color: p.ink3 }}>{failed ? docCopy.failed : docCopy.loading}</Text>
-      {failed ? (
-        <Pressable accessibilityRole="button" onPress={onRetry}>
-          <Text style={{ fontSize: 15, color: p.moss }}>{docCopy.retry}</Text>
-        </Pressable>
-      ) : null}
-    </View>
-  );
-}
-
-/** Where the way back of a document goes: the route that opened it, or the tab it hangs from. */
-export function goBack(fallback: string): void {
-  if (router.canGoBack()) router.back();
-  else router.replace(fallback as never);
-}
-

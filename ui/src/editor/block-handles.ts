@@ -7,7 +7,7 @@ import { type BlockRange, currentIndex, duplicateBlocks, hasBreak, isPinned, mov
 import { BLOCKS_KEY, type BlockState, EMPTY, type Marked, type Patch, actingRange, liftedRange, patchBlocks, selectedRange } from './block-state';
 import { type HandleHooks, HandleView } from './block-handle-view';
 import { currentItem, itemScope } from './item-ops';
-import { slashAt } from './slash-menu';
+import { menuPossible } from './insert-menu';
 
 /** The first block the author can select: the marker of the first scene stays out of reach. */
 function firstSelectable(state: EditorState): number {
@@ -60,7 +60,7 @@ function overlayOpen(): boolean {
 
 /** Esc: selects the block the caret is in; another Esc lets go. */
 function escape(view: EditorView, hooks: HandleHooks): boolean {
-  if (slashAt(view.state) || hooks.escapeBusy() || overlayOpen()) return false;
+  if (menuPossible(view.state) || hooks.escapeBusy() || overlayOpen()) return false;
   if (selectedRange(view.state)) {
     patchBlocks(view, { selected: false });
     return true;
@@ -113,9 +113,9 @@ function selectedKeys(view: EditorView, event: KeyboardEvent, range: BlockRange,
   }
 }
 
-/** Whether the key is the one that moves a block: Cmd+Shift with an up or down arrow. */
+/** Whether the key is the one that moves a block: Option with an up or down arrow. */
 function isMove(event: KeyboardEvent): boolean {
-  return event.metaKey && event.shiftKey && !event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown');
+  return event.altKey && !event.metaKey && !event.shiftKey && !event.ctrlKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown');
 }
 
 /** Whether the key is Cmd+D, which copies. */
@@ -171,12 +171,11 @@ export const BlockHandles = Extension.create<BlockHandlesOptions>({
   name: 'blockHandles',
   priority: 1100,
   addOptions() {
-    return { enabled: true, lockedWhy: () => null, convertKinds: () => [], hasScenes: () => false, removeBreak: () => undefined, escapeBusy: () => false };
+    return { enabled: true, lockedWhy: () => null, hasScenes: () => false, removeBreak: () => undefined, escapeBusy: () => false };
   },
   addProseMirrorPlugins() {
     const { enabled, ...hooks } = this.options;
     if (!enabled) return [];
-    const editor = this.editor;
     return [
       new Plugin<BlockState>({
         key: BLOCKS_KEY,
@@ -189,7 +188,7 @@ export const BlockHandles = Extension.create<BlockHandlesOptions>({
           },
         },
         props: { handleKeyDown: (view, event) => onKeyDown(view, event, hooks), decorations },
-        view: (view) => new HandleView(view, hooks, editor),
+        view: (view) => new HandleView(view, hooks),
       }),
     ];
   },

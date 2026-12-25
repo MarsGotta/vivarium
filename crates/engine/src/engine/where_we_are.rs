@@ -371,7 +371,7 @@ impl Engine {
                 day: clock.day(day),
             }),
             notes: document.as_deref().map_or_else(Vec::new, |document| {
-                let shown = super::document_blocks_of(document);
+                let shown = super::blocks_of(document);
                 notes
                     .iter()
                     .filter_map(|&at| shown.get(at).cloned())

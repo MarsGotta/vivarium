@@ -22,6 +22,7 @@ use crate::kit::ReviewCriterion;
 use crate::payload::{
     ClaudeStatus, CodexStatus, ConsistencyProvider, ReviewProgress, ReviewStage, SameModelReason,
 };
+use crate::second_reading::SecondReadingTrigger;
 use crate::settings::Model;
 use crate::settings::Task;
 use crate::store::ReviewIntegrity;
@@ -86,59 +87,78 @@ pub(crate) struct ReviewTarget {
     /// A run that carries on from one that stopped keeps no second comment on a quote already
     /// commented, so what the first run made is not made twice.
     pub(crate) skip_commented: bool,
-    /// The run is the check's copy-editing pass: only its lens, as norm comments.
+    /// The run is the copy-editing pass: only its lens, as norm comments.
     pub(crate) copyedit: bool,
+    /// Which of the kit's readings the run is, when the author asked for one.
+    pub(crate) reading: Option<String>,
     /// Passages the fixed norm check already reports, which the copy-editing pass leaves alone.
     pub(crate) avoid: Vec<String>,
     /// The run is the independent second reading: what the app does when it ends.
     pub(crate) second_reading: Option<SecondReading>,
     /// What writes the run's entry in the agent's journal once it ends.
     pub(crate) journal: Option<RunJournal>,
+    /// Who else follows the run besides the window: a paired phone that asked for it.
+    pub(crate) watch: Option<RunWatch>,
 }
+
+/// Told every report of a run.
+pub(crate) type RunWatch = Arc<dyn Fn(&ReviewProgress) + Send + Sync>;
 
 /// Writes a run's journal entry, with the stage it ended in and the comments it left.
 pub(crate) type RunJournal = Arc<dyn Fn(ReviewStage, u32) + Send + Sync>;
 
-/// What the app does when a second reading ends, with the stage it ended in and the comments it left.
-pub(crate) type SecondReadingDone = Arc<dyn Fn(ReviewStage, u32) + Send + Sync>;
+/// How one of the readings of a second reading ended.
+pub(crate) struct ReadingEnd {
+    pub(crate) stage: ReviewStage,
+    /// The comments that say what it found.
+    pub(crate) found: Vec<String>,
+    /// When the usage limit that stopped it is lifted, in seconds since 1970, when the model said.
+    pub(crate) reset_at: Option<u64>,
+}
+
+/// What the app does when one of the readings of a second reading ends.
+pub(crate) type SecondReadingDone = Arc<dyn Fn(ReadingEnd) + Send + Sync>;
 
 #[derive(Clone)]
 pub(crate) struct SecondReading {
+    pub(crate) trigger: SecondReadingTrigger,
     pub(crate) done: SecondReadingDone,
 }
 
+/// One run after another on the text they all took at the start: each has its own agent and target, and the
+/// next begins only when the one before ended well. The author sees them as one thing at work.
 pub(crate) fn start(
     server: Vivarium,
-    agent: claude::Agent,
     events: Sender<EngineEvent>,
-    target: ReviewTarget,
+    runs: Vec<(claude::Agent, ReviewTarget)>,
     audit: Arc<ReviewIntegrity>,
 ) -> io::Result<AgentRun> {
     let stop = CancellationToken::new();
     spawn("vivarium-review", stop.clone(), move |running, runtime| {
         // Worked out on the run's own thread, before it starts, so a long work never holds the author up.
         let layer = crate::agent::fixed_layer(server.directory());
-        let session = Session {
-            layer,
-            server,
-            agent,
-            events,
-            target,
-            audit,
-            stop,
-            reset: ResetAt::default(),
-        };
-        let (scope, stage, route) = runtime.block_on(session.run());
-        running.store(false, Ordering::Release);
-        // The history says the reading ended before the window is told, so that what it reads is complete.
-        let comments = scope.progress().1.iter().sum();
-        if let Some(reading) = &session.target.second_reading {
-            (reading.done)(stage, comments);
+        let last = runs.len().saturating_sub(1);
+        for (at, (agent, target)) in runs.into_iter().enumerate() {
+            let session = Session {
+                layer: layer.clone(),
+                server: server.clone(),
+                agent,
+                events: events.clone(),
+                target,
+                audit: audit.clone(),
+                stop: stop.clone(),
+                reset: ResetAt::default(),
+            };
+            let (scope, stage, route) = runtime.block_on(session.run());
+            let over = at == last || stage != ReviewStage::Done;
+            if over {
+                running.store(false, Ordering::Release);
+            }
+            session.end(&scope, stage, route);
+            if over {
+                break;
+            }
         }
-        if let Some(journal) = &session.target.journal {
-            journal(stage, comments);
-        }
-        session.report(&scope, stage, route);
     })
 }
 
@@ -181,6 +201,13 @@ impl Route {
         }
     }
 
+    const fn model(self) -> Model {
+        match self.provider {
+            Some(ConsistencyProvider::Codex) => Model::Codex,
+            _ => Model::Claude,
+        }
+    }
+
     const fn because(mut self, reason: SameModelReason) -> Self {
         self.reason = Some(reason);
         self
@@ -206,10 +233,7 @@ impl Session {
 
     fn report(&self, scope: &Scope, stage: ReviewStage, route: Route) {
         let (lens, comments_by_lens) = scope.progress();
-        let reset_at = (stage == ReviewStage::UsageLimit
-            && route.provider != Some(ConsistencyProvider::Codex))
-        .then(|| self.reset.get())
-        .flatten();
+        let reset_at = self.lifted_at(stage, route);
         let _ = self
             .events
             .send(EngineEvent::ReviewProgress(ReviewProgress {
@@ -222,24 +246,71 @@ impl Session {
                     .map(|thread| thread.comment.id.clone()),
                 lens,
                 comments_by_lens,
-                consistency: self.target.consistency,
+                reading: self.target.reading.clone(),
                 provider: route.provider,
                 fallback: route.fallback,
-                copyedit: self.target.copyedit,
                 second_reading: self.target.second_reading.is_some(),
                 same_model_reason: route.reason,
                 reset_at,
             }));
     }
 
+    /// When the usage limit that stopped the run is lifted: only Claude Code says it.
+    fn lifted_at(&self, stage: ReviewStage, route: Route) -> Option<u64> {
+        (stage == ReviewStage::UsageLimit && route.provider != Some(ConsistencyProvider::Codex))
+            .then(|| self.reset.get())
+            .flatten()
+    }
+
+    /// The history says the reading ended before the window is told, so that what it reads is complete.
+    fn end(&self, scope: &Arc<Scope>, stage: ReviewStage, route: Route) {
+        let comments = scope.progress().1.iter().sum();
+        if let Some(reading) = &self.target.second_reading {
+            (reading.done)(ReadingEnd {
+                stage,
+                found: scope.all_found(),
+                reset_at: self.lifted_at(stage, route),
+            });
+        }
+        if let Some(journal) = &self.target.journal {
+            journal(stage, comments);
+        }
+        self.report(scope, stage, route);
+    }
+
     async fn run(&self) -> (Arc<Scope>, ReviewStage, Route) {
         let codex_chosen = self.agent.model() == Model::Codex;
+        if self.target.second_reading.is_some() {
+            return self.only_with(codex_chosen).await;
+        }
         match (self.target.consistency, codex_chosen) {
-            (false, false) => self.attempt(Route::default()).await,
+            (false, false) => {
+                self.attempt(Route::new(ConsistencyProvider::Claude, false))
+                    .await
+            }
             (false, true) => self.review_with_codex().await,
             (true, false) => self.claude_only().await,
             (true, true) => self.consistency_with_codex().await,
         }
+    }
+
+    /// The second reading is made by the model it was asked of, or not at all: with another one it would not be the pair of
+    /// eyes the author was told of.
+    async fn only_with(&self, codex_chosen: bool) -> (Arc<Scope>, ReviewStage, Route) {
+        if !codex_chosen {
+            return self
+                .attempt(Route::new(ConsistencyProvider::Claude, false))
+                .await;
+        }
+        let route = Route::new(ConsistencyProvider::Codex, false);
+        let away = match self.agent.jobs().codex.status(&self.stop).await {
+            CodexStatus::Connected => return self.attempt(route).await,
+            _ if self.stop.is_cancelled() => ReviewStage::Cancelled,
+            CodexStatus::Missing => ReviewStage::Missing,
+            CodexStatus::SignedOut | CodexStatus::Expired => ReviewStage::SignedOut,
+            CodexStatus::Error => ReviewStage::Error,
+        };
+        (self.scope(), away, route)
     }
 
     /// The consistency check, when the author chose Codex for it.
@@ -291,12 +362,18 @@ impl Session {
     /// A review or a discussion saved for Codex. Settings shows Claude for the task while Codex is
     /// not connected, so the run goes with Claude then, and says so once.
     async fn review_with_codex(&self) -> (Arc<Scope>, ReviewStage, Route) {
-        if self.agent.jobs().codex.status(&self.stop).await == CodexStatus::Connected {
+        let codex = self.agent.jobs().codex.status(&self.stop).await;
+        if codex == CodexStatus::Connected {
             return self
                 .attempt(Route::new(ConsistencyProvider::Codex, false))
                 .await;
         }
-        self.attempt(Route::new(ConsistencyProvider::Claude, true))
+        let reason = if codex == CodexStatus::Expired {
+            SameModelReason::CodexExpired
+        } else {
+            SameModelReason::CodexOff
+        };
+        self.attempt(Route::new(ConsistencyProvider::Claude, true).because(reason))
             .await
     }
 
@@ -326,6 +403,7 @@ impl Session {
 
     async fn attempt(&self, route: Route) -> (Arc<Scope>, ReviewStage, Route) {
         let scope = self.scope();
+        scope.read_by(route.model());
         let stage = self.audited(&scope, route).await;
         (scope, stage, route)
     }
@@ -428,7 +506,7 @@ impl Session {
             && scope
                 .discussion
                 .as_ref()
-                .is_some_and(|thread| !thread.finish())
+                .is_some_and(|thread| !thread.finish(scope.model()))
         {
             return ReviewStage::McpUnavailable;
         }

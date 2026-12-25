@@ -24,7 +24,7 @@
     </div>
   }
   <div class="record-actions">
-    <ki-button type="submit" size="xs" [disabled]="roots.busy()">{{ copy.saveRecord }}</ki-button>
+    <ki-button type="submit" size="xs" [waits]="roots.busy()">{{ copy.saveRecord }}</ki-button>
     <ki-button variant="quaternary" size="xs" (click)="roots.closeRecord(target(), true)">{{ copy.cancelRecord }}</ki-button>
   </div>
 </form>

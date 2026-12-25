@@ -35,7 +35,7 @@
     }
   </div>
   @if (roots.catalogue.isLoading()) {
-    <p class="vv-meta" role="status">{{ copy.loading }}</p>
+    <vv-wait class="waiting" [label]="copy.loading" (retry)="roots.catalogue.reload()" />
   } @else if (roots.catalogue.error()) {
     <p class="vv-meta" role="status">{{ copy.listFailed }}</p>
   } @else if (!groups().length) {

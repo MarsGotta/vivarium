@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, afterRenderEffect, computed, inject, input, linkedSignal, resource, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, afterRenderEffect, computed, effect, inject, input, linkedSignal, resource, signal } from '@angular/core';
 import { KiButton } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { DocumentKind, DocumentViewData, GenericView } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import { DocumentViewsStore } from '../../state/document-views.store';
+import { OutlineViewsStore } from '../../state/outline-views.store';
 import type { ParagraphWriter } from '../../editor/prose-editor';
 import type { ParagraphPlace } from '../../rules/held-paragraph';
 import { type OpenParagraph, PARAGRAPH_HOST, type ParagraphHost, type ViewParagraphs } from '../../state/paragraph-host';
@@ -16,6 +17,8 @@ import { DocWhereView } from './doc-where-view';
 import { DocZeedView } from './doc-zeed-view';
 import { VIEW_MARKS, type ViewMarksPlace } from './view-marks';
 import type { ViewDocument } from '../../engine/bindings';
+import type { SkeletonShape } from '../../rules/skeletons';
+import { Wait } from '../../shared/wait';
 
 /** Which document a frame shows: one of the work's, or the practice guide of the author space. */
 export type FramedDocument = DocumentKind | 'guide';
@@ -44,10 +47,12 @@ export function viewDrawsHead(kind: FramedDocument): boolean {
  * «Notas». It reads again each time the text is saved. The paragraphs a view edits in place go through `host`, the editor
  * that holds the document under the view: the workspace's by default.
  */
+const SHAPES: Partial<Record<FramedDocument, SkeletonShape>> = { outline: 'outline', whereWeAre: 'today' };
+
 @Component({
   selector: 'vv-document-frame',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, DocZeedView, DocToneView, DocOutlineView, DocWhereView, DocGuideView],
+  imports: [KiButton, DocZeedView, DocToneView, DocOutlineView, DocWhereView, DocGuideView, Wait],
   providers: [
     {
       provide: PARAGRAPH_HOST,
@@ -102,7 +107,7 @@ export function viewDrawsHead(kind: FramedDocument): boolean {
         <ki-button variant="quaternary" size="sm" (click)="reload()">{{ copy.retry }}</ki-button>
       </div>
     } @else {
-      <p class="vv-meta state" role="status">{{ copy.loading }}</p>
+      <vv-wait [shape]="shape()" [label]="copy.loading" (retry)="reload()" />
     }
   `,
   styles: `
@@ -118,10 +123,13 @@ export class DocumentFrame {
   /** The editor that holds the document, for the paragraphs edited in place; the workspace's when none is given. */
   readonly host = input<ParagraphHost | null>(null);
   protected readonly copy = es.docViews;
+  /** The gap has the shape of the document that comes. */
+  protected readonly shape = computed<SkeletonShape>(() => SHAPES[this.kind()] ?? 'document');
   private readonly engine = inject(Engine);
   private readonly work = inject(WorkStore);
   private readonly practice = inject(PracticeStore);
   private readonly views = inject(DocumentViewsStore);
+  private readonly outlines = inject(OutlineViewsStore);
   private readonly tick = signal(0);
   protected readonly paragraphs = computed(() => this.host() ?? this.views.workParagraphs);
 
@@ -169,6 +177,14 @@ export class DocumentFrame {
   constructor() {
     afterRenderEffect(() => {
       this.drawn = this.shown();
+    });
+    // The bar offers the outline's two views only when the work's kit draws them.
+    effect(() => {
+      const workId = this.workId();
+      if (!workId || this.kind() !== 'outline' || !this.shown().data) return;
+      const outline = this.outline();
+      this.outlines.setDrawn(workId, outline !== null);
+      if (outline) this.outlines.setStationNoun(workId, outline.stationType.noun);
     });
   }
 

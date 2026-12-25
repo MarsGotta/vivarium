@@ -1,20 +1,7 @@
 <div class="scroll" aria-label="Raíces">
   <vv-root-navigator (opened)="opened.emit()">
     <div before class="groups">
-      @if (document('zeed') || document('tone')) {
-        <div class="vv-side-h">{{ copy.work }}</div>
-        @for (kind of workDocuments; track kind) {
-          @if (document(kind); as item) {
-            <button type="button" class="vv-row vv-row-link" [attr.data-document]="kind" [attr.aria-current]="isCurrent(item) ? 'page' : null" (click)="openDocument(item)">
-              <ki-icon [name]="icons[kind]" aria-hidden="true" />{{ documentNames[kind] }}
-            </button>
-          }
-        }
-      }
       <div class="vv-side-h">{{ copy.views }}</div>
-      <button type="button" class="vv-row vv-row-link" data-view="map" [attr.aria-current]="views.mapOpen() ? 'page' : null" (click)="view.emit('map')">
-        <ki-icon name="waypoints" aria-hidden="true" />{{ mapCopy.title }}
-      </button>
       @if (storyTime()) {
         <button type="button" class="vv-row vv-row-link" data-view="timeline" [attr.aria-current]="views.timelineOpen() ? 'page' : null" (click)="view.emit('timeline')">
           <ki-icon name="milestone" aria-hidden="true" />{{ timelineCopy.title }}

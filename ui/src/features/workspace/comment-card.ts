@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, input } from '@angular/core';
-import { KiBadge, KiButton, KiButtonGroup } from '@kimen/angular';
+import { KiBadge, KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { CommentCard as Card } from '../../engine/bindings';
-import { CommentsStore, commentLabel } from '../../state/comments.store';
+import { finerLabel, speaker } from '../../rules/review';
+import { CommentsStore } from '../../state/comments.store';
 import { SceneStore } from '../../state/scenes.store';
 import { CommentActions } from './comment-actions';
 import { CommentMenu } from './comment-menu';
@@ -11,7 +12,7 @@ import { MarkdownLine } from '../../shared/markdown-line';
 @Component({
   selector: 'vv-comment-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiBadge, KiButton, KiButtonGroup, CommentActions, CommentMenu, MarkdownLine],
+  imports: [KiBadge, KiButton, CommentActions, CommentMenu, MarkdownLine],
   templateUrl: './comment-card.html',
   styleUrl: './comment-panel.css',
   host: {
@@ -34,7 +35,13 @@ export class CommentCard {
     return found ? fill(es.scenes.scene, { n: String(found.index + 1) }) : null;
   });
   protected readonly item = computed(() => this.card().comment);
-  protected readonly label = computed(() => commentLabel(this.item()));
+  protected readonly group = computed(() => this.store.group(this.item()));
+  protected readonly finer = computed(() => finerLabel(this.item(), this.group()));
+  /** Who read it, when its file says so. */
+  protected readonly reader = computed(() => {
+    const { model, author } = this.item();
+    return author === 'ai' && model && !this.byline() && !this.threaded() ? es.settings.modelNames[model] : null;
+  });
   protected readonly threaded = computed(() => this.item().thread.length > 0);
   protected readonly resolved = computed(() => this.item().status !== 'open');
   protected readonly confirming = computed(() => this.store.confirming()?.id === this.item().id);
@@ -54,6 +61,8 @@ export class CommentCard {
     const error = this.store.failure();
     return error?.id === this.item().id ? this.copy[error.kind] : '';
   });
+
+  protected readonly speaker = speaker;
 
   constructor() {
     afterRenderEffect(() => {

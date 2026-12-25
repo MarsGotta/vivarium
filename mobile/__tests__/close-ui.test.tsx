@@ -56,7 +56,8 @@ async function draw(): Promise<renderer.ReactTestRenderer> {
   return tree;
 }
 const find = (tree: renderer.ReactTestRenderer, id: string) => tree.root.findAll((node) => node.props.testID === id && typeof node.type !== 'string')[0];
-const press = (tree: renderer.ReactTestRenderer, id: string) => act(async () => void (find(tree, id)!.props.onPress as () => void)());
+const pressable = (tree: renderer.ReactTestRenderer, id: string) => tree.root.findAll((node) => node.props.testID === id && typeof node.props.onPress === 'function')[0];
+const press = (tree: renderer.ReactTestRenderer, id: string) => act(async () => void (pressable(tree, id)!.props.onPress as () => void)());
 const text = (tree: renderer.ReactTestRenderer) => JSON.stringify(tree.toJSON());
 
 beforeEach(() => {

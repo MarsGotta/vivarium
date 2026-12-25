@@ -43,14 +43,15 @@ test('who-knows-1 · an old note says who it is about and until when, and the li
   assert.match(shown, /Iris no sabe de la carta Quién: Iris · hasta episodio 6/, 'who and until when, from the file');
   assert.equal((await noteTitles(browser)).length, 3, 'the fixture\'s own note and the two');
   await browser.execute(() => {
-    const select = document.querySelector('vv-who-knows ki-select');
+    // P22 adds the moment's select above the table: the notes' own are found by their names.
+    const select = document.querySelector('vv-who-knows ki-select[label="Filtrar por quién"]');
     select.value = 'Iris';
     select.dispatchEvent(new Event('change', { bubbles: true }));
   });
   assert.deepEqual(await eventually(() => noteTitles(browser), (titles) => titles.length === 1, { message: 'the notes of Iris' }), ['Iris no sabe de la carta']);
   // «Hasta» is a field to filter on too.
   await browser.execute(() => {
-    const [who, until] = document.querySelectorAll('vv-who-knows ki-select');
+    const [who, until] = document.querySelectorAll('vv-who-knows vv-knowledge-notes ki-select');
     who.value = '';
     who.dispatchEvent(new Event('change', { bubbles: true }));
     until.value = 'el final';

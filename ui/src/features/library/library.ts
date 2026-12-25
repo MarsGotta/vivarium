@@ -15,12 +15,18 @@ import { SpaceStore } from '../../state/space.store';
 import { AuthorPages } from '../../state/author-pages';
 import { VoiceStore } from '../../state/voice.store';
 import { WorkStore } from '../../state/work.store';
+import { AddTreeStore } from '../../state/add-tree.store';
+import { TreesStore } from '../../state/trees.store';
+import { Copa } from '../../shared/copa';
+import { Toast } from '../../shared/toast';
+import { AddTree } from './add-tree';
+import { TreeRemoval } from './tree-removal';
 
 /** The author space and its works, as the library draws them. */
 @Component({
   selector: 'vv-library',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiAlert, KiButton, KiCard, KiIcon, StoppedList, GuideButton, LibraryEmpty, LibraryTrees, VersionsCard],
+  imports: [AddTree, Copa, KiAlert, KiButton, KiCard, KiIcon, StoppedList, GuideButton, LibraryEmpty, LibraryTrees, Toast, TreeRemoval, VersionsCard],
   templateUrl: './library.html',
   styleUrl: './library.css',
   host: { '(window:focus)': 'refresh(); practice.refreshGuide()' },
@@ -35,6 +41,8 @@ export class Library {
   protected readonly copy = es.library;
   protected readonly connections = inject(ConnectionsStore);
   protected readonly migration = inject(MigrationStore);
+  protected readonly trees = inject(TreesStore);
+  protected readonly adding = inject(AddTreeStore);
   readonly newTree = output<string>();
   protected readonly locationError = signal<string | null>(null);
   protected readonly drafts = signal<TreeDraft[]>([]);
@@ -43,7 +51,6 @@ export class Library {
     return status?.kind === 'space' ? status : null;
   });
   protected readonly works = computed(() => this.library()?.works ?? []);
-  protected readonly outside = computed(() => this.works().filter((work) => work.changedOutside));
   protected readonly practice = inject(PracticeStore);
 
 
@@ -51,6 +58,7 @@ export class Library {
     void this.voice.refresh();
     this.connections.refresh();
     void this.migration.refresh();
+    void this.trees.load();
     this.refresh();
     void this.loadDraft();
     void this.practice.refreshGuide();
@@ -126,9 +134,5 @@ export class Library {
     const count = draft.roots.length;
     const roots = (count === 1 ? this.copy.draftRoots.one : this.copy.draftRoots.many).replace('{count}', String(count));
     return `${seed} · ${roots}`;
-  }
-
-  protected outsideTitle(title: string): string {
-    return this.copy.outside.replace('{title}', title);
   }
 }

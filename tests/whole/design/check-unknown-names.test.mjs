@@ -6,7 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { artboardRenderer } from '../support/artboard.mjs';
 import { sizeViewport } from '../support/design-page.mjs';
 import { languageApp, languageSpace, openPart } from '../support/language.mjs';
-import { pressComprobar, waitForResult } from '../support/norm.mjs';
+import { pressReview, waitForResult } from '../support/norm.mjs';
 import { eventually } from '../support/ui.mjs';
 
 function measureCard() {
@@ -41,7 +41,7 @@ for (const [appearance, artboard] of [['light', 'Comprobar'], ['dark', 'OscuroCo
     await sizeViewport(browser, 1440, 900);
     await openPart(browser, 'Ris');
     await eventually(() => browser.execute('return document.fonts.status'), (status) => status === 'loaded', { message: 'fonts' });
-    await pressComprobar(browser);
+    await pressReview(browser);
     await waitForResult(browser);
     await eventually(() => browser.execute(() => document.querySelectorAll('vv-unknown-name-card').length), (count) => count === 1);
     await sleep(500);

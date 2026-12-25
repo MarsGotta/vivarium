@@ -4,6 +4,7 @@ use vivarium_core::{RootHeader, split};
 
 use super::{RootSource, graph::mentions_in, reference_path, root_sources};
 use crate::kit::PreparationConfig;
+use crate::knowers;
 use crate::payload::PreparationRoot;
 use crate::store::Directory;
 use crate::tree::{Locations, Node};
@@ -92,18 +93,19 @@ fn add_knowledge(
     seen: &BTreeSet<&str>,
     locations: &Locations,
 ) {
-    for record in header.records(&config.knowledge, &config.knowledge_columns) {
-        let [Some(who), since] = record.as_slice() else {
-            continue;
-        };
-        let known_now = match since {
+    for line in knowers::entries(header, &config.knowledge) {
+        let known_now = match line.since {
             Some(since) => reference_path(&root.id, since)
                 .as_deref()
                 .and_then(|path| path.to_str())
                 .is_some_and(|id| seen.contains(locations.current(id))),
             None => true,
         };
-        if known_now && let Some(entry) = entry_for(selected, &root.id, who) {
+        // A suspicion is not knowing.
+        if known_now
+            && !line.suspects
+            && let Some(entry) = entry_for(selected, &root.id, line.who)
+        {
             entry.knows.push(root.name.clone());
         }
     }

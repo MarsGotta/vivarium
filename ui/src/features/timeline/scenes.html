@@ -1,7 +1,7 @@
 @for (placed of layout().scenes; track placed.part + placed.scene.index) {
   <div class="vv-scene-chip" [attr.data-part]="placed.part" [attr.data-scene]="placed.scene.index" [style.left.px]="placed.x" [style.top.px]="placed.y">
     <button type="button" [class.warned]="placed.scene.warned" [class.unplaced]="!placed.scene.placed && placed.scene.when !== null"
-      [attr.title]="title(placed)" [attr.aria-label]="label(placed)" (click)="openPart.emit(placed.part)">
+      [vvTip]="tips().scene(placed.scene)" [attr.aria-label]="label(placed)" (click)="picked.emit({ kind: 'part', id: placed.part })" (opens)="openPart.emit(placed.part)">
       <span class="when">
         @if (placed.scene.warned) { <ki-icon name="circle-help" aria-hidden="true" /> }
         {{ when(placed.scene) }}

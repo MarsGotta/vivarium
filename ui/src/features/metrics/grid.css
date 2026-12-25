@@ -1,0 +1,35 @@
+:host { display: block; }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 20px 0 10px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-inline-end: auto; }
+.legend { display: inline-flex; align-items: center; gap: 6px; }
+.legend .square { width: 28px; height: 18px; }
+.legend .square.draft { margin-inline-start: 8px; }
+
+.grid { width: max-content; }
+.line { display: flex; align-items: center; }
+.corner { width: 158px; flex: none; position: sticky; left: 0; background: var(--vv-paper); align-self: stretch; z-index: 1; }
+.group { box-sizing: border-box; flex: none; padding: 0 4px 4px; border-left: 1px solid var(--vv-line); font-size: 11px; line-height: 14px; color: var(--vv-ink-3); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.heads { padding-bottom: 4px; }
+.head { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 22px; border-radius: 5px; font-size: 11px; color: var(--vv-ink-3); white-space: nowrap; text-align: center; }
+.head.on { background: var(--vv-moss-tint); color: var(--vv-moss-ink); font-weight: 600; }
+.root { height: 34px; border-top: 1px solid var(--vv-line); }
+.name { display: flex; align-items: center; gap: 8px; width: 158px; flex: none; height: 32px; position: sticky; left: 0; z-index: 1; background: var(--vv-paper); font-size: 13px; color: var(--vv-ink); }
+.name span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.name ki-icon { width: 14px; height: 14px; flex: none; color: var(--vv-ink-3); }
+.name.on { color: var(--vv-moss-ink); font-weight: 600; }
+
+.square { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 34px; }
+.square i { display: block; width: 26px; height: 18px; box-sizing: border-box; border-radius: 5px; background: var(--vv-sunk); }
+.square i[data-v="0"] { width: 10px; height: 4px; border-radius: 2px; }
+.square i[data-v="1"] { background: var(--vv-moss-4); }
+.square i[data-v="2"] { background: var(--vv-moss-3); }
+.square i[data-v="3"] { background: var(--vv-moss); }
+.square.draft i:not([data-v="0"]) { background: transparent; border: 2px solid var(--vv-moss-3); }
+.square.draft i[data-v="3"] { border-color: var(--vv-moss); }
+.square.on i { outline: 2px solid var(--vv-moss); outline-offset: 2px; }
+.square .vv-sk { width: 26px; height: 18px; }
+@media (prefers-reduced-motion: no-preference) {
+  .square i { transition: transform 150ms ease-out; }
+}
+.square:hover i { transform: scale(1.14); }
+.counting { margin: 14px 0 0; font-size: 12px; line-height: 20px; color: var(--vv-ink-2); }

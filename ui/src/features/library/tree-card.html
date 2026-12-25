@@ -11,29 +11,27 @@
     <ki-button slot="footer" variant="quaternary" size="sm" (click)="forgotten.emit()">{{ copy.forget }}</ki-button>
   </ki-card>
 } @else {
-  <div class="vv-work work" [class.featured]="featured()">
-    <div class="work-body">
-      @if (work().kitName || meta()) {
-        <div class="work-meta">
-          @if (work().kitName) { <ki-badge size="sm">{{ work().kitName }}</ki-badge> }
-          @if (meta(); as label) { <span class="vv-meta">{{ label }}</span> }
-        </div>
+  <article class="card" [class.featured]="featured()" [attr.data-tree]="work().id">
+    <div class="body">
+      <div class="head">
+        <vv-tree-state [work]="work()" />
+        @if (featured()) { <span class="line">{{ line() }}</span> }
+        <span class="grow"></span>
+        <vv-tree-menu class="more" [work]="work()" (opened)="opened.emit()" />
+      </div>
+      <h2><vv-tree-name [work]="work()" (opened)="opened.emit()" /></h2>
+      @if (featured()) {
+        @if (whereWeAre(); as text) { <p class="where">{{ text }}</p> }
+      } @else {
+        <span class="line">{{ line() }}@if (following(); as where) {<br><span class="following" [attr.title]="work().following">{{ where }}</span>}</span>
       }
-      <h2 class="work-title">
-        <button type="button" class="work-open" (click)="opened.emit()">{{ work().title }}</button>
-      </h2>
-      @if (featured() && state(); as text) {
-        <p class="state">{{ text }}</p>
-      }
-      @if (following() || work().nextPlanned) {
-        <div class="vv-work-foot">
-          @if (following(); as where) { <span class="following" [attr.title]="work().following">{{ where }}</span> }
-          @if (work().nextPlanned; as planned) { <span class="delivery">{{ delivery(planned) }}</span> }
-        </div>
+      @if (work().nextPlanned; as planned) { <span class="line delivery">{{ delivery(planned) }}</span> }
+      @if (work().begun) {
+        <p class="begun">{{ copy.begun }}&ngsp;<button type="button" (click)="begin()">{{ copy.begunAction }}</button></p>
       }
     </div>
     @if (featured()) {
-      <ki-button class="resume" variant="primary" size="md" (click)="opened.emit()">{{ resumeLabel() }}</ki-button>
+      <ki-button class="resume" variant="primary" size="md" [attr.title]="work().following" (click)="opened.emit()">{{ resume() }}</ki-button>
     }
-  </div>
+  </article>
 }

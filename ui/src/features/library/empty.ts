@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { KiAlert, KiButton, KiCard, KiIcon, KiIconButton, KiTooltip } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { ConnectionsStore } from '../../state/connections.store';
-import { MigrationStore } from '../../state/migration.store';
+import { AddTreeStore } from '../../state/add-tree.store';
 
 /** The library of a space with no trees yet: how to start one or bring one in, and the note when no AI is connected. */
 @Component({
@@ -16,7 +16,7 @@ export class LibraryEmpty {
   readonly path = input.required<string>();
   readonly newTree = output();
   protected readonly connections = inject(ConnectionsStore);
-  protected readonly migration = inject(MigrationStore);
+  protected readonly adding = inject(AddTreeStore);
   protected readonly copy = es.library;
   protected readonly help = es.treeHelp;
   protected readonly offline = computed(() => !!this.connections.connection() && !this.connections.available());

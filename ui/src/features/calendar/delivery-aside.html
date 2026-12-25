@@ -1,0 +1,36 @@
+@if (day(); as held) {
+  <vv-side [over]="held.over" [heading]="held.title" (closed)="closed.emit()">
+    <p class="soft">{{ held.line }}</p>
+    @for (entry of held.parts; track entry.branchId) {
+      <button type="button" class="vv-plain named" (click)="picked.emit(entry)"><b>{{ entry.short }}</b><small>{{ summaries().get(entry.branchId) }}</small></button>
+    }
+    @if (held.open && undated().length) {
+      <section class="loose">
+        <span class="vv-ar-lab">{{ copy.put }}</span>
+        @for (entry of undated(); track entry.branchId) {
+          <button type="button" class="vv-plain named" (click)="put.emit({ part: entry, day: held.date })"><b>{{ entry.short }}</b><small>{{ summaries().get(entry.branchId) || copy.noSummary }}</small></button>
+        }
+      </section>
+    }
+  </vv-side>
+} @else {
+  <aside class="vv-side" [attr.aria-label]="copy.how">
+    <h2>{{ copy.how }}</h2>
+    <p class="soft">{{ howBody() }}</p>
+    <p class="soft">{{ copy.howPast }}</p>
+    <section class="loose">
+      @if (nothingLeft()) {
+        <b>{{ copy.allDated }}</b>
+        <p class="soft">{{ allDatedBody() }}</p>
+        @if (outline(); as document) {
+          <div><ki-button variant="quaternary" size="sm" (click)="went.emit(document)">{{ copy.toOutline }}</ki-button></div>
+        }
+      } @else if (undated().length) {
+        <span class="vv-ar-lab">{{ copy.undated }}</span>
+        @for (entry of undated(); track entry.branchId) {
+          <button type="button" class="vv-plain named" [attr.data-part]="entry.branchId" (click)="picked.emit(entry)"><b>{{ entry.short }}</b><small>{{ summaries().get(entry.branchId) || copy.noSummary }}</small></button>
+        }
+      }
+    </section>
+  </aside>
+}

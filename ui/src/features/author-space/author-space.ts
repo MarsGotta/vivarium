@@ -6,11 +6,12 @@ import { EngineError } from '../../engine/client';
 import { Engine } from '../../engine/engine.service';
 import { ConnectionsStore } from '../../state/connections.store';
 import { SpaceStore } from '../../state/space.store';
+import { Waits } from '../../shared/waits';
 
 @Component({
   selector: 'vv-author-space',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiAlert, KiButton, KiCheckbox, KiIcon, KiInput],
+  imports: [KiAlert, KiButton, KiCheckbox, KiIcon, KiInput, Waits],
   templateUrl: './author-space.html',
   styleUrls: ['../../styles/wizard.css', './author-space.css'],
 })

@@ -51,7 +51,7 @@
 } @else {
   <section class="root-together together-empty" [attr.aria-busy]="loading()">
     <h2>{{ copy.title }}</h2>
-    <span class="vv-meta" role="status">{{ pendingText() }}</span>
+    <vv-wait [label]="copy.loading" [failed]="unavailable()" (retry)="report.reload()" />
   </section>
 }
 }

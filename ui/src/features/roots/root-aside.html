@@ -1,5 +1,9 @@
-@if (lines().length || source()) {
+@if (lines().length || source() || sections().length) {
   <section class="aside">
+    @for (heading of sections(); track heading) {
+      <h2>{{ heading }}</h2>
+      <vv-root-kept [field]="heading" plain />
+    }
     @if (lines().length) {
       <h2>{{ copy.history }}</h2>
       @for (line of lines(); track line) {

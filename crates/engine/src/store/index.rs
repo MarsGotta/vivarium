@@ -101,6 +101,18 @@ impl Cache {
         .map(Self)
     }
 
+    /// The state on disk of the index itself: it changes when its rows do.
+    pub(crate) fn state(work: &Directory) -> Vec<String> {
+        [FILE.to_owned(), format!("{FILE}-wal")]
+            .iter()
+            .filter_map(|file| {
+                let meta = std::fs::symlink_metadata(work.path().join(file)).ok()?;
+                (meta.len() > 0)
+                    .then(|| format!("{file}:{}:{:?}", meta.len(), meta.modified().ok()))
+            })
+            .collect()
+    }
+
     /// The branches whose cached rows were made from text the file no longer has. A fingerprint ends
     /// holds the hash of the branch it was made from (its second part), so freshness is that hash against the file's now.
     pub(crate) fn stale_branches(&self, work: &Directory) -> Vec<String> {
@@ -353,6 +365,7 @@ mod tests {
             "branches/part.md",
             &format!("rules:{revision}:words"),
             &IndexedCraft {
+                sound: None,
                 minutes: 1,
                 rhythm: Vec::new(),
                 dialogue: 0,

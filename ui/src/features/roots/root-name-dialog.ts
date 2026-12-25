@@ -3,11 +3,12 @@ import { KiButton, KiInput } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { RootSummary } from '../../engine/bindings';
 import { WorkStore } from '../../state/work.store';
+import { Waits } from '../../shared/waits';
 
 @Component({
   selector: 'vv-root-name-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiInput],
+  imports: [KiButton, KiInput, Waits],
   templateUrl: './root-name-dialog.html',
   styleUrl: './root-name-dialog.css',
 })

@@ -297,7 +297,7 @@ fn fix_one_slip(
         SECOND.to_owned(),
         view.revision.clone(),
         None,
-        Some(first),
+        Some(format!("[{first}]")),
     )?)?;
     let text = file(dir, SECOND)?;
     assert!(text.contains("—¿Vienes al muelle?"));

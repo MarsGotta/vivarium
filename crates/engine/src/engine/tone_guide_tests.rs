@@ -1,5 +1,5 @@
 //! The Tono's and the practice guide's views through the engine, on a real author space (DocTono, DocGuia): what each
-//! view reads, the ids it carries (the editor's), the counts of Comprobar beside the «nunca» rules, the practice log's
+//! view reads, the ids it carries (the editor's), the counts of Revisar beside the «nunca» rules, the practice log's
 //! trace, and the changes each view makes to one paragraph through the store. Invented text.
 
 use std::fs;

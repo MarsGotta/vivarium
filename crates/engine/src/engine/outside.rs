@@ -13,7 +13,7 @@ use crate::payload::{BlockEdit, OutsideChange};
 use crate::store;
 
 /// The name of the version that holds what another program wrote.
-const OUTSIDE: &str = "Cambio hecho fuera de Vivarium";
+pub(super) const OUTSIDE: &str = "Cambio hecho fuera de Vivarium";
 /// The name of the version that holds the text the author had typed and not saved.
 const UNSAVED: &str = "Tu texto sin guardar";
 

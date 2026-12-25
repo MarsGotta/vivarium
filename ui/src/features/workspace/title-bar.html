@@ -1,12 +1,8 @@
 <header class="vv-window bar" data-tauri-drag-region>
   <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
-  @if (!closingCycle()) {
-    <ki-icon-button variant="quaternary" size="sm" [label]="copy.navigatorToggle" [expanded]="navigatorShown()" (click)="toggleNavigator.emit()">
-      <ki-icon name="panel-left" />
-    </ki-icon-button>
-  } @else {
-    <span class="slot" aria-hidden="true" data-tauri-drag-region></span>
-  }
+  <ki-icon-button variant="quaternary" size="sm" [label]="copy.navigatorToggle" [expanded]="navigatorShown()" (click)="toggleNavigator.emit()">
+    <ki-icon name="panel-left" />
+  </ki-icon-button>
   <ki-tooltip [label]="copy.backTip" placement="bottom">
     <ki-icon-button class="back" variant="quaternary" size="sm" [label]="copy.back" (click)="back.emit()">
       <ki-icon name="chevron-left" />
@@ -19,11 +15,15 @@
   </ki-tooltip>
   <vv-title-trail [work]="work()" [trail]="trail()" (workOpened)="workOpened.emit()" />
   <div class="grow" data-tauri-drag-region></div>
-  <vv-cycle-actions [closingCycle]="closingCycle()" [active]="partActions()" [busy]="busy()" (returnToEditor)="returnToEditor.emit()"
+  <vv-title-views [open]="viewShown()" (chosen)="viewChosen.emit($event)" />
+  @if (placeActions()) {
+    <span class="sep" aria-hidden="true"></span>
+  }
+  <vv-cycle-actions [active]="partActions()" (returnToEditor)="returnToEditor.emit()"
     (publish)="openPublish.emit()" (cycleClose)="openCycleClose.emit()" />
-  @if (rootActions()) {
-    <div class="root-actions" role="toolbar" [attr.aria-label]="copy.rootActions">
-      <ki-button variant="quaternary" size="sm" (click)="showOnMap.emit()"><ki-icon slot="start" name="waypoints" />{{ copy.onMap }}</ki-button>
+  @if (rootActions() || documentActions()) {
+    <div class="root-actions" role="toolbar" [attr.aria-label]="rootActions() ? copy.rootActions : copy.documentActions">
+      @if (documentActions()) { <vv-document-modes class="modes" /> }
       <ki-button variant="quaternary" size="sm" [disabled]="!connections.connected()" [attr.title]="connections.connected() ? null : noAi" (click)="askAi.emit()"><ki-icon slot="start" name="sparkles" />{{ copy.askAi }}</ki-button>
       @if (!connections.connected()) {<span class="vv-ai-tag">{{ aiTag }}</span>}
     </div>
@@ -36,17 +36,13 @@
   @if (placeMore()) {
     <vv-place-more (reveal)="revealPlace.emit()" />
   }
-  @if (!closingCycle()) {
-    @if (panelShown()) {
-      <button type="button" class="vv-chip panel-chip" aria-pressed="true" [attr.aria-label]="copy.panelHide" [attr.aria-expanded]="true" (click)="togglePanel.emit()">
-        <ki-icon name="panel-right" />
-      </button>
-    } @else {
-      <ki-icon-button class="panel-toggle" variant="quaternary" size="sm" [label]="copy.panelShow" [expanded]="false" (click)="togglePanel.emit()">
-        <ki-icon name="panel-right" />
-      </ki-icon-button>
-    }
+  @if (panelShown()) {
+    <button type="button" class="vv-chip panel-chip" aria-pressed="true" [attr.aria-label]="copy.panelHide" [attr.aria-expanded]="true" (click)="togglePanel.emit()">
+      <ki-icon name="panel-right" />
+    </button>
   } @else {
-    <span class="slot panel-toggle" aria-hidden="true"></span>
+    <ki-icon-button class="panel-toggle" variant="quaternary" size="sm" [label]="copy.panelShow" [expanded]="false" (click)="togglePanel.emit()">
+      <ki-icon name="panel-right" />
+    </ki-icon-button>
   }
 </header>

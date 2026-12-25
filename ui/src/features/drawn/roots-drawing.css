@@ -1,0 +1,10 @@
+/* The view of the roots as InsertarBloques draws it: its type and the form it is in over rows parted by hairlines. */
+.view { display: flex; align-items: stretch; gap: 16px; font-size: 13px; line-height: 20px; }
+.body { flex: 1; min-width: 0; }
+header { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+header > ki-icon { width: 14px; height: 14px; color: var(--vv-ink-3); }
+.form { margin-left: auto; font-weight: 400; cursor: pointer; }
+
+.form:focus-visible { outline: 1.5px solid var(--vv-moss); outline-offset: 2px; }
+vv-roots-board, vv-roots-calendar { display: block; margin-top: 10px; }
+vv-side { display: contents; }

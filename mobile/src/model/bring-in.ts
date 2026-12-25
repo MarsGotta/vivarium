@@ -1,6 +1,6 @@
 // What the phone shows of bringing a folder in. The phone copies the folder she picked in Files and reads its inventory itself;
 // everything else is the Mac's engine, and the screens draw the Mac's own `Migration` as it sends it. This file turns those
-// payloads into what «Traer un árbol» draws: the rows of «Lo que he encontrado», a group's items with the exact text the AI
+// payloads into what «Añadir árbol» draws: the rows of «Lo que he encontrado», a group's items with the exact text the AI
 // proposed, the button and the line under it. Pure, so Jest runs it without the phone.
 import { es, fill } from '@ui/copy/es';
 import type {

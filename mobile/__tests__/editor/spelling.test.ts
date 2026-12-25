@@ -49,7 +49,7 @@ function marked(handle: EditorHost) {
   const { token, paragraphs } = ask(handle, { kind: 'spellParagraphs', whole: true });
   const first = paragraphs.find((paragraph) => paragraph.id === 'b0');
   const start = (first?.text ?? '').indexOf('tristesa');
-  const shown = ask(handle, { kind: 'spellShow', token, whole: true, results: [{ id: 'b0', ranges: [{ start, end: start + 8, word: 'tristesa' }] }] });
+  const shown = ask(handle, { kind: 'spellShow', token, whole: true, underlined: true, results: [{ id: 'b0', ranges: [{ start, end: start + 8, word: 'tristesa' }] }] });
   return { token, paragraphs, shown };
 }
 
@@ -78,10 +78,10 @@ describe('the spelling check over the text', () => {
     const { token } = marked(handle);
     const { token: next } = ask(handle, { kind: 'spellParagraphs', whole: false });
     handle.receive({ type: 'typeAtEnd', index: 1, text: ' otra' });
-    const late = ask(handle, { kind: 'spellShow', token: next, whole: false, results: [{ id: 'b1', ranges: [{ start: 0, end: 7, word: 'Después' }] }] });
+    const late = ask(handle, { kind: 'spellShow', token: next, whole: false, underlined: true, results: [{ id: 'b1', ranges: [{ start: 0, end: 7, word: 'Después' }] }] });
     expect(late.drawn).toBe(false);
     expect(document.querySelectorAll('.vv-spell')).toHaveLength(1);
-    const stale = ask(handle, { kind: 'spellShow', token, whole: false, results: [] });
+    const stale = ask(handle, { kind: 'spellShow', token, whole: false, underlined: true, results: [] });
     expect(stale.drawn).toBe(false);
   });
 
@@ -95,6 +95,21 @@ describe('the spelling check over the text', () => {
     posted.length = 0;
     document.querySelector<HTMLElement>('.vv-prose p')?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     expect(posted.some((message) => message.type === 'spellMenu')).toBe(false);
+  });
+
+  it('goes without underlines when the tree says so: the words stay counted, and pressing one opens nothing', () => {
+    const handle = open();
+    marked(handle);
+    const { token } = ask(handle, { kind: 'spellParagraphs', whole: false });
+    const shown = ask(handle, { kind: 'spellShow', token, whole: false, underlined: false, results: [] });
+    expect(shown.words).toEqual(['tristesa']);
+    expect(document.querySelector('.vv-spell')?.closest('.vv-no-underlines')).not.toBeNull();
+    posted.length = 0;
+    document.querySelector<HTMLElement>('.vv-spell')?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(posted.some((message) => message.type === 'spellMenu')).toBe(false);
+    // «Ir a la falta» still opens it: she asked for that word.
+    handle.receive({ type: 'spellGo', index: 0 });
+    expect(posted.some((message) => message.type === 'spellMenu')).toBe(true);
   });
 
   it('lists where each marked word sits, and «Ir a la falta» opens the menu of the nth', () => {
@@ -130,7 +145,7 @@ describe('the spelling check over the text', () => {
     const handle = open();
     marked(handle);
     const { token } = ask(handle, { kind: 'spellParagraphs', whole: true });
-    ask(handle, { kind: 'spellShow', token, whole: true, results: [] });
+    ask(handle, { kind: 'spellShow', token, whole: true, underlined: true, results: [] });
     expect(document.querySelectorAll('.vv-spell')).toHaveLength(0);
   });
 });

@@ -22,7 +22,7 @@
   } @else if (mode() === 'chapter') {
     <vv-map-picker [groups]="view().groups" [current]="groupOption()" [label]="view().groupLevel?.label ?? copy.scopeLabel" (chosen)="scope.emit($event)" />
   }
-  @if (mode() !== 'chapter' && view().types.length) {
+  @if (view().types.length) {
     <span class="sep" aria-hidden="true"></span>
     <div class="chips" role="group" [attr.aria-label]="copy.types">
       @for (kind of shownTypes(); track kind.id) {

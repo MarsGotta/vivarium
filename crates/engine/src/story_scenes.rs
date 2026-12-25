@@ -1,5 +1,5 @@
 //! What the scenes say about the story's time and about who knows what: the deterministic warnings
-//! Comprobar shows (with the quote, the place and what to do), the scenes the chronology draws, and
+//! Revisar shows (with the quote, the place and what to do), the scenes the chronology draws, and
 //! what the scene popover suggests. Everything is read from the author's files; nothing is written
 //! and nothing asks a model.
 //!

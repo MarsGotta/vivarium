@@ -1,6 +1,9 @@
 //! Queries over the appearance and branch text indexes.
 
-use std::{collections::BTreeMap, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -14,6 +17,13 @@ use crate::{
 
 use super::{Mentions, lineage};
 
+mod board;
+pub use board::{
+    BoardColumn, BoardPart, BoardRow, ColumnGroup, LevelStretch, MetricsBoard, NamedRoot,
+    PartParagraph, PartWord, Question, QuestionKind, SharedMention, SharedName,
+};
+use board::{PartRead, Sound, Walked};
+
 /// Unsaved editor changes evaluated over the branch revision they came from.
 #[derive(Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -24,7 +34,7 @@ pub struct MetricsDraft {
 }
 
 /// The two views of the work's indexed measurements.
-#[derive(Serialize, TS)]
+#[derive(Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkMetrics {
     pub(crate) roots: Vec<RootMetrics>,
@@ -38,10 +48,12 @@ pub struct WorkMetrics {
     pub(crate) pairs: Vec<RootPair>,
     /// The words and phrases the author tracks, as chosen in the space.
     pub(crate) crutch_words: Vec<String>,
+    /// Métricas as the page draws it.
+    pub(crate) board: MetricsBoard,
 }
 
 /// Where the strip of the roots starts and ends, by number: «1 a 14», and «Ep. 1 a 3» for what holds them.
-#[derive(Serialize, TS)]
+#[derive(Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct GroupSpan {
     /// What the type of the groups calls one of them: «Capítulo», for a span of one group.
@@ -79,7 +91,7 @@ impl GroupSpan {
 
 /// Two roots that a relationship joins, and in how many scenes they are together (the unit the relationship's own
 /// page counts in). The last pair of the list may share none: two of the most named roots that never meet.
-#[derive(Serialize, TS)]
+#[derive(Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct RootPair {
     first_id: String,
@@ -90,7 +102,7 @@ pub struct RootPair {
 }
 
 /// A metric's root type as labelled by the kit.
-#[derive(Serialize, TS)]
+#[derive(Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct MetricType {
     id: String,
@@ -102,7 +114,7 @@ pub struct MetricType {
 }
 
 /// A root's name and alias appearances in branch order.
-#[derive(Serialize, TS)]
+#[derive(Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct RootMetrics {
     pub(crate) id: String,
@@ -132,7 +144,7 @@ pub enum Presence {
 }
 
 /// The craft measurements for one publishable branch.
-#[derive(Serialize, TS)]
+#[derive(Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct CraftRow {
     pub(crate) id: String,
@@ -155,6 +167,10 @@ pub struct IndexedCraft {
     /// How often each tracked word or phrase appears; only those that do appear.
     #[serde(default)]
     pub(crate) crutch: Vec<RepeatedWord>,
+    /// How it sounds paragraph by paragraph, measured for Métricas only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(skip)]
+    pub(crate) sound: Option<Sound>,
 }
 
 /// A flat stretch of prose, placed by block and by paragraph number.
@@ -200,6 +216,7 @@ impl IndexedCraft {
                 .into_iter()
                 .map(|(word, count)| RepeatedWord { word, count })
                 .collect(),
+            sound: None,
             minutes: craft.minutes,
             rhythm: craft.rhythm,
             dialogue: craft.dialogue,
@@ -222,38 +239,36 @@ impl Mentions {
         tracked: &[String],
     ) -> WorkMetrics {
         let nodes = tree::scan_open(&self.directory, kit);
-        let cache = Cache::open(space, &self.directory);
-        let part = kit.publishable_type();
-        let group = tree::grouping_type(&nodes);
+        let aside = crate::metrics_aside::read(&self.directory);
         let groups = Groups::new(&nodes);
         let pairs = self.work_pairs(kit, &catalogue.types, &nodes);
         let mut roots = metric_roots(&catalogue, groups.labels.len());
-        let positions = positions_of(&roots);
-        let mut parts = Vec::new();
-        let mut together = Together::new(&pairs, &positions);
-        for (index, node) in nodes.iter().enumerate() {
-            let trail = lineage(&nodes, index);
-            let query = BranchMetrics {
-                mentions: self,
-                cache: cache.as_ref(),
-                trail: &trail,
-                tracked,
-                pairs: &pairs,
-                index,
-                publishable: kit.is_publishable(&node.level.id),
-            };
-            let (edges, scenes, craft) = query.read(draft);
-            tally(
-                &mut roots,
-                &positions,
-                (edges, &scenes),
-                &trail,
-                &groups,
-                &mut together,
-            );
-            parts.extend(craft);
-        }
-        parts.reverse();
+        let mut together = Together::new(&pairs, &positions_of(&roots));
+        let types = metric_types(&catalogue);
+        let names = written_names(&catalogue);
+        let walk = Walk {
+            mentions: self,
+            cache: Cache::open(space, &self.directory),
+            nodes: &nodes,
+            tracked,
+            names: &names,
+            pairs: &pairs,
+            kit,
+        };
+        let mut read = walk.run(draft, &mut roots, &groups, &mut together);
+        read.unread
+            .extend(board::unreadable(&self.directory, &nodes));
+        let board = board::board(
+            Walked {
+                nodes: &nodes,
+                catalogue: &catalogue,
+                types: &types,
+                parts: read.parts,
+                unread: read.unread,
+                met: met_by_relation(&roots, &together),
+            },
+            &aside,
+        );
         let pairs = most_together(&roots, together);
         WorkMetrics {
             roots: roots
@@ -261,14 +276,110 @@ impl Mentions {
                 .map(|entry| entry.finish(&groups))
                 .collect(),
             pairs,
-            parts,
+            parts: read.rows,
             groups: groups.labels,
             group_span: groups.span,
-            group_label: level_text(group, |level| &level.plural),
-            part_label: level_text(part, |level| &level.label),
-            types: metric_types(catalogue),
+            group_label: level_text(tree::grouping_type(&nodes), |level| &level.plural),
+            part_label: level_text(kit.publishable_type(), |level| &level.label),
+            types,
             crutch_words: tracked.to_vec(),
+            board,
         }
+    }
+}
+
+/// The names and aliases of every root, former titles too: what is never a repeated word.
+fn written_names(catalogue: &RootCatalogue) -> Vec<String> {
+    catalogue
+        .roots
+        .iter()
+        .flat_map(|root| {
+            std::iter::once(&root.name)
+                .chain(&root.aliases)
+                .chain(&root.former_names)
+        })
+        .cloned()
+        .collect()
+}
+
+/// The pairs a relationship has put in one scene, by root id.
+fn met_by_relation(roots: &[RootTally], together: &Together) -> BTreeSet<(String, String)> {
+    together
+        .scenes
+        .keys()
+        .map(|&(first, second)| board::pair_of(&roots[first].row.id, &roots[second].row.id))
+        .collect()
+}
+
+/// One pass over the branches of the work.
+struct Walk<'a> {
+    mentions: &'a Mentions,
+    cache: Option<Cache>,
+    nodes: &'a [Node],
+    tracked: &'a [String],
+    names: &'a [String],
+    pairs: &'a super::Pairs,
+    kit: &'a Kit,
+}
+
+/// What the pass gathered of the parts: their rows, what the board needs, and the ones that would not be read.
+#[derive(Default)]
+struct Gathered {
+    rows: Vec<CraftRow>,
+    parts: Vec<PartRead>,
+    unread: Vec<board::BoardPart>,
+}
+
+impl Walk<'_> {
+    fn run(
+        &self,
+        draft: Option<(&str, &str, &Document)>,
+        roots: &mut [RootTally],
+        groups: &Groups,
+        together: &mut Together,
+    ) -> Gathered {
+        let positions = positions_of(roots);
+        let mut gathered = Gathered::default();
+        for (index, node) in self.nodes.iter().enumerate() {
+            let trail = lineage(self.nodes, index);
+            let publishable = self.kit.is_publishable(&node.level.id);
+            let query = BranchMetrics {
+                mentions: self.mentions,
+                cache: self.cache.as_ref(),
+                trail: &trail,
+                tracked: self.tracked,
+                names: self.names,
+                pairs: self.pairs,
+                index,
+                publishable,
+            };
+            let Some((edges, scenes, craft)) = query.read(draft) else {
+                gathered
+                    .unread
+                    .extend(publishable.then(|| board::named(self.nodes, index)));
+                continue;
+            };
+            if let Some(mut row) = craft {
+                gathered.parts.push(PartRead {
+                    index,
+                    status: row.status,
+                    minutes: row.craft.minutes,
+                    edges: edges.clone(),
+                    sound: row.craft.sound.take().unwrap_or_default(),
+                });
+                gathered.rows.push(row);
+            }
+            tally(
+                roots,
+                &positions,
+                (edges, &scenes),
+                &trail,
+                groups,
+                together,
+            );
+        }
+        gathered.rows.reverse();
+        gathered
     }
 }
 
@@ -286,8 +397,8 @@ fn level_text(level: Option<&NodeType>, word: fn(&NodeType) -> &String) -> Strin
     level.map_or_else(String::new, |level| word(level).clone())
 }
 
-fn metric_types(catalogue: RootCatalogue) -> Vec<MetricType> {
-    let mut types = catalogue.types;
+fn metric_types(catalogue: &RootCatalogue) -> Vec<MetricType> {
+    let mut types = catalogue.types.clone();
     // The relationships come after every other type, and the page leaves them out (relations-10): the AI's lists
     // still count their scenes.
     // Before them, the people (the types relationships are between), then each type by the rank its kit gives it for the
@@ -315,86 +426,91 @@ struct BranchMetrics<'a> {
     cache: Option<&'a Cache>,
     trail: &'a [&'a Node],
     tracked: &'a [String],
+    names: &'a [String],
     pairs: &'a super::Pairs,
     /// The branch's place among the work's nodes.
     index: usize,
     publishable: bool,
 }
 
+/// The branch's edges, one edge for each scene where a relationship happens, and its craft.
+type BranchRead = (Vec<super::Edge>, Vec<super::Edge>, Option<CraftRow>);
+
 impl BranchMetrics<'_> {
-    /// The branch's edges, one edge for each scene where a relationship happens, and its craft.
-    fn read(
-        &self,
-        draft: Option<(&str, &str, &Document)>,
-    ) -> (Vec<super::Edge>, Vec<super::Edge>, Option<CraftRow>) {
-        let Some(node) = self.trail.last() else {
-            return (Vec::new(), Vec::new(), None);
-        };
+    /// What the branch holds; none when its file cannot be read.
+    fn read(&self, draft: Option<(&str, &str, &Document)>) -> Option<BranchRead> {
+        let node = self.trail.last()?;
         let id = &node.id;
-        let Some((revision, source)) = self.mentions.branch_source(id) else {
-            return (Vec::new(), Vec::new(), None);
-        };
+        let (revision, source) = self.mentions.branch_source(id)?;
         if let Some((_, _, draft)) =
             draft.filter(|(branch, base, _)| branch == id && base == &revision)
         {
             let edges = self.mentions.document_edges(id, draft);
-            let scenes = super::together::together_edges_marked(
-                self.mentions,
-                self.pairs,
-                self.index,
-                &edges,
-                draft.source(),
-                || draft,
-                true,
-            );
-            let craft = self
-                .publishable
-                .then(|| craft_row(node, self.trail, IndexedCraft::measure(draft, self.tracked)));
-            return (edges, scenes, craft);
+            let scenes = self.scenes(&edges, draft.source(), || draft);
+            let craft = self.publishable.then(|| {
+                let mut craft = IndexedCraft::measure(draft, self.tracked);
+                craft.sound = Some(draft.part_sound(self.names, self.tracked).into());
+                craft_row(node, self.trail, craft)
+            });
+            return Some((edges, scenes, craft));
         }
         let document = std::cell::LazyCell::new(|| Document::parse(source.clone()));
         let document = || &*document;
         let edges = self
             .mentions
             .cached_edges(self.cache, id, &revision, document);
-        let scenes = super::together::together_edges_marked(
+        let scenes = self.scenes(&edges, &source, document);
+        let craft = self.publishable.then(|| {
+            craft_row(
+                node,
+                self.trail,
+                self.indexed_craft(id, &revision, document),
+            )
+        });
+        Some((edges, scenes, craft))
+    }
+
+    fn scenes<'a>(
+        &self,
+        edges: &[super::Edge],
+        source: &str,
+        document: impl Fn() -> &'a Document,
+    ) -> Vec<super::Edge> {
+        super::together::together_edges_marked(
             self.mentions,
             self.pairs,
             self.index,
-            &edges,
-            &source,
+            edges,
+            source,
             document,
             true,
-        );
-        let craft = self.publishable.then(|| {
-            let craft = indexed_craft(self.cache, id, &revision, self.tracked, document);
-            craft_row(node, self.trail, craft)
-        });
-        (edges, scenes, craft)
+        )
     }
-}
 
-fn indexed_craft<'a>(
-    cache: Option<&Cache>,
-    id: &str,
-    revision: &str,
-    tracked: &[String],
-    document: impl FnOnce() -> &'a Document,
-) -> IndexedCraft {
-    let fingerprint = format!(
-        "{}:{revision}:{}",
-        vivarium_core::craft_rules(),
-        crate::store::hash(tracked.join("\n").as_bytes())
-    );
-    cache
-        .and_then(|cache| cache.read_craft(id, &fingerprint))
-        .unwrap_or_else(|| {
-            let craft = IndexedCraft::measure(document(), tracked);
-            if let Some(cache) = cache {
-                cache.replace_craft(id, &fingerprint, &craft);
-            }
-            craft
-        })
+    fn indexed_craft<'a>(
+        &self,
+        id: &str,
+        revision: &str,
+        document: impl FnOnce() -> &'a Document,
+    ) -> IndexedCraft {
+        let fingerprint = format!(
+            "{}:{revision}:{}:{}",
+            vivarium_core::craft_rules(),
+            crate::store::hash(self.tracked.join("\n").as_bytes()),
+            crate::store::hash(self.names.join("\n").as_bytes())
+        );
+        self.cache
+            .and_then(|cache| cache.read_craft(id, &fingerprint))
+            .unwrap_or_else(|| {
+                let document = document();
+                let mut craft = IndexedCraft::measure(document, self.tracked);
+                craft.sound = Some(document.part_sound(self.names, self.tracked).into());
+                if let Some(cache) = self.cache {
+                    cache.replace_craft(id, &fingerprint, &craft);
+                }
+                craft
+            })
+    }
 }
 
 fn craft_row(node: &Node, trail: &[&Node], craft: IndexedCraft) -> CraftRow {
@@ -725,7 +841,7 @@ mod tests {
             roots: Vec::new(),
             groups: Vec::new(),
         };
-        let order: Vec<_> = metric_types(catalogue)
+        let order: Vec<_> = metric_types(&catalogue)
             .into_iter()
             .map(|kind| kind.id)
             .collect();

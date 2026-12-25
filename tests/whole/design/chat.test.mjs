@@ -1,182 +1,135 @@
-// gdd:chat-8
+// gdd:chat-8 — The chat looks as its boards draw it, light and dark: beside the part (Chat.dc.html, EstadosChat.dc.html), on the
+// whole window (ChatVentana, ChatVentanaPlegado) and in its states (ChatVentanaEstados). Redrawn on 24 December 2026.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { launchApp } from '../support/app.mjs';
-import { artboardRenderer } from '../support/artboard.mjs';
-import { fakeClaude, waitForText } from '../support/claude-review.mjs';
+import { conversation, clickWhole, enlarge, pressWhole, readUp, rowAction, searchFor, seenWhole, withConversations } from '../support/chat-window.mjs';
+import { sendChat } from '../support/chat.mjs';
+import { waitForText } from '../support/claude-review.mjs';
 import { sizeViewport } from '../support/design-page.mjs';
-import { openComments } from '../support/review-comments.mjs';
-import { removeSpace } from '../support/space.mjs';
-import { makeChatSpace, sendChat } from '../support/chat.mjs';
-import { page } from '../support/ui.mjs';
+import { boards } from '../support/same-words.mjs';
+import { eventually, page } from '../support/ui.mjs';
 
-function measures() {
-  const panel = document.querySelector('aside[aria-label="Chat"], aside.panel');
-  const found = (what, node) => { if (!node) throw new Error(`the chat panel has no ${what}`); return node; };
-  const box = panel.querySelector('vv-chat-composer .composer') ?? panel.querySelector('textarea').parentElement;
-  const message = panel.querySelector('ki-message[message-role="user"]');
-  const bubble = found('user message', message ? message.shadowRoot.querySelector('.user') : [...panel.querySelectorAll('div')].find((item) => item.style.alignSelf === 'flex-end'));
-  const card = found('proposal card', [...panel.querySelectorAll('p.vv-eyebrow')].find((item) => item.textContent.startsWith('Propuesta'))).parentElement;
-  const pick = (node, keys) => keys.map((key) => getComputedStyle(node)[key]);
-  return {
-    panel: [panel.getBoundingClientRect().width, ...pick(panel, ['backgroundColor', 'borderLeftColor'])],
-    composer: pick(box, ['backgroundColor', 'borderTopColor', 'borderRadius', 'rowGap', 'paddingTop']),
-    bubble: pick(bubble, ['backgroundColor', 'borderTopLeftRadius', 'borderBottomRightRadius', 'paddingTop', 'paddingLeft', 'fontSize', 'lineHeight']),
-    card: pick(card, ['backgroundColor', 'borderTopColor', 'borderRadius', 'rowGap', 'paddingTop']),
-    actions: [...card.querySelectorAll('ki-button')].map((button) => [button.getAttribute('variant'), button.getAttribute('size')]),
-  };
-}
+const PANEL = 'vv-panel vv-chat';
+const WHOLE = 'vv-chat-window';
+const ASKED = '¿Y si Iris ve el fajo por primera vez aquí?';
+const ANSWERED = 'Si lo ve, ya no puede no saberlo en el capítulo 9. Se puede hacer, pero cambia el plan: tendría que preguntar antes de Navidad.';
 
-// The title row: the name of the conversation and, at its right, the model that answers (Chat.dc.html).
-function headerMeasures() {
-  const panel = document.querySelector('vv-chat, aside[aria-label="Chat"]');
-  const trigger = [...panel.querySelectorAll('ki-button')].find((button) => button.textContent.trim() === 'Claude' && button.querySelector('ki-icon[name="chevron-down"]'));
-  const row = trigger.parentElement;
-  // At 340 the title row trades the list for the conversation menu: its button carries the title.
-  const title = row.querySelector('#chat-conversations') ?? row.querySelector('ki-button');
-  const css = getComputedStyle(row);
-  return [trigger.getAttribute('variant'), trigger.getAttribute('size'), trigger.querySelector('ki-icon').getAttribute('slot'),
-    css.paddingTop, css.paddingRight, css.paddingBottom, css.paddingLeft, css.columnGap, getComputedStyle(title).fontSize, getComputedStyle(title).fontWeight];
-}
+// The conversations the boards list, newest first.
+const rows = [
+  conversation('bbbbbbbb-0000-4000-8000-000000000001', 'La sospecha de Theo', 0,
+    [['Esta frase lo explica demasiado. Arréglalo, pero que siga notándose el fajo.', 'Quito lo que explica y dejo que el ruido haga el trabajo. Tu texto no cambia hasta que lo aceptes.'], [ASKED, ANSWERED]]),
+  conversation('bbbbbbbb-0000-4000-8000-000000000002', 'Plan del capítulo 8', 1, [['Falta Vera en la cocina', 'La pongo antes de la lonja.']]),
+  conversation('bbbbbbbb-0000-4000-8000-000000000003', 'Final del episodio 4', 20, [['Tres finales posibles', 'El primero cierra con Iris.']]),
+  conversation('bbbbbbbb-0000-4000-8000-000000000004', 'Escaleta temporada 2', 40, [['De nueve a diez episodios', 'Diez dan más aire.']]),
+];
+const long = [conversation('cccccccc-0000-4000-8000-000000000001', 'Plan de la despedida', 0,
+  Array.from({ length: 14 }, (_, at) => [`Pregunta número ${at + 1}`, `Respuesta número ${at + 1}. ${'La marea baja y el muelle se queda en silencio. '.repeat(6)}`]))];
 
-function menuItems(trigger) {
-  const menu = document.querySelector(`ki-menu[anchor="${trigger}"]`);
-  return {
-    heading: menu.querySelector('ki-menu-group')?.label ?? null,
-    items: [...menu.querySelectorAll('ki-menu-item')].map((item) => [item.textContent.trim(), item.type, item.disabled]),
-  };
-}
+const chatting = (options = {}) => (appearance, work) => withConversations({ rows, ...options, appearance }, async (browser, { claude }) => {
+  await sizeViewport(browser, 1440, 900);
+  await work({ browser, claude });
+});
 
-// The two starting suggestions of a new conversation: EstadosChat draws them as small secondary buttons.
-function suggestionMeasures() {
-  const pick = (node, keys) => keys.map((key) => getComputedStyle(node)[key]);
-  const chips = [...document.querySelectorAll('vv-chat ki-suggestion')].filter((chip) => chip.getClientRects().length);
-  if (chips.length) {
-    return chips.map((chip) => {
-      const button = chip.shadowRoot.querySelector('button');
-      return [button.getBoundingClientRect().height, ...pick(button, ['backgroundColor', 'borderTopColor', 'borderTopWidth', 'borderRadius', 'fontSize', 'fontWeight', 'paddingLeft'])];
-    });
-  }
-  const cell = [...document.querySelectorAll('.st-cell')].find((item) => item.textContent.includes('Conversación nueva'));
-  return [...cell.querySelectorAll('ki-button')].map((chip) => {
-    const button = chip.shadowRoot.querySelector('button');
-    return [button.getBoundingClientRect().height, ...pick(button, ['backgroundColor', 'borderTopColor', 'borderTopWidth', 'borderRadius', 'fontSize', 'fontWeight', 'paddingLeft'])];
+const shown = (browser, words) => waitForText(browser, words, 'panel');
+
+/** The panel as wide as Chat.dc.html draws it, with the list of conversations beside the thread. */
+const widen = async ({ browser }) => {
+  await browser.execute(() => {
+    const handle = [...document.querySelectorAll('vv-column-handle')][1].querySelector('[role="separator"]');
+    handle.focus();
+    handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
   });
-}
+  await eventually(() => browser.execute(() => document.querySelector('vv-panel vv-chat nav .row-title') !== null), Boolean, { message: 'the list beside the chat' });
+};
+const atWholeWindow = async ({ browser }) => {
+  await shown(browser, ASKED);
+  await enlarge(browser);
+  await seenWhole(browser, (chat) => chat.thread?.includes(ASKED), 'the conversation');
+};
 
-function thinkingMeasures() {
-  const spinner = document.querySelector('vv-chat ki-progress, .st-frame ki-progress');
-  const composer = document.querySelector('vv-chat-composer .composer, .st-frame .st-composer');
-  const css = getComputedStyle(spinner);
-  const input = getComputedStyle(composer);
-  const stop = composer.querySelector('ki-button');
-  return {
-    spinner: [spinner.getAttribute('shape'), css.getPropertyValue('--ki-progress-circular-size').trim(),
-      css.getPropertyValue('--ki-progress-circular-track-width').trim(), getComputedStyle(spinner.parentElement).columnGap],
-    composer: [input.backgroundColor, input.borderRadius, input.columnGap, input.paddingTop],
-    stop: [stop.getAttribute('variant'), stop.getAttribute('size')],
-  };
-}
+boards('chat-8 · the chat beside the part', chatting(), [
+  { go: async (context) => {
+    await shown(context.browser, ASKED);
+    await widen(context);
+    // E34 (field-dictation-1): the composer offers «Dictar».
+    assert.equal(await context.browser.execute(() => document.querySelector('vv-chat ki-icon[name="mic"]') !== null), true);
+  }, board: 'Chat', within: PANEL, drawnWithin: 'aside[aria-label="Chat"]', least: 6 },
+]);
 
-function noticeMeasures(state) {
-  const panel = document.querySelector('vv-chat') ?? document;
-  if (state === 'error') {
-    const icon = panel.querySelector('ki-icon[name="circle-alert"]');
-    const row = getComputedStyle(icon.parentElement);
-    const button = icon.parentElement.querySelector('ki-button');
-    return [getComputedStyle(icon).color, row.color, row.columnGap, button.getAttribute('variant'), button.getAttribute('size')];
-  }
-  const alert = panel.querySelector(`ki-alert[tone="${state}"]`);
-  if (state === 'warning') return [alert.getAttribute('tone'), alert.getAttribute('heading')];
-  const composer = panel.querySelector('.composer, .st-frame:has(ki-alert[tone="danger"]) .st-composer');
-  const input = getComputedStyle(composer);
-  const button = alert.querySelector('ki-button');
-  return [alert.getAttribute('heading'), button.getAttribute('variant'), button.getAttribute('size'),
-    input.backgroundColor, input.borderTopColor, composer.querySelector('ki-icon-button').disabled];
-}
+boards('chat-8 · the chat on the whole window, its list folded and back', chatting(), [
+  { go: atWholeWindow, board: 'ChatVentana', within: WHOLE, least: 10 },
+  { go: async ({ browser }) => {
+    await clickWhole(browser, 'Plegar la lista');
+    await seenWhole(browser, (chat) => chat.list === null, 'the list folded');
+  }, board: 'ChatVentanaPlegado', within: WHOLE, least: 4 },
+]);
 
-async function send(browser, text) {
-  await sendChat(browser, text);
-}
+boards('chat-8 · the menu of a conversation, deleting it and searching', chatting(), [
+  { go: async (context) => {
+    await atWholeWindow(context);
+    await rowAction(context.browser, 'Plan del capítulo 8');
+  }, board: 'ChatVentanaEstados', cell: 'Menú de una conversación', within: `${WHOLE} vv-conversation-row ki-menu`, least: 3,
+    but: { 'Cambiar el nombre': 'drawn with the pointer on it' } },
+  { go: async ({ browser }) => {
+    await rowAction(browser, 'Plan del capítulo 8', 'Eliminar…');
+    await eventually(() => browser.execute(() => document.querySelector('ki-dialog[open]') !== null), Boolean, { message: 'the question' });
+  }, board: 'ChatVentanaEstados', cell: 'Eliminar una conversación', within: 'ki-dialog[open]', least: 3,
+    // As in the library: the cells draw dialogs small, and BibliotecaBorrar is the one that says how a dialog's heading looks.
+    but: { '¿Eliminar «Plan del capítulo 8»?': 'the small dialog of a cell; BibliotecaBorrar draws the heading' } },
+  { go: async ({ browser }) => {
+    await page(browser, 'click', 'Cancelar', 'dialog');
+    await searchFor(browser, 'bicicleta');
+    await seenWhole(browser, (chat) => chat.nothing?.includes('bicicleta'), 'nothing found');
+  }, board: 'ChatVentanaEstados', cell: 'Buscar, sin resultados', within: WHOLE, least: 1 },
+]);
 
-for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
-  test(`chat-8 · chat panel and proposal card match the ${appearance} artboard`, async () => {
-    const space = makeChatSpace();
-    const fake = fakeClaude({ review: 'chat-documents' });
-    const renderer = await artboardRenderer();
-    let app;
-    try {
-      const drawing = await renderer.render(`${prefix}Chat`);
-      const expected = await drawing.page.evaluate(measures);
-      const states = await renderer.render(`${prefix}EstadosChat`, { height: 1380 });
-      const thinking = await states.page.evaluate(thinkingMeasures);
-      const suggestions = await states.page.evaluate(suggestionMeasures);
-      const error = await states.page.evaluate(noticeMeasures, 'error');
-      const limit = await states.page.evaluate(noticeMeasures, 'warning');
-      const disconnected = await states.page.evaluate(noticeMeasures, 'danger');
-      const header = await drawing.page.evaluate(headerMeasures);
-      const menus = await renderer.render(`${prefix}MenusEscribir`, { height: 1800 });
-      const drawnMenus = await menus.page.evaluate(() => {
-        const read = (label) => {
-          const menu = document.querySelector(`.vv-menu[aria-label="${label}"]`);
-          return { heading: menu.querySelector('.vv-menu-label')?.textContent.trim() ?? null, items: [...menu.querySelectorAll('.vv-mi')].map((item) => item.textContent.trim()) };
-        };
-        return { model: read('Modelo de esta conversación'), conversations: read('Conversaciones') };
-      });
-      app = await launchApp(space, { appearance, env: fake.env });
-      await sizeViewport(app.browser, 1440, 900);
-      await openComments(app.browser);
-      await page(app.browser, 'click', 'Chat', 'panel');
-      await waitForText(app.browser, 'Nueva conversación', 'panel');
-      assert.deepEqual(await app.browser.execute(headerMeasures), header);
-      assert.deepEqual(await app.browser.execute(suggestionMeasures), suggestions, 'the starting suggestions');
-      const model = await app.browser.execute(menuItems, 'chat-model');
-      assert.equal(model.heading, drawnMenus.model.heading);
-      assert.deepEqual(model.items.map(([name]) => name), drawnMenus.model.items);
-      assert.deepEqual(model.items.map(([, type]) => type), ['radio', 'radio', 'item'].slice(0, model.items.length));
-      // Codex is not connected here, so its entry is listed but not offered.
-      assert.equal(model.items[1][2], true);
-      await send(app.browser, '¿Cómo podría Theo descubrir el plan?');
-      await waitForText(app.browser, 'Leyendo:', 'panel');
-      assert.deepEqual(await app.browser.execute(thinkingMeasures), thinking);
-      fake.finish();
-      await waitForText(app.browser, 'Editar', 'panel');
-      assert.deepEqual(await app.browser.execute(measures), expected);
-      const conversations = await app.browser.execute(menuItems, 'chat-conversations');
-      assert.equal(conversations.items.at(-1)[0], drawnMenus.conversations.items.at(-1));
-      // The author's request of 19 December 2026: the open conversation can be deleted from this menu too, so it lists
-      // the work's conversation, «Eliminar conversación» and a new one.
-      assert.deepEqual(conversations.items.map(([name]) => name).slice(1, 2), ['Eliminar conversación']);
-      assert.equal(conversations.items.length, 3, 'the work\'s conversation, deleting it and a new one');
-      const divider = (scroll) => app.browser.execute((top) => {
-        const thread = document.querySelector('vv-chat .thread');
-        document.querySelector('vv-chat .history').style.minHeight = '2400px';
-        thread.scrollTop = top;
-        thread.dispatchEvent(new Event('scroll'));
-        return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(getComputedStyle(document.querySelector('vv-chat-header')).borderBottomColor))));
-      }, scroll);
-      // Corrected for the owner decision of 2026-12-11 (scenario E34, field-dictation-1): the canvas draws «Dictar» in the composer,
-      // so the microphone is there now; it used to be absent because dictation was not built for the composer yet.
-      assert.equal(await app.browser.execute(() => document.querySelector('vv-chat ki-icon[name="mic"]') !== null), true);
-      fake.set('connected', 'chat-error');
-      await send(app.browser, '¿Cómo termina?');
-      await waitForText(app.browser, 'La respuesta se cortó.', 'panel');
-      assert.deepEqual(await app.browser.execute(noticeMeasures, 'error'), error);
+boards('chat-8 · a new conversation on the whole window', chatting(), [
+  { go: async (context) => {
+    await atWholeWindow(context);
+    await clickWhole(context.browser, 'Nueva conversación');
+    await seenWhole(context.browser, (chat) => chat.welcome !== null, 'the empty conversation');
+  }, board: 'ChatVentanaEstados', cell: 'Conversación nueva', within: WHOLE, least: 2 },
+]);
 
-      fake.set('connected', 'chat-limit');
-      await page(app.browser, 'click', 'Reintentar', 'panel');
-      await waitForText(app.browser, 'Límite de uso de Claude', 'panel');
-      assert.deepEqual(await app.browser.execute(noticeMeasures, 'warning'), limit);
+boards('chat-8 · read up in a long conversation', chatting({ rows: long }), [
+  { go: async ({ browser }) => {
+    await shown(browser, 'Pregunta número 14');
+    await enlarge(browser);
+    await seenWhole(browser, (chat) => chat.thread?.includes('Pregunta número 14'), 'the conversation');
+    await readUp(browser, 3);
+    await seenWhole(browser, (chat) => chat.toEnd, 'the way back to the last words');
+  }, board: 'ChatVentanaEstados', cell: 'Has subido a leer', within: WHOLE, least: 1 },
+]);
 
-      fake.set('connected', 'chat-disconnected');
-      await page(app.browser, 'click', 'Reintentar', 'panel');
-      await waitForText(app.browser, 'Conecta una IA para escribir aquí', 'panel');
-      assert.deepEqual(await app.browser.execute(noticeMeasures, 'danger'), disconnected);
-    } finally {
-      await app?.close();
-      await renderer.close();
-      fake.close();
-      removeSpace(space);
-    }
-  });
-}
+boards('chat-8 · with no AI', chatting({ state: 'missing' }), [
+  { go: async ({ browser }) => {
+    // With no AI the panel says what is missing (SinIA), so the window is opened with its shortcut.
+    await pressWhole(browser);
+    await seenWhole(browser, (chat) => chat.without !== null, 'the line in place of the field');
+  }, board: 'ChatVentanaEstados', cell: 'Sin IA', within: WHOLE, least: 2 },
+]);
+
+/** The dark twins of these boards do not give Kimen's own face to the Kimen pieces, as the light ones do. */
+const KIMEN_FACE = { ignoring: ['family'] };
+
+const fresh = (review) => chatting({ rows: [], review });
+const asked = (words) => async ({ browser }) => {
+  await shown(browser, 'Nueva conversación');
+  await sendChat(browser, '¿Qué sabe Theo al final del capítulo 7?');
+  await shown(browser, words);
+};
+
+boards('chat-8, EstadosChat · a new conversation in the panel', fresh(), [
+  { go: ({ browser }) => shown(browser, 'Nueva conversación'), board: 'EstadosChat', cell: 'Conversación nueva, vacía', within: PANEL, least: 2, ...KIMEN_FACE },
+]);
+boards('chat-8, EstadosChat · thinking, then the proposal', fresh('chat-documents'), [
+  { go: asked('Leyendo:'), board: 'EstadosChat', cell: 'Pensando', within: PANEL, least: 2 },
+]);
+boards('chat-8, EstadosChat · an answer cut short', fresh('chat-error'), [
+  { go: asked('La respuesta se cortó.'), board: 'EstadosChat', cell: 'Error, con reintento', within: PANEL, least: 2 },
+]);
+boards('chat-8, EstadosChat · the usage limit', fresh('chat-limit'), [
+  { go: asked('Límite de uso'), board: 'EstadosChat', cell: 'Límite de uso alcanzado', within: PANEL, least: 2, ...KIMEN_FACE },
+]);
+boards('chat-8, EstadosChat · the AI disconnected', fresh('chat-disconnected'), [
+  { go: asked('Conecta una IA para escribir aquí'), board: 'EstadosChat', cell: 'IA desconectada', within: PANEL, least: 2, ...KIMEN_FACE },
+]);

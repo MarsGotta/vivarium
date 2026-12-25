@@ -21,7 +21,7 @@ import { KiButton } from '@kimen/angular';
       </div>
     }
   `,
-  // The same card as the name card of Comprobar: it says one more thing about the part's words.
+  // The same card as the name card of Revisar: it says one more thing about the part's words.
   styleUrl: './retired-cards.css',
 })
 export class RetiredCards {

@@ -6,6 +6,9 @@ import type { WorkspaceViews } from '../../state/workspace-views';
 /** The icons of the work's documents in the lateral. */
 export const DOCUMENT_ICONS = { zeed: 'sprout', tone: 'audio-lines', outline: 'list-ordered', whereWeAre: 'map-pin' } as const;
 
+/** The pages of the Árbol, in the order the lateral lists them. */
+export const TREE_PAGES = ['zeed', 'tone', 'outline', 'whereWeAre'] as const;
+
 /** The work's document of that kind, when its file exists. */
 export function documentOf(store: WorkStore, kind: WorkDocument['kind']): WorkDocument | null {
   return store.work()?.documents.find((document) => document.kind === kind) ?? null;
@@ -22,28 +25,25 @@ export function isDocumentCurrent(store: WorkStore, views: WorkspaceViews, metri
   return !roots.notebookOpen() && !roots.view() && store.current()?.id === document.id && !viewOpen(views, metrics) && !views.centreTaken();
 }
 
-/** The modes of the lateral. */
+/** The tabs of the lateral. */
 export type LateralMode = 'ramas' | 'raices' | 'cuaderno';
 
-/** The mode a view of the work belongs to, when one stands in the centre. */
-function modeOfView(views: WorkspaceViews, metrics: MetricsStore): LateralMode | null {
-  if (views.mapOpen() || views.timelineOpen() || views.canonOpen() || views.knowledgeOpen()) return 'raices';
-  return views.calendarOpen() || metrics.view() !== null ? 'cuaderno' : null;
+/** The tab that lists the view standing in the centre; the map and the metrics are the bar's, and stand in no tab. */
+function modeOfView(views: WorkspaceViews): LateralMode | null {
+  if (views.mapOpen()) return null;
+  return views.calendarOpen() ? 'cuaderno' : 'raices';
 }
 
-/** The mode a document of the work belongs to: the world's in Raíces, where we are in Cuaderno, the rest with the branches. */
-function modeOfDocument(kind: WorkDocument['kind'] | null): LateralMode {
-  if (kind === 'zeed' || kind === 'tone') return 'raices';
-  return kind === 'whereWeAre' ? 'cuaderno' : 'ramas';
-}
-
-/** The mode of the place the author is in: the lateral follows them when they go somewhere, and leaves them be otherwise. */
-export function modeOfPlace(store: WorkStore, views: WorkspaceViews, metrics: MetricsStore): LateralMode {
-  const inView = modeOfView(views, metrics);
-  if (inView) return inView;
+/**
+ * The tab of the place the author is in: the lateral follows them when they go somewhere, and leaves them be otherwise. The
+ * pages of the Árbol, the map and the metrics are at hand in every tab, so opening one leaves the tab as it was.
+ */
+export function modeOfPlace(store: WorkStore, views: WorkspaceViews, metrics: MetricsStore): LateralMode | null {
+  if (metrics.view() !== null) return null;
+  if (viewOpen(views, metrics)) return modeOfView(views);
   const roots = store.roots;
   if (roots.notebookOpen()) return 'cuaderno';
   if (roots.view() || roots.draft()) return 'raices';
   const id = store.current()?.id;
-  return modeOfDocument(store.work()?.documents.find((document) => document.id === id)?.kind ?? null);
+  return store.work()?.documents.some((document) => document.id === id) ? null : 'ramas';
 }

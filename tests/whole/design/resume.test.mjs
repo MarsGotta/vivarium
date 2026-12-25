@@ -5,24 +5,16 @@
 // Retomar draws none. The regions are measured against Main, the section and the text by their place in the editor's column.
 // gdd:resume-9 — Once the resume offer is gone, the workspace is laid out as in write-next-part's writing-19.
 //
-// resume-6: each test renders the artboard in WebKit at 1440×900 and checks that the drawing says what the scenario says
-// (so that a contradiction between the scenario and the drawing is reported as such), then opens the work in the app on
-// the scenario's history and clock, with a 1440×900 web view in the appearance asked through VIVARIUM_DEBUG_APPEARANCE,
-// and compares the section, its icon, text, button and meta lines, and the title and prose below it, with the drawing's:
-// place, sizes, type, colors and copy. What the drawing shows and the change leaves for later (the underlines
-// of "Iris" and "la campana") must be absent. The reviewer and the person compare the screenshots the test writes
-// (the app, the artboard, and both side by side) in GDD_EVIDENCE_DIR, or in a new temporary folder named in the output.
-// Corrected for the owner's decision of 2026-12-11 (every feature the canvas draws belongs to the first version): "Ocultar" is
-// built (resume-dismiss-1), so the section now shows it, as Retomar draws it, and only the underlines are left for later.
+// resume-6: the app opens the work on the scenario's history and clock and says what it shares with Retomar.dc.html as that board
+// draws it, light and dark: the section with its line, its offer and when the author last wrote, and the title and prose below. The
+// right-hand panel, which Retomar does not draw, shows its tabs (the owner's decision of 2026-12-11), «Ocultar» is there
+// (resume-dismiss-1), and the navigator marks the part offered.
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { artboardRenderer } from '../support/artboard.mjs';
-import { Differences, checkColors, checkRegionsAsDrawn, checkSizesAndType, drawnMeasures, sizeViewport, webdriverScreen } from '../support/design-page.mjs';
-import { measureInApp, measureOnArtboard, compareResume } from '../support/resume-design.mjs';
+import { checkColors, checkSizesAndType, drawnMeasures, sizeViewport, webdriverScreen } from '../support/design-page.mjs';
+import { boards } from '../support/same-words.mjs';
 import {
   CLOSE_PART_1, TEXT, WHERE, at, branchesChangedAt, chooseWork, commitAt, launchAt, prepareSpace, readResume, shownWords, touch, waitForOffer, writeWhereWeAre,
 } from '../support/resume.mjs';
@@ -30,7 +22,6 @@ import { removeSpace } from '../support/space.mjs';
 import { eventually, openBranch, openWork, page, showsPhrase } from '../support/ui.mjs';
 
 const PROSE = `${TEXT} Falta decidir si Iris sube al faro en el capítulo 6.`;
-const OUT = process.env.GDD_EVIDENCE_DIR ? path.resolve(process.env.GDD_EVIDENCE_DIR) : mkdtempSync(path.join(tmpdir(), 'vivarium-resume-6-'));
 
 /** The work of resume-6: the close of part 1 finished on Thursday 3 December, and part 2 changed that night at 23:40. */
 function prepareResume6() {
@@ -42,71 +33,33 @@ function prepareResume6() {
   return space;
 }
 
-for (const [appearance, artboard, workspace] of [['light', 'Retomar', 'Main'], ['dark', 'OscuroRetomar', 'OscuroMain']]) {
-  test(`resume-6 · in the ${appearance} appearance at 1440×900, the resume matches ${artboard}.dc.html in layout, spacing, sizes, type, colors, icons and copy, beside the panel of ${workspace}.dc.html, and lacks only the underlines`, async (t) => {
-    mkdirSync(OUT, { recursive: true });
-    const renderer = await artboardRenderer();
-    const space = prepareResume6();
-    let app;
-    try {
-      const { page: drawing } = await renderer.render(artboard);
-      const drawn = await measureOnArtboard(drawing, PROSE);
-      assert.equal(drawn.heading?.text, 'Dónde estamos', `the artboard ${artboard} does not show "Dónde estamos"`);
-      assert.equal(drawn.day?.text, '· escrito al cerrar el ciclo, hace 4 días', `the artboard ${artboard} disagrees with resume-6 on when it was written`);
-      assert.equal(drawn.button?.text, 'Seguir en la parte (II)', `the artboard ${artboard} disagrees with resume-6 on the offer`);
-      assert.equal(drawn.last?.text, 'Lo último que escribiste, el jueves a las 23:40', `the artboard ${artboard} disagrees with resume-6 on when the author last wrote`);
-      assert.equal(drawn.paragraph?.text, PROSE, `the artboard ${artboard} disagrees with resume-6 on the text of "Dónde estamos"`);
-      const shotDrawn = await drawing.screenshot({ type: 'png' });
-      writeFileSync(path.join(OUT, `resume-6-${appearance}-artboard.png`), shotDrawn);
-
-      app = await launchAt(space, at(7, 10, 0), { appearance });
-      const { browser } = app;
-      await sizeViewport(browser, 1440, 900);
-      await chooseWork(browser);
-      await waitForOffer(browser, PROSE, { message: `resume-6: the resume of the work in the ${appearance} appearance` });
-      await eventually(() => browser.execute('return document.fonts.status'), (s) => s === 'loaded', { timeout: 10_000, message: 'the fonts finishing loading' });
-      await sleep(400);
-
-      const shotApp = Buffer.from(await browser.takeScreenshot(), 'base64');
-      assert.ok(shotApp.length > 0, 'the app gave no screenshot');
-      writeFileSync(path.join(OUT, `resume-6-${appearance}-app.png`), shotApp);
-      const { page: pair } = await renderer.render('Retomar', { width: 2900, height: 940 });
-      await pair.setContent(
-        `<body style="margin:0;display:flex;gap:20px;background:#888;align-items:flex-start">` +
-          `<figure style="margin:0"><figcaption style="font:13px sans-serif;height:20px">Vivarium (${appearance})</figcaption><img style="width:1440px" src="data:image/png;base64,${shotApp.toString('base64')}"></figure>` +
-          `<figure style="margin:0"><figcaption style="font:13px sans-serif;height:20px">${artboard}.dc.html</figcaption><img style="width:1440px" src="data:image/png;base64,${shotDrawn.toString('base64')}"></figure>` +
-          `</body>`,
-      );
-      writeFileSync(path.join(OUT, `resume-6-${appearance}-side-by-side.png`), await pair.screenshot({ type: 'png', fullPage: true }));
-      t.diagnostic(`screenshots for the reviewer and the person: ${OUT}`);
-
-      const withPanel = (await drawnMeasures(renderer, workspace)).measure;
-      const measured = await measureInApp(browser, PROSE);
-      compareResume(measured, drawn, { what: `the resume in the ${appearance} appearance does not match ${artboard}.dc.html`, layout: withPanel.regions.editor });
-
-      // The right-hand panel is shown as the workspace shows it with any open branch: its tabs, and the regions' sizes and colors of Main.
-      const panel = new Differences(`the resume in the ${appearance} appearance does not show the panel as ${workspace}.dc.html does`);
-      const screen = webdriverScreen(browser);
-      const measure = await screen.design('measure');
-      checkRegionsAsDrawn(measure, withPanel, panel);
-      for (const name of ['editor', 'navigator', 'panel']) panel.equal(`the ${name}'s background`, measure.backgrounds[name], withPanel.backgrounds[name]);
-      for (const tab of ['Chat', 'Comentarios']) panel.ok(`the panel shows the tab "${tab}"`, (await screen.ui('find', tab, 'panel')).length > 0);
-      panel.assertNone();
-
-      // What the drawing shows and this change leaves for later is absent.
-      const words = await shownWords(browser);
-      assert.ok(showsPhrase(words, 'Ocultar'), 'resume-6: the control "Ocultar" that Retomar draws is shown (resume-dismiss-1)');
-      const underlines = await page(browser, 'underlinesInProse');
-      assert.ok(Array.isArray(underlines) && underlines.length === 0, `resume-6: the prose shows underlines, which come with goal #5: ${(underlines ?? []).join(', ')}`);
-      const view = await readResume(browser, PROSE);
-      assert.deepEqual(view.marked.map((row) => row.label), ['Parte (II)'], 'resume-6: the navigator does not mark part 2');
-    } finally {
-      if (app) await app.close();
-      await renderer.close();
-      removeSpace(space);
-    }
-  });
+async function withResume(appearance, run) {
+  const space = prepareResume6();
+  let app;
+  try {
+    app = await launchAt(space, at(7, 10, 0), { appearance });
+    await chooseWork(app.browser);
+    await waitForOffer(app.browser, PROSE, { message: `resume-6: the resume of the work in the ${appearance} appearance` });
+    await run({ browser: app.browser, space, app });
+  } finally {
+    if (app) await app.close();
+    removeSpace(space);
+  }
 }
+
+/** What the drawing says nothing about, or says of a panel it does not draw. */
+async function keeps({ browser }) {
+  const screen = webdriverScreen(browser);
+  for (const tab of ['Chat', 'Comentarios']) assert.ok((await screen.ui('find', tab, 'panel')).length > 0, `the panel shows the tab "${tab}"`);
+  assert.ok(showsPhrase(await shownWords(browser), 'Ocultar'), 'resume-6: the control "Ocultar" that Retomar draws is shown (resume-dismiss-1)');
+  const view = await readResume(browser, PROSE);
+  assert.deepEqual(view.marked.map((row) => row.label), ['Parte (II)'], 'resume-6: the navigator does not mark part 2');
+}
+
+boards('resume-6 · the resume', withResume, [
+  { board: 'Retomar', within: 'main.pane', drawnWithin: 'main', least: 4, must: ['Dónde estamos'] },
+  { go: keeps },
+]);
 
 // resume-9: once the offer is gone, the workspace is laid out as writing-19 says, with part 1 open instead of part 2.
 const PART_1_SIZES = {

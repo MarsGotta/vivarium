@@ -6,6 +6,7 @@ import type { SkillInfo, SkillMode } from '../../engine/bindings';
 import { shortSpanishDays } from '../../rules/dates';
 import { plainText } from '../../rules/plain';
 import { SkillsStore } from '../../state/skills.store';
+import { Wait } from '../../shared/wait';
 
 const MODES: readonly SkillMode[] = ['always', 'whenNeeded', 'never'];
 
@@ -13,7 +14,7 @@ const MODES: readonly SkillMode[] = ['always', 'whenNeeded', 'never'];
 @Component({
   selector: 'vv-skills-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiDetails, KiOption, KiSelect, NgTemplateOutlet],
+  imports: [KiButton, KiDetails, KiOption, KiSelect, NgTemplateOutlet, Wait],
   templateUrl: './skills-settings.html',
   styleUrl: './skills-settings.css',
 })

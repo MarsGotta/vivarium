@@ -24,9 +24,9 @@ const PIECE_TAKEN: Duration = Duration::from_secs(if cfg!(test) { 3 } else { 30 
 
 /// The version of this conversation, announced in the Mac's `hello`: 2 added the sync, 3 the AI through the Mac, 6 the author space each
 /// request is about and an answer for a phone that is not paired, 7 a sync that can be cut anywhere and says what moved and what did not
-/// travel. A step of a sync whose meaning changes takes another name on the wire, so that an app of another version answers that it does
+/// travel, 8 the files the author's own types, map and metrics live in inside each work. A step of a sync whose meaning changes takes another name on the wire, so that an app of another version answers that it does
 /// not know it before it writes anything.
-pub(super) const PROTOCOL: u32 = 7;
+pub(super) const PROTOCOL: u32 = 8;
 
 /// What the phone asks.
 #[derive(Debug, Clone, Serialize, Deserialize)]

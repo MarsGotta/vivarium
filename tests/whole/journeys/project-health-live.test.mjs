@@ -104,7 +104,7 @@ test('project-health-live-4 · an index row made from text that has changed is r
   const cache = path.join(space, 'tidewater/.vivarium/index.sqlite');
   await openMetrics(browser);
   // The cards come once every part is read: a change made before that would be in the index already.
-  await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-metric-cards'))), Boolean, { message: 'the metrics of every part' });
+  await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-metrics-story'))), Boolean, { message: 'the metrics of every part' });
   assert.ok(existsSync(cache), 'the index is written');
   await backToEditor(browser);
   // The author changes a branch with another program: what the index kept of it is out of date.

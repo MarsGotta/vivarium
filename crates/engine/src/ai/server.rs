@@ -128,9 +128,11 @@ impl Vivarium {
             discussion: None,
             skip_commented: false,
             copyedit: false,
+            reading: None,
             avoid: Vec::new(),
             second_reading: None,
             journal: None,
+            watch: None,
         };
         let scope = Scope::new(target, tokio_util::sync::CancellationToken::new());
         scope.ready();

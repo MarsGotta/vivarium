@@ -11,12 +11,14 @@ import { CanonList } from './list';
 import { CanonReader, type Confirmation } from './reader';
 import { CanonResults } from './results';
 import { CanonVersions } from './versions';
+import { Waits } from '../../shared/waits';
+import { Wait } from '../../shared/wait';
 
 /** Canon: the work's transcripts and sources, to read and to search by who said what to whom and where. */
 @Component({
   selector: 'vv-canon',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiEmptyState, KiIcon, CanonFinder, CanonList, CanonReader, CanonResults, CanonVersions],
+  imports: [KiButton, KiEmptyState, KiIcon, CanonFinder, CanonList, CanonReader, CanonResults, CanonVersions, Waits, Wait],
   templateUrl: './canon.html',
   styleUrl: './canon.css',
 })
@@ -92,6 +94,10 @@ export class WorkCanon {
     const asked = this.work.canonRequest();
     if (asked === null) return;
     this.work.canonRequest.set(null);
+    if ('document' in asked) {
+      untracked(() => this.open(asked.document));
+      return;
+    }
     this.rootAsked.set(asked.root);
     this.query.set({ ...emptyQuery(), speaker: asked.name });
   });

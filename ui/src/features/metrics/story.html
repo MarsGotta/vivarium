@@ -1,0 +1,28 @@
+<main>
+  <div class="page" [class.bare]="nobody()">
+    <div class="top">
+      <div>
+        <h1>{{ copy.storyTitle }}</h1>
+        <p class="intro">{{ copy.storyIntro }}</p>
+      </div>
+      <vv-metrics-tabs />
+    </div>
+
+    <vv-metrics-unread [parts]="board().unread" [words]="words()" />
+
+    @if (nobody()) {
+      <ki-empty-state class="empty" icon-name="chart-column" [heading]="copy.noRootsTitle" role="status">{{ copy.noRootsDetail }}</ki-empty-state>
+    } @else {
+      <vv-metrics-asked [board]="board()" [words]="words()" (sees)="see($event)" (shows)="picked.set({ kind: 'shared', name: $event })" />
+
+      <vv-metrics-grid [board]="board()" [types]="types()" [words]="words()" [picked]="picked()" (picks)="picked.set($event)"
+        (openPart)="openPart.emit($event)" (openRoot)="openRoot.emit($event)" (filtering)="filter.set($event)" [filter]="filter()" />
+      @if (few(); as note) { <p class="few">{{ note }}</p> }
+    }
+  </div>
+
+  @if (!nobody()) {
+    <vv-metrics-side [board]="board()" [words]="words()" [picked]="picked()" (picks)="picked.set($event)"
+      (openPart)="openPart.emit($event)" (openRoot)="openRoot.emit($event)" (openOutline)="openOutline.emit()" />
+  }
+</main>

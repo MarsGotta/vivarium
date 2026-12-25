@@ -59,7 +59,9 @@ pub(super) fn propose(server: &Vivarium, scope: &Scope, arguments: JsonObject) -
         return refused("provide editable paragraphs and a complete note");
     };
     let check = checked(server, scope, proposal.document.source());
-    let branch = &scope.branch.id;
+    let Some(branch) = scope.part() else {
+        return refused("a draft needs the part it is for");
+    };
     match server
         .asked()
         .judge(branch, proposal.document.source(), &check)
@@ -80,7 +82,7 @@ fn checked(server: &Vivarium, scope: &Scope, prose: &str) -> faults::Check {
         return faults::Check::default();
     };
     let before = work
-        .read(std::path::Path::new(&scope.branch.id))
+        .read(std::path::Path::new(scope.part().unwrap_or_default()))
         .ok()
         .and_then(|bytes| String::from_utf8(bytes).ok())
         .unwrap_or_default();

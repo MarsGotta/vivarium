@@ -1,4 +1,4 @@
-.mention-preview, .mention-menu {
+.mention-preview {
   position: fixed;
   z-index: 20;
   top: var(--mention-y);
@@ -95,12 +95,4 @@
 
 .mention-footer a:hover, .mention-footer a:focus-visible {
   color: var(--vv-moss-ink);
-}
-
-.mention-menu {
-  width: var(--vv-mention-menu-width);
-}
-
-.mention-help {
-  padding: 0 var(--vv-s2) var(--vv-s1);
 }

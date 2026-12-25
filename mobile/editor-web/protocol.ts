@@ -3,9 +3,17 @@
 // `BlockEdit[]` comes out, exactly as the desktop's `open_branch` and `save_branch` carry them. The WebView never sees or makes
 // Markdown: the engine composes it (`compose_markdown` in the bridge), which is what keeps the author's bytes.
 import type { Block, BlockEdit, CommentCard, DraftCursor, CommentEditState, CommentPlacement, CommentRange, MentionMark, MentionParagraph, NormSlip, SpellingParagraph, SpellingResult, TextSettings } from '../../ui/src/engine/bindings';
+import type { InsertId } from '../../ui/src/rules/insert';
 import type { SpellingTarget } from '../../ui/src/editor/spelling-marks';
+import type { PassagePiece } from '../../ui/src/rules/passage';
 
-export type { SpellingTarget };
+export type { PassagePiece, SpellingTarget };
+
+/** A marked word with the checker's own guess for it. */
+export interface SpelledWord {
+  readonly target: SpellingTarget;
+  readonly correction: string;
+}
 
 export type Scheme = 'light' | 'dark';
 
@@ -13,6 +21,8 @@ export type Scheme = 'light' | 'dark';
 export type ToEditor =
   /** Shows a part: the blocks the engine sent for it. Neither an edit nor an undo step. */
   | { type: 'load'; blocks: Block[]; verse: boolean }
+  /** The same text as it came from outside: only what differs changes, the caret stays where it is and what is new is marked. */
+  | { type: 'follow'; blocks: Block[] }
   /** Asks for the blocks as they stand now; answered with `edits` carrying the same `request`. */
   | { type: 'request'; request: number }
   /** The engine saved these edits: the editor now knows the blocks they name. */
@@ -29,6 +39,10 @@ export type ToEditor =
   | { type: 'italic' }
   /** Text from the system's dictation or the toolbar, put where the caret is. */
   | { type: 'insert'; text: string }
+  /** «Insertar»: the block chosen, on a line of its own where the caret is. */
+  | { type: 'block'; id: InsertId }
+  /** «Enlazar a una parte»: the part's name, linking to it. */
+  | { type: 'link'; label: string; href: string }
   /** For tests only: types `text` at the end of the block `index`, as one step of the author's own typing. */
   | { type: 'typeAtEnd'; index: number; text: string }
   /** For tests only: selects the characters `from` to `to` of the text of the block `index`, as her finger would. */
@@ -42,9 +56,9 @@ export type ToEditor =
   /** Where the names of the roots are in the blocks the page sent with `mentionBlocks`. */
   | { type: 'mentions'; marks: MentionMark[] }
   /** The check's slips, drawn as underlines; `current` is the one «Uno a uno» is on. */
-  | { type: 'norm'; slips: NormSlip[]; current: number | null }
-  /** The engine fixed these slips in the file: the editor makes the same change as one undo step. */
-  | { type: 'applyNorm'; slips: NormSlip[] }
+  | { type: 'norm'; slips: NormSlip[]; current: NormSlip | SpellingTarget | null }
+  /** The engine fixed these slips in the file: the editor makes the same change, and writes the corrected words, as one undo step. */
+  | { type: 'applyNorm'; slips: NormSlip[]; words: SpelledWord[] }
   | { type: 'unknownNames'; words: string[] }
   /** «Ir a la falta»: brings the nth marked word into view and opens its menu. */
   | { type: 'spellGo'; index: number }
@@ -56,13 +70,16 @@ export type Question =
   /** What is selected, for a comment on it, and the text of the blocks to look for mentions in. */
   | { kind: 'selection' }
   | { kind: 'mentionBlocks' }
-  | { kind: 'normChange'; slip: NormSlip }
+  /** What «Uno a uno» goes through: each marked word the checker has a guess for, and each slip, in the sentence it is in. */
+  | { kind: 'normSteps'; slips: NormSlip[]; guesses: Record<string, string> }
+  /** The passage she has selected, to have only it read; null with nothing selected. */
+  | { kind: 'passage' }
   | { kind: 'normPlacements'; slips: NormSlip[] }
   | { kind: 'review' }
   /** The paragraphs of the text the spelling check has not seen (all of them when `whole`), as the desktop's store collects them. */
   | { kind: 'spellParagraphs'; whole: boolean }
-  /** The check's answer for the paragraphs of `token`: the page draws the underlines and says how many and which words. */
-  | { kind: 'spellShow'; token: number; whole: boolean; results: SpellingResult[] }
+  /** The check's answer for the paragraphs of `token`: the page draws the underlines, unless this tree goes without them, and says how many and which words. */
+  | { kind: 'spellShow'; token: number; whole: boolean; results: SpellingResult[]; underlined: boolean }
   /** The author chose a suggestion: the page puts it in place of the marked word, as one step she can undo. */
   | { kind: 'spellReplace'; target: SpellingTarget; text: string }
   /** Where each marked word sits, in the order of the text. */
@@ -74,7 +91,8 @@ export type Question =
 export type Answer =
   | { kind: 'selection'; selection: { ranges: CommentRange[]; quote: string } | null }
   | { kind: 'mentionBlocks'; blocks: MentionParagraph[] }
-  | { kind: 'normChange'; change: { before: string; after: string } | null }
+  | { kind: 'normSteps'; spelled: (SpelledWord & { passage: PassagePiece[] })[]; slips: { slip: NormSlip; passage: PassagePiece[] }[] }
+  | { kind: 'passage'; ranges: CommentRange[] | null }
   | { kind: 'normPlacements'; placements: CommentPlacement[] }
   | { kind: 'review'; review: CommentEditState; paragraphs: number }
   | { kind: 'spellParagraphs'; token: number; whole: boolean; paragraphs: SpellingParagraph[] }
@@ -99,5 +117,7 @@ export type FromEditor =
   /** The text changed (or was loaded, `whole`): the marks of the spelling check may be out of date. */
   | { type: 'spellEdited'; whole: boolean }
   /** The author pressed a marked word: where it is, for its menu. */
+  /** Words are selected, or no longer: what offers «Añadir a una raíz». */
+  | { type: 'selected'; words: boolean }
   | { type: 'spellMenu'; target: SpellingTarget }
   | { type: 'error'; message: string };

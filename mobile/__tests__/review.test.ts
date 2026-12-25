@@ -1,14 +1,13 @@
-import type { CommentCard, CycleClose, IndexedCraft, NormReport, PublishInfo, StoryWarning, UnknownNameCard } from '@engine/bindings';
+import type { CommentCard, CycleClose, IndexedCraft, NormReport, NormSlip, PublishInfo, ReviewProgress, ReviewReading } from '@engine/bindings';
 
 import { outcomeOf, attempt } from '../src/lib/review-bridge';
 import { canFinish, closeGroups, closeState, countLine, subLine, versionLine } from '../src/model/close';
-import { changeLine, craftRows, fixAllLabel, kindsOf, namesPart, normPart, publishModel, spellingPart, stepLine, summaryLine } from '../src/model/check';
+import { craftLines, footLine, nowModel, nowSteps, openByGroup, plainSteps, publishModel, readingRows, readLabel, sameModelNote, stepWords, stoppedModel, upToDate, type ReadingNews } from '../src/model/check';
 import { actionFor, chipWord, commentList, commentsTitle, exactLine, labelOf, noteAction, toneOfComment } from '../src/model/review';
 import { toolStates } from '../src/model/toolbar';
 import { mentionGroups, mentionText } from '../src/model/mention';
 import commentsJson from './payloads/review/comments.json';
 import normJson from './payloads/review/norm.json';
-import namesJson from './payloads/review/unknown-names.json';
 import closeJson from './payloads/review/close.json';
 import publishJson from './payloads/review/publish-info.json';
 import rootsJson from './payloads/review/roots.json';
@@ -16,7 +15,6 @@ import rootsJson from './payloads/review/roots.json';
 // The payloads are what the bridge returns for `fixtures/mobile-space`, as the engine's own commands do on the Mac.
 const cards = JSON.parse(JSON.stringify(commentsJson)) as CommentCard[];
 const norm = JSON.parse(JSON.stringify(normJson)) as NormReport;
-const names = JSON.parse(JSON.stringify(namesJson)) as UnknownNameCard[];
 const close = JSON.parse(JSON.stringify(closeJson)) as CycleClose;
 const info = JSON.parse(JSON.stringify(publishJson)) as PublishInfo;
 const roots = JSON.parse(JSON.stringify(rootsJson)) as Parameters<typeof mentionGroups>[0];
@@ -98,54 +96,109 @@ describe('the comments panel', () => {
   });
 });
 
-describe('Comprobar', () => {
-  it('says what the first step found, as the board words it', () => {
-    expect(kindsOf(norm.slips)).toEqual(['raya de diálogo', 'comillas', 'puntos suspensivos', 'espacio doble']);
-    expect(normPart(norm.slips)).toBe('5 avisos de norma (raya de diálogo, comillas, puntos suspensivos, espacio doble)');
-    expect(namesPart(names)).toBe('un nombre que parece de raíz: «Ris»');
-    expect(spellingPart(3)).toBe('3 faltas');
-    expect(spellingPart(null)).toBeNull();
-    expect(summaryLine({ spelling: 3, slips: norm.slips.slice(0, 2), names })).toBe(
-      '3 faltas, 2 avisos de norma (raya de diálogo) y un nombre que parece de raíz: «Ris».',
-    );
-    expect(summaryLine({ spelling: null, slips: [], names: [] })).toBe('Todo en orden.');
-    expect(summaryLine({ spelling: null, slips: norm.slips.slice(0, 1), names: [] })).toBe('1 aviso de norma (raya de diálogo).');
+const offered: ReviewReading[] = [
+  { id: 'story', label: 'Historia', about: 'Lo publicado, las raíces y quién sabe qué', chosen: true, lenses: ['consistency'], labels: ['continuidad'] },
+  { id: 'writing', label: 'Escritura', about: 'Oficio, voz y tono', chosen: true, lenses: ['craft'], labels: ['oficio', 'voz'] },
+  { id: 'proof', label: 'Corrección', about: 'Puntuación fina y estilo', chosen: false, lenses: ['copy'], labels: ['norma'] },
+];
+
+const report = (reading: string, stage: ReviewProgress['stage'], comments: number[] = [], provider: ReviewProgress['provider'] = 'claude', reason: ReviewProgress['sameModelReason'] = null): ReviewProgress => ({
+  workId: 'mareas', branchId: 'p', stage, commentId: null, lens: null, commentsByLens: comments, reading, provider, fallback: false, secondReading: false, sameModelReason: reason, resetAt: null,
+});
+const news = (over: Partial<ReadingNews>): ReadingNews => ({ running: false, asked: ['story', 'writing', 'proof'], progress: [], last: null, writers: ['claude'], ...over });
+
+describe('Revisar, al momento', () => {
+  const spelled = [{ target: { word: 'tristesa', top: 0, left: 0, from: 1, to: 9 }, correction: 'tristeza', passage: [{ kind: 'del' as const, text: 'tristesa' }, { kind: 'add' as const, text: 'tristeza' }] }];
+  const slips = [0, 1, 2].map((at) => ({ slip: norm.slips[at] as NormSlip, passage: [{ kind: 'same' as const, text: `frase ${at}` }] }));
+
+  it('E64: shows the four notices at once, and offers to fix them in one press or one by one', () => {
+    const steps = nowSteps({ spelled, slips }, new Set());
+    expect(nowModel({ steps, misspelled: 1, names: 0, warnings: 0 })).toEqual({ spelling: '1 falta', marks: '3 avisos', names: 'en orden', clear: false, fix: 'Arreglar los 4', oneByOne: true });
+    expect(nowModel({ steps: [], misspelled: 0, names: 0, warnings: 0 })).toMatchObject({ clear: true, fix: null, oneByOne: false });
   });
 
-  it('names the fix and the step, and the words that change', () => {
-    expect(fixAllLabel(5)).toBe('Arreglar los 5');
-    expect(fixAllLabel(1)).toBe('Arreglar');
-    expect(stepLine(1, 5)).toBe('Aviso 2 de 5');
-    expect(changeLine('dash', { before: '-Esta', after: '—Esta' })).toBe('Raya de diálogo: -Esta → —Esta');
-    expect(changeLine('dots', { before: '...', after: '…' })).toBe('Tres puntos → puntos suspensivos (…)');
-    expect(changeLine('dash', null)).toBeNull();
+  it('leaves out of «Arreglar los N» a word that may be a name of hers, and out of the list what she left as it is', () => {
+    const name = [{ ...(spelled[0] as (typeof spelled)[number]), target: { ...(spelled[0] as (typeof spelled)[number]).target, word: 'Theo' }, correction: 'Tea', passage: [{ kind: 'del' as const, text: 'Theo' }, { kind: 'add' as const, text: 'Tea' }] }];
+    const steps = nowSteps({ spelled: name, slips }, new Set());
+    expect(plainSteps(steps)).toHaveLength(3);
+    expect(nowSteps({ spelled: name, slips }, new Set([steps[0]?.key ?? '']))).toHaveLength(3);
+  });
+
+  it('E54: names what «Uno a uno» is on and why it is one', () => {
+    const steps = nowSteps({ spelled: [], slips }, new Set());
+    expect(stepWords(steps, 1)).toEqual({ title: 'Rayas y comillas · 2 de 3', why: 'El diálogo se abre con raya, no con guion.' });
   });
 
   it('draws the craft of the part: the rhythm, the dialogue and what repeats most', () => {
-    const rows = craftRows(norm.craft, 5);
-    expect(rows[0]).toEqual({ label: 'Ritmo de frases', value: 'variado' });
-    expect(rows[1]).toEqual({ label: 'Diálogo', value: '0 %' });
-    const repeats: IndexedCraft = { ...norm.craft, dialogue: 42, repeats: [{ word: 'mirar', count: 3 }], crutch: [] };
-    expect(craftRows(repeats, 5).at(-1)).toEqual({ label: 'Lo que más se repite', value: '«mirar» ×3' });
-    const flat: IndexedCraft = { ...norm.craft, flat: [{ block: 1, first: 1, last: 1, sentences: 4 }] };
-    expect(craftRows(flat, 5)[0]?.value).toBe('tramo plano al principio');
+    const repeats: IndexedCraft = { ...norm.craft, dialogue: 42, repeats: [{ word: 'despacio', count: 3 }], crutch: [] };
+    expect(craftLines(repeats).detail).toBe('Diálogo 42 % · lo que más repites: «despacio» ×3');
+    expect(craftLines(repeats).title).toMatch(/^Ritmo (variado|parejo)$/);
+  });
+});
+
+describe('Revisar, que la lea la IA', () => {
+  it('E35: says which reading is done, which is under way and which comes after', () => {
+    const rows = readingRows(news({ running: true, progress: [report('story', 'done', [1], 'codex'), report('writing', 'reviewing')] }), offered);
+    expect(rows.map((row) => [row.label, row.reader, row.state, row.says])).toEqual([
+      ['Historia', 'Codex', 'done', '1 comentario'],
+      ['Escritura', 'Claude', 'reading', 'leyendo…'],
+      ['Corrección', '', 'next', 'después'],
+    ]);
   });
 
-  it('reads the story warnings through the desktop’s own sentences', () => {
-    const none: StoryWarning[] = [];
-    expect(none).toHaveLength(0);
+  it('E06: says in which reading it stopped, keeps what was made and offers Codex for Claude’s limit', () => {
+    const stopped = stoppedModel(news({ progress: [report('story', 'done', [4]), report('writing', 'usageLimit')] }), offered);
+    expect(stopped).toEqual({ title: 'La lectura se detuvo en Escritura', body: 'Claude llegó a su límite de uso. Los 4 comentarios ya creados se quedan.', from: 1, codex: true });
+    expect(stoppedModel(news({ progress: [report('story', 'done')] }), offered)).toBeNull();
+    expect(stoppedModel(news({ progress: [report('story', 'cancelled')] }), offered)).toBeNull();
   });
 
-  it('words the confirmation of publishing as the desktop does', () => {
-    const model = publishModel({ ...info, openComments: 3, facts: ['Marta se fue'], readingMinutes: 6 }, 'Parte (I)', 'feminine');
+  it('E50: says that the same model drafts and reads when Codex is down', () => {
+    const note = sameModelNote(news({ running: true, progress: [report('story', 'reviewing', [], 'claude', 'codexOff')] }), offered);
+    expect(note).toEqual({ title: 'Esta vez redacta y revisa el mismo modelo', body: 'Codex está desconectado, así que Historia la lee Claude. Puede pasar por alto lo que él mismo escribió.' });
+    expect(sameModelNote(news({ running: true, writers: ['codex'], progress: [report('story', 'reviewing', [], 'claude', 'codexOff')] }), offered)).toBeNull();
+  });
+
+  it('says it was read while what is marked has been and nothing changed, and not once a paragraph did', () => {
+    const at = '2026-12-24T14:41:00+00:00';
+    const last = { at, readings: [{ id: 'story', comments: 0 }, { id: 'writing', comments: 0 }], changed: 0 };
+    const now = Date.parse(at) / 1000 + 60;
+    expect(upToDate(last, ['story', 'writing'], offered, 'feminine', now)).toMatchObject({ names: 'Historia y Escritura', comments: 'sin comentarios' });
+    expect(upToDate({ ...last, changed: 2 }, ['story', 'writing'], offered, 'feminine', now)).toBeNull();
+    expect(upToDate(last, ['story', 'proof'], offered, 'feminine', now)).toBeNull();
+    expect(readLabel('Parte', 'feminine', false)).toBe('Leer la parte');
+    expect(readLabel('Parte', 'feminine', true)).toBe('Leer la selección');
+    expect(footLine(null, false, false, now)).toBe('Lo que encuentre llega como comentarios. Nada bloquea: publicas cuando quieras.');
+    expect(footLine(null, false, true, now)).toBe('Lo que encuentre llega como comentarios.');
+  });
+
+  it('E45, E46: the comments of the story reading are named Historia, and hers «Tuyo»', () => {
+    const base = cards[0]?.comment as CommentCard['comment'];
+    expect(chipWord({ ...base, author: 'ai', label: 'continuidad' }, offered)).toBe('Historia');
+    expect(chipWord({ ...base, author: 'ai', label: 'voz' }, offered)).toBe('Escritura');
+    expect(chipWord({ ...base, author: 'author', label: null }, offered)).toBe('Tuyo');
+  });
+});
+
+describe('Publicar', () => {
+  const input = { info: { ...info, facts: ['Lena se fue'], readingMinutes: 6 }, label: 'Parte (I)', gender: 'feminine' as const, misspelled: 1, slips: 0, comments: [{ label: 'Historia', own: false, count: 1 }], last: null };
+
+  it('E64: says what is still open and that it does not keep her from publishing', () => {
+    const model = publishModel(input);
     expect(model.title).toBe('¿Marcar la parte (i) como publicada?');
-    expect(model.facts).toBe('1 hecho que sale de esta parte pasa de borrador a firme: Marta se fue.');
-    expect(model.comments).toBe('Quedan 3 comentarios abiertos. No bloquean nada.');
+    expect(model.facts).toBe('1 hecho que sale de esta parte pasa de borrador a firme: Lena se fue.');
     expect(model.reading).toBe('Unos 6 minutos de lectura');
-    // The payload is the one of the fixture's part, which has its three comments open.
-    expect(info.openComments).toBe(3);
-    expect(publishModel({ ...info, openComments: 0 }, 'Parte (I)', 'feminine').comments).toBeNull();
-    expect(publishModel({ ...info, openComments: 1 }, 'Parte (I)', 'feminine').comments).toBe('Queda 1 comentario abierto. No bloquea nada.');
+    expect(model.open).toBe('Queda abierto: 1 falta y 1 comentario de historia');
+    expect(model.since).toBe('No impide publicar.');
+    const since = publishModel({ ...input, last: { at: '2026-12-24T14:41:00+00:00', readings: [], changed: 2 } }).since;
+    expect(since).toBe('Has cambiado 2 párrafos desde la última lectura. No impide publicar.');
+    expect(publishModel({ ...input, misspelled: 0, comments: [] }).open).toBeNull();
+  });
+
+  it('counts the open comments of the part by the reading each came from', () => {
+    const list = cards.map(({ comment }) => comment);
+    const counted = openByGroup(list, offered);
+    expect(counted.reduce((total, group) => total + group.count, 0)).toBe(list.filter((comment) => comment.status === 'open').length);
   });
 });
 
@@ -188,12 +241,12 @@ describe('Cierre', () => {
 });
 
 describe('the toolbar', () => {
-  it('enables Mencionar, Comentar, Dictar and Comprobar on a part she can write in, and leaves IA dimmed for the Mac', () => {
-    expect(toolStates({ open: true, locked: false })).toEqual({ mention: 'ready', comment: 'ready', dictate: 'ready', ai: 'ready', check: 'ready' });
+  it('enables Insertar, Comentar, Dictar and Revisar on a part she can write in, and leaves IA dimmed for the Mac', () => {
+    expect(toolStates({ open: true, locked: false })).toEqual({ insert: 'ready', comment: 'ready', dictate: 'ready', ai: 'ready', review: 'ready' });
   });
 
   it('keeps the tools that write dimmed on a locked part, and every tool dimmed while nothing is open', () => {
-    expect(toolStates({ open: true, locked: true })).toEqual({ mention: 'dimmed', comment: 'ready', dictate: 'dimmed', ai: 'ready', check: 'ready' });
+    expect(toolStates({ open: true, locked: true })).toEqual({ insert: 'dimmed', comment: 'ready', dictate: 'dimmed', ai: 'ready', review: 'ready' });
     expect(Object.values(toolStates({ open: false, locked: false })).every((state) => state === 'dimmed')).toBe(true);
   });
 });

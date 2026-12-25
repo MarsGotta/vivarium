@@ -11,7 +11,7 @@ import { Differences, sizeViewport } from '../support/design-page.mjs';
 import { marks, mentionSpace, useMark } from '../support/mentions.mjs';
 import { ROOTS, openRoot, unfoldRootTypes } from '../support/roots.mjs';
 import { makeSpace, removeSpace } from '../support/space.mjs';
-import { eventually, openWork, page } from '../support/ui.mjs';
+import { eventually, openView, openWork, page } from '../support/ui.mjs';
 
 // A 3 by 2 PNG: small, and still a picture a window can load.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAYAAACddGYaAAAAFElEQVR4nGO0qYj6zwAFTDAGiAYAL2oCEWYy1KoAAAAASUVORK5CYII=', 'base64');
@@ -145,7 +145,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       const drawn = await board.page.evaluate(measureStates);
       await inNoraPage(appearance, async (browser) => {
         compare(await browser.execute(measureStates), drawn, 'The picture in the lateral', ['row']);
-        await page(browser, 'click', 'Ver en el mapa');
+        await openView(browser, 'Mapa');
         await eventually(() => browser.execute(() => Boolean(document.querySelector('.vv-node button.centre .node-picture img'))), Boolean, { message: 'the node with the picture' });
         compare(await browser.execute(measureStates), drawn, 'The picture on the map', ['node']);
       });

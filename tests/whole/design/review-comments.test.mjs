@@ -1,103 +1,104 @@
-// gdd:comments-8
-import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+// gdd:comments-8 — The comments beside the part look as Revision.dc.html draws them, and what is done with them as the cells of
+// EstadosRevision.dc.html draw it, light and dark (P8; E38). Both boards were redrawn on 24 December 2026.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
-import { artboardRenderer } from '../support/artboard.mjs';
-import { sizeViewport } from '../support/design-page.mjs';
+import { fakeClaude } from '../support/claude-review.mjs';
 import { PART_2 } from '../support/paths.mjs';
-import { makeReviewSpace, openComments, reviewComment, seedComments } from '../support/review-comments.mjs';
-import { bytes, removeSpace, splitBranch, text } from '../support/space.mjs';
+import { makeReviewSpace, NORM, openComments, reviewComment, seedComments, VOICE } from '../support/review-comments.mjs';
+import { boards } from '../support/same-words.mjs';
+import { bytes, removeSpace, splitBranch } from '../support/space.mjs';
 import { eventually, page } from '../support/ui.mjs';
 
-function measure() {
-  const panel = document.querySelector('aside[aria-label="Panel"]');
-  const strip = panel.querySelector('.vv-tab-line');
-  const tabs = [...strip.querySelectorAll('a')].filter((tab) => getComputedStyle(tab).visibility === 'visible');
-  const marks = [...document.querySelectorAll('main .vv-leaf')];
-  const badge = [...panel.querySelectorAll('ki-badge')].find((item) => item.textContent.trim() === 'Norma');
-  const card = badge.parentElement.parentElement;
-  const pick = (node, properties) => properties.map((key) => getComputedStyle(node)[key]);
-  return {
-    dark: matchMedia('(prefers-color-scheme: dark)').matches,
-    width: panel.getBoundingClientRect().width,
-    height: panel.getBoundingClientRect().height,
-    panel: pick(panel, ['backgroundColor', 'borderLeftWidth']),
-    strip: pick(strip, ['paddingLeft', 'paddingRight']),
-    tabs: tabs.map((tab) => ({
-      name: tab.textContent.trim(),
-      disabled: tab.hasAttribute('disabled'),
-      left: tab.getBoundingClientRect().left,
-      width: tab.getBoundingClientRect().width,
-    })),
-    card: pick(card, ['backgroundColor', 'borderRadius', 'borderTopWidth', 'paddingTop', 'rowGap']),
-    diff: ['.vv-del', '.vv-add'].map((selector) => pick(card.querySelector(selector), ['color', 'backgroundColor', 'textDecorationLine'])),
-    marks: marks.map((mark) => [mark.textContent, ...pick(mark, ['backgroundColor', 'borderRadius', 'paddingTop'])]),
-  };
-}
+const BELL = 'Durante un rato solo se oyó el agua contra los pilotes.';
+/** The boards' part misspells «tristeza»; the fixture's is made to say the same. */
+const TYPO = 'tristesa';
+const PANEL = 'aside[aria-label="Panel"]';
 
-function measureDetached(selector) {
-  const card = document.querySelector(selector);
-  const css = getComputedStyle(card);
-  return [css.backgroundColor, css.borderTopColor, css.borderTopStyle, css.borderRadius, css.paddingTop,
-    css.rowGap, css.fontSize, css.lineHeight];
-}
+/** The three comments the board draws, with its words, over the fragments the fixture's part has. */
+const drawnComments = (body) => [
+  reviewComment(body, BELL, { label: 'continuidad', model: 'codex', proposal: null, root: 'roots/objects/campana.md',
+    rationale: 'En la parte (I) solo Nora conoce la campana. Si aquí Iris la reconoce, contradice la raíz; si no reacciona, como ahora, funciona.' }),
+  reviewComment(body, TYPO, { label: 'norma', model: 'claude', proposal: 'tristeza', rationale: 'Lleva tilde: hiato de vocal cerrada tónica.' }),
+  reviewComment(body, VOICE, { label: 'voz', model: 'claude', proposal: '', rationale: 'El gesto ya lo cuenta. En tus partes publicadas cortas la explicación justo aquí.' }),
+];
 
-for (const [appearance, artboard, states] of [
-  ['light', 'Revision', 'EstadosRevision'], ['dark', 'OscuroRevision', 'OscuroEstadosRevision'],
-]) {
-  test(`comments-8 · the comments tab, card and highlights match ${artboard}`, async () => {
-    const space = makeReviewSpace();
-    const voice = 'como hacía su padre';
-    const continuity = 'Cuando la campana dio las diez';
-    const source = text(space, PART_2).replace('tristeza', 'tristesa');
-    writeFileSync(path.join(space, PART_2), `${source}\n${continuity}, Iris se volvió por fin.\n`);
-    const { body } = splitBranch(bytes(space, PART_2));
-    seedComments(space, [
-      reviewComment(body, voice),
-      reviewComment(body, 'tristesa', { label: 'norma', proposal: 'tristeza' }),
-      reviewComment(body, continuity, { label: 'continuidad', proposal: null }),
-      reviewComment(body, continuity, { quote: 'como quien espera un barco', proposal: null, rationale: 'La imagen funciona.' }),
-    ]);
-    const renderer = await artboardRenderer();
-    let app;
-    try {
-      const drawn = await renderer.render(artboard);
-      const expected = await drawn.page.evaluate(measure);
-      const drawnStates = await renderer.render(states, { height: 2200 });
-      const expectedDetached = await drawnStates.page.evaluate(measureDetached, '.st-card[style*="dashed"]');
-      app = await launchApp(space, { appearance });
-      await sizeViewport(app.browser, 1440, 900);
-      await openComments(app.browser);
-      await eventually(() => page(app.browser, 'find', 'Norma', 'panel'), (matches) => matches.length > 0,
-        { message: 'the Norma comment card' });
-      await app.browser.execute((quote) => {
-        [...document.querySelectorAll('.ProseMirror .vv-leaf')].find((mark) => mark.textContent === quote).click();
-      }, continuity);
-      await eventually(() => app.browser.execute('return document.querySelector(".vv-leaf-on")?.textContent'),
-        (quote) => quote === continuity, { message: 'the active continuity highlight' });
-      const actual = await app.browser.execute(measure);
-      assert.equal(actual.dark, appearance === 'dark');
-      assert.ok(Math.abs(actual.width - expected.width) <= 1, 'panel width');
-      assert.ok(Math.abs(actual.height - expected.height) <= 1, 'panel height');
-      // Comments-8 and versions-3 share the three drawn tab positions.
-      // Corrected for the owner decision of 2026-12-12 (Preparar is a tab after the drawn ones, @assumed).
-      assert.deepEqual(actual.tabs.map(({ name }) => name.replace(/\d+$/, '')).filter((name) => name !== 'Preparar'), expected.tabs.map(({ name }) => name.replace(/\d+$/, '')), 'tab order');
-      for (const [index, tab] of actual.tabs.filter(({ name }) => name !== 'Preparar').entries()) {
-        assert.equal(tab.disabled, false, `${tab.name} is enabled`);
-        assert.ok(Math.abs(tab.left - expected.tabs[index].left) <= 1, `${tab.name} left edge`);
-        assert.ok(Math.abs(tab.width - expected.tabs[index].width) <= 1, `${tab.name} width ${tab.width} vs ${expected.tabs[index].width}`);
-      }
-      for (const key of ['panel', 'strip', 'card', 'diff', 'marks']) assert.deepEqual(actual[key], expected[key], key);
-      await page(app.browser, 'click', '1 comentario suelto: su fragmento ya no está', 'panel');
-      const detached = await eventually(() => app.browser.execute(measureDetached, '.review-loose'), Array.isArray,
-        { message: 'the detached comment card' });
-      assert.deepEqual(detached, expectedDetached, 'the detached card');
-    } finally {
-      if (app) await app.close();
-      await renderer.close();
-      removeSpace(space);
-    }
-  });
-}
+const commented = (seed) => async (appearance, work) => {
+  const space = makeReviewSpace();
+  // The root the board's first card links.
+  mkdirSync(path.join(space, 'tidewater/roots/objects'), { recursive: true });
+  writeFileSync(path.join(space, 'tidewater/roots/objects/campana.md'), '---\ntype: Object\ntitle: La campana\n---\n');
+  const fake = fakeClaude();
+  const part = path.join(space, PART_2);
+  writeFileSync(part, readFileSync(part, 'utf8').replace(NORM, TYPO));
+  seedComments(space, seed(splitBranch(bytes(space, PART_2)).body));
+  let app;
+  try {
+    app = await launchApp(space, { appearance, env: fake.env });
+    await openComments(app.browser);
+    await eventually(() => app.browser.execute(() => document.querySelectorAll('vv-comment-card, vv-comment-panel .vv-chip').length), (count) => count > 0, { message: 'the comments' });
+    await work({ app, browser: app.browser, space });
+  } finally {
+    await app?.close();
+    fake.close();
+    removeSpace(space);
+  }
+};
+
+/** The board draws the first card as the one she is on: she clicks its fragment in the text. */
+const choose = ({ browser }) => browser.execute(() => [...document.querySelectorAll('.ProseMirror .vv-leaf')]
+  .find((mark) => mark.textContent.startsWith('Durante')).click());
+
+boards('comments-8 · the comments beside the part', commented(drawnComments), [
+  { go: choose, board: 'Revision', within: PANEL, drawnWithin: PANEL, least: 6 },
+]);
+
+const discussed = (body) => [
+  reviewComment(body, BELL, { label: 'continuidad', model: 'codex', proposal: null, root: 'roots/objects/campana.md',
+    rationale: 'En la parte (I) solo Nora conoce la campana.', thread: [
+      { author: 'author', text: 'Iris también estaba en el muelle, ¿no?', at: '2026-12-09T12:00:00Z' },
+      { author: 'ai', model: 'codex', text: 'Sí, pero es de fuera: lo dice la raíz «La campana», desde 6 (I).', at: '2026-12-09T12:01:00Z' },
+    ] }),
+];
+const updated = (body) => [
+  reviewComment(body, VOICE, { label: 'voz', model: 'claude', proposal: ', con el cuello subido,', proposalUpdated: true, thread: [
+    { author: 'author', text: 'No, Iris todavía no lo sabe.', at: '2026-12-09T12:00:00Z' },
+    { author: 'ai', model: 'claude', text: 'Entonces que no mire el abrigo. Cambio la propuesta.', at: '2026-12-09T12:01:00Z' },
+  ] }),
+];
+// One accepted, as it stays among the resolved ones, and one whose fragment the part no longer has.
+const GONE = 'como quien espera un barco';
+const settled = (body) => [
+  reviewComment(body, TYPO, { label: 'norma', proposal: 'tristeza', status: 'accepted' }),
+  reviewComment(`${body} ${GONE}`, GONE, { label: 'voz', proposal: null, rationale: 'La imagen funciona; no la repitas en el capítulo 9.' }),
+];
+const own = (body) => [
+  reviewComment(body, VOICE, { author: 'author', label: null, proposal: null, rationale: 'Revisar el ritmo de toda esta escena mañana.' }),
+];
+
+/** EstadosRevision draws every card's words in full ink; Revision.dc.html, the whole screen, only those of the card she is on. */
+const NOT_CHOSEN = 'Revision.dc.html, the whole screen, draws the words of a card that is not chosen in the second ink';
+
+boards('comments-8 · a thread with the AI', commented(discussed), [
+  { board: 'EstadosRevision', cell: 'P8 · Responder: hilo con la IA', within: 'vv-comment-card', least: 7,
+    but: { 'En la parte (I) solo Nora conoce la campana.': NOT_CHOSEN } },
+]);
+boards('comments-8, E38 · the proposal the AI changed in the thread', commented(updated), [
+  { board: 'EstadosRevision', cell: 'E38 · La IA cambia su propuesta en el hilo', within: 'vv-comment-card', least: 8 },
+]);
+boards('comments-8 · a comment of one’s own', commented(own), [
+  { board: 'EstadosRevision', cell: 'P8 · Rechazar con motivo y comentario propio', within: 'vv-comment-card', least: 4 },
+]);
+boards('comments-8 · rejecting a proposal with its reason', commented((body) => [drawnComments(body)[2]]), [
+  { go: ({ browser }) => page(browser, 'click', 'Rechazar', 'panel'), board: 'EstadosRevision', cell: 'P8 · Rechazar con motivo y comentario propio', within: 'vv-comment-card', least: 5,
+    but: { 'Es mi estilo': 'drawn as the one being chosen' } },
+]);
+boards('comments-8 · the resolved ones and the loose ones', commented(settled), [
+  { go: ({ browser }) => page(browser, 'click', 'Resueltos', 'panel'), board: 'EstadosRevision', cell: 'P8 · Resueltos y comentarios sueltos', within: 'vv-comment-panel', least: 5 },
+  // The board draws the loose ones under the resolved; the app keeps them with the open ones, folded.
+  { go: async ({ browser }) => {
+    await page(browser, 'click', 'Abiertos', 'panel');
+    await page(browser, 'click', '1 comentario suelto: su fragmento ya no está', 'panel');
+  }, board: 'EstadosRevision', cell: 'P8 · Resueltos y comentarios sueltos', within: 'vv-comment-panel', least: 4,
+    but: { Abiertos: 'the board has «Resueltos» chosen', Resueltos: 'the board has «Resueltos» chosen' } },
+]);

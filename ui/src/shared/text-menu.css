@@ -1,0 +1,48 @@
+:host {
+  display: contents;
+}
+
+.layer {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  color: var(--vv-ink);
+}
+
+.menu {
+  box-sizing: border-box;
+  width: 264px;
+  padding: 4px;
+  outline: none;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.vv-mi {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.vv-mi[aria-disabled="true"] {
+  color: inherit;
+  opacity: 0.45;
+}
+
+.line {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--vv-line);
+}
+
+/* The row the keyboard is on, for who hears the screen: the keyboard itself stays in the text. */
+.said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

@@ -35,14 +35,14 @@ const bar = (browser) => browser.execute(() => ({
   buttons: [...document.querySelectorAll('header ki-button, header button')].filter((button) => button.getClientRects().length).map((button) => button.textContent.trim()).filter(Boolean),
 }));
 
-test('shell-lateral-1 · E59: opening the map from Raíces shows it in the centre, the lateral stays in Raíces mode, and Ramas or Atrás bring the part back', () => inPart(async (browser) => {
+test('shell-lateral-1 · E59: the map opens in the centre from the bar, the lateral stays on the tab it was on, and a part or Atrás bring the part back', () => inPart(async (browser) => {
   assert.equal(await mode(browser), 'Ramas', 'writing a part, the lateral is in Ramas mode');
   await page(browser, 'click', 'Raíces', 'navigator');
-  await page(browser, 'click', 'Mapa', 'navigator');
+  await openView(browser, 'Mapa');
   await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-map main'))), Boolean, { message: 'the map in the centre' });
   assert.ok(await lateralShown(browser), 'the lateral is still on screen beside the map');
-  assert.equal(await mode(browser), 'Raíces', 'and it is in Raíces mode');
-  assert.deepEqual((await bar(browser)).trail.slice(0, 2), ['Tidewater', 'Raíces']);
+  assert.equal(await mode(browser), 'Raíces', 'and on the tab it was on');
+  assert.deepEqual((await bar(browser)).trail, ['Tidewater', 'Mapa']);
   await page(browser, 'click', 'Ramas', 'navigator');
   await page(browser, 'click', 'Parte (II)', 'navigator');
   await eventually(() => page(browser, 'editor'), (editor) => editor.exists && editor.title === 'Parte (II)', { message: 'the part again, with Ramas' });
@@ -53,19 +53,20 @@ test('shell-lateral-1 · E59: opening the map from Raíces shows it in the centr
   assert.equal(await mode(browser), 'Ramas', 'and the lateral goes back to Ramas');
 }));
 
-test('shell-lateral-2 · every view opens in the centre with the lateral beside it, and the bar has no destination buttons', () => inPart(async (browser) => {
+test('shell-lateral-2 · every view opens in the centre with the lateral beside it, and the bar keeps «Mapa» and «Métricas» and no other destination', () => inPart(async (browser) => {
   for (const [view, within] of [['Mapa', 'vv-map'], ['Cronología', 'vv-timeline'], ['Canon', 'vv-canon'], ['Entregas', 'vv-calendar'], ['Métricas', 'vv-metrics-pane']]) {
     await openView(browser, view);
     await eventually(() => browser.execute((tag) => Boolean(document.querySelector(tag)?.getClientRects().length), within), Boolean, { message: `${view} in the centre` });
     assert.ok(await lateralShown(browser), `the lateral is beside ${view}`);
     const { buttons } = await bar(browser);
-    for (const destination of ['Mapa', 'Cronología', 'Canon', 'Calendario', 'Métricas', 'Entregas']) assert.ok(!buttons.includes(destination), `the bar has no «${destination}» on ${view}`);
-    for (const action of ['Revisar', 'Borrador', 'Comprobar', 'Marcar como publicada']) assert.ok(!buttons.includes(action), `the actions of a part are not on ${view}`);
+    for (const destination of ['Mapa', 'Métricas']) assert.ok(buttons.includes(destination), `the bar keeps «${destination}» on ${view}`);
+    for (const destination of ['Cronología', 'Canon', 'Calendario', 'Entregas']) assert.ok(!buttons.includes(destination), `the bar has no «${destination}» on ${view}`);
+    for (const action of ['Revisar', 'Borrador', 'Marcar como publicada']) assert.ok(!buttons.includes(action), `the actions of a part are not on ${view}`);
   }
   // Choosing a part in the lateral gives the centre back to the writing, with the part's actions in the bar.
   await page(browser, 'click', 'Ramas', 'navigator');
   await page(browser, 'click', 'Parte (II)', 'navigator');
-  await eventually(() => bar(browser), (shown) => shown.buttons.includes('Comprobar') && shown.buttons.includes('Marcar como publicada'), { message: 'the actions of the part' });
+  await eventually(() => bar(browser), (shown) => shown.buttons.includes('Revisar') && shown.buttons.includes('Marcar como publicada'), { message: 'the actions of the part' });
 }));
 
 test('shell-lateral-3 · the panel has Chat and Comentarios only, and the versions take it for a while with a way back', () => inPart(async (browser) => {
@@ -104,15 +105,16 @@ test('shell-lateral-4 · «Atrás» and «Adelante» walk through the places, �
   assert.equal(await forward(), true, 'after going somewhere new nothing is ahead');
 }));
 
-test('shell-lateral-5 · E60: with no AI the panel says «Escribes sin IA» in calm, the bar shows no counters, and Comprobar still does the phase that needs no AI', () => inPart(async (browser) => {
+test('shell-lateral-5 · E60: with no AI the panel says «Escribes sin IA» in calm, the bar shows no counters, and «Revisar» still does all that needs no AI', () => inPart(async (browser) => {
   await eventually(() => page(browser, 'find', 'Escribes sin IA', 'panel'), (hits) => hits.length > 0, { message: 'the panel saying «Escribes sin IA»' });
   const red = await browser.execute(() => [...document.querySelectorAll('aside[aria-label="Panel"] ki-alert')].filter((alert) => alert.getAttribute('tone') === 'danger').length);
   assert.equal(red, 0, 'no red notice in the panel');
   const status = await page(browser, 'shownText', 'statusBar');
   assert.ok(status.includes('Sin IA'), `the bar says there is no AI: ${status}`);
   assert.ok(!/\d+ (falta|aviso)/.test(status), `the bar shows no counters: ${status}`);
-  await page(browser, 'click', 'Comprobar', 'titleBar');
-  await eventually(() => page(browser, 'shownText', 'sidePanel'), (text) => Boolean(text) && text.includes('Comprobar antes de publicar') && text.includes('Sin IA'), { message: 'the phase of Comprobar that needs no AI' });
+  // On 24 December 2026 «Revisar» and «Comprobar» became one (documento.md, P8).
+  await page(browser, 'click', 'Revisar', 'titleBar');
+  await eventually(() => page(browser, 'shownText', 'sidePanel'), (text) => Boolean(text) && text.includes('Al momento') && text.includes('Lo de arriba funciona siempre.'), { message: 'what «Revisar» does without AI' });
 }));
 
 test('shell-lateral-6 · the «/» menu opens under the line where the author types, and above it when the window has no room below', async () => {

@@ -10,7 +10,7 @@
         <ki-button slot="actions" variant="quaternary" size="sm" (click)="reload()">{{ copy.retry }}</ki-button>
       </ki-alert>
     } @else if (!structure()) {
-      <p class="vv-meta" role="status">{{ copy.loading }}</p>
+      <vv-wait [label]="copy.loading" (retry)="reload()" />
     } @else if (!sections().length) {
       <div class="empty" role="status">
         <p class="empty-heading">{{ copy.emptyHeading }}</p>

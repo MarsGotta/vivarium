@@ -15,12 +15,16 @@ import type { Block, BlockEdit, DraftCursor, CommentCard, CommentEditState, Comm
 import { textOffset } from '../engine/offsets';
 import { BLOCK_ID, FIXED, PARAGRAPH, type DocJson, blockKey, blockOfEdit, docTexts, knownFixedOf, knownIdsOf, toDocJson, toEdits } from '../rules/blocks';
 import { joinDictation } from '../rules/dictation';
+import type { PassagePiece } from '../rules/passage';
 import { tidyRanges } from '../rules/quote';
 import { newBlockId } from '../rules/ids';
 import { HeldParagraph, type ParagraphChange, type ParagraphPlace } from '../rules/held-paragraph';
+import { scrollArea } from './insert-view';
 import { DRAFT_SLOT, DraftSlot, afterBlockWidget, draftWidget } from './draft-slot';
 import { type CanonRunOptions, CanonRuns } from './canon-runs';
 import { CHAT_SELECTION, ChatSelection } from './chat-selection';
+import { KeptElsewhereExtension, showElsewhere } from './kept-elsewhere';
+import { type RootMark, type RootSelection, RootMarksExtension, rootSelection, showRootMarks } from './root-marks';
 import { blockwise } from './blockwise';
 import { ENGINE_BLOCKS, FixedBlock, IdentifiedParagraph, KeepFixedBlocks, UniqueBlockIds } from './nodes';
 import { BlockKeys, type BlockKeysOptions } from './block-keys';
@@ -33,22 +37,34 @@ import { MediaFiles, pickMedia, sayQuietly } from './media-files';
 import { mediaUrl } from '../engine/media';
 import { VerseMode } from './verse';
 import { NoteMarks } from './note-marks';
-import { SlashMenu, type SlashOptions } from './slash-menu';
-import { TableTools } from './table-tools';
+import { InsertBlocks, type InsertOptions } from './insert-menu';
+import { type InsertHooks, insertBlock, runInsert } from './insert-run';
+import { openLine } from './open-line';
+import type { InsertId } from '../rules/insert';
+import { MediaWaiting } from './media-waiting';
+import { Asks } from './asks';
+import { Cards } from './cards';
+import type { DrawnBlockOptions } from './drawn-node';
+import { WorkMarks } from './work-marks';
 import { LISTEN_KEY, ListenMarks, type ListenMarksState, type Sentence, hasListenText, sentencesOf } from './listen-marks';
 import { OUTLINE_KEY, OutlineMarks, type BlockLink, outlineDecorations, textBlocks, type TextBlock } from './outline-marks';
 import { MENTION_KEY, MentionMarks, type MentionGroup, mentionBlocks, mentionDecoration, mentionDecorations, replaceMentions, undrawnBlocks } from './mention-marks';
-import { NORM_KEY, NormMarks, fixTransaction, normChange, normDecorations } from './norm-marks';
+import { NORM_KEY, NormMarks, fixTransaction, normDecorations } from './norm-marks';
+import { normPassage, spelledPassage } from './slip-passage';
 import { closeHistory, undoDepth } from '@tiptap/pm/history';
 import { COMMENT_KEY, CommentMarks, mapAnchor, placementsOf, positionOf, quoteIn, rangesOf, readAnchors } from './comment-marks';
 import { hasWords, positionOfOffset, wordsOf } from './block-text';
 import type { EditorWords } from '../rules/screen';
 import { editorWords, markQuote, selectQuote } from './screen-words';
 import { PassageMark } from './passage-mark';
+import { OutsideMarks, markOutside } from './outside-marks';
 
 import { UNKNOWN_NAME_KEY, UnknownNameMarks, unknownNameDecorations } from './unknown-name-marks';
+import { type PointedAt, type TextAt, textAt } from './text-at';
 import { SPELLING_KEY, SpellingChanges, SpellingMarks, spellingTargets, type PositionedParagraph, type SpellingTarget } from './spelling-marks';
 
+/** The air left under the line she writes when something takes the foot of the text. */
+const CARET_AIR = 16;
 const CHECKPOINT = 'commentCheckpoint';
 const ProseDocument = Document.extend({
   addAttributes: () => ({ [CHECKPOINT]: { default: null, rendered: false } }),
@@ -66,32 +82,53 @@ export interface ProseEditorOptions {
   scene?: (blockId: string, anchor: HTMLElement) => void;
   /** Called when the author asks to take a scene break away, with Backspace or Delete beside it. */
   removeScene?: (breakBlockId: string) => void;
-  /** Called by «Cambio de escena» of the «/» menu. */
-  newScene?: () => void;
-  /** Whether the part shown holds scenes: its scene break is a rule, so the «/» menu does not offer a second one. */
+  /** Whether the part shown holds scenes: its scene breaks are taken away by joining the scenes. */
   hasScenes?: () => boolean;
   /**
-   * What the «/» menu offers beyond the blocks: whether the text is a part's prose (PropEstados: text, quote, scene, comment and
-   * a draft) rather than a document (every block), what comments a line, and the draft asked for here with whether it can be.
+   * What the menu that inserts a block offers in this text, and what it does beyond the editor. Without it, a text with
+   * handles offers the blocks that need nothing else, and one without them has no menu.
    */
-  slash?: { prose: () => boolean; comment?: () => void; draft?: { run: () => void; can: () => boolean } };
+  insert?: Partial<InsertOptions>;
+  /** Whether the text is a part of the tree and not a document: what is not published says so there. */
+  part?: () => boolean;
+  /** Whether a hyphen at the start of a line is a line of dialogue, which its kind of writing opens with a dash. */
+  dash?: () => boolean;
   /**
    * Pictures, sounds and films: the work the text is in (none for a document of the space), the document it is, whether the text
-   * takes them (a part of the novel does not), and how a file is copied in beside the document.
+   * takes them, and how a file is copied in beside the document.
    */
-  media?: { workId: () => string | null; owner: () => string | null; allowed: () => boolean; add: (name: string, bytes: Uint8Array) => Promise<string> };
+  media?: {
+    workId: () => string | null;
+    owner: () => string | null;
+    allowed: () => boolean;
+    add: (name: string, bytes: Uint8Array) => Promise<string>;
+    /** As `add`, for a file of any format, which is linked and never shown. */
+    attach?: (name: string, bytes: Uint8Array) => Promise<string>;
+  };
+  /**
+   * What draws the blocks Vivarium draws (P20): the fences, the cards of links and files and the galleries. Without it they stay
+   * as words, as on the phone.
+   */
+  drawn?: { drawers: DrawnBlockOptions['drawers']; size: (workId: string | null, owner: string, path: string) => Promise<number> };
   /** The handle of each block, its «+» and its menu: on by default; `false` for a text that has none; `lockedWhy` says why the text cannot be moved now. */
-  blocks?: false | { lockedWhy?: () => string | null; escapeBusy?: () => boolean; across?: HandleHooks['across'] };
+  blocks?: false | { lockedWhy?: () => string | null; escapeBusy?: () => boolean; across?: HandleHooks['across']; addToRoot?: HandleHooks['addToRoot'] };
+  /** Draws the fences Vivarium draws where there are no cards: the phone, which shows their reading form. */
+  drawers?: DrawnBlockOptions['drawers'];
   /** A document that keeps dated notes: a paragraph all in italics is drawn as a note, in the third ink. */
   notes?: boolean;
   /** Undoes or redoes a scene the editor's history knows nothing of; whether there was one. */
   sceneHistory?: (redo: boolean, depth: number) => boolean;
   spelling?: {
-    open: (target: SpellingTarget) => void;
+    /** The phone's own menu of a marked word. On the Mac the menu of the right button takes the word itself. */
+    open?: (target: SpellingTarget) => void;
     edited: (loaded?: boolean) => void;
     /** A touch screen: pressing a marked word opens the menu, as a right click does on the Mac. */
     tap?: boolean;
   };
+  /** What the menu of the right button offers over a name: the roots it may be. */
+  rootsAt?: (mark: HTMLElement) => Promise<readonly RootChoice[]>;
+  /** Whether the menu of the right button keeps to what every text has, as it does while only the text is on screen. */
+  plain?: () => boolean;
   mentionsChanged?: () => void;
   /** A root's page: how a run of links to the canon's scenes is said in one line, and what the line opens. */
   canonRuns?: CanonRunOptions;
@@ -103,26 +140,35 @@ export interface ProseEditorOptions {
   };
 }
 
-/** The «/» menu's options from what the screen that holds the editor says of its text. */
-function slashOptions(options: ProseEditorOptions): Partial<SlashOptions> {
-  const { slash } = options;
-  return {
-    scene: options.newScene ?? (() => undefined),
-    context: () => ({
-      scenes: options.hasScenes?.() ?? false,
-      prose: slash?.prose() ?? false,
-      comment: Boolean(slash?.comment),
-      draft: slash?.draft ? slash.draft.can() : null,
-      media: options.media?.allowed() === true,
-    }),
-    comment: slash?.comment ?? (() => undefined),
-    draft: slash?.draft?.run ?? (() => undefined),
+/** One of the roots a name in the text may be, with what the menu of the right button does with it. */
+export interface RootChoice {
+  readonly name: string;
+  readonly open: () => void;
+  /** Nothing when there is no AI to ask. */
+  readonly ask: (() => void) | null;
+  readonly dismiss: () => void;
+}
+
+/** The menu that inserts a block, and the mark of the blocks that are not published in a part. */
+function insertExtensions({ insert, blocks, part }: ProseEditorOptions): AnyExtension[] {
+  const menu = insert || blocks !== false ? [InsertBlocks.configure(insert ?? {})] : [];
+  const asks = menu.length > 0 ? [...menu, Asks] : menu;
+  return part ? [...asks, WorkMarks.configure({ part })] : asks;
+}
+
+/** The cards of links and files and the galleries, where the screen draws them. */
+function cardExtensions(drawn: ProseEditorOptions['drawn'], media: NonNullable<ProseEditorOptions['media']>, url: (path: string) => string | null): AnyExtension[] {
+  if (!drawn) return [];
+  const size = (path: string): Promise<number> => {
+    const owner = media.owner();
+    return owner === null ? Promise.reject(new Error('no document')) : drawn.size(media.workId(), owner, path);
   };
+  return [Cards.configure({ url, size })];
 }
 
 /** The keys of a block: how a scene break is taken away and whether the scene's history holds it. */
 function blockKeysOptions(options: ProseEditorOptions): Partial<BlockKeysOptions> {
-  return { removeBreak: options.removeScene ?? (() => undefined), sceneHistory: options.sceneHistory ?? (() => false) };
+  return { removeBreak: options.removeScene ?? (() => undefined), sceneHistory: options.sceneHistory ?? (() => false), dash: options.dash ?? (() => false) };
 }
 
 /** The handles of the blocks from what the screen that holds the editor says of them. */
@@ -134,7 +180,8 @@ function blockHandlesOptions(options: ProseEditorOptions): Partial<BlockHandlesO
     hasScenes: () => (options.hasScenes?.() ?? false) && options.removeScene !== undefined,
     removeBreak: (id) => options.removeScene?.(id),
     across: options.blocks ? options.blocks.across : undefined,
-    convertKinds: () => ((options.slash?.prose() ?? false) ? ['text', 'quote'] : ['text', 'h1', 'bullet', 'quote']),
+    addToRoot: options.blocks ? options.blocks.addToRoot : undefined,
+    comment: options.insert?.comment,
   };
 }
 
@@ -146,7 +193,19 @@ export interface ParagraphWriter {
   lost: () => void;
 }
 
+/** The editor each text on screen belongs to, for what acts on whichever one is under the pointer. */
+const HELD = new WeakMap<Element, ProseEditor>();
+
+/** Who draws the fences Vivarium draws: the cards' own, or what a screen without cards gives. */
+const drawersOf = ({ drawn, drawers }: ProseEditorOptions): DrawnBlockOptions['drawers'] | undefined => drawn?.drawers ?? drawers;
+
 export class ProseEditor {
+  /** The editor an element of the page is in, if any. */
+  static at(element: Element): ProseEditor | null {
+    const text = element.closest('.ProseMirror');
+    return text ? HELD.get(text) ?? null : null;
+  }
+
   private readonly editor: Editor;
   private readonly element: HTMLElement;
   private known = new Set<string>();
@@ -163,6 +222,8 @@ export class ProseEditor {
   private readonly listen: ProseEditorOptions['listen'];
   private readonly spelling: ProseEditorOptions['spelling'];
   private readonly spellingChanges = new SpellingChanges();
+  private readonly menu: Pick<ProseEditorOptions, 'rootsAt' | 'plain'> & { files?: () => boolean };
+  private underlined = true;
   /** The paragraph being written where the Vista draws it, and the small editor it is written in. */
   private paragraph: { held: HeldParagraph; writer: ParagraphWriter } | null = null;
   /** The blocks as the file held them when they were read or last saved. */
@@ -196,6 +257,8 @@ export class ProseEditor {
         if (!this.suppressEdit) options.onEdit();
       },
     });
+    this.menu = { rootsAt: options.rootsAt, plain: options.plain, files: options.media?.allowed };
+    HELD.set(this.editor.view.dom, this);
   }
 
   private extensions(options: ProseEditorOptions): AnyExtension[] {
@@ -208,24 +271,26 @@ export class ProseEditor {
       ...this.mediaExtensions(options),
       Bold,
       Italic,
-      ...richExtensions(),
+      ...richExtensions(drawersOf(options)),
       UndoRedo,
       VerseMode,
       BlockKeys.configure(blockKeysOptions(options)),
-      SlashMenu.configure(slashOptions(options)),
+      ...insertExtensions(options),
       BlockHandles.configure(blockHandlesOptions(options)),
-      TableTools,
       UniqueBlockIds,
       KeepFixedBlocks,
       NormMarks,
       UnknownNameMarks,
-      ...(spelling ? [SpellingMarks.configure({ open: spelling.open, ...(spelling.tap ? { tap: true } : {}) })] : []),
+      ...(spelling ? [SpellingMarks.configure({ open: spelling.open ?? null, ...(spelling.tap ? { tap: true } : {}) })] : []),
       ...(options.mentionsChanged ? [MentionMarks] : []),
       ...(options.notes ? [NoteMarks] : []),
       OutlineMarks,
       ...(listen ? [ListenMarks.configure({ jump: listen.jump })] : []),
       ChatSelection,
+      RootMarksExtension,
+      KeptElsewhereExtension,
       PassageMark,
+      OutsideMarks,
       DraftSlot,
       ...(options.canonRuns ? [CanonRuns.configure({ run: options.canonRuns })] : []),
       CommentMarks.configure({ select: options.onComment }),
@@ -241,10 +306,29 @@ export class ProseEditor {
       const owner = media.owner();
       return owner === null ? null : mediaUrl(media.workId(), owner, path);
     };
-    return [MediaBlock.configure({ url }), MediaFiles.configure({ allowed: media.allowed, add: media.add, say: sayQuietly, owner: media.owner })];
+    const files = MediaFiles.configure({ allowed: media.allowed, add: media.add, attach: media.attach, say: sayQuietly, owner: media.owner });
+    return [MediaBlock.configure({ url }), files, MediaWaiting, ...cardExtensions(options.drawn, media, url)];
   }
 
-  /** Opens the file picker of «/» «Imagen o archivo»: what is chosen goes where the caret is. */
+  /**
+   * Puts the block `id` on a line of its own, for a screen that offers the blocks outside the text (the phone): the empty line the
+   * caret is on, or a new one after its block. A scene break is the line `***`, which undo takes back as any other edit.
+   */
+  insertChosen(id: InsertId, hooks: InsertHooks): boolean {
+    if (!this.editor.isEditable || (id === 'scene' && this.breakFollowsCaret())) return false;
+    openLine(this.editor);
+    if (id === 'scene') insertBlock(this.editor, this.editor.schema.nodes[FIXED]!.create({ [BLOCK_ID]: newBlockId(), text: '***', rule: true }), 'after');
+    else runInsert(this.editor, id, hooks);
+    return true;
+  }
+
+  /** A link with these words where the caret is, to what `href` names: what «Enlazar a una parte» writes. */
+  insertLink(label: string, href: string): boolean {
+    if (!this.editor.isEditable) return false;
+    return this.editor.chain().focus().insertContent({ type: 'text', text: label, marks: [{ type: 'link', attrs: { href } }] }).unsetMark('link').run();
+  }
+
+  /** Opens the picker of files: what is chosen goes where the caret is. */
   chooseMedia(): void {
     pickMedia(this.editor);
   }
@@ -422,6 +506,13 @@ export class ProseEditor {
     this.followParagraph(blocks);
   }
 
+  /** Takes in what another program left in the text: the caret stays where it is and what is new is marked for a while. Whether anything is. */
+  followOutside(blocks: readonly Block[]): boolean {
+    const before = this.editor.state.doc;
+    this.refresh(blocks);
+    return markOutside(this.editor.view, before);
+  }
+
   /** Undoes or redoes the editor's own history, with the focus in the text; whether there was a step. */
   stepHistory(redo: boolean): boolean {
     this.editor.view.focus();
@@ -500,6 +591,16 @@ export class ProseEditor {
   showAfter(element: HTMLElement, blockId: string | null): void {
     const { state, view } = this.editor;
     view.dispatch(state.tr.setMeta(DRAFT_SLOT, afterBlockWidget(state.doc, element, blockId)));
+  }
+
+  /** Leaves out of sight what the page draws elsewhere: the blocks whose footnotes are `labels`. Only the view changes. */
+  showElsewhere(labels: ReadonlySet<string>): void {
+    this.suppressEdit = true;
+    try {
+      showElsewhere(this.editor, labels);
+    } finally {
+      this.suppressEdit = false;
+    }
   }
 
   /** The blocks as the engine saves them. */
@@ -664,9 +765,12 @@ export class ProseEditor {
     return from < to ? { from, to } : null;
   }
 
-  selectionPoint(): { top: number; left: number } | null {
+  /** Where the selection begins on the screen, and how far down it ends. */
+  selectionPoint(): { top: number; left: number; bottom: number } | null {
     const selection = this.listenSelection();
-    return selection ? this.editor.view.coordsAtPos(selection.from) : null;
+    if (!selection) return null;
+    const { top, left } = this.editor.view.coordsAtPos(selection.from);
+    return { top, left, bottom: this.editor.view.coordsAtPos(selection.to, -1).bottom };
   }
 
   revealListenSentence(): void {
@@ -698,6 +802,25 @@ export class ProseEditor {
     return found;
   }
 
+  /** What is selected, for «Añadir a una raíz»; a protected text gives it too. */
+  rootSelection(): RootSelection | null {
+    return rootSelection(this.editor, BLOCK_ID);
+  }
+
+  /** The caret's own place takes the keyboard again, with its selection as it was. */
+  refocus(): void {
+    this.editor.view.focus();
+  }
+
+  /** The words selected are let go, with the caret where they end. */
+  dropSelection(): void {
+    this.editor.commands.setTextSelection(this.editor.state.selection.to);
+  }
+
+  showRootMarks(marks: readonly RootMark[]): void {
+    showRootMarks(this.editor, marks);
+  }
+
   showChatSelection(ranges: readonly CommentRange[]): void {
     const { state, view } = this.editor;
     const first = ranges[0];
@@ -713,14 +836,14 @@ export class ProseEditor {
     return selection.empty ? null : rangesOf(doc, selection.from, selection.to);
   }
 
-  commentSelection(): { ranges: CommentRange[]; quote: string; top: number; left: number } | null {
+  commentSelection(): { ranges: CommentRange[]; quote: string; top: number; left: number; bottom: number } | null {
     if (!this.editor.isEditable) return null;
     const { doc, selection } = this.editor.state;
     const { from, to } = selection;
     const ranges = rangesOf(doc, from, to);
     if (!ranges.length) return null;
     const point = this.editor.view.coordsAtPos(from);
-    return { ranges, quote: quoteIn(doc, from, to), top: point.top, left: point.left };
+    return { ranges, quote: quoteIn(doc, from, to), top: point.top, left: point.left, bottom: this.editor.view.coordsAtPos(to).bottom };
   }
 
   /** The ranges a question to the chat quotes: without the stray edges the composer takes off its quote, so the highlight matches it. */
@@ -810,6 +933,15 @@ export class ProseEditor {
     view.dispatch(state.tr.setMeta(UNKNOWN_NAME_KEY, unknownNameDecorations(state.doc, words)));
   }
 
+  /** The text has just lost `taken` points of room at its foot: the line she is writing comes up with it, if it was in sight. */
+  keepCaret(taken: number): void {
+    const { view } = this.editor;
+    const area = scrollArea(view.dom);
+    if (!area) return;
+    const hidden = Math.ceil(view.coordsAtPos(view.state.selection.head).bottom + CARET_AIR - area.getBoundingClientRect().bottom);
+    if (hidden > 0 && hidden <= taken + CARET_AIR) area.scrollTop += hidden;
+  }
+
   focusCaret(): void {
     this.editor.view.focus();
   }
@@ -820,8 +952,46 @@ export class ProseEditor {
     (mark === 'bold' ? chain.toggleBold() : chain.toggleItalic()).run();
   }
 
-  /** Draws a check's slips as wavy underlines, the one `current` names (by position in the list) apart and in view. A decoration, not an edit: nothing is saved or undone. */
-  markNorm(slips: readonly NormSlip[], current: number | null = null): void {
+  /** The bulleted list on the selection, or out of it. */
+  toggleList(): void {
+    this.editor.chain().focus().toggleBulletList().run();
+  }
+
+  /** Links the selection to `href`; an empty one takes the link away. */
+  setLink(href: string): void {
+    const chain = this.editor.chain().focus().extendMarkRange('link');
+    (href ? chain.setLink({ href }) : chain.unsetLink()).run();
+  }
+
+  /** Whether some words are selected. */
+  hasSelection(): boolean {
+    return !this.editor.state.selection.empty;
+  }
+
+  /**
+   * Gives the blocks the names the engine has for them after a save, when they are the same blocks: the next save then edits
+   * them and not new ones. The text, the caret and the undo history stay as they are.
+   */
+  renumber(blocks: readonly Block[]): void {
+    const { state, view } = this.editor;
+    if (blocks.length !== state.doc.childCount) return;
+    const tr = state.tr;
+    state.doc.forEach((node, offset, index) => {
+      const id = blocks[index]?.id;
+      if (id && node.attrs[BLOCK_ID] !== id) tr.setNodeMarkup(offset, undefined, { ...node.attrs, [BLOCK_ID]: id });
+    });
+    this.suppressEdit = true;
+    try {
+      view.dispatch(tr.setMeta('addToHistory', false).setMeta(ENGINE_BLOCKS, true));
+    } finally {
+      this.suppressEdit = false;
+    }
+    this.known = knownIdsOf(blocks);
+    this.knownFixed = knownFixedOf(blocks);
+  }
+
+  /** Draws a check's slips as wavy underlines, and `current`, a slip or a marked word, apart and in view. A decoration, not an edit: nothing is saved or undone. */
+  markNorm(slips: readonly NormSlip[], current: NormSlip | SpellingTarget | null = null): void {
     const set = normDecorations(this.editor.state.doc, slips, current);
     this.editor.view.dispatch(this.editor.state.tr.setMeta(NORM_KEY, set));
     if (current !== null) this.element.querySelector('.vv-norm-current')?.scrollIntoView({ block: 'center' });
@@ -832,9 +1002,14 @@ export class ProseEditor {
     this.editor.view.dispatch(this.editor.state.tr.setMeta(NORM_KEY, DecorationSet.empty));
   }
 
-  /** The slip as it reads and as its fix would make it read. */
-  normChange(slip: NormSlip): { before: string; after: string } | null {
-    return normChange(this.editor.state.doc, slip);
+  /** The sentence of a slip, with what its fix takes out and puts in. */
+  normPassage(slip: NormSlip): PassagePiece[] | null {
+    return normPassage(this.editor.state.doc, slip);
+  }
+
+  /** The sentence of a marked word, with a correction in its place. */
+  spelledPassage(target: SpellingTarget, correction: string): PassagePiece[] | null {
+    return spelledPassage(this.editor.state.doc, target, correction);
   }
 
   normCommentPlacements(slips: readonly NormSlip[]): CommentPlacement[] {
@@ -845,19 +1020,50 @@ export class ProseEditor {
     return placementsOf(tr.doc, anchors.map((anchor) => mapAnchor(anchor, tr)));
   }
 
-  /** Applies a fix as one undo step. The file is already written, so this is not a new edit to save.
+  /** Applies a fix as one undo step. What the norm changes is in the file already, so by itself it is not a new edit to save;
+   * the corrected `words` are the editor's own, and with them the change is saved as typing is.
    * The undo group is closed right after so a later keystroke starts its own — one undo never takes
    * back what the author typed after a fix. */
-  applyNormFix(slips: readonly NormSlip[]): void {
-    const tr = fixTransaction(this.editor.state, slips);
+  applyNormFix(slips: readonly NormSlip[], words: readonly { target: SpellingTarget; correction: string }[] = []): void {
+    const { state } = this.editor;
+    const said = words.filter(({ target }) => target.to <= state.doc.content.size && state.doc.textBetween(target.from, target.to) === target.word);
+    const tr = fixTransaction(state, slips, said.map(({ target, correction }) => ({ from: target.from, to: target.to, text: correction })));
+    this.suppressEdit = said.length === 0;
+    this.editor.view.dispatch(tr.setMeta(NORM_KEY, DecorationSet.empty));
     this.suppressEdit = true;
-    this.editor.view.dispatch(tr);
     this.editor.view.dispatch(closeHistory(this.editor.state.tr));
     this.suppressEdit = false;
-    this.setMentionBase(this.edits());
+    if (!said.length) this.setMentionBase(this.edits());
     // The fix button is gone now; give the editor the focus back so the author's Command-Z reaches
     // its undo handler instead of falling on whatever held the button.
     this.editor.view.focus();
+  }
+
+  /** The text where the right button was pressed, or where the caret is when nothing was: the menu of the text opens on it. */
+  textAt(at: PointedAt | null): TextAt {
+    const found = textAt(this.editor.view, at);
+    if (this.menu.plain?.()) return { ...found, spelled: null, mention: null };
+    return this.underlined ? found : { ...found, spelled: null };
+  }
+
+  /** The roots a name of the text may be, as the screen that holds the editor knows them. */
+  rootsAt(mark: HTMLElement): Promise<readonly RootChoice[]> {
+    return this.menu.rootsAt?.(mark) ?? Promise.resolve([]);
+  }
+
+  /** Whether pictures and files can be put in the text now. */
+  takesFiles(): boolean {
+    return this.menu.files?.() ?? false;
+  }
+
+  isEditable(): boolean {
+    return this.editor.isEditable;
+  }
+
+  /** Whether the misspellings are underlined. They stay marked either way, for what lists them. */
+  underlineSpelling(on: boolean): void {
+    this.underlined = on;
+    this.element.classList.toggle('vv-no-underlines', !on);
   }
 
   /** The element the author types in. */

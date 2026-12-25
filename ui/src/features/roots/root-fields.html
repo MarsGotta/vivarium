@@ -25,6 +25,7 @@
       </dt>
       <dd [class.record-list]="row.field.columns.length > 1 && row.own === null">
         <vv-root-field-value [field]="row" />
+        <vv-root-kept [field]="row.field.label" />
         @if (row.own === null) {
           <vv-root-proposals [rootId]="roots.view()?.summary?.id ?? ''" [field]="row.field.key" />
         }

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { KiButton } from '@kimen/angular';
 import { es } from '../../copy/es';
 
-/** One proposal of the check of who is present, as the cards of Comprobar draw it: where (on a relation page), what and the two answers. */
+/** One proposal of the check of who is present, as the cards of Revisar draw it: where (on a relation page), what and the two answers. */
 @Component({
   selector: 'vv-presence-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -23,7 +23,7 @@ import { es } from '../../copy/es';
   styleUrl: './presence-check.css',
 })
 export class PresenceCard {
-  /** The part and scene, shown on a relation page; empty in Comprobar, where the part is the place. */
+  /** The part and scene, shown on a relation page; empty in Revisar, where the part is the place. */
   readonly where = input('');
   readonly text = input.required<string>();
   readonly accept = output<void>();

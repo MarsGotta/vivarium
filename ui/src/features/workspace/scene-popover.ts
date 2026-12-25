@@ -6,6 +6,7 @@ import { presentText, sceneChanged, sceneData } from '../../rules/scenes';
 import { HeldForms, heldForm } from '../../state/held-forms';
 import { SceneStore } from '../../state/scenes.store';
 import { WorkStore } from '../../state/work.store';
+import { Waits } from '../../shared/waits';
 
 interface SceneFields {
   readonly when: string;
@@ -36,7 +37,7 @@ function fieldsOf(scene: SceneInfo | null): SceneFields {
 @Component({
   selector: 'vv-scene-popover',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiDialog, KiInput, KiOption, KiSelect],
+  imports: [KiButton, KiDialog, KiInput, KiOption, KiSelect, Waits],
   templateUrl: './scene-popover.html',
   styleUrl: './scene-popover.css',
   host: { '(document:keydown.escape)': 'cancel()', '(document:pointerdown)': 'outside($event)' },

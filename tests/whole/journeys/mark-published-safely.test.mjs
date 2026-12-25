@@ -24,7 +24,6 @@ import {
   holdPublish,
   makePublishSpace,
   markedBytes,
-  openDialogFromCheckPanel,
   openDialogFromTitleBar,
   openPart2,
   barOffers,
@@ -56,8 +55,10 @@ async function typeAndOpenDialog(browser, space) {
   return { original, withWords: appendTo(original, LAST_PARAGRAPH, TYPED) };
 }
 
-/** The question that asks which version to keep, showing both versions. */
-function waitForVersionChoice(browser) {
+/** The question that asks which version to keep, showing both versions behind «Ver diferencias» (E16). */
+async function waitForVersionChoice(browser) {
+  await eventually(() => page(browser, 'find', 'Ver diferencias', null), (hits) => hits.length > 0, { message: 'Vivarium asking which version to keep' });
+  await page(browser, 'click', 'Ver diferencias', null);
   const both = (words) => words.join(' ').includes('Fin.') && words.join(' ').includes(MARGIN_LINE);
   return eventually(() => page(browser, 'shownWords', null), both, {
     timeout: 8000,
@@ -251,7 +252,8 @@ test('publish-17 · a change from another program lands while the confirmation i
 /** A published part's bar offers «Copiar para publicar», and neither the bar nor its «⋯» menu offers a marking or a state change. */
 async function assertNoSecondMarking(browser) {
   const { bar, menu } = await eventually(() => barOffers(browser), ({ bar }) => bar.includes(COPY.copyShort), { message: 'the bar of a published part' });
-  assert.ok(!bar.includes(COPY.mark) && !bar.includes(COPY.check), `the title bar offers neither "${COPY.mark}" nor "${COPY.check}": ${bar.join(' | ')}`);
+  // Since 24 December 2026 «Revisar» is also the check, and stays on a published part; only the marking goes.
+  assert.ok(!bar.includes(COPY.mark), `the title bar does not offer "${COPY.mark}": ${bar.join(' | ')}`);
   assert.deepEqual(menu.filter((item) => /Marcar como publicada|Aprobar|Programar|programación/.test(item)), [], `the «⋯» menu offers no marking: ${menu.join(' | ')}`);
 }
 

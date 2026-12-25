@@ -4,7 +4,9 @@ import { es } from '../../copy/es';
 import { ChatStore } from '../../state/chat.store';
 import { EditorBridge } from '../../state/editor-bridge';
 import { CommentsStore } from '../../state/comments.store';
+import { ReadingStore } from '../../state/reading.store';
 import { ReviewStore } from '../../state/review.store';
+import { Waits } from '../../shared/waits';
 
 const WIDTH = 325;
 const GAP = 8;
@@ -14,7 +16,7 @@ const EDGE = 16;
 @Component({
   selector: 'vv-comment-box',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton],
+  imports: [KiButton, Waits],
   templateUrl: './comment-box.html',
   styleUrl: './comment-box.css',
   host: { '(document:pointerdown)': 'outside($event)' },
@@ -23,6 +25,7 @@ export class CommentBox {
   private readonly root = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly store = inject(CommentsStore);
   protected readonly review = inject(ReviewStore);
+  protected readonly reading = inject(ReadingStore);
   protected readonly chat = inject(ChatStore);
   private readonly bridge = inject(EditorBridge);
   /** The note is on its way to the AI: the box stays until the answer is asked for, so nothing closes it half way. */
@@ -78,7 +81,7 @@ export class CommentBox {
   }
 
   protected async send(text: string): Promise<void> {
-    if (!this.review.canDiscuss() || this.review.busy() || this.chat.running()) return;
+    if (!this.review.canDiscuss() || this.reading.busy() || this.chat.running()) return;
     this.sending.set(true);
     try {
       const comment = await this.store.keep(text);

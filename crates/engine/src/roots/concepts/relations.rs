@@ -190,7 +190,7 @@ fn text(
 }
 
 /// The path of `target` as written from a file inside `folder`: `../characters/nora.md`.
-pub(super) fn relative(folder: &Path, target: &str) -> String {
+pub(crate) fn relative(folder: &Path, target: &str) -> String {
     let target = Path::new(target);
     let common = folder
         .components()

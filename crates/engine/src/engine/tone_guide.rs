@@ -1,5 +1,5 @@
 //! What the Tono's and the practice guide's views need beyond their own text (DocTono, DocGuia): how many findings
-//! Comprobar reports across the work for each «nunca» rule that names one of its checks, and what the practice log says
+//! Revisar reports across the work for each «nunca» rule that names one of its checks, and what the practice log says
 //! was worked on. And the two changes the guide's view makes to one of its paragraphs: «Dar por asentado» and ticking an
 //! item of the list before publishing, each one write of the guide through the store over the bytes it was read from.
 
@@ -19,7 +19,7 @@ use crate::payload::NormKind;
 use crate::store::{self, Directory};
 use crate::{kit, tree};
 
-/// What Comprobar finds across the work's parts, for the counts of the Tono's «nunca» rules.
+/// What Revisar finds across the work's parts, for the counts of the Tono's «nunca» rules.
 pub(super) struct Findings {
     slips: Vec<SlipKind>,
     disabled: Vec<NormKind>,
@@ -28,7 +28,7 @@ pub(super) struct Findings {
 }
 
 impl Findings {
-    /// How many findings Comprobar reports for `rule` across the work, when it makes that check: a norm rule the author
+    /// How many findings Revisar reports for `rule` across the work, when it makes that check: a norm rule the author
     /// left on, a cap the author set, or a word the author forbade or capped. None for any other rule.
     pub(super) fn count(&self, rule: &NeverRule) -> Option<u32> {
         let found = match rule {
@@ -83,7 +83,7 @@ impl Findings {
 }
 
 impl Engine {
-    /// The Tono's Vista: its text read with the roots' whole names, and what Comprobar finds across the work for each
+    /// The Tono's Vista: its text read with the roots' whole names, and what Revisar finds across the work for each
     /// «nunca» rule that names one of its checks.
     pub(super) fn tone_document_view(
         &self,
@@ -107,7 +107,7 @@ impl Engine {
         }
     }
 
-    /// What Comprobar finds across the work's parts: the norm slips of every part, and what goes past the caps.
+    /// What Revisar finds across the work's parts: the norm slips of every part, and what goes past the caps.
     pub(super) fn work_findings(&self, work: &Path) -> Findings {
         let kit = self.work_kit(work);
         let space = self.root().unwrap_or_default();

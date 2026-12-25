@@ -42,8 +42,13 @@ pub struct PlotDecision {
     pub replaces: Option<String>,
     /// How the replaced version was told.
     pub retired_phrases: Vec<String>,
+    /// The places the author said already tell it right, as `file#phrase`.
+    pub kept: Vec<String>,
     /// Whether the decision itself was retired: it is no longer watched.
     pub retired: bool,
+    /// The entry's text, which the interface asks of the notebook.
+    #[serde(skip)]
+    pub text: String,
 }
 
 /// What kind of document a place is.
@@ -102,7 +107,7 @@ pub struct DecisionReport {
     pub places: Vec<RetiredPlace>,
 }
 
-/// What Comprobar says about a part: a sentence that tells a version the author replaced.
+/// What Revisar says about a part: a sentence that tells a version the author replaced.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct RetiredFinding {
@@ -133,7 +138,9 @@ impl From<NotebookEntry> for PlotDecision {
             decision: entry.decision,
             replaces: entry.replaces,
             retired_phrases: entry.phrases,
+            kept: entry.kept,
             retired: entry.retired,
+            text: entry.text,
         }
     }
 }
@@ -174,7 +181,24 @@ pub(crate) fn places(
     config: &DecisionsConfig,
     decision: &PlotDecision,
 ) -> Vec<RetiredPlace> {
-    telling(work, kit, config, watched_phrases(decision))
+    let told = telling(work, kit, config, watched_phrases(decision));
+    told.into_iter()
+        .filter_map(|place| {
+            let hits = unsettled(decision, &place.id, place.hits.clone());
+            (!hits.is_empty()).then_some(RetiredPlace { hits, ..place })
+        })
+        .collect()
+}
+
+/// How a place the author said is already right is written in its decision.
+pub(crate) fn kept_key(place: &str, phrase: &str) -> String {
+    format!("{place}#{phrase}")
+}
+
+/// The hits of a place the author has not said are right.
+fn unsettled(decision: &PlotDecision, place: &str, mut hits: Vec<RetiredHit>) -> Vec<RetiredHit> {
+    hits.retain(|hit| !decision.kept.contains(&kept_key(place, &hit.phrase)));
+    hits
 }
 
 /// [`places`] of each decision, in the same order. The work is read once, however many decisions there
@@ -192,6 +216,7 @@ pub(crate) fn places_of_each(
         told.iter()
             .filter_map(|place| {
                 let hits = hits_in(work, &place.id, watched_phrases(decision))?;
+                let hits = unsettled(decision, &place.id, hits);
                 (!hits.is_empty()).then(|| RetiredPlace {
                     hits,
                     ..place.clone()
@@ -419,7 +444,7 @@ pub(crate) fn report(
     Some(DecisionReport { decision, places })
 }
 
-/// What Comprobar finds in one part: every sentence that tells a version a decision replaced.
+/// What Revisar finds in one part: every sentence that tells a version a decision replaced.
 pub(crate) fn findings_in(
     work: &Directory,
     config: &DecisionsConfig,
@@ -430,7 +455,8 @@ pub(crate) fn findings_in(
         if decision.retired || decision.retired_phrases.is_empty() {
             continue;
         }
-        for hit in hits_in(work, branch, &decision.retired_phrases).unwrap_or_default() {
+        let hits = hits_in(work, branch, &decision.retired_phrases).unwrap_or_default();
+        for hit in unsettled(&decision, branch, hits) {
             findings.push(RetiredFinding {
                 decision_id: decision.id.clone(),
                 decision_name: decision.name.clone(),

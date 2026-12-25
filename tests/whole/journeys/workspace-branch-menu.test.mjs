@@ -25,7 +25,8 @@ test('branch-menu-1 · the menu of a draft part offers what can be done to it, a
   assert.deepEqual(labels(items), ['Abrir', 'Nueva parte después', 'Renombrar…', 'Tipo…', 'Pedir borrador', 'Revisar', 'Marcar como publicada…', 'Preparar HTML y PDF…', 'Mostrar en el Finder', 'Archivar…', 'Eliminar…']);
   assert.deepEqual(items.filter((item) => item.separated).map((item) => item.label), ['Pedir borrador', 'Mostrar en el Finder']);
   const unavailable = items.filter((item) => item.blocked);
-  assert.deepEqual(labels(unavailable), ['Pedir borrador', 'Revisar'], 'with no AI connected only the two that need one are unavailable');
+  // Since 24 December 2026 «Revisar» also checks without AI, so only the draft needs one.
+  assert.deepEqual(labels(unavailable), ['Pedir borrador'], 'with no AI connected only the draft is unavailable');
   assert.ok(unavailable.every((item) => /Conecta Claude o Codex/.test(item.reason)), 'each says how to connect an AI');
   assert.deepEqual(snapshot(space), before, 'opening a menu writes nothing');
 }));

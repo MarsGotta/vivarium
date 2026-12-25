@@ -12,13 +12,14 @@ import { TreeDetails } from './tree-details';
 import { NO_TREE, type TreeForm, formOf } from './tree-form';
 import { TreeSeed } from './tree-seed';
 import { TurnActivity } from './turn-activity';
+import { Waits } from '../../shared/waits';
 
 const blankZeed: Zeed = { premise: '', centralProblem: '', intention: '' };
 
 @Component({
   selector: 'vv-new-tree',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DictateButton, KiAlert, KiButton, KiConversation, KiMessage, KiPromptInput, KiTextarea, TreeDetails, TreeSeed, TurnActivity],
+  imports: [DictateButton, KiAlert, KiButton, KiConversation, KiMessage, KiPromptInput, KiTextarea, TreeDetails, TreeSeed, TurnActivity, Waits],
   templateUrl: './new-tree.html',
   styleUrls: ['../../styles/wizard.css', './new-tree.css'],
 })

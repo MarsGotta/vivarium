@@ -1,14 +1,10 @@
-@if (craft()) {
+@if (bars().length) {
   <div class="craft">
-    <div class="craft-head">
-      <h3 class="craft-title">{{ copy.craft }}</h3>
-      <a href="#oficio" class="craft-more" (click)="openCraft($event)">{{ copy.craftMore }}</a>
-    </div>
-    <span class="rhythm" role="img" [attr.aria-label]="barsLabel()">
+    <span class="rhythm" role="img" [attr.aria-label]="copy.rhythm">
       @for (height of bars(); track $index) {
         <span class="bar" [style.height.%]="height"></span>
       }
     </span>
-    <p class="vv-meta line">{{ line() }}</p>
+    <p class="vv-meta line">{{ line() }} <a href="#oficio" class="more" (click)="openCraft($event)">{{ copy.more }}</a></p>
   </div>
 }

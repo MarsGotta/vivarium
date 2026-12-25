@@ -3,12 +3,13 @@ import { KiAlert, KiButton, KiInput } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import { MigrationStore } from '../../state/migration.store';
 import { SpaceWork } from './space-work';
+import { Waits } from '../../shared/waits';
 
 /** Step 0: every work the folder holds, with the kit and the name each one gets, and the name of the space. Nothing is written before the author confirms. */
 @Component({
   selector: 'vv-space-step',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiAlert, KiButton, KiInput, SpaceWork],
+  imports: [KiAlert, KiButton, KiInput, SpaceWork, Waits],
   templateUrl: './space-step.html',
   styleUrl: './space-step.css',
 })

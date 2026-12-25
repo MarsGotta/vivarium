@@ -4,10 +4,7 @@ vv-outline-board .dt-main { min-height: 100%; background: var(--vv-panel); }
 vv-outline-board .dt-top { display: flex; align-items: center; gap: 10px; padding: 18px 24px 14px; background: var(--vv-paper); border-bottom: 1px solid var(--vv-line); }
 vv-outline-board .dt-title { margin: 0; font-family: var(--vv-font-prose); font-size: 22px; line-height: 28px; font-weight: 500; color: var(--vv-ink); flex: none; }
 vv-outline-board .dt-hint { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* «Vista · Texto» stands at the top right of the pane: the controls keep clear of it. */
-vv-outline-board .dt-controls { margin-left: auto; margin-right: 148px; display: flex; gap: 6px; align-items: center; flex: none; }
-vv-outline-board .dt-colour { width: 200px; }
-vv-outline-board .dt-failed { margin: 10px 24px 0; }
+vv-outline-board .dt-controls { margin-left: auto; display: flex; gap: 6px; align-items: center; flex: none; }
 vv-outline-board .dt-scroll { overflow-x: auto; overflow-y: hidden; }
 vv-outline-board .dt-board { display: flex; gap: 12px; padding: 16px 24px; align-items: flex-start; width: max-content; }
 vv-outline-board .dt-col { width: 252px; flex: none; display: flex; flex-direction: column; gap: 8px; }
@@ -37,6 +34,10 @@ vv-outline-board .dt-add { display: flex; align-items: center; gap: 6px; height:
 vv-outline-board .dt-add:hover { background: var(--vv-sunk); }
 vv-outline-board .dt-add ki-icon { width: 14px; height: 14px; }
 vv-outline-board .vv-pov[data-h="0"] { background: var(--vv-sunk); color: var(--vv-ink-2); }
-.dt-ask .dt-ask-text { margin: 0; font-size: 14px; line-height: 21px; color: var(--vv-ink); }
-.dt-ask .dt-ask-question { margin: 8px 0 0; }
+vv-outline-board .dt-card[data-ed] { border-color: var(--vv-moss); box-shadow: 0 0 0 3px var(--vv-moss-tint); }
+vv-outline-board .dt-card vv-outline-narrator { margin-top: 6px; }
+vv-outline-board .dt-card vv-outline-summary { margin-top: 4px; }
+vv-outline-board .dt-card vv-outline-summary p { transition: background-color 600ms ease-out; }
+vv-outline-board .dt-card[data-changed] vv-outline-summary p { background: var(--vv-moss-tint); }
+@media (prefers-reduced-motion: reduce) { vv-outline-board .dt-card vv-outline-summary p { transition: none; } }
 vv-outline-column, vv-outline-card { display: contents; }

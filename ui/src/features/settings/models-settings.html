@@ -31,8 +31,10 @@
       @if (models.failed()) {
         <p class="vv-meta" role="status">{{ tasks.failed }}</p>
       }
+    } @else if (models.unavailable()) {
+      <p class="vv-meta" role="status">{{ tasks.unavailable }}</p>
     } @else {
-      <p class="vv-meta" role="status">{{ models.unavailable() ? tasks.unavailable : tasks.loading }}</p>
+      <vv-wait [label]="tasks.loading" />
     }
     <ki-switch class="polish" [checked]="reading.enabled()" [helpText]="readingCopy.settingHint"
       (change)="toggleReading($event)">{{ readingCopy.setting }}</ki-switch>

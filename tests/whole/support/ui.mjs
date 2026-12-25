@@ -583,13 +583,21 @@ export async function chooseFromSpaceMenu(browser, entry) {
 }
 
 /** The mode of the lateral each view of the work is found in. */
-const MODE_OF = { Mapa: 'Raíces', 'Cronología': 'Raíces', 'Quién sabe qué': 'Raíces', Canon: 'Raíces', Entregas: 'Cuaderno', 'Métricas': 'Cuaderno', Decisiones: 'Cuaderno', Revisiones: 'Cuaderno', 'Dónde estamos': 'Cuaderno', Semilla: 'Raíces', Tono: 'Raíces', Escaleta: 'Ramas' };
+const MODE_OF = { 'Cronología': 'Raíces', 'Quién sabe qué': 'Raíces', Canon: 'Raíces', Entregas: 'Cuaderno', Decisiones: 'Cuaderno', Revisiones: 'Cuaderno' };
+/** The views of the title bar, at hand in every tab of the lateral (E60). */
+const BAR_VIEWS = ['Mapa', 'Métricas'];
 
-/** Opens a view of the work from the lateral, as the author does: the mode that holds it, then its entry. «Calendario» is «Entregas». */
+/**
+ * Opens a view of the work as the author does: «Mapa» and «Métricas» from the title bar; a page of the Árbol from the top of the
+ * lateral, whatever tab is chosen; the rest from the tab that lists it. «Calendario» is «Entregas».
+ */
 export async function openView(browser, name, { days = false } = {}) {
   const entry = name === 'Calendario' ? 'Entregas' : name;
-  await page(browser, 'click', MODE_OF[entry], 'navigator');
-  await sleep(150);
+  if (BAR_VIEWS.includes(entry)) return pressBarView(browser, entry);
+  if (MODE_OF[entry]) {
+    await page(browser, 'click', MODE_OF[entry], 'navigator');
+    await sleep(150);
+  }
   await page(browser, 'click', entry, 'navigator');
   // Cronología opens on the days of the story; the checks that read its parts, events and scenes in the order they are told
   // ask for the telling, unless they come for the days.
@@ -597,6 +605,13 @@ export async function openView(browser, name, { days = false } = {}) {
     await eventually(() => pageOnce(browser, 'click', 'En el relato', 'editor').then(() => true, () => false), Boolean, { message: 'the order of the telling in Cronología' });
   }
 }
+
+/** Presses «Mapa» or «Métricas» in the title bar; the one that is open already stays open. */
+export const pressBarView = (browser, name) => eventually(() => browser.execute((wanted) => {
+  const button = [...document.querySelectorAll('vv-title-views [data-view]')].find((item) => item.textContent.trim() === wanted);
+  if (button && button.getAttribute('aria-pressed') !== 'true') button.click();
+  return Boolean(button);
+}, name), Boolean, { message: `«${name}» in the title bar` });
 
 /** Goes back from a view of the work to the part that was in the editor, as the author does: «Atrás» in the bar. */
 export async function backToEditor(browser, label = 'Parte (II)') {

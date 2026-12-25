@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { artboardRenderer } from '../support/artboard.mjs';
 import { checkContrast } from '../support/contrast.mjs';
 import { sizeViewport } from '../support/design-page.mjs';
-import { pressComprobar, waitForResult } from '../support/norm.mjs';
+import { pressReview, waitForResult } from '../support/norm.mjs';
 import { decisionText, inDecisions, openDecision } from '../support/plot-decisions.mjs';
 import { eventually, openBranch, page } from '../support/ui.mjs';
 
@@ -40,7 +40,7 @@ for (const [appearance, artboard] of [['light', 'Comprobar'], ['dark', 'OscuroCo
       await sizeViewport(browser, 1440, 900);
       await openBranch(browser, 'Parte (II)');
       await eventually(() => page(browser, 'shownText', 'editor'), (shown) => shown.includes('El muelle olía a sal'), { message: 'part 2' });
-      await pressComprobar(browser);
+      await pressReview(browser);
       await waitForResult(browser);
       await eventually(() => browser.execute(() => document.querySelectorAll('vv-retired-cards .card').length), (count) => count === 1, { message: 'the card' });
       assert.equal(await browser.execute('return matchMedia("(prefers-color-scheme: dark)").matches'), appearance === 'dark');

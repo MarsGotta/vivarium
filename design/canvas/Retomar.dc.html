@@ -19,10 +19,10 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
 </style>
 </helmet>
 <div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
-  <dc-import name="BarraTitulo" crumb="Episodio 3 / Capítulo 5 / Parte (II)" hint-size="100%,52px"></dc-import>
+  <dc-import name="PropBarra" crumb="4 · La carta perdida / 8 · Nora / Parte (III)" acciones="parte" hint-size="100%,52px"></dc-import>
   <div style="display: flex; flex-wrap: wrap; border-top: 1px solid var(--vv-line);">
     <div style="flex: 1 1 248px; min-width: 0; height: 820px; border-right: 1px solid var(--vv-line); overflow: hidden;">
-      <dc-import name="Navegador" tab="ramas" active="parte2" hint-size="100%,820px"></dc-import>
+      <dc-import name="PropLateral" modo="ramas" activo="parte3" hint-size="100%,820px"></dc-import>
     </div>
     <main style="flex: 999 1 560px; min-width: 0; height: 820px; overflow: hidden; background: var(--vv-paper); padding: 28px 32px 0; box-sizing: border-box;">
       <div style="max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px;">
@@ -33,23 +33,23 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
             <span class="vv-meta">· escrito al cerrar el ciclo, hace 4 días</span>
             <ki-icon-button variant="quaternary" size="xs" label="Ocultar" style="margin-left: auto;"><ki-icon name="x"></ki-icon></ki-icon-button>
           </div>
-          <p style="margin: 0; font-family: var(--vv-font-prose); font-size: 17px; line-height: 28px;">Nora no suelta las cartas; Iris ha visto el cordel asomar del abrigo. Falta decidir si Iris sube al faro en el capítulo 6.</p>
+          <p style="margin: 0; font-family: var(--vv-font-prose); font-size: 17px; line-height: 28px;">Nora no suelta las cartas; Iris ha visto el cordel asomar del abrigo. Falta decidir si Iris sube al faro en el capítulo 9.</p>
           <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
-            <ki-button variant="secondary" size="sm">Seguir en la parte (II)</ki-button>
+            <ki-button variant="primary" size="sm">Seguir en la parte (III)</ki-button>
             <span class="vv-meta">Lo último que escribiste, el jueves a las 23:40</span>
           </div>
         </section>
         <div style="display: flex; flex-direction: column; gap: 20px; max-width: 640px; margin: 0 auto; width: 100%;">
-          <div><h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 32px; line-height: 40px; font-weight: 500; letter-spacing: -0.01em;">Parte (II)</h1><p style="margin: 8px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 12px; color: var(--vv-ink-3);"><ki-badge size="sm">Borrador</ki-badge></p></div>
+          <div style="display: flex; align-items: center; gap: 12px;"><h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 40px; font-weight: 500;">Parte (III)</h1><ki-badge size="sm">Borrador</ki-badge></div>
           <div class="vv-prose" style="color: var(--vv-ink-2);">
-            <p>—Vance —dijo <span class="vv-mention">Iris</span>, sin alzar la voz. Cuando <span class="vv-mention">la campana</span> dio las diez, se volvió por fin. Tenía la cara de quien ha decidido algo y todavía no sabe qué.</p>
+            <p>—Vance —dijo <span class="vv-mention">Iris</span>, sin mirarla. Cuando <span class="vv-mention">la campana</span> dio las diez en punto, se volvió por fin. Tenía la cara de quien ha decidido algo y no sabe qué.</p>
             <p style="margin: 0; color: var(--vv-ink);">—¿Piensas quedarte callada hasta que salga el ferry?<span aria-hidden="true" style="display: inline-block; width: 2px; height: 1.1em; background: var(--vv-moss); vertical-align: -0.15em; margin-left: 2px;"></span></p>
           </div>
         </div>
       </div>
     </main>
   </div>
-  <dc-import name="BarraEstado" ai="Claude · listo" ai-tone="success" hint-size="100%,32px"></dc-import>
+  <dc-import name="PropEstado" ia="listo" salud="ok" faltas="1 falta" hint-size="100%,28px"></dc-import>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>

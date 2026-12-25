@@ -24,7 +24,8 @@ const steps = Object.fromEntries(Object.entries(STEPS).map(([name, nth]) => [nam
 
 // The page of each step, with the same copy in the app and in the drawing.
 const plan = {
-  title: { text: 'Traer un árbol existente', within: 'header' },
+  // Biblioteca, drawn after TraerObra, calls it «Importar árbol»; the newer board wins.
+  title: { text: 'Traer un árbol existente', within: 'header', app: { text: 'Importar árbol', within: 'header' } },
   ...steps,
   heading: { css: 'h1' },
   intro: { text: '«Tidewater», en', starts: true },
@@ -39,7 +40,7 @@ const plan = {
   back: { button: 'Atrás' },
   ask: { button: 'Pedir la propuesta a la IA' },
 };
-const planSkip = { count1: ['left', 'width'], count4: ['left', 'width'], table: ['height'], intro: ['width', 'height'], row1: ['height'], row2: ['height'], row4: ['height'] };
+const planSkip = { title: ['left', 'width'], count1: ['left', 'width'], count4: ['left', 'width'], table: ['height'], intro: ['width', 'height'], row1: ['height'], row2: ['height'], row4: ['height'] };
 
 const proposal = {
   ...steps,
@@ -121,7 +122,8 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
         const at = (side, probes, frame) => (frame ? side.take(inScope(probes, frame.within, frame.withinNth), { css: frame.within, nth: frame.withinNth }) : side.take(probes));
         const measure = async (what, probes, skip, { artFrame, appFrame, board = drawn.plan } = {}) => {
           const wanted = await at(board, probes, artFrame);
-          const got = await at(inApp(app().browser), probes, appFrame);
+          const inTheApp = Object.fromEntries(Object.entries(probes).map(([name, q]) => [name, q.app ?? q]));
+          const got = await at(inApp(app().browser), inTheApp, appFrame);
           compare(`${what} (${appearance})`, wanted, got, { skip });
         };
 

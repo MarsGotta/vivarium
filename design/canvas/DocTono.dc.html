@@ -57,15 +57,15 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
 </style>
 </helmet>
 <div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
-  <dc-import name="BarraTitulo" crumb="Raíces / Tono" acciones="documento" hint-size="100%,52px"></dc-import>
+  <dc-import name="PropBarra" crumb="Tono" acciones="documento" hint-size="100%,52px"></dc-import>
   <div style="display: flex; flex-wrap: wrap; flex: 1 1 auto; border-top: 1px solid var(--vv-line);">
     <div style="flex: 1 1 248px; min-width: 0; height: 820px; border-right: 1px solid var(--vv-line); overflow: hidden;">
-      <dc-import name="Navegador" modo="raices" activo="tono" hint-size="100%,820px"></dc-import>
+      <dc-import name="PropLateral" modo="ramas" activo="tono" hint-size="100%,820px"></dc-import>
     </div>
     <main class="dn-main">
       <div class="dn-wrap">
-        <p class="vv-meta" style="margin: 0; display: flex; align-items: center; gap: 6px;"><ki-icon name="audio-lines" style="width: 14px; height: 14px; color: var(--vv-moss);"></ki-icon>La obra · Tono<ki-tooltip label="Tono (Tone) · Cómo suena esta obra. Lo leen la IA al proponer y Comprobar al revisar." placement="bottom"><ki-icon-button variant="quaternary" size="xs" label="Qué es el Tono"><ki-icon name="circle-help"></ki-icon></ki-icon-button></ki-tooltip><span style="margin-left: auto;">Actualizado el 4 oct</span></p>
-        <h1 style="margin: 2px 0 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Cómo suena <i>Mareas de tinta</i></h1>
+        <p class="vv-meta" style="margin: 0; display: flex; align-items: center; gap: 6px;"><ki-icon name="audio-lines" style="width: 14px; height: 14px; color: var(--vv-moss);"></ki-icon>La obra · Tono<ki-tooltip label="Tono (Tone) · Cómo suena esta obra. Lo leen la IA al proponer y al revisar." placement="bottom"><ki-icon-button variant="quaternary" size="xs" label="Qué es el Tono"><ki-icon name="circle-help"></ki-icon></ki-icon-button></ki-tooltip><span style="margin-left: auto;">Actualizado el 15 nov</span></p>
+        <h1 style="margin: 2px 0 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Cómo suena <i>Tidewater</i></h1>
 
         <div class="dn-top">
           <section class="dn-box" aria-label="Las tres capas">
@@ -96,22 +96,22 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
           </article>
           <article class="dn-head" data-h="2">
             <h3><span class="vv-ini">NV</span>Nora</h3>
-            <ul><li><ki-icon name="check"></ki-icon>Va directa. Frases cortas cuando tiene miedo.</li><li><ki-icon name="check"></ki-icon>El humor le sirve para no contestar.</li></ul>
+            <ul><li><ki-icon name="check"></ki-icon>Va de frente. Frases breves si tiene miedo.</li><li><ki-icon name="check"></ki-icon>El humor le sirve para no contestar.</li></ul>
             <p class="dn-ej">Abrió. Cerró. Volvió a abrir.</p>
           </article>
           <article class="dn-head" data-h="3">
-            <h3><span class="vv-ini">BR</span>Bruno</h3>
-            <ul><li><ki-icon name="check"></ki-icon>El hecho queda firme: sube al faro.</li><li><ki-icon name="check"></ki-icon>La distorsión va fuera de él: oye el agua.</li></ul>
+            <h3><span class="vv-ini">TM</span>Theo</h3>
+            <ul><li><ki-icon name="check"></ki-icon>El hecho queda firme: sube hasta el faro.</li><li><ki-icon name="check"></ki-icon>La distorsión va fuera de él: oye el agua.</li></ul>
             <p class="dn-ej">Subió los peldaños del faro. Arriba, alguien silbaba.</p>
           </article>
           <article class="dn-head" data-h="4">
-            <h3><span class="vv-ini">VE</span>Vera</h3>
+            <h3><span class="vv-ini">VM</span>Vera</h3>
             <ul><li><ki-icon name="check"></ki-icon>Lo que importa es lo que no cuenta. Habla poco.</li><li><ki-icon name="check"></ki-icon>Si miente, cambia de tema y luego cede.</li></ul>
             <p class="dn-ej">—¿Y eso qué más da? Bueno. Algo sí.</p>
           </article>
         </div>
 
-        <div class="dn-sec"><h2 class="vv-doc-h2">Sí y nunca <span class="vv-meta">Comprobar avisa cuando el texto se sale</span></h2></div>
+        <div class="dn-sec"><h2 class="vv-doc-h2">Sí y nunca <span class="vv-meta">Revisar avisa cuando el texto se sale</span></h2></div>
         <div class="dn-yn">
           <div class="dn-list"><h3 style="color: var(--vv-moss);"><ki-icon name="circle-check"></ki-icon>Sí</h3><ul><li>Detalles concretos del puerto y de la pesca</li><li>Cortar justo después de lo que cambia</li><li>Diálogo que esquiva la pregunta</li></ul></div>
           <div class="dn-list"><h3><ki-icon name="circle-minus"></ki-icon>Nunca</h3><ul><li>Explicar lo que siente después de mostrarlo<span>12 avisos</span></li><li>Escenas de secundarios a solas<span>0</span></li><li>Cambiar de cabeza dentro de una parte<span>1 aviso</span></li></ul></div>
@@ -119,7 +119,7 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
       </div>
     </main>
   </div>
-  <dc-import name="BarraEstado" ia="listo" salud="ok" faltas="25" hint-size="100%,28px"></dc-import>
+  <dc-import name="PropEstado" ia="listo" salud="ok" faltas="25" hint-size="100%,28px"></dc-import>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 900}}'>

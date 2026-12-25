@@ -168,6 +168,8 @@ export interface FeedLine {
   readonly mark: 'published' | 'decided' | 'closed';
   readonly title: string;
   readonly meta: string;
+  /** What each one decided, when several decisions of the day share the title. */
+  readonly each: readonly string[];
 }
 
 const listed = (names: readonly string[]): string =>
@@ -193,16 +195,23 @@ function publishedMeta(item: Extract<SinceItem, { kind: 'published' }>): string 
   return [item.pointOfView, item.names.length > 1 ? copy.sameDay : null].filter(Boolean).join(', ');
 }
 
+/** «decidida por la noche», or «decididas…» over several. */
+function decidedMeta(item: Extract<SinceItem, { kind: 'decided' }>): string {
+  const several = item.each.length > 1;
+  if (item.by) return fill(several ? copy.decidedManyBy : copy.decidedBy, { by: item.by });
+  return several ? copy.decidedMany : copy.decided;
+}
+
 /** The week's lines, newest first, in words. */
 export function feedLines(items: readonly SinceItem[]): FeedLine[] {
   return items.map((item): FeedLine => {
     const date = `${item.day.day} ${shortMonth(item.day)}`;
-    if (item.kind === 'decided') return { date, mark: 'decided', title: item.title, meta: item.by ? fill(copy.decidedBy, { by: item.by }) : copy.decided };
+    if (item.kind === 'decided') return { date, mark: 'decided', title: item.title, meta: decidedMeta(item), each: item.each.map(markdownLine) };
     if (item.kind === 'completed') {
       const name = item.branch.number ? `${item.branch.level.label} ${item.branch.number}` : item.branch.title ?? item.branch.level.label;
-      return { date, mark: 'closed', title: fill(copy.completed, { name, closed: agree(copy.closed, item.branch.level.gender) }), meta: fill(copy.closedWith, { last: item.last }) };
+      return { date, mark: 'closed', title: fill(copy.completed, { name, closed: agree(copy.closed, item.branch.level.gender) }), meta: fill(copy.closedWith, { last: item.last }), each: [] };
     }
-    return { date, mark: 'published', title: listed(item.names), meta: publishedMeta(item) };
+    return { date, mark: 'published', title: listed(item.names), meta: publishedMeta(item), each: [] };
   });
 }
 

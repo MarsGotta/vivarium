@@ -9,7 +9,7 @@ use tauri::{AppHandle, State};
 use vivarium_engine::{
     AddOption, AddedBranch, BlockEdit, BranchMove, BranchView, CommentAction, CommentCard,
     CommentEditState, CommentReceipt, DeletedFile, Engine, MovedBranch, NamedOutcome,
-    PlannedReceipt, PracticeGuide, Preparation, Resume, SaveReceipt, SpaceDocument,
+    OutsidePassage, PlannedReceipt, PracticeGuide, Preparation, Resume, SaveReceipt, SpaceDocument,
     SpaceDocumentView, TreeEdit, TypeInfo, VersionList, VersionText, WhereWeAreView, WorkTypes,
     WorkView,
 };
@@ -48,6 +48,10 @@ area! {
     restore_version,
     save_named_version,
     keep_unsaved_text,
+    outside_passages,
+    take_back_outside,
+    outside_seen,
+    tree_on_disk,
     set_menu_state,
     menu_state,
     practice_guide,
@@ -579,4 +583,42 @@ async fn set_branch_point_of_view(
         engine.set_branch_point_of_view(&work_id, &branch_id, root.as_deref(), &base)
     })
     .await
+}
+
+/// The words another program changed in a text of the open work.
+#[tauri::command]
+async fn outside_passages(
+    engine: State<'_, Engine>,
+    work_id: String,
+    id: String,
+) -> Reply<Vec<OutsidePassage>> {
+    blocking(&engine, move |engine| {
+        engine.outside_passages(&work_id, &id)
+    })
+    .await
+}
+
+/// Puts back what a text said before another program changed it.
+#[tauri::command]
+async fn take_back_outside(engine: State<'_, Engine>, work_id: String, id: String) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.take_back_outside(&work_id, &id)
+    })
+    .await
+}
+
+/// The author looked at what other programs changed.
+#[tauri::command]
+async fn outside_seen(engine: State<'_, Engine>, work_id: String) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.outside_seen(&work_id);
+        Ok(())
+    })
+    .await
+}
+
+/// The tree of a work as its folder is now.
+#[tauri::command]
+async fn tree_on_disk(engine: State<'_, Engine>, work_id: String) -> Reply<TreeEdit> {
+    blocking(&engine, move |engine| engine.tree_on_disk(&work_id)).await
 }

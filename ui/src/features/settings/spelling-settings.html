@@ -7,7 +7,7 @@
         @for (word of spelling.settings.value().words; track $index) {
           <span class="word">
             {{ word }}<ki-icon-button variant="quaternary" size="xs" [label]="removeLabel(word)"
-              [disabled]="spelling.busy()" (click)="remove(word)"><ki-icon name="x" /></ki-icon-button>
+              [waits]="spelling.busy()" (click)="remove(word)"><ki-icon name="x" /></ki-icon-button>
           </span>
         }
       </div>
@@ -18,7 +18,7 @@
       <ki-input #wordInput name="word" [attr.label]="copy.addLabel" [label]="copy.addLabel"
         [value]="draft().value" (input)="editWord(wordInput.value)"
         size="sm" [placeholder]="copy.placeholder" [spellcheck]="false" autocorrect="off" autocapitalize="off" required>
-        <ki-button slot="action" variant="secondary" size="sm" type="submit" [disabled]="spelling.busy()">{{ copy.add }}</ki-button>
+        <ki-button slot="action" variant="secondary" size="sm" type="submit" [waits]="spelling.busy()">{{ copy.add }}</ki-button>
       </ki-input>
     </form>
     <ki-switch id="spell-while-typing" [attr.aria-label]="copy.toggle" [checked]="spelling.settings.value().enabled"
@@ -34,7 +34,9 @@
     @if (spelling.failed()) {
       <p class="vv-meta" role="status">{{ copy.failed }}</p>
     }
+  } @else if (spelling.settings.error()) {
+    <p class="vv-meta" role="status">{{ copy.unavailable }}</p>
   } @else {
-    <p class="vv-meta" role="status">{{ spelling.settings.error() ? copy.unavailable : copy.loading }}</p>
+    <vv-wait [label]="copy.loading" />
   }
 </section>

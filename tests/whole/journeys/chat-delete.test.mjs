@@ -1,5 +1,5 @@
-// The author's request of 19 December 2026: an old conversation can be deleted from «Conversaciones del árbol». It goes
-// at once, with a calm notice and «Deshacer»; deleted for good, it stays in the versions and is gone after a restart.
+// The author's request of 19 December 2026: an old conversation can be deleted from «Conversaciones del árbol». Since 24 December
+// she is asked first (E82, ChatVentanaEstados «Eliminar»); then it goes at once, with a calm notice and «Deshacer»; deleted for good, it stays in the versions and is gone after a restart.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -42,6 +42,16 @@ async function deleteFromList(browser, id) {
   }, anchor), Boolean, { message: 'the delete item of the menu' });
 }
 
+/** The same, with «Eliminar» in the question that follows. */
+async function deleteForSure(browser, id) {
+  await deleteFromList(browser, id);
+  await eventually(() => browser.execute(() => {
+    const yes = document.querySelector('vv-conversation-removal ki-button[tone="danger"]')?.shadowRoot?.querySelector('button');
+    yes?.click();
+    return Boolean(yes);
+  }), Boolean, { message: 'the question before it goes' });
+}
+
 test('chat-delete-1 · a conversation is deleted at once, comes back with «Deshacer», and deleted for good is gone after a restart', async () => {
   const space = makeChatSpace();
   const claude = fakeClaude({ review: 'success' });
@@ -55,7 +65,7 @@ test('chat-delete-1 · a conversation is deleted at once, comes back with «Desh
     const file = path.join(space, `tidewater/.vivarium/conversations/${id}.json`);
     const saved = readFileSync(file);
     const [title] = await listed(app.browser);
-    await deleteFromList(app.browser, id);
+    await deleteForSure(app.browser, id);
     await eventually(() => existsSync(file), (there) => !there, { message: 'the file removed' });
     assert.deepEqual(await listed(app.browser), [], 'it leaves the list at once');
     await waitForText(app.browser, 'Nueva conversación', 'panel');
@@ -65,7 +75,7 @@ test('chat-delete-1 · a conversation is deleted at once, comes back with «Desh
     assert.deepEqual(readFileSync(file), saved, 'the same bytes come back');
     await eventually(() => listed(app.browser), (rows) => rows.includes(title), { message: 'back in the list' });
     await waitForText(app.browser, 'La campana marca la salida.', 'panel');
-    await deleteFromList(app.browser, id);
+    await deleteForSure(app.browser, id);
     await eventually(() => existsSync(file), (there) => !there, { message: 'deleted for good' });
     await eventually(() => notice(app.browser), (text) => text === '', { message: 'the notice goes by itself', timeout: 15000 });
     const removed = git(space, 'log', '--diff-filter=D', '--name-only', '--format=', '--', file);
@@ -107,7 +117,7 @@ async function withChat(review, body) {
 test('chat-delete-2 · a conversation still answering is not deleted, and the notice that says so goes when the reply ends', () =>
   withChat('chat-thinking', async (browser, space, claude) => {
     await sendChat(browser, '¿Qué falla en esta escena?');
-    await waitForText(browser, 'Pensando…', 'panel');
+    await waitForText(browser, 'Puedes seguir escribiendo mientras responde', 'panel');
     const id = await eventually(() => conversationId(space), Boolean, { message: 'the conversation kept' });
     await deleteFromList(browser, id);
     await waitForText(browser, 'Esta conversación aún está respondiendo. Podrás eliminarla cuando termine.', 'panel');
@@ -129,6 +139,6 @@ test('chat-delete-3 · deleting a conversation takes away the offer to undo an a
     });
     await eventually(() => notice(browser), (text) => text.startsWith('Propuesta aplicada en'), { message: 'the offer to undo it' });
     const id = conversationId(space);
-    await deleteFromList(browser, id);
+    await deleteForSure(browser, id);
     await eventually(() => notice(browser), (text) => text.startsWith('Conversación eliminada'), { message: 'only the deletion is offered back' });
   }));

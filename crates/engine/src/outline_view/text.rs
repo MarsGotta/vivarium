@@ -13,7 +13,8 @@ use super::lines::{self, LineSource};
 use super::stations::{Tree, code, heading};
 use super::{
     OutlineGroup, OutlineMoveCheck, OutlineNarrator, OutlineRoot, OutlineRuleView,
-    OutlineRulesView, OutlineSegment, OutlineState, OutlineStation, OutlineUnit, OutlineView,
+    OutlineRulesView, OutlineSegment, OutlineState, OutlineStation, OutlineThreadType, OutlineUnit,
+    OutlineView, OutlineVoice,
 };
 use crate::kit::{OutlineAxis, OutlineConfig};
 use crate::payload::{RootCatalogue, TypeInfo};
@@ -84,7 +85,7 @@ impl Reading {
 }
 
 /// What the outline's reader needs of each branch.
-fn known(tree: &Tree) -> Vec<OutlineNode> {
+pub(super) fn known(tree: &Tree) -> Vec<OutlineNode> {
     tree.nodes
         .iter()
         .map(|node| OutlineNode {
@@ -141,6 +142,8 @@ pub(crate) fn read(
         section_of: &reading.text.section_of,
         kept: &reading.text.kept,
         turns: &reading.text.turns,
+        threads: &reading.text.threads,
+        summaries: &|station| summary_of(&reading, station),
         tree: &reading.tree,
         stations: &reading.stations,
         units: &units,
@@ -231,6 +234,14 @@ impl People {
         Self { legend, secondary }
     }
 
+    /// The tone of someone a line names: hers in the legend, else the one of who is not there.
+    fn tone_of(&self, name: &str) -> u8 {
+        self.legend
+            .iter()
+            .find(|known| known.name == name)
+            .map_or(self.secondary, |known| known.tone)
+    }
+
     /// The name and tone of who tells a branch.
     fn of_root(&self, root: &str, catalogue: &RootCatalogue) -> (String, u8) {
         self.legend
@@ -304,6 +315,7 @@ fn station_view(
             .iter()
             .map(|&unit| unit_view(ctx, unit, &group_ids, eve == Some(unit)))
             .collect(),
+        summary: summary_of(ctx.reading, station),
         marks,
     }
 }
@@ -327,6 +339,9 @@ fn group_view(ctx: &Ctx<'_>, group: usize) -> OutlineGroup {
 /// Who tells an eve: its own point of view, else the root its line's lead names («Víspera (Marta)»), else its title.
 fn eve_narrator(ctx: &Ctx<'_>, eve: usize) -> Option<String> {
     let reading = ctx.reading;
+    if let Some(name) = told_by(reading, eve) {
+        return Some(name.to_owned());
+    }
     if let Some(root) = reading.tree.narrators.own(eve) {
         return Some(name_of(ctx.input.catalogue, root));
     }
@@ -334,6 +349,22 @@ fn eve_narrator(ctx: &Ctx<'_>, eve: usize) -> Option<String> {
         return Some(name_of(ctx.input.catalogue, root));
     }
     reading.tree.nodes[eve].title.clone()
+}
+
+/// What the outline says a station tells.
+fn summary_of(reading: &Reading, station: usize) -> String {
+    reading
+        .text
+        .summaries
+        .iter()
+        .find(|summary| summary.target == station)
+        .and_then(|summary| reading.blocks.get(summary.index))
+        .map_or_else(String::new, |block| block.text.clone())
+}
+
+/// The name the line of a unit gives in brackets for who tells it, when it does.
+fn told_by(reading: &Reading, unit: usize) -> Option<&str> {
+    line_of(reading, unit).and_then(|line| vivarium_core::lead_narrator(&line.lead))
 }
 
 /// How a unit is named and who tells it.
@@ -361,13 +392,17 @@ fn naming(ctx: &Ctx<'_>, unit: usize, group: Option<usize>, eve: bool) -> Naming
         };
     }
     let code = code(tree, unit, group);
+    let told = match told_by(ctx.reading, unit) {
+        Some(name) => Some((name.to_owned(), ctx.people.tone_of(name))),
+        None => tree
+            .narrator(unit)
+            .map(|root| ctx.people.of_root(root, ctx.input.catalogue)),
+    };
     Naming {
         title: code.clone(),
         code,
         card: node.label.clone(),
-        told: tree
-            .narrator(unit)
-            .map(|root| ctx.people.of_root(root, ctx.input.catalogue)),
+        told,
     }
 }
 
@@ -442,6 +477,15 @@ fn dedup(roots: &[String]) -> Vec<String> {
     kept
 }
 
+/// How many of the stations' units `keep` keeps.
+fn count(stations: &[OutlineStation], keep: impl Fn(&OutlineUnit) -> bool) -> u32 {
+    let total: usize = stations
+        .iter()
+        .map(|station| station.units.iter().filter(|unit| keep(unit)).count())
+        .sum();
+    u32::try_from(total).unwrap_or(u32::MAX)
+}
+
 /// The whole view, once its stations are read.
 fn view(
     reading: &Reading,
@@ -451,15 +495,11 @@ fn view(
     lines: Vec<super::OutlineLine>,
 ) -> OutlineView {
     let kit_type = |id: &str| input.kit.node_type(id).map(TypeInfo::from);
-    let count = |keep: &dyn Fn(&OutlineUnit) -> bool| -> u32 {
-        let total: usize = stations
-            .iter()
-            .map(|station| station.units.iter().filter(|unit| keep(unit)).count())
-            .sum();
-        u32::try_from(total).unwrap_or(u32::MAX)
-    };
     let (premise, premise_block) = premise(reading, input);
     OutlineView {
+        people: present(input.catalogue),
+        thread_type: thread_type(input),
+        mark_words: input.words.outline.marks.clone(),
         name: input.name.clone(),
         help: input.config.help.clone(),
         title: input.title.clone(),
@@ -489,8 +529,8 @@ fn view(
                 .sum::<usize>(),
         )
         .unwrap_or(u32::MAX),
-        units: count(&|_| true),
-        published: count(&|unit| unit.state == OutlineState::Published),
+        units: count(&stations, |_| true),
+        published: count(&stations, |unit| unit.state == OutlineState::Published),
         from: stations.first().and_then(|station| station.from.clone()),
         to: stations
             .last()
@@ -499,6 +539,35 @@ fn view(
         stations,
         lines,
     }
+}
+
+/// The roots that are present in scenes, by name.
+fn present(catalogue: &RootCatalogue) -> Vec<OutlineVoice> {
+    let kinds: Vec<&str> = catalogue
+        .types
+        .iter()
+        .filter(|kind| kind.scene_role.as_deref() == Some("present"))
+        .map(|kind| kind.id.as_str())
+        .collect();
+    catalogue
+        .roots
+        .iter()
+        .filter(|root| !root.malformed && !root.deprecated)
+        .filter(|root| kinds.contains(&root.type_id.as_str()))
+        .map(|root| OutlineVoice {
+            root: root.id.clone(),
+            name: root.name.clone(),
+        })
+        .collect()
+}
+
+fn thread_type(input: &OutlineInput<'_>) -> Option<OutlineThreadType> {
+    let id = input.config.line_types.first()?;
+    let kind = input.catalogue.types.iter().find(|kind| &kind.id == id)?;
+    Some(OutlineThreadType {
+        id: kind.id.clone(),
+        label: kind.label.clone(),
+    })
 }
 
 fn generic(id: &str) -> TypeInfo {

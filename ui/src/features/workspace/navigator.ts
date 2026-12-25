@@ -10,7 +10,6 @@ import { ChatStore } from '../../state/chat.store';
 import { BranchDialogs } from '../../state/branch-dialogs';
 import { CommentsStore } from '../../state/comments.store';
 import { MetricsStore } from '../../state/metrics.store';
-import { ReviewStore } from '../../state/review.store';
 import { ShellActions } from '../../state/shell-actions';
 import { WorkStore } from '../../state/work.store';
 import { WorkspaceViews } from '../../state/workspace-views';
@@ -21,10 +20,10 @@ import { BranchMenu } from './branch-menu';
 import { NavigatorAdd } from './navigator-add';
 import { NavigatorFooter } from './navigator-footer';
 import { NavigatorModes } from './navigator-modes';
-import { NavigatorOutline } from './navigator-outline';
 import { NavigatorNotebook } from './navigator-notebook';
 import { type LateralMode, modeOfPlace } from './navigator-places';
 import { NavigatorRoots } from './navigator-roots';
+import { NavigatorTree } from './navigator-tree';
 import { SceneList, SceneToggle } from './navigator-scenes';
 import { resetLateralScroll, watchLateralScroll } from './navigator-scroll';
 
@@ -34,14 +33,14 @@ function isAltArrow(event: KeyboardEvent): boolean {
 }
 
 /**
- * The lateral, as PropLateral draws it: a fixed control with the three modes of the work (Ramas to write, Raíces for its
- * world, Cuaderno for its memory), what each mode holds beneath it, and the menu of the author space at its foot. It never
- * goes away: the views open in the centre beside it.
+ * The lateral, as PropLateral draws it: «Árbol» with the pages of the whole work, always on top; the three tabs under it
+ * (Ramas to write, Raíces for its world, Cuaderno for its memory) with what each holds; and the menu of the author space at
+ * its foot. It never goes away: the views open in the centre beside it.
  */
 @Component({
   selector: 'vv-navigator',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FitLabel, KiIcon, KiIconButton, KiTooltip, ArchivedBranches, BranchMenu, DeletedFiles, NavigatorAdd, NavigatorFooter, NavigatorModes, NavigatorNotebook, NavigatorOutline, NavigatorRoots, SceneList, SceneToggle],
+  imports: [FitLabel, KiIcon, KiIconButton, KiTooltip, ArchivedBranches, BranchMenu, DeletedFiles, NavigatorAdd, NavigatorFooter, NavigatorModes, NavigatorNotebook, NavigatorRoots, NavigatorTree, SceneList, SceneToggle],
   templateUrl: './navigator.html',
   styleUrls: ['./navigator.css', './navigator-mode.css'],
   host: {
@@ -64,7 +63,6 @@ export class Navigator {
   private readonly comments = inject(CommentsStore);
   private readonly engine = inject(Engine);
   private readonly injector = inject(Injector);
-  private readonly review = inject(ReviewStore);
   private readonly shell = inject(ShellActions);
   private readonly dialogs = inject(BranchDialogs);
   protected readonly menuCopy = es.branchMenu;
@@ -74,7 +72,7 @@ export class Navigator {
   protected readonly menuItems = computed<BranchMenuItem[]>(() => {
     const open = this.menu();
     const nodes = this.store.work()?.nodes ?? [];
-    return open ? branchMenu(open.node, nodes, { connected: this.chat.connection.connected(), lenses: this.review.hasLenses() }) : [];
+    return open ? branchMenu(open.node, nodes, { connected: this.chat.connection.connected() }) : [];
   });
   protected readonly dragged = signal<BranchNode | null>(null);
   protected readonly dropTarget = signal<{ id: string; kind: 'into' | 'before' | 'after' } | null>(null);
@@ -86,13 +84,13 @@ export class Navigator {
 
   /** Whether the kit has root types to offer: only then there is a root to add. */
   private readonly canAddRoot = computed(() => (this.store.roots.catalogue.hasValue() ? this.store.roots.catalogue.value()?.types?.length ?? 0 : 0) > 0);
-  /** The mode of the place the author is in. */
-  private readonly placeMode = computed<LateralMode>(() => modeOfPlace(this.store, this.views, this.metrics));
+  /** The tab the place the author is in belongs to: a page of the Árbol, the map and the metrics belong to none and leave it. */
+  private readonly placeMode = computed<LateralMode | null>(() => modeOfPlace(this.store, this.views, this.metrics));
 
   constructor() {
     effect(() => {
       const mode = this.placeMode();
-      untracked(() => this.mode.set(mode));
+      if (mode) untracked(() => this.mode.set(mode));
     });
     // The headings that stay on top draw their shadow, and a line marks where the list scrolls under the modes (S38).
     const host = this.root.nativeElement;

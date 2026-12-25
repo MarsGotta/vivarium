@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { artboardRenderer } from '../support/artboard.mjs';
 import { Differences, sizeViewport } from '../support/design-page.mjs';
 import { editInput } from '../support/roots.mjs';
+import { matchesBoard } from '../support/same-words.mjs';
 import { confirmName, dragRoot, inRenameSpace, openRename, startGroup } from '../support/roots-rename-and-groups.mjs';
 import { eventually, page } from '../support/ui.mjs';
 
@@ -65,12 +66,19 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
         const differences = new Differences(`Roots in ${appearance}`);
         compare(differences, 'navigator controls', await browser.execute(rootTools), drawnTools);
         compare(differences, 'the handle of a root', await browser.execute(rootGrip), ['12px', '14px']);
+        // The dark twins are wrappers whose Kimen parts draw in another family; the family is compared in light.
+        const themed = prefix ? { ignoring: ['family'] } : {};
+        const words = (board, what) => matchesBoard(browser, renderer, `${prefix}${board}`, { ...themed, ...what }).catch((error) => differences.ok(error.message, false));
         await openRename(browser);
+        await words('MenusRaices', { cell: 'Renombrar una raíz', within: 'dialog[aria-label="Renombrar"]', least: 3 });
         compare(differences, 'dialog styling', await browser.execute(dialogAppearance), drawnDialog);
         await editInput(browser, 'ki-input[label="Nuevo nombre"]', 'Clara Whitfield');
         await confirmName(browser, 'Renombrar');
         await eventually(() => page(browser, 'shownText', 'editor'), (value) => value.includes('El texto todavía dice'));
         compare(differences, 'root styling', await browser.execute(renamedAppearance), drawnCard);
+        // RaizRenombrar lists the alias and the source among the root's fields; the app heads every root as Raiz does.
+        const oneHead = 'the app keeps the aliases in the head and the source beside the page, as Raiz draws them';
+        await words('RaizRenombrar', { within: 'main', drawnWithin: 'main', least: 7, but: { Alias: oneHead, Fuente: oneHead } });
 
         await startGroup(browser);
         compare(differences, 'inline group name', await browser.execute(groupNameAppearance), drawnGroupName);

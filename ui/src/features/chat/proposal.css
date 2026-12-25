@@ -78,3 +78,13 @@ textarea {
 .reason {
   display: block;
 }
+
+/* In the card of focus mode the change stands in the conversation, with no box of its own. */
+.card.brief { padding: 0; border: 0; border-radius: 0; background: transparent; }
+.card.brief .diff { font-size: 15px; line-height: 24px; }
+
+/* The whole window (ChatVentana). */
+.card.wide { padding: 16px; gap: 10px; border-radius: 12px; }
+.card.wide .heading { margin: 0; }
+.card.wide .diff { font-size: 16px; line-height: 26px; }
+.see { margin-inline-start: auto; }

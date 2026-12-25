@@ -1,0 +1,139 @@
+:host {
+  display: block;
+}
+
+:host([hidden]) {
+  display: none;
+}
+
+/* 20 below the part's line, whose own air is 28, and the text 28 under it (SegundaLectura). */
+:host(.shown) {
+  margin-top: -8px;
+  padding-bottom: 28px;
+}
+
+/* With what to prepare under it, the part's line has no air of its own and the bar brings its 20. */
+:host(.shown.preparing) {
+  margin-top: 20px;
+  padding-bottom: 0;
+}
+
+.card {
+  border: 1px solid var(--vv-line);
+  border-radius: 12px;
+  background: var(--vv-panel);
+  padding: 14px 16px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* It takes the focus only to be read next: its buttons show theirs. */
+.card:focus {
+  outline: none;
+}
+
+.line {
+  display: flex;
+  gap: 12px;
+}
+
+.words {
+  flex: 1;
+  min-width: 0;
+}
+
+b {
+  font-weight: 600;
+}
+
+p {
+  margin: 2px 0 0;
+  color: var(--vv-ink-2);
+}
+
+.phases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--vv-ink-3);
+}
+
+.phases li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.phases i {
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--vv-line-2);
+  border-radius: 50%;
+}
+
+.phases [data-state='done'],
+.phases [data-state='now'] {
+  color: var(--vv-ink);
+}
+
+.phases [data-state='done'] i,
+.phases [data-state='now'] i {
+  border-color: var(--vv-moss);
+}
+
+.phases [data-state='done'] i {
+  background: var(--vv-moss);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 0 -2px;
+}
+
+.actions.beside {
+  margin-left: 0;
+  padding-left: 24px;
+}
+
+.actions ki-button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.aside {
+  margin-left: auto;
+}
+
+/* The passages stand in their own margins, drawn for the notice of what changed outside. */
+vv-outside-passages {
+  margin: 8px -8px 0 -26px;
+}
+
+.none {
+  margin-top: 8px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mark {
+    animation: vv-second-reading-breath 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes vv-second-reading-breath {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.6;
+  }
+}

@@ -3,6 +3,7 @@ import { KiButton, KiIcon, KiOption, KiSelect } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import { Engine } from '../../engine/engine.service';
 import { WorkStore } from '../../state/work.store';
+import { Waits } from '../../shared/waits';
 
 /**
  * Who tells the open branch, in its header, and the popover that sets it: a character root, kept in the
@@ -12,7 +13,7 @@ import { WorkStore } from '../../state/work.store';
 @Component({
   selector: 'vv-point-of-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, KiOption, KiSelect],
+  imports: [KiButton, KiIcon, KiOption, KiSelect, Waits],
   templateUrl: './point-of-view.html',
   styleUrl: './point-of-view.css',
   host: { '(document:keydown.escape)': 'close()' },

@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>Vivarium · Raíz de relación</title>
+<title>Propuesta · Raíz de relación</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="ds/kimen/components/bundle.css">
 <link rel="stylesheet" href="vivarium.css">
@@ -27,14 +27,13 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
 .pr-dots i[data-v="2"]{background:var(--vv-moss)}
 .pr-dots i[data-v="1"]{background:transparent;box-shadow:inset 0 0 0 1.5px var(--vv-moss)}
 .pr-scene{display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:34px;font-size:13px;border-top:1px solid var(--vv-line)}
-.scene-end{display:inline-flex;align-items:center;justify-content:flex-end;gap:8px}
 </style>
 </helmet>
 <div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
-  <dc-import name="BarraTitulo" crumb="Raíces / Relaciones / Nora y Iris" acciones="raiz" hint-size="100%,52px"></dc-import>
+  <dc-import name="PropBarra" crumb="Raíces / Relaciones / Nora e Iris" acciones="raiz" hint-size="100%,52px"></dc-import>
   <div style="display: flex; flex-wrap: wrap; flex: 1 1 auto; border-top: 1px solid var(--vv-line);">
     <div style="flex: 1 1 248px; min-width: 0; height: 820px; border-right: 1px solid var(--vv-line); overflow: hidden;">
-      <dc-import name="Navegador" modo="raices" activo="nora" hint-size="100%,820px"></dc-import>
+      <dc-import name="PropLateral" modo="raices" activo="noraeiris" hint-size="100%,820px"></dc-import>
     </div>
     <main style="flex: 999 1 560px; min-width: 0; height: 820px; overflow: hidden; background: var(--vv-paper);">
       <div style="width: 100%; max-width: 900px; margin: 0 auto; padding: 32px 40px 0; box-sizing: border-box;">
@@ -43,7 +42,7 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
           <a href="Raiz.dc.html" style="display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--vv-ink);"><span class="vv-ini" data-size="lg">NV</span><span style="font-family: var(--vv-font-prose); font-size: 24px;">Nora</span></a>
           <div style="flex: 1 1 auto; display: flex; align-items: center; gap: 10px; min-width: 120px;">
             <span aria-hidden="true" style="flex: 1; height: 2px; background: var(--vv-moss);"></span>
-            <span style="font-family: var(--vv-font-prose); font-style: italic; font-size: 15px; color: var(--vv-moss-ink); white-space: nowrap;">lo que no se dicen</span>
+            <span style="font-family: var(--vv-font-prose); font-style: italic; font-size: 15px; color: var(--vv-moss-ink); white-space: nowrap;">la marea entre ellas</span>
             <span aria-hidden="true" style="flex: 1; height: 2px; background: var(--vv-moss);"></span>
           </div>
           <a href="#" style="display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--vv-ink);"><span style="font-family: var(--vv-font-prose); font-size: 24px;">Iris</span><span class="vv-ini" data-size="lg">IC</span></a>
@@ -53,7 +52,7 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
         <h2 style="margin: 28px 0 10px; font-size: 13px; font-weight: 600;">El dibujo</h2>
         <div class="pr-grid">
           <div class="pr-h"></div><div class="pr-h">Nora</div><div class="pr-h">Iris</div>
-          <div class="pr-l">Lo que siente</div><div>Deseo y miedo a la vez</div><div>Amor, sin dudas sobre sí misma</div>
+          <div class="pr-l">Lo que siente</div><div>Quiere contarlo y no sabe cómo</div><div>Paciencia, y ganas de saber</div>
           <div class="pr-l">Cómo lo nombra</div><div>No lo nombra</div><div>Lo nombra y pide más</div>
           <div class="pr-l">Su frontera</div><div>No contarlo en el puerto</div><div>No ser un rumor delante de otros</div>
         </div>
@@ -73,15 +72,15 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
 
         <h2 style="margin: 28px 0 4px; font-size: 13px; font-weight: 600;">Últimas escenas juntas</h2>
         <div>
-          <div class="pr-scene"><span class="vv-meta">8 · Nora (III)</span><span>El coche delante de casa · <span class="vv-meta">narra Nora, las dos hablan</span></span><span class="scene-end"><span class="vv-meta">borrador</span><ki-icon-button variant="quaternary" size="xs" label="Quién está en la escena"><ki-icon name="chevron-down"></ki-icon></ki-icon-button></span></div>
-          <div class="pr-scene"><span class="vv-meta">8 · Nora (I)</span><span>El desayuno · <span class="vv-meta">narra Nora, Iris solo se nombra</span></span><span class="scene-end"><span class="vv-meta">publicada</span><ki-icon-button variant="quaternary" size="xs" label="Quién está en la escena"><ki-icon name="chevron-down"></ki-icon></ki-icon-button></span></div>
-          <div class="pr-scene"><span class="vv-meta">7 · Iris (II)</span><span>La escalera · <span class="vv-meta">narra Iris, las dos hablan</span></span><span class="scene-end"><span class="vv-meta">publicada</span><ki-icon-button variant="quaternary" size="xs" label="Quién está en la escena"><ki-icon name="chevron-down"></ki-icon></ki-icon-button></span></div>
+          <div class="pr-scene"><span class="vv-meta">8 · Nora (III)</span><span>La barca delante de casa · <span class="vv-meta">narra Nora, las dos hablan</span></span><ki-badge size="xs">Borrador</ki-badge></div>
+          <div class="pr-scene"><span class="vv-meta">8 · Nora (I)</span><span>El desayuno · <span class="vv-meta">narra Nora, Iris solo se nombra</span></span><span class="vv-meta">publicada</span></div>
+          <div class="pr-scene"><span class="vv-meta">7 · Iris (II)</span><span>La escalera · <span class="vv-meta">narra Iris, las dos hablan</span></span><span class="vv-meta">publicada</span></div>
         </div>
         <a href="#" class="vv-meta" style="display: inline-block; margin-top: 10px; color: var(--vv-moss); text-decoration: none;">Ver las 38 escenas · y las de la temporada 1 en Canon</a>
       </div>
     </main>
   </div>
-  <dc-import name="BarraEstado" ia="listo" salud="ok" faltas="" hint-size="100%,28px"></dc-import>
+  <dc-import name="PropEstado" ia="listo" salud="ok" faltas="" hint-size="100%,28px"></dc-import>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 900}}'>

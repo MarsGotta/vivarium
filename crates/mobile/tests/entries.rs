@@ -379,7 +379,13 @@ async fn polish_read_on_the_phone_says_how_the_mac_keeps_it() -> Tested {
     let world = world().await?;
     world.engine.set_voice_polish(true)?;
     let reply = ask(&world, &polish_call(None), false).await?;
-    assert_eq!(reply, json!({"type": "polish", "polish": true}));
+    // P14: the answer also brings the voice proposals the Mac holds, which no sync carries to the phone.
+    let pending = serde_json::to_value(world.engine.voice()?.pending)?;
+    assert!(pending.is_array());
+    assert_eq!(
+        reply,
+        json!({"type": "polish", "polish": true, "pending": pending})
+    );
     assert_eq!(phone_polish(&world)?, true);
     Ok(())
 }

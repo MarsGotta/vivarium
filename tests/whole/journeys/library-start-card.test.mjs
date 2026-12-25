@@ -12,13 +12,13 @@ import { eventually, page } from '../support/ui.mjs';
 
 const measure = (browser) => browser.execute(() => {
   const body = document.querySelector('vv-library .body');
-  const featured = document.querySelector('vv-library vv-tree-card .vv-work.featured');
-  const cards = [...document.querySelectorAll('vv-library vv-tree-card .vv-work')];
+  const featured = document.querySelector('vv-library vv-tree-card .card.featured');
+  const cards = [...document.querySelectorAll('vv-library vv-tree-card .card')];
   if (!body || !featured || cards.length === 0) return null;
   const label = [...document.querySelectorAll('vv-library p')].find((item) => item.textContent.trim() === 'Seguir escribiendo');
-  const button = featured.querySelector('ki-button');
+  const button = featured.querySelector('ki-button.resume');
   return {
-    cards: cards.length, featuredFirst: cards[0] === featured, featuredCount: document.querySelectorAll('vv-library .vv-work.featured').length,
+    cards: cards.length, featuredFirst: cards[0] === featured, featuredCount: document.querySelectorAll('vv-library .card.featured').length,
     label: Boolean(label), button: button ? button.textContent.trim() : null, variant: button?.getAttribute('variant'),
     scrollable: body.scrollHeight - body.clientHeight, wide: featured.getBoundingClientRect().width,
     other: cards[1] ? cards[1].getBoundingClientRect().width : 0,
@@ -81,7 +81,7 @@ test('library-recency · «Seguir escribiendo» features the tree whose files we
   const app = await launchApp(space, { env: fake.env });
   try {
     const title = await eventually(() => app.browser.execute(() => {
-      const card = document.querySelector('vv-library vv-tree-card .vv-work.featured');
+      const card = document.querySelector('vv-library vv-tree-card .card.featured');
       return card ? card.textContent.replace(/\s+/g, ' ') : null;
     }), Boolean, { timeout: 30_000, message: 'the featured tree' });
     assert.match(title, /Norte/);

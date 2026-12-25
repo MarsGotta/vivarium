@@ -1,0 +1,28 @@
+<div class="content">
+  <div class="top">
+    <div class="intro">
+      <h1>{{ copy.title }}</h1>
+      <p>{{ copy.intro }}</p>
+    </div>
+    <vv-voice-kind />
+  </div>
+  @if (voice.noAi()) { <p class="note" role="status"><ki-icon name="feather" />{{ copy.noAi }}</p> }
+  @else if (voice.view()?.polish === false) {
+    <p class="note" role="status"><ki-icon name="feather" /><span>{{ copy.polishOff }} <button type="button" class="vz-link" (click)="settings()">{{ copy.polishWhere }}</button></span></p>
+  }
+  <!-- One card for what waits: it opens the first, and the next one takes its place once that is decided. -->
+  @if (voice.pending()[0]; as item) {
+    <div class="banner" role="group" [attr.aria-label]="waiting()">
+      <ki-icon name="sparkles" />
+      <div><strong>{{ waiting() }}</strong><span>{{ proposalLine(item) }}</span></div>
+      <ki-button variant="secondary" size="sm" (click)="voice.go({ at: 'proposal', key: key(item) })">{{ copy.proposal.see }}</ki-button>
+    </div>
+  }
+  @if (kind(); as kind) {
+    <div class="columns" role="group" [attr.aria-label]="kind.name">
+      <vv-voice-column-current [kind]="kind" />
+      <vv-voice-column-ideal [kind]="kind" />
+      <vv-voice-column-distance [kind]="kind" />
+    </div>
+  }
+</div>

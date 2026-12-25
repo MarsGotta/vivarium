@@ -144,6 +144,14 @@ pub(crate) enum Action<'a> {
         norm_warnings: usize,
         consistency: bool,
     },
+    /// A whole part was read by one of the kit's readings (P8). `at` is when it ended, `paragraphs` a short
+    /// mark of each paragraph it read, to tell later how many have changed.
+    Reading {
+        reading: &'a str,
+        at: &'a str,
+        comments: u32,
+        paragraphs: &'a [String],
+    },
     /// The author unlocked the approved, scheduled or published text of a part to edit it.
     Unlock {
         state: &'static str,

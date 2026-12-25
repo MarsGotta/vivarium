@@ -22,7 +22,7 @@ import { parseVoice } from '../model/voice';
 import { voiceCopy } from '../model/notebook-copy';
 import { usePalette } from '../theme/palette';
 import { Btn, Foot, Group, IconButton, Row, Sec, prose } from '../ui/kit';
-import { Switch } from '../ui/page';
+import { DatumGap } from '../ui/skeletons';
 import '../ui/settings-icons';
 import { Detail, SideRow } from '../shell/wide';
 import { LargeTitle, NavBar, PhoneBody, PhoneScreen } from '../shell/phone';
@@ -33,6 +33,7 @@ import { HealthSheet, useHealth } from './Health';
 import { PairingSheet } from './PairingSheet';
 import { PageBody, pageOf, pageTitle, type PageLaunch, type SettingsPage } from './settings-pages';
 import { StartOverSheet } from './StartOverSheet';
+import { PolishSwitch } from './PolishSwitch';
 import { usePolish } from './use-polish';
 
 /** Whether this device holds the copy of a space of the Mac's: then another one cannot come until it leaves. */
@@ -55,17 +56,20 @@ function Connections({ device }: { device: 'iPhone' | 'iPad' }) {
     // Looking again when the screen opens: the Mac may have come back since the app last met it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const offline = state.kind !== 'connected' && state.kind !== 'checking';
+  const checking = state.kind === 'checking';
+  const offline = state.kind !== 'connected' && !checking;
   const known = (value: boolean | null | undefined) => (value == null ? words.unknown : value ? words.connected : words.notConnected);
+  // What the Mac has not said yet waits by itself; what it said before stays while it is asked again.
+  const rowOf = (value: boolean | null | undefined) => (checking && value == null ? { trailing: <DatumGap /> } : { meta: offline ? words.unknown : known(value) });
   return (
     <>
       <Group testID="connections">
         <Row
           title={words.mac}
           detail={mac?.name}
-          meta={state.kind === 'none' ? undefined : stateText(state)}
+          meta={state.kind === 'none' || checking ? undefined : stateText(state)}
           trailing={
-            state.kind === 'none' || state.kind === 'forgotten' ? (
+            checking ? <DatumGap /> : state.kind === 'none' || state.kind === 'forgotten' ? (
               <Btn small variant="secondary" label={words.macConnect} onPress={() => setPairing(true)} testID="connect-mac" />
             ) : undefined
           }
@@ -81,8 +85,8 @@ function Connections({ device }: { device: 'iPhone' | 'iPad' }) {
             testID="sync-state"
           />
         ) : null}
-        <Row title={words.claude} detail={words.onTheMac} meta={offline ? words.unknown : known(facts?.claude)} testID="claude-row" />
-        <Row title={words.codex} detail={words.onTheMac} meta={offline ? words.unknown : known(facts?.codex)} testID="codex-row" />
+        <Row title={words.claude} detail={words.onTheMac} {...rowOf(facts?.claude)} testID="claude-row" />
+        <Row title={words.codex} detail={words.onTheMac} {...rowOf(facts?.codex)} testID="codex-row" />
         {holds ? <Row title={startOver.row} chevron="right" onPress={() => setLeaving(true)} testID="start-over" /> : null}
       </Group>
       <NotPassed />
@@ -111,16 +115,16 @@ function NotPassed() {
 }
 
 /** «La IA»: the models of the tasks and «Pulir mi voz», both kept by the Mac. */
-function TheAi({ onOpen }: { onOpen: (page: SettingsPage) => void }) {
+export function TheAi({ onOpen }: { onOpen: (page: SettingsPage) => void }) {
   const { space } = useSpace();
   const voice = useRead<VoiceView>(space ? () => parseVoice(space.voice()) : null, [space]);
-  const { row, press } = usePolish(voice.value?.polish ?? false, voice.reload);
+  const { row, press, busy } = usePolish(voice.value?.polish ?? false, voice.reload);
   return (
     <>
       <Sec>{copy.ai}</Sec>
       <Group testID="ai-group">
         <Row title={es.settings.perTask} chevron="right" onPress={() => onOpen('models')} testID="row-models" />
-        <Row dimmed={!row.enabled} title={voiceCopy.polish} trailing={<Switch on={row.on} />} onPress={() => void press()} testID="polish-settings" />
+        <Row dimmed={!row.enabled} title={voiceCopy.polish} trailing={<PolishSwitch row={row} busy={busy} />} onPress={() => void press()} testID="polish-settings" />
       </Group>
       {row.note ? <Foot>{row.note}</Foot> : null}
     </>

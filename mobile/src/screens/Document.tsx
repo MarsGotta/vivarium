@@ -5,8 +5,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 import { Alert } from 'react-native';
 
+import { DocHead, H1, useWide } from '../docs/chrome';
 import { Donde } from '../docs/donde';
-import { DocFrame, ReadState, goBack } from '../docs/chrome';
+import { DocFrame, ReadState, goBack } from '../docs/frame';
+import { DocumentGaps, TodayGaps } from '../ui/skeletons';
 import { Guia } from '../docs/guia';
 import { Semilla } from '../docs/semilla';
 import { Tono } from '../docs/tono';
@@ -14,6 +16,7 @@ import { useDocView } from '../lib/use-doc';
 import { useRead } from '../lib/use-read';
 import { useSpace } from '../lib/space-context';
 import { nowSeconds, zoneSeconds } from '../model/clock';
+import { tabs } from '../model/copy';
 import { DOCUMENT_FILES, GUIDE_ID, docCopy, docTitle, guideModel, toneModel, whereModel, zeedModel, type DocKind } from '../model/docs';
 import { unitOf } from '../model/library';
 import { OutlineDocument } from './OutlineDocument';
@@ -23,18 +26,9 @@ import type { DocumentViewData, WhereWeAreView, WorkView } from '@engine/binding
 
 export const DOC_KINDS: readonly DocKind[] = ['zeed', 'tone', 'outline', 'whereWeAre', 'guide'];
 
-/** Where each document's way back goes, by its label: the board's. */
-function backOf(kind: DocKind, from: string | undefined): { label: string; route: string } {
-  switch (kind) {
-    case 'outline':
-      return { label: 'Ramas', route: '/ramas' };
-    case 'whereWeAre':
-      return { label: 'Cuaderno', route: '/cuaderno' };
-    case 'guide':
-      return { label: 'Tú', route: '/tu' };
-    default:
-      return from === 'raices' ? { label: 'Raíces', route: '/raices' } : { label: 'Ramas', route: '/ramas' };
-  }
+/** Where each document's way back goes, by its label: the pages of the Árbol head Ramas, and the guide is the author's, in Tú. */
+function backOf(kind: DocKind): { label: string; route: string } {
+  return kind === 'guide' ? { label: tabs.tu, route: '/tu' } : { label: tabs.ramas, route: '/ramas' };
 }
 
 /** Opens the same file in the writing screen: the plain text of the document. */
@@ -47,16 +41,17 @@ export function openPart(work: string, id: string, title: string) {
 }
 
 export function Document() {
-  const params = useLocalSearchParams<{ doc?: string; work?: string; from?: string; mode?: string }>();
+  const params = useLocalSearchParams<{ doc?: string; work?: string; mode?: string }>();
   const kind = (DOC_KINDS as readonly string[]).includes(params.doc ?? '') ? (params.doc as DocKind) : 'zeed';
   const { current, reading } = useSpace();
   const work = params.work ?? current?.id ?? '';
-  const back = backOf(kind, params.from);
+  const back = backOf(kind);
   const frame = {
     testID: `doc-${kind}`,
     title: docTitle[kind],
     back: { label: back.label, onPress: () => goBack(back.route) },
     onText: () => openText(kind, work),
+    places: kind !== 'guide',
   };
   const view = reading?.views[work] ?? null;
   const author = reading?.author ?? '';
@@ -64,7 +59,29 @@ export function Document() {
   return <ReadDocument kind={kind} frame={frame} work={work} view={view} author={author} initialMode={params.mode === 'tablero' ? 'tablero' : 'recorrido'} />;
 }
 
-type Frame = Pick<Parameters<typeof DocFrame>[0], 'testID' | 'title' | 'back' | 'onText'>;
+/** A document before it is read: on the iPhone, where the bar does not name it, what is known of it stays over the shape of the rest. */
+function Unread({ kind }: { kind: Exclude<DocKind, 'outline'> }) {
+  const wide = useWide();
+  if (kind === 'whereWeAre') {
+    return (
+      <>
+        {wide ? null : <DocHead icon="map-pin">{es.documentPage.eyebrow.whereWeAre}</DocHead>}
+        <TodayGaps />
+      </>
+    );
+  }
+  if (wide) return <DocumentGaps />;
+  return (
+    <>
+      {kind === 'zeed' ? <DocHead icon="sprout">{es.zeedView.eyebrow}</DocHead> : null}
+      {kind === 'tone' ? <DocHead icon="audio-lines">{es.toneView.eyebrow}</DocHead> : null}
+      {kind === 'zeed' ? null : <H1>{kind === 'tone' ? es.toneView.title : es.guideView.title}</H1>}
+      <DocumentGaps titled={false} />
+    </>
+  );
+}
+
+type Frame = Pick<Parameters<typeof DocFrame>[0], 'testID' | 'title' | 'back' | 'onText' | 'places'>;
 
 function ReadDocument({ kind, frame, work, view, author, initialMode }: { kind: Exclude<DocKind, 'whereWeAre'>; frame: Frame; work: string; view: WorkView | null; author: string; initialMode: 'recorrido' | 'tablero' }) {
   const { data, failed, reload, act } = useDocView(kind, work);
@@ -82,7 +99,7 @@ function ReadDocument({ kind, frame, work, view, author, initialMode }: { kind: 
       {data ? (
         <Body kind={kind} data={data} work={work} view={view} author={author} now={now} savedAt={savedAt} act={(action) => says(act(action))} />
       ) : (
-        <ReadState failed={failed} onRetry={reload} />
+        <ReadState failed={failed} onRetry={reload} gaps={<Unread kind={kind} />} />
       )}
     </DocFrame>
   );
@@ -131,7 +148,7 @@ function WhereDocument({ frame, work, view }: { frame: Frame; work: string; view
           onPractice={() => router.push({ pathname: '/documento', params: { doc: 'guide' } })}
         />
       ) : (
-        <ReadState failed={read.failed} onRetry={reload} />
+        <ReadState failed={read.failed} onRetry={reload} gaps={<Unread kind="whereWeAre" />} />
       )}
     </DocFrame>
   );

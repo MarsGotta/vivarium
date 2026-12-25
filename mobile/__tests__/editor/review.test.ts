@@ -113,9 +113,25 @@ describe('the names of the roots and the norm over the text', () => {
     const handle = open();
     const slips = norm.slips.filter((slip) => slip.blockId === 'b1' || slip.blockId === 'b0');
     // The check read another part: the slips that name no block of this text draw nothing and break nothing.
-    handle.receive({ type: 'norm', slips, current: 0 });
+    handle.receive({ type: 'norm', slips, current: slips[0] ?? null });
     handle.receive({ type: 'norm', slips: [], current: null });
     expect(document.querySelectorAll('.vv-norm')).toHaveLength(0);
+  });
+
+  it('E54: tells each slip in its sentence, and corrects all of them in one change that one undo takes back', () => {
+    const handle = open();
+    const dash = (blockId: string) => ({ blockId, kind: 'dash' as const, markStart: 0, markEnd: 1, pieces: [{ start: 0, end: 2, replacement: '—' }] });
+    const dialogue = ['- Vamos —dijo Iris.', '- Ahora no.'].map((text, index) => ({ kind: 'paragraph', id: `b${index}`, runs: [{ text, marks: [] }] }) as unknown as Block);
+    handle.receive({ type: 'load', blocks: dialogue, verse: false });
+    const slips = [dash('b0'), dash('b1')];
+    const told = answer(handle, { type: 'ask', request: 8, question: { kind: 'normSteps', slips, guesses: {} } });
+    if (told.kind !== 'normSteps') throw new Error('not steps');
+    expect(told.slips.map((step) => step.passage.map((piece) => piece.kind))).toEqual([['del', 'add', 'same'], ['del', 'add', 'same']]);
+    const before = document.querySelector('.ProseMirror')?.textContent;
+    handle.receive({ type: 'applyNorm', slips, words: [] });
+    expect(document.querySelector('.ProseMirror')?.textContent).toBe('—Vamos —dijo Iris.—Ahora no.');
+    handle.editor.stepHistory(false);
+    expect(document.querySelector('.ProseMirror')?.textContent).toBe(before);
   });
 
   it('puts the keyboard where the caret is when she dictates, and writes what is inserted', () => {
@@ -123,5 +139,79 @@ describe('the names of the roots and the norm over the text', () => {
     handle.receive({ type: 'focusCaret' });
     handle.receive({ type: 'insert', text: 'Nora' });
     expect(posted.some((message) => message.type === 'error')).toBe(false);
+  });
+});
+
+describe('«Insertar» and «Añadir a una raíz» in the page (P20, P21)', () => {
+  const lines = () => [...document.querySelectorAll('.ProseMirror > *')].map((node) => node.textContent);
+  const caret = (handle: EditorHost, index: number) => handle.receive({ type: 'typeAtEnd', index, text: '' });
+
+  it('puts a scene break on a line of its own after the paragraph, and undo takes it back without touching her words', () => {
+    const handle = open();
+    caret(handle, 0);
+    const before = lines();
+    handle.receive({ type: 'block', id: 'scene' });
+    // The break is the line `***` of the file, drawn as the rule that divides two scenes.
+    expect(handle.editor.edits().filter((edit) => (edit as { text?: string }).text === '***')).toHaveLength(1);
+    // The drawn rule says which scene starts below it.
+    expect(lines().filter((line) => line !== '' && line !== 'Escena 2')).toEqual(before);
+    handle.editor.stepHistory(false);
+    handle.editor.stepHistory(false);
+    expect(lines()).toEqual(before);
+  });
+
+  it('never turns the paragraph that holds words into another block: the block goes on a new line', () => {
+    const handle = open();
+    caret(handle, 1);
+    const before = lines();
+    handle.receive({ type: 'block', id: 'h2' });
+    expect(lines().filter((line) => line !== '')).toEqual(before);
+    expect(document.querySelectorAll('.ProseMirror > h2')).toHaveLength(1);
+  });
+
+  it('writes a link to the part she chose where the caret is', () => {
+    const handle = open();
+    caret(handle, 2);
+    handle.receive({ type: 'link', label: 'Parte (II)', href: 'part-2.md' });
+    expect(document.querySelector('.ProseMirror a')?.getAttribute('href')).toBe('part-2.md');
+  });
+
+  it('says when words are selected and when they no longer are', () => {
+    const handle = open();
+    posted.length = 0;
+    handle.receive({ type: 'selectText', index: 0, from: 0, to: 4 });
+    document.dispatchEvent(new Event('selectionchange'));
+    expect(posted.filter((message) => message.type === 'selected')).toEqual([{ type: 'selected', words: true }]);
+  });
+});
+
+describe('the drawn blocks on the phone', () => {
+  const fence = (id: string, info: string, text: string) => ({ kind: 'rich', id, node: { type: 'code', info, text } }) as unknown as Block;
+  const show = (text: string, info = 'grafica') => {
+    const handle = open();
+    handle.receive({ type: 'load', blocks: [fence('f0', info, text)], verse: false });
+    return handle;
+  };
+  const said = (selector: string) => [...document.querySelectorAll(selector)].map((element) => element.textContent);
+
+  it('shows a chart and a form in their reading form, and leaves the words of the file as they are', () => {
+    const text = 'tipo: barras\ntitulo: Mareas de Nora\ndatos:\n  Iris: 4\n  Theo: 2';
+    const handle = show(text);
+    expect(said('.vv-reading .vv-title')).toEqual(['Mareas de Nora']);
+    expect(said('.vv-reading .vv-row')).toEqual(['Iris4', 'Theo2']);
+    expect([...document.querySelectorAll<HTMLElement>('.vv-bar')].map((bar) => bar.style.width)).toEqual(['100%', '50%']);
+    expect(handle.editor.edits()).toEqual([{ kind: 'rich', id: 'f0', node: { type: 'code', info: 'grafica', text } }]);
+    show('Barco: Tidewater\nPuerto: Mareas', 'ficha');
+    expect(said('.vv-reading .vv-row')).toEqual(['BarcoTidewater', 'PuertoMareas']);
+    show('tipo: cifra\nvalor: 112\ntexto: escalones');
+    expect(said('.vv-figure, .vv-caption')).toEqual(['112', 'escalones']);
+  });
+
+  it('keeps as its words a block it cannot show whole', () => {
+    const unread = 'tipo: barras\ndatos:\n  Iris: muchas';
+    show(unread);
+    expect(said('.vv-words')).toEqual([unread]);
+    show('flowchart LR\n  Nora --> Iris', 'mermaid');
+    expect(said('.vv-drawn pre')).toEqual(['flowchart LR\n  Nora --> Iris']);
   });
 });

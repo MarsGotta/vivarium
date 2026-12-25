@@ -92,7 +92,7 @@ Everything the author creates is Markdown readable without Vivarium. The format 
 
 - **Every space is an OKF graph by nature.** Each author space and each work that Vivarium creates or brings in is an OKF package. Its roots and branches are concepts, and their links and fields are edges. Never build a store or structure that only Vivarium understands.
 - **Each root is an OKF concept:** a Markdown file with YAML front matter and a non-empty `type`. The whole work is an OKF package.
-- **The work's `index.md`** holds `okf_version: "0.3"` (quoted), `title`, and `x-vivarium-kit` and `x-vivarium-form`.
+- **The work's `index.md`** holds `okf_version: "0.3"` (quoted), `title`, and `x-vivarium-kit` and `x-vivarium-form`. The state the author gives the tree and the day they archived it are there too, as `x-vivarium-state` and `x-vivarium-archived`.
 - **Branches are generic on disk.** Every branch has `type: Branch` and, optionally, its type in `x-vivarium-level`; the kit (or the work's `.vivarium/types.json`) names the types and gives their labels. A type the kit does not know, or none, still shows: a group when it holds others, a text when it does not. Never write a kit word as an OKF `type`. A branch that contains others is a folder with its own `branch.md` (a single file becomes one when something is added inside it), and a new branch is named `<type>-<n>.md`. Sibling order is `x-vivarium-order` across all siblings. The title shown is `x-vivarium-name`, then a `title:` that is not just the generated label, then `x-vivarium-label`; where the type numbers, the number is derived from where the branch stands and a published branch freezes it in `x-vivarium-number`. Never parse a label back into a number; type ids are `[a-z0-9-]{1,40}` and are the only thing of a type that becomes part of a file name.
 - **Reserved names:** OKF reserves `index.md` and `log.md` at every level, which is why a branch container keeps its text in `branch.md`. A `log.md` (such as `voice/log.md`) has no front matter and uses `## YYYY-MM-DD` headings, newest first.
 - **Links are ordinary Markdown links.** OKF does not count `[[wikilinks]]` as links. Nothing outside the package is read.
@@ -107,7 +107,7 @@ Everything the author creates is Markdown readable without Vivarium. The format 
 - **`.vivarium/` holds the app's own data,** outside the OKF package:
   - plain files, versioned with git: comments (`leaves/`), conversations, the append-only decision log, and the facts below;
   - the SQLite index (`index.sqlite` and its companion files), the only thing outside git, rebuildable from the files at any time.
-- **These facts live in files, never only in SQLite:** dismissed mentions, the custom dictionary, tracked crutch words, pending proposals and drafts, comment status and threads, migration progress, and the last branch opened. Deleting the index loses none of them.
+- **These facts live in files, never only in SQLite:** dismissed mentions, the custom dictionary, tracked crutch words, pending proposals and drafts, comment status and threads, migration progress, the last branch opened, the questions of Métricas the author set aside (`metrics-set-aside.json`), whether a tree's spelling is off (`spelling-ignored.json`), and what «Añadir a una raíz» added and can still take back (`additions/`). Deleting the index loses none of them.
 
 The full layout, with examples of a character, a relationship, a secret and a part, is in `gdd/context/v1-spec.md` under "On-disk format".
 

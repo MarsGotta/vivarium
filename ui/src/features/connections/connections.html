@@ -3,9 +3,9 @@
   @if (store.screen() === 'welcome') {
     <main class="intro-page">
       <div class="intro-column">
-        <div class="sprout" aria-hidden="true"><ki-icon name="sprout" /></div>
+        <vv-copa [size]="60" tile />
         <div class="intro-heading">
-          <h1>{{ welcome.title }}</h1>
+          <h1><vv-wordmark [label]="welcome.title" /></h1>
           <p>{{ welcome.body }}</p>
         </div>
         <ul class="promises">
@@ -29,7 +29,7 @@
       <div class="connection-column">
         <div class="connection-heading">
           @if (store.anyConnected()) {
-            <div class="sprout" aria-hidden="true"><ki-icon name="sprout" /></div>
+            <vv-copa [size]="48" tile />
           } @else if (store.firstUse()) {
             <p class="vv-eyebrow">{{ copy.firstStep }}</p>
           } @else {

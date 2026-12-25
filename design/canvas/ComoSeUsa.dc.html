@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cómo se usa lo visual</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.gi-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 24px}
+.gi-cell{display:flex;flex-direction:column;gap:10px;min-width:0}
+.gi-cell>h2{margin:0;font-size:13px;line-height:18px;font-weight:600}
+.gi-cell>p{margin:0;font-size:12px;line-height:18px;color:var(--vv-ink-2)}
+.gi-f{position:relative;box-sizing:border-box;padding:20px;border:1px solid var(--vv-line);border-radius:12px;background:var(--vv-paper);overflow:hidden}
+.gi-f .vv-prose{font-size:16px;line-height:26px}
+.gi-f .vv-prose p{margin:0 0 10px}
+.de-main{flex:999 1 560px;min-width:0;height:820px;overflow:hidden;background:var(--vv-paper)}
+.de-wrap{padding:22px 32px 0;max-width:1180px;margin:0 auto}
+.de-head{display:flex;align-items:flex-end;gap:32px}
+.de-sum{margin:4px 0 0;font-family:var(--vv-font-prose);font-size:16px;line-height:26px;color:var(--vv-ink-2);max-width:680px}
+.de-stats{margin-left:auto;display:flex;gap:24px;align-items:flex-end}
+.de-stat b{display:block;font-family:var(--vv-font-prose);font-size:26px;line-height:30px;font-weight:500;color:var(--vv-ink);font-variant-numeric:tabular-nums}
+.de-stat span{font-size:12px;color:var(--vv-ink-3)}
+.de-card{margin-top:16px;padding:12px 20px 12px;background:var(--vv-raised);border:1px solid var(--vv-line);border-radius:12px}
+.de-grid{display:grid;grid-template-columns:150px repeat(9,minmax(0,1fr));align-items:center}
+.de-lbl{font-size:12px;color:var(--vv-ink-3);padding-right:12px;line-height:16px}
+.de-lbl b{display:block;color:var(--vv-ink);font-weight:500;font-size:12px}
+.de-stop{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;padding:22px 4px 0}
+.de-stop::before,.de-stop::after{content:"";position:absolute;top:30px;height:2px;background:var(--vv-line-2)}
+.de-stop::before{left:0;right:50%}.de-stop::after{left:50%;right:0}
+.de-stop[data-l="on"]::before,.de-stop[data-r="on"]::after{background:var(--vv-moss)}
+.de-stop:first-child::before,.de-stop.de-first::before,.de-stop.de-last::after{display:none}
+.de-dot{position:relative;z-index:1;width:18px;height:18px;border-radius:50%;box-sizing:border-box;border:2px solid var(--vv-line-2);background:var(--vv-raised);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;color:var(--vv-ink-3)}
+.de-dot[data-st="pub"]{background:var(--vv-moss);border-color:var(--vv-moss);color:var(--vv-on-accent)}
+.de-dot[data-st="bor"]{border-color:var(--vv-moss);background:var(--vv-moss-tint);color:var(--vv-moss-ink);box-shadow:0 0 0 4px rgba(var(--vv-moss-rgb),0.16)}
+.de-here{position:absolute;top:0;left:50%;transform:translateX(-50%);font-size:10px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--vv-moss);white-space:nowrap}
+.de-ename{margin-top:8px;font-size:12px;line-height:16px;font-weight:500;color:var(--vv-ink);min-height:32px}
+.de-edate{font-size:11px;color:var(--vv-ink-3);font-variant-numeric:tabular-nums}
+.de-sel{background:var(--vv-moss-wash);border-radius:10px}
+.de-row{border-top:1px solid var(--vv-line);padding:6px 0}
+.de-caps{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;padding:0 4px}
+.de-cap{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:4px;font-size:11px;font-weight:500;background:var(--vv-hilo-1-bg);color:var(--vv-hilo-1);font-variant-numeric:tabular-nums}
+.de-cap[data-h="2"]{background:var(--vv-hilo-2-bg);color:var(--vv-hilo-2)}
+.de-vis{font-size:11px;color:var(--vv-ink-3);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+.de-vis i{font-style:normal;color:var(--vv-ink-4)}
+.de-lane{position:relative;height:20px;display:flex;align-items:center;justify-content:center}
+.de-lane::before,.de-lane::after{content:"";position:absolute;top:10px;height:2px;background:transparent}
+.de-lane::before{left:0;right:50%}.de-lane::after{left:50%;right:0}
+.de-lane[data-l="on"]::before,.de-lane[data-r="on"]::after{background:var(--vv-line-2)}
+.de-lane[data-c="on"][data-l="on"]::before,.de-lane[data-c="on"][data-r="on"]::after{background:var(--vv-moss-3)}
+.de-mk{position:relative;z-index:1;width:8px;height:8px;border-radius:50%;background:var(--vv-ink-4)}
+.de-mk[data-v="2"]{width:12px;height:12px;background:var(--vv-ink-2)}
+.de-lane[data-c="on"] .de-mk{background:var(--vv-moss-2)}
+.de-lane[data-c="on"] .de-mk[data-v="2"]{background:var(--vv-moss)}
+.de-key{position:relative;z-index:1;width:20px;height:20px;border-radius:50%;background:var(--vv-leaf);color:var(--vv-hilo-2);display:flex;align-items:center;justify-content:center}
+.de-key ki-icon{width:12px;height:12px}
+.de-parts{display:flex;justify-content:center;gap:3px;flex-wrap:wrap;padding:0 4px}
+.de-sq{width:10px;height:10px;border-radius:2px;box-sizing:border-box;border:1.5px solid var(--vv-ink-4)}
+.de-sq[data-st="pub"]{background:var(--vv-ink-3);border-color:var(--vv-ink-3)}
+.de-sq[data-st="bor"]{border-color:var(--vv-ink-3);background:linear-gradient(90deg,var(--vv-ink-3) 50%,transparent 50%)}
+.de-legend{display:flex;gap:16px;align-items:center;font-size:11px;color:var(--vv-ink-3);margin-left:auto}
+.de-legend span{display:inline-flex;align-items:center;gap:5px}
+.de-sec{display:flex;align-items:center;gap:10px;margin-top:16px}
+.de-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-top:10px}
+.de-part{display:flex;flex-direction:column;gap:8px;padding:12px;min-height:118px;box-sizing:border-box;background:var(--vv-raised);border:1px solid var(--vv-line);border-radius:10px}
+.de-part h3{margin:0;font-size:13px;line-height:18px;font-weight:600;display:flex;align-items:center;gap:6px}
+.de-part p{margin:0;font-family:var(--vv-font-prose);font-size:13px;line-height:19px;color:var(--vv-ink-2);flex:1}
+.de-part footer{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--vv-ink-3)}
+.de-part[data-cur]{border-color:var(--vv-moss-line);box-shadow:0 0 0 3px var(--vv-moss-tint)}
+.de-part[data-st="no"]{background:transparent;border-style:dashed}
+.de-parts{flex-wrap:nowrap;gap:0}.de-parts button{padding:4px 2px!important}
+.de-stop{border-radius:10px;cursor:pointer;transition:background-color 150ms ease-out}.de-stop:hover{background:var(--vv-panel)}.de-stop[data-sel]{background:var(--vv-moss-wash)}
+.de-stop:hover .de-ename,.de-stop[data-sel] .de-ename{color:var(--vv-moss-ink)}
+.de-cap:hover,.de-cap:focus-visible{box-shadow:0 0 0 2px currentColor}
+.de-lane button{display:flex;align-items:center;justify-content:center;width:26px;height:20px;position:relative;z-index:1}.de-lane button:hover .de-mk,.de-lane button:hover .de-key{outline:2px solid var(--vv-moss);outline-offset:2px}
+.de-strip{display:flex;gap:0;margin-top:10px;overflow:hidden}
+.de-part{flex:1 1 0;min-width:0;min-height:150px;position:relative;cursor:default;transition:border-color 150ms ease-out}
+.de-part:hover{border-color:var(--vv-line-2)}.de-part .de-ed{position:absolute;right:6px;top:6px;opacity:0}.de-part:hover .de-ed,.de-part:focus-within .de-ed{opacity:1}
+.de-part p{cursor:text}.de-part p[data-v]{color:var(--vv-ink-3)}
+.de-part textarea{flex:1;width:100%;box-sizing:border-box;min-height:62px;border:0;outline:0;resize:none;padding:0;background:transparent;font-family:var(--vv-font-prose);font-size:13px;line-height:19px;color:var(--vv-ink)}
+.de-part[data-ed]{border-color:var(--vv-moss);box-shadow:0 0 0 3px var(--vv-moss-tint)}
+.de-mas{flex:0 0 14px;display:flex;align-items:center;justify-content:center;color:var(--vv-moss)}.de-mas ki-icon{width:14px;height:14px;opacity:0}.de-mas:hover ki-icon,.de-mas:focus-visible ki-icon{opacity:1}
+.de-help{display:flex;align-items:center;gap:20px;margin-top:14px;padding:8px 8px 8px 16px;border-radius:10px;background:var(--vv-moss-wash);font-size:13px;line-height:20px;color:var(--vv-ink-2)}.de-help b{font-weight:600;color:var(--vv-ink)}.dt-main{flex:999 1 560px;min-width:0;height:820px;overflow:hidden;background:var(--vv-panel)}
+.dt-top{display:flex;align-items:center;gap:10px;padding:18px 24px 14px;background:var(--vv-paper);border-bottom:1px solid var(--vv-line)}
+.dt-board{display:flex;gap:12px;padding:16px 24px;align-items:flex-start;width:max-content}
+.dt-col{width:252px;flex:none;display:flex;flex-direction:column;gap:8px}
+.dt-colh{display:flex;align-items:baseline;gap:8px;padding:0 4px 4px}
+.dt-colh b{font-size:13px;font-weight:600}
+.dt-colh span{font-size:11px;color:var(--vv-ink-3);font-variant-numeric:tabular-nums}
+.dt-colh .dt-n{width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;background:var(--vv-sunk);color:var(--vv-ink-2);flex:none;align-self:center}
+.dt-colh .dt-n[data-st="pub"]{background:var(--vv-moss);color:var(--vv-on-accent)}
+.dt-colh .dt-n[data-st="bor"]{background:var(--vv-moss-tint);color:var(--vv-moss-ink)}
+.dt-cap{font-size:11px;font-weight:600;color:var(--vv-ink-3);padding:6px 4px 0;display:flex;align-items:center;gap:6px}
+.dt-card{display:block;padding:10px 12px;background:var(--vv-raised);border:1px solid var(--vv-line);border-left:3px solid var(--vv-hilo-1);border-radius:8px;text-decoration:none;color:inherit}
+.dt-card[data-h="2"]{border-left-color:var(--vv-hilo-2)}
+.dt-card[data-h="3"]{border-left-color:var(--vv-hilo-3)}
+.dt-card h3{margin:0;font-size:12px;line-height:16px;font-weight:600;display:flex;align-items:center;gap:6px}
+.dt-card h3 .vv-st{margin-left:auto}
+.dt-card p{margin:4px 0 0;font-family:var(--vv-font-prose);font-size:13px;line-height:19px;color:var(--vv-ink-2)}
+.dt-card .dt-who{display:flex;gap:4px;margin-top:8px;align-items:center}
+.dt-card .vv-ini{width:20px;height:20px;font-size:9px}
+.dt-card[data-st="no"]{background:transparent;border-style:dashed;border-left-style:solid}
+.dt-card[data-cur]{box-shadow:0 0 0 3px var(--vv-moss-tint);border-color:var(--vv-moss-line)}
+.dt-card[data-drag]{transform:rotate(-1.5deg) translate(6px,-4px);box-shadow:var(--vv-shadow-pop)}
+.dt-drop{height:36px;border-radius:8px;border:1.5px dashed var(--vv-moss-line);background:var(--vv-moss-wash)}
+.dt-add{display:flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:8px;font-size:12px;color:var(--vv-ink-3)}
+.dt-scroll{height:748px;overflow:auto;overscroll-behavior:contain}
+.dt-card{position:relative;transition:box-shadow 150ms ease-out,opacity 150ms ease-out}.dt-card:hover{box-shadow:var(--vv-shadow-raised,0 1px 4px rgba(0,0,0,.06))}
+.dt-card[draggable="true"]{cursor:grab}.dt-card[data-lleva]{opacity:.4}.dt-card[data-sobre]::before{content:"";position:absolute;left:-3px;right:0;top:-6px;height:3px;border-radius:2px;background:var(--vv-moss)}
+.dt-card[data-on]{border-color:var(--vv-moss);box-shadow:0 0 0 3px var(--vv-moss-tint)}
+.dt-t{display:block;width:100%}.dt-card textarea{display:block;width:100%;box-sizing:border-box;min-height:58px;margin-top:4px;border:0;outline:0;resize:none;padding:0;background:transparent;font-family:var(--vv-font-prose);font-size:13px;line-height:19px;color:var(--vv-ink)}
+.dt-x{margin-top:8px;padding-top:8px;border-top:1px solid var(--vv-line);display:flex;flex-direction:column;gap:8px}.dt-x .vv-chip{min-height:24px;font-size:11px}
+.dt-add{width:100%;box-sizing:border-box}.dt-add:hover,.dt-add[data-sobre]{background:var(--vv-moss-wash);color:var(--vv-moss-ink)}.dt-add ki-icon{width:14px;height:14px}.mh-ep{display:block;flex:none;padding:0 4px 4px;font-size:11px;line-height:14px;color:var(--vv-ink-3);border-left:1px solid var(--vv-line);box-sizing:border-box;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.mh-c{display:inline-flex;align-items:center;justify-content:center;width:36px;height:22px;border-radius:5px;font-size:11px;color:var(--vv-ink-3)}
+.mh-c[data-on]{background:var(--vv-moss-tint);color:var(--vv-moss-ink);font-weight:600}
+.mh-r{display:flex;align-items:center;height:34px;border-top:1px solid var(--vv-line)}
+.mh-n{width:158px;flex:none;display:flex;align-items:center;gap:8px;height:32px;font-size:13px;color:var(--vv-ink)}
+.mh-n ki-icon{width:14px;height:14px;color:var(--vv-ink-3);flex:none}
+.mh-n[data-on]{color:var(--vv-moss-ink);font-weight:600}
+.mh-x{width:36px;height:34px;flex:none;display:flex;align-items:center;justify-content:center}
+.mh-x i{display:block;width:26px;height:18px;border-radius:5px;box-sizing:border-box;background:var(--vv-sunk);transition:transform 150ms ease-out}
+.mh-x i[data-v="0"]{height:4px;width:10px;border-radius:2px}
+.mh-x i[data-v="1"]{background:var(--vv-moss-4)}.mh-x i[data-v="2"]{background:var(--vv-moss-3)}.mh-x i[data-v="3"]{background:var(--vv-moss)}
+.mh-x[data-b] i:not([data-v="0"]){background:transparent;border:2px solid var(--vv-moss-3)}.mh-x[data-b] i[data-v="3"]{border-color:var(--vv-moss)}
+.mh-x[data-on] i{outline:2px solid var(--vv-moss);outline-offset:2px}
+.mh-x:hover i{transform:scale(1.14)}
+.mh-o{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 6px 0 16px;border-top:1px solid var(--vv-line);font-size:13px;line-height:20px}
+.mh-o:first-child{border-top:0}.gr-t{display:grid;grid-template-columns:176px 1fr 1.15fr 1fr 1.25fr;font-size:13px;line-height:20px;border:1px solid var(--vv-line);border-radius:12px;background:var(--vv-raised);overflow:hidden}.gr-t>*{padding:13px 16px;border-top:1px solid var(--vv-line)}.gr-t>:nth-child(-n+5){border-top:0;font-size:12px;font-weight:600;color:var(--vv-ink-3)}.gr-t b{display:flex;align-items:flex-start;gap:8px;font-weight:600}.gr-t ki-icon{width:15px;height:15px;margin-top:2px;color:var(--vv-moss);flex:none}
+.gr-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 24px}
+</style>
+</helmet>
+<div class="vv-window" style="width: 1440px; min-height: 1650px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+  <div style="display: flex; flex-direction: column; gap: 6px;">
+    <p class="vv-eyebrow">Fundamentos</p>
+    <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Cómo se usa lo visual</h1>
+    <p style="margin: 0; max-width: 820px; font-size: 14px; line-height: 22px; color: var(--vv-ink-2);">Seis gestos, iguales en todas las vistas. Si aprendes una, las sabes todas. En iPhone y iPad no hay pasar por encima: un toque abre la misma explicación en una hoja.</p>
+  </div>
+<div class="gr-g"><section class="gi-cell"><h2>Pasar por encima, para entender</h2><div class="gi-f" style="height:226px;font-size:13px;line-height:20px;"><div style="margin-left:34px"><span class="mh-x" data-on><i data-v="3"></i></span></div><div style="margin:4px 0 0 34px"><div class="vv-tip" style="position:relative;"><b>8 (II) · Nora</b><p>Theo y Nora, en el espigón del puerto.</p><footer>Theo sale 5 veces</footer></div></div><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" style="position:absolute;left:76px;top:36px"><path d="M4 2l10 7.5-4.6.7L7 15z" fill="var(--vv-ink)" stroke="var(--vv-paper)" stroke-width="1.2" stroke-linejoin="round"/></svg></div><p>Nombre, resumen y el dato en palabras. Sale a los 200 ms y no tapa lo que miras.</p></section><section class="gi-cell"><h2>Un clic, para ver más</h2><div class="gi-f" style="height:226px;font-size:13px;line-height:20px;"><div style="position:absolute;inset:0;display:flex"><div style="flex:1;padding:20px"><span class="mh-x" data-on><i data-v="3"></i></span></div><div style="width:190px;border-left:1px solid var(--vv-line);background:var(--vv-window);padding:18px"><p class="vv-meta">Theo Marlow</p><b style="font-weight:600">8 (II) · Nora</b><p style="margin:8px 0 12px;color:var(--vv-ink-2)">Sale 5 veces. Antes, en la Víspera de Lucía.</p><ki-button variant="secondary" size="xs">Leer las frases</ki-button></div></div></div><p>El detalle sale a la derecha y la vista sigue igual. Un clic nunca te lleva a otra pantalla.</p></section><section class="gi-cell"><h2>«Abrir», para ir</h2><div class="gi-f" style="height:226px;font-size:13px;line-height:20px;"><div style="display:flex;flex-direction:column;gap:10px;align-items:flex-start"><ki-button variant="quaternary" size="sm">Abrir la parte</ki-button><span style="color:var(--vv-ink-2)">También con doble clic o ⌘↵.</span><span style="color:var(--vv-ink-2)">⌘[ vuelve a la vista, con lo mismo seleccionado.</span></div></div><p>Solo navega lo que dice «Abrir» o «Ir a».</p></section><section class="gi-cell"><h2>Arrastrar, para mover</h2><div class="gi-f" style="height:226px;font-size:13px;line-height:20px;"><div style="width:220px"><div class="dt-drop"></div></div><div style="position:absolute;left:60px;top:44px;width:210px"><div class="dt-card" data-h="1" data-drag style=""><h3>9 (I) · Iris<span class="vv-st" data-st="bor"></span></h3><p>Iris sigue a Nora.</p></div></div></div><p>Solo donde el orden o la fecha significan algo. Siempre con Deshacer y con otra forma de hacerlo.</p></section><section class="gi-cell"><h2>Escribir en su sitio</h2><div class="gi-f" style="height:226px;font-size:13px;line-height:20px;"><div style="font-family:var(--vv-font-prose);font-size:17px;line-height:27px;padding:10px 12px;border:1px solid var(--vv-moss);border-radius:10px;box-shadow:0 0 0 3px var(--vv-moss-tint)">Nora quiere enseñar las cartas<span aria-hidden="true" style="display:inline-block;width:2px;height:1.1em;background:var(--vv-moss);vertical-align:-0.18em"></span></div><p class="vv-meta" style="margin-top:12px">↵ termina · Esc lo deja como estaba</p></div><p>Lo editable enseña un lápiz al pasar. Lo que sale del texto no se edita, y el panel lo dice.</p></section><section class="gi-cell"><h2>Cómo se lee</h2><div class="gi-f" style="height:226px;font-size:13px;line-height:20px;"><div class="de-help" style="margin:0;flex-wrap:wrap;gap:4px 16px;padding:14px"><span><b>Pasa por encima</b> para ver qué ocurre</span><span><b>Pulsa un episodio</b> para abrirlo</span></div><div style="display:flex;align-items:center;gap:8px;margin-top:14px;color:var(--vv-ink-2)"><ki-icon-button variant="quaternary" size="sm" label="Cómo se usa"><ki-icon name="circle-help"></ki-icon></ki-icon-button>La trae de vuelta cuando quieras.</div></div><p>La primera vez, cada vista lo explica en una línea. «Entendido» la guarda.</p></section></div><div style="display:flex;flex-direction:column;gap:8px"><h2 style="margin:0;font-size:17px;line-height:24px;font-weight:600">En cada vista</h2></div><div class="gr-t"><span>Vista</span><span>Para qué sirve</span><span>Al pasar por encima</span><span>Con un clic</span><span>Cómo se edita</span><b><ki-icon name="map-pin"></ki-icon>Dónde estamos</b><span>Qué toca hoy y qué falta</span><span>Cada día: qué salió. Cada pendiente: dónde está</span><span>El día o el pendiente, a la derecha</span><span>La nota de mañana, en su sitio. Lo demás sale de tu trabajo</span><b><ki-icon name="sprout"></ki-icon>Semilla</b><span>De qué va la obra</span><span>Cada decisión: cuándo se tomó</span><span>La decisión, con su historia</span><span>Pulsa el texto y escribe. «Preguntar a la IA» propone, no cambia</span><b><ki-icon name="audio-lines"></ki-icon>Tono</b><span>Cómo suena, con ejemplos</span><span>Un dial: una frase tuya en ese punto</span><span>El rasgo, con más ejemplos</span><span>Arrastra el dial o usa las flechas. Enseña un ejemplo antes de aplicarlo</span><b><ki-icon name="target"></ki-icon>Guía de práctica</b><span>Qué estás entrenando</span><span>Cada cuadro: la parte y si salió</span><span>La frase donde se ve</span><span>Cambia lo que practicas. Los cuadros no se tocan</span><b><ki-icon name="network"></ki-icon>Mapa</b><span>Quién tiene que ver con quién</span><span>Una línea: qué relación es, en qué parte cambió</span><span>La raíz o la relación, a la derecha</span><span>Arrastra para ordenar. Tira de una raíz a otra para unirlas</span><b><ki-icon name="clock"></ki-icon>Cronología</b><span>Qué pasa cada día de la historia</span><span>Un hecho: quién está y en qué parte</span><span>El hecho, con sus partes</span><span>Arrastra a otro día. Avisa si choca con lo publicado</span><b><ki-icon name="eye"></ki-icon>Quién sabe qué</b><span>Qué puede decir cada una</span><span>Un cuadro: desde cuándo lo sabe y cómo</span><span>La frase donde se entera</span><span>Cambia desde qué parte lo sabe</span><b><ki-icon name="chart-column"></ki-icon>Métricas</b><span>Quién sale y cómo suena</span><span>Una parte: su resumen y quién sale</span><span>El recorrido o las frases</span><span>No se edita: sale del texto. Puedes apartar una pregunta</span><b><ki-icon name="calendar-days"></ki-icon>Entregas</b><span>Qué sale y cuándo</span><span>De qué va y en qué punto está</span><span>El detalle, a la derecha</span><span>Arrastra o pulsa «Cambiar»</span><b><ki-icon name="list-ordered"></ki-icon>Escaleta</b><span>En qué orden ocurre</span><span>Episodio, capítulo o hilo: qué pasa</span><span>Abre las partes del episodio</span><span>Pulsa un resumen. En el Tablero, arrastra</span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 1650}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

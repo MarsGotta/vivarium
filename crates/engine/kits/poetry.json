@@ -2,6 +2,7 @@
  "id": "poetry",
  "name": "Poemario",
  "description": "Poemas sueltos y colecciones de poemas",
+ "insert": { "group": "Para el poema", "dash": true },
  "openingQuestion": "Cuéntame qué quieres decir. No hace falta que esté claro: con una imagen, un verso suelto o una emoción me vale.",
  "defaultForm": "collection",
  "introduction": "Un árbol es tu obra entera: sus ramas son los poemas y sus raíces, todo lo que vuelve en ellos. Tres datos y a conversar.",
@@ -142,6 +143,10 @@
    "criteria": "Check the work's language norms. A poem breaks punctuation, capitals and line length on purpose: preserve deliberate usage, the line breaks, the indentation and the author's style, and flag only what reads as a slip."
   }
  ],
+ "readings": [
+  {"id": "writing", "label": "Escritura", "about": "Ritmo, imagen y voz", "chosen": true, "lenses": ["rhythm", "image", "voice", "polish"]},
+  {"id": "copyedit", "label": "Corrección", "about": "Puntuación fina y estilo", "lenses": ["norm"]}
+ ],
  "decisions": {
   "decisionType": "Decision",
   "decidedOn": "x-vivarium-decided-on",
@@ -160,6 +165,7 @@
   "about": "x-vivarium-about",
   "kinds": []
  },
+  "additions": {"draftNote": "borrador", "aiNote": "propuesta de la IA que aceptaste", "quotesHeading": "Citas guardadas"},
  "rootTypes": [
   {
    "id": "Motif",
@@ -380,7 +386,7 @@
   "on": ["el"],
   "of": "de",
   "outline": {
-    "turning": ["punto de giro", "giro", "se tuerce", "cambia de rumbo"]
+    "turning": ["punto de giro", "giro", "se tuerce", "cambia de rumbo"], "threads": ["hilos"], "marks": ["asoma", "pesa", "momento clave"], "weekdays": ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"]
   },
   "zeed": {
    "title": ["título"],

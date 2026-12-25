@@ -26,6 +26,9 @@ pub enum EngineError {
     /// The branch's text is approved or published and locked: nothing was written.
     #[error("the text is locked until the author unlocks it")]
     Locked,
+    /// The AI is working on it.
+    #[error("the AI is working on it")]
+    Busy,
     /// The request does not make sense.
     #[error("invalid request: {0}")]
     Invalid(String),
@@ -41,9 +44,6 @@ pub enum EngineError {
     /// A file over 50 MB.
     #[error("the file is over 50 MB")]
     MediaTooBig,
-    /// Branches hold prose only.
-    #[error("branches hold prose only")]
-    MediaInBranch,
     /// A folder picked on the phone is more than travels to the Mac: nothing was copied.
     #[error("the folder is too big to travel: {bytes} bytes in {files} files")]
     FolderTooBig {
@@ -66,17 +66,17 @@ impl EngineError {
             EngineError::NotASpace => (ErrorCode::NotASpace, None),
             EngineError::NotFound(what) => (ErrorCode::NotFound, Some(what.clone())),
             EngineError::ExternalEditConflict => (ErrorCode::ExternalEditConflict, None),
-            EngineError::FolderTaken => (ErrorCode::FolderTaken, None),
             EngineError::Locked => (ErrorCode::Locked, None),
+            EngineError::Busy => (ErrorCode::Busy, None),
             EngineError::StaleComment => (ErrorCode::StaleComment, None),
             EngineError::SaveFailed(why) => (ErrorCode::SaveFailed, Some(why.clone())),
             EngineError::Invalid(why) => (ErrorCode::Invalid, Some(why.clone())),
             EngineError::Io(why) => (ErrorCode::Io, Some(why.clone())),
             EngineError::FolderTooBig { .. }
+            | EngineError::FolderTaken
             | EngineError::MediaHeic
             | EngineError::MediaUnsupported
-            | EngineError::MediaTooBig
-            | EngineError::MediaInBranch => self.refused_files(),
+            | EngineError::MediaTooBig => self.refused_files(),
         };
         ApiError { code, detail }
     }
@@ -91,12 +91,12 @@ impl EngineError {
         (self.media_code(), None)
     }
 
-    /// The code of a refusal of a media file.
+    /// The code of a refusal of a media file, or of a folder whose name is taken.
     fn media_code(&self) -> ErrorCode {
         match self {
             EngineError::MediaHeic => ErrorCode::MediaHeic,
             EngineError::MediaTooBig => ErrorCode::MediaTooBig,
-            EngineError::MediaInBranch => ErrorCode::MediaInBranch,
+            EngineError::FolderTaken => ErrorCode::FolderTaken,
             _ => ErrorCode::MediaUnsupported,
         }
     }

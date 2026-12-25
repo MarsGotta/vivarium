@@ -47,14 +47,28 @@ pub struct Conversation {
     /// The model the author moved this conversation to; without it, the chat task's model answers.
     #[serde(default)]
     pub model: Option<Model>,
+    /// Whether the author keeps it on top of the list.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub pinned: bool,
     pub turns: Vec<ChatTurn>,
+}
+
+/// What the author changes of a conversation in the list.
+#[derive(Debug, Clone, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum ConversationChange {
+    Rename { title: String },
+    Pin { pinned: bool },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ChatTurn {
     pub id: String,
-    pub branch: ChatBranch,
+    /// The part the question is about, or none when it is about the whole work.
+    #[serde(default)]
+    pub branch: Option<ChatBranch>,
     pub quote: Option<String>,
     pub question: String,
     pub model: Option<String>,
@@ -207,7 +221,8 @@ pub enum ChatDecision {
 pub enum ChatRequest {
     Send {
         conversation_id: Option<String>,
-        branch_id: String,
+        /// The open part the question is about, or none when it is about the whole work.
+        branch_id: Option<String>,
         text: String,
         selection: Option<ReviewSelection>,
         /// Moves the conversation to this model, from this question on.
@@ -254,6 +269,13 @@ pub enum ChatAction {
 pub struct ChatUpdate {
     pub work_id: String,
     pub conversation: Conversation,
+}
+
+impl ChatTurn {
+    /// The id of the part the question is about, when it is about one.
+    pub(crate) fn part(&self) -> Option<&str> {
+        self.branch.as_ref().map(|branch| branch.id.as_str())
+    }
 }
 
 impl Conversation {

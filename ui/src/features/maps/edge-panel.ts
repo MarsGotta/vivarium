@@ -8,6 +8,8 @@ import { Engine } from '../../engine/engine.service';
 import { WorkStore } from '../../state/work.store';
 import { MapEdgeOrigin, type EdgeField } from './edge-origin';
 import type { PlacedEdge } from './layout';
+import { Waits } from '../../shared/waits';
+import { Wait } from '../../shared/wait';
 
 /** Where a suggested line starts and where it goes, so that accepting it asks for its words. */
 export interface SuggestionEnds {
@@ -35,7 +37,7 @@ const MATCHES: Record<MapEdgeKind, (origin: EdgeOrigin, edge: MapEdge) => boolea
 @Component({
   selector: 'vv-map-edge',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, KiIconButton, MapEdgeOrigin],
+  imports: [KiButton, KiIcon, KiIconButton, MapEdgeOrigin, Waits, Wait],
   templateUrl: './edge-panel.html',
   styleUrl: './edge-panel.css',
 })

@@ -16,6 +16,6 @@
       }
     </ol>
   } @else {
-    <p class="vv-meta">{{ copy.loading }}</p>
+    <vv-wait shape="results" [label]="copy.loading" />
   }
 </section>

@@ -35,6 +35,8 @@ fn rows(ctx: &Ctx<'_>, root: &str) -> Result<Vec<RootKnowledge>, String> {
         row.knows.retain(|fact| !ctx.never.contains(&fact.root_id));
         row.unaware
             .retain(|fact| !ctx.never.contains(&fact.root_id));
+        row.suspects
+            .retain(|fact| !ctx.never.contains(&fact.root_id));
     }
     Ok(rows)
 }
@@ -54,6 +56,7 @@ fn scope(row: &RootKnowledge) -> Value {
         "scope": row.group_id, "label": row.label, "parentLabel": row.parent_label,
         "declares": row.declares,
         "knows": facts(&row.knows), "unaware": facts(&row.unaware),
+        "onlySuspects": facts(&row.suspects),
         "knowsTotal": row.knows.len(), "unawareTotal": row.unaware.len(),
     })
 }
@@ -76,7 +79,7 @@ fn of_root(ctx: &Ctx<'_>, root: &str) -> Result<Value, String> {
     let scopes = rows.iter().take(MAX_SCOPES).map(scope).collect::<Vec<_>>();
     Ok(json!({
         "root": root, "name": name, "scopes": scopes, "scopesTotal": rows.len(),
-        "note": "Each scope lists what is true at its end; a name marked onlyInDraft is known only through a branch that is not published.",
+        "note": "Each scope lists what is true at its end; a name marked onlyInDraft is known only through a branch that is not published. onlySuspects is a suspicion, not knowledge: it may not act as knowing it.",
     }))
 }
 
@@ -113,7 +116,7 @@ fn at_branch(ctx: &Ctx<'_>, branch: &str) -> Result<Value, String> {
     }
     Ok(json!({
         "branch": branch, "roots": found, "rootsTotal": ids.len(),
-        "note": "atEnd is what is true at the end of the branch's scope; before is the scope before it, so a root that acts on what only atEnd tells it has learned it in this scope. onlyInDraft marks what an unpublished branch makes known.",
+        "note": "atEnd is what is true at the end of the branch's scope; before is the scope before it, so a root that acts on what only atEnd tells it has learned it in this scope. onlyInDraft marks what an unpublished branch makes known. onlySuspects is a suspicion, not knowledge: it may not act as knowing it.",
     }))
 }
 

@@ -217,6 +217,7 @@ fn turning_words() -> ViewWords {
     ViewWords {
         outline: OutlineWords {
             turning: vec!["giro".to_owned(), "punto de giro".to_owned()],
+            ..Default::default()
         },
         ..words()
     }
@@ -315,4 +316,17 @@ fn the_plan_item_of_a_part_is_found_by_the_name_the_recognizer_reads() {
         None,
         "«Parte (I)» alone names two parts, so without the plan's chapter it names none"
     );
+}
+
+/// E74: a station just added has only its heading, and the views draw it; an empty heading that names nothing stays.
+#[test]
+fn a_heading_of_a_branch_with_nothing_under_it_is_no_note() {
+    let (blocks, text) = read_with("## Episodio 2\n\n## Lo que queda\n", &words());
+    let noted: Vec<&str> = blocks
+        .iter()
+        .filter(|block| text.notes.contains(&block.index))
+        .map(|block| block.text.as_str())
+        .collect();
+
+    assert_eq!(noted, ["Lo que queda"]);
 }

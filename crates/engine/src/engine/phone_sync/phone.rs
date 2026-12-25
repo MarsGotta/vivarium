@@ -395,6 +395,7 @@ impl<'a> Landing<'a> {
             }
             self.received += 1;
             self.engine.arrived();
+            self.engine.note_moved(self.space, &from, &planned.at);
             self.engine.keep_with(self.root, &from, &planned.at);
             self.agree(planned.agreed);
         }
@@ -421,6 +422,7 @@ impl<'a> Landing<'a> {
                     total,
                 });
             }
+            let before = self.space.read(Path::new(&due.planned.at)).ok();
             let done = self.one(session, &due).await?;
             ledger.note(number, done.is_ok()).map_err(failed)?;
             match done {
@@ -428,6 +430,8 @@ impl<'a> Landing<'a> {
                     self.received += u32::from(due.planned.after.is_some());
                     self.removed += u32::from(due.planned.after.is_none());
                     self.engine.arrived();
+                    self.engine
+                        .note_arrival(self.space, &due.planned.at, before);
                     self.agree(due.planned.agreed);
                 }
                 Err(not_done) => self.leave(&due.planned.at, not_done)?,

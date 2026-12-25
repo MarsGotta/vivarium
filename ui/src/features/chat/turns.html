@@ -1,0 +1,31 @@
+<ki-conversation class="turns" [label]="copy.conversationLabel" [hidden]="!(chat.current()?.turns.length)">
+@for (turn of chat.current()?.turns ?? []; track turn.id) {
+  <ki-message messageRole="user" [author]="copy.you">
+    @if (turn.quote) { <span class="quote" data-reading>{{ turn.quote }}</span> }
+    <span class="question" data-reading>{{ turn.question }}</span>
+  </ki-message>
+  @if (turn.reading.length || turn.answer || turn.stage === 'thinking') {
+    <ki-message messageRole="assistant" [author]="copy.ai" [streaming]="turn.stage === 'thinking' && !!turn.answer">
+      <div class="reply" data-root-source="chat">
+        @if (turn.stage === 'thinking') {
+          <vv-thinking [says]="turn.reading.length ? context(turn) : copy.thinking" [agent]="agent()" [beat]="turn" [line]="!!turn.answer"
+            (stopped)="chat.stop()" />
+        } @else if (turn.reading.length && !brief()) {
+          <span class="vv-meta context"><ki-icon name="book-open" aria-hidden="true" />{{ context(turn) }}</span>
+        }
+        @if (turn.answer) {
+          <ki-markdown [srcText]="turn.answer" [streaming]="turn.stage === 'thinking'" (click)="followLink($event, turn.id)" (auxclick)="followLink($event, turn.id)" />
+        }
+        <vv-chat-places [turn]="turn" />
+      </div>
+    </ki-message>
+  }
+  @for (proposal of turn.proposals; track proposal.id) {
+    <vv-chat-proposal [proposal]="proposal" [brief]="brief()" [wide]="wide()" />
+  }
+  @for (proposal of chat.proseCards(turn); track proposal.id) {
+    <vv-chat-proposal [prose]="proposal" [turn]="turn" [brief]="brief()" [wide]="wide()" />
+  }
+}
+</ki-conversation>
+<vv-chat-notice [limit]="limitText(chat.turn()?.resetAt ?? null)" [wide]="wide()" />

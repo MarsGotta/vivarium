@@ -12,7 +12,7 @@
     <div class="graph" [style.transform]="transform()">
       <vv-map-graph [drawing]="drawing" [general]="general()" [movable]="mode() !== 'around'"
         (moving)="moveNode($event)" (placed)="putNode($event)" (moveCancelled)="moved.set(null)" [selected]="selected()" [chosenEdge]="edgeKeyOf(chosenEdge())"
-        (selectedRoot)="select($event)" (openRoot)="openRoot.emit($event)" (showOnly)="showOnly($event)"
+        [tipOf]="tipOf" (selectedRoot)="select($event)" (openRoot)="go($event)" (showOnly)="showOnly($event)"
         (relate)="relate($event)" (linkFrom)="startLink($event)" (knows)="showKnowledge($event)"
         (edgeChosen)="chooseEdge($event)" (linked)="startLink($event.from, $event.to)" (moreChosen)="showMore($event)" />
     </div>
@@ -32,14 +32,14 @@
       <ki-button size="sm" variant="secondary" (click)="graph.reload()">{{ copy.retry }}</ki-button>
     </div>
   } @else {
-    <p class="message vv-meta" role="status">{{ copy.loading }}</p>
+    <vv-wait shape="map" [label]="copy.loading" (retry)="graph.reload()" />
   }
 
 </div>
 <!-- The legend and the zoom have their own band under the drawing (PropMapa): no node is ever drawn under them. -->
 <div class="foot">
   @if (layout(); as drawing) {
-    @if (drawing.nodes.length) { <vv-map-legend [hint]="chapterHint()" /> }
+    @if (drawing.nodes.length) { <vv-map-legend /> }
   }
   <div class="vv-pop zoom" role="toolbar" [attr.aria-label]="copy.zoom">
     <ki-icon-button variant="quaternary" size="sm" [label]="copy.zoomOut" (click)="zoom(0.8)"><ki-icon name="zoom-out" /></ki-icon-button>
@@ -54,7 +54,7 @@
   <div class="panel-frame">
     @if (chosenEdge(); as placed) {
       <vv-map-edge [workId]="workId()" [edge]="placed" [candidates]="roots()" [types]="view()?.types ?? []" [revision]="revision()"
-        (closed)="closeEdge()" (changed)="refresh()" (openRoot)="openRoot.emit($event)" (accept)="acceptSuggestion($event)" />
+        (closed)="closeEdge()" (changed)="refresh()" (openRoot)="go($event)" (accept)="acceptSuggestion($event)" />
     } @else if (linkEnds(); as ends) {
       <vv-map-link [from]="ends.from" [to]="ends.to" [candidates]="roots()" [types]="view()?.types ?? []"
         [busy]="linkBusy()" [failed]="linkFailed()" (saved)="saveLink($event)" (cancelled)="cancelLink()" />
@@ -76,7 +76,11 @@
       </aside>
     } @else if (selected(); as root) {
       <vv-map-detail [root]="root" [knows]="knows(root)" [connections]="connections(root)" [mentions]="mentions(root)" [canRelate]="canRelate()" [lines]="linesOf(root)"
-        (lineChosen)="chooseEdgeById($event)" (open)="openRoot.emit($event)" (relate)="relate($event)" (closed)="selection.set(null)" />
+        (lineChosen)="chooseEdgeById($event)" (open)="go($event)" (relate)="relate($event)" (closed)="selection.set(null)" />
+    } @else if (view(); as data) {
+      @if (chapterKnows(); as chapter) {
+        <vv-map-chapter-knows [workId]="workId()" [view]="data" [chapter]="chapter" [revision]="revision()" (closed)="knowsClosed.set(true)" />
+      }
     }
     @if (aroundSummary(); as text) {
       <p class="vv-meta around-note">{{ text }}</p>

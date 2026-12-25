@@ -1,0 +1,60 @@
+import { ChangeDetectionStrategy, Component, booleanAttribute, computed, inject, input } from '@angular/core';
+import { addToRoot as copy } from '../../copy/add-to-root';
+import type { RootFact } from '../../engine/bindings';
+import { AddToRoot } from '../../state/add-to-root.store';
+import { RootStore } from '../../state/root.store';
+import { WorkStore } from '../../state/work.store';
+
+/**
+ * What a root keeps from the texts under one of its headings (AnadirRaizFicha): the words and where they come from, with
+ * whether that part is still a draft. «Ir a» is the source itself.
+ */
+@Component({
+  selector: 'vv-root-kept',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @for (fact of facts(); track $index) {
+      <div class="fact" [class.washed]="!plain()">
+        <p>{{ fact.quoted ? '«' + fact.text + '»' : fact.text }}</p>
+        <p class="from">
+          <span class="vv-st" [attr.data-st]="fact.draft ? 'bor' : 'pub'"></span>
+          @if (fact.document; as document) {
+            <button type="button" (click)="go(document)">{{ fact.source }}</button>
+          } @else {
+            <span>{{ fact.source }}</span>
+          }
+          <span>{{ said(fact) }}</span>
+        </p>
+      </div>
+    }
+  `,
+  styles: `
+    :host { display: contents; }
+    .fact { margin: 8px 0 2px; }
+    .washed { padding: 10px 12px; border-radius: 8px; background: var(--vv-moss-wash); }
+    p { margin: 0; white-space: pre-wrap; }
+    .fact:not(.washed) p:first-child { font-family: var(--vv-font-prose); font-size: 14px; line-height: 22px; color: var(--vv-ink-2); }
+    .from { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 12px; color: var(--vv-ink-3); }
+    button { padding: 0; border: 0; background: none; font: inherit; color: var(--vv-moss); text-decoration: underline; }
+  `,
+})
+export class RootKept {
+  readonly field = input.required<string>();
+  readonly plain = input(false, { transform: booleanAttribute });
+  private readonly roots = inject(RootStore);
+  private readonly work = inject(WorkStore);
+  private readonly additions = inject(AddToRoot);
+  protected readonly copy = copy;
+  protected readonly facts = computed(() => (this.roots.kept.hasValue() ? this.roots.kept.value() : []).filter((fact) => fact.heading === this.field()));
+
+  /** «borrador · añadido ahora», with what of it is true of this fact. */
+  protected said(fact: RootFact): string {
+    const root = this.roots.view()?.summary.id ?? '';
+    return [fact.draft && copy.draft, fact.fromAi && copy.fromAi, this.additions.isNew(root, fact.text) && copy.addedNow].filter(Boolean).join(' · ');
+  }
+
+  protected go(document: string): void {
+    if (document.startsWith('canon/')) this.work.showCanonDocument(document.slice('canon/'.length));
+    else void this.work.openBranch(document);
+  }
+}

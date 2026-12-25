@@ -5,7 +5,7 @@
 
 use std::collections::BTreeSet;
 
-use vivarium_core::{KeptLine, MentionNames, TurningLine, ViewBlock};
+use vivarium_core::{KeptLine, MentionNames, ThreadEntry, TurningLine, ViewBlock};
 
 use super::stations::Tree;
 use super::{OutlineLine, OutlineMark};
@@ -24,6 +24,9 @@ pub(super) struct LineSource<'a> {
     pub(super) section_of: &'a [Option<usize>],
     pub(super) kept: &'a [KeptLine],
     pub(super) turns: &'a [TurningLine],
+    pub(super) threads: &'a [ThreadEntry],
+    /// What the outline says each station tells, for the key moment of a thread.
+    pub(super) summaries: &'a dyn Fn(usize) -> String,
     pub(super) tree: &'a Tree,
     pub(super) stations: &'a [usize],
     pub(super) units: &'a [Vec<usize>],
@@ -42,6 +45,7 @@ pub(super) fn read(source: &LineSource<'_>) -> (Vec<OutlineLine>, Vec<Vec<Outlin
         .collect();
     keys(source, &roots, &mut marks);
     turning_keys(source, &roots, &mut marks);
+    let placed = placed(source, &roots, &mut marks);
     let appears = |line: usize| {
         marks
             .iter()
@@ -53,7 +57,7 @@ pub(super) fn read(source: &LineSource<'_>) -> (Vec<OutlineLine>, Vec<Vec<Outlin
         .iter()
         .enumerate()
         .map(|(at, (root, name, kind))| {
-            let drawn = shown < SHOWN && appears(at);
+            let drawn = (shown < SHOWN && appears(at)) || placed.contains(&at);
             shown += usize::from(drawn);
             OutlineLine {
                 root: root.clone(),
@@ -192,6 +196,41 @@ fn keys(
         }
     }
     last.sort_by_key(|mark| mark.line);
+}
+
+/// What the author placed herself wins over what the text only mentions, at the stations she named. The lines she
+/// placed, by their place.
+fn placed(
+    source: &LineSource<'_>,
+    roots: &[(String, String, String)],
+    marks: &mut [Vec<OutlineMark>],
+) -> BTreeSet<usize> {
+    let mut found = BTreeSet::new();
+    for thread in source.threads {
+        let Some(line) = roots.iter().position(|(_, name, _)| *name == thread.name) else {
+            continue;
+        };
+        found.insert(line);
+        for at in &thread.marks {
+            let Some(station) = source.tree.station_of(at.target, source.stations) else {
+                continue;
+            };
+            let (Some(cell), Ok(index)) = (marks.get_mut(station), u32::try_from(line)) else {
+                continue;
+            };
+            let key = (at.strength == 3).then(|| (source.summaries)(source.stations[station]));
+            let mark = OutlineMark {
+                line: index,
+                strength: at.strength.min(2),
+                turning: key.is_some(),
+                key,
+            };
+            cell.retain(|known| known.line != index);
+            cell.push(mark);
+            cell.sort_by_key(|mark| mark.line);
+        }
+    }
+    found
 }
 
 /// A turning point a reading rule names: a key at the station of the part it names, for each line it is about. A cell

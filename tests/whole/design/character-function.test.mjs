@@ -7,7 +7,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { artboardRenderer } from '../support/artboard.mjs';
 import { checkContrast } from '../support/contrast.mjs';
 import { Differences, sizeViewport } from '../support/design-page.mjs';
-import { openPart2, pressComprobar } from '../support/publish.mjs';
+import { openPart2, pressReview } from '../support/publish.mjs';
 import { inFunction, waitForStoryCards } from '../support/story-function.mjs';
 import { eventually, page } from '../support/ui.mjs';
 
@@ -43,7 +43,7 @@ for (const [appearance, artboard] of [['light', 'Comprobar'], ['dark', 'OscuroCo
       await sizeViewport(browser, 1440, 900);
       await openPart2(browser);
       await eventually(() => browser.execute('return document.fonts.status'), (status) => status === 'loaded', { message: 'fonts' });
-      await pressComprobar(browser);
+      await pressReview(browser);
       await waitForStoryCards(browser, ['function', 'setups']);
       await sleep(300);
       const scheme = await browser.execute(() => matchMedia('(prefers-color-scheme: dark)').matches);

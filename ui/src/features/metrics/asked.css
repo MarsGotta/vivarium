@@ -1,0 +1,14 @@
+:host { display: block; }
+.asked, .shared { margin-top: 18px; border: 1px solid var(--vv-line); border-radius: 12px; background: var(--vv-raised); overflow: hidden; }
+.question { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 6px 0 16px; border-top: 1px solid var(--vv-line); font-size: 13px; line-height: 20px; }
+.question:first-child { border-top: 0; }
+.said { flex: 1; min-width: 0; }
+.said b { font-weight: 600; }
+.nothing { color: var(--vv-ink-2); }
+.aside { min-height: 36px; font-size: 12px; color: var(--vv-ink-3); }
+.shared { padding: 14px 16px 6px; font-size: 13px; line-height: 20px; }
+.shared h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.shared p { margin: 4px 0 12px; color: var(--vv-ink-2); }
+.who { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 40px; border-top: 1px solid var(--vv-line); }
+.see ki-icon { width: 14px; height: 14px; }
+.failed { margin: 14px 0 0; font-size: 13px; line-height: 20px; color: var(--vv-ink-2); }

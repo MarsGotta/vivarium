@@ -10,7 +10,7 @@ import { PART_2 } from '../support/paths.mjs';
 import { DECISIONS, reviewComment, seedComments } from '../support/review-comments.mjs';
 import { bytes, splitBranch } from '../support/space.mjs';
 import { closeWork, openWork } from '../support/ui.mjs';
-import { openVoice, writeVoice } from '../support/voice.mjs';
+import { openVoice, writeVoice, pressIn } from '../support/voice.mjs';
 import { eventually } from '../support/ui.mjs';
 import { setTimeout as sleep } from 'node:timers/promises';
 
@@ -95,5 +95,7 @@ test('voicepending-3 · the alert counts the author\'s decisions on voice commen
   await waitForExit(browser);
   await closeWork(browser);
   await openVoice(browser);
-  await waitForText(browser, 'Lo aceptaste 2 de 3 veces en el capítulo 5.');
+  // P14, board VozPropuesta: why it is proposed is said on the proposal's own page.
+  await pressIn(browser, 'Ver la propuesta');
+  await waitForText(browser, '2 de 3 veces en el capítulo 5');
 }));

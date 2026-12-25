@@ -84,7 +84,8 @@ test('space-3, space-5, space-6 · start versions and create only the accepted r
   }
 });
 
-test('space-4, space-7, space-9 · keep existing bytes, show outside changes and remember missing trees', async () => {
+// E16, E78 (24 December 2026): what changed outside is told in the tree, once it is open (outside-files); the library does not say it.
+test('space-4, space-9 · keep existing bytes and remember missing trees', async () => {
   const space = makeSpace();
   const displaced = makeSpace({ from: 'plain-notes', gitRepo: false });
   const session = authorSession();
@@ -110,7 +111,6 @@ test('space-4, space-7, space-9 · keep existing bytes, show outside changes and
     assert.ok(paths.length > 1 && paths.every((name) => name.startsWith('las-noches-largas/')));
     writeFileSync(path.join(space, 'las-noches-largas/zeed.md'), '---\ntype: Zeed\n---\n\nOutside.');
     renameSync(path.join(space, 'tidewater'), path.join(displaced, 'tidewater'));
-    await waitForText(app.browser, 'Cambios fuera de Vivarium en');
     await waitForText(app.browser, 'No encontramos su carpeta');
     assert.equal(text(space, 'personal.txt'), 'Keep these bytes.\r\n');
   } finally {

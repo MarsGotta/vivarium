@@ -112,8 +112,8 @@ test('look-2 · the card shows the earliest unpublished delivery', async (t) => 
   t.after(() => app.close());
 
   await waitForLibrary(app.browser);
-  // look-2: the footer also says where the author last wrote ("Sigues en …"), so read the delivery itself.
-  const delivery = await app.browser.execute(() => [...document.querySelectorAll('vv-tree-card .vv-work-foot .delivery')]
+  // look-2: the card also says where the author last wrote ("Sigues en …"), so read the delivery itself.
+  const delivery = await app.browser.execute(() => [...document.querySelectorAll('vv-tree-card .delivery')]
     .map((footer) => footer.textContent.trim()));
   assert.deepEqual(delivery, [LIBRARY_DATE]);
 });
@@ -138,7 +138,7 @@ test('look-3 · the unpublished delivery looks the same after the date passes', 
       assert.deepEqual(await browser.execute(() => [Date.now(), new Date().getTime()]),
         [now.getTime(), now.getTime()]);
       await waitForLibrary(browser);
-      const library = await readDate(browser, 'vv-tree-card .vv-work-foot .delivery');
+      const library = await readDate(browser, 'vv-tree-card .delivery');
       const libraryWords = await page(browser, 'shownText', 'library');
       await openPart(browser);
       // Corrected for look-3 ("looks the same after the date passes"): part 2 is already open under the resume offer, so choosing it

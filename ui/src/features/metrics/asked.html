@@ -1,0 +1,37 @@
+@for (shared of board().sharedNames; track shared.key) {
+  <section class="shared">
+    <h2>{{ sharedTitle(shared) }}</h2>
+    <p>{{ sharedCount(shared) }}</p>
+    @for (root of shared.roots; track root.id) {
+      <div class="who">
+        <span>{{ root.name }}</span>
+        <ki-button variant="quaternary" size="xs" (click)="itIs(shared, root.id)">{{ copy.itIs }}</ki-button>
+      </div>
+    }
+    <button type="button" class="vv-plain who see" (click)="shows.emit(shared.key)">
+      <span>{{ seeShared(shared) }}</span>
+      <ki-icon name="chevron-right" aria-hidden="true" />
+    </button>
+  </section>
+}
+
+@if (asked().length || asideText() || !few()) {
+  <section class="asked" [attr.aria-label]="copy.toLook">
+    @for (item of asked(); track item.question.key) {
+      <div class="question">
+        <span class="said"><b>{{ item.subject }}</b>{{ item.rest }}</span>
+        <ki-button variant="quaternary" size="xs" (click)="sees.emit(item.question)">{{ copy.see }}</ki-button>
+        <ki-button variant="quaternary" size="xs" (click)="fine(item.question)">{{ copy.fine }}</ki-button>
+      </div>
+    } @empty {
+      @if (!few()) { <div class="question nothing">{{ copy.nothingMore }}</div> }
+    }
+    @if (asideText(); as count) {
+      <div class="question aside">
+        <span class="said">{{ count }}</span>
+        <ki-button variant="quaternary" size="xs" (click)="showAgain()">{{ copy.showAgain }}</ki-button>
+      </div>
+    }
+  </section>
+}
+@if (failed()) { <p class="failed" role="alert">{{ copy.failed }}</p> }

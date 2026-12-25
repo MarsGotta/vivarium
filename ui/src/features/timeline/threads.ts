@@ -3,6 +3,9 @@ import { KiIcon } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { TimelineThread } from '../../engine/bindings';
 import type { PlacedThread, TimelineLayout } from '../../rules/timeline';
+import { threadState, type TimelineTips } from '../../rules/timeline-tips';
+import { Opens } from '../../shared/opens';
+import { Tip } from '../../shared/tip';
 import { StoryChecksStore } from '../../state/story-checks.store';
 import type { Selection } from './selection';
 
@@ -14,14 +17,16 @@ const LABEL_ROOM = 240;
 @Component({
   selector: 'vv-timeline-threads',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon],
+  imports: [KiIcon, Opens, Tip],
   templateUrl: './threads.html',
   styleUrl: './threads.css',
 })
 export class TimelineThreads {
   readonly layout = input.required<TimelineLayout>();
   readonly selection = input<Selection | null>(null);
+  readonly tips = input.required<TimelineTips>();
   readonly picked = output<Selection>();
+  readonly openRoot = output<string>();
   protected readonly copy = es.timeline;
   protected readonly storyCopy = es.story;
   private readonly checks = inject(StoryChecksStore);
@@ -51,8 +56,6 @@ export class TimelineThreads {
   }
 
   protected state(thread: TimelineThread): string {
-    if (thread.state === 'closed') return this.copy.stateClosed;
-    if (thread.state === 'abandoned') return this.copy.stateAbandoned;
-    return thread.waiting ? this.copy.stateWaiting : this.copy.stateOpen;
+    return threadState(thread);
   }
 }

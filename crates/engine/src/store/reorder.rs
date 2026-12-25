@@ -305,21 +305,10 @@ fn managed_path(path: &Path) -> bool {
     {
         return true;
     }
-    if crate::roots::is_root_file(path) || is_picture_of_managed(path) {
+    if is_work_file(path) || is_notebook_entry(path) || is_picture_of_managed(path) {
         return true;
     }
-    // A conversation of the chat, which the author may delete and take back.
-    let conversation = path
-        .strip_prefix(Path::new(".vivarium/conversations"))
-        .ok()
-        .and_then(Path::to_str)
-        .and_then(|name| name.strip_suffix(".json"));
-    if conversation.is_some_and(|id| {
-        id.len() == 36
-            && id
-                .bytes()
-                .all(|byte| byte.is_ascii_hexdigit() || byte == b'-')
-    }) {
+    if is_conversation(path) {
         return true;
     }
     ["leaves", "comment-anchors", "comment-decisions"]
@@ -331,6 +320,38 @@ fn managed_path(path: &Path) -> bool {
                 .and_then(|id| id.strip_suffix(".json"))
                 .is_some_and(crate::tree::valid_id)
         })
+}
+
+/// Whether a path is a conversation of the chat, which the author may delete and take back.
+fn is_conversation(path: &Path) -> bool {
+    path.strip_prefix(Path::new(".vivarium/conversations"))
+        .ok()
+        .and_then(Path::to_str)
+        .and_then(|name| name.strip_suffix(".json"))
+        .is_some_and(|id| {
+            id.len() == 36
+                && id
+                    .bytes()
+                    .all(|byte| byte.is_ascii_hexdigit() || byte == b'-')
+        })
+}
+
+/// Whether a path is an entry of the Cuaderno: a Markdown file in a folder under `notebook/`, nothing hidden.
+fn is_notebook_entry(path: &Path) -> bool {
+    path.starts_with("notebook")
+        && path.extension().is_some_and(|extension| extension == "md")
+        && path.components().all(|part| {
+            matches!(part, std::path::Component::Normal(name) if !name.to_string_lossy().starts_with('.'))
+        })
+}
+
+/// The work's `index.md`, a root, or one of the work's own documents: the Escaleta is rewritten with the branches it names.
+fn is_work_file(path: &Path) -> bool {
+    path == Path::new("index.md")
+        || crate::roots::is_root_file(path)
+        || path
+            .to_str()
+            .is_some_and(|id| crate::tree::document_kind(id).is_some())
 }
 
 /// Whether a path is a picture in the folder a managed file keeps its pictures in (`<stem>.assets/`), however deep: they go where the file goes.

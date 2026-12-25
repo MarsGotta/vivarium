@@ -14,7 +14,7 @@ use super::{Engine, lock};
 use crate::error::EngineError;
 use crate::store::{self, Directory};
 
-const AT: &str = ".vivarium/map-pins.json";
+pub(crate) const AT: &str = ".vivarium/map-pins.json";
 /// How far from the middle of the map a pinned node may be: past it a point is a mistake, not a choice.
 const FARTHEST: f64 = 100_000.0;
 

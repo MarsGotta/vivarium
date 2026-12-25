@@ -66,7 +66,7 @@ test('models-1 · one row per task with its model and its effort, and a choice g
 test('models-2 · a settings file that does not validate is never rewritten, and the author is told calmly', () =>
   inSettings('{"version":1,"models":{"chat":"dos palabras"}}', async (browser, space) => {
     await loadedModels(browser);
-    await chooseModel(browser, 'Modelo de Revisión', 'Sonnet');
+    await chooseModel(browser, 'Modelo de Revisar · Escritura y Corrección', 'Sonnet');
     await eventually(() => browser.execute(() => document.querySelector('vv-models-settings')?.textContent ?? ''),
       (text) => text.includes('No se ha podido guardar'), { message: 'a calm notice' });
     assert.equal(readFileSync(path.join(space, FILE), 'utf8'), '{"version":1,"models":{"chat":"dos palabras"}}');

@@ -2,6 +2,9 @@
 // EstadosMedia.dc.html and its dark twin: spacing, radius, the description's type and ink, the quiet box of a missing file, the moss
 // line of a drop, and the dark line that says why a file was not added.
 //
+// The row of a sound is the one exception: InsertarBloques, drawn on 24 December 2026, draws it as a card with a line round it,
+// and the newer board rules.
+//
 // Each test renders the artboard in WebKit at 1440×900, opens a root of the work in the app in the same appearance with a picture, a
 // sound and a link to a file that is not there, drops a file that is refused and drags one over the text, and compares what the drawing
 // decides in both.
@@ -43,6 +46,14 @@ const MEASURE = `(function () {
   };
 })()`;
 
+/** The row of a sound as InsertarBloques draws it (the parent of its button), and as the app draws it. */
+const SOUND = ['display', 'alignItems', 'columnGap', 'paddingTop', 'paddingLeft', 'borderTopWidth', 'borderTopColor', 'borderTopLeftRadius', 'backgroundColor'];
+const soundRow = (selector) => `(function () {
+  const found = document.querySelector(${JSON.stringify(selector)});
+  const css = found && getComputedStyle(${JSON.stringify(selector)}.startsWith('ki-') ? found.parentElement : found);
+  return css && Object.fromEntries(${JSON.stringify(SOUND)}.map((name) => [name, css[name]]));
+})()`;
+
 /** The contrast of two colours as the page computes them (`rgb(...)` or `rgba(...)`), by the WCAG formula. */
 function ratio(a, b) {
   const light = (css) => {
@@ -78,9 +89,12 @@ for (const [appearance, board] of [['Light', 'EstadosMedia'], ['Dark', 'OscuroEs
   test(`media-5 media-7 media-10 media-11 · in the ${appearance.toLowerCase()} appearance the pieces of a document's media match ${board}.dc.html`, async () => {
     const renderer = await artboardRenderer();
     let drawn;
+    let sound;
     try {
       const { page: artboard } = await renderer.render(board, { width: 1440, height: 1180 });
       drawn = await artboard.evaluate(MEASURE);
+      const blocks = await renderer.render(appearance === 'Dark' ? 'OscuroInsertarBloques' : 'InsertarBloques', { height: 1600 });
+      sound = await blocks.page.evaluate(soundRow('ki-icon-button[label="Reproducir"]'));
     } finally {
       await renderer.close();
     }
@@ -118,6 +132,11 @@ for (const [appearance, board] of [['Light', 'EstadosMedia'], ['Dark', 'OscuroEs
       const made = { ...(await browser.execute(`return (${MEASURE})`)), drop: midway.drop };
       // The drawing shows a film and the app of this check holds none: it is compared where the app has one.
       for (const part of ['time', 'play']) assert.ok(ratio(made[part].color, made.audio.backgroundColor) >= 4.5, `the sound's ${part} reads at ${ratio(made[part].color, made.audio.backgroundColor).toFixed(2)}:1`);
+      assert.deepEqual(await browser.execute(`return ${soundRow('.vv-audio')}`), sound, 'the row of a sound');
+      for (const measured of [made, drawn]) {
+        delete measured.audio;
+        delete measured.play;
+      }
       assert.deepEqual(made, drawn, `the pieces: ${JSON.stringify({ made, drawn })}`);
     } finally {
       await app?.close();

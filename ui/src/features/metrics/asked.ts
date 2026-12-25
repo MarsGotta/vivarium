@@ -1,0 +1,64 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { KiButton, KiIcon } from '@kimen/angular';
+import { es, fill } from '../../copy/es';
+import type { MetricsBoard, Question, SharedName } from '../../engine/bindings';
+import { type PartWords, asideLabel, fewNote, questionText } from '../../rules/metrics-board';
+import { BranchDialogs } from '../../state/branch-dialogs';
+import { MetricsStore } from '../../state/metrics.store';
+
+/** What «La historia» asks her: the names two roots share and the questions the grid raises, to look at or to set aside. */
+@Component({
+  selector: 'vv-metrics-asked',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [KiButton, KiIcon],
+  templateUrl: './asked.html',
+  styleUrl: './asked.css',
+})
+export class MetricsAsked {
+  readonly board = input.required<MetricsBoard>();
+  readonly words = input.required<PartWords>();
+  readonly sees = output<Question>();
+  /** She wants the sentences of a shared name. */
+  readonly shows = output<string>();
+  private readonly store = inject(MetricsStore);
+  private readonly notices = inject(BranchDialogs);
+  protected readonly copy = es.board;
+  protected readonly failed = signal(false);
+  protected readonly asked = computed(() => this.board().questions.map((question) => ({ question, ...questionText(question, this.board(), this.words()) })));
+  protected readonly few = computed(() => fewNote(this.board().columns.length, this.words()));
+  protected readonly asideText = computed(() => (this.board().setAside ? asideLabel(this.board().setAside) : null));
+
+  protected async fine(question: Question): Promise<void> {
+    const kept = await this.store.setAside({ kind: 'question', key: question.key, fact: question.fact });
+    this.failed.set(!kept);
+    if (kept) this.notices.say(this.copy.told, this.copy.undo, () => void this.takeBack(question.key));
+  }
+
+  private async takeBack(key: string): Promise<void> {
+    this.failed.set(!await this.store.setAside({ kind: 'showQuestion', key }));
+  }
+
+  protected async showAgain(): Promise<void> {
+    this.notices.dismiss();
+    this.failed.set(!await this.store.setAside({ kind: 'showQuestions' }));
+  }
+
+  protected async itIs(shared: SharedName, root: string): Promise<void> {
+    this.failed.set(!await this.store.setAside({ kind: 'name', name: shared.key, root }));
+  }
+
+  protected sharedTitle(shared: SharedName): string {
+    const how = shared.roots.length === 2 ? this.copy.two : this.copy.several;
+    return fill(shared.people ? this.copy.sharedPeople : this.copy.sharedRoots, { name: shared.name, how });
+  }
+
+  protected sharedCount(shared: SharedName): string {
+    const count = shared.mentions.length;
+    return count === 1 ? this.copy.sharedOne : fill(this.copy.sharedMany, { count: String(count) });
+  }
+
+  protected seeShared(shared: SharedName): string {
+    const count = shared.mentions.length;
+    return count === 1 ? this.copy.seeOne : fill(this.copy.seeMany, { count: String(count) });
+  }
+}

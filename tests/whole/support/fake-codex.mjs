@@ -136,7 +136,9 @@ async function review(prompt) {
   const lenses = prompt.match(/Review these lenses in order: ([^.]+)\./)?.[1].split(', ') ?? [];
   await call('tools/list');
   await readStory(call, 'review', branch);
-  await call('tools/call', { name: 'read_branch', arguments: { branch } });
+  const part = await call('tools/call', { name: 'read_branch', arguments: { branch } });
+  if (part.isError) console.error('REFUSED', part.content[0].text);
+  writeFileSync(file('codex-part'), JSON.stringify(part));
   // A second reading proposes under its first lens and goes on through the others, as one fresh run does.
   const second = prompt.startsWith('This is an independent second reading');
   for (const lens of second ? lenses.slice(0, 1) : lenses) await call('tools/call', { name: 'begin_lens', arguments: { lens } });
@@ -147,7 +149,16 @@ async function review(prompt) {
     refused.push(result?.isError === true);
   }
   if (proposals.length) writeFileSync(file('codex-proposals'), JSON.stringify(refused));
+  if (config.hold) await released();
   if (second) for (const lens of lenses.slice(1)) await call('tools/call', { name: 'begin_lens', arguments: { lens } });
+}
+
+/** A reading the test holds: the first run waits for the first `let`, the second for the next, and `finish` lets every one go. */
+async function released() {
+  const run = existsSync(file('codex-count')) ? Number(readFileSync(file('codex-count'), 'utf8')) + 1 : 1;
+  writeFileSync(file('codex-count'), String(run));
+  const free = () => existsSync(file('codex-finish')) || (existsSync(file('codex-let')) && Number(readFileSync(file('codex-let'), 'utf8')) >= run);
+  while (!free()) await new Promise((resolve) => setTimeout(resolve, 50));
 }
 
 /** What Codex reads of the story before it works, kept for the journeys to read. */

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { waitForText } from '../support/claude-review.mjs';
 import { accept, publish, withClose } from '../support/cycle-close.mjs';
-import { openPart2, pressComprobar } from '../support/publish.mjs';
+import { openPart2, pressReview } from '../support/publish.mjs';
 import { authorFiles, inFunction, waitForStoryCards } from '../support/story-function.mjs';
 import { text } from '../support/space.mjs';
 import { eventually, openWork, page, openView } from '../support/ui.mjs';
@@ -17,7 +17,7 @@ test('setups-1, setups-2, setups-7 · Comprobar says what was paid with no setup
   inFunction(async (browser, space) => {
     const before = authorFiles(space);
     await openPart2(browser);
-    await pressComprobar(browser);
+    await pressReview(browser);
     const cards = await waitForStoryCards(browser, ['setups']);
     const card = cards.find((item) => item.group === 'setups');
     assert.equal(card.rows, 2);
@@ -37,7 +37,7 @@ test('setups-3 · an object that pays off in one scene is found like a thread', 
     mkdirSync(path.join(space, 'tidewater/roots/objects'), { recursive: true });
     writeFileSync(path.join(space, 'tidewater/roots/objects/pluma.md'), '---\ntype: Object\ntitle: La pluma\nx-vivarium-state: cumplido\n---\n\nUna pluma.\n');
     await openPart2(browser);
-    await pressComprobar(browser);
+    await pressReview(browser);
     const cards = await waitForStoryCards(browser, ['setups']);
     assert.match(cards.find((item) => item.group === 'setups').text, /«La pluma» se cumple en Parte \(IV\), escena 1, y nada lo plantó antes\./);
   }));

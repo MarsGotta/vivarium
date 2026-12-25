@@ -1,0 +1,36 @@
+@if (editing()) {
+  <div class="editor">
+    <textarea rows="2" [attr.aria-label]="copy.why" [placeholder]="copy.whyHint" [value]="form() ?? ''" (input)="write($event)" (keydown.meta.enter)="save()" (keydown.escape)="cancel()"></textarea>
+    <div class="editor-ways">
+      <ki-button variant="secondary" size="xs" [disabled]="store.busy()" (click)="save()">{{ copy.done }}</ki-button>
+      <ki-button variant="quaternary" size="xs" (click)="cancel()">{{ copy.cancel }}</ki-button>
+    </div>
+  </div>
+} @else if (hasReason()) {
+  <vv-markdown [text]="entry().text" />
+} @else {
+  <div class="ways">
+    <ki-button variant="quaternary" size="xs" (click)="begin()"><ki-icon slot="start" name="pen-line" />{{ copy.writeWhy }}</ki-button>
+  </div>
+}
+@if (entry().before; as before) {
+  <div class="both">
+    <div><span class="vv-meta">{{ copy.before }}</span><vv-markdown class="vv-del" [text]="before" /></div>
+    <div><span class="vv-meta">{{ copy.after }}</span><vv-markdown class="vv-add" [text]="entry().after ?? ''" /></div>
+  </div>
+}
+<div class="ways">
+  @if (entry().about) {
+    <ki-button variant="quaternary" size="xs" (click)="acted.emit('versions')">{{ copy.versions }}</ki-button>
+    @if (entry().after) {
+      <ki-button variant="quaternary" size="xs" (click)="acted.emit('sentence')">{{ copy.goTo }}</ki-button>
+    }
+  }
+  @if (hasReason() && !editing()) {
+    <ki-button variant="quaternary" size="xs" (click)="begin()">{{ copy.changeReason }}</ki-button>
+  }
+  @if (!entry().before) {
+    <ki-button variant="quaternary" size="xs" (click)="acted.emit('edit')">{{ copy.edit }}</ki-button>
+  }
+  <ki-button variant="quaternary" size="xs" (click)="acted.emit('decision')">{{ copy.toDecision }}</ki-button>
+</div>

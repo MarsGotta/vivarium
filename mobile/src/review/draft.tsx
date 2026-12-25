@@ -4,21 +4,35 @@
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
+import { es } from '@ui/copy/es';
+
 import { useAi } from '../lib/ai-context';
 import { draftView, queueState } from '../model/ai';
 import { ai as words } from '../model/copy';
 import { usePalette, withAlpha } from '../theme/palette';
 import { prose } from '../ui/kit';
+import { Lines } from '../ui/skeletons';
+import { AnswerWait, WaitButton } from '../ui/waits';
 import { Pill } from './comments';
 import type { DraftController } from './use-draft';
 import { AppModal } from '../ui/modal';
+
+/** The Mac writes it. Each of its answers about the draft says that it is still at it. */
+function Writing({ draft }: { draft: DraftController }) {
+  return (
+    <AnswerWait who={es.waits.mac} title={words.draft.writing} beat={draft.state} onStop={draft.stop} onGoOn={() => void draft.resume()} testID="draft-writing" style={{ marginBottom: 10 }}>
+      <Lines widths={['100%', '94%', '60%']} gap={18} h={14} />
+    </AnswerWait>
+  );
+}
 
 /** `.vm-draft`. */
 export function DraftBlock({ draft }: { draft: DraftController }) {
   const p = usePalette();
   const view = draftView(draft.state);
   const waiting = useAi().queue.filter((item) => item.kind === 'draft');
-  if (!view && !draft.trouble && waiting.length === 0) return null;
+  const writing = draft.asked || view?.writing === true;
+  if (!view && !writing && !draft.trouble && waiting.length === 0) return null;
   return (
     <View testID="draft-block" style={{ marginBottom: 14, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 6, borderRadius: 12, borderWidth: 1.5, borderStyle: 'dashed', borderColor: p.mossLine, backgroundColor: p.mossWash }}>
       {waiting.map((item) => (
@@ -27,7 +41,7 @@ export function DraftBlock({ draft }: { draft: DraftController }) {
           {` · ${queueState(item)}`}
         </Text>
       ))}
-      {view?.writing ? <Text testID="draft-writing" style={{ fontSize: 13, lineHeight: 19, color: p.ink2, marginBottom: 8 }}>{words.draft.writing}</Text> : null}
+      {writing ? <Writing draft={draft} /> : null}
       {view?.failed ? <Text style={{ fontSize: 13, lineHeight: 19, color: p.ink2, marginBottom: 8 }}>{words.draft.failed}</Text> : null}
       {view && view.id ? (
         <>
@@ -39,9 +53,9 @@ export function DraftBlock({ draft }: { draft: DraftController }) {
             <Text key={index} testID={`draft-paragraph-${index}`} style={[prose(false), { marginBottom: 10, fontSize: 18, lineHeight: 28, color: p.ink2 }]}>{text}</Text>
           ))}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4, marginBottom: 10 }}>
-            <Pill label={words.draft.accept} variant="primary" disabled={draft.busy} onPress={() => void draft.accept(view.id as string)} testID="draft-accept" />
-            <Pill label={words.draft.again} variant="secondary" disabled={draft.busy} onPress={() => void draft.again(view.id as string)} testID="draft-again" />
-            <Pill label={words.draft.discard} variant="secondary" disabled={draft.busy} onPress={() => void draft.discard(view.id as string)} testID="draft-discard" />
+            <WaitButton small label={words.draft.accept} doing={words.draft.accept} disabled={draft.busy} work={() => draft.accept(view.id as string)} testID="draft-accept" />
+            <WaitButton small label={words.draft.again} doing={words.draft.again} variant="secondary" disabled={draft.busy || writing} work={() => draft.again(view.id as string)} testID="draft-again" />
+            <WaitButton small label={words.draft.discard} doing={words.draft.discard} variant="secondary" disabled={draft.busy} work={() => draft.discard(view.id as string)} testID="draft-discard" />
           </View>
         </>
       ) : null}

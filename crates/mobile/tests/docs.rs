@@ -263,3 +263,54 @@ fn it_opens_the_guide_saves_it_through_the_store_and_never_over_a_file_that_chan
     assert!(fs::read_to_string(&file)?.contains("Otra cosa."));
     Ok(())
 }
+
+/// The id of the unit that stands last in the outline.
+fn last_unit(outline: &Value) -> Option<String> {
+    let station = outline["view"]["outline"]["stations"].as_array()?.last()?;
+    Some(
+        station["units"].as_array()?.last()?["id"]
+            .as_str()?
+            .to_owned(),
+    )
+}
+
+/// One change of the Escaleta's views through the bridge, answered with its receipt.
+fn changed(space: &Space, change: Value) -> Result<Value, Box<dyn std::error::Error>> {
+    let receipt = space.outline_change("tidewater".to_owned(), change.to_string())?;
+    Ok(serde_json::from_str(&receipt)?)
+}
+
+/// E74: a change made on the Escaleta of the iPhone is kept by the desktop's own `outline_change`, in `outline.md`, and the
+/// Text view reads the same.
+#[test]
+fn it_writes_the_outline_views_changes() -> Tested {
+    let (dir, space) = opened()?;
+    let before = view(&space, "outline.md")?;
+    let unit = before["view"]["outline"]["stations"][0]["units"][0]["id"].clone();
+    let receipt = changed(
+        &space,
+        serde_json::json!({"kind": "summary", "branch": unit, "text": "Nora cuenta las redes."}),
+    )?;
+    assert!(receipt.get("id").is_some());
+    let file = fs::read_to_string(dir.path().join("tidewater/outline.md"))?;
+    assert!(file.contains("Nora cuenta las redes."));
+    Ok(())
+}
+
+/// E74: a part moved on the board and taken back leaves `outline.md` byte for byte as it was.
+#[test]
+fn it_takes_a_move_of_the_outline_back() -> Tested {
+    let (dir, space) = opened()?;
+    let file = fs::read(dir.path().join("tidewater/outline.md"))?;
+    let last = last_unit(&view(&space, "outline.md")?).ok_or("no last unit")?;
+    let work = "tidewater".to_owned();
+    let up = serde_json::json!({"kind": "up"});
+    space.outline_move_check(work.clone(), last.clone(), up.to_string())?;
+    let moved = changed(
+        &space,
+        serde_json::json!({"kind": "move", "branch": last, "action": up}),
+    )?;
+    space.outline_undo(work, moved["undo"].as_str().ok_or("no undo")?.to_owned())?;
+    assert_eq!(fs::read(dir.path().join("tidewater/outline.md"))?, file);
+    Ok(())
+}

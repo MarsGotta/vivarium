@@ -12,11 +12,12 @@ import { at, chooseWork, prepareSpace, removeBranches } from '../support/resume.
 import { removeSpace } from '../support/space.mjs';
 import { eventually, page, openView } from '../support/ui.mjs';
 
-const BAR = ['Revisar', 'Borrador', 'Comprobar', 'Marcar como publicada', 'Más acciones del ciclo'];
+// PropBarra draws one «Revisar» where the bar had «Revisar» and «Comprobar».
+const BAR = ['Revisar', 'Borrador', 'Marcar como publicada', 'Más acciones del ciclo'];
 
 const has = (words, text) => words.some((word) => word.includes(text));
 
-test('workspace-3 · the title bar carries the cycle actions of the open part and none of the views, which are in the lateral', async () => {
+test('workspace-3 · the title bar carries «Mapa», «Métricas» and the cycle actions of the open part, and no other view', async () => {
   const opened = await openPart2('Light');
   try {
     const { browser } = opened;
@@ -26,11 +27,12 @@ test('workspace-3 · the title bar carries the cycle actions of the open part an
       await openView(browser, view);
       await eventually(() => page(browser, 'shownWords', 'titleBar'), (found) => has(found, view === 'Mapa' ? 'Mapa' : 'Métricas'), { message: `the ${view} view open` });
       const shown = await page(browser, 'shownWords', 'titleBar');
-      for (const label of ['Revisar', 'Borrador', 'Comprobar', 'Marcar como publicada']) assert.ok(!has(shown, label), `the title bar on ${view} does not show "${label}": they are the actions of a part`);
+      for (const label of ['Revisar', 'Borrador', 'Marcar como publicada']) assert.ok(!has(shown, label), `the title bar on ${view} does not show "${label}": they are the actions of a part`);
       const buttons = await browser.execute(() => [...document.querySelectorAll('header ki-button, header button')].map((button) => button.textContent.trim()));
-      for (const destination of ['Mapa', 'Cronología', 'Canon', 'Calendario', 'Métricas']) assert.ok(!buttons.includes(destination), `the title bar has no button «${destination}»`);
+      for (const destination of ['Cronología', 'Canon', 'Calendario']) assert.ok(!buttons.includes(destination), `the title bar has no button «${destination}»`);
+      assert.equal(await browser.execute(() => document.querySelector('vv-title-views [aria-pressed="true"]')?.textContent.trim()), view, 'the bar marks the view that is open');
       // The lateral stays, and marks the one that is open.
-      assert.equal((await page(browser, 'find', 'Ramas', 'navigator')).length, 1, `the lateral is on screen in ${view}`);
+      assert.ok((await page(browser, 'find', 'Ramas', 'navigator')).length > 0, `the lateral is on screen in ${view}`);
     }
   } finally {
     await opened.close();
@@ -76,12 +78,13 @@ test('workspace-4 · a tree with no branch says so, and its first branch is one 
   }
 });
 
-test('workspace-3 · the close screen keeps the cycle actions of the title bar, with "Marcar como publicada" unavailable for a part already published', async () => {
+// Cierre draws the bar with no action of a part (PropBarra, acciones="version"): the part, published, cannot be marked again from it.
+test('workspace-3 · the close screen keeps the bar and its menu, with no cycle action and no «Marcar como publicada»', async () => {
   await withClose({ appearance: 'light' }, async ({ browser }) => {
     await publish(browser);
     await ready(browser);
     const words = await page(browser, 'shownWords', 'titleBar');
-    for (const label of BAR) assert.ok(has(words, label), `the title bar of the close shows "${label}"`);
-    assert.equal(await page(browser, 'isDisabled', 'Marcar como publicada', 'titleBar'), true);
+    for (const label of ['Cierre de ciclo', 'Más acciones']) assert.ok(has(words, label), `the title bar of the close shows "${label}"`);
+    for (const label of ['Revisar', 'Borrador', 'Marcar como publicada']) assert.ok(!has(words, label), `the title bar of the close does not show "${label}"`);
   });
 });

@@ -15,12 +15,23 @@ export const WRITES: Readonly<Record<string, Took>> = {
   guideViewAction: done,
   createDecision: returned,
   createRoot: returned,
+  addToRoot: returned,
+  createAdditionRoot: returned,
+  undoAddition: returned,
+  setKnows: returned,
   editVoice: returned,
   resolveAlias: returned,
   dropAlias: returned,
   keepAlias: returned,
   createTree: returned,
+  setTreeState: returned,
+  archiveTree: returned,
+  renameTree: returned,
   addBranch: returned,
+  outlineChange: returned,
+  outlineUndo: returned,
+  changeVoice: returned,
+  declineVoice: returned,
   bringInCopy: returned,
   recordVersion: returned,
   saveNamedVersion: (result) => result === 'saved',
@@ -31,6 +42,17 @@ export const WRITES: Readonly<Record<string, Took>> = {
   ignoreSpelling: done,
   changeSpelling: done,
   publishPart: done,
+  setMetricsAside: done,
+  changeDeliveries: done,
+  takeBackArrived: done,
+  phoneUnread: returned,
+  keepDraft: done,
+  takeBack: done,
+  copyPart: done,
+  writeDownDecision: done,
+  markDecision: done,
+  editNotebookEntry: done,
+  createNote: done,
 };
 
 /** The rest, and why none of them is told: they read, keep what never travels as a file, or are the sync itself. */
@@ -38,7 +60,10 @@ export const QUIET: Readonly<Record<string, string>> = {
   savePart: 'the editor tells its own saves, without reading the space again while she types',
   appearance: 'the look of this device',
   textSettings: 'the look of this device',
+  conversationsBeside: 'the look of this device',
   rebuildIndex: 'a cache',
+  libraryOrder: 'how this device lists her trees, kept in a file that does not travel',
+  trashTreeOnMac: 'syncs, and is one of `SYNCS`',
   saveTreeDraft: 'stays on this device until the tree is created',
   discardTreeDraft: 'stays on this device',
   aiEnqueue: 'the queue of requests, sent by its own flush',
@@ -50,11 +75,13 @@ export const QUIET: Readonly<Record<string, string>> = {
   resolveSyncConflict: 'the sync asks for itself after her choice',
   resolveNoteConflict: 'the sync asks for itself after her choice',
   stillTyping: 'writes nothing',
+  takeArrived: 'reads, once, what the syncs brought',
+  readingChoice: 'the readings this device last marked, in its own settings, which do not travel',
   startOver: 'leaves an empty space, whose first sync is a first copy',
 };
 
 /** The calls that sync with the Mac, or may sync before what they ask. Any of them, even one that failed halfway, may bring files. */
-export const SYNCS: readonly string[] = ['aiFlush', 'aiAsk', 'bringInAsk', 'syncWithMac'];
+export const SYNCS: readonly string[] = ['aiFlush', 'aiAsk', 'bringInAsk', 'syncWithMac', 'trashTreeOnMac'];
 
 type Call = (...args: unknown[]) => unknown;
 

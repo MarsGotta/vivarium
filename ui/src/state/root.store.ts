@@ -2,7 +2,7 @@ import { Injectable, computed, inject, resource, signal } from '@angular/core';
 import type { ProseEditor } from '../editor/prose-editor';
 import { es } from '../copy/es';
 import { mediaCopy, mediaRefusal } from '../copy/media';
-import type { Block, NewRelation, RootContext, RootMediaEdit, RootProposals, RootEdits, RootFill, RootRecordEdit, RootSummary, RootType, RootValue, RootView } from '../engine/bindings';
+import type { Block, NewRelation, RootContext, RootMediaEdit, RootProposals, RootEdits, RootFieldEdit, RootFill, RootRecordEdit, RootSummary, RootType, RootValue, RootView } from '../engine/bindings';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { type SaveResult, SaveScheduler, WINDOW_TIMERS } from '../rules/autosave';
@@ -58,6 +58,8 @@ export type FillState =
 export class RootStore {
   private readonly engine = inject(Engine);
   private readonly workId = signal<string | null>(null);
+  /** A root is on its way to the centre. */
+  readonly opening = signal(false);
   private readonly scheduler = new SaveScheduler(() => this.save(), WINDOW_TIMERS);
   private readonly fields = signal(new Map<string, string>());
   private readonly aliases = signal<string[]>([]);
@@ -77,6 +79,15 @@ export class RootStore {
   /** How each root the author has opened or changed goes to the team; the others are asked as «cuando se menciona». */
   private readonly known = signal<ReadonlyMap<string, RootContext>>(new Map());
   private readonly start = signal<NewRootStart | null>(null);
+  /** The facts the open root keeps from texts, each with where it comes from. */
+  readonly kept = resource({
+    params: () => {
+      const work = this.workId();
+      const view = this.view();
+      return work && view ? { work, root: view.summary.id, revision: view.revision } : undefined;
+    },
+    loader: ({ params }) => this.engine.rootFacts(params.work, params.root),
+  });
   readonly draft = computed(() => this.start()?.kind ?? null);
   /** Opens a new root's form again, in its work: the store of the work, which knows the way, gives it. */
   comeBackTo: ((work: string, start: NewRootStart) => unknown) | null = null;
@@ -134,6 +145,8 @@ export class RootStore {
   readonly kitName = signal('');
   readonly issue = signal<'open' | 'create' | 'conflict' | 'save' | 'move' | null>(null);
   readonly unsaved = signal(false);
+  /** What she wrote in the root is on its way to its file. */
+  readonly saving = signal(false);
   /** Why a picture or a file was not added, in one calm line; none while all goes well. */
   readonly mediaNotice = signal<string | null>(null);
   readonly displayedAliases = computed(() => [...new Set([...(this.view()?.summary.aliases ?? []), ...this.aliases()])]);
@@ -180,12 +193,24 @@ export class RootStore {
   async open(id: string): Promise<void> {
     const workId = this.workId();
     if (!workId) return;
+    this.opening.set(true);
     try {
       const view = await this.engine.openRoot(workId, id);
       this.show(view);
     } catch {
       this.issue.set('open');
+    } finally {
+      this.opening.set(false);
     }
+  }
+
+  /** Other programs changed the files of these roots, and gave some another place: the list is read again, and so is the open one unless she has words of her own in it. */
+  async followFolder(ids: readonly string[], moved: ReadonlyMap<string, string>): Promise<void> {
+    this.catalogue.reload();
+    const open = this.view()?.summary.id;
+    const id = open && (moved.get(open) ?? open);
+    if (!id || !ids.includes(id) || this.scheduler.unsaved || this.busy()) return;
+    await this.open(id);
   }
 
   async discardAndReload(): Promise<void> {
@@ -350,6 +375,27 @@ export class RootStore {
       return true;
     } catch {
       this.issue.set('save');
+      return false;
+    }
+  }
+
+  /**
+   * Changes fields of a root from a view inside a text. When that root is the open one, what she wrote in it is saved first and
+   * its page is read again, so that the two never write over each other.
+   */
+  async reviseFields(rootId: string, revision: string, fields: RootFieldEdit[]): Promise<boolean> {
+    const workId = this.workId();
+    if (!workId) return false;
+    const open = this.view()?.summary.id === rootId;
+    if (open && !(await this.flush())) return false;
+    try {
+      const saved = await this.engine.setRootFields(workId, rootId, open ? this.view()!.revision : revision, fields);
+      this.updateCatalogue(saved.summary);
+      if (open) this.show(saved);
+      return true;
+    } catch {
+      this.issue.set('save');
+      this.catalogue.reload();
       return false;
     }
   }
@@ -685,6 +731,7 @@ export class RootStore {
       return 'saved';
     }
     this.savingRecords = records;
+    this.saving.set(true);
     try {
       const changes: RootEdits = { blocks, fields: [...fields].map(([key, value]) => ({ key, value })), aliases, records, ...(this.confirming ? { confirm: true } : {}) };
       const saved = await this.engine.saveRoot(workId, view.summary.id, view.revision, changes);
@@ -698,6 +745,7 @@ export class RootStore {
       return this.refused(error);
     } finally {
       this.savingRecords = [];
+      this.saving.set(false);
     }
   }
 

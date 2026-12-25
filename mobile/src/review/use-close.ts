@@ -11,6 +11,7 @@ import { refusalText } from '../model/ai';
 import { newRequestId } from '../model/ai-client';
 import { closeAway, closeCall, type CloseReply, type CloseStep } from '../model/close';
 import { ai as aiWords, close as words } from '../model/copy';
+import type { Outcome } from '../model/waits';
 
 /** How often the screen asks how the preparation goes. */
 const FOLLOW_MS = 3_000;
@@ -22,6 +23,9 @@ interface Place {
   /** Saves what she typed, so that the sync before a step carries it. */
   readonly saver?: RefObject<{ flush(): Promise<unknown> } | null>;
 }
+
+/** How a step ended: the Mac did it, the screen moved on, or why not. */
+type Ended = 'done' | 'gone' | { readonly why: string };
 
 /** Why the Mac did not carry out a step, in the desktop's words where it has them. */
 function whyNot(step: CloseStep, reason: string): string {
@@ -48,62 +52,70 @@ export function useClose({ visible, work, part, saver }: Place) {
   const unanswered = useRef(new Map<string, string>());
 
   const ask = useCallback(
-    async (step: CloseStep, syncFirst: boolean): Promise<boolean> => {
-      if (!client) return false;
+    async (step: CloseStep, syncFirst: boolean): Promise<Ended> => {
+      if (!client) return 'gone';
       const asked = `${work}/${part}`;
       const key = `${asked} ${JSON.stringify(step)}`;
       const id = step.kind === 'read' ? '' : (unanswered.current.get(key) ?? newRequestId());
       if (id) unanswered.current.set(key, id);
       const got = await client.ask(closeCall(work, part, id, step), syncFirst);
       if (got.kind === 'reply') unanswered.current.delete(key);
-      if (place.current !== asked) return false;
+      if (place.current !== asked) return 'gone';
       if (got.kind === 'reply' && got.reply.type === 'close') {
         setAnswer(got.reply);
-        return true;
+        return 'done';
       }
-      setTrouble(got.kind === 'away' ? words.standing.away : whyNot(step, got.reply.type === 'refused' ? got.reply.reason : 'bad'));
-      return false;
+      return { why: got.kind === 'away' ? words.standing.away : whyNot(step, got.reply.type === 'refused' ? got.reply.reason : 'bad') };
     },
     [client, work, part],
   );
+  /** Says why under the list, where no button of its own can. */
+  const tell = useCallback((ended: Ended): boolean => {
+    if (typeof ended === 'object') setTrouble(ended.why);
+    return ended === 'done';
+  }, []);
+
+  /** The close as the Mac holds it, over her latest text. */
+  const read = useCallback(async () => {
+    setTrouble(null);
+    await saver?.current?.flush();
+    tell(await ask({ kind: 'read' }, true));
+  }, [ask, saver, tell]);
 
   // Opening the screen, or the Mac coming back while it is open: the close as the Mac holds it, over her latest text.
   useEffect(() => {
     setAnswer(null);
     setTrouble(null);
-    if (!here) return;
-    void (async () => {
-      await saver?.current?.flush();
-      await ask({ kind: 'read' }, true);
-    })();
-  }, [here, ask, saver]);
+    if (here) void read();
+  }, [here, read]);
 
   // While the Mac's team prepares it, the screen asks again by itself.
   const running = answer?.running === true;
   useEffect(() => {
     if (!running || !here) return undefined;
     const again = async () => {
-      if (await ask({ kind: 'read' }, false)) setTrouble(null);
+      if (tell(await ask({ kind: 'read' }, false))) setTrouble(null);
       setRound((count) => count + 1);
     };
     const timer = setTimeout(() => void again(), FOLLOW_MS);
     return () => clearTimeout(timer);
-  }, [running, round, here, ask]);
+  }, [running, round, here, ask, tell]);
 
   /** Carries out steps one after the other until one is not taken, then reads the close as it was left. */
   const carry = useCallback(
-    async (steps: readonly CloseStep[]): Promise<boolean> => {
-      if (saving) return false;
+    async (steps: readonly CloseStep[]): Promise<Ended> => {
+      if (saving) return 'gone';
       setSaving(true);
       setTrouble(null);
       try {
         for (const [index, step] of steps.entries()) {
-          if (await ask(step, index === 0)) continue;
+          const ended = await ask(step, index === 0);
+          if (ended === 'done') continue;
           // The Mac may have carried it out although its answer did not come.
           await ask({ kind: 'read' }, false);
-          return false;
+          return ended;
         }
-        return true;
+        return 'done';
       } finally {
         setSaving(false);
         // The Mac wrote it: a sync brings it here.
@@ -114,19 +126,22 @@ export function useClose({ visible, work, part, saver }: Place) {
   );
 
   const decide = useCallback(
-    (ids: readonly string[], choice: CloseDecision) => carry(ids.map((proposalId) => ({ kind: 'decide', proposalId, choice }))),
-    [carry],
+    async (ids: readonly string[], choice: CloseDecision) => tell(await carry(ids.map((proposalId) => ({ kind: 'decide', proposalId, choice })))),
+    [carry, tell],
   );
-  const prepare = useCallback(() => carry([{ kind: 'prepare' }]), [carry]);
+  const prepare = useCallback(async (): Promise<Outcome> => {
+    const ended = await carry([{ kind: 'prepare' }]);
+    return typeof ended === 'object' ? { failed: ended.why } : undefined;
+  }, [carry]);
   const finish = useCallback(async (): Promise<boolean> => {
     if (answer?.close.proposals.some((item) => item.status === 'pending')) {
       setTrouble(es.cycleClose.pendingBeforeFinish);
       return false;
     }
-    return carry([{ kind: 'finish' }]);
-  }, [answer, carry]);
+    return tell(await carry([{ kind: 'finish' }]));
+  }, [answer, carry, tell]);
 
-  return { answer, trouble: away ?? trouble, saving, decide, prepare, finish };
+  return { answer, trouble: away ?? trouble, away: away !== null, saving, read, decide, prepare, finish };
 }
 
 export type CloseController = ReturnType<typeof useClose>;

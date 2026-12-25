@@ -10,6 +10,7 @@ import { type SaidChoice } from './root-scene-detail';
 import { TogetherList } from './root-together-list';
 import { type LatestScene, TogetherLatest } from './root-together-latest';
 import { WorkStore } from '../../state/work.store';
+import { Wait } from '../../shared/wait';
 
 /**
  * The three latest scenes together, newest first, each from a different chapter while there are enough chapters (fix pass S44): three
@@ -34,7 +35,7 @@ function latestThree(newest: readonly LatestScene[], parents: ReadonlyMap<string
 @Component({
   selector: 'vv-root-together',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, PresenceCheck, TogetherLatest, TogetherList],
+  imports: [KiButton, PresenceCheck, TogetherLatest, TogetherList, Wait],
   templateUrl: './root-together.html',
   styleUrl: './root-together.css',
 })
@@ -65,6 +66,7 @@ export class RootTogether {
     return { ...found, parts, scenes: parts.reduce((all, part) => all + part.scenes.filter((scene) => !scene.setAside).length, 0) };
   });
   protected readonly loading = computed(() => this.report.isLoading());
+  protected readonly unavailable = computed(() => (this.report.error() ? this.copy.unavailable : null));
   protected readonly failed = signal(false);
   /** The complete list of scenes, each with its menu: the detail the strip and the latest three lead to. */
   protected readonly all = signal(false);
@@ -155,10 +157,6 @@ export class RootTogether {
 
   protected failedText(): string {
     return this.failed() ? this.copy.said.failed : '';
-  }
-
-  protected pendingText(): string {
-    return this.loading() ? this.copy.loading : this.copy.unavailable;
   }
 
   /** What the author chose in a scene's menu is written in the scene's marker, and the scenes are read again. */

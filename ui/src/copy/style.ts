@@ -1,4 +1,4 @@
-// The author's rules for their writing: preferences, caps and what Comprobar says against them.
+// The author's rules for their writing: preferences, caps and what Revisar says against them.
 // Re-exported by `es.ts`: every string is still read as `es.<namespace>.<key>`.
 export const styleCopy = {
   rules: {
@@ -41,7 +41,7 @@ export const styleCopy = {
   },
   caps: {
     title: 'Topes y dialecto',
-    intro: 'Lo que no quieres pasar al escribir. Vivarium lo comprueba sin IA y te lo dice en Comprobar, con la frase y el párrafo. Nada se bloquea.',
+    intro: 'Lo que no quieres pasar al escribir. Vivarium lo comprueba sin IA y te lo dice en Revisar, con la frase y el párrafo. Nada se bloquea.',
     everywhere: 'Todas mis obras',
     everywhereHint: 'Valen para cada obra; la sección de la obra manda sobre esta.',
     work: 'Solo en {title}',

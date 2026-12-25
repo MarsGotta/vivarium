@@ -1,0 +1,42 @@
+@if (!target.hasValue()) {
+  <div class="vv-ar-b"><vv-wait shape="entries" [label]="copy.keepAs" [failed]="target.error() ? copy.failed : null" (retry)="target.reload()" /></div>
+} @else if (conflict(); as taken) {
+  <vv-conflict-step [field]="taken.field" [inSheet]="inSheet()" [inText]="inText()" [answers]="answers()" [(answer)]="answer" [busy]="busy()"
+    (next)="resolve()" (closed)="closed.emit()" />
+} @else {
+  <div class="vv-ar-b">
+    <div role="radiogroup" [attr.aria-label]="copy.keepAs">
+      <span class="vv-ar-lab">{{ copy.keepAs }}</span>
+      @for (one of offered(); track one) {
+        <button type="button" class="vv-ar-r" role="radio" [vvFocus]="choice() === one" [attr.tabindex]="choice() === one ? 0 : -1"
+          [attr.aria-checked]="choice() === one" [attr.data-on]="choice() === one ? '' : null" (click)="choice.set(one)">
+          <i></i><span>{{ labels()[one].label }}@if (labels()[one].help) {<small>{{ labels()[one].help }}</small>}</span>
+        </button>
+        @if (choice() === one && (one === 'field' || one === 'learns')) {
+          <vv-keep-options [kind]="one" [fields]="fields()" [knowers]="knowers()" [(field)]="field" [(who)]="who" [(suspects)]="suspects" />
+        }
+      }
+    </div>
+    @if (choice() === 'field') {
+      <label class="what">
+        <span class="vv-ar-lab">{{ copy.text }}</span>
+        <textarea class="vv-ar-inp" rows="2" [value]="text()" (input)="text.set(read($event))"></textarea>
+        <span class="vv-meta">{{ copy.textHelp }}</span>
+      </label>
+    }
+    @if (choice() === 'learns') {
+      <span class="vv-meta">{{ since() }}</span>
+    } @else if (choice() !== 'alias') {
+      <vv-source-line [label]="options().source" [draft]="options().draft" />
+    }
+    @if (failed()) {
+      <p class="vv-meta" role="alert">{{ copy.failed }}</p>
+    }
+  </div>
+  <div class="vv-ar-f">
+    <ki-button variant="primary" size="sm" [waits]="busy()" (click)="add(false)">{{ choice() === 'alias' ? copy.addAlias : copy.add }}</ki-button>
+    @if (choice() === 'field' || choice() === 'quote') {
+      <ki-button variant="quaternary" size="sm" (click)="add(true)">{{ copy.addAndOpen }}</ki-button>
+    }
+  </div>
+}

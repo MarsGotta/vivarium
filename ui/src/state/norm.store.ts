@@ -1,258 +1,295 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
-import type { IndexedCraft, NormKind, NormSlip } from '../engine/bindings';
+import type { SpellingTarget } from '../editor/spelling-marks';
+import type { IndexedCraft, NormSlip } from '../engine/bindings';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
-import { ConsistencyStore } from './consistency.store';
+import { isPlain } from '../rules/correction';
+import { type PassagePiece, passageNow } from '../rules/passage';
 import { EditorBridge } from './editor-bridge';
+import { SpellingStore } from './spelling.store';
 import { type Loaded, WorkStore } from './work.store';
 
-/** The check of one branch: the bytes it read, the slips it found, and whether the text has moved on. */
+/** What the check read of the open part, and the edit of the author it belongs to. */
 interface NormState {
-  loaded: Loaded;
-  checkedAt: number;
-  slips: NormSlip[];
-  craft: IndexedCraft;
+  readonly loaded: Loaded;
+  readonly serial: number;
+  readonly slips: readonly NormSlip[];
+  readonly craft: IndexedCraft;
   /** Whether the engine wrote the check to the decision log. */
-  recorded: boolean;
-  stale: boolean;
+  readonly recorded: boolean;
 }
 
+/** One of the things «Uno a uno» goes through, with the sentence it is in. */
+export type NormStep = { readonly passage: readonly PassagePiece[]; readonly key: string } & (
+  | { readonly kind: 'spelling'; readonly target: SpellingTarget; readonly correction: string }
+  | { readonly kind: 'norm'; readonly slip: NormSlip });
+
+const nameOf = (kind: string, passage: readonly PassagePiece[]): string => `${kind}:${passageNow(passage)}`;
+
 /**
- * The norm check: "Comprobar" reads the branch as saved and marks its slips; "Arreglar" fixes them in
- * one change the author can undo. The engine records every check in the work's decision log. Any edit
- * after the check, or a change from outside, makes the result stale; opening another branch closes it.
+ * «Revisar», what needs no AI: the misspellings, the slips of the norm and the craft of the open part, read at once when the
+ * panel opens and again by itself each time the text is saved. «Arreglar» corrects them in one change the author can undo.
+ * Another branch closes the panel.
  */
 @Injectable({ providedIn: 'root' })
 export class NormStore {
   private readonly engine = inject(Engine);
   private readonly work = inject(WorkStore);
-  private readonly consistency = inject(ConsistencyStore);
+  private readonly spelling = inject(SpellingStore);
   private readonly bridge = inject(EditorBridge);
 
   private readonly state = signal<NormState | null>(null);
-
-  /** Whether the check panel is open. */
-  readonly open = computed(() => this.state() !== null);
-  /** Whether the part changed since the check, so the panel asks for a new check and offers no fix. */
-  readonly stale = computed(() => this.state()?.stale ?? false);
-  /** The slips still on offer: none once the result is stale. */
-  readonly slips = computed(() => {
-    const current = this.state();
-    return current !== null && !current.stale ? current.slips : [];
-  });
-  /** How many slips the check found, for the panel's line and its fix button. */
-  readonly count = computed(() => this.slips().length);
-  /** The slip «Uno a uno» is on, by its position in the list; null while the author is not going through them. */
+  private readonly corrections = signal<readonly { target: SpellingTarget; correction: string }[]>([]);
+  /** What she said «Dejar así» to, for as long as the app is open. */
+  private readonly left = signal<ReadonlySet<string>>(new Set());
   private readonly position = signal<number | null>(null);
-  readonly step = computed(() => {
-    const at = this.position();
-    const total = this.count();
+  /** A correction is on its way to the file. */
+  readonly fixing = signal(false);
+  /** The last correction could not be made; the text is as it was. */
+  readonly failed = signal(false);
+  private round = 0;
+  /** The reading that counts now. */
+  private latest: Promise<boolean> = Promise.resolve(false);
+
+  /** Whether the panel is open. */
+  readonly open = computed(() => this.state() !== null);
+  /** The craft of the part (rhythm, dialogue, what repeats), computed in the engine without AI. */
+  readonly craft = computed(() => this.state()?.craft ?? null);
+  /** Whether the check she asked for could not be written to the decision log, so the panel says so. */
+  readonly unrecorded = computed(() => this.state()?.recorded === false);
+  /** Nothing is corrected in a part whose text is locked, or while an earlier version is on screen. */
+  readonly canFix = computed(() => !this.work.locked() && !this.work.reading());
+
+  private readonly spelled = computed<readonly NormStep[]>(() => this.corrections().flatMap(({ target, correction }) => {
+    const passage = this.bridge.editor?.spelledPassage(target, correction);
+    return passage ? [{ kind: 'spelling', target, correction, passage, key: nameOf('spelling', passage) } as const] : [];
+  }));
+  private readonly norms = computed<readonly NormStep[]>(() => (this.state()?.slips ?? []).flatMap((slip) => {
+    const passage = this.bridge.editor?.normPassage(slip);
+    return passage ? [{ kind: 'norm', slip, passage, key: nameOf(slip.kind, passage) } as const] : [];
+  }));
+  /** Everything there is to correct, the misspellings first, without what she left as it is. */
+  readonly steps = computed(() => [...this.spelled(), ...this.norms()].filter(({ key }) => !this.left().has(key)));
+  /** How many slips of the norm there are. */
+  readonly slips = computed(() => this.steps().filter(({ kind }) => kind === 'norm').length);
+  /** How many misspellings there are: also the ones the checker has no correction for. */
+  readonly misspelled = computed(() => {
+    const left = this.spelled().filter(({ key }) => this.left().has(key)).length;
+    return Math.max(0, this.spelling.pending() - left);
+  });
+  /** What one press corrects: every slip of the norm, and the misspellings that are plainly a slip of a common word. */
+  readonly plain = computed(() => this.steps().filter((step) => step.kind === 'norm' || isPlain(step.target.word, step.correction)));
+  /** What «Uno a uno» is on, by its place in the list; null while she is not going through them. */
+  readonly at = computed(() => {
+    const [at, total] = [this.position(), this.steps().length];
     return at === null || total === 0 ? null : Math.min(at, total - 1);
   });
 
-  /** Whether the check could not be written to the decision log, so the panel says so. A stale result says nothing. */
-  readonly unrecorded = computed(() => {
-    const current = this.state();
-    return current !== null && !current.stale && !current.recorded;
-  });
-
-  /** The craft of the checked part (rhythm, dialogue, what repeats), computed in the engine without AI. */
-  readonly craft = computed(() => this.state()?.craft ?? null);
-
   constructor() {
-    // The author edited the text: the check no longer describes what is on screen.
+    // What she types ends «Uno a uno», so that nothing moves the text under her hands.
     effect(() => {
       this.work.editSerial();
-      untracked(() => this.markStale());
+      untracked(() => this.typed());
     });
-    // A branch was loaded: another one closes the check, the same one reloading means it changed.
+    // The text was saved: the panel reads it again by itself.
+    effect(() => {
+      this.work.savedSerial();
+      untracked(() => { if (this.open()) void this.read(false); });
+    });
     effect(() => {
       const loaded = this.work.loaded();
       untracked(() => this.onLoaded(loaded));
     });
-  }
-
-  /** "Comprobar": save any typing not yet saved, then check the part as saved. The engine records the check. */
-  async check(): Promise<void> {
-    const work = this.work.work();
-    const loaded = this.work.loaded();
-    if (!work || !loaded) return;
-    if (!(await this.work.flushPending())) return;
-    if (this.work.work()?.id !== work.id || this.work.loaded() !== loaded) return;
-    // The check is async; the author may type before the result arrives. Capture the editor's
-    // revision here so a late result is dropped when the text has moved on.
-    const checkedAt = this.work.editSerial();
-    this.position.set(null);
-    const checked = await this.runCheck(work.id, loaded, checkedAt);
-    // A kit with no consistency lens (a poem keeps no facts to hold against the text) has no such pass to start.
-    if (checked?.view.publishable && work.reviewLenses.some((lens) => lens.consistency)) void this.consistency.start(work.id, checked);
-  }
-
-  /** «Comprobar la consistencia»: the AI reads the checked part against what was published, when the author asks for it. */
-  async checkConsistency(): Promise<void> {
-    const work = this.work.work();
-    const current = this.state();
-    if (!work || !current || current.stale || !current.loaded.view.publishable) return;
-    await this.consistency.start(work.id, current.loaded);
-  }
-
-  /** «Uno a uno»: the first slip is marked and brought into view; «Siguiente» and «Anterior» move to the others. */
-  oneByOne(): void {
-    if (this.count() === 0) return;
-    this.position.set(0);
-    this.show();
-  }
-
-  /** The next slip, and the first again after the last. */
-  next(): void {
-    this.moveBy(1);
-  }
-
-  /** The previous slip, and the last after the first. */
-  previous(): void {
-    this.moveBy(-1);
-  }
-
-  /** The author is done going through them: the underlines stay, none of them is the current one. */
-  endSteps(): void {
-    this.position.set(null);
-    this.show();
-  }
-
-  private moveBy(delta: number): void {
-    const at = this.step();
-    const total = this.count();
-    if (at === null || total === 0) return;
-    this.position.set((at + delta + total) % total);
-    this.show();
-  }
-
-  /** The kind and the change of the slip the author is on: «Raya de diálogo: «-Esta» → «—Esta»». */
-  readonly change = signal<{ kind: NormKind; before: string; after: string } | null>(null);
-
-  private show(): void {
-    const current = this.state();
-    if (!current || current.stale) return;
-    const step = this.step();
-    this.bridge.editor?.markNorm(current.slips, step);
-    const slip = step === null ? undefined : current.slips[step];
-    const change = slip ? this.bridge.editor?.normChange(slip) : null;
-    this.change.set(slip && change ? { kind: slip.kind, ...change } : null);
-  }
-
-  /**
-   * "Arreglar": fix every slip over the bytes the check read, then read the part again. A stale result
-   * is never fixed: typing not yet saved would leave the file's revision unchanged, so only this guard
-   * keeps the old offsets off the new text. The engine's own revision check covers outside changes. With `only`, the position
-   * of one slip in the list, that slip alone is fixed and «Uno a uno» goes on from where it was.
-   */
-  async fix(only: number | null = null): Promise<void> {
-    // Another operation on the part (a save, a restore) is running: the fix is made as soon as it ends, not dropped.
-    if (!this.work.editorFree() && !(await this.work.untilEditorFree())) return;
-    const ready = this.fixable();
-    if (!ready) return;
-    const { current, work, editor } = ready;
-    const { loaded } = current;
-    const branchId = loaded.view.id;
-    const edits = this.work.editSerial();
-    const slips = this.toFix(current, only);
-    if (slips.length === 0) return;
-    // One slip goes as the check gave it, so the engine finds that very one again: a position in the list could name another after a rule changed.
-    const fix = { placements: editor.normCommentPlacements(slips), only: only === null ? null : (slips[0] ?? null) };
-    // Autosave waits from the engine's write to the editor's change, so a save cannot cross the fix. Typing is not stopped: a key
-    // typed meanwhile keeps the editor's text, the result goes stale and the next save writes what the author typed.
-    let fixed = false;
-    await this.work.whileEngineWrites(async () => {
-      if (this.textMovedOn(current, edits) || this.bridge.editor !== editor) return;
-      const receipt = await this.engine.fixNorm(work.id, branchId, loaded.revision, fix).catch((error: unknown) => this.fixRefused(error));
-      if (!receipt) return;
-      // The file holds the fix now, so the editor's base moves to it either way: the next save is not an outside edit.
-      this.work.writtenOutsideSave(branchId, receipt.revision, receipt.readingMinutes);
-      // Apply it to the editor only while the editor still holds the very text the check read: another part reuses the
-      // block ids, and the old slips would land on the wrong characters.
-      if (this.textMovedOn(current, edits) || this.bridge.editor !== editor) {
-        this.markStale();
-        return;
-      }
-      editor.applyNormFix(slips);
-      fixed = true;
+    effect(() => {
+      this.spelling.marked();
+      if (this.open()) untracked(() => void this.loadCorrections());
     });
-    if (fixed) await this.checkAgain(work.id, loaded, edits, only);
+    effect(() => this.draw());
   }
 
-  /** What a fix needs: a fresh result for the text the editor holds, a work and the editor; nothing when any is missing. */
-  private fixable(): { current: NormState; work: NonNullable<ReturnType<WorkStore['work']>>; editor: NonNullable<EditorBridge['editor']> } | null {
-    const current = this.state();
-    const work = this.work.work();
-    const editor = this.bridge.editor;
-    if (!current || current.stale || !work || !editor || this.textMovedOn(current, current.checkedAt)) return null;
-    return { current, work, editor };
-  }
-
-  /** The slips a fix takes: all of them, or the one `only` names in the check's list. */
-  private toFix(current: NormState, only: number | null): NormSlip[] {
-    return only === null ? current.slips : current.slips.slice(only, only + 1);
-  }
-
-  /** The part is read again after a fix; going one by one goes on from where it was, and a fix of all of them ends it. */
-  private async checkAgain(workId: string, loaded: Loaded, edits: number, only: number | null): Promise<void> {
-    if (only === null) this.position.set(null);
-    await this.runCheck(workId, loaded, edits);
-  }
-
-  /** A fix the engine refused: an outside change makes the result stale; anything else leaves it as it was. */
-  private fixRefused(error: unknown): null {
-    if (error instanceof EngineError && error.code === 'externalEditConflict') this.markStale();
-    return null;
-  }
-
-  /** Whether the editor no longer holds the text the check read: another result, another part, a reload or an edit. */
-  private textMovedOn(current: NormState, edits: number): boolean {
-    return (
-      this.state() !== current ||
-      this.work.loaded() !== current.loaded ||
-      this.work.editSerial() !== edits
-    );
+  /** «Revisar»: saves any typing not yet saved and reads the part. The engine notes that she asked. */
+  async show(): Promise<void> {
+    this.position.set(null);
+    if (await this.work.flushPending()) await this.read(true);
   }
 
   /** The panel's close button. */
   close(): void {
+    this.round += 1;
+    this.latest = Promise.resolve(false);
     this.position.set(null);
     this.state.set(null);
+    this.failed.set(false);
     this.bridge.editor?.clearNorm();
   }
 
-  private async runCheck(workId: string, checked: Loaded, checkedAt: number): Promise<Loaded | undefined> {
-    const report = await this.engine.checkNorm(workId, checked.view.id).catch(() => null);
-    if (!report || this.work.current()?.id !== checked.view.id) return;
-    // The author may have typed while the check ran: the result belongs to the text as it was,
-    // and accepting it would offer fixes with offsets that no longer match.
-    if (this.work.editSerial() !== checkedAt) {
-      this.markStale();
-      return;
-    }
-    const loaded = await this.work.showCheckedRevision(workId, checked, report.revision);
-    if (!loaded || this.work.loaded() !== loaded || this.work.editSerial() !== checkedAt) {
-      this.markStale();
-      return;
-    }
-    this.state.set({ loaded, checkedAt, slips: report.slips, craft: report.craft, recorded: report.recorded, stale: false });
-    this.show();
-    return loaded;
+  /** «Uno a uno»: the first one is marked and brought into view. */
+  oneByOne(): void {
+    if (this.steps().length) this.position.set(0);
   }
 
-  private markStale(): void {
-    const current = this.state();
-    if (!current || current.stale) return;
+  /** She is done going through them. */
+  endSteps(): void {
     this.position.set(null);
-    this.state.set({ ...current, stale: true });
-    this.bridge.editor?.clearNorm();
+  }
+
+  /** «Dejar así»: what she is on stays as she wrote it, and the next one comes. */
+  leave(): void {
+    const step = this.steps()[this.at() ?? -1];
+    if (!step) return;
+    this.left.update((left) => new Set(left).add(step.key));
+    if (!this.steps().length) this.endSteps();
+  }
+
+  /** «Arreglar»: only what she is on, and the next one comes. */
+  async fixCurrent(): Promise<void> {
+    const at = this.at();
+    const step = this.steps()[at ?? -1];
+    if (!step) return;
+    await this.fix(({ key }) => key === step.key);
+    this.position.set(this.steps().length ? at : null);
+  }
+
+  /** «Arreglar los N», and «Arreglar las que quedan»: all that is plain, in one change that is undone at once. */
+  async fixAll(): Promise<void> {
+    this.endSteps();
+    const plain = new Set(this.plain().map(({ key }) => key));
+    await this.fix(({ key }) => plain.has(key));
+  }
+
+  /**
+   * Corrects over the bytes the check read. The engine writes what the norm changes; the corrected words are the editor's own
+   * edit, in the same step of its history. Its revision check covers a change from outside.
+   */
+  private async fix(chosen: (step: NormStep) => boolean): Promise<void> {
+    if (!this.canFix() || this.fixing()) return;
+    this.fixing.set(true);
+    this.failed.set(false);
+    try {
+      this.failed.set(!(await this.correct(chosen)));
+    } catch {
+      this.failed.set(true);
+    } finally {
+      this.fixing.set(false);
+    }
+  }
+
+  /** Whether what was chosen is corrected now: nothing left to correct counts too. */
+  private async correct(chosen: (step: NormStep) => boolean): Promise<boolean> {
+    if (!(await this.settled())) return false;
+    const { state, editor } = { state: this.state(), editor: this.bridge.editor };
+    const work = this.work.work();
+    if (!state || !editor || !work) return false;
+    const steps = this.steps().filter(chosen);
+    const slips = steps.flatMap((step) => (step.kind === 'norm' ? [step.slip] : []));
+    const words = steps.flatMap((step) => (step.kind === 'spelling' ? [step] : []));
+    if (!steps.length) return true;
+    let done = false;
+    const whole = slips.length === state.slips.length;
+    // Autosave waits from the engine's write to the editor's change, so a save cannot cross the fix. Typing is not stopped: a key
+    // typed meanwhile keeps the editor's text, and the next save writes what the author typed.
+    await this.work.whileEngineWrites(async () => {
+      if (this.movedOn(state) || (slips.length && !(await this.writeNorm(work.id, state, slips, whole)))) return;
+      // Applied only while the editor still holds the very text the check read: another part reuses the block ids.
+      if (this.movedOn(state) || this.bridge.editor !== editor) return;
+      editor.applyNormFix(slips, words);
+      done = true;
+    });
+    if (!words.length) await this.read(false);
+    return done;
+  }
+
+  private async writeNorm(workId: string, state: NormState, slips: readonly NormSlip[], whole: boolean): Promise<boolean> {
+    const branchId = state.loaded.view.id;
+    const placements = this.bridge.editor?.normCommentPlacements(slips) ?? [];
+    const receipt = await this.engine.fixNorm(workId, branchId, state.loaded.revision, { placements, only: whole ? null : slips })
+      .catch((error: unknown) => {
+        if (error instanceof EngineError && error.code === 'externalEditConflict') void this.read(false);
+        return null;
+      });
+    // The file holds the fix now, so the editor's base moves to it: the next save is not an outside edit.
+    if (receipt) this.work.writtenOutsideSave(branchId, receipt.revision, receipt.readingMinutes);
+    return receipt !== null;
+  }
+
+  /** The panel describes the text on screen: what was typed since is saved and read first. False when that cannot be. */
+  private async settled(): Promise<boolean> {
+    if (!this.work.editorFree() && !(await this.work.untilEditorFree())) return false;
+    const state = this.state();
+    if (state && !this.movedOn(state)) return true;
+    return (await this.work.flushPending()) && (await this.read(false));
+  }
+
+  private movedOn(state: NormState): boolean {
+    return this.work.loaded() !== state.loaded || this.work.editSerial() !== state.serial;
+  }
+
+  /** Reads the saved part. When another reading takes its place meanwhile, as a save starts one by itself, that one answers for both. */
+  private async read(noted: boolean): Promise<boolean> {
+    let turn = (this.latest = this.readOnce(noted));
+    let kept = await turn;
+    while (this.latest !== turn) {
+      turn = this.latest;
+      kept = await turn;
+    }
+    return kept;
+  }
+
+  /** A result that comes after more typing, or after another reading, is let go: the next save reads again. */
+  private async readOnce(noted: boolean): Promise<boolean> {
+    const round = (this.round += 1);
+    const [work, checked, serial] = [this.work.work(), this.work.loaded(), this.work.editSerial()];
+    if (!work || !checked || this.work.savedSerial() !== serial) return false;
+    const report = await this.engine.checkNorm(work.id, checked.view.id, noted).catch(() => null);
+    if (!report || round !== this.round) return false;
+    const loaded = await this.work.showCheckedRevision(work.id, checked, report.revision);
+    if (!loaded || round !== this.round) return false;
+    return this.keep({ loaded, serial, slips: report.slips, craft: report.craft, recorded: report.recorded }, noted);
+  }
+
+  /** What was read is shown while it is still what she sees. */
+  private keep(next: NormState, noted: boolean): boolean {
+    if (this.movedOn(next)) return false;
+    // Only the check she asked for is noted: the ones that follow keep what that one said.
+    this.state.set(noted ? next : { ...next, recorded: this.state()?.recorded ?? true });
+    return true;
+  }
+
+  /** How many misspellings and slips the open part has, asked for outside the panel; nothing when they cannot be read. */
+  async count(branchId: string): Promise<{ misspelled: number; slips: number }> {
+    const work = this.work.work();
+    if (!work || this.work.loaded()?.view.id !== branchId) return { misspelled: 0, slips: 0 };
+    if (this.open()) return { misspelled: this.misspelled(), slips: this.slips() };
+    const report = await this.engine.checkNorm(work.id, branchId, false).catch(() => null);
+    return { misspelled: this.spelling.pending(), slips: report?.slips.length ?? 0 };
+  }
+
+  /** The correction of each marked word, asked of the checker once a word. */
+  private async loadCorrections(): Promise<void> {
+    const editor = this.bridge.editor;
+    const found = await Promise.all((editor?.spellingTargets() ?? []).map(async (target) => ({ target, correction: await this.spelling.correction(target.word) })));
+    if (editor !== this.bridge.editor) return;
+    this.corrections.set(found.flatMap(({ target, correction }) => (correction === null ? [] : [{ target, correction }])));
+  }
+
+  /** Underlines the slips, with what she is on apart and in view. */
+  private draw(): void {
+    const state = this.state();
+    const step = this.steps()[this.at() ?? -1];
+    const slips = this.steps().flatMap((item) => (item.kind === 'norm' ? [item.slip] : []));
+    if (!state || untracked(() => this.movedOn(state))) return;
+    this.bridge.editor?.markNorm(slips, !step ? null : step.kind === 'norm' ? step.slip : step.target);
+  }
+
+  private typed(): void {
+    const state = this.state();
+    if (state && this.work.editSerial() !== state.serial) this.endSteps();
   }
 
   private onLoaded(loaded: Loaded | null): void {
-    const current = this.state();
-    if (!current) return;
-    if (!loaded || loaded.view.id !== current.loaded.view.id) this.close();
-    else if (loaded !== current.loaded) this.markStale();
+    const state = this.state();
+    if (!state) return;
+    if (!loaded || loaded.view.id !== state.loaded.view.id) this.close();
+    else if (loaded !== state.loaded) void this.read(false);
   }
 }

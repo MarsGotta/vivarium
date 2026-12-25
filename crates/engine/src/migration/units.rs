@@ -1729,7 +1729,7 @@ impl Planner<'_> {
 
     /// The notebook entry of one group of phrases that share a reason. The kind comes from the label the
     /// list gave or, failing that, the words of the reason; the phrases stay with the entry whatever the
-    /// kind, so Comprobar goes on warning about them.
+    /// kind, so Revisar goes on warning about them.
     fn decision_write(
         &mut self,
         config: &crate::kit::DecisionsConfig,

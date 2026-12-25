@@ -217,7 +217,7 @@ fn check_file(known: &mut Space<'_>, root: &Path, file: &Path) -> Option<LinkFil
 
 /// What a file is called for the author, never its path: the title of its front matter, its first
 /// heading, or its file name in words.
-fn title_of(source: &str, body: &str, file: &Path) -> String {
+pub(crate) fn title_of(source: &str, body: &str, file: &Path) -> String {
     let titled = RootHeader::read(split(source).front)
         .and_then(|header| header.text("title").map(str::to_owned));
     let heading = || {
@@ -327,7 +327,15 @@ fn place_of(root: &Path, file: &Path) -> (Option<String>, PlaceKind, String) {
     if !is_work(root, work) {
         return (None, PlaceKind::File, whole);
     }
-    let kind = if tree::document_kind(inside).is_some() {
+    match place_in(inside) {
+        PlaceKind::File => (None, PlaceKind::File, whole),
+        kind => (Some(work.to_owned()), kind, inside.to_owned()),
+    }
+}
+
+/// What a file is in its work, by its place there.
+pub(crate) fn place_in(inside: &str) -> PlaceKind {
+    if tree::document_kind(inside).is_some() {
         PlaceKind::Document
     } else if tree::valid_id(inside) {
         PlaceKind::Branch
@@ -336,7 +344,6 @@ fn place_of(root: &Path, file: &Path) -> (Option<String>, PlaceKind, String) {
     } else if inside.starts_with("notebook/") {
         PlaceKind::Entry
     } else {
-        return (None, PlaceKind::File, whole);
-    };
-    (Some(work.to_owned()), kind, inside.to_owned())
+        PlaceKind::File
+    }
 }

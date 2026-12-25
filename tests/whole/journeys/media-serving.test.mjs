@@ -87,8 +87,11 @@ test('media-3 · files that are not shown, too big, or for a document that canno
     assert.equal((await importIn(browser, 'tidewater', owner, 'film.mp4', 50 * 1024 * 1024 + 1)).code, 'mediaTooBig');
     assert.equal((await importIn(browser, 'tidewater', '../outside.md', 'a.png', PNG)).code, 'invalid');
     assert.equal((await importIn(browser, 'tidewater', '.vivarium/notes.md', 'a.png', PNG)).code, 'invalid');
-    assert.equal((await importIn(browser, 'tidewater', PART, 'a.png', PNG)).code, 'mediaInBranch');
     assert.deepEqual(snapshot(space), before, 'a refusal added or changed something in the space');
+    // A part holds pictures since 24 December (P20): the file goes beside it, and the part is not touched.
+    const part = bytes(space, `tidewater/${PART}`);
+    assert.deepEqual(await importIn(browser, 'tidewater', PART, 'a.png', PNG), { path: `${path.basename(PART, '.md')}.assets/a.png` });
+    assert.ok(bytes(space, `tidewater/${PART}`).equals(part));
   } finally {
     await app.close();
     removeSpace(space);

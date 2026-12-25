@@ -844,13 +844,17 @@ fn with_cover_line(source: &str, text: &str) -> String {
 
 fn branch_passage(server: &Vivarium, branch: &str, source: String) -> CallToolResult {
     let Some(scope) = server.scope.as_ref().filter(|scope| scope.branch == branch) else {
-        return answer(with_cover_line(&source, split(&source).body));
+        let body = vivarium_core::with_media_stand_ins(split(&source).body);
+        return answer(with_cover_line(&source, &body));
     };
     let verse = server
         .work_dir()
         .is_some_and(|work| crate::tree::is_verse(work.path(), branch));
     let cover = vivarium_core::cover_stand_in(&source);
-    match scope.passage(source, verse) {
+    match scope
+        .passage(source, verse)
+        .map(|passage| vivarium_core::with_media_stand_ins(&passage))
+    {
         Ok(passage) => answer(match cover {
             Some(line) => format!("{line}\n\n{passage}"),
             None => passage,
@@ -950,12 +954,13 @@ fn propose_comment(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
     {
         return queue_consistency(work, scope, revision, asked);
     }
-    if skips_commented(server, work, &file, &asked.quote) {
+    if already_said(server, work, &file, &asked.quote) {
         return answer("that quote already has a comment; go on with the next one");
     }
     let at = (server.now)();
     let proposal = as_proposal(
         &asked,
+        server.scope.as_deref(),
         server.scope.as_ref().and_then(|scope| scope.selection()),
         None,
         &at,
@@ -976,6 +981,9 @@ fn left(
     let Some(comment) = comments.into_iter().next() else {
         return refused("the comment was not saved");
     };
+    if let Some(scope) = &server.scope {
+        scope.found(&comment.id);
+    }
     let kept = serde_json::json!({ "id": comment.id, "status": comment.status });
     emit_comment(server, branch, comment);
     answer(faults::noted(&kept.to_string(), note))
@@ -1042,18 +1050,30 @@ fn forbids_label(server: &Vivarium, label: CommentLabel) -> bool {
         .is_some_and(|scope| !scope.permits_label(label))
 }
 
-/// Whether the run carries on from a stopped one and the quote already has a comment.
-fn skips_commented(
+/// Whether the quote already has a comment and the run does not add another: one that carries on from a stopped run, or the
+/// second reading, which counts what an open comment already says as found and leaves alone what the author decided in an
+/// earlier second reading.
+fn already_said(
     server: &Vivarium,
     work: &crate::store::Directory,
     file: &std::path::Path,
     quote: &str,
 ) -> bool {
-    server
+    let Some(scope) = server
         .scope
         .as_ref()
-        .is_some_and(|scope| scope.skips_commented())
-        && crate::comments::is_commented(work, file, quote)
+        .filter(|scope| scope.skips_commented() || scope.is_second_reading())
+    else {
+        return false;
+    };
+    let mut said = crate::comments::said_of(work, file, quote);
+    if scope.is_second_reading() {
+        said.retain(|comment| comment.open || comment.second_reading);
+    }
+    for comment in said.iter().filter(|comment| comment.open) {
+        scope.found(&comment.id);
+    }
+    !said.is_empty()
 }
 
 fn queue_consistency(
@@ -1091,21 +1111,52 @@ pub(super) fn keep_consistency(server: &Vivarium, scope: &super::review::Scope) 
         return false;
     };
     let at = (server.now)();
+    // One comment for each quote and root, whether it was said twice in this reading or in one before.
+    let mut said = std::collections::HashSet::new();
     let proposals = pending
         .iter()
-        .map(|asked| as_proposal(asked, None, scope.consistency_revision.as_deref(), &at))
+        .filter(|asked| {
+            said.insert((asked.quote.as_str(), asked.root.as_deref()))
+                && !has_finding((work, &file), scope, asked)
+        })
+        .map(|asked| {
+            as_proposal(
+                asked,
+                Some(scope),
+                None,
+                scope.consistency_revision.as_deref(),
+                &at,
+            )
+        })
         .collect::<Vec<_>>();
     let Ok(comments) = (server.write)(work, &file, &proposals, Some(scope)) else {
         return false;
     };
     for comment in comments {
+        scope.found(&comment.id);
         emit_comment(server, scope.branch.clone(), comment);
     }
     true
 }
 
+/// Whether the branch already has a comment, open or decided, on this quote against this root: reading the same text again
+/// does not say the same contradiction twice.
+fn has_finding(
+    (work, file): (&crate::store::Directory, &std::path::Path),
+    scope: &super::review::Scope,
+    asked: &ProposeComment,
+) -> bool {
+    let mut said = crate::comments::said_of(work, file, &asked.quote);
+    said.retain(|comment| comment.root == asked.root);
+    for comment in said.iter().filter(|comment| comment.open) {
+        scope.found(&comment.id);
+    }
+    !said.is_empty()
+}
+
 fn as_proposal<'a>(
     asked: &'a ProposeComment,
+    scope: Option<&super::review::Scope>,
     selection: Option<(&'a str, &'a [vivarium_core::CommentSpan])>,
     checked_revision: Option<&'a str>,
     at: &'a str,
@@ -1118,6 +1169,8 @@ fn as_proposal<'a>(
         checked_revision,
         rationale: &asked.rationale,
         proposal: asked.proposal.as_deref(),
+        model: scope.and_then(super::review::Scope::model),
+        second_reading: scope.is_some_and(super::review::Scope::is_second_reading),
         at,
     }
 }

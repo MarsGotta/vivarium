@@ -14,10 +14,10 @@
       <span class="step">{{ draft.details.name }} · {{ copy.stepTwo }}</span>
       <span class="wizard-grow" data-tauri-drag-region></span>
       @if (manual()) {
-        <ki-button variant="quaternary" size="sm" [disabled]="saving()" (click)="done()">{{ copy.cancel }}</ki-button>
+        <ki-button variant="quaternary" size="sm" [waits]="saving()" (click)="done()">{{ copy.cancel }}</ki-button>
       } @else {
-        <ki-button variant="quaternary" size="sm" [disabled]="sending() || saving()" (click)="saveForLater()">{{ copy.save }}</ki-button>
-        <ki-button variant="primary" size="sm" [disabled]="sending() || !hasZeed()" [loading]="saving()" (click)="create()">{{ copy.create }}</ki-button>
+        <ki-button variant="quaternary" size="sm" [waits]="sending() || saving()" (click)="saveForLater()">{{ copy.save }}</ki-button>
+        <ki-button variant="primary" size="sm" [disabled]="!hasZeed()" [waits]="sending()" [loading]="saving()" (click)="create()">{{ copy.create }}</ki-button>
       }
     </header>
     @if (manual()) {

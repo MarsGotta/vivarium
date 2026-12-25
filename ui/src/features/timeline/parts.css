@@ -22,6 +22,7 @@ button {
 /* Filled when published, a plain outline when still a draft, drawn as the parts of «En la historia» are (PropCronologia, T14). */
 button:not(.draft) { background: var(--vv-moss); border-color: var(--vv-moss); color: var(--vv-paper); }
 button:hover { border-color: var(--vv-moss-ink); }
+button.chosen { box-shadow: 0 0 0 3px var(--vv-moss-tint), 0 0 0 4px var(--vv-moss); }
 button.draft { border: 1.5px solid var(--vv-moss); background: var(--vv-paper); color: var(--vv-ink); }
 /* The part in progress, ringed as «En la historia» rings it. */
 button.now { outline: 2px solid var(--vv-ink); outline-offset: 2px; font-weight: 600; }

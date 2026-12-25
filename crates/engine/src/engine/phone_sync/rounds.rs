@@ -229,6 +229,10 @@ impl Engine {
             report = report.and(next);
         }
         report.conflicts = u32::try_from(store::held(&root).len()).unwrap_or(u32::MAX);
+        if report.first_copy {
+            // The first copy of the space is not something that changed outside.
+            self.forget_arrivals();
+        }
         Ok(report)
     }
 }

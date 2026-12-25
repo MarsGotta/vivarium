@@ -4,12 +4,13 @@ import { es, fill } from '../../copy/es';
 import { EngineError } from '../../engine/client';
 import { Engine } from '../../engine/engine.service';
 import { VoiceStore } from '../../state/voice.store';
+import { Waits } from '../../shared/waits';
 
 /** The «Voz» section of Ajustes.dc.html: «Pulir mi voz» and «Exportar como skill», the author's voice settings. */
 @Component({
   selector: 'vv-voice-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiSwitch],
+  imports: [KiButton, KiSwitch, Waits],
   templateUrl: './voice-settings.html',
   styleUrl: './panel.css',
 })

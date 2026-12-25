@@ -45,33 +45,11 @@
   gap: 24px;
 }
 
-.sprout {
-  width: 52px;
-  height: 52px;
-  border-radius: 14px;
-  background: var(--vv-moss);
-  color: var(--vv-ink-inverse);
-  display: grid;
-  place-items: center;
-}
-
-.sprout ki-icon {
-  width: 28px;
-  height: 28px;
-}
-
 .intro-heading {
   display: flex;
   flex-direction: column;
   gap: 12px;
   font-family: var(--vv-font-prose);
-}
-
-.intro-heading h1 {
-  font-size: 56px;
-  line-height: 64px;
-  font-weight: 500;
-  letter-spacing: -0.025em;
 }
 
 .intro-heading p {
@@ -169,17 +147,6 @@
 
 .connected .connection-heading {
   gap: 14px;
-}
-
-.connection-heading .sprout {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-}
-
-.connection-heading .sprout ki-icon {
-  width: 24px;
-  height: 24px;
 }
 
 .connection-heading h1 {

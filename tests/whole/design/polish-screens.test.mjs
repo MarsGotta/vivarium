@@ -49,7 +49,7 @@ test('polish-1 · «Dónde estamos» draws its bold and italic words, and no mar
   });
 });
 
-test('polish-2 · the bar carries no destinations, only the actions of what is open, and its trail keeps all its levels', () => within(timelineSpace(), async (browser) => {
+test('polish-2 · the bar carries «Mapa», «Métricas» and the actions of what is open, no other destination, and its trail keeps all its levels', () => within(timelineSpace(), async (browser) => {
   await openWork(browser);
   await expandAll(browser);
   await openBranch(browser, 'Parte (II)');
@@ -61,7 +61,8 @@ test('polish-2 · the bar carries no destinations, only the actions of what is o
   const closed = await bar();
   assert.ok(closed.levels.length >= 3, 'the work and the way to the place are in the trail');
   assert.deepEqual(closed.levels.filter(([text, whole]) => !whole && text === 'Tidewater'), [], 'the work is read whole');
-  for (const destination of ['Mapa', 'Cronología', 'Canon', 'Calendario', 'Métricas']) assert.ok(!closed.names.includes(destination), `the bar has no «${destination}»: it is in the lateral`);
+  for (const destination of ['Mapa', 'Métricas']) assert.ok(closed.names.includes(destination), `the bar has «${destination}»`);
+  for (const destination of ['Cronología', 'Canon', 'Calendario']) assert.ok(!closed.names.includes(destination), `the bar has no «${destination}»: it is in the lateral`);
   await openView(browser, 'Canon');
   const open = await eventually(bar, (now) => now.levels.some(([text]) => text === 'Canon'), { message: 'the canon in the trail' });
   assert.deepEqual(open.levels.filter(([, whole]) => !whole), [], 'no level of the trail is cut');

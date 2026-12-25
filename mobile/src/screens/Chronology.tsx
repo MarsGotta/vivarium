@@ -13,10 +13,11 @@ import { rangeLine, storyBands, tellingGroups, type PartChip } from '../model/ch
 import { roots as copy } from '../model/copy';
 import { shellFor } from '../model/layout';
 import { attempt, readTimeline } from '../model/roots-reads';
+import { WideBar } from '../shell/bar';
 import { NavBar, PhoneScreen } from '../shell/phone';
 import { Detail } from '../shell/wide';
 import { usePalette } from '../theme/palette';
-import { BarTitle, DetailBar, Seg } from '../ui/roots-kit';
+import { BarTitle, Seg } from '../ui/roots-kit';
 
 /** `.vv-st`: the form says the state: full when published, half when a draft. */
 function StateDot({ state }: { state: PartChip['state'] }) {
@@ -135,9 +136,9 @@ export function ChronologyScreen() {
   if (shellFor(width) === 'sidebar') {
     return (
       <Detail tone="paper" testID="cronologia">
-        <DetailBar title={copy.chronologyTitle}>
+        <WideBar title={copy.chronologyTitle}>
           {timeline ? <Text style={{ fontSize: 15, color: p.ink3 }}>{rangeLine(timeline) ?? ''}</Text> : null}
-        </DetailBar>
+        </WideBar>
         <ScrollView contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 24 }}>
           <View style={{ maxWidth: 760 }}>{body}</View>
         </ScrollView>

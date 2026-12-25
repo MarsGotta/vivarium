@@ -63,7 +63,7 @@ export function quoteParagraph(after: string | null): NewParagraph {
   return { after, start: paragraph([run('«')]) };
 }
 
-/** «3 avisos» beside a «nunca» rule: how many findings Comprobar reports for it. */
+/** «3 avisos» beside a «nunca» rule: how many findings Revisar reports for it. */
 export function foundLine(count: number): string {
   const forms = es.toneView.found;
   if (count === 0) return forms.zero;

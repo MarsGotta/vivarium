@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use vivarium_core::{Document, split};
+use vivarium_core::{Document, Kit, split};
 
 use super::{Engine, archived_branches, branch_node, lock};
 use crate::error::EngineError;
@@ -10,6 +10,17 @@ use crate::kit::preparation;
 use crate::payload::{BranchMove, MovedBranch, Preparation, TreeEdit};
 use crate::store::{Moment, Outcome};
 use crate::{roots, store, tree};
+
+/// The tree as the folder has it now.
+pub(super) fn tree_now(directory: &store::Directory, kit: &Kit) -> TreeEdit {
+    let nodes = tree::scan_open(directory, kit);
+    TreeEdit {
+        nodes: (0..nodes.len())
+            .map(|index| branch_node(&nodes, index, kit))
+            .collect(),
+        archived: archived_branches(directory, kit),
+    }
+}
 
 impl Engine {
     /// Moves an unpublished leaf and returns the resulting tree.
@@ -249,15 +260,7 @@ impl Engine {
             state.open = None;
             state.reported = None;
         }
-        let nodes = tree::scan_open(&directory, &kit);
-        let edit = TreeEdit {
-            nodes: nodes
-                .iter()
-                .enumerate()
-                .map(|(index, _)| branch_node(&nodes, index, &kit))
-                .collect(),
-            archived: archived_branches(&directory, &kit),
-        };
+        let edit = tree_now(&directory, &kit);
         drop(files);
         drop(state);
         self.refresh_mentions(&work, work_id);

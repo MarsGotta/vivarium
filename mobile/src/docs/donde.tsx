@@ -132,10 +132,17 @@ function Since({ since }: { since: NonNullable<WhereModel['since']> }) {
             <View style={{ width: 16, alignItems: 'center', paddingTop: 4 }}>
               <View style={{ width: line.mark === 'closed' ? 12 : 10, height: line.mark === 'closed' ? 12 : 10, borderRadius: 6, backgroundColor: line.mark === 'closed' ? p.raised : line.mark === 'decided' ? p.hilo[1] : p.moss, borderWidth: line.mark === 'closed' ? 2.5 : 0, borderColor: p.moss, boxShadow: `0 0 0 3px ${p.raised}` }} />
             </View>
-            <Text style={{ flex: 1, fontSize: 13, lineHeight: 19, color: p.ink3 }}>
-              <Text style={{ fontWeight: '600', color: p.ink }}>{line.title}</Text>
-              {line.meta ? ` · ${line.meta}` : ''}
-            </Text>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 13, lineHeight: 19, color: p.ink3 }}>
+                <Text style={{ fontWeight: '600', color: p.ink }}>{line.title}</Text>
+                {line.meta ? ` · ${line.meta}` : ''}
+              </Text>
+              {line.each.map((said, index) => (
+                <Text key={index} style={{ fontSize: 13, lineHeight: 19, color: p.ink }}>
+                  {said}
+                </Text>
+              ))}
+            </View>
           </View>
         ))}
       </View>

@@ -15,6 +15,7 @@ export class SpellingStore {
   private readonly space = inject(SpaceStore);
   private readonly count = signal<number | 'off' | 'unavailable' | null>(null);
   private active: AbortController | null = null;
+  private readonly corrections = new Map<string, string | null>();
   private checkedContext: string | null = null;
   private context: { work: string | null; settings: SpellingSettings; rules: number } | null = null;
 
@@ -27,12 +28,18 @@ export class SpellingStore {
     const count = this.count();
     return typeof count === 'number' ? count : 0;
   });
+  /** Whether the tree of the open text underlines its misspellings, as the engine said last; null before it says it. */
+  readonly underlined = signal<boolean | null>(null);
+  private readonly rounds = signal(0);
+  /** Moves each time the marks of the open text are drawn again. */
+  readonly marked = this.rounds.asReadonly();
   readonly busy = signal(false);
   readonly failed = signal(false);
   readonly status = computed(() => {
     const copy = es.spelling;
     if (this.settings.error()) return copy.unavailable;
-    if (this.settings.hasValue() && !this.settings.value().enabled) return copy.off;
+    const shown = this.underlined() ?? (this.settings.hasValue() ? this.settings.value().enabled : true);
+    if (!shown) return copy.off;
     const count = this.count();
     if (count === null) return null;
     if (count === 'off') return copy.off;
@@ -62,6 +69,15 @@ export class SpellingStore {
     }
   }
 
+  /** The checker's first guess for a marked word, asked once; null when it has none. */
+  async correction(word: string): Promise<string | null> {
+    const known = this.corrections.get(word);
+    if (known !== undefined) return known;
+    const [guess = null] = await this.suggest(word);
+    this.corrections.set(word, guess);
+    return guess;
+  }
+
   /** The checker's guesses for a marked word, never more than three; none when the checker cannot answer. */
   async suggest(word: string): Promise<string[]> {
     try {
@@ -82,6 +98,26 @@ export class SpellingStore {
     }
   }
 
+  /** Whether the misspellings of a tree are underlined: its own choice, or the space's when it has made none. */
+  async isUnderlined(workId: string): Promise<boolean | null> {
+    try {
+      return (await this.engine.checkSpelling(workId, [])).underlined;
+    } catch {
+      return null;
+    }
+  }
+
+  /** «Desactivar la ortografía» and «Activar la ortografía», for one tree: every text of it is drawn again. */
+  async underline(workId: string, on: boolean): Promise<boolean> {
+    try {
+      await this.engine.ignoreSpelling(workId, { kind: 'underline', on });
+      return true;
+    } catch {
+      this.failed.set(true);
+      return false;
+    }
+  }
+
   invalidate(): void {
     this.active?.abort();
     this.active = null;
@@ -92,11 +128,13 @@ export class SpellingStore {
     this.context = null;
     this.checkedContext = null;
     this.count.set(null);
+    this.underlined.set(null);
   }
 
   refresh(editor: ProseEditor, work: string | null, rules: number): () => void {
     const settings = this.settings.hasValue() ? this.settings.value() : null;
-    if (!settings?.enabled) {
+    // A tree may underline its misspellings though the space does not: with one open, the engine says it.
+    if (!settings || (!settings.enabled && work === null)) {
       if (this.context) editor.showSpelling(true, [], new Map());
       this.reset();
       return () => undefined;
@@ -123,8 +161,11 @@ export class SpellingStore {
         if (signal.aborted) return;
         if (reply) {
           this.checkedContext = reply.context;
+          editor.underlineSpelling(reply.underlined);
+          this.underlined.set(reply.underlined);
           const count = editor.showSpelling(whole, paragraphs, reply.ranges);
           this.count.set(reply.enabled ? count : 'off');
+          this.rounds.update((round) => round + 1);
           return;
         }
         // A different dictionary or set of root names is already on disk. Keep the existing marks
@@ -140,15 +181,18 @@ export class SpellingStore {
     const pending = paragraphs.filter(({ text }) => text.trim());
     const ranges = new Map<string, SpellingRange[]>();
     let enabled = true;
+    let underlined = true;
     // Even an empty branch needs a context, without initializing the native checker.
     for (let index = 0; index < Math.max(1, pending.length); index += BATCH) {
       const batch = pending.slice(index, index + BATCH).map(({ id, text }) => ({ id, text }));
       const reply = await this.engine.checkSpelling(work, batch);
       if (signal.aborted || (context !== null && reply.context !== context)) return null;
       context = reply.context;
-      enabled = reply.enabled;
+      ({ enabled, underlined } = reply);
+      // Nothing is checked in a tree with the spelling off: one answer is enough to know it.
+      if (!enabled) break;
       for (const result of reply.results) ranges.set(result.id, result.ranges);
     }
-    return { context, enabled, ranges };
+    return { context, enabled, underlined, ranges };
   }
 }

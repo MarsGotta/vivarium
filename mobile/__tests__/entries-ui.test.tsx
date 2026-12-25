@@ -60,8 +60,11 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
 }));
 jest.mock('../src/screens/RootChat', () => ({ RootChat: (props: Record<string, unknown>) => require('react').createElement('RootChatShown', props) }));
 
+// Ajustes also holds the pairing sheet, whose camera these tests never open.
+jest.mock('../src/screens/PairingSheet', () => ({ PairingSheet: () => null }));
+
 // The screens are required after the mocks.
-const { Voice } = require('../src/screens/Voice') as typeof import('../src/screens/Voice');
+const { TheAi } = require('../src/screens/Settings') as typeof import('../src/screens/Settings');
 const { CanonScreen } = require('../src/screens/Canon') as typeof import('../src/screens/Canon');
 const { RootPage } = require('../src/screens/RootPage') as typeof import('../src/screens/RootPage');
 
@@ -99,12 +102,13 @@ beforeEach(() => {
 });
 afterEach(() => jest.useRealTimers());
 
-describe('Tu voz · «Pulir mi voz»', () => {
+// P14: «Pulir mi voz» is only in Ajustes now, not in Tu voz (board iPhoneVoz; PropEstados cell 8).
+describe('Ajustes · «Pulir mi voz»', () => {
   it('reads how the Mac keeps it, and asks the Mac to change it when she presses the switch', async () => {
-    const tree = draw(<Voice />);
+    const tree = draw(<TheAi onOpen={() => undefined} />);
     await flush();
     expect(JSON.parse(mockClient.ask.mock.calls[0]?.[0] as string)).toEqual({ type: 'polish', id: '', polish: null });
-    const row = byId(tree, 'polish-voice')[0];
+    const row = byId(tree, 'polish-settings')[0];
     expect(disabled(row)).toBe(false);
     await act(async () => row?.props.onPress());
     expect(JSON.parse(mockClient.submit.mock.calls[0]?.[0] as string)).toEqual({ type: 'polish', id: '', polish: true });
@@ -113,18 +117,18 @@ describe('Tu voz · «Pulir mi voz»', () => {
   it('keeps the switch as the Mac said and says what waits for the Mac; pressing again takes it back', async () => {
     mockStanding = 'away';
     mockQueue = [waitingPolish];
-    const tree = draw(<Voice />);
+    const tree = draw(<TheAi onOpen={() => undefined} />);
     expect(texts(tree)).toContain('Pediste activarlo. Esperando a tu Mac');
     expect(tree.root.findAll((node) => node.props.accessibilityRole === 'switch')[0]?.props.accessibilityState.checked).toBe(false);
-    await act(async () => byId(tree, 'polish-voice')[0]?.props.onPress());
+    await act(async () => byId(tree, 'polish-settings')[0]?.props.onPress());
     expect(mockClient.discard).toHaveBeenCalledWith('q1');
     expect(mockClient.submit).not.toHaveBeenCalled();
   });
 
   it('is drawn disabled when no Mac is paired', () => {
     mockStanding = 'none';
-    const tree = draw(<Voice />);
-    expect(disabled(byId(tree, 'polish-voice')[0])).toBe(true);
+    const tree = draw(<TheAi onOpen={() => undefined} />);
+    expect(disabled(byId(tree, 'polish-settings')[0])).toBe(true);
     expect(texts(tree)).toContain('Necesita tu Mac: Claude y Codex trabajan en él.');
   });
 });
@@ -171,7 +175,7 @@ describe('Canon · «Atribuir con la IA»', () => {
     expect(texts(tree)).toContain('La IA propone: Marta');
     expect(texts(tree)).toContain('Motivo: Es su voz.');
     expect(texts(tree)).toContain('La IA ha terminado. Revisa sus propuestas.');
-    const confirm = tree.root.findAll((node) => typeof node.props.testID === 'string' && node.props.testID.startsWith('canon-confirm-') && typeof node.type !== 'string')[0];
+    const confirm = tree.root.findAll((node) => typeof node.props.testID === 'string' && node.props.testID.startsWith('canon-confirm-') && typeof node.props.onPress === 'function')[0];
     mockClient.ask.mockResolvedValue({ kind: 'reply', reply: { ...proposed, view: canonViews['t1e6.md'] } });
     await act(async () => confirm?.props.onPress());
     const sent = mockClient.ask.mock.calls.at(-1);

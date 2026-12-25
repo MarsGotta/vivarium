@@ -2,8 +2,22 @@
 import { invoke } from '@tauri-apps/api/core';
 import { emit, listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import type { EditAction, LookUpIn, PasteOffer, WordEntry } from './bindings';
 import type {
+  AdditionOptions,
+  AdditionOutcome,
+  AdditionRequest,
+  AdditionSource,
+  AdditionTarget,
+  NewRootRequest,
+  PartAddition,
+  RootFact,
+  WhoKnows,
+  KnowsState,
+  DecisionMark, Deliveries, DeliveryMove, MarkedEntry, Undoable,
   OutlineMoveCheck,
+  OutlineChange,
+  OutlineReceipt,
   OutlineNaming,
   MapEdgeDetail,
   PreferenceEdit,
@@ -40,7 +54,7 @@ import type {
   ApiError,
   Appearance,
   DictationSettings,
-  Model,
+  LastReading,
   ModelSettings,
   TextSettings,
   LayoutSettings,
@@ -66,6 +80,7 @@ import type {
   ChatRequest,
   ChatUpdate,
   Conversation,
+  ConversationChange,
   DraftAction,
   DraftState,
   DraftUpdate,
@@ -133,6 +148,8 @@ import type {
   NormReport,
   NormSlip,
   OutsideChange,
+  OutsideNotice,
+  OutsidePassage,
   PlannedReceipt,
   PointOfView,
   PointOfViewReceipt,
@@ -146,14 +163,16 @@ import type {
   PublishReceipt,
   Resume,
   DiscussionRequest,
+  ReadingRequest,
   ReviewProgress,
-  ReviewSelection,
   ReviewStage,
+  SecondReadingRequest,
+  SecondReadingRun,
   SecondReadingSkip,
   SecondReadingState,
   SecondReadingTrigger,
   RootCatalogue,
-  RootEdits,
+  RootEdits, RootFieldEdit,
   RootSummary,
   RootView,
   SaveReceipt,
@@ -162,8 +181,13 @@ import type {
   SpaceStatus,
   SystemPane,
   CreatedTree,
+  ComeIn,
+  FolderOffer,
   FolderPreview,
+  LibraryOrder,
   NewTreeOptions,
+  PickedFolder,
+  TreeState,
   SpaceChoice,
   TreeDraft,
   TreeReply,
@@ -177,8 +201,9 @@ import type {
   SpellingSettings,
   VersionList,
   VersionText,
-  VoiceView,
+  VoiceAction, VoiceSentence, VoiceVersion, VoiceView,
   WorkMetrics,
+  AsideChange,
   WorkView,
 } from './bindings';
 import type { DocumentViewAction, DocumentViewData, DocumentViewReceipt } from './bindings';
@@ -189,7 +214,7 @@ import type { GuideViewAction } from './bindings';
 /** What the main window says to Settings when it is asked to prepare the team. */
 export type PrepareTeamAnswer = 'started' | 'noWork' | 'blocked';
 
-const ERROR_CODES: readonly ErrorCode[] = ['notASpace', 'notFound', 'externalEditConflict', 'saveFailed', 'staleComment', 'folderTaken', 'locked', 'invalid', 'io', 'mediaHeic', 'mediaUnsupported', 'mediaTooBig', 'mediaInBranch'];
+const ERROR_CODES: readonly ErrorCode[] = ['notASpace', 'notFound', 'externalEditConflict', 'saveFailed', 'staleComment', 'folderTaken', 'locked', 'busy', 'invalid', 'io', 'mediaHeic', 'mediaUnsupported', 'mediaTooBig'];
 
 /** What the engine refused, with the stable code the interface switches on. */
 export class EngineError extends Error {
@@ -226,9 +251,19 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
  * Resolves with the file's path relative to the document, as a link in it writes it.
  */
 async function importMedia(workId: string | null, owner: string, name: string, bytes: Uint8Array): Promise<string> {
+  return sendFile('import_media', { workId, owner, name }, bytes);
+}
+
+/** As `importMedia`, for a file of any format: it is only kept beside the document and linked, never opened. */
+async function importAttachment(workId: string | null, owner: string, name: string, bytes: Uint8Array): Promise<string> {
+  return sendFile('import_attachment', { workId, owner, name }, bytes);
+}
+
+async function sendFile(command: 'import_media' | 'import_attachment', file: { workId: string | null; owner: string; name: string }, bytes: Uint8Array): Promise<string> {
+  const { workId, owner, name } = file;
   const headers = { 'x-vivarium-owner': encodeURIComponent(owner), 'x-vivarium-name': encodeURIComponent(name) };
   try {
-    return await invoke<string>('import_media', bytes, { headers: workId ? { ...headers, 'x-vivarium-work': encodeURIComponent(workId) } : headers });
+    return await invoke<string>(command, bytes, { headers: workId ? { ...headers, 'x-vivarium-work': encodeURIComponent(workId) } : headers });
   } catch (raw) {
     throw toEngineError(raw);
   }
@@ -263,6 +298,7 @@ export interface HandedForm {
 
 export const client = {
   importMedia,
+  importAttachment,
   importPartCover,
   setPartCover: (workId: string, branchId: string, path: string | null, base: string) => call<PartCoverReceipt>('set_part_cover', { workId, branchId, path, base }),
   describePartCover: (workId: string, branchId: string, alt: string, base: string) => call<PartCoverReceipt>('describe_part_cover', { workId, branchId, alt, base }),
@@ -276,10 +312,28 @@ export const client = {
   onSpellingSettingsChanged: (handler: () => void): Promise<() => void> => listen('spelling-settings-changed', () => handler()),
   spellingSuggestions: (word: string) => call<string[]>('spelling_suggestions', { word }),
   ignoreSpelling: (workId: string, edit: IgnoreEdit) => call<IgnoredWords>('ignore_spelling', { workId, edit }),
+  // The menu of the text: the Mac's dictionary, and the clipboard where the keyboard is.
+  lookUpWord: (word: string) => call<WordEntry | null>('look_up_word', { word }),
+  openWord: (word: string, place: LookUpIn) => call<void>('open_word', { word, place }),
+  pasteOffer: () => call<PasteOffer>('paste_offer'),
+  editText: (action: EditAction) => call<void>('edit_text', { action }),
   unknownNames: (workId: string, branchId: string, flagged: string[]) =>
     call<UnknownNameCard[]>('unknown_names', { workId, branchId, flagged }),
   notebook: (workId: string) => call<Notebook>('notebook', { workId }),
   knowledgeView: (workId: string) => call<KnowledgeView>('knowledge_view', { workId }),
+  // «Añadir a una raíz».
+  additionOptions: (workId: string, source: AdditionSource) => call<AdditionOptions>('addition_options', { workId, source }),
+  additionTarget: (workId: string, rootId: string) => call<AdditionTarget>('addition_target', { workId, rootId }),
+  addToRoot: (workId: string, request: AdditionRequest) => call<AdditionOutcome>('add_to_root', { workId, request }),
+  createAdditionRoot: (workId: string, request: NewRootRequest) =>
+    call<AdditionOutcome>('create_addition_root', { workId, request }),
+  undoAddition: (workId: string, id: string) => call<void>('undo_addition', { workId, id }),
+  partAdditions: (workId: string, document: string) => call<PartAddition[]>('part_additions', { workId, document }),
+  rootFacts: (workId: string, rootId: string) => call<RootFact[]>('root_facts', { workId, rootId }),
+  // «Quién sabe qué».
+  whoKnows: (workId: string, through: string | null, drafts: boolean) => call<WhoKnows>('who_knows', { workId, through, drafts }),
+  setKnows: (workId: string, cross: { secret: string; who: string; moment: string }, state: KnowsState) =>
+    call<AdditionOutcome | null>('set_knows', { workId, ...cross, state }),
   // The work in reading order for the Escaleta, and the words of its text that name a branch.
   outlineStructure: (workId: string) => call<OutlineStructure>('outline_structure', { workId }),
   outlineReferences: (workId: string, texts: string[]) =>
@@ -329,21 +383,24 @@ export const client = {
   claudeSetup: () => call<void>('claude_setup'),
   codexConnection: (login: boolean) => call<CodexStatus>('codex_connection', { login }),
   cancelCodexLogin: () => call<void>('cancel_codex_login'),
-  startConsistency: (workId: string, branchId: string, revision: string) =>
-    call<void>('start_consistency', { workId, branchId, revision }),
-  startCopyedit: (workId: string, branchId: string, revision: string) =>
-    call<void>('start_copyedit', { workId, branchId, revision }),
-  startReview: (branch: { workId: string, branchId: string }, lenses: string[], selection: ReviewSelection | null, model: Model | null = null) =>
-    call<void>('start_review', { ...branch, lenses, selection, model }),
+  startReadings: (workId: string, branchId: string, request: ReadingRequest) =>
+    call<void>('start_readings', { workId, branchId, request }),
+  // Which readings the author last chose; with `next`, the choice from now on.
+  readingChoice: (next: string[] | null = null) => call<string[] | null>('reading_choice', { next }),
+  lastReading: (workId: string, branchId: string) => call<LastReading | null>('last_reading', { workId, branchId }),
   discussComment: (workId: string, branchId: string, request: DiscussionRequest) =>
     call<void>('discuss_comment', { workId, branchId, request }),
   cancelReview: () => call<void>('cancel_review'),
   secondReadingSetting: (enabled: boolean | null = null) => call<boolean>('second_reading_setting', { enabled }),
   secondReadingState: (workId: string, branchId: string) => call<SecondReadingState>('second_reading_state', { workId, branchId }),
-  startSecondReading: (workId: string, branchId: string, trigger: SecondReadingTrigger) =>
-    call<SecondReadingState>('start_second_reading', { workId, branchId, trigger }),
+  // The reading of a part under way, or its last one since the app opened: it asks no program and can be read at every save.
+  secondReadingRun: (workId: string, branchId: string) => call<SecondReadingRun | null>('second_reading_run', { workId, branchId }),
+  startSecondReading: (workId: string, branchId: string, request: SecondReadingRequest) =>
+    call<SecondReadingState>('start_second_reading', { workId, branchId, request }),
   skipSecondReading: (workId: string, branchId: string, reason: SecondReadingSkip, trigger: SecondReadingTrigger) =>
     call<void>('skip_second_reading', { workId, branchId, reason, trigger }),
+  // What changed in the open part since she approved it; null when no version keeps that text.
+  approvedChanges: (workId: string, branchId: string) => call<OutsidePassage[] | null>('approved_changes', { workId, branchId }),
   onReviewProgress: (handler: (progress: ReviewProgress) => void): Promise<() => void> =>
     listen<ReviewProgress>('review-progress', (event) => handler(event.payload)),
   /** The pieces the next chat turn would send, the author's memories and what the last turn sent. */
@@ -366,6 +423,8 @@ export const client = {
   startChat: (workId: string, request: ChatRequest) => call<string>('start_chat', { workId, request }),
   stopChat: (workId: string, conversationId: string) => call<void>('stop_chat', { workId, conversationId }),
   closeChat: (workId: string, conversationId: string) => call<void>('close_chat', { workId, conversationId }),
+  changeConversation: (workId: string, conversationId: string, change: ConversationChange) =>
+    call<Conversation>('change_conversation', { workId, conversationId, change }),
   deleteConversation: (workId: string, conversationId: string) =>
     call<void>('delete_conversation', { workId, conversationId }),
   restoreConversation: (workId: string, conversationId: string) =>
@@ -388,6 +447,20 @@ export const client = {
   createSpaceHere: () => call<SpaceStatus>('create_space_here'),
   locateMissingWork: (id: string, folder: string) => call<void>('locate_missing_work', { id, folder }),
   forgetMissingWork: (id: string) => call<void>('forget_missing_work', { id }),
+  // How the library is ordered, after choosing `next`.
+  libraryOrder: (next: LibraryOrder | null) => call<LibraryOrder>('library_order', { next }),
+  setTreeState: (id: string, state: TreeState | null) => call<SpaceStatus>('set_tree_state', { id, state }),
+  // `on` is the day it was put away, when that is taken back.
+  archiveTree: (id: string, archived: boolean, on: string | null) => call<SpaceStatus>('archive_tree', { id, archived, on }),
+  renameTree: (id: string, name: string) => call<SpaceStatus>('rename_tree', { id, name }),
+  // The whole folder goes to the Mac's Trash, or none of it does.
+  trashTree: (id: string) => call<SpaceStatus>('trash_tree', { id }),
+  restoreTrashedTree: () => call<SpaceStatus>('restore_trashed_tree'),
+  // The folders of the space that are not in the library, what they hold and what can be done with them.
+  folderOffers: () => call<FolderOffer[]>('folder_offers'),
+  lookAtFolder: (folder: string) => call<PickedFolder>('look_at_folder', { folder }),
+  bringFolder: (folder: string, how: ComeIn) => call<FolderOffer>('bring_folder', { folder, how }),
+  addTree: (folder: string) => call<SpaceStatus>('add_tree', { folder }),
   startVersions: () => call<SpaceStatus>('start_versions'),
   declineVersions: () => call<SpaceStatus>('decline_versions'),
   practiceGuide: () => call<PracticeGuide>('practice_guide'),
@@ -474,9 +547,16 @@ export const client = {
     call<CanonDocumentView>('restore_canon_version', { workId, document, versionId }),
   listRoots: (workId: string) => call<RootCatalogue>('list_roots', { workId }),
   openRoot: (workId: string, rootId: string) => call<RootView>('open_root', { workId, rootId }),
+  /** A root as it reads now, without opening it: what a view inside a text shows. */
+  peekRoot: (workId: string, rootId: string) => call<RootView>('peek_root', { workId, rootId }),
+  setRootFields: (workId: string, rootId: string, base: string, fields: RootFieldEdit[]) =>
+    call<RootView>('set_root_fields', { workId, rootId, base, fields }),
+  /** The bytes a file attached beside a document weighs, by the path the document links it with. */
+  attachmentSize: (workId: string | null, owner: string, link: string) => call<number>('attachment_size', { workId, owner, link }),
   branchMentions: (workId: string, branchId: string, paragraphs: readonly MentionParagraph[]) =>
     call<MentionMark[]>('branch_mentions', { workId, branchId, paragraphs }),
   mentionPreview: (workId: string, rootId: string) => call<PreviewRoot>('mention_preview', { workId, rootId }),
+  setMetricsAside: (workId: string, change: AsideChange) => call<void>('set_metrics_aside', { workId, change }),
   workMetrics: (workId: string, draft: MetricsDraft | null): Promise<WorkMetrics> => call<WorkMetrics>('work_metrics', { workId, draft }),
   projectHealth: (workId: string): Promise<HealthFinding[]> => call<HealthFinding[]>('project_health', { workId }),
   liveHealth: (claude: ClaudeStatus, codex: CodexStatus, model: DictationModel): Promise<HealthFinding[]> =>
@@ -541,9 +621,10 @@ export const client = {
   copyForPublishing: (workId: string, branchId: string, revision: string) =>
     call<CopyReceipt>('copy_for_publishing', { workId, branchId, revision }),
   // The norm check reads the branch as saved; the fix splices only the slips over the bytes it read.
-  checkNorm: (workId: string, branchId: string) => call<NormReport>('check_norm', { workId, branchId }),
-  // With `only`, the position of one slip in the check's list, the fix is that slip alone.
-  fixNorm: (workId: string, branchId: string, base: string, fix: { placements: CommentPlacement[]; only: NormSlip | null }) =>
+  // With `noted`, the check is written to the decision log: the one the author asks for, not the ones that follow her typing.
+  checkNorm: (workId: string, branchId: string, noted: boolean) => call<NormReport>('check_norm', { workId, branchId, noted }),
+  // With `only`, some slips of the check as it gave them, the fix is those alone.
+  fixNorm: (workId: string, branchId: string, base: string, fix: { placements: CommentPlacement[]; only: readonly NormSlip[] | null }) =>
     call<SaveReceipt>('fix_norm', { workId, branchId, base, placements: fix.placements, only: fix.only }),
   addOptions: (workId: string, aroundId: string | null) => call<AddOption[]>('add_options', { workId, aroundId }),
   // Without a parent the branch goes at the top of the work.
@@ -575,6 +656,14 @@ export const client = {
   /** Keeps what the author typed and has not saved as a version, without writing the file. */
   keepUnsavedText: (workId: string, branchId: string, blocks: BlockEdit[]) =>
     call<boolean>('keep_unsaved_text', { workId, branchId, blocks }),
+  /** The words another program changed in a text, since the notice told of it. */
+  outsidePassages: (workId: string, id: string) => call<OutsidePassage[]>('outside_passages', { workId, id }),
+  /** Puts back what a text said before another program changed it; a missing one comes back to its place. */
+  takeBackOutside: (workId: string, id: string) => call<void>('take_back_outside', { workId, id }),
+  /** She looked at what other programs changed: only a new change is told again. */
+  outsideSeen: (workId: string) => call<void>('outside_seen', { workId }),
+  /** The tree of a work as its folder is now. */
+  treeOnDisk: (workId: string) => call<TreeEdit>('tree_on_disk', { workId }),
   /** Tells the macOS menu which of its actions the screen can do now. */
   setMenuState: (enabled: string[]) => call<void>('set_menu_state', { enabled }),
   /** The items of the macOS menu with whether each is available now. */
@@ -649,8 +738,15 @@ export const client = {
   exportVoiceSkill: () => call<VoiceSkillReceipt | null>('export_voice_skill'),
   /** Marks a passage of a branch as "this is it" for the ideal voice. */
   markVoice: (workId: string, branchId: string, quote: string) => call<void>('mark_voice', { workId, branchId, quote }),
-  /** Edits the current voice's traits (`ideal` false) or what the ideal voice declares (`ideal` true) of one kind of writing by hand. */
-  editVoice: (ideal: boolean, text: string, kind: string) => call<void>('edit_voice', { ideal, text, kind }),
+  /** Makes one change to the voice of a kind of writing and reads the voice again. */
+  changeVoice: (kind: string, action: VoiceAction) => call<VoiceView>('change_voice', { kind, action }),
+  /** Puts back what the last change to the voice wrote. */
+  undoVoice: () => call<VoiceView>('undo_voice'),
+  voiceHistory: (kind: string, name: string) => call<VoiceVersion[]>('voice_history', { kind, name }),
+  voiceSentences: (query: string) => call<VoiceSentence[]>('voice_sentences', { query }),
+  declineVoice: (text: string) => call<void>('decline_voice', { text }),
+  /** Starts an empty voice from a document the author chooses; false when they choose none. */
+  bringVoice: (kind: string) => call<boolean>('bring_voice', { kind }),
   /** The appearance the space is shown in, or the one it is changed to. */
   appearance: (next: Appearance | null = null) => call<Appearance>('appearance', { next }),
   /** Calls `handler` each time the space's appearance is chosen, in this window or another. Returns how to stop. */
@@ -723,6 +819,17 @@ export const client = {
   unlockBranch: (workId: string, branchId: string) => call<UnlockReceipt>('unlock_branch', { workId, branchId }),
   /** The approved, scheduled and published parts with their days, from their front matter. */
   workCalendar: (workId: string) => call<Calendar>('work_calendar', { workId }),
+  /** The publishable parts as Entregas shows them, in the order they are published. */
+  deliveries: (workId: string) => call<Deliveries>('deliveries', { workId }),
+  /** Days, approvals and publications from Entregas: all of them or none, with what takes them back. */
+  changeDeliveries: (workId: string, moves: DeliveryMove[]) => call<Undoable>('change_deliveries', { workId, moves }),
+  takeBack: (workId: string, token: string) => call<void>('take_back', { workId, token }),
+  copyPart: (workId: string, branchId: string) => call<CopyReceipt>('copy_part', { workId, branchId }),
+  editNotebookEntry: (workId: string, id: string, base: string, edit: NotebookEdit) =>
+    call<MarkedEntry>('edit_notebook_entry', { workId, id, base, edit }),
+  markDecision: (workId: string, id: string, base: string, mark: DecisionMark) =>
+    call<MarkedEntry>('mark_decision', { workId, id, base, mark }),
+  writeDownDecision: (workId: string, text: string) => call<MarkedEntry>('write_down_decision', { workId, text }),
   /** The folder the author chose for the work's outputs, when she chose one. */
   outputsFolder: (workId: string) => call<string | null>('outputs_folder', { workId }),
   /** Asks the author for the outputs folder with the system's panel; null when she closes it. */
@@ -740,6 +847,8 @@ export const client = {
   /** Calls `handler` each time the text's look is chosen, in this window or another. Returns how to stop. */
   onTextChanged: (handler: (text: TextSettings) => void): Promise<() => void> =>
     listen<TextSettings>('text-changed', (event) => handler(event.payload)),
+  /** The blocks the author inserted last, the newest first; with `used`, the one they have just inserted is put in front. */
+  recentBlocks: (used: string | null = null) => call<string[]>('recent_blocks', { used }),
   /** The widths of the workspace's side columns, or what they are changed to. */
   layoutSettings: (next: LayoutSettings | null = null) => call<LayoutSettings>('layout_settings', { next }),
   /** The skills in the author space, each with the mode the author gave it. */
@@ -776,6 +885,9 @@ export const client = {
   /** Calls `handler` each time the engine sees the open branch change on disk. Returns how to stop. */
   onBranchChangedOutside: (handler: (change: OutsideChange) => void): Promise<() => void> =>
     listen<OutsideChange>('branch-changed-outside', (event) => handler(event.payload)),
+  /** Calls `handler` when other programs changed texts of the open work, once she has stopped writing. Returns how to stop. */
+  onOutsideFiles: (handler: (notice: OutsideNotice) => void): Promise<() => void> =>
+    listen<OutsideNotice>('outside-files', (event) => handler(event.payload)),
   onMentionRulesChanged: (handler: (workId: string) => void): Promise<() => void> =>
     listen<string>('mention-rules-changed', (event) => handler(event.payload)),
   onGraphChanged: (handler: (workId: string) => void): Promise<() => void> =>
@@ -794,6 +906,10 @@ export const client = {
   setOutlineName: (workId: string, name: string | null) => call<OutlineNaming>('set_outline_name', { workId, name }),
   outlineMoveCheck: (workId: string, branchId: string, action: BranchMove) =>
     call<OutlineMoveCheck>('outline_move_check', { workId, branchId, action }),
+  outlineChange: (workId: string, change: OutlineChange) => call<OutlineReceipt>('outline_change', { workId, change }),
+  outlineUndo: (workId: string, token: string) => call<void>('outline_undo', { workId, token }),
+  /** The views whose explanation the author has seen, after adding `seen` or taking back `again`. */
+  howTos: (seen: string | null = null, again: string | null = null) => call<string[]>('how_tos', { seen, again }),
   /** Ajustes renamed the work's outline: the main window names it so. */
   outlineRenamed: (workId: string, name: string) => emit('outline-renamed', { workId, name }),
   onOutlineRenamed: (handler: (renamed: { workId: string; name: string }) => void): Promise<() => void> =>

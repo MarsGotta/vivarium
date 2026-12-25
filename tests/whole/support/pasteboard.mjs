@@ -47,6 +47,8 @@ function pasteboard(action, input = '') {
 
 export const clipboard = () => JSON.parse(pasteboard('read'));
 export const seedClipboard = (text) => pasteboard('seed', text);
+/** Leaves the pasteboard with nothing in it. */
+export const emptyClipboard = () => pasteboard('restore', '[]');
 
 /** Snapshot and restore under a lock shared by every test using the macOS pasteboard. */
 export async function saveClipboard() {

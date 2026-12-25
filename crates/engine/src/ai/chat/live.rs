@@ -31,7 +31,7 @@ pub(super) fn plan(
 /// context since the question before it: the rest it has from then.
 fn follow_up(turn: &ChatTurn, (orientation, news): (&str, &str)) -> String {
     let question = serde_json::json!({
-        "branch": turn.branch.id,
+        "branch": turn.part(),
         "quote": turn.quote,
         "question": turn.question,
     });
@@ -51,10 +51,10 @@ mod tests {
     fn turn(id: &str, question: &str) -> ChatTurn {
         ChatTurn {
             id: id.to_owned(),
-            branch: ChatBranch {
+            branch: Some(ChatBranch {
                 id: "branches/part-2.md".to_owned(),
                 label: "Parte (II)".to_owned(),
-            },
+            }),
             quote: Some("El muelle olía a sal".to_owned()),
             question: question.to_owned(),
             model: None,
@@ -81,6 +81,7 @@ mod tests {
             title: "Chat".to_owned(),
             updated_at: "2026-12-13T10:00:00Z".to_owned(),
             model: None,
+            pinned: false,
             turns,
         }
     }

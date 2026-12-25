@@ -1,0 +1,22 @@
+@if (detail(); as part) {
+  <vv-side class="detail" [heading]="part.title" [over]="part.over" [label]="copy.partDetail" (closed)="closed.emit()" (went)="openPart.emit(partId())">
+    @if (part.line) { <p class="line">{{ part.line }}</p> }
+    <dl class="facts">
+      <dt>{{ copy.partDay }}</dt><dd>{{ part.day }}</dd>
+      <dt>{{ copy.partState }}</dt><dd>{{ part.state }}</dd>
+      @if (events().length) { <dt>{{ copy.partTells }}</dt><dd>{{ events().join(', ') }}</dd> }
+      @if (planted().length) { <dt>{{ copy.partPlants }}</dt><dd>{{ planted().join(', ') }}</dd> }
+    </dl>
+    @if (scenes().length) {
+      <section class="scenes">
+        <p class="vv-eyebrow">{{ copy.partScenes }}</p>
+        <ol>
+          @for (scene of scenes(); track scene.id) {
+            <li><b>{{ scene.title }}</b>@if (scene.foot) { <span class="vv-meta">{{ scene.foot }}</span> }</li>
+          }
+        </ol>
+      </section>
+    }
+    <div class="actions"><ki-button variant="secondary" size="sm" (click)="openPart.emit(partId())">{{ views.openPart }}</ki-button></div>
+  </vv-side>
+}

@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 use vivarium_core::{composed, normalize_name};
 
-use super::{LeftOut, MAX_FILE, MAX_FILES, SHARED_HIDDEN, travels};
+use super::{LeftOut, MAX_FILE, MAX_FILES, SHARED_HIDDEN, SHARED_IN_WORK, travels};
 use crate::store::{Directory, EntryKind, aside_target, hash};
 
 /// The most files left out that are told one by one; past them the whole space counts as not told.
@@ -87,7 +87,24 @@ pub(crate) fn list<'a>(
     for shared in SHARED_HIDDEN {
         take(space, shared, &mut listing);
     }
+    take_in_works(space, &mut listing);
     Ok(listing)
+}
+
+/// The hidden files that travel from inside each work: the top folders of the space.
+fn take_in_works(space: &Directory, listing: &mut Listing) {
+    for (name, kind) in space.listing(Path::new("")).unwrap_or_default() {
+        let folder = matches!(kind, EntryKind::Directory);
+        let Some(name) = name
+            .to_str()
+            .filter(|name| folder && !name.starts_with('.'))
+        else {
+            continue;
+        };
+        for shared in SHARED_IN_WORK {
+            take(space, &format!("{name}/{shared}"), listing);
+        }
+    }
 }
 
 fn walk(space: &Directory, folder: &str, known: &Known<'_>, listing: &mut Listing) {

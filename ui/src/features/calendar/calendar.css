@@ -1,291 +1,35 @@
-:host {
-  display: flex;
-  flex: 1 1 0;
-  min-height: 0;
-}
+:host { display: flex; flex: 1 1 0; min-height: 0; }
+:host([hidden]) { display: none; }
 
-.calendar {
-  position: relative;
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  overflow: hidden;
-  border-top: 1px solid var(--vv-line);
-  background: var(--vv-paper);
-}
+.calendar { position: relative; display: flex; flex: 1; min-width: 0; overflow: hidden; border-top: 1px solid var(--vv-line); background: var(--vv-paper); }
+.page { flex: 1; min-width: 0; overflow-y: auto; box-sizing: border-box; padding: 26px 28px 24px 32px; scrollbar-width: thin; scrollbar-color: var(--vv-line-2) transparent; }
+.space { flex: 1; }
 
-.scroll {
-  flex: 1;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--vv-line-2) transparent;
-  padding: 24px 40px var(--vv-s6);
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-}
+.head-row { display: flex; align-items: flex-end; gap: 16px; }
+h1 { margin: 0; font-family: var(--vv-font-prose); font-size: 28px; line-height: 36px; font-weight: 500; }
+.note { margin: 2px 0 0; font-size: 14px; line-height: 22px; color: var(--vv-ink-2); }
+.modes { width: 150px; flex: none; }
 
-/* The width of the page is the drawing's: 980 points with its 40 points of margin on each side. */
-.scroll > * {
-  width: 100%;
-  max-width: var(--vv-calendar-measure);
-  margin-inline: auto;
-  box-sizing: border-box;
-}
+.months { display: flex; align-items: center; gap: 4px; margin: 18px 0 10px; }
+.month-title { min-width: 122px; text-align: center; font-size: 14px; font-weight: 600; }
+.legend { display: inline-flex; gap: 14px; align-items: center; }
+.legend-item { display: inline-flex; gap: 6px; align-items: center; }
 
-.head-row {
-  display: flex;
-  align-items: flex-end;
-  gap: 16px;
-}
+.free { display: flex; flex-direction: column; gap: 2px; margin: 0 0 12px; font-size: 13px; line-height: 20px; color: var(--vv-ink-2); }
+.free b { font-size: 15px; font-weight: 600; color: var(--vv-ink); }
 
-.titles {
-  min-width: 0;
-}
+.entry { display: block; width: 100%; box-sizing: border-box; min-height: 26px; padding: 5px; border-radius: 6px; background: var(--vv-sunk); font-size: 12px; line-height: 16px; font-weight: 500; color: var(--vv-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.entry[data-fill='pub'] { background: var(--vv-moss-4); }
+.entry[data-fill='prev'] { background: transparent; box-shadow: inset 0 0 0 1.5px var(--vv-line-2); }
+.entry[data-chosen] { box-shadow: inset 0 0 0 1.5px var(--vv-moss); }
+.entry[draggable='true'] { cursor: grab; }
+.swatch { display: inline-block; width: 16px; min-height: 10px; padding: 0; }
+.swatch { display: inline-block; width: 16px; min-height: 10px; padding: 0; }
+.list { margin-top: 22px; border-bottom: 1px solid var(--vv-line); }
+.row { display: grid; grid-template-columns: 92px 150px 1fr 110px; gap: 14px; align-items: center; width: 100%; min-height: 46px; padding: 0 12px; border-top: 1px solid var(--vv-line); font-size: 13px; box-sizing: border-box; }
+.row:hover { background: var(--vv-panel); }
+.row[data-chosen] { background: var(--vv-moss-wash); }
+.row b { font-weight: 600; }
+.about { font-family: var(--vv-font-prose); font-size: 14px; color: var(--vv-ink-2); }
+.faint { color: var(--vv-ink-3); }
 
-.eyebrow,
-.note {
-  margin: 0;
-}
-
-/* The eyebrow of every page of the Cuaderno: «Cuaderno» with the notebook in moss (PropCuaderno). */
-.eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.eyebrow-icon {
-  width: 14px;
-  height: 14px;
-  color: var(--vv-moss);
-}
-
-h1 {
-  margin: 4px 0 0;
-  font-family: var(--vv-font-prose);
-  font-size: 32px;
-  line-height: 40px;
-  font-weight: 500;
-  letter-spacing: normal;
-}
-
-.note {
-  margin-top: 6px;
-  font-size: 14px;
-  line-height: 22px;
-  color: var(--vv-ink-2);
-}
-
-.months {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.month-title {
-  min-width: 128px;
-  text-align: center;
-  text-transform: capitalize;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-h2.month-title {
-  margin: 0;
-  min-width: 0;
-  text-align: start;
-}
-
-.legend {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-top: 20px;
-  margin-bottom: 12px;
-  font-size: 12px;
-  color: var(--vv-ink-2);
-}
-
-.legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.help {
-  margin-left: -12px;
-}
-
-.swatch {
-  width: 14px;
-  height: 10px;
-  border-radius: 5px;
-}
-
-.month {
-  display: flex;
-  flex-direction: column;
-  gap: var(--vv-s3);
-}
-
-.undated {
-  margin-top: var(--vv-s6);
-}
-
-/* The weekday names, then the weeks, every week as tall as the tallest: the rows of the month are even (PropEntregas). */
-.grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto;
-  grid-auto-rows: 1fr;
-  gap: 4px;
-}
-
-.week {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
-}
-
-.dow {
-  padding: 0 6px 2px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--vv-ink-3);
-}
-
-.day {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-height: 84px;
-  padding: 5px 6px;
-  box-sizing: border-box;
-  border-radius: 8px;
-  background: var(--vv-raised);
-  border: 1px solid var(--vv-line);
-  font-size: 11px;
-  color: var(--vv-ink-3);
-}
-
-.day.blank {
-  background: transparent;
-  border-color: transparent;
-}
-
-.day[data-today] {
-  border-color: var(--vv-moss);
-}
-
-.has-parts .number {
-  color: var(--vv-ink-2);
-}
-
-/* A part on a day, on one line or two, never cut inside a word: what is out is filled in moss, what is approved is sunk,
-   what is approved with its day has a moss wash and a moss line, what is only planned has a grey line. */
-.entry {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-  overflow-wrap: normal;
-  margin: 0;
-  padding: 2px 6px;
-  border: 0;
-  border-radius: 5px;
-  font: inherit;
-  font-size: 11px;
-  line-height: 15px;
-  font-weight: 500;
-  color: var(--vv-ink);
-  text-align: start;
-  cursor: pointer;
-}
-
-.entry[data-shown='published'],
-.swatch[data-shown='published'] {
-  background: var(--vv-cal-published);
-}
-
-.entry[data-shown='approved'],
-.swatch[data-shown='approved'] {
-  background: var(--vv-cal-approved);
-}
-
-.entry[data-shown='scheduled'],
-.swatch[data-shown='scheduled'] {
-  background: var(--vv-cal-scheduled);
-  box-shadow: inset 0 0 0 1px var(--vv-cal-scheduled-line);
-}
-
-.entry[data-shown='planned'],
-.swatch[data-shown='planned'] {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--vv-line-2);
-  color: var(--vv-ink-2);
-}
-
-.entry:hover {
-  box-shadow: inset 0 0 0 1px var(--vv-moss);
-}
-
-.entry:focus-visible {
-  outline: 2px solid var(--vv-moss);
-  outline-offset: 2px;
-}
-
-/* A part scheduled for its day says its own word under its name, so that «Programada» is never taken for «Aprobada». */
-.entry[data-shown='scheduled'] {
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-}
-
-.entry[data-shown='scheduled'] .entry-state {
-  position: static;
-  display: block;
-  width: auto;
-  height: auto;
-  overflow: visible;
-  clip-path: none;
-  font-size: 10px;
-  line-height: 13px;
-  font-weight: 400;
-  color: var(--vv-ink-2);
-}
-
-/* The state is told in words for whoever cannot tell the fills apart; the grid keeps the words for the others alone. */
-.entry-state {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.message {
-  position: absolute;
-  inset: 50% auto auto 50%;
-  transform: translate(-50%, -50%);
-  text-align: center;
-}
-
-.empty {
-  --ki-empty-state-heading-font-family: var(--vv-font-prose);
-  --ki-empty-state-heading-size: 22px;
-  --ki-empty-state-heading-line-height: 30px;
-  --ki-empty-state-heading-weight: 500;
-  --ki-empty-state-description-fg: var(--vv-ink-2);
-  --ki-empty-state-max-width: 340px;
-  --ki-empty-state-padding: 0;
-}
-
-:host([hidden]) {
-  display: none;
-}

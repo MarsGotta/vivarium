@@ -6,12 +6,14 @@ import { join } from 'node:path';
 import { QUIET, SYNCS, WRITES } from '../src/lib/space-writes';
 
 const READS = [
-  'aiQueue', 'arrivals', 'bringInOffers', 'bringInView', 'broughtFrom', 'canonDocument', 'canonDocuments', 'canonSearch', 'checkNorm', 'checkSpelling',
-  'cycleClose', 'documentBytes', 'documentMarkdown', 'documentView', 'documents', 'guideView', 'leaving', 'linkedSpace', 'macModels', 'mapEdge', 'newTreeOptions',
-  'newTreeOutline', 'notebook', 'openPart', 'openPlace', 'partComments', 'partMentions', 'partStamp', 'partVersions', 'partWords', 'phoneBase',
+  'additionOptions', 'additionTarget', 'whoKnows',
+  'aiQueue', 'approvedChanges', 'arrivals', 'arrivedPassages', 'bringInOffers', 'bringInView', 'broughtFrom', 'canonDocument', 'canonDocuments', 'canonSearch',
+  'checkNorm', 'checkSpelling', 'cycleClose', 'deliveries', 'documentBytes', 'documentMarkdown', 'documentView', 'documents', 'folderOffers', 'guideView', 'leaving',
+  'linkedSpace', 'macModels', 'mapEdge', 'newTreeOptions',
+  'newTreeOutline', 'notebook', 'openPart', 'outlineMoveCheck', 'openPlace', 'partComments', 'partMentions', 'partStamp', 'partVersions', 'partWords', 'phoneBase',
   'projectHealth', 'publishInfo', 'relationScenes', 'resume', 'retiredEverywhere', 'root', 'rootKnowledge', 'rootMentions',
   'rootRelations', 'roots', 'spaceStatus', 'spellingSettings', 'spellingSuggestions', 'storyWarnings', 'syncState', 'unknownNames',
-  'voice', 'whereWeAreView', 'workCalendar', 'workMap', 'workMetrics', 'workTimeline', 'workTree', 'works',
+  'voice', 'voiceHistory', 'voiceSentences', 'whereWeAreView', 'workCalendar', 'workMap', 'workMetrics', 'workTimeline', 'workTree', 'works',
 ];
 
 const sources = join(__dirname, '../../crates/mobile/src');
@@ -31,7 +33,7 @@ test('every call that goes to the Mac with her space is watched for what it brin
   const engine = readdirSync(sources)
     .filter((file) => file.endsWith('.rs'))
     .flatMap((file) => [...readFileSync(join(sources, file), 'utf8').matchAll(/^ {4}pub async fn (\w+)\s*\(\s*&self[\s\S]*?^ {4}\}/gm)])
-    .filter((found) => /\.(sync_with_mac|ai_flush|ask_mac\w*)\(/.test(found[0]))
+    .filter((found) => /\.(sync_with_mac|ai_flush|ask_mac\w*)\s*\(/.test(found[0]))
     .map((found) => camel(found[1]!));
   expect([...SYNCS].sort()).toEqual(engine.sort());
 });

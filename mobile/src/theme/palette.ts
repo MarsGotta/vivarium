@@ -32,6 +32,7 @@ function pick(scheme: Scheme) {
     onAccent: get('on-accent'),
     moss: get('moss'),
     moss3: get('moss-3'),
+    moss4: get('moss-4'),
     inkSoft: get('ink-soft'),
     scrimRgb: get('scrim-rgb'),
     mossInk: get('moss-ink'),
@@ -44,6 +45,10 @@ function pick(scheme: Scheme) {
     paperRgb: get('paper-rgb'),
     shadowRgb: get('shadow-rgb'),
     warn: get('warn'),
+    del: get('del'),
+    delBg: get('del-bg'),
+    add: get('add'),
+    addBg: get('add-bg'),
     hilo: [get('hilo-1'), get('hilo-2'), get('hilo-3'), get('hilo-4')] as const,
     hiloBg: [get('hilo-1-bg'), get('hilo-2-bg'), get('hilo-3-bg'), get('hilo-4-bg')] as const,
   };

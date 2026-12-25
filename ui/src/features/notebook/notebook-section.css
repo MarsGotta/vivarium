@@ -40,7 +40,7 @@ p {
   gap: 8px;
 }
 
-/* Each entry holds the surface, line and radius of the card of Comprobar. */
+/* Each entry holds the surface, line and radius of the card of Revisar. */
 .entry {
   background: var(--vv-raised);
   border: 1px solid var(--vv-line);

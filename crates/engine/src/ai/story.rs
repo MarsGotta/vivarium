@@ -256,7 +256,11 @@ pub(super) fn run_branch(server: &Vivarium) -> Option<String> {
         .scope
         .as_ref()
         .map(|scope| scope.branch.clone())
-        .or_else(|| server.chat().map(|chat| chat.branch.id.clone()))
+        .or_else(|| {
+            server
+                .chat()
+                .and_then(|chat| chat.part().map(str::to_owned))
+        })
         .or_else(|| server.close.as_ref().map(|close| close.branch.clone()))
 }
 

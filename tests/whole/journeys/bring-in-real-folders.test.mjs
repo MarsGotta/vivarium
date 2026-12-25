@@ -215,12 +215,12 @@ test('real-11, real-12, real-13, real-14, real-15 · after the bring-in the libr
     // real-11: whatever time each file has, the library follows after the last published part.
     await waitForLibrary(second.browser, TITLE);
     const footer = await eventually(
-      () => second.browser.execute(() => [...document.querySelectorAll('vv-tree-card .vv-work-foot .following')].map((node) => `${node.textContent.replace(/\s+/g, ' ').trim()} | ${node.getAttribute('title')}`)),
-      (texts) => texts.some((text) => text.includes('Sigues en')),
-      { message: 'the footer of the work saying where to follow' },
+      () => second.browser.execute(() => [...document.querySelectorAll('vv-tree-card .resume')].map((node) => `${node.textContent.replace(/\s+/g, ' ').trim()} | ${node.getAttribute('title')}`)),
+      (texts) => texts.some((text) => text.includes('Seguir en')),
+      { message: 'the card of the work saying where to follow' },
     );
-    // The card says it in short, as PropBiblioteca does («Sigues en 8 · Aida (III)»); the whole place is its tooltip.
-    assert.ok(footer.some((text) => text.includes('Sigues en 4 · Teo (I) | 2 · La tormenta › 4 · Teo › Parte (I)')), footer.join(' || '));
+    // The way back in says it in short, as Biblioteca draws it; the whole place is its tooltip.
+    assert.ok(footer.some((text) => text.includes('Seguir en 4 (I) | 2 · La tormenta › 4 · Teo › Parte (I)')), footer.join(' || '));
     await openWork(second.browser, TITLE);
     const rows = await expandAll(second.browser);
     // real-12: the eve has the word of its own in the navigator.

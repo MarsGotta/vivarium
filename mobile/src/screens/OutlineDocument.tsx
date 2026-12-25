@@ -1,67 +1,196 @@
-// The Escaleta's page (P19): its Recorrido and its Tablero, with what the desktop's views let her do from them. «Añadir parte» adds a
-// part through the phone's store exactly as the desktop's column does (the engine's `add_branch`, in the column's last group, of the
-// outline's unit type), opens it to write, and the part travels to the Mac with the next sync. «Hilos que se ven» chooses the lines the
-// Recorrido draws, for as long as the app runs, as on the desktop.
+// The Escaleta's page (P19): its Recorrido and its Tablero, with what the desktop lets her change from them, each change kept in
+// `escaleta.md` by the desktop's own `outline_change` and sent to the Mac. A press explains or edits where it is; only «Abrir» leaves.
 import { useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Text, View } from 'react-native';
-import type { AddedBranch, DocumentViewData, OutlineView, WorkView } from '@engine/bindings';
-import { es } from '@ui/copy/es';
+import { useEffect, useRef, useState } from 'react';
+import { Text, View } from 'react-native';
+import type { DocumentViewData, OutlineStation, OutlineUnit, OutlineView } from '@engine/bindings';
+import { es, fill } from '@ui/copy/es';
+import { changedUnits, unitsSeen } from '@ui/rules/outline-edit';
 import { visibleLines } from '@ui/rules/outline-views';
 
-import { DocFrame, ReadState, type SegmentOption } from '../docs/chrome';
-import { Escaleta } from '../docs/escaleta';
-import { useSpace } from '../lib/space-context';
-import { useSync } from '../lib/use-sync';
-import { docCopy, outlineModel } from '../model/docs';
-import { addLabel, addTarget, toggleLine } from '../model/settings';
-import { settingsCopy } from '../model/settings-copy';
+import { Segment, useWide, type SegmentOption } from '../docs/chrome';
+import { DocFrame, ReadState } from '../docs/frame';
+import { Board } from '../docs/outline/board';
+import { LinesSheet, StationSheet, ThreadSheet, type StationActions } from '../docs/outline/forms';
+import { PhoneRoute } from '../docs/outline/phone-route';
+import { DayQuestionDialog, EmptyOutline, MovedNotice } from '../docs/outline/states';
+import { UnitSheet } from '../docs/outline/unit-sheet';
+import { WideRoute } from '../docs/outline/wide-route';
+import { useOutlineEdit, type OutlineEdit } from '../lib/use-outline-edit';
+import { docCopy } from '../model/docs';
+import { addStationLabel, findUnit, hideLabel, outlineCopy } from '../model/outline';
+import { toggleLine } from '../model/settings';
+import { TouchDetail, type Touched } from '../shell/touch-detail';
 import { usePalette } from '../theme/palette';
 import { Icon } from '../ui/Icon';
-import { Btn, Group, IconButton, Row } from '../ui/kit';
-import { AppModal } from '../ui/modal';
+import { IconButton, Btn, prose } from '../ui/kit';
+import { OutlineGaps } from '../ui/skeletons';
 
 /** The lines she chose to draw, work by work, while the app runs: the engine holds none of it, as on the desktop. */
 const chosenLines = new Map<string, readonly string[]>();
 
-/** What the bridge's `Space` offers for this (`crates/mobile/src/settings.rs`). */
-interface AddSpace {
-  addBranch(workId: string, parentId: string | undefined, typeId: string | undefined): string;
-  workTree(workId: string): string;
+/** What each work's units said when she last looked, to mark what changed from the text or the AI. */
+const seen = new Map<string, ReadonlyMap<string, string>>();
+
+/** How long a part that changed elsewhere stays marked. */
+const MARKED_MS = 4000;
+
+type Mode = 'recorrido' | 'tablero';
+
+function useChanged(work: string, view: OutlineView | null, own: Set<string>): ReadonlySet<string> {
+  const [changed, setChanged] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    if (!view) return;
+    const now = unitsSeen(view);
+    const before = seen.get(work);
+    seen.set(work, now);
+    if (!before) return;
+    const moved = changedUnits(before, now).filter((id) => !own.delete(id));
+    if (moved.length === 0) return;
+    setChanged(new Set(moved));
+    const timer = setTimeout(() => setChanged(new Set()), MARKED_MS);
+    return () => clearTimeout(timer);
+  }, [work, view, own]);
+  return changed;
 }
 
-/** The note a journey reads back; written only in a build made with `EXPO_PUBLIC_E2E=1`. */
-const note = process.env.EXPO_PUBLIC_E2E === '1' ? (require('../e2e/note') as typeof import('../e2e/note')).note : () => undefined;
+/** What the launch of a build made with EXPO_PUBLIC_E2E=1 opens, the screenshots' way in: `open=lines`, `unit=ID`, `edit=ID`. */
+function useLaunch() {
+  const asked = useLocalSearchParams<{ open?: string; unit?: string; edit?: string }>();
+  return process.env.EXPO_PUBLIC_E2E === '1' ? asked : {};
+}
 
-function LinesSheet({ view, visible, onToggle, onClose }: { view: OutlineView; visible: readonly number[]; onToggle: (root: string) => void; onClose: () => void }) {
-  const p = usePalette();
+/** Before the outline is read, or when it could not be. The iPhone's switch is in the page, and is there before the outline. */
+function Unopened({ unread, onRetry, options, mode, onMode }: { unread: boolean; onRetry: () => void; options: SegmentOption<string>[]; mode: string; onMode: (value: string) => void }) {
+  const wide = useWide();
   return (
-    <AppModal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <View testID="lines-sheet" style={{ flex: 1, backgroundColor: p.window, paddingHorizontal: 16 }}>
-        <View style={{ height: 56, flexDirection: 'row', alignItems: 'center' }}>
-          <Text accessibilityRole="header" style={{ flex: 1, fontSize: 17, fontWeight: '600', color: p.ink }}>
-            {es.outlineViews.linesMenu}
-          </Text>
-          <Btn small variant="quiet" label={settingsCopy.close} onPress={onClose} testID="lines-close" />
+    <>
+      {wide || unread ? null : (
+        <View style={{ marginBottom: 14 }}>
+          <Segment options={options} value={mode} onChange={onMode} label={docCopy.view} />
         </View>
-        <Group>
-          {view.lines.map((line, at) => (
-            <Row key={line.root} title={line.name} detail={line.kind} trailing={visible.includes(at) ? <Icon name="check" size={20} color={p.moss} /> : undefined} onPress={() => onToggle(line.root)} testID={`line-${at}`} />
-          ))}
-        </Group>
-      </View>
-    </AppModal>
+      )}
+      <ReadState failed={unread} onRetry={onRetry} gaps={<OutlineGaps />} />
+    </>
   );
 }
 
-/** The label the writing screen shows for the new part: the tree's own short line for it. */
-function labelOf(port: AddSpace, work: string, id: string, fallback: string): string {
-  try {
-    const tree = JSON.parse(port.workTree(work)) as WorkView;
-    return tree.nodes.find((node) => node.id === id)?.short ?? fallback;
-  } catch {
-    return fallback;
-  }
+interface Shown {
+  readonly unit: string;
+  readonly writing: boolean;
+}
+
+/** Everything the page holds open: the card being edited, the sheets, the touched panel and the chosen station. */
+function useOpened(view: OutlineView | null, launch: { open?: string; unit?: string; edit?: string }) {
+  const [editing, setEditing] = useState<string | null>(launch.edit ?? null);
+  const [sheet, setSheet] = useState<Shown | null>(launch.unit ? { unit: launch.unit, writing: false } : null);
+  const [touched, setTouched] = useState<Touched | null>(null);
+  const [station, setStation] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<number | null>(null);
+  const [linesOpen, setLinesOpen] = useState(launch.open === 'lines');
+  const [threading, setThreading] = useState(launch.open === 'thread');
+  const last = (view?.stations.length ?? 1) - 1;
+  const at = Math.min(chosen ?? view?.here ?? 0, Math.max(last, 0));
+  return { editing, setEditing, sheet, setSheet, touched, setTouched, station, setStation, chosen: at, setChosen, linesOpen, setLinesOpen, threading, setThreading };
+}
+
+type Opened = ReturnType<typeof useOpened>;
+
+interface Acts {
+  readonly summary: (unit: string, text: string) => void;
+  readonly narrator: (unit: string, name: string) => void;
+  /** Adds a part and opens it to be written: in its sheet on the iPhone, in its card on the iPad. */
+  readonly add: (parent: string, before: string | null) => void;
+  readonly addStation: () => void;
+}
+
+function actsOf(edit: OutlineEdit, opened: Opened, own: Set<string>, sheets: boolean): Acts {
+  const written = (branch: string) => own.add(branch);
+  return {
+    summary: (branch, text) => {
+      written(branch);
+      edit.change({ kind: 'summary', branch, text });
+    },
+    narrator: (branch, name) => {
+      written(branch);
+      edit.change({ kind: 'narrator', branch, name });
+    },
+    add: (parent, before) => {
+      const id = edit.change({ kind: 'addUnit', parent, before })?.id;
+      if (!id) return;
+      if (sheets) opened.setSheet({ unit: id, writing: true });
+      else opened.setEditing(id);
+    },
+    addStation: () => {
+      const id = edit.change({ kind: 'addStation' })?.id;
+      if (id) opened.setStation(id);
+    },
+  };
+}
+
+function stationActions(edit: OutlineEdit, station: OutlineStation): StationActions {
+  return {
+    save: (changed) => edit.change({ kind: 'station', station: station.id, name: changed.name ?? null, summary: changed.summary ?? null, day: changed.day ?? null }),
+    duplicate: () => edit.change({ kind: 'duplicate', station: station.id }),
+    move: (kind) => edit.move(station.id, { kind }),
+    remove: () => edit.change({ kind: 'remove', station: station.id }),
+  };
+}
+
+/** The sheets the page raises over itself. */
+function Sheets({ view, opened, edit, acts, shown, toggle, onOpen }: { view: OutlineView; opened: Opened; edit: OutlineEdit; acts: Acts; shown: readonly number[]; toggle: (root: string) => void; onOpen: (unit: OutlineUnit) => void }) {
+  const { sheet, setSheet } = opened;
+  const found = sheet ? findUnit(view, sheet.unit) : null;
+  const station = view.stations.find((one) => one.id === opened.station);
+  return (
+    <>
+      {sheet && found ? (
+        <UnitSheet
+          key={sheet.unit}
+          view={view}
+          unit={found.unit}
+          station={found.station}
+          at={found.at}
+          writing={sheet.writing}
+          onSummary={(text) => acts.summary(sheet.unit, text)}
+          onNarrator={(name) => acts.narrator(sheet.unit, name)}
+          onOpen={() => {
+            setSheet(null);
+            onOpen(found.unit);
+          }}
+          onClose={() => setSheet(null)}
+        />
+      ) : null}
+      {station ? <StationSheet key={station.id} view={view} station={station} actions={stationActions(edit, station)} onClose={() => opened.setStation(null)} /> : null}
+      {opened.linesOpen ? (
+        <LinesSheet
+          view={view}
+          shown={shown}
+          onToggle={toggle}
+          onAdd={() => {
+            opened.setLinesOpen(false);
+            opened.setThreading(true);
+          }}
+          onClose={() => opened.setLinesOpen(false)}
+        />
+      ) : null}
+      {opened.threading ? <ThreadSheet view={view} onAdd={(name, marks) => edit.change({ kind: 'thread', name, marks })} onClose={() => opened.setThreading(false)} /> : null}
+      {edit.asking ? <DayQuestionDialog asking={edit.asking} onAnswer={edit.answer} onUndo={edit.takeBack} /> : null}
+    </>
+  );
+}
+
+/** The Tablero's top: what a press and a held card do, and «Ocultar publicadas». */
+function BoardBar({ view, hide, onHide }: { view: OutlineView; hide: boolean; onHide: () => void }) {
+  const p = usePalette();
+  const wide = useWide();
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginBottom: 12, paddingHorizontal: wide ? 16 : 0, paddingTop: wide ? 14 : 0 }}>
+      {wide ? <Text style={[prose(), { fontSize: 18, color: p.ink }]}>{es.outlineViews.tablero}</Text> : null}
+      <Text style={{ flex: 1, minWidth: 200, fontSize: 13, lineHeight: 18, color: p.ink3 }}>{outlineCopy.tapHint[view.unitType.gender]}</Text>
+      <Btn small variant={hide ? 'primary' : 'secondary'} label={hideLabel(view)} onPress={onHide} testID="hide-published" />
+    </View>
+  );
 }
 
 export function OutlineDocument({ frame, work, data, failed, reload, initialMode, onOpenPart }: {
@@ -70,95 +199,131 @@ export function OutlineDocument({ frame, work, data, failed, reload, initialMode
   data: DocumentViewData | null;
   failed: boolean;
   reload: () => void;
-  initialMode: 'recorrido' | 'tablero';
+  initialMode: Mode;
   onOpenPart: (work: string, id: string, title: string) => void;
 }) {
-  const { space, reload: reloadSpace } = useSpace();
-  const sync = useSync();
-  const [mode, setMode] = useState<'recorrido' | 'tablero'>(initialMode);
+  const wide = useWide();
+  const p = usePalette();
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [lines, setLines] = useState<readonly string[] | null>(chosenLines.get(work) ?? null);
-  // `open=lines` or `open=rules` unfolds one of them at launch: the screenshots' way to them, only in a build made with EXPO_PUBLIC_E2E=1.
-  const { open: unfolded } = useLocalSearchParams<{ open?: string }>();
-  const shown = process.env.EXPO_PUBLIC_E2E === '1' ? unfolded : undefined;
-  const [linesOpen, setLinesOpen] = useState(shown === 'lines');
-  const station = useRef(0);
+  const [hide, setHide] = useState(false);
+  const own = useRef(new Set<string>()).current;
   const outline = data?.view.kind === 'outline' ? data.view : null;
   const view = outline?.outline ?? null;
-  const visible = view ? visibleLines(view.lines, lines) : [];
+  const edit = useOutlineEdit(work, reload);
+  const opened = useOpened(view, useLaunch());
+  const changed = useChanged(work, view, own);
+  // Read, but not an outline: it is said as a document that could not be read, and never waited for.
+  const unread = failed || data !== null;
+  const shown = view ? visibleLines(view.lines, lines) : [];
   const toggle = (root: string) => {
     if (!view) return;
-    const next = toggleLine(view, visible, root);
+    const next = toggleLine(view, shown, root);
     chosenLines.set(work, next);
     setLines(next);
   };
-  const add = useCallback(
-    (at: number) => {
-      const port = space as unknown as AddSpace | null;
-      const target = view ? addTarget(view, at) : null;
-      if (!port || !view || !target) return;
-      try {
-        const added = JSON.parse(port.addBranch(work, target.parent, target.type)) as AddedBranch;
-        note('added.json', { id: added.id, parent: target.parent });
-        reload();
-        reloadSpace();
-        sync.now('saved');
-        onOpenPart(work, added.id, labelOf(port, work, added.id, addLabel(view)));
-      } catch {
-        Alert.alert(docCopy.failedAction);
-      }
-    },
-    [space, view, work, reload, reloadSpace, sync, onOpenPart],
-  );
-  useLaunchAdd(view, add);
+  const acts = actsOf(edit, opened, own, !wide);
+  const openPart = (unit: OutlineUnit) => onOpenPart(work, unit.id, unit.code);
+  const choose = (value: string) => {
+    opened.setTouched(null);
+    opened.setEditing(null);
+    if (value === 'text') frame.onText();
+    else setMode(value as Mode);
+  };
   const options: SegmentOption<string>[] = [
     { value: 'recorrido', label: docCopy.recorrido },
     { value: 'tablero', label: docCopy.tablero },
     { value: 'text', label: docCopy.text },
   ];
-  const phoneNav =
-    mode === 'tablero' ? (
-      <IconButton name="plus" label={view ? addLabel(view) : es.outlineViews.add} onPress={view ? () => add(station.current) : undefined} testID="add-part" />
-    ) : (
+  const phoneNav = (
+    <>
+      {mode === 'recorrido' ? <IconButton name="sliders-horizontal" label={es.outlineViews.threadsLabel} onPress={view ? () => opened.setLinesOpen(true) : undefined} testID="lines-button" /> : null}
+      <IconButton name="plus" label={view ? addStationLabel(view) : fill(es.outlineViews.add, { noun: '' }).trim()} onPress={view ? acts.addStation : undefined} testID="add-station" />
+    </>
+  );
+  const aside = (
+    <>
+      {wide && opened.touched ? <TouchDetail touched={opened.touched} onClose={() => opened.setTouched(null)} /> : null}
+      {edit.moved ? <MovedNotice moved={edit.moved} onUndo={edit.undo} onGone={edit.dismiss} /> : null}
+    </>
+  );
+  const body = () => {
+    if (!view) return <Unopened unread={unread} onRetry={reload} options={options} mode={mode} onMode={choose} />;
+    const phoneSwitch = wide ? null : (
       <>
-        <IconButton name="sliders-horizontal" label={es.outlineViews.linesMenu} onPress={view?.lines.length ? () => setLinesOpen(true) : undefined} testID="lines-button" />
-        <IconButton name="plus" label="Episodio" disabled />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginHorizontal: 4, marginBottom: 10 }}>
+          <Icon name="list" size={14} color={p.moss} />
+          <Text numberOfLines={1} style={{ fontSize: 13, color: p.ink3 }}>{fill(es.outlineViews.joined, { a: view.title, b: view.name })}</Text>
+        </View>
+        <View style={{ marginBottom: 14 }}>
+          <Segment options={options} value={mode} onChange={choose} label={docCopy.view} testID="doc-switch" />
+        </View>
       </>
     );
+    if (view.stations.length === 0) {
+      return (
+        <>
+          {phoneSwitch}
+          <EmptyOutline view={view} onFirst={acts.addStation} onScheme={(stations) => edit.change({ kind: 'scheme', stations })} />
+        </>
+      );
+    }
+    if (mode === 'tablero') {
+      return (
+        <>
+          {phoneSwitch}
+          <BoardBar view={view} hide={hide} onHide={() => setHide(!hide)} />
+          <Board
+            view={view}
+            wide={wide}
+            hide={hide}
+            editing={opened.editing}
+            changed={changed}
+            onEdit={opened.setEditing}
+            onSummary={acts.summary}
+            onNarrator={acts.narrator}
+            onMove={edit.move}
+            onAdd={(parent) => {
+              const id = edit.change({ kind: 'addUnit', parent, before: null })?.id;
+              if (id) opened.setEditing(id);
+            }}
+            onAddStation={acts.addStation}
+            onStation={(one) => opened.setStation(one.id)}
+            onOpen={openPart}
+          />
+        </>
+      );
+    }
+    return wide ? (
+      <WideRoute
+        view={view}
+        lines={lines}
+        station={opened.chosen}
+        editing={opened.editing}
+        changed={changed}
+        onSelect={opened.setChosen}
+        onTouch={opened.setTouched}
+        onToggleLine={toggle}
+        onAddThread={() => opened.setThreading(true)}
+        onEdit={opened.setEditing}
+        onSummary={acts.summary}
+        onNarrator={acts.narrator}
+        onAdd={acts.add}
+        onStation={(one) => opened.setStation(one.id)}
+        onBoard={() => choose('tablero')}
+        onOpen={openPart}
+      />
+    ) : (
+      <>
+        {phoneSwitch}
+        <PhoneRoute view={view} lines={lines} changed={changed} onUnit={(unit) => opened.setSheet({ unit, writing: false })} onAdd={(parent) => acts.add(parent, null)} onStation={(one) => opened.setStation(one.id)} />
+      </>
+    );
+  };
   return (
-    <DocFrame {...frame} switchOptions={options} switchValue={mode} onSwitch={(value) => setMode(value as 'recorrido' | 'tablero')} switchWidth={300} phoneNav={phoneNav}>
-      {view && outline ? (
-        <Escaleta
-          view={view}
-          model={outlineModel(view, lines)}
-          mode={mode}
-          notes={outline.view.notes}
-          lines={lines}
-          rulesOpen={shown === 'rules'}
-          onLines={() => setLinesOpen(true)}
-          onAdd={add}
-          onStation={(at) => {
-            station.current = at;
-          }}
-          onOpenPart={(id, label) => onOpenPart(work, id, label)}
-          onOpenBoard={() => setMode('tablero')}
-          onMode={setMode}
-          onText={frame.onText}
-        />
-      ) : (
-        <ReadState failed={data ? false : failed} onRetry={reload} />
-      )}
-      {linesOpen && view ? <LinesSheet view={view} visible={visible} onToggle={toggle} onClose={() => setLinesOpen(false)} /> : null}
+    <DocFrame {...frame} switchOptions={options} switchValue={mode} onSwitch={choose} switchWidth={300} phoneNav={phoneNav} phoneTitle aside={aside}>
+      {body()}
+      {view ? <Sheets view={view} opened={opened} edit={edit} acts={acts} shown={shown} toggle={toggle} onOpen={openPart} /> : null}
     </DocFrame>
   );
-}
-
-/** `add=N` presses «Añadir parte» in the column of station N once the outline is read: the journeys' way to it. */
-function useLaunchAdd(view: OutlineView | null, add: (at: number) => void) {
-  const { add: asked } = useLocalSearchParams<{ add?: string }>();
-  const done = useRef(false);
-  useEffect(() => {
-    if (process.env.EXPO_PUBLIC_E2E !== '1' || done.current || !view || asked === undefined) return;
-    done.current = true;
-    add(Number(asked) || 0);
-  }, [view, asked, add]);
 }

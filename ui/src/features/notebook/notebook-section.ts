@@ -7,12 +7,13 @@ import { NotebookEntryCard } from './notebook-entry';
 import { NotebookLedger } from './notebook-ledger';
 import { NotebookNewEntry } from './notebook-new-entry';
 import { type PartChoice, sectionName } from './notebook-rules';
+import { Waits } from '../../shared/waits';
 
 /** One kind of entry: its name and count, «Nueva entrada», and its entries newest first. */
 @Component({
   selector: 'vv-notebook-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiBadge, KiButton, KiIcon, NotebookEntryCard, NotebookLedger, NotebookNewEntry],
+  imports: [KiBadge, KiButton, KiIcon, NotebookEntryCard, NotebookLedger, NotebookNewEntry, Waits],
   templateUrl: './notebook-section.html',
   styleUrl: './notebook-section.css',
 })
@@ -33,20 +34,7 @@ export class NotebookSectionView {
     const total = this.section().entries.length;
     return total === 1 ? this.copy.count.one : fill(this.copy.count.many, { count: String(total) });
   });
-  /**
-   * The entries in view: the filter of the decisions narrows a page of decisions, and nothing else. On that page what
-   * waits for the text comes first (PropCuaderno), each group newest first as the engine gave it.
-   */
-  protected readonly entries = computed(() => {
-    const section = this.section();
-    const filter = this.store.filter();
-    if (!this.page() || section.kind !== 'decision') return section.entries;
-    if (filter !== 'all') return section.entries.filter((entry) => this.store.standing(entry) === filter);
-    const pending = section.entries.filter((entry) => this.store.standing(entry) === 'pending');
-    return [...pending, ...section.entries.filter((entry) => !pending.includes(entry))];
-  });
   protected readonly showEmpty = computed(
     () => !this.section().entries.length && !this.section().ledger.length && this.store.creating() !== this.section().kind,
   );
-  protected readonly noneInFilter = computed(() => this.section().entries.length > 0 && this.entries().length === 0);
 }

@@ -1,4 +1,4 @@
-// P4 «Traer un árbol» on the iPhone and the iPad (`design/mobile/iPhoneTraerArbol.dc.html`, `iPadTraerArbol.dc.html`): the folder
+// P4 «Añadir árbol» on the iPhone and the iPad (`design/mobile/iPhoneTraerArbol.dc.html`, `iPadTraerArbol.dc.html`): the folder
 // she picked in Files and copied, «Lo que he encontrado», a group's items and the one button. The phone copies and reads the folder
 // itself; the proposal, each decision, applying and undoing are the Mac's, and while the Mac is away the screen says so.
 import type { GroupKind } from '@engine/bindings';
@@ -18,7 +18,7 @@ import { useInsets } from '../ui/insets';
 const GROUPS: readonly GroupKind[] = ['characters', 'relationships', 'secrets', 'branches', 'bible', 'graph', 'documents'];
 const groupParam = (value: string | undefined): GroupKind | null => GROUPS.find((kind) => kind === value) ?? null;
 
-/** Back where she came from: the library, which is where «Traer un árbol» is opened. */
+/** Back where she came from: the library, which is where «Añadir árbol» is opened. */
 function leave() {
   if (router.canGoBack()) router.back();
   else router.replace('/biblioteca');
@@ -161,9 +161,9 @@ function WideBringIn({ state, initial }: { state: State; initial: GroupKind | nu
 
 export function BringIn() {
   const { width } = useWindowDimensions();
-  const params = useLocalSearchParams<{ folder?: string; group?: string }>();
+  const params = useLocalSearchParams<{ folder?: string; group?: string; pick?: string }>();
   const wide = shellFor(width) === 'sidebar';
-  const state = useBringIn(params.folder ?? null, wide ? 'iPad' : 'iPhone');
+  const state = useBringIn(params.folder ?? null, wide ? 'iPad' : 'iPhone', params.pick !== undefined);
   const asked = useRef(false);
   // Nothing picked yet and nothing waiting: the picker opens by itself, once.
   const { standing, folder, settled, pick } = state;

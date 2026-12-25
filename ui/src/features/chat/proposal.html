@@ -1,5 +1,5 @@
-<div class="card" [class.settled]="status() !== 'open'">
-  <p class="vv-eyebrow">{{ heading() }}</p>
+<div class="card" [class.settled]="status() !== 'open'" [class.brief]="brief()" [class.wide]="wide()">
+  <p [class]="wide() ? 'vv-meta heading' : 'vv-eyebrow'" [hidden]="brief() && !proposal()">{{ heading() }}</p>
   @if (decision()) {
     <pre class="entry" tabindex="0" [hidden]="status() !== 'open' || edited() !== null" [attr.aria-label]="copy.plotDecisionText">{{ entry() }}</pre>
   } @else {
@@ -22,14 +22,18 @@
       } @else if (reason() !== null) {
         <ki-button variant="secondary" size="sm" [disabled]="chat.blocked()" (click)="reject()">{{ copy.rejectConfirm }}</ki-button>
         <ki-button variant="quaternary" size="sm" (click)="reason.drop()">{{ copy.cancel }}</ki-button>
+      } @else if (brief()) {
+        <ki-button variant="secondary" size="sm" [disabled]="chat.blocked() || !placed()" (click)="accept()">{{ focusCopy.apply }}</ki-button>
+        <ki-button variant="quaternary" size="sm" [disabled]="chat.blocked()" (click)="reject()">{{ focusCopy.discard }}</ki-button>
       } @else {
-        <ki-button variant="primary" size="sm" [disabled]="chat.blocked() || !placed()" (click)="accept()">{{ edited() === null ? copy.accept : copy.acceptEdited }}</ki-button>
+        <ki-button [variant]="wide() ? 'secondary' : 'primary'" size="sm" [disabled]="chat.blocked() || !placed()" (click)="accept()">{{ edited() === null ? copy.accept : copy.acceptEdited }}</ki-button>
         @if (edited() === null) {
-          <ki-button variant="secondary" size="sm" [disabled]="chat.blocked() || !placed()" (click)="edited.begin(replacement())">{{ copy.edit }}</ki-button>
+          <ki-button [variant]="wide() ? 'quaternary' : 'secondary'" size="sm" [disabled]="chat.blocked() || !placed()" (click)="edited.begin(replacement())">{{ copy.edit }}</ki-button>
         } @else {
-          <ki-button variant="secondary" size="sm" (click)="edited.drop()">{{ copy.cancel }}</ki-button>
+          <ki-button [variant]="wide() ? 'quaternary' : 'secondary'" size="sm" (click)="edited.drop()">{{ copy.cancel }}</ki-button>
         }
         <ki-button variant="quaternary" size="sm" [disabled]="chat.blocked()" (click)="reject()">{{ copy.reject }}</ki-button>
+        @if (seeIn(); as there) { <ki-button class="see" variant="quaternary" size="sm" (click)="see()">{{ there }}</ki-button> }
       }
     </div>
   } @else {

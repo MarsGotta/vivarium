@@ -11,6 +11,7 @@ import { ConnectionsStore } from '../../state/connections.store';
 import { ModelsStore } from '../../state/models.store';
 import { RootStore } from '../../state/root.store';
 import { type PlaceRequest, WorkStore } from '../../state/work.store';
+import { Thinking } from '../../shared/thinking';
 
 /**
  * A decision's own page: every place of the work that still tells what it replaced, with its quote, and the
@@ -20,7 +21,7 @@ import { type PlaceRequest, WorkStore } from '../../state/work.store';
 @Component({
   selector: 'vv-root-decision',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, DecisionChanges, DecisionPlaces],
+  imports: [KiButton, DecisionChanges, DecisionPlaces, Thinking],
   templateUrl: './root-decision.html',
   styleUrl: './root-decision.css',
 })
@@ -38,7 +39,7 @@ export class RootDecision {
   private readonly roots = inject(RootStore);
   protected readonly copy = es.decisions.view;
   protected readonly connected = inject(ConnectionsStore).anyConnected;
-  private readonly models = inject(ModelsStore);
+  protected readonly models = inject(ModelsStore);
   /** Proposing the changes asks Claude or Codex: with none connected the button is off and says so. */
   protected readonly aiTag = es.branchMenu.noAi;
   protected readonly needsAi = es.roots.fill.needsAi;

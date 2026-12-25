@@ -1,229 +1,236 @@
-// Tu voz (P14): how she writes today, how she wants to sound and the distance between the two, from the voice files of her space. She can
-// edit the first two by hand, written through the engine's store. «Pulir mi voz» is the desktop's setting, kept by the Mac: the switch
-// asks the Mac to change it (through the queue when the Mac is away) and shows it as the Mac last said, with what waits under it.
+// Tu voz (P14): how she writes today, how she wants to sound and the distance between the two, from the voice files of her space. Every
+// trait has its own page; what she changes is saved as she leaves it, by the desktop's own `change_voice`. What the closes propose is
+// decided by the Mac, and nothing changes until she does. «Pulir mi voz» lives in Ajustes.
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import type { CloseDecision, VoiceExample, VoiceKindView, VoicePending, VoiceSentence, VoiceView } from '@engine/bindings';
+import { es } from '@ui/copy/es';
 
-import { useRead } from '../lib/use-read';
+import { Current, Distance, Ideal, Log, type Tab } from '../docs/voice/overview';
+import { ProposalCard, ProposalPage } from '../docs/voice/proposal';
+import { TraitEditor, type TraitTarget } from '../docs/voice/trait';
+import { useAi } from '../lib/ai-context';
+import { useSpace } from '../lib/space-context';
+import { useVoiceProposals, type Proposals } from '../lib/use-voice-proposals';
+import { useVoice, type Voices } from '../lib/use-voice';
 import { useWork } from '../lib/use-work';
 import { nowSeconds, zoneSeconds } from '../model/clock';
+import { shellFor } from '../model/layout';
 import { voiceCopy } from '../model/notebook-copy';
-import { gapCards, hasVoice, logRows, parseVoice, passageCards, traitRows, traitsText } from '../model/voice';
+import { traitName } from '../model/voice';
+import { Detail } from '../shell/wide';
 import { usePalette } from '../theme/palette';
-import { Btn, Card, Foot, Group, Row, Sec, prose } from '../ui/kit';
-import { Page, Quiet, Seg, Switch } from '../ui/page';
-import { usePolish } from './use-polish';
-import type { VoiceKindView, VoiceView } from '@engine/bindings';
-
-type Tab = 'current' | 'ideal' | 'distance';
+import { Icon } from '../ui/Icon';
+import { Btn, Foot, IconButton } from '../ui/kit';
+import { Page, Quiet, Seg } from '../ui/page';
+import { VoiceGaps } from '../ui/skeletons';
 
 const year = (): number => new Date((nowSeconds() + zoneSeconds()) * 1000).getUTCFullYear();
 
-/** `.vm-q` in a card: a passage she marked as «esto es», and where it is from. */
-function Passage({ text, meta }: { text: string; meta: string }) {
+type Where = { readonly at: 'overview' } | { readonly at: 'trait'; readonly target: TraitTarget } | { readonly at: 'proposal'; readonly key: string };
+
+const keyOf = (item: VoicePending): string => `${item.workId}/${item.branchId}/${item.id}`;
+
+/** What a launch of a build made with EXPO_PUBLIC_E2E=1 opens: `tab=ideal`, `trait=0` (the first kind's trait), `proposal=1`. */
+function useLaunch(): { tab: Tab; trait: number | null; proposal: boolean } {
+  const asked = useLocalSearchParams<{ tab?: string; trait?: string; proposal?: string }>();
+  const e2e = process.env.EXPO_PUBLIC_E2E === '1';
+  return {
+    tab: asked.tab === 'ideal' || asked.tab === 'distance' ? asked.tab : 'current',
+    trait: e2e && asked.trait !== undefined ? Number(asked.trait) : null,
+    proposal: e2e && asked.proposal === '1',
+  };
+}
+
+function useSentences(): (query: string) => readonly VoiceSentence[] {
+  const { space } = useSpace();
+  return (query) => {
+    try {
+      return space ? (JSON.parse(space.voiceSentences(query)) as VoiceSentence[]) : [];
+    } catch {
+      return [];
+    }
+  };
+}
+
+function goToSentence(example: VoiceExample): void {
+  if (example.at) router.push({ pathname: '/escribir', params: { work: example.at.workId, part: example.at.branchId, title: example.at.label } });
+}
+
+function Notices({ view }: { view: VoiceView }) {
   const p = usePalette();
+  const { standing } = useAi();
+  if (standing === 'none') return <Text style={{ marginHorizontal: 4, marginBottom: 12, fontSize: 13, lineHeight: 18, color: p.ink3 }}>{es.voice.noAi}</Text>;
+  if (view.polish) return null;
   return (
-    <Card style={{ marginBottom: 10 }}>
-      <Text style={[prose(false), { fontSize: 16, lineHeight: 24, color: p.inkSoft }]}>{text}</Text>
-      <Text style={{ marginTop: 4, fontSize: 13, lineHeight: 21, color: p.ink3 }}>{meta}</Text>
-    </Card>
+    <Pressable accessibilityRole="link" onPress={() => router.navigate('/ajustes')} testID="polish-off" style={{ minHeight: 44, justifyContent: 'center', marginHorizontal: 4 }}>
+      <Text style={{ fontSize: 13, lineHeight: 18, color: p.ink3 }}>
+        {es.voice.polishOff} <Text style={{ color: p.moss }}>{es.voice.polishWhere}</Text>
+      </Text>
+    </Pressable>
   );
 }
 
-function Field({ label, value, onChange, lines }: { label: string; value: string; onChange: (text: string) => void; lines: number }) {
-  const p = usePalette();
-  return (
-    <TextInput
-      accessibilityLabel={label}
-      value={value}
-      onChangeText={onChange}
-      multiline
-      spellCheck={false}
-      style={{ minHeight: lines * 24 + 24, padding: 12, borderRadius: 12, backgroundColor: p.raised, fontSize: 16, lineHeight: 24, color: p.ink, textAlignVertical: 'top' }}
-    />
-  );
+function tabs(): { value: Tab; label: string }[] {
+  return [
+    { value: 'current', label: voiceCopy.tabs.current },
+    { value: 'ideal', label: voiceCopy.tabs.ideal },
+    { value: 'distance', label: voiceCopy.tabs.distance },
+  ];
 }
 
-function Kind({ kind, tab, many, editing, draft, setDraft }: { kind: VoiceKindView; tab: Tab; many: boolean; editing: boolean; draft: string; setDraft: (text: string) => void }) {
-  const p = usePalette();
-  const passages = passageCards(kind, year());
-  const heading = <Sec first={!many}>{kind.name}</Sec>;
-  if (tab === 'current') {
-    const traits = traitRows(kind);
-    return (
-      <>
-        {heading}
-        {editing ? (
-          <Field label={voiceCopy.traitsField} value={draft} onChange={setDraft} lines={5} />
-        ) : traits.length > 0 ? (
-          <Group>
-            {traits.map((trait, at) => (
-              <Row key={at} title={trait.title} detail={trait.detail ?? undefined} />
-            ))}
-          </Group>
-        ) : (
-          <Foot>{voiceCopy.emptyCurrent}</Foot>
-        )}
-        {passages[0] && !editing ? (
-          <>
-            <Sec>{voiceCopy.passage}</Sec>
-            <Passage {...passages[0]} />
-          </>
-        ) : null}
-      </>
-    );
-  }
-  if (tab === 'ideal') {
-    return (
-      <>
-        {heading}
-        {editing ? (
-          <Field label={voiceCopy.declared} value={draft} onChange={setDraft} lines={4} />
-        ) : kind.declared ? (
-          <Card style={{ marginBottom: 10 }}>
-            <Text style={[prose(false), { fontSize: 16, lineHeight: 24, color: p.inkSoft }]}>{kind.declared}</Text>
-          </Card>
-        ) : passages.length === 0 ? (
-          <Foot>{voiceCopy.emptyIdeal}</Foot>
-        ) : null}
-        {editing
-          ? null
-          : passages.map((passage, at) => (
-              <Passage key={at} {...passage} />
-            ))}
-      </>
-    );
-  }
-  const gaps = gapCards(kind);
+interface OverviewProps {
+  readonly voices: Voices;
+  readonly view: VoiceView;
+  readonly tab: Tab;
+  readonly setTab: (tab: Tab) => void;
+  readonly go: (where: Where) => void;
+  readonly proposals: Proposals;
+}
+
+function Overview({ voices, view, tab, setTab, go, proposals }: OverviewProps) {
+  const many = view.kinds.length > 1;
+  const add = (kind: VoiceKindView) => go({ at: 'trait', target: { kind: kind.id, index: null } });
+  const first = proposals.items[0];
   return (
     <>
-      {heading}
-      {gaps.length > 0 ? (
-        gaps.map((gap, at) => (
-          <Card key={at} style={{ marginBottom: 10 }}>
-            <Text style={{ fontSize: 15, fontWeight: '600', color: p.ink }}>{gap.title}</Text>
-            <Text style={[prose(false), { marginTop: 4, fontSize: 16, lineHeight: 24, color: p.inkSoft }]}>
-              «{gap.before}
-              {gap.cut ? <Text style={{ textDecorationLine: 'line-through', color: p.ink3 }}>{gap.cut}</Text> : null}
-              {gap.after}»
-            </Text>
-            <Text style={{ marginTop: 4, fontSize: 13, lineHeight: 21, color: p.ink3 }}>{gap.meta}</Text>
-          </Card>
-        ))
-      ) : (
-        <Foot>{voiceCopy.emptyDistance}</Foot>
-      )}
+      <Notices view={view} />
+      {first ? <ProposalCard items={proposals.items} onOpen={() => go({ at: 'proposal', key: keyOf(first) })} /> : null}
+      <Seg options={tabs()} value={tab} onChange={setTab} label={voiceCopy.title} />
+      {voices.failed ? <Foot>{es.voice.failed}</Foot> : null}
+      {view.kinds.map((kind) => {
+        if (tab === 'current') return <Current key={kind.id} kind={kind} many={many} onTrait={(index) => go({ at: 'trait', target: { kind: kind.id, index } })} onAdd={() => add(kind)} />;
+        if (tab === 'ideal') return <Ideal key={kind.id} kind={kind} many={many} year={year()} voices={voices} />;
+        return <Distance key={kind.id} kind={kind} many={many} />;
+      })}
+      {tab === 'ideal' ? null : <Log view={view} year={year()} onRestore={(id) => view.kinds[0] && voices.change(view.kinds[0].id, () => ({ type: 'restore', id }))} />}
     </>
   );
 }
 
-/** «Pulir mi voz»: the switch as the Mac keeps it, and what she asked of it that waits for the Mac. */
-function Polish({ known, onChanged, pressAtLaunch }: { known: boolean; onChanged: () => void; pressAtLaunch: boolean }) {
-  const { row, press } = usePolish(known, onChanged, pressAtLaunch);
+/** `iPadVozRasgo`'s column: the way back, «Actual | Ideal» and the traits, the open one marked. */
+function TraitList({ view, target, tab, setTab, go }: { view: VoiceView; target: TraitTarget; tab: Tab; setTab: (tab: Tab) => void; go: (where: Where) => void }) {
+  const p = usePalette();
   return (
-    <>
-      <Sec>{voiceCopy.polish}</Sec>
-      <Group>
-        <Row dimmed={!row.enabled} title={voiceCopy.polishRow} detail={voiceCopy.polishDetail} trailing={<Switch on={row.on} />} onPress={() => void press()} testID="polish-voice" />
-      </Group>
-      {row.note ? <Foot>{row.note}</Foot> : null}
-    </>
+    <View testID="trait-list" style={{ width: 320, backgroundColor: p.panel, borderRightWidth: 1, borderRightColor: p.line }}>
+      <Pressable accessibilityRole="button" onPress={() => go({ at: 'overview' })} testID="nav-back" style={{ minHeight: 50, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}>
+        <Icon name="chevron-left" size={24} color={p.moss} />
+        <Text style={{ fontSize: 17, color: p.moss }}>{voiceCopy.title}</Text>
+      </Pressable>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 24 }}>
+        <Seg
+          options={tabs().slice(0, 2)}
+          value={tab}
+          onChange={(next) => {
+            setTab(next);
+            if (next !== 'current') go({ at: 'overview' });
+          }}
+          label={voiceCopy.title}
+        />
+        {view.kinds.map((kind) => (
+          <View key={kind.id}>
+            {view.kinds.length > 1 ? <Text style={{ marginHorizontal: 8, marginTop: 10, fontSize: 11, fontWeight: '600', textTransform: 'uppercase', color: p.ink3 }}>{kind.name}</Text> : null}
+            {kind.items.map((item, at) => {
+              const on = target.kind === kind.id && target.index === at;
+              return (
+                <Pressable key={`${at}-${item.stamp}`} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => go({ at: 'trait', target: { kind: kind.id, index: at } })} testID={`list-${kind.id}-${at}`} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: on ? p.mossTint : 'transparent' }}>
+                  <Text style={{ fontSize: 15, color: p.ink }}>{traitName(item)}</Text>
+                  {item.change ? <Text style={{ fontSize: 12, color: p.ink3 }}>{es.voice.change}</Text> : null}
+                </Pressable>
+              );
+            })}
+            <View style={{ alignItems: 'flex-start' }}>
+              <Btn small variant="quiet" label={es.voice.addTrait} onPress={() => go({ at: 'trait', target: { kind: kind.id, index: null } })} testID={`list-add-${kind.id}`} />
+            </View>
+          </View>
+        ))}
+      </ScrollView>
+    </View>
   );
 }
 
 export function Voice() {
-  const { space, work } = useWork();
-  const { tab: asked, polish: launchPolish } = useLocalSearchParams<{ tab?: string; polish?: string }>();
-  const [tab, setTab] = useState<Tab>(asked === 'ideal' || asked === 'distance' ? asked : 'current');
-  const [drafts, setDrafts] = useState<Record<string, string> | null>(null);
-  const [failed, setFailed] = useState(false);
-  const read = useRead<VoiceView>(space ? () => parseVoice(space.voice()) : null, [space]);
-  const view = read.value;
-  const editable = tab !== 'distance' && view !== null && !view.blocked;
-  const startEditing = () => {
-    if (!view) return;
-    setDrafts(Object.fromEntries(view.kinds.map((kind) => [kind.id, tab === 'current' ? traitsText(kind) : kind.declared])));
-    setFailed(false);
+  const { work } = useWork();
+  const { standing } = useAi();
+  const { width } = useWindowDimensions();
+  const p = usePalette();
+  const wide = shellFor(width) === 'sidebar';
+  const launch = useLaunch();
+  const voices = useVoice();
+  const view = voices.view;
+  const proposals = useVoiceProposals(view?.pending ?? [], voices.reload);
+  const sentences = useSentences();
+  const [tab, setTab] = useState<Tab>(launch.tab);
+  const [chosen, setWhere] = useState<Where | null>(null);
+  const [menu, setMenu] = useState(false);
+  const go = (next: Where) => {
+    setMenu(false);
+    setWhere(next);
   };
-  const save = () => {
-    if (!space || !view || !drafts) return;
-    try {
-      for (const kind of view.kinds) {
-        const before = tab === 'current' ? traitsText(kind) : kind.declared;
-        const next = drafts[kind.id] ?? before;
-        if (next.trim() !== before.trim()) space.editVoice(tab === 'ideal', next, kind.id);
-      }
-      setDrafts(null);
-      read.reload();
-    } catch {
-      setFailed(true);
+  const launched: Where | null =
+    launch.trait !== null && view?.kinds[0] ? { at: 'trait', target: { kind: view.kinds[0].id, index: launch.trait } } : launch.proposal && proposals.items[0] ? { at: 'proposal', key: keyOf(proposals.items[0]) } : null;
+  const where: Where = chosen ?? launched ?? { at: 'overview' };
+  const toOverview = () => go({ at: 'overview' });
+  const leave = () => (router.canGoBack() ? router.back() : router.navigate('/tu'));
+  const item = where.at === 'proposal' ? proposals.items.find((one) => keyOf(one) === where.key) : undefined;
+  const kind = where.at === 'trait' ? view?.kinds.find((one) => one.id === where.target.kind) : undefined;
+
+  const decide = async (choice: CloseDecision, notMe: boolean) => {
+    if (!item || !(await proposals.decide(item, choice))) return;
+    // «No soy yo» is also remembered, so that it is not proposed again.
+    if (notMe) voices.decline(item.text);
+    toOverview();
+  };
+
+  const trait =
+    view && !view.blocked && kind && where.at === 'trait' ? (
+      <TraitEditor voices={voices} kind={kind} target={where.target} year={year()} sentences={sentences} onSentence={goToSentence} onTarget={(target) => go(target ? { at: 'trait', target } : { at: 'overview' })} menu={menu} onMenuClose={() => setMenu(false)} />
+    ) : null;
+  const more = where.at === 'trait' && where.target.index !== null;
+
+  if (trait && wide && view && where.at === 'trait') {
+    return (
+      <Detail tone="window" testID="voice">
+        <View style={{ flex: 1, flexDirection: 'row' }}>
+          <TraitList view={view} target={where.target} tab={tab} setTab={setTab} go={go} />
+          <View style={{ flex: 1 }}>
+            <View style={{ minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8, paddingHorizontal: 16 }}>
+              {voices.failed ? <Text style={{ fontSize: 13, color: p.ink }}>{es.voice.failed}</Text> : voices.saved ? <Text testID="voice-saved" style={{ fontSize: 13, color: p.ink3 }}>{es.voice.saved}</Text> : null}
+              {more ? <IconButton name="ellipsis" label={es.voice.more} onPress={() => setMenu(true)} testID="trait-more" /> : null}
+            </View>
+            <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 32 }}>
+              <View style={{ width: '100%', maxWidth: 620, alignSelf: 'center' }}>{trait}</View>
+            </ScrollView>
+          </View>
+        </View>
+      </Detail>
+    );
+  }
+
+  const sub = trait !== null || item !== undefined;
+  const actions = more
+    ? [{ label: es.voice.more, icon: 'ellipsis', onPress: () => setMenu(true), testID: 'trait-more' }]
+    : !sub && tab === 'current' && view && !view.blocked && view.kinds[0]
+      ? [{ label: es.voice.addTrait, icon: 'plus', onPress: () => go({ at: 'trait', target: { kind: view.kinds[0]?.id ?? '', index: null } }), testID: 'add-trait' }]
+      : [];
+  const body = () => {
+    if (!view) return voices.unread ? <Quiet>{voiceCopy.failed}</Quiet> : <VoiceGaps />;
+    if (view.blocked) return <Quiet>{voiceCopy.blocked}</Quiet>;
+    if (item) return <ProposalPage key={keyOf(item)} item={item} standing={standing} busy={proposals.busy} failed={proposals.failed} onDecide={(choice, notMe) => void decide(choice, notMe)} />;
+    if (trait) {
+      return (
+        <>
+          {voices.failed ? <Foot>{es.voice.failed}</Foot> : null}
+          {trait}
+        </>
+      );
     }
+    return <Overview voices={voices} view={view} tab={tab} setTab={setTab} go={go} proposals={proposals} />;
   };
-  const editing = drafts !== null;
-  const shown = view ? view.kinds.filter((kind) => view.kinds.length === 1 || hasVoice(kind) || editing) : [];
   return (
-    <Page
-      testID="voice"
-      title={voiceCopy.title}
-      back={{ label: work?.title ?? voiceCopy.back, onPress: () => (router.canGoBack() ? router.back() : router.navigate('/tu')) }}
-      wideBack
-      centered
-      max={680}
-      actions={[{ label: voiceCopy.edit, icon: 'pencil', onPress: editable && !editing ? startEditing : undefined, disabled: !editable || editing, testID: 'edit-voice' }]}
-    >
-      {view ? (
-        view.blocked ? (
-          <Quiet>{voiceCopy.blocked}</Quiet>
-        ) : (
-          <>
-            <Seg
-              options={[
-                { value: 'current', label: voiceCopy.tabs.current },
-                { value: 'ideal', label: voiceCopy.tabs.ideal },
-                { value: 'distance', label: voiceCopy.tabs.distance },
-              ]}
-              value={tab}
-              onChange={(next) => {
-                setTab(next);
-                setDrafts(null);
-              }}
-              label={voiceCopy.title}
-            />
-            {shown.map((kind) => (
-              <Kind
-                key={kind.id}
-                kind={kind}
-                tab={tab}
-                many={view.kinds.length > 1}
-                editing={editing}
-                draft={drafts?.[kind.id] ?? ''}
-                setDraft={(text) => setDrafts((now) => ({ ...(now ?? {}), [kind.id]: text }))}
-              />
-            ))}
-            {editing ? (
-              <View style={{ marginTop: 12, flexDirection: 'row', gap: 8 }}>
-                <Btn small label={voiceCopy.save} onPress={save} testID="save-voice" />
-                <Btn small variant="quiet" label={voiceCopy.cancel} onPress={() => setDrafts(null)} />
-              </View>
-            ) : null}
-            {failed ? <Foot>{voiceCopy.saveFailed}</Foot> : null}
-            <Polish known={view.polish} onChanged={read.reload} pressAtLaunch={process.env.EXPO_PUBLIC_E2E === '1' && launchPolish === '1'} />
-            {view.log.length > 0 ? (
-              <>
-                <Sec>{voiceCopy.log}</Sec>
-                <Group>
-                  {logRows(view.log, year()).map((entry, at) => (
-                    <Row key={at} title={entry.text} meta={entry.day} />
-                  ))}
-                </Group>
-              </>
-            ) : null}
-          </>
-        )
-      ) : read.failed ? (
-        <Quiet>{voiceCopy.failed}</Quiet>
-      ) : null}
+    <Page testID="voice" title={sub ? '' : voiceCopy.title} back={sub ? { label: voiceCopy.title, onPress: toOverview } : { label: wide ? (work?.title ?? voiceCopy.back) : voiceCopy.back, onPress: leave }} wideBack centered max={680} actions={actions}>
+      {body()}
     </Page>
   );
 }

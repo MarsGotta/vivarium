@@ -1,18 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject, output, resource, viewChild } from '@angular/core';
 import { KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import type { WorkDocument } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import type { ViewName } from '../../rules/history';
-import { MetricsStore } from '../../state/metrics.store';
 import { WorkStore } from '../../state/work.store';
 import { WorkspaceViews } from '../../state/workspace-views';
 import { RootNavigator } from '../roots';
-import { DOCUMENT_ICONS, documentOf, isDocumentCurrent } from './navigator-places';
 
 /**
- * The mode Raíces of the lateral, as PropLateral draws it: the search of the roots, «La obra» (Semilla and Tono, when they
- * exist), the views of the work, and the roots by type, which are the source of the truth.
+ * The tab Raíces of the lateral, as PropLateral draws it: the search of the roots, the views of the work's world, and the
+ * roots by type, which are the source of the truth.
  */
 @Component({
   selector: 'vv-navigator-roots',
@@ -24,14 +21,9 @@ import { DOCUMENT_ICONS, documentOf, isDocumentCurrent } from './navigator-place
 export class NavigatorRoots {
   protected readonly store = inject(WorkStore);
   protected readonly views = inject(WorkspaceViews);
-  private readonly metrics = inject(MetricsStore);
   protected readonly copy = es.navigator;
-  protected readonly documentNames = es.documents;
-  protected readonly mapCopy = es.maps;
   protected readonly timelineCopy = es.timeline;
   protected readonly canonCopy = es.canon;
-  protected readonly icons = DOCUMENT_ICONS;
-  protected readonly workDocuments = ['zeed', 'tone'] as const;
   /** Whether the work's kit tells the story's own time: a work that does not has no timeline to open. */
   protected readonly storyTime = computed(() => this.store.work()?.storyTime ?? true);
   /** A view of the work the lateral asks the workspace to open in the centre. */
@@ -58,21 +50,5 @@ export class NavigatorRoots {
   /** Opens the menu of new roots from outside, as «Nueva raíz…» of the macOS menu asks. */
   openAddMenu(): void {
     this.list()?.openAddMenu();
-  }
-
-  protected document(kind: WorkDocument['kind']): WorkDocument | null {
-    return documentOf(this.store, kind);
-  }
-
-  protected isCurrent(document: WorkDocument): boolean {
-    return isDocumentCurrent(this.store, this.views, this.metrics, document);
-  }
-
-  protected openDocument(document: WorkDocument): void {
-    void this.store.openBranch(document.id).then(() => this.opened.emit());
-  }
-
-  protected openNotebook(): void {
-    void this.store.openNotebook().then(() => this.opened.emit());
   }
 }

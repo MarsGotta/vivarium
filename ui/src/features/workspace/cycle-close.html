@@ -1,5 +1,3 @@
-<vv-title-bar [work]="work()" [trail]="[crumb()]" [closingCycle]="true" [busy]="loading() || saving()"
-  (returnToEditor)="closed.emit()" (back)="closed.emit()" (workOpened)="closed.emit()" />
 <main>
   <div class="content">
     <div class="intro">
@@ -9,7 +7,7 @@
     </div>
 
     @if (loading()) {
-      <p class="message" role="status">{{ copy.running }}</p>
+      <vv-thinking class="message" [says]="copy.running" [agent]="reader()" />
     } @else if (stage() === 'signedOut' || stage() === 'missing' || stage() === 'outdated') {
       <p class="message" role="status">{{ unavailable() }}</p>
     } @else {
@@ -28,7 +26,7 @@
                 <div class="group-heading">
                   <h2>{{ group.title }}@if (group.counted) {&ngsp;<span class="vv-meta">{{ group.items.length }}</span>}</h2>
                   @if (group.acceptable) {
-                    <ki-button variant="ghost" size="xs" [disabled]="saving()" (click)="acceptGroup(group.items)">{{ copy.acceptGroup }}</ki-button>
+                    <ki-button variant="ghost" size="xs" [waits]="saving()" (click)="acceptGroup(group.items)">{{ copy.acceptGroup }}</ki-button>
                   }
                 </div>
                 @for (proposal of group.items; track proposal.id) {
@@ -51,10 +49,9 @@
       <span class="vv-meta">{{ count() }}</span>
     }
     <div class="grow"></div>
-    <ki-button variant="quaternary" size="sm" [disabled]="saving()" (click)="closed.emit()">{{ copy.later }}</ki-button>
+    <ki-button variant="quaternary" size="sm" [waits]="saving()" (click)="closed.emit()">{{ copy.later }}</ki-button>
     @if (canFinish()) {
-      <ki-button variant="primary" size="sm" [disabled]="saving()" (click)="finish()">{{ finishText(view()?.version ?? '') }}</ki-button>
+      <ki-button variant="primary" size="sm" [waits]="saving()" (click)="finish()">{{ finishText(view()?.version ?? '') }}</ki-button>
     }
   </div>
 </div>
-<vv-status-bar [closingCycle]="true" [closeReady]="stage() === 'done'" />

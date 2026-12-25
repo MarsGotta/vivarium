@@ -1,26 +1,81 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
-import { KiButton } from '@kimen/angular';
+import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, signal, viewChild } from '@angular/core';
+import { KiButton, KiIcon, KiIconButton, KiMenu, KiMenuItem } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import type { VoiceKindView } from '../../engine/bindings';
+import type { VoicePassage } from '../../engine/bindings';
+import { markdownLine } from '../../rules/markdown';
+import { counted, voiceDay } from '../../rules/voice';
 import { VoiceStore } from '../../state/voice.store';
-import { VoiceEdit } from './voice-edit';
-import { MarkdownLine } from '../../shared/markdown-line';
+import { GoToSentence } from './go-to-sentence';
+import { type SaveField, VoiceField, outcome } from './voice-field';
 
-/** The ideal voice of one kind of writing: what the author declares and the passages marked "this is it". */
+/** The ideal voice: what the author declares in their own words, and the passages marked «Esto es», each with its note. */
 @Component({
   selector: 'vv-voice-ideal',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, MarkdownLine],
+  imports: [KiButton, KiIcon, KiIconButton, KiMenu, KiMenuItem, VoiceField],
   templateUrl: './voice-ideal.html',
-  styleUrl: './voice-column.css',
+  styleUrls: ['./voice-common.css', './voice-ideal.css'],
 })
-export class VoiceIdeal {
-  readonly kind = input.required<VoiceKindView>();
+export class VoiceIdealEditor {
   protected readonly voice = inject(VoiceStore);
+  protected readonly sentences = inject(GoToSentence);
   protected readonly copy = es.voice;
-  protected readonly editor = new VoiceEdit(true, () => this.kind().id, () => this.kind().declared);
+  protected readonly line = markdownLine;
+  protected readonly hint = signal(false);
+  private readonly passagesHead = viewChild<ElementRef<HTMLElement>>('passages');
+  private readonly year = new Date().getFullYear();
 
-  protected marked(place: string): string {
-    return fill(this.copy.marked, { place });
+  private readonly page = computed(() => {
+    const page = this.voice.page();
+    return page.at === 'ideal' ? page : null;
+  });
+  protected readonly kind = computed(() => {
+    const page = this.page();
+    return page ? this.voice.kind(page.kind) : null;
+  });
+  protected readonly count = computed(() => counted(this.kind()?.passages.length ?? 0, this.copy.onePassage, this.copy.passages));
+  protected readonly save = computed<SaveField>(() => {
+    const kind = this.page()?.kind ?? '';
+    return async (edits, was) => {
+      const saved = await this.voice.change(kind, () => ({ type: 'declare', was, edits }));
+      const now = this.voice.kind(kind);
+      return outcome(saved, now ? { blocks: now.declaredBlocks, was: now.declared } : null, was);
+    };
+  });
+
+  constructor() {
+    afterRenderEffect(() => {
+      if (this.page()?.part === 'passages') this.passagesHead()?.nativeElement.scrollIntoView({ block: 'start' });
+    });
+  }
+
+  protected note(index: number, passage: VoicePassage, field: HTMLInputElement): void {
+    const note = field.value.trim();
+    const kind = this.kind()?.id;
+    if (kind && note !== passage.note) void this.voice.change(kind, () => ({ type: 'setNote', index, text: passage.text, note }));
+  }
+
+  protected chose(event: Event, index: number, passage: VoicePassage): void {
+    const value = (event as CustomEvent<{ value: string }>).detail.value;
+    const kind = this.kind()?.id;
+    if (value === 'go' && passage.at) void this.sentences.go(passage.at, passage.text);
+    if (value === 'remove' && kind) void this.voice.change(kind, () => ({ type: 'removePassage', index, text: passage.text }));
+  }
+
+  protected useSentence(index: number, passage: VoicePassage, sentence: string): void {
+    const kind = this.kind()?.id;
+    if (kind) void this.voice.change(kind, () => ({ type: 'replacePassage', index, text: passage.text, with: sentence }));
+  }
+
+  protected keep(passage: VoicePassage): void {
+    const kind = this.kind()?.id;
+    if (kind) void this.voice.change(kind, () => ({ type: 'keepPassage', text: passage.text }));
+  }
+
+  protected meta(passage: VoicePassage): string {
+    const place = passage.at?.label || passage.place;
+    const moved = passage.at?.moved;
+    if (moved) return `${place} · ${fill(this.copy.changed, { day: voiceDay(moved.date, this.year) })}`;
+    return fill(this.copy.markedOn, { place, day: voiceDay(passage.date, this.year) });
   }
 }

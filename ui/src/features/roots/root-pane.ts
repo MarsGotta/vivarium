@@ -6,6 +6,8 @@ import { dragsFiles, filesOf } from '../../rules/root-media';
 import { replacedLine } from '../../rules/roots';
 import { Engine } from '../../engine/engine.service';
 import { CommentsStore } from '../../state/comments.store';
+import { InsertMenuStore } from '../../state/insert-menu.store';
+import { DrawnViews } from '../drawn';
 import { WorkStore } from '../../state/work.store';
 import { ProseEditor, type ProseEditorOptions } from '../../editor/prose-editor';
 import { RootStore } from '../../state/root.store';
@@ -27,17 +29,20 @@ import { RootMalformed } from './root-malformed';
 import { RootProposals } from './root-proposals';
 import { RootProseHint } from './root-prose-hint';
 import { RootRetired } from './root-retired';
+import { Waits } from '../../shared/waits';
 
 @Component({
   selector: 'vv-root-pane',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FunctionStrip, RootCover, RootHead, RootConnections, KiAlert, KiButton, RootAside, RootDecision, RootFieldProposals, RootFields, RootFill, RootGallery, RootMalformed, RootMediaNotice, RootMentions, RootProposals, RootProseHint, RootRetired],
+  imports: [FunctionStrip, RootCover, RootHead, RootConnections, KiAlert, KiButton, RootAside, RootDecision, RootFieldProposals, RootFields, RootFill, RootGallery, RootMalformed, RootMediaNotice, RootMentions, RootProposals, RootProseHint, RootRetired, Waits],
   templateUrl: './root-pane.html',
   styleUrl: './root-pane.css',
 })
 export class RootPane {
   protected readonly roots = inject(RootStore);
   private readonly engine = inject(Engine);
+  private readonly inserts = inject(InsertMenuStore);
+  private readonly drawn = inject(DrawnViews);
   protected readonly work = inject(WorkStore);
   protected readonly chat = inject(ChatStore);
   private readonly comments = inject(CommentsStore);
@@ -106,6 +111,8 @@ export class RootPane {
         onSelection: () => undefined,
         onComment: () => undefined,
         media: this.mediaOptions(),
+        drawn: this.drawn.editor,
+        insert: this.inserts.options({ document: () => this.roots.view()?.summary.id ?? null, media: () => true }),
         canonRuns: {
           line: (lead, count) => fill(this.copy.canonRun, { lead, scenes: fill(count === 1 ? es.together.sceneOne : es.together.sceneMany, { count: String(count) }) }),
           tip: this.copy.canonRunTip,
@@ -121,6 +128,13 @@ export class RootPane {
         if (this.roots.editor === editor) this.roots.editor = null;
         editor.destroy();
       });
+    });
+    // What the sheet and the column draw is left out of the text. While it is being read again, the page stays as it is.
+    effect(() => {
+      const blocks = this.roots.loaded();
+      if (!blocks || !this.roots.kept.hasValue()) return;
+      const labels = new Set(this.roots.kept.value().map((fact) => fact.label));
+      untracked(() => this.roots.editor?.showElsewhere(labels));
     });
     effect(() => {
       const busy = this.roots.busy();
@@ -142,6 +156,12 @@ export class RootPane {
         const work = workId();
         if (!document || !work) return Promise.reject(new Error('no root is open'));
         return this.engine.importMedia(work, document, name, bytes);
+      },
+      attach: (name, bytes) => {
+        const document = owner();
+        const work = workId();
+        if (!document || !work) return Promise.reject(new Error('no root is open'));
+        return this.engine.importAttachment(work, document, name, bytes);
       },
     };
   }

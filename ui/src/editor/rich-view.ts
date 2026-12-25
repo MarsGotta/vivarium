@@ -1,6 +1,7 @@
 // A heading, list, quote, table or code block drawn to be read, as the editor draws it, with nothing to edit: the version
 // a reader shows and what two versions differ in. Plain TypeScript over the DOM; the engine's block is all it needs.
 import type { RichBlock, RichItem, Run } from '../engine/bindings';
+import { drawnKind } from '../rules/rich';
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -56,6 +57,30 @@ function tableNode(block: Extract<RichBlock, { type: 'table' }>): HTMLElement {
   return element('table', element('tbody', row(block.header, 'th'), ...block.rows.map((cells) => row(cells, 'td'))));
 }
 
+function quoteNode(block: Extract<RichBlock, { type: 'quote' }>): HTMLElement {
+  const quote = element('blockquote', ...block.content.map(richElement));
+  if (block.notice !== null) quote.dataset['notice'] = block.notice;
+  return quote;
+}
+
+/** A folding block that is read shows all it holds: nothing of a version stays out of sight. */
+function detailsNode(block: Extract<RichBlock, { type: 'details' }>): HTMLElement {
+  const summary = element('div', ...runsNodes(block.summary));
+  summary.className = 'vv-fold-line';
+  const content = element('div', ...block.content.map(richElement));
+  content.className = 'vv-fold-body';
+  const fold = element('div', summary, content);
+  fold.className = 'vv-fold vv-fold-read';
+  return fold;
+}
+
+/** Code as it is written. A fence Vivarium draws says so, for the screen that can draw it in the place of its words. */
+function codeNode(block: Extract<RichBlock, { type: 'code' }>): HTMLElement {
+  const words = element('pre', element('code', block.text));
+  if (drawnKind(block.info)) words.dataset['drawn'] = block.info;
+  return words;
+}
+
 /** The element a rich block is drawn as. */
 export function richElement(block: RichBlock): HTMLElement {
   switch (block.type) {
@@ -66,10 +91,12 @@ export function richElement(block: RichBlock): HTMLElement {
     case 'list':
       return listNode(block);
     case 'quote':
-      return element('blockquote', ...block.content.map(richElement));
+      return quoteNode(block);
+    case 'details':
+      return detailsNode(block);
     case 'table':
       return tableNode(block);
     case 'code':
-      return element('pre', element('code', block.text));
+      return codeNode(block);
   }
 }

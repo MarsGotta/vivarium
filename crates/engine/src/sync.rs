@@ -42,7 +42,20 @@ pub(crate) const MAX_SNAPSHOT_FILES: usize = 4_000;
 pub(crate) const CHUNK: usize = 192 * 1024;
 
 /// The files under `.vivarium/` that travel with the space; nothing else hidden does.
-const SHARED_HIDDEN: [&str; 2] = [".vivarium/types.json", ".vivarium/map-pins.json"];
+const SHARED_HIDDEN: [&str; 4] = [
+    crate::kit::WORK_TYPES,
+    crate::engine::MAP_PINS,
+    crate::metrics_aside::AT,
+    // What the voice keeps beside its files (the versions of each trait, what she said is not her): Tu voz writes it on both sides.
+    crate::voice::memory::FILE,
+];
+/// The hidden files of one work that travel too, by their name inside the work: the author's own types, where they pinned the
+/// nodes of the map and what they set aside in Métricas.
+const SHARED_IN_WORK: [&str; 3] = [
+    crate::kit::WORK_TYPES,
+    crate::engine::MAP_PINS,
+    crate::metrics_aside::AT,
+];
 
 /// One file as one side holds it: its hash, or none when the side has removed it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -319,6 +332,12 @@ pub enum Call {
         /// The part's notes on the phone, with what it last agreed with the Mac.
         part: crate::engine::PartNotes,
     },
+    /// Asks the Mac to send a tree of the space to its Trash, which the phone has none of: the tree then leaves the phone with the
+    /// next sync. A phone never removes a tree by itself.
+    Trash {
+        /// The tree's folder, by its name in the space.
+        folder: String,
+    },
 }
 
 /// What the Mac answers.
@@ -370,6 +389,8 @@ pub enum Reply {
         /// The notes, and the ones both sides changed.
         merged: crate::engine::MergedNotes,
     },
+    /// The tree is in the Mac's Trash.
+    Trashed,
     /// The Mac does not do it, and why: `noSpace`, `noVersions`, `tooBig`, `path`, `busy` or `bad`.
     Refused {
         /// The reason, a word.
@@ -435,7 +456,7 @@ pub(crate) fn is_hash(hash: &str) -> bool {
 /// Whether `path` is a file that travels: made of plain names only, below the space, hidden nowhere except in the few places
 /// that are shared. It is the one question every path the other side sends is asked, before it is ever joined to anything.
 pub(crate) fn travels(path: &str) -> bool {
-    if SHARED_HIDDEN.contains(&path) {
+    if shared_hidden(path) {
         return true;
     }
     if path.is_empty() || path.len() > 1024 || path.contains(['\0', '\\']) || path.starts_with('/')
@@ -450,6 +471,23 @@ pub(crate) fn travels(path: &str) -> bool {
                 && !part.starts_with('.')
                 && !part.chars().any(char::is_control)
         })
+}
+
+/// Whether `path` is one of the few hidden files that travel.
+fn shared_hidden(path: &str) -> bool {
+    SHARED_HIDDEN.contains(&path) || in_work(path)
+}
+
+/// Whether `path` is one of the hidden files of a work that travel: a folder with a plain visible name, then that file.
+fn in_work(path: &str) -> bool {
+    path.split_once('/').is_some_and(|(work, inside)| {
+        SHARED_IN_WORK.contains(&inside)
+            && !work.is_empty()
+            && !work.starts_with('.')
+            && work.len() <= 255
+            && !work.contains('\\')
+            && !work.chars().any(char::is_control)
+    })
 }
 
 /// The path as a relative [`Path`] made only of plain names, or none.
@@ -538,6 +576,17 @@ mod tests {
         assert!(travels("tidewater/branches/part-1.md"));
         assert!(travels("vivarium.yml"));
         assert!(travels(".vivarium/types.json"));
+        for own in ["metrics-set-aside", "types", "map-pins"] {
+            assert!(travels(&format!("tidewater/.vivarium/{own}.json")), "{own}");
+        }
+        for refused in [
+            "tidewater/.vivarium/index.sqlite",
+            "../.vivarium/metrics-set-aside.json",
+            ".git/.vivarium/metrics-set-aside.json",
+            "a/b/.vivarium/metrics-set-aside.json",
+        ] {
+            assert!(!travels(refused), "{refused:?}");
+        }
         for refused in [
             "",
             "/etc/passwd",

@@ -3,6 +3,7 @@ import { KiButton } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { TrayStore } from '../../state/tray.store';
 import { TrayCard } from './tray-card';
+import { Wait } from '../../shared/wait';
 
 /**
  * The review tray «Por revisar», as PorRevisar.dc.html draws it: what the team proposed for her memory, her
@@ -12,7 +13,7 @@ import { TrayCard } from './tray-card';
 @Component({
   selector: 'vv-memory-tray',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, TrayCard],
+  imports: [KiButton, TrayCard, Wait],
   templateUrl: './memory-tray.html',
   styleUrl: './memory-tray.css',
 })

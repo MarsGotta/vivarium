@@ -6,6 +6,7 @@ import { launchApp } from './app.mjs';
 import { PART_2 } from './paths.mjs';
 import { ROOTS } from './roots.mjs';
 import { bytes, git, makeSpace, removeSpace, splitBranch } from './space.mjs';
+import { waitForMenu } from './text-menu.mjs';
 import { eventually, openBranch, openWork, page } from './ui.mjs';
 
 export const WORK = 'tidewater';
@@ -48,22 +49,11 @@ export async function openPart(browser, word) {
   await eventually(() => page(browser, 'shownText', 'editor'), (text) => text.includes(word));
 }
 
-/** Opens the spelling menu of the first marked word, as the right button does. */
+/** Opens the menu of the text on a marked word, as the right button does, and returns what it offers for the word itself. */
 export async function openSpellingMenu(browser, nth = 0) {
   await browser.execute((nth) => document.querySelectorAll('[data-spelling]')[nth].dispatchEvent(new MouseEvent('contextmenu', {
     bubbles: true, cancelable: true, button: 2,
   })), nth);
-  return eventually(() => menuRows(browser), (rows) => rows.length > 0, { message: 'the spelling menu' });
+  const [own] = await waitForMenu(browser);
+  return own;
 }
-
-/** The rows of the spelling menu with what the author sees of each: its words, its weight and whether a divider follows. */
-export function menuRows(browser) {
-  return browser.execute(() => {
-    const menu = document.querySelector('.spelling-menu');
-    return menu ? [...menu.querySelectorAll('[role="menuitem"]')].map((item) => ({
-      text: item.textContent.trim(), bold: Number.parseInt(getComputedStyle(item).fontWeight, 10) >= 600,
-    })) : [];
-  });
-}
-
-export const dividers = (browser) => browser.execute(() => document.querySelectorAll('.spelling-menu [role="separator"]').length);

@@ -1,5 +1,6 @@
 import { Directive, ElementRef, Pipe, type PipeTransform, effect, inject, input } from '@angular/core';
 import { richElement } from '../../editor/rich-view';
+import { DrawnViews } from '../drawn';
 import type { Block, Run } from '../../engine/bindings';
 import { spanishDays } from '../../rules/dates';
 
@@ -44,7 +45,12 @@ export class DocBlock {
 
   constructor() {
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-    effect(() => host.replaceChildren(sayDays(blockElement(this.vvBlock()))));
+    const drawn = inject(DrawnViews);
+    effect((cleanup) => {
+      // Its fences are drawn inside this element, so it is a child of the host that they replace.
+      host.replaceChildren(sayDays(blockElement(this.vvBlock())));
+      cleanup(drawn.still(host));
+    });
   }
 }
 

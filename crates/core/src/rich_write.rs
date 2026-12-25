@@ -15,8 +15,8 @@ use crate::diff::changes;
 use crate::error::EditError;
 use crate::inline::{Place, apply_in, write_new_in};
 use crate::rich::{
-    Align, CodeStyle, Item, List, ListKind, ListStyle, MAX_DEPTH, Node, QuoteStyle, Table, Text,
-    parse,
+    Align, CodeStyle, DetailsStyle, Item, List, ListKind, ListStyle, MAX_DEPTH, Node, QuoteStyle,
+    Table, Text, notice_of, parse, summary_source,
 };
 
 /// The most items or rows told apart one by one before a block counts as rewritten.
@@ -51,7 +51,12 @@ fn lines_of(node: &Node, old: Option<&Node>, depth: usize) -> Result<Vec<String>
         }
         Node::Heading { level, text, .. } => heading_lines(*level, text, old),
         Node::List(list) => list_lines(list, old, depth),
-        Node::Quote { content, .. } => quote_lines(content, old, depth),
+        Node::Quote {
+            notice, content, ..
+        } => quote_lines((notice.as_deref(), content), old, depth),
+        Node::Details {
+            summary, content, ..
+        } => details_lines((summary, content), old, depth),
         Node::Table(table) => table_lines(table, old),
         Node::Code { info, text, .. } => Ok(code_lines(info, text, old)),
     }
@@ -275,12 +280,12 @@ fn blocks_lines(
 // ── Quotes ──────────────────────────────────────────────────────────────────────────────────────
 
 fn quote_lines(
-    content: &[Node],
+    (notice, content): (Option<&str>, &[Node]),
     old: Option<&Node>,
     depth: usize,
 ) -> Result<Vec<String>, EditError> {
     let (style, before) = match old {
-        Some(Node::Quote { content, style }) => (style.0.clone(), Some(content.as_slice())),
+        Some(Node::Quote { content, style, .. }) => (style.0.clone(), Some(content.as_slice())),
         _ => (
             QuoteStyle {
                 indent: 0,
@@ -294,6 +299,12 @@ fn quote_lines(
     if inner.is_empty() {
         inner.push(String::new());
     }
+    match notice {
+        Some(kind) => inner.insert(0, format!("[!{kind}]")),
+        // Words that look like the line of a notice are words here.
+        None if notice_of(&inner[0]).is_some() => inner[0].insert(0, '\\'),
+        None => {}
+    }
     let lead = " ".repeat(style.indent);
     let space = if style.space { " " } else { "" };
     Ok(inner
@@ -306,6 +317,61 @@ fn quote_lines(
             }
         })
         .collect())
+}
+
+// ── Blocks that fold ────────────────────────────────────────────────────────────────────────────
+
+fn details_lines(
+    (summary, content): (&Text, &[Node]),
+    old: Option<&Node>,
+    depth: usize,
+) -> Result<Vec<String>, EditError> {
+    let words = |text: &Text| -> String { text.runs.iter().map(|run| run.text.as_str()).collect() };
+    let title = single_line(&words(summary));
+    let (style, before) = match old {
+        Some(Node::Details {
+            summary: was,
+            content,
+            style,
+        }) => (
+            with_summary(&style.0, &title, words(was) == title),
+            Some(content.as_slice()),
+        ),
+        _ => (
+            DetailsStyle {
+                opening: vec!["<details>".to_owned(), summary_line(&title)],
+                closing: "</details>".to_owned(),
+                gaps: (true, true),
+            },
+            None,
+        ),
+    };
+    let inner = blocks_lines(content, before, (true, depth + 1))?;
+    let mut out = style.opening;
+    if style.gaps.0 || inner.is_empty() {
+        out.push(String::new());
+    }
+    let some = !inner.is_empty();
+    out.extend(inner);
+    if style.gaps.1 && some {
+        out.push(String::new());
+    }
+    out.push(style.closing);
+    Ok(out)
+}
+
+fn summary_line(title: &str) -> String {
+    format!("<summary>{}</summary>", summary_source(title))
+}
+
+/// The lines the file opened the block with, with the new summary in the place of the old one.
+fn with_summary(style: &DetailsStyle, title: &str, same: bool) -> DetailsStyle {
+    let mut style = style.clone();
+    if !same && let Some(last) = style.opening.last_mut() {
+        let head = last.find("<summary>").map_or("", |at| &last[..at]);
+        *last = format!("{head}{}", summary_line(title));
+    }
+    style
 }
 
 // ── Tables ──────────────────────────────────────────────────────────────────────────────────────
@@ -678,5 +744,136 @@ mod tests {
                 Ok(source)
             );
         }
+    }
+
+    const NOTICE: &str =
+        "Antes.\n\n> [!WARNING]\n> La lonja *cierra*.\n>\n> Los lunes.\n\nDespués.\n";
+    const DETAILS: &str = "Antes.\n\n<details open>\n<summary>La regata &amp; el faro</summary>\n\nSe corre el martes.\n\n* uno\n* dos\n\n</details>\n\nDespués.\n";
+
+    #[test]
+    fn a_notice_and_a_folding_block_are_modelled_and_keep_every_byte() {
+        for source in [NOTICE, DETAILS] {
+            assert_eq!(
+                kinds(source),
+                [BlockKind::Paragraph, BlockKind::Rich, BlockKind::Paragraph]
+            );
+            assert_eq!(compose_with(source, |_| {}), Ok(source.to_owned()));
+        }
+        let tight = "<details><summary>Uno</summary>\nDentro.\n</details>\n";
+        assert_eq!(kinds(tight), [BlockKind::Rich]);
+        assert_eq!(compose_with(tight, |_| {}), Ok(tight.to_owned()));
+    }
+
+    #[test]
+    fn editing_inside_them_changes_only_what_was_edited() {
+        let noted = compose_with(NOTICE, |node| {
+            if let RichNode::Quote { content, .. } = node
+                && let Some(Node::Paragraph(text)) = content.last_mut()
+            {
+                text.runs = typed("Los martes.");
+            }
+        });
+        assert_eq!(noted, Ok(NOTICE.replace("Los lunes.", "Los martes.")));
+        let renamed = compose_with(DETAILS, |node| {
+            if let RichNode::Details { summary, .. } = node {
+                summary.runs = typed("Regata <mayor>");
+            }
+        });
+        assert_eq!(
+            renamed,
+            Ok(DETAILS.replace("La regata &amp; el faro", "Regata &lt;mayor&gt;"))
+        );
+        let inside = compose_with(DETAILS, |node| {
+            if let RichNode::Details { content, .. } = node
+                && let Some(Node::Paragraph(text)) = content.first_mut()
+            {
+                text.runs = typed("Se corre el jueves.");
+            }
+        });
+        assert_eq!(inside, Ok(DETAILS.replace("el martes", "el jueves")));
+    }
+
+    #[test]
+    fn a_quote_becomes_a_notice_and_back_and_words_never_do() {
+        let source = "> La lonja.\n";
+        let marked = compose_with(source, |node| {
+            if let RichNode::Quote { notice, .. } = node {
+                *notice = Some("NOTE".to_owned());
+            }
+        });
+        assert_eq!(marked, Ok("> [!NOTE]\n> La lonja.\n".to_owned()));
+        let plain = compose_with("> [!NOTE]\n> La lonja.\n", |node| {
+            if let RichNode::Quote { notice, .. } = node {
+                *notice = None;
+            }
+        });
+        assert_eq!(plain, Ok(source.to_owned()));
+        let words = compose_with(source, |node| {
+            if let RichNode::Quote { content, .. } = node
+                && let Some(Node::Paragraph(text)) = content.first_mut()
+            {
+                text.runs = typed("[!NOTE]");
+            }
+        });
+        let read = Document::parse(words.unwrap_or_default());
+        assert!(matches!(
+            read.rich_of(&read.blocks()[0]),
+            Some(RichNode::Quote { notice: None, .. })
+        ));
+    }
+
+    #[test]
+    fn new_ones_are_written_as_other_tools_read_them() {
+        let doc = Document::parse("Antes.\n".to_owned());
+        let first = doc.unchanged_edit(&doc.blocks()[0]);
+        let paragraph = |words: &str| Node::Paragraph(crate::RichText::new(typed(words)));
+        let new = |node| Edit::Rich {
+            id: "new-1".to_owned(),
+            node,
+        };
+        let details = new(RichNode::Details {
+            summary: crate::RichText::new(typed("Título del desplegable")),
+            content: vec![paragraph("Lo que se oculta.")],
+            style: Default::default(),
+        });
+        let write = |block: Edit| {
+            doc.compose(&[first.clone(), block])
+                .map(|wrote| wrote.source().to_owned())
+                .unwrap_or_default()
+        };
+        assert_eq!(
+            write(details),
+            "Antes.\n\n<details>\n<summary>Título del desplegable</summary>\n\nLo que se oculta.\n\n</details>\n"
+        );
+        let empty = new(RichNode::Details {
+            summary: crate::RichText::new(Vec::new()),
+            content: Vec::new(),
+            style: Default::default(),
+        });
+        assert_eq!(
+            kinds(&write(empty)),
+            [BlockKind::Paragraph, BlockKind::Rich]
+        );
+        let notice = new(RichNode::Quote {
+            notice: Some("NOTE".to_owned()),
+            content: vec![paragraph("La lonja.")],
+            style: Default::default(),
+        });
+        assert_eq!(write(notice), "Antes.\n\n> [!NOTE]\n> La lonja.\n");
+    }
+
+    #[test]
+    fn a_folding_block_of_another_shape_stays_as_the_file_wrote_it() {
+        let fixed = BlockKind::Fixed { rule: false };
+        for source in [
+            "<details>\nSin resumen.\n</details>\n",
+            "<details>\n<summary>Con <b>marcas</b></summary>\n</details>\n",
+            "<details class=\"a\">\n<summary>Uno</summary>\n</details>\n",
+        ] {
+            assert!(kinds(source).contains(&fixed), "{source}");
+            assert_eq!(compose_with(source, |_| {}), Ok(source.to_owned()));
+        }
+        let unclosed = "<details>\n<summary>Uno</summary>\n\nTexto suelto.\n";
+        assert_eq!(kinds(unclosed), [fixed, BlockKind::Paragraph]);
     }
 }

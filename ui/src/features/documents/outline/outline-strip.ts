@@ -1,26 +1,26 @@
-import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, inject, input, output, signal } from '@angular/core';
 import { KiButton, KiIcon } from '@kimen/angular';
-import { es, fill } from '../../../copy/es';
-import type { OutlineUnit, OutlineView } from '../../../engine/bindings';
-import { composition, shapeOf, spanOf, unitFoot } from '../../../rules/outline-views';
+import { agree, es, fill } from '../../../copy/es';
+import type { OutlineStation, OutlineUnit, OutlineView } from '../../../engine/bindings';
+import { composition, spanOf } from '../../../rules/outline-views';
+import { OutlineEditStore } from '../../../state/outline-edit.store';
 import { OutlineViewsStore } from '../../../state/outline-views.store';
-import { WorkStore } from '../../../state/work.store';
 import { DocRuns } from '../doc-prose';
 import { InPlace } from '../in-place';
 import { selectedStation } from './outline-shared';
+import { OutlineStationCard } from './outline-station-card';
+import { OutlineUnitCard } from './outline-unit';
 
 /**
  * The open station below the Recorrido (DocEscaleta): its heading with its days and what it holds, the outline's reading
- * rules folded («Cómo leerla · 6 reglas»), «Abrir en el tablero», and its units one by one with who tells each, its line and
- * its state. A double click on a card edits its paragraph of the outline in place; a card the outline says nothing about
- * opens its part, as Enter does on any card.
+ * rules folded, «Editar» and «Mover en el Tablero», and its units one by one. «+» between two of them adds another one
+ * when what follows is not published, so the published keep their numbers.
  */
 @Component({
   selector: 'vv-outline-strip',
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
-  imports: [NgTemplateOutlet, KiButton, KiIcon, DocRuns, InPlace],
+  imports: [KiButton, KiIcon, DocRuns, InPlace, OutlineStationCard, OutlineUnitCard],
   template: `
     @if (station(); as station) {
       <div class="de-sec">
@@ -29,8 +29,12 @@ import { selectedStation } from './outline-shared';
           @if (outline().rules) {
             <ki-button class="de-rules-button" variant="quaternary" size="xs" [attr.aria-expanded]="views.rulesOpen()" (click)="views.rulesOpen.set(!views.rulesOpen())"><ki-icon slot="start" name="book-open" />{{ rulesLabel() }}</ki-button>
           }
-          <ki-button class="de-board-button" variant="quaternary" size="xs" (click)="board.emit()"><ki-icon slot="start" name="columns-3" />{{ copy.openBoard }}</ki-button>
+          <ki-button class="de-edit-station" variant="quaternary" size="xs" [attr.aria-expanded]="editing()" (click)="editing.set(!editing())"><ki-icon slot="start" name="pen-line" />{{ editLabel() }}</ki-button>
+          <ki-button class="de-board-button" variant="quaternary" size="xs" (click)="board.emit()"><ki-icon slot="start" name="columns-3" />{{ moveLabel() }}</ki-button>
         </span>
+        @if (editing()) {
+          <vv-outline-station-card [outline]="outline()" [station]="station" (closed)="editing.set(false)" />
+        }
       </div>
       @if (views.rulesOpen()) {
         <ol class="de-rules" [attr.aria-label]="copy.rulesLabel">
@@ -39,42 +43,44 @@ import { selectedStation } from './outline-shared';
           }
         </ol>
       }
-      <div class="de-strip" [style.grid-template-columns]="columns()">
-        @for (unit of station.units; track unit.id) {
-          <ng-template #card>
-            <h3>{{ unit.title }}</h3>
-            @if (unit.narrator) {
-              <span><span class="vv-pov" [attr.data-h]="unit.tone ?? 0">{{ unit.narrator }}</span></span>
+      @if (station.units.length) {
+        <div class="de-strip">
+          @for (unit of station.units; track unit.id; let at = $index) {
+            @if (canAdd()[at]) {
+              <button type="button" class="vv-plain de-mas" [attr.aria-label]="addHere()" [attr.title]="addHere()" (click)="add(station, unit)"><ki-icon name="plus" aria-hidden="true" /></button>
+            } @else if (at > 0) {
+              <span class="de-gap"></span>
             }
-            <p [vvRuns]="unit.line"></p>
-            <footer><span class="vv-st" [attr.data-st]="shape(unit)"></span>{{ foot(unit) }}</footer>
-          </ng-template>
-          @if (unit.lineBlock; as block) {
-            <article class="de-part" tabindex="0" [attr.data-st]="shape(unit)" [attr.data-cur]="unit.current ? '' : null" [attr.data-unit]="unit.id" [vvInPlace]="block" (keydown.enter)="enter($event, unit)"><ng-container [ngTemplateOutlet]="card" /></article>
-          } @else {
-            <article class="de-part" tabindex="0" [attr.data-st]="shape(unit)" [attr.data-cur]="unit.current ? '' : null" [attr.data-unit]="unit.id" (dblclick)="openPart(unit)" (keydown.enter)="enter($event, unit)"><ng-container [ngTemplateOutlet]="card" /></article>
+            <vv-outline-unit [outline]="outline()" [unit]="unit" />
           }
-        }
-      </div>
+          <button type="button" class="vv-plain de-mas" [attr.aria-label]="addHere()" [attr.title]="addHere()" (click)="add(station, null)"><ki-icon name="plus" aria-hidden="true" /></button>
+        </div>
+        <p class="vv-meta de-keys">{{ copy.summaryKeys }}</p>
+      } @else {
+        <div class="de-nothing">
+          <p>{{ copy.firstUnitQuestion }}</p>
+          <ki-button class="de-first-unit" variant="quaternary" size="sm" (click)="add(station, null)"><ki-icon slot="start" name="plus" />{{ firstUnit() }}</ki-button>
+        </div>
+      }
     }
   `,
 })
 export class OutlineStrip {
   readonly workId = input.required<string>();
   readonly outline = input.required<OutlineView>();
-  /** «Abrir en el tablero». */
+  /** «Mover en el Tablero». */
   readonly board = output<void>();
   protected readonly copy = es.outlineViews;
   protected readonly views = inject(OutlineViewsStore);
-  private readonly work = inject(WorkStore);
+  private readonly edit = inject(OutlineEditStore);
+  protected readonly editing = signal(false);
   protected readonly station = computed(() => selectedStation(this.outline(), this.views.station(this.workId())));
-  protected readonly columns = computed(() => `repeat(${Math.max(this.station()?.units.length ?? 0, 7)}, minmax(0, 1fr))`);
   protected readonly meta = computed(() => {
     const station = this.station();
     if (!station) return '';
     const span = spanOf(station.from, station.to);
     const holds = composition(station, this.outline());
-    return span ? `${span} · ${holds}` : holds;
+    return [span, holds].filter(Boolean).join(' · ');
   });
   protected readonly rulesLabel = computed(() => {
     const rules = this.outline().rules;
@@ -82,21 +88,23 @@ export class OutlineStrip {
     const n = rules.rules.length;
     return fill(this.copy.rules, { title: rules.title, n: String(n), rules: n === 1 ? this.copy.ruleWords.one : this.copy.ruleWords.many });
   });
+  protected readonly editLabel = computed(() => fill(this.copy.editStation, { noun: this.outline().stationType.noun }));
+  protected readonly moveLabel = computed(() => fill(this.copy.moveInBoard, { units: this.outline().unitType.plural }));
+  protected readonly addHere = computed(() => {
+    const type = this.outline().unitType;
+    return fill(agree(this.copy.addHere, type.gender), { noun: type.noun });
+  });
+  protected readonly firstUnit = computed(() => {
+    const type = this.outline().unitType;
+    return fill(agree(this.copy.firstUnit, type.gender), { noun: type.noun });
+  });
+  /** Whether a unit can be added before each one: between two, when the one that follows is not published. */
+  protected readonly canAdd = computed(() => (this.station()?.units ?? []).map((unit, at) => at > 0 && unit.state !== 'published' && !unit.eve));
 
-  protected shape(unit: OutlineUnit): string {
-    return shapeOf(unit.state);
-  }
-
-  protected foot(unit: OutlineUnit): string {
-    return unitFoot(unit, this.outline());
-  }
-
-  protected openPart(unit: OutlineUnit): void {
-    void this.work.openBranch(unit.id);
-  }
-
-  /** Enter on the card itself opens its part; Enter inside its paragraph edited in place stays there. */
-  protected enter(event: Event, unit: OutlineUnit): void {
-    if (event.target === event.currentTarget) this.openPart(unit);
+  /** Before `before`, in its group; at the end, in the last group or the station. */
+  protected add(station: OutlineStation, before: OutlineUnit | null): void {
+    const group = before ? before.group : null;
+    const parent = (group === null ? station.groups.at(-1) : station.groups[group])?.id ?? station.id;
+    void this.edit.change({ kind: 'addUnit', parent, before: before?.id ?? null });
   }
 }

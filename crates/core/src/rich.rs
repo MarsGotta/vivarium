@@ -8,7 +8,10 @@
 //! is written again in the style it had, with the text of each unchanged paragraph, cell and heading
 //! spliced as little as the paragraph rules do. See `rich_write` for the writing.
 //!
-//! What cannot be modelled (HTML, definitions, setext headings, a table with ragged rows, a list that
+//! Two blocks more are read from what other tools write in Markdown: a quote whose first line is
+//! `[!NOTE]`, as GitHub writes a notice, and a `<details>` with its `<summary>`, whose inside is Markdown.
+//!
+//! What cannot be modelled (any other HTML, definitions, setext headings, a table with ragged rows, a list that
 //! mixes kinds, anything with a tab for indentation) is not read here, and stays a fixed block.
 
 use std::ops::Range;
@@ -132,6 +135,15 @@ pub struct QuoteStyle {
     pub(crate) spaced: bool,
 }
 
+/// How the file wrote a block that folds: its lines before and after what it holds.
+#[derive(Debug, Clone, Default)]
+pub struct DetailsStyle {
+    pub(crate) opening: Vec<String>,
+    pub(crate) closing: String,
+    /// Whether a blank line stands after the summary, and before `</details>`.
+    pub(crate) gaps: (bool, bool),
+}
+
 /// How the file wrote a code block.
 #[derive(Debug, Clone, Default)]
 pub struct CodeStyle {
@@ -199,12 +211,23 @@ pub enum Node {
     },
     /// A list.
     List(List),
-    /// A quote.
+    /// A quote, or a notice: a quote whose first line names its kind, `[!NOTE]`.
     Quote {
+        /// The kind the first line names, as the file wrote it, when it is a notice.
+        notice: Option<String>,
         /// What it quotes.
         content: Vec<Node>,
         /// How the file wrote it.
         style: Quiet<QuoteStyle>,
+    },
+    /// A block that folds: `<details>` with its `<summary>`.
+    Details {
+        /// The line that stays in sight: plain words, with no marks.
+        summary: Text,
+        /// What it folds away.
+        content: Vec<Node>,
+        /// How the file wrote it.
+        style: Quiet<DetailsStyle>,
     },
     /// A table.
     Table(Table),
@@ -252,10 +275,11 @@ pub(crate) fn pieces(source: &str) -> Option<Vec<usize>> {
     let mut counts = Vec::new();
     let mut at = 0;
     while at < rows.len() {
-        let used = if unmodelled(rows[at]) {
-            unmodelled_rows(&rows, at)
-        } else {
-            block_at(&rows, at, 0)?.1
+        let folded = details(&rows, at, 0).map(|(_, used)| used);
+        let used = match folded {
+            Some(used) => used,
+            None if unmodelled(rows[at]) => unmodelled_rows(&rows, at),
+            None => block_at(&rows, at, 0)?.1,
         };
         counts.push(used);
         at += used;
@@ -330,6 +354,9 @@ fn unmodelled(row: &str) -> bool {
 
 fn block_at(rows: &[&str], at: usize, depth: usize) -> Option<(Node, usize)> {
     let row = rows[at];
+    if opens_details(row) {
+        return details(rows, at, depth);
+    }
     if unmodelled(row) {
         return None;
     }
@@ -462,27 +489,132 @@ fn quote(rows: &[&str], at: usize, depth: usize) -> Option<(Node, usize)> {
     let first = rows[at];
     let rest = first.trim_start_matches([' ', '\t']);
     let inner: Vec<&str> = rows[at..end].iter().map(|row| unquote(row)).collect();
-    let mut content = parse_blocks(&inner, depth + 1)?;
+    let notice = notice_of(inner[0]);
+    let quoted = &inner[usize::from(notice.is_some())..];
+    let mut content = parse_blocks(quoted, depth + 1)?;
     if content.is_empty() {
         content.push(Node::Paragraph(Text::from_src(String::new())));
     }
     Some((
         Node::Quote {
+            notice: notice.map(str::to_owned),
             content,
             style: Quiet(QuoteStyle {
                 indent: indent(first),
                 space: rest.len() == 1 || rest[1..].starts_with(' '),
-                spaced: inner.iter().any(|row| blank(row)),
+                spaced: quoted.iter().any(|row| blank(row)),
             }),
         },
         end - at,
     ))
 }
 
+/// The kind a notice's first line names: `[!NOTE]` and nothing else on the line.
+pub(crate) fn notice_of(row: &str) -> Option<&str> {
+    let kind = row.trim().strip_prefix("[!")?.strip_suffix(']')?;
+    (!kind.is_empty() && kind.chars().all(|c| c.is_ascii_alphabetic())).then_some(kind)
+}
+
 /// A quoted line without its `>` and the one space that may follow it.
 fn unquote(row: &str) -> &str {
     let rest = &row.trim_start_matches([' ', '\t'])[1..];
     rest.strip_prefix(' ').unwrap_or(rest)
+}
+
+// ── Blocks that fold ────────────────────────────────────────────────────────────────────────────
+
+const DETAILS: [&str; 2] = ["<details>", "<details open>"];
+
+/// Whether a line starts a block that folds, with its summary on the same line or on the next.
+pub(crate) fn opens_details(row: &str) -> bool {
+    let rest = row.trim();
+    indent(row) < 4
+        && DETAILS.iter().any(|open| {
+            rest.strip_prefix(open)
+                .is_some_and(|after| after.is_empty() || after.starts_with("<summary>"))
+        })
+}
+
+/// Where the block that folds from `rows[at]` ends: the line of its own `</details>`, those of the
+/// blocks inside it and what a fence holds left out.
+fn details_end(rows: &[&str], at: usize) -> Option<usize> {
+    let (mut open, mut k) = (0_usize, at);
+    while k < rows.len() {
+        if let Some(fence) = fence_open(rows[k]) {
+            k = (k + 1..rows.len()).find(|&end| closes(rows[end], fence))? + 1;
+            continue;
+        }
+        if opens_details(rows[k]) {
+            open += 1;
+        } else if rows[k].trim() == "</details>" {
+            open -= 1;
+            if open == 0 {
+                return Some(k);
+            }
+        }
+        k += 1;
+    }
+    None
+}
+
+/// The words between `<summary>` and `</summary>` on one line, when they are only words.
+fn summary_of(row: &str) -> Option<String> {
+    let words = row
+        .trim()
+        .strip_prefix("<summary>")?
+        .strip_suffix("</summary>")?;
+    (!words.contains(['<', '>'])).then(|| {
+        words
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&amp;", "&")
+    })
+}
+
+/// A summary's words as HTML holds them.
+pub(crate) fn summary_source(words: &str) -> String {
+    words
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
+/// The block that folds from `rows[at]`, or nothing when it has another shape: then it stays as the file
+/// wrote it, in fixed blocks.
+fn details(rows: &[&str], at: usize, depth: usize) -> Option<(Node, usize)> {
+    if !opens_details(rows[at]) || depth >= MAX_DEPTH {
+        return None;
+    }
+    let end = details_end(rows, at)?;
+    let on_first = rows[at].find("<summary>");
+    let (head, first) = match on_first {
+        Some(from) => (&rows[at][from..], at + 1),
+        None => (*rows.get(at + 1)?, at + 2),
+    };
+    let summary = summary_of(head)?;
+    let inside = rows.get(first..end)?;
+    let content = parse_blocks(inside, depth + 1)?;
+    let node = Node::Details {
+        summary: Text::new(vec![Run::plain(&summary)]),
+        content,
+        style: Quiet(DetailsStyle {
+            opening: rows[at..first]
+                .iter()
+                .map(|row| (*row).to_owned())
+                .collect(),
+            closing: rows[end].to_owned(),
+            gaps: (
+                inside.first().is_none_or(|row| blank(row)),
+                inside.last().is_none_or(|row| blank(row)),
+            ),
+        }),
+    };
+    Some((node, end + 1 - at))
+}
+
+/// How many rows the block that folds from the first of them takes, when the editor models it.
+pub(crate) fn details_rows(rows: &[&str]) -> Option<usize> {
+    details(rows, 0, 0).map(|(_, used)| used)
 }
 
 // ── Lists ───────────────────────────────────────────────────────────────────────────────────────
@@ -852,28 +984,36 @@ pub(crate) fn without_source(node: &Node) -> Node {
                 .collect(),
             style: Quiet::default(),
         }),
-        Node::Quote { content, .. } => Node::Quote {
+        Node::Quote {
+            notice, content, ..
+        } => Node::Quote {
+            notice: notice.clone(),
             content: content.iter().map(without_source).collect(),
             style: Quiet::default(),
         },
-        Node::Table(table) => Node::Table(Table {
-            align: table.align.clone(),
-            header: table
-                .header
-                .iter()
-                .map(|t| Text::new(t.runs.clone()))
-                .collect(),
-            rows: table
-                .rows
-                .iter()
-                .map(|row| row.iter().map(|t| Text::new(t.runs.clone())).collect())
-                .collect(),
+        Node::Details {
+            summary, content, ..
+        } => Node::Details {
+            summary: Text::new(summary.runs.clone()),
+            content: content.iter().map(without_source).collect(),
             style: Quiet::default(),
-        }),
+        },
+        Node::Table(table) => Node::Table(table_without_source(table)),
         Node::Code { info, text, .. } => Node::Code {
             info: info.clone(),
             text: text.clone(),
             style: Quiet::default(),
         },
+    }
+}
+
+#[cfg(test)]
+fn table_without_source(table: &Table) -> Table {
+    let cells = |row: &Vec<Text>| row.iter().map(|t| Text::new(t.runs.clone())).collect();
+    Table {
+        align: table.align.clone(),
+        header: cells(&table.header),
+        rows: table.rows.iter().map(cells).collect(),
+        style: Quiet::default(),
     }
 }

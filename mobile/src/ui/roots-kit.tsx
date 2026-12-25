@@ -1,13 +1,11 @@
 // The pieces the Raíces boards share (`iPhoneRaiz`, `iPhoneRelacion`, `iPhoneCronologia`, `iPhoneCanon` and their iPad pairs): the
-// avatar, the sheet's rows, the tags, the bars along the story, the iPad's bar, and the 44 point text button.
-import { KiButton } from '@kimen/react-native/ki-button';
-import { KiIcon } from '@kimen/react-native/ki-icon';
+// avatar, the sheet's rows, the tags, the bars along the story and the 44 point text button.
 import { type ReactNode } from 'react';
-import { Pressable, ScrollView, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, ScrollView, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { usePalette, type Palette } from '../theme/palette';
-import { panelPlacement } from '../model/layout';
-import { IconButton, prose } from './kit';
+import { prose } from './kit';
+import { WaitMark } from './waits';
 
 /** The ink and the fill of a thread tone, 0 to 3. */
 export function tone(p: Palette, at: number): { ink: string; fill: string } {
@@ -113,20 +111,22 @@ export function Bars({ bars, testID }: { bars: readonly { label: string; share: 
 }
 
 /** `.vm-txtb`: a text button of the title bar, 44 points tall. */
-export function TextButton({ label, onPress, disabled, testID }: { label: string; onPress?: () => void; disabled?: boolean; testID?: string }) {
+export function TextButton({ label, onPress, disabled, busy = false, testID }: { label: string; onPress?: () => void; disabled?: boolean; /** Its work is under way: it is off and spins in its place. */ busy?: boolean; testID?: string }) {
   const p = usePalette();
-  const off = disabled ?? !onPress;
+  const off = busy || (disabled ?? !onPress);
   return (
     <Pressable
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled: off }}
+      accessibilityState={{ disabled: off, busy }}
       disabled={off}
       onPress={onPress}
-      style={{ minHeight: 44, paddingHorizontal: 8, justifyContent: 'center', opacity: off ? 0.4 : 1 }}
+      style={{ minHeight: 44, paddingHorizontal: 8, justifyContent: 'center', opacity: off && !busy ? 0.4 : 1 }}
     >
-      <Text style={{ fontSize: 17, fontWeight: '600', color: p.moss }}>{label}</Text>
+      <WaitMark waiting={busy} doing={label}>
+        <Text style={{ fontSize: 17, fontWeight: '600', color: p.moss }}>{label}</Text>
+      </WaitMark>
     </Pressable>
   );
 }
@@ -138,39 +138,6 @@ export function BarTitle({ children }: { children: string }) {
     <Text accessibilityRole="header" numberOfLines={1} style={{ fontSize: 17, fontWeight: '600', color: p.ink }}>
       {children}
     </Text>
-  );
-}
-
-/** `.vt-bar`: the iPad's bar over the detail: where it is, its name and its actions. */
-export function DetailBar({ crumb, title, children }: { crumb?: string | null; title: string; children?: ReactNode }) {
-  const p = usePalette();
-  return (
-    <View style={{ height: 50, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12 }}>
-      {crumb ? (
-        <Text numberOfLines={1} style={{ paddingLeft: 8, fontSize: 15, color: p.ink3 }}>
-          {`${crumb} /`}
-        </Text>
-      ) : null}
-      <Text accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1, paddingLeft: crumb ? 0 : 8, fontSize: 17, fontWeight: '600', color: p.ink }}>
-        {title}
-      </Text>
-      <View style={{ flex: 1 }} />
-      {children}
-    </View>
-  );
-}
-
-/**
- * A quaternary button of the iPad's bar, with its icon in front. In a window too narrow for the column at the right to stand beside the
- * detail (an iPad held upright), the bar keeps the page's name and shows its actions by their icons alone, each a 44 point target.
- */
-export function BarButton({ label, icon, onPress, disabled, testID }: { label: string; icon: string; onPress?: () => void; disabled?: boolean; testID?: string }) {
-  const { width } = useWindowDimensions();
-  if (panelPlacement(width) === 'over') return <IconButton name={icon} label={label} onPress={onPress} disabled={disabled ?? !onPress} testID={testID} />;
-  return (
-    <KiButton variant="quaternary" size="sm" disabled={disabled ?? !onPress} onClick={onPress} start={<KiIcon name={icon} />} testID={testID}>
-      {label}
-    </KiButton>
   );
 }
 

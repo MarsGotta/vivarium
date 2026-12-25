@@ -1,0 +1,17 @@
+:host { display: block; }
+ki-table { display: block; margin-top: 6px; --ki-table-border-width: 0; --ki-table-bg: transparent; --ki-table-cell-padding-inline: 0; }
+table { width: 100%; border-collapse: collapse; }
+tr { border-top: 1px solid var(--vv-line); }
+table { table-layout: auto; }
+th { white-space: nowrap; }
+td:nth-child(2) { width: 100%; }
+td.state { white-space: nowrap; }
+th, td { padding: 8px 12px 8px 0; text-align: left; font-weight: 400; vertical-align: middle; }
+td.state { padding-right: 0; text-align: right; font-size: 12px; color: var(--vv-ink-3); }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.name { padding: 0; border: 0; background: none; font: inherit; color: var(--vv-moss); cursor: pointer; text-align: left; }
+.value { width: 100%; padding: 0; border: 0; background: transparent; font: inherit; color: var(--vv-ink-2); }
+input.value:hover { background: var(--vv-panel); }
+.name:focus-visible, .value:focus-visible { outline: 1.5px solid var(--vv-moss); outline-offset: 2px; }
+

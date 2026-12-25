@@ -16,8 +16,9 @@ use super::tool_server_tests::{
     Client, Config, PART_2, Run, Test, WORK, call, connect, opened, text,
 };
 use crate::agent::{self, AgentLayer, TrayDecision, TrayKind};
-use crate::ai::chat::{ChatAction, ChatProposal, ChatProposalKind};
+use crate::ai::chat::{ChatAction, ChatProposal, ChatProposalKind, ConversationChange};
 use crate::ai::lessons;
+use crate::error::EngineError;
 use crate::store::Directory;
 
 const CONVERSATION: &str = "22222222-3333-4444-5555-666666666666";
@@ -575,6 +576,54 @@ fn a_deleted_conversation_goes_through_the_store_stays_in_the_versions_and_can_b
     Ok(())
 }
 
+fn renamed(run: &Run, title: &str) -> Result<crate::Conversation, EngineError> {
+    let title = title.to_owned();
+    run.engine
+        .change_conversation(WORK, CONVERSATION, ConversationChange::Rename { title })
+}
+
+#[test]
+fn a_conversation_takes_a_name_and_stays_on_top_with_all_else_as_it_was() -> Test {
+    let run = narrative()?;
+    conversation_with(&run, &[])?;
+    let file = conversation_file(&run);
+    let mut before: Value = serde_json::from_slice(&fs::read(&file)?)?;
+    before["later"] = json!("a field of another version");
+    fs::write(&file, before.to_string())?;
+    let kept = renamed(&run, "  El plan \n de la campana ")?;
+    assert_eq!(kept.title, "El plan de la campana", "on one line");
+    let pin = ConversationChange::Pin { pinned: true };
+    assert!(
+        run.engine
+            .change_conversation(WORK, CONVERSATION, pin)?
+            .pinned
+    );
+    before["title"] = json!("El plan de la campana");
+    before["pinned"] = json!(true);
+    let after: Value = serde_json::from_slice(&fs::read(&file)?)?;
+    assert_eq!(
+        after, before,
+        "its turns, its day and what it does not know stay"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_conversation_takes_no_empty_name_and_no_other_file_is_one() -> Test {
+    let run = narrative()?;
+    conversation_with(&run, &[])?;
+    let saved = fs::read(conversation_file(&run))?;
+    for bad in ["", "  \n ", &"n".repeat(121)] {
+        assert!(renamed(&run, bad).is_err(), "{bad:?}");
+    }
+    assert_eq!(fs::read(conversation_file(&run))?, saved);
+    for bad in ["../index", "22222222-3333-4444-5555-666666666667"] {
+        let pin = ConversationChange::Pin { pinned: true };
+        assert!(run.engine.change_conversation(WORK, bad, pin).is_err());
+    }
+    Ok(())
+}
+
 #[test]
 fn a_conversation_is_not_deleted_in_a_space_that_keeps_no_versions() -> Test {
     let run = narrative()?;
@@ -611,10 +660,15 @@ fn a_check_or_a_close_she_starts_is_never_refused_because_a_preference_run_is_in
     let open = run.engine.open_branch(WORK, PART_2)?;
     preference_run_in_progress(&run);
     // A check over a revision that is no longer open stops at that revision, past the check of other runs.
-    let checked = run.engine.start_consistency(
+    let checked = run.engine.start_readings(
         WORK.to_owned(),
         PART_2.to_owned(),
-        format!("{}x", open.revision),
+        crate::ReadingRequest {
+            readings: vec!["story".to_owned()],
+            revision: format!("{}x", open.revision),
+            selection: None,
+            model: None,
+        },
     );
     let said = format!("{checked:?}");
     assert!(

@@ -12,11 +12,9 @@
 <x-dc>
 <helmet>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
-<style>body{margin:0;background:var(--vv-window)}a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
-.aj-task{display:grid;grid-template-columns:minmax(0,1fr) 220px 232px;align-items:center;gap:16px;line-height:20px}
-.aj-about{display:flex;flex-direction:column;gap:2px;min-width:0}</style>
+<style>body{margin:0;background:var(--vv-window)}a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}</style>
 </helmet>
-<div class="vv-window vv-settings" style="min-height: 900px; display: flex; flex-direction: column; --vv-text-sm: 13px; --vv-text-xs: 13px;">
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
   <header style="height: 52px; display: flex; align-items: center; padding: 0 18px; position: relative;">
     <div class="vv-lights" aria-hidden="true"><span></span><span></span><span></span></div>
     <span style="position: absolute; left: 50%; transform: translateX(-50%); font-size: 13px; font-weight: 600;">Ajustes</span>
@@ -27,111 +25,63 @@
       <a class="vv-row" href="#"><ki-icon name="key-round" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Conexiones</a>
       <a class="vv-row" href="#" aria-current="page"><ki-icon name="network" style="width: 16px; height: 16px;" aria-hidden="true"></ki-icon>Modelos y salud</a>
       <a class="vv-row" href="#"><ki-icon name="feather" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Voz</a>
-      <a class="vv-row" href="#"><ki-icon name="book-open" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Skills</a>
-      <a class="vv-row" href="#"><ki-icon name="brain" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Memoria del equipo</a>
       <a class="vv-row" href="#"><ki-icon name="mic" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Dictado</a>
       <a class="vv-row" href="#"><ki-icon name="spell-check" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Ortografía</a>
-      <a class="vv-row" href="#"><ki-icon name="layers" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Tipos</a>
       <a class="vv-row" href="#"><ki-icon name="type" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Apariencia</a>
       <a class="vv-row" href="#"><ki-icon name="folder-open" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Espacio de autoría</a>
     </nav>
 
     <main style="flex: 999 1 560px; min-width: 0; background: var(--vv-paper); border-left: 1px solid var(--vv-line); padding: 32px 40px; box-sizing: border-box;">
-      <div style="max-width: 760px; display: flex; flex-direction: column; gap: 20px;">
-        <h1 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 600;">Modelos y salud</h1>
+      <div style="max-width: 760px; display: flex; flex-direction: column; gap: 32px;">
+        <h1 style="margin: 0; font-size: 22px; line-height: 30px; font-weight: 600;">Modelos y salud</h1>
 
-        <section style="display: flex; flex-direction: column; gap: 8px;">
+        <section style="display: flex; flex-direction: column; gap: 14px;">
           <div style="display: flex; flex-direction: column; gap: 2px;">
             <h2 style="margin: 0; font-size: 15px; font-weight: 600;">Qué modelo hace cada tarea</h2>
-            <span class="vv-meta">Escribe uno, revisa otro: con dos conectados, la consistencia usa un modelo distinto al del borrador. «Predeterminado» deja el modelo de tu cuenta, o el que Vivarium propone para las tareas ligeras; el esfuerzo es cuánto piensa antes de responder.</span>
+            <span class="vv-meta">Escribe uno, revisa otro: con dos conectados, la lectura de Historia usa un modelo distinto al del borrador.</span>
           </div>
-          <div class="aj-task">
-            <div class="aj-about"><span style="font-weight: 600;">Chat</span><span class="vv-meta">La conversación sobre tu texto.</span></div>
-            <ki-select size="sm" label="Modelo de Chat" value=""><ki-option value="">Predeterminado (Claude)</ki-option><ki-option value="claude">Claude</ki-option><ki-option value="opus">Opus</ki-option><ki-option value="sonnet">Sonnet</ki-option><ki-option value="haiku">Haiku</ki-option><ki-option value="codex">Codex</ki-option></ki-select>
-            <ki-select size="sm" label="Esfuerzo de Chat" value=""><ki-option value="">Predeterminado</ki-option><ki-option value="low">Bajo</ki-option><ki-option value="medium">Medio</ki-option><ki-option value="high">Alto</ki-option></ki-select>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 20px;">
+            <ki-select label="Chat" value="claude" size="sm"><ki-option value="claude">Claude</ki-option><ki-option value="codex">Codex</ki-option></ki-select>
+            <ki-select label="Borrador" value="claude" size="sm"><ki-option value="claude">Claude</ki-option><ki-option value="codex">Codex</ki-option></ki-select>
+            <ki-select label="Revisar · Escritura y Corrección" value="claude" size="sm"><ki-option value="claude">Claude</ki-option><ki-option value="codex">Codex</ki-option></ki-select>
+            <ki-select label="Revisar · Historia" value="codex" size="sm"><ki-option value="claude">Claude</ki-option><ki-option value="codex">Codex</ki-option></ki-select>
+            <ki-select label="Cierre de ciclo" value="claude" size="sm"><ki-option value="claude">Claude</ki-option><ki-option value="codex">Codex</ki-option></ki-select>
+            <ki-select label="Migración" value="claude" size="sm"><ki-option value="claude">Claude</ki-option><ki-option value="codex">Codex</ki-option></ki-select>
           </div>
-          <div class="aj-task">
-            <div class="aj-about"><span style="font-weight: 600;">Borrador</span><span class="vv-meta">Lo que la IA redacta cuando se lo pides.</span></div>
-            <ki-select size="sm" label="Modelo de Borrador" value=""><ki-option value="">Predeterminado (Claude)</ki-option><ki-option value="claude">Claude</ki-option><ki-option value="opus">Opus</ki-option><ki-option value="sonnet">Sonnet</ki-option><ki-option value="haiku">Haiku</ki-option><ki-option value="codex">Codex</ki-option></ki-select>
-            <ki-select size="sm" label="Esfuerzo de Borrador" value=""><ki-option value="">Predeterminado</ki-option><ki-option value="low">Bajo</ki-option><ki-option value="medium">Medio</ki-option><ki-option value="high">Alto</ki-option></ki-select>
-          </div>
-          <div class="aj-task">
-            <div class="aj-about"><span style="font-weight: 600;">Revisión</span><span class="vv-meta">Las lentes y tus comentarios.</span></div>
-            <ki-select size="sm" label="Modelo de Revisión" value=""><ki-option value="">Predeterminado (Claude)</ki-option><ki-option value="claude">Claude</ki-option><ki-option value="opus">Opus</ki-option><ki-option value="sonnet">Sonnet</ki-option><ki-option value="haiku">Haiku</ki-option><ki-option value="codex">Codex</ki-option></ki-select>
-            <ki-select size="sm" label="Esfuerzo de Revisión" value=""><ki-option value="">Predeterminado</ki-option><ki-option value="low">Bajo</ki-option><ki-option value="medium">Medio</ki-option><ki-option value="high">Alto</ki-option></ki-select>
-          </div>
-          <div class="aj-task">
-            <div class="aj-about"><span style="font-weight: 600;">Consistencia</span><span class="vv-meta">Vigila que las escenas no se contradigan: fechas, lugares y lo que sabe cada personaje.</span></div>
-            <ki-select size="sm" label="Modelo de Consistencia" value=""><ki-option value="">Predeterminado (Codex)</ki-option><ki-option value="claude">Claude</ki-option><ki-option value="opus">Opus</ki-option><ki-option value="sonnet">Sonnet</ki-option><ki-option value="haiku">Haiku</ki-option><ki-option value="codex">Codex</ki-option></ki-select>
-            <ki-select size="sm" label="Esfuerzo de Consistencia" value=""><ki-option value="">Predeterminado</ki-option><ki-option value="low">Bajo</ki-option><ki-option value="medium">Medio</ki-option><ki-option value="high">Alto</ki-option></ki-select>
-          </div>
-          <div class="aj-task">
-            <div class="aj-about"><span style="font-weight: 600;">Cierre de ciclo</span><span class="vv-meta">El cierre de una parte y sus efectos.</span></div>
-            <ki-select size="sm" label="Modelo de Cierre de ciclo" value=""><ki-option value="">Predeterminado (Claude)</ki-option><ki-option value="claude">Claude</ki-option><ki-option value="opus">Opus</ki-option><ki-option value="sonnet">Sonnet</ki-option><ki-option value="haiku">Haiku</ki-option><ki-option value="codex">Codex</ki-option></ki-select>
-            <ki-select size="sm" label="Esfuerzo de Cierre de ciclo" value=""><ki-option value="">Predeterminado</ki-option><ki-option value="low">Bajo</ki-option><ki-option value="medium">Medio</ki-option><ki-option value="high">Alto</ki-option></ki-select>
-          </div>
-          <div class="aj-task">
-            <div class="aj-about"><span style="font-weight: 600;">Migración</span><span class="vv-meta">Traer una carpeta y repartir el canon.</span></div>
-            <ki-select size="sm" label="Modelo de Migración" value=""><ki-option value="">Predeterminado (Claude)</ki-option><ki-option value="claude">Claude</ki-option><ki-option value="opus">Opus</ki-option><ki-option value="sonnet">Sonnet</ki-option><ki-option value="haiku">Haiku</ki-option><ki-option value="codex">Codex</ki-option></ki-select>
-            <ki-select size="sm" label="Esfuerzo de Migración" value=""><ki-option value="">Predeterminado</ki-option><ki-option value="low">Bajo</ki-option><ki-option value="medium">Medio</ki-option><ki-option value="high">Alto</ki-option></ki-select>
-          </div>
-          <div class="aj-task">
-            <div class="aj-about"><span style="font-weight: 600;">Comprobar quién está</span><span class="vv-meta">Quién aparece en cada escena.</span></div>
-            <ki-select size="sm" label="Modelo de Comprobar quién está" value=""><ki-option value="">Predeterminado (Haiku)</ki-option><ki-option value="claude">Claude</ki-option><ki-option value="opus">Opus</ki-option><ki-option value="sonnet">Sonnet</ki-option><ki-option value="haiku">Haiku</ki-option><ki-option value="codex">Codex</ki-option></ki-select>
-            <ki-select size="sm" label="Esfuerzo de Comprobar quién está" value=""><ki-option value="">Predeterminado (Bajo)</ki-option><ki-option value="low">Bajo</ki-option><ki-option value="medium">Medio</ki-option><ki-option value="high">Alto</ki-option></ki-select>
-          </div>
-          <div class="aj-task">
-            <div class="aj-about"><span style="font-weight: 600;">Tareas de fondo</span><span class="vv-meta">Las pasadas ligeras de fondo.</span></div>
-            <ki-select size="sm" label="Modelo de Tareas de fondo" value=""><ki-option value="">Predeterminado (Haiku)</ki-option><ki-option value="claude">Claude</ki-option><ki-option value="opus">Opus</ki-option><ki-option value="sonnet">Sonnet</ki-option><ki-option value="haiku">Haiku</ki-option><ki-option value="codex">Codex</ki-option></ki-select>
-            <ki-select size="sm" label="Esfuerzo de Tareas de fondo" value=""><ki-option value="">Predeterminado (Bajo)</ki-option><ki-option value="low">Bajo</ki-option><ki-option value="medium">Medio</ki-option><ki-option value="high">Alto</ki-option></ki-select>
-          </div>
-          <ki-switch style="display: block; padding-top: 6px;" checked help-text="Antes de aprobar una parte, y tras aceptar un borrador de la IA, otro modelo la lee de nuevo sin saber cómo se escribió. Solo deja comentarios; el texto sigue siendo tuyo.">Segunda lectura antes de aprobar</ki-switch>
         </section>
 
         <section style="display: flex; flex-direction: column; gap: 10px;">
           <div style="display: flex; flex-direction: column; gap: 2px;">
             <h2 style="margin: 0; font-size: 15px; font-weight: 600;">Salud del proyecto</h2>
-            <span class="vv-meta">Comprobaciones sin IA. Nunca impiden escribir.</span>
+            <span class="vv-meta">Se mira sin IA. Nunca impide escribir.</span>
           </div>
-          <ki-list label="Comprobaciones" style="display: block; background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px; padding: 4px 0;">
+          <ki-list label="Salud del proyecto" style="display: block; background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px; padding: 4px 0;">
             <ki-list-item>
               <ki-status slot="start" tone="warning"></ki-status>
-              Un enlace roto en «Tidewater»
-              <span slot="secondary">«Nora e Iris» enlaza a un archivo que ya no existe.</span>
+              Un enlace roto
+              <span slot="secondary">«Nora e Iris» enlaza a un archivo que ya no existe</span>
               <ki-button slot="end" variant="secondary" size="sm">Arreglar</ki-button>
             </ki-list-item>
             <ki-list-item>
               <ki-status slot="start" tone="warning"></ki-status>
-              Alias repetido en «Tidewater»
-              <span slot="secondary">«el muelle» es alias de La campana y de Casa de Nora.</span>
+              Alias repetido
+              <span slot="secondary">«el muelle» está en La campana y en Casa de Nora</span>
               <ki-button slot="end" variant="secondary" size="sm">Elegir</ki-button>
-            </ki-list-item>
-            <ki-list-item>
-              <ki-status slot="start" tone="warning"></ki-status>
-              Enlaces que no llevan a ningún sitio en «Tidewater»
-              <span slot="secondary">3 textos tienen enlaces que no llevan a ningún sitio.</span>
-              <ki-button slot="end" variant="secondary" size="sm">Ver</ki-button>
-            </ki-list-item>
-            <ki-list-item>
-              <ki-status slot="start" tone="warning"></ki-status>
-              Hay que volver a leer «Tidewater»
-              <span slot="secondary">Vivarium tiene que volver a leer «Tidewater»; tu texto no cambia.</span>
-              <ki-button slot="end" variant="secondary" size="sm">Reconstruir</ki-button>
             </ki-list-item>
             <ki-list-item>
               <ki-status slot="start" tone="success"></ki-status>
               Raíces bien formadas
-              <span slot="secondary">Todas tienen su cabecera y su tipo.</span>
+              <span slot="secondary">Todas se leen bien y tienen su tipo</span>
             </ki-list-item>
             <ki-list-item>
               <ki-status slot="start" tone="success"></ki-status>
               Conexiones
-              <span slot="secondary">Claude Code responde · Codex con permiso vigente.</span>
+              <span slot="secondary">Claude Code responde · Codex con permiso vigente</span>
             </ki-list-item>
             <ki-list-item>
               <ki-status slot="start" tone="success"></ki-status>
-              Dictado
-              <span slot="secondary">Modelo descargado.</span>
+              Dictado e índice
+              <span slot="secondary">Modelo descargado · índice al día</span>
             </ki-list-item>
           </ki-list>
         </section>

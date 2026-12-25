@@ -1,12 +1,13 @@
-// gdd:shell-3, shell-4, shell-5 — The navigator and the panel are resized by dragging a handle on their inner edge, from the
+// gdd:shell-3, shell-4, shell-5, columns-1 — The navigator and the panel are resized by dragging a handle on their inner edge, from the
 // keyboard, and by a double click that brings back the drawn width; the widths are kept in the space and come back.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
+import { sizeViewport } from '../support/design-page.mjs';
 import { makeSpace, removeSpace } from '../support/space.mjs';
-import { eventually, openWork } from '../support/ui.mjs';
+import { eventually, openBranch, openWork } from '../support/ui.mjs';
 
 const SETTINGS = '.vivarium/space.json';
 
@@ -65,14 +66,32 @@ test('shell-3 · dragging the handle between the navigator and the editor widens
   within(wider.navigator, 330, 'the navigator follows the pointer');
   await drag(browser, 'navigator', 5);
   within((await widths(browser)).navigator, 200, 'and stops at its least width');
-  await drag(browser, 'navigator', 900);
+  await drag(browser, 'navigator', 330);
+  assert.ok((await widths(browser)).column >= 640, 'the text column keeps the 640 points drawn while there is room');
+}));
+
+test('columns-1 · the panel has no greatest width of its own: it grows until the text is as narrow as it can still be read, and gives it back when the window narrows', () => withWork(async ({ browser }) => {
+  await openBranch(browser, 'Parte (II)');
+  await drag(browser, 'panel', 700);
+  within((await widths(browser)).panel, 740, 'the panel is wider than the text when the author wants it so');
+  await drag(browser, 'panel', 5);
   const widest = await widths(browser);
-  assert.ok(widest.navigator <= 420, `and at its greatest: ${widest.navigator}`);
-  assert.ok(widest.column >= 640, `the editor's text column keeps the 640 points drawn: ${widest.column}`);
-  await drag(browser, 'panel', 300);
-  const panel = await widths(browser);
-  assert.ok(panel.panel <= 520 && panel.panel >= 280, `the panel stays within its limits: ${panel.panel}`);
-  assert.ok(panel.column >= 640, `and the text column keeps its measure: ${panel.column}`);
+  within(widest.panel, widest.row - 248 - 450, 'and stops where the text would not be read');
+  assert.ok(widest.column >= 380, `the text keeps 380 points: ${widest.column}`);
+  await drag(browser, 'navigator', 900);
+  within((await widths(browser)).navigator, 248, 'the navigator has nothing left to take');
+  await press(browser, 'panel', 'Home');
+  await press(browser, 'navigator', 'End');
+  const lateral = await widths(browser);
+  within(lateral.navigator, lateral.row - 280 - 450, 'with the panel at its least the navigator takes the same room');
+  await doubleClick(browser, 'navigator');
+  await drag(browser, 'panel', 5);
+  await sizeViewport(browser, 1200, 900);
+  const narrow = await eventually(() => widths(browser), (found) => found.row === 1200 && found.panel < 600, { message: 'the panel in the narrower window' });
+  within(narrow.panel, 1200 - 248 - 450, 'a narrower window takes from the panel, not from the text');
+  assert.ok(narrow.column >= 380, `the text can still be read: ${narrow.column}`);
+  await sizeViewport(browser, 1440, 900);
+  await eventually(() => widths(browser), (found) => Math.abs(found.panel - widest.panel) <= 1, { message: 'and the panel goes back to the width she chose' });
 }));
 
 test('shell-4 · the handles work from the keyboard and a double click brings back the drawn width', () => withWork(async ({ browser }) => {
@@ -103,7 +122,7 @@ test('shell-5 · the widths the author chose are kept in the space and come back
     await drag(first.browser, 'navigator', 300);
     await drag(first.browser, 'panel', 1440 - 400);
     await eventually(() => existsSync(path.join(space, SETTINGS)) && readFileSync(path.join(space, SETTINGS), 'utf8'), (text) => text.includes('"layout"') && text.includes('"panel":400'), { message: 'the widths written to the space settings' });
-    assert.match(readFileSync(path.join(space, SETTINGS), 'utf8'), /"layout":\{"navigator":300,"panel":400\}/);
+    assert.match(readFileSync(path.join(space, SETTINGS), 'utf8'), /"layout":\{"conversations":true,"navigator":300,"panel":400\}/);
   } finally {
     await first.close();
   }

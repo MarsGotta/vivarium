@@ -8,6 +8,7 @@ import { CHAPTER_6, DISMISSALS, INDEX, marks, mentionSpace, openMentionApp, open
 import { PART_2 } from '../support/paths.mjs';
 import { ROOTS, openRootView } from '../support/roots.mjs';
 import { git, removeSpace, text } from '../support/space.mjs';
+import { choose } from '../support/text-menu.mjs';
 import { closeWork, eventually, page, type, typeAtEnd } from '../support/ui.mjs';
 
 async function fixture(t, prepare = () => {}) {
@@ -175,15 +176,15 @@ test('mentions-1 and mentions-3 · a shared alias can open and dismiss either ca
   });
   await eventually(() => marks(browser), (items) => items.includes('Nora Vance'));
   await useMark(browser, 'Nora Vance', 'click');
-  await eventually(() => page(browser, 'find', 'Abrir Nora Vance', 'editor'), (hits) => hits.length > 0);
-  await page(browser, 'click', 'Abrir Iris Calloway', 'editor');
+  await eventually(() => page(browser, 'find', 'Abrir Nora Vance', null), (hits) => hits.length > 0);
+  await choose(browser, 'Abrir Iris Calloway');
   await openRootView(browser, 'Iris Calloway');
   await openMentionBranch(browser);
   await eventually(() => marks(browser), (items) => items.includes('Nora Vance'));
   await useMark(browser, 'Nora Vance', 'contextmenu');
-  await eventually(() => page(browser, 'find', 'Esta no es Iris Calloway', 'editor'), (hits) => hits.length > 0);
-  await page(browser, 'click', 'Esta no es Iris Calloway', 'editor');
-  await eventually(() => browser.execute(() => document.querySelector('.mention-menu') === null), Boolean);
+  await eventually(() => page(browser, 'find', 'Esta no es Iris Calloway', null), (hits) => hits.length > 0);
+  await choose(browser, 'Esta no es Iris Calloway');
+  await eventually(() => browser.execute(() => document.querySelector('[role="menu"]') === null), Boolean);
   // Nora still owns the same range after the dismissal.
   await eventually(async () => {
     await useMark(browser, 'Nora Vance', 'mouseover');

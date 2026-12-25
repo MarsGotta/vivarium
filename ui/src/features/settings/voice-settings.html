@@ -8,7 +8,7 @@
         {{ copy.voiceExport }}
         <span class="vv-meta export-hint">{{ copy.voiceExportHint }}</span>
       </span>
-      <ki-button variant="secondary" size="xs" [disabled]="exporting() || view.blocked" (click)="exportSkill()">{{ copy.voiceExportButton }}</ki-button>
+      <ki-button variant="secondary" size="xs" [disabled]="view.blocked" [waits]="exporting()" (click)="exportSkill()">{{ copy.voiceExportButton }}</ki-button>
     </div>
     @if (notice(); as message) {
       <p class="vv-meta" role="status">{{ message }}</p>

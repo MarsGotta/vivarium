@@ -44,7 +44,7 @@ export function measureParts(root) {
     grid: pick('.dw-grid'),
     since: pick('.dw-grid section.dw-box'),
     sinceTitle: pick('.dw-grid section.dw-box h2'),
-    feedLine: pick('.dw-feed li'),
+    feedLine: pick('.dw-feed > li'),
     feedDate: pick('.dw-feed .dw-d'),
     feedMark: pick('.dw-feed .dw-b'),
     feedDecision: pick('.dw-feed .dw-b[data-k="dec"]'),

@@ -7,11 +7,11 @@
         <p class="vv-meta" role="status">{{ store.failure()?.kind === 'stale' ? copy.staleNote : copy.failed }}</p>
       }
       <div class="actions">
-        <ki-button variant="secondary" size="sm" [disabled]="store.busy() !== null" (click)="store.keep(store.draftText())">{{ copy.personal }}</ki-button>
+        <ki-button variant="secondary" size="sm" [waits]="store.busy() !== null" (click)="store.keep(store.draftText())">{{ copy.personal }}</ki-button>
         @if (review.canDiscuss()) {
-          <ki-button variant="primary" size="sm" [disabled]="store.busy() !== null || review.busy() || chat.running()" (click)="send(store.draftText())">{{ copy.sendToAi }}</ki-button>
+          <ki-button variant="primary" size="sm" [disabled]="reading.busy() || chat.running()" [waits]="store.busy() !== null" (click)="send(store.draftText())">{{ copy.sendToAi }}</ki-button>
         }
-        <ki-button class="cancel" variant="quaternary" size="sm" [disabled]="store.busy() !== null || sending()" (click)="close()">{{ copy.cancel }}</ki-button>
+        <ki-button class="cancel" variant="quaternary" size="sm" [waits]="store.busy() !== null || sending()" (click)="close()">{{ copy.cancel }}</ki-button>
       </div>
     </div>
   }

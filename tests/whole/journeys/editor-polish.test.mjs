@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
 import { openPart } from '../support/appearance.mjs';
+import { DATA, MEDIA, TEXT, groups, offered } from '../support/insert.mjs';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { FIXTURES, PART_2 } from '../support/paths.mjs';
@@ -75,7 +76,6 @@ test('polish-5 · Tab and Shift+Tab move between table cells, and Tab in the las
   assert.equal(now.slice(0, now.indexOf('| y')), original.slice(0, original.indexOf('| Nombre')), 'everything before the table is as it was');
 });
 
-const slashItems = (browser) => browser.execute(() => [...document.querySelectorAll('.slash-menu [role="option"]')].map((o) => o.textContent));
 
 test('polish-3 · in a kit whose scene break is a rule the «/» menu offers «Cambio de escena» and no «Separador»', async (t) => {
   const space = makeSpace();
@@ -88,11 +88,13 @@ test('polish-3 · in a kit whose scene break is a rule the «/» menu offers «C
   await sleep(100);
   await browser.keys('Enter');
   await typeKeys(browser, '/');
-  const all = await eventually(() => slashItems(browser), (items) => items.length > 0);
-  // A part's prose has its own short menu since 13 December (PropEstados, S6): its blocks, a comment and a draft.
-  assert.deepEqual(all, ['Texto', 'Cita', 'Cambio de escena', 'Comentario', 'Pedir un borrador aquí']);
+  const all = await eventually(() => offered(browser), (items) => items.length > 0);
+  // Since 24 December a part takes every block (P20): first the ones of its kit, under the kit's own words.
+  assert.deepEqual(await groups(browser), ['Para la historia', 'Texto', 'Imagen y archivos', 'Datos y gráficas', 'Con ayuda']);
+  assert.deepEqual(all, ['Cambio de escena', 'Mencionar una raíz', 'Crear una raíz', 'Enlazar a una parte', 'Comentario para mí', ...TEXT, ...MEDIA, ...DATA,
+    'Pedir un borrador aquí (off)', 'Preguntar a la IA (off)', 'Dictar']);
   await typeKeys(browser, 'sep');
-  assert.deepEqual(await slashItems(browser), [], 'nothing is called «Separador» there');
+  assert.deepEqual(await offered(browser), ['Crear la raíz «sep»…', 'Dejarlo como texto'], 'nothing is called «Separador» there');
 });
 
 test('polish-3 · in a kit without scenes the «/» menu keeps «Separador» and offers no «Cambio de escena»', async (t) => {
@@ -108,7 +110,7 @@ test('polish-3 · in a kit without scenes the «/» menu keeps «Separador» and
   await sleep(100);
   await browser.keys('Enter');
   await typeKeys(browser, '/');
-  const all = await eventually(() => slashItems(browser), (items) => items.length > 0);
+  const all = await eventually(() => offered(browser), (items) => items.length > 0);
   assert.ok(all.includes('Separador'), all.join(' | '));
   assert.ok(!all.includes('Cambio de escena'), `a poem has no scene to change: ${all.join(' | ')}`);
 });

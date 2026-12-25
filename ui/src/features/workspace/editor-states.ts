@@ -1,20 +1,22 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { KiButton, KiIcon, KiProgress } from '@kimen/angular';
+import { KiButton, KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import { DraftStore } from '../../state/draft.store';
 import { DictateButton } from '../dictation';
+import { Waits } from '../../shared/waits';
+import { Thinking } from '../../shared/thinking';
 
 /** A work with no branch: EstadosEditor's «Árbol vacío», centred in the editor. */
 @Component({
   selector: 'vv-empty-tree',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon],
+  imports: [KiButton, KiIcon, Waits],
   template: `
     <section class="empty-tree" [attr.aria-label]="copy.emptyTree">
       <span class="title">{{ copy.emptyTree }}</span>
       <span class="body">{{ body() }}</span>
       <div class="actions">
-        <ki-button variant="primary" size="sm" [disabled]="busy()" (click)="create.emit()">
+        <ki-button variant="primary" size="sm" [waits]="busy()" (click)="create.emit()">
           <ki-icon slot="start" name="plus" />{{ copy.firstBranch }}
         </ki-button>
         @if (plans()) {
@@ -129,14 +131,10 @@ export class EmptyBranch {
 @Component({
   selector: 'vv-drafting',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiProgress],
+  imports: [Thinking],
   template: `
     <section class="block" [attr.aria-label]="running()">
-      <div class="head">
-        <ki-progress shape="circular" indeterminate [label]="copy.generating" />
-        <span class="title">{{ running() }}</span>
-        <ki-button class="stop" variant="quaternary" size="xs" (click)="stopped.emit()">{{ copy.stop }}</ki-button>
-      </div>
+      <vv-thinking [says]="running()" [agent]="model()" stoppable (stopped)="stopped.emit()" />
     </section>
     <span class="vv-meta note">{{ copy.keepWriting }}</span>
   `,
@@ -146,29 +144,7 @@ export class EmptyBranch {
       border: 1px dashed var(--vv-line-2);
       border-radius: 12px;
       background: var(--vv-draft);
-      overflow: hidden;
-    }
-
-    .head {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 14px;
-    }
-
-    ki-progress {
-      --ki-progress-circular-size: 16px;
-      --ki-progress-circular-track-width: 2px;
-      flex: none;
-    }
-
-    .title {
-      font-size: 13px;
-      font-weight: 600;
-    }
-
-    .stop {
-      margin-inline-start: auto;
+      padding: 12px 14px;
     }
 
     .note {
@@ -181,5 +157,6 @@ export class Drafting {
   readonly stopped = output();
   private readonly drafts = inject(DraftStore);
   protected readonly copy = es.drafts;
-  protected readonly running = computed(() => fill(this.copy.running, { model: es.settings.modelNames[this.drafts.model()] }));
+  protected readonly model = computed(() => es.settings.modelNames[this.drafts.model()]);
+  protected readonly running = computed(() => fill(this.copy.running, { model: this.model() }));
 }

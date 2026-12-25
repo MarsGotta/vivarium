@@ -1,15 +1,15 @@
-// gdd:codexai-5 closeplan-1 closepractice-1 copyedit-1 commentmenu-1 commentlabels-1 voicepending-1 undo-1
-// What the AI flows added, against the artboards that draw them, in the light and the dark appearance.
+// gdd:closeplan-1 closepractice-1 commentmenu-1 commentlabels-1 voicepending-1 undo-1
+// What the AI flows added, against the artboards that draw them, in the light and the dark appearance. The progress of the
+// readings, the same-model notice and «Corrección» are part of «Revisar» (consistency-and-codex and norm-check-panel).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
 import { artboardRenderer } from '../support/artboard.mjs';
 import { cardSignature, menuSignature } from '../support/agents-design.mjs';
-import { fakeClaude, startReview, waitForText } from '../support/claude-review.mjs';
+import { fakeClaude, waitForText } from '../support/claude-review.mjs';
+import { boards } from '../support/same-words.mjs';
 import { openWork, page, eventually } from '../support/ui.mjs';
 import { sizeViewport } from '../support/design-page.mjs';
-import { openPart2, pressComprobar } from '../support/norm.mjs';
-import { waitForCheck, withConsistency } from '../support/consistency.mjs';
 import { publish, withClose } from '../support/cycle-close.mjs';
 import { later, waitForExit } from '../support/cycle-close.mjs';
 import { closeWork } from '../support/ui.mjs';
@@ -33,53 +33,6 @@ async function drawn(prefix, name, height = 2200) {
 }
 
 for (const [appearance, prefix] of MODES) {
-  test(`reviewprogress-1 · the lens progress line matches EstadosEditor in ${appearance}`, async () => {
-    const board = await drawn(prefix, 'EstadosEditor');
-    try {
-      const measure = `(word) => { const item = [...document.querySelectorAll('span')].filter((node) => node.querySelector(':scope > ki-progress') && node.textContent.includes(word)).at(-1); const progress = item.querySelector('ki-progress'); const pick = (node, keys) => keys.map((key) => getComputedStyle(node)[key]); return { text: item.textContent.replace(/\\s+/g, ' ').trim().replace(/^(Codex|Claude)/, 'M').replace(/\\d/g, 'N'), item: pick(item, ['display', 'columnGap', 'fontSize', 'color']), shape: progress.getAttribute('shape'), indeterminate: progress.hasAttribute('indeterminate'), size: progress.style.getPropertyValue('--ki-progress-circular-size') || getComputedStyle(progress).getPropertyValue('--ki-progress-circular-size').trim() }; }`;
-      const expected = await board.evaluate(`(${measure})('lentes')`);
-      const space = makeReviewSpace();
-      const fake = fakeClaude({ review: 'hold' });
-      let app;
-      try {
-        app = await launchApp(space, { appearance, env: fake.env });
-        const { browser } = app;
-        await sizeViewport(browser, 1440, 900);
-        await openComments(browser);
-        await startReview(browser);
-        await waitForText(browser, 'Leyendo Parte (II)…');
-        fake.resume();
-        await waitForText(browser, 'revisando la parte (II) ·');
-        const shown = await browser.execute(`return (${measure})('lentes')`);
-        assert.deepEqual(shown, expected);
-      } finally {
-        await app?.close();
-        fake.close();
-        removeSpace(space);
-      }
-    } finally {
-      await board.close();
-    }
-  });
-
-  test(`codexai-5 · the same-model alert matches EstadosRevision in ${appearance}`, async () => {
-    const board = await drawn(prefix, 'EstadosRevision');
-    try {
-      const expected = await board.evaluate(`${sig}(document.querySelector('ki-alert[heading^="Esta vez redacta"]'))`);
-      await withConsistency({ kind: 'knowledge', codex: 'signedOut', appearance }, async (browser) => {
-        await sizeViewport(browser, 1440, 900);
-        await openPart2(browser);
-        await pressComprobar(browser);
-        await waitForCheck(browser, 'Codex está desconectado');
-        const shown = await browser.execute(`return ${sig}(document.querySelector('vv-same-model-notice ki-alert'))`);
-        assert.deepEqual({ ...shown, buttons: shown.buttons.map(([name]) => name) }, { ...expected, buttons: expected.buttons.map(([name]) => name) });
-        assert.deepEqual(shown.buttons.map(([, variant, size]) => [variant, size]), expected.buttons.map(([, variant, size]) => [variant, size]));
-      });
-    } finally {
-      await board.close();
-    }
-  });
-
   test(`closeplan-1, closepractice-1 · the close's Plan and Bitácora groups match Cierre in ${appearance}`, async () => {
     const board = await drawn(prefix, 'Cierre');
     try {
@@ -96,27 +49,6 @@ for (const [appearance, prefix] of MODES) {
           assert.equal(card.tone, expected[at][1].tone);
           assert.deepEqual(card.style, expected[at][1].style);
         }
-      });
-    } finally {
-      await board.close();
-    }
-  });
-
-  test(`copyedit-1 · the Corrección phase matches Comprobar in ${appearance}`, async () => {
-    const board = await drawn(prefix, 'Comprobar');
-    try {
-      const measure = `(section) => { const head = section.querySelector('.vv-sec-h'); const step = head.querySelector('span'); const pick = (node, keys) => keys.map((key) => getComputedStyle(node)[key]); return { words: section.textContent.replace(/\\s+/g, ' ').trim(), head: pick(head, ['color', 'fontSize', 'fontWeight']), step: pick(step, ['color', 'fontSize', 'fontWeight']), padding: pick(section, ['paddingTop', 'paddingLeft', 'rowGap']) }; }`;
-      const expected = await board.evaluate(`(${measure})([...document.querySelectorAll('.vv-sec')].find((section) => section.textContent.includes('Corrección')))`);
-      await withConsistency({ appearance }, async (browser) => {
-        await sizeViewport(browser, 1440, 900);
-        await openPart2(browser);
-        await pressComprobar(browser);
-        await waitForCheck(browser, 'Puntuación fina y estilo');
-        const shown = await browser.execute(`return (${measure})(document.querySelector('vv-copyedit-phase'))`);
-        // The app says «después» while the pass waits (scenario copyedit-1); the drawing has the button only.
-        const bare = (text) => text.replace('Pasar la corrección', '').replace('después', '').replace(/\s+/g, '');
-        assert.equal(bare(shown.words), bare(expected.words));
-        assert.deepEqual({ ...shown, words: '' }, { ...expected, words: '' });
       });
     } finally {
       await board.close();
@@ -141,37 +73,12 @@ for (const [appearance, prefix] of MODES) {
           return { card: ${menus}(find('comment-more-${comment.id}').querySelectorAll('ki-menu-item')), labels: ${menus}(find('comment-labels').querySelectorAll('ki-menu-item')) };`);
         assert.deepEqual(shown.card, expected.card);
         assert.deepEqual(shown.labels.map(({ label, danger }) => [label, danger]), expected.labels.map(({ label, danger }) => [label, danger]));
-        assert.deepEqual(shown.labels.map(({ key }) => key), ['0', '0', '0', '1', '0'], 'the counts of the part');
+        assert.deepEqual(shown.labels.map(({ key }) => key), ['0', '0', '1', '0'], 'the counts of Historia, Corrección, Escritura and Tuyos');
       } finally {
         await app?.close();
         fake.close();
         removeSpace(space);
       }
-    } finally {
-      await board.close();
-    }
-  });
-
-  test(`voicepending-1 · the pending proposal on Tu voz matches Voz in ${appearance}`, async () => {
-    const board = await drawn(prefix, 'Voz', 1200);
-    try {
-      const expected = await board.evaluate(`${sig}(document.querySelector('ki-alert'))`);
-      await withClose({ review: 'close-voice', appearance, prepare: (space) => writeVoice(space, { polish: false }) }, async ({ browser }) => {
-        await sizeViewport(browser, 1440, 900);
-        await publish(browser);
-        await waitForText(browser, 'Cortas la explicación después del gesto.');
-        await later(browser);
-        await waitForExit(browser);
-        await closeWork(browser);
-        await openVoice(browser);
-        await eventually(() => browser.execute(() => document.querySelector('vv-voice ki-alert') !== null), Boolean, { message: 'the alert' });
-        const shown = await browser.execute(`return ${sig}(document.querySelector('vv-voice ki-alert'))`);
-        assert.equal(shown.heading, expected.heading);
-        assert.equal(shown.tone, expected.tone);
-        assert.deepEqual(shown.buttons, expected.buttons);
-        assert.deepEqual(shown.style, expected.style);
-        assert.ok(shown.words.startsWith('Añadir a la voz actual: «Cortas la explicación después del gesto».'));
-      });
     } finally {
       await board.close();
     }
@@ -209,3 +116,18 @@ for (const [appearance, prefix] of MODES) {
     }
   });
 }
+
+// Voz.dc.html, redrawn on 24 December 2026: what waits from the last close is one row of «Tu voz», no longer an alert.
+boards('voicepending-1 · the pending proposal on Tu voz',
+  (appearance, work) => withClose({ review: 'close-voice', appearance, prepare: (space) => writeVoice(space, { polish: false }) }, work), [
+    { go: async ({ browser }) => {
+      await sizeViewport(browser, 1440, 900);
+      await publish(browser);
+      await waitForText(browser, 'Cortas la explicación después del gesto.');
+      await later(browser);
+      await waitForExit(browser);
+      await closeWork(browser);
+      await openVoice(browser);
+      await eventually(() => browser.execute(() => document.querySelector('vv-voice-overview .banner') !== null), Boolean, { message: 'what waits' });
+    }, board: 'Voz', within: 'vv-voice-overview .banner', drawnWithin: 'a[href="VozPropuesta.dc.html"]', least: 2 },
+  ]);

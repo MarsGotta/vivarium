@@ -4,7 +4,7 @@ import { MapPicker } from './chapter-picker';
 import { agree, es, fill } from '../../copy/es';
 import type { MapGroup, MapView, RootSummary, RootType } from '../../engine/bindings';
 import { initials } from '../../rules/connections';
-import type { MapMode } from './layout';
+import { typeShown, type MapMode } from './layout';
 
 export type { MapMode } from './layout';
 
@@ -67,6 +67,6 @@ export class MapControls {
   }
 
   protected checked(kind: RootType): boolean {
-    return this.filters().get(kind.id) ?? !kind.mapHidden;
+    return typeShown(kind, this.filters(), this.view().groupId !== null);
   }
 }

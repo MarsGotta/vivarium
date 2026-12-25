@@ -243,10 +243,9 @@ export function toneGuideHelpers() {
         sections: visible(guide, 'h2.vv-doc-h2').map(text),
       };
     },
-    /** The list before publishing in the Revisar dialog. */
+    /** The list before publishing in the «Revisar» panel. */
     review() {
-      const dialog = [...document.querySelectorAll('vv-review-dialog')].find((el) => el.querySelector('ki-dialog')) || null;
-      const section = dialog?.querySelector('section.before');
+      const section = document.querySelector('vv-review-panel section.before');
       if (!section) return null;
       return {
         heading: text(section.querySelector('h3')),
@@ -255,7 +254,7 @@ export function toneGuideHelpers() {
     },
     /** Ticks or unticks the item `at` of the list before publishing, in the guide's Vista or in Revisar. */
     tick(where, at) {
-      const scope = where === 'review' ? document.querySelector('vv-review-dialog section.before') : root('vv-doc-guide-view');
+      const scope = where === 'review' ? document.querySelector('vv-review-panel section.before') : root('vv-doc-guide-view');
       const input = scope?.querySelectorAll('vv-guide-checklist input')[at];
       if (!input) throw new Error(`no item ${at} in the list`);
       input.click();

@@ -8,7 +8,7 @@
    "x": 0,
    "y": 0,
    "w": 1440,
-   "h": 920,
+   "h": 960,
    "title": "Versión móvil · cómo funciona",
    "page": "movil"
   },
@@ -26,7 +26,8 @@
    "w": 393,
    "h": 852,
    "title": "iPhone · P2 Biblioteca",
-   "page": "movil"
+   "page": "movil",
+   "is_interactive": true
   },
   "iPhoneNuevoArbol.dc.html": {
    "x": 946,
@@ -41,7 +42,7 @@
    "y": 1420,
    "w": 393,
    "h": 852,
-   "title": "iPhone · P4 Traer un árbol",
+   "title": "iPhone · P4 Importar un árbol",
    "page": "movil"
   },
   "iPhoneTu.dc.html": {
@@ -66,7 +67,8 @@
    "w": 1180,
    "h": 820,
    "title": "iPad · P2 Biblioteca",
-   "page": "movil"
+   "page": "movil",
+   "is_interactive": true
   },
   "iPadNuevoArbol.dc.html": {
    "x": 2520,
@@ -81,7 +83,7 @@
    "y": 2392,
    "w": 1180,
    "h": 820,
-   "title": "iPad · P4 Traer un árbol",
+   "title": "iPad · P4 Importar un árbol",
    "page": "movil"
   },
   "iPhoneRamas.dc.html": {
@@ -109,7 +111,7 @@
    "page": "movil"
   },
   "iPhoneComentarios.dc.html": {
-   "x": 1419,
+   "x": 1892,
    "y": 3712,
    "w": 393,
    "h": 852,
@@ -117,23 +119,15 @@
    "page": "movil"
   },
   "iPhoneBorrador.dc.html": {
-   "x": 1892,
+   "x": 2365,
    "y": 3712,
    "w": 393,
    "h": 852,
    "title": "iPhone · P9 Borrador de la IA",
    "page": "movil"
   },
-  "iPhoneComprobar.dc.html": {
-   "x": 2365,
-   "y": 3712,
-   "w": 393,
-   "h": 852,
-   "title": "iPhone · P10 Comprobar antes de publicar",
-   "page": "movil"
-  },
   "iPhoneCierre.dc.html": {
-   "x": 2838,
+   "x": 3311,
    "y": 3712,
    "w": 393,
    "h": 852,
@@ -149,7 +143,7 @@
    "page": "movil"
   },
   "iPadComentarios.dc.html": {
-   "x": 1260,
+   "x": 2520,
    "y": 4684,
    "w": 1180,
    "h": 820,
@@ -157,19 +151,11 @@
    "page": "movil"
   },
   "iPadBorrador.dc.html": {
-   "x": 2520,
-   "y": 4684,
-   "w": 1180,
-   "h": 820,
-   "title": "iPad · P9 Borrador de la IA",
-   "page": "movil"
-  },
-  "iPadComprobar.dc.html": {
    "x": 3780,
    "y": 4684,
    "w": 1180,
    "h": 820,
-   "title": "iPad · P10 Comprobar antes de publicar",
+   "title": "iPad · P9 Borrador de la IA",
    "page": "movil"
   },
   "iPadCierre.dc.html": {
@@ -289,16 +275,18 @@
    "y": 8296,
    "w": 393,
    "h": 852,
-   "title": "iPhone · Cuaderno: Entregas",
-   "page": "movil"
+   "title": "iPhone · Entregas",
+   "page": "movil",
+   "is_interactive": true
   },
   "iPhoneMetricas.dc.html": {
    "x": 1419,
    "y": 8296,
    "w": 393,
    "h": 852,
-   "title": "iPhone · P13 Métricas",
-   "page": "movil"
+   "title": "iPhone · Métricas: la historia",
+   "page": "movil",
+   "is_interactive": true
   },
   "iPhoneVoz.dc.html": {
    "x": 1892,
@@ -337,16 +325,18 @@
    "y": 9268,
    "w": 1180,
    "h": 820,
-   "title": "iPad · Cuaderno: Entregas",
-   "page": "movil"
+   "title": "iPad · Entregas",
+   "page": "movil",
+   "is_interactive": true
   },
   "iPadMetricas.dc.html": {
    "x": 2520,
    "y": 9268,
    "w": 1180,
    "h": 820,
-   "title": "iPad · P13 Métricas",
-   "page": "movil"
+   "title": "iPad · Métricas: la historia",
+   "page": "movil",
+   "is_interactive": true
   },
   "iPadVoz.dc.html": {
    "x": 3780,
@@ -370,7 +360,8 @@
    "w": 393,
    "h": 852,
    "title": "iPhone · P19 Escaleta: recorrido",
-   "page": "movil"
+   "page": "movil",
+   "is_interactive": true
   },
   "iPhoneEscaletaTablero.dc.html": {
    "x": 473,
@@ -418,7 +409,8 @@
    "w": 1180,
    "h": 820,
    "title": "iPad · P19 Escaleta: recorrido",
-   "page": "movil"
+   "page": "movil",
+   "is_interactive": true
   },
   "iPadEscaletaTablero.dc.html": {
    "x": 1260,
@@ -426,7 +418,8 @@
    "w": 1180,
    "h": 820,
    "title": "iPad · P19 Escaleta: tablero",
-   "page": "movil"
+   "page": "movil",
+   "is_interactive": true
   },
   "iPadSemilla.dc.html": {
    "x": 2520,
@@ -474,7 +467,8 @@
    "w": 393,
    "h": 852,
    "title": "iPhone · P19 Escaleta · oscuro",
-   "page": "movil"
+   "page": "movil",
+   "is_interactive": true
   },
   "OscuroiPhoneMapa.dc.html": {
    "x": 946,
@@ -507,6 +501,248 @@
    "h": 820,
    "title": "iPad · P19 Semilla · oscuro",
    "page": "movil"
+  },
+  "iPhoneRevisar.dc.html": {
+   "x": 1419,
+   "y": 3712,
+   "w": 393,
+   "h": 852,
+   "page": "movil",
+   "title": "iPhone · P8 Revisar la parte"
+  },
+  "iPhonePublicar.dc.html": {
+   "x": 2838,
+   "y": 3712,
+   "w": 393,
+   "h": 852,
+   "page": "movil",
+   "title": "iPhone · P10 Marcar como publicada"
+  },
+  "iPadRevisar.dc.html": {
+   "x": 1260,
+   "y": 4684,
+   "w": 1180,
+   "h": 820,
+   "page": "movil",
+   "title": "iPad · P8 Revisar la parte"
+  },
+  "iPhoneInsertar.dc.html": {
+   "x": 3784,
+   "y": 3712,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · P5 Insertar un bloque",
+   "page": "movil"
+  },
+  "iPhoneAnadirRaiz.dc.html": {
+   "x": 4257,
+   "y": 3712,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · P5 Añadir a una raíz: seleccionar",
+   "page": "movil"
+  },
+  "iPhoneAnadirRaizElegir.dc.html": {
+   "x": 4730,
+   "y": 3712,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · P5 Añadir a una raíz: elegir",
+   "page": "movil"
+  },
+  "iPhoneAnadirRaizGuardar.dc.html": {
+   "x": 5203,
+   "y": 3712,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · P5 Añadir a una raíz: cómo guardarlo",
+   "page": "movil"
+  },
+  "iPhoneAnadirRaizNueva.dc.html": {
+   "x": 5676,
+   "y": 3712,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · P5 Añadir a una raíz: crear una nueva",
+   "page": "movil"
+  },
+  "iPadInsertar.dc.html": {
+   "x": 6300,
+   "y": 4684,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · P5 Insertar un bloque",
+   "page": "movil"
+  },
+  "iPadAnadirRaiz.dc.html": {
+   "x": 7560,
+   "y": 4684,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · P5 Añadir a una raíz",
+   "page": "movil"
+  },
+  "iPhoneQuienSabe.dc.html": {
+   "x": 2838,
+   "y": 6004,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Quién sabe qué",
+   "page": "movil"
+  },
+  "iPadQuienSabe.dc.html": {
+   "x": 6300,
+   "y": 6976,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · Quién sabe qué",
+   "page": "movil"
+  },
+  "iPhoneRevisiones.dc.html": {
+   "x": 3311,
+   "y": 8296,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Cuaderno: Revisiones",
+   "page": "movil"
+  },
+  "iPadRevisiones.dc.html": {
+   "x": 6300,
+   "y": 9268,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · Cuaderno: Revisiones",
+   "page": "movil"
+  },
+  "iPhoneVozRasgo.dc.html": {
+   "x": 3784,
+   "y": 8296,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · P14 Editar un rasgo",
+   "page": "movil"
+  },
+  "iPhoneVozIdeal.dc.html": {
+   "x": 4257,
+   "y": 8296,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · P14 Editar la voz ideal",
+   "page": "movil"
+  },
+  "iPadVozRasgo.dc.html": {
+   "x": 7560,
+   "y": 9268,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · P14 Editar la voz",
+   "page": "movil"
+  },
+  "iPhoneMetricasDetalle.dc.html": {
+   "x": 4730,
+   "y": 8296,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Métricas: tocar un nombre",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPhoneMetricasOficio.dc.html": {
+   "x": 5203,
+   "y": 8296,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Métricas: la escritura",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPhoneEntregasDetalle.dc.html": {
+   "x": 5676,
+   "y": 8296,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Entregas: tocar una entrega",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPadMetricasOficio.dc.html": {
+   "x": 8820,
+   "y": 9268,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · Métricas: la escritura",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPhoneEscaletaDetalle.dc.html": {
+   "x": 2838,
+   "y": 10588,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Escaleta: tocar una parte",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPhoneCargando.dc.html": {
+   "x": 3311,
+   "y": 10588,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Mientras carga la Escaleta",
+   "page": "movil"
+  },
+  "iPhoneBibliotecaEstado.dc.html": {
+   "x": 2365,
+   "y": 1420,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Biblioteca: estado y acciones",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPhoneAnadirArbol.dc.html": {
+   "x": 2838,
+   "y": 1420,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Añadir árbol",
+   "page": "movil"
+  },
+  "iPhoneCambiosFuera.dc.html": {
+   "x": 6149,
+   "y": 3712,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Cambios hechos fuera de Vivarium",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPhoneSegundaLectura.dc.html": {
+   "x": 6622,
+   "y": 3712,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Aprobar: segunda lectura",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPhoneSegundaLecturaFin.dc.html": {
+   "x": 7095,
+   "y": 3712,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Aprobar: lo que ha encontrado",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPadChatPantalla.dc.html": {
+   "x": 8820,
+   "y": 4684,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · Chat a toda la pantalla",
+   "page": "movil",
+   "is_interactive": true
   }
  },
  "notes": {
@@ -544,10 +780,10 @@
    "page": "movil"
   },
   "n-movil-ramas": {
-   "x": 6300,
+   "x": 7600,
    "y": 3712,
    "w": 380,
-   "text": "En el iPhone, la parte ocupa toda la pantalla y lo demás sube en hojas: Chat y Comentarios, Comprobar. La barra de abajo lleva texto en cada acción. En el iPad, lateral, parte y panel como en el Mac. El cierre de ciclo es una pantalla completa en el iPhone y una hoja centrada en el iPad.",
+   "text": "En el iPhone, la parte ocupa toda la pantalla y lo demás sube en hojas: Chat y Comentarios, y Revisar. El Árbol (Semilla, Tono, Escaleta, Dónde estamos) encabeza la pestaña Ramas. En el iPad, el Árbol queda fijo arriba del lateral y Mapa y Métricas, siempre en la barra. Marcar como publicada dice qué queda abierto y nunca bloquea. Insertar abre el mismo menú que «/» en el Mac, y «Añadir a una raíz» sale al seleccionar texto.",
    "fill": "green",
    "size": "m",
    "page": "movil"
@@ -581,7 +817,7 @@
    "x": 6300,
    "y": 8296,
    "w": 380,
-   "text": "Cuaderno con Dónde estamos arriba, Decisiones, Entregas y Métricas. Tu voz, Ajustes y la Salud cuelgan de la pestaña Tú; la salud se abre en una hoja y nunca es roja.",
+   "text": "En el iPhone y el iPad no hay pasar por encima: un toque abre la misma explicación en una hoja (iPhone) o en el panel (iPad). Cambiar de día: tocas «Cambiar de día» y luego el día nuevo. Dónde estamos vive en el Árbol. Tu voz, Ajustes y la Salud cuelgan de la pestaña Tú; la salud nunca es roja.",
    "fill": "green",
    "size": "m",
    "page": "movil"

@@ -8,8 +8,8 @@
     @if (current.asking) {
       <p class="ask" role="status">{{ copy.deleteAsk }}</p>
       <div class="actions">
-        <ki-button variant="primary" size="sm" [disabled]="store.busy()" (click)="store.remove()">{{ copy.deleteConfirm }}</ki-button>
-        <ki-button variant="quaternary" size="sm" [disabled]="store.busy()" (click)="store.ask(false)">{{ copy.keep }}</ki-button>
+        <ki-button variant="primary" size="sm" [waits]="store.busy()" (click)="store.remove()">{{ copy.deleteConfirm }}</ki-button>
+        <ki-button variant="quaternary" size="sm" [waits]="store.busy()" (click)="store.ask(false)">{{ copy.keep }}</ki-button>
       </div>
     } @else {
       <div class="actions">

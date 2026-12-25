@@ -1,0 +1,84 @@
+@if (picked()?.kind === 'column' && column(); as column) {
+  @let data = detail()!;
+  <vv-side [heading]="column.part.name" [over]="data.over" (closed)="picks.emit(null)" (went)="went()">
+    @if (line()) { <p class="summary">{{ line() }}</p> }
+    <dl>
+      <dt>{{ copy.appear }}</dt><dd>{{ data.names }}</dd>
+      <dt>{{ copy.reading }}</dt><dd>{{ data.reading }}</dd>
+      <dt>{{ copy.state }}</dt><dd>{{ data.state }}</dd>
+    </dl>
+    <div class="actions">
+      <ki-button variant="secondary" size="sm" (click)="goPart(column.part.id)">{{ data.open }}</ki-button>
+      <ki-button variant="quaternary" size="sm" (click)="openOutline.emit()">{{ copy.outline }}</ki-button>
+    </div>
+  </vv-side>
+} @else if (picked()?.kind === 'cell' && cell(); as data) {
+  <vv-side [heading]="column()!.part.name" [over]="row()!.name" (closed)="picks.emit(null)" (went)="went()">
+    @if (line()) { <p class="summary">{{ line() }}</p> }
+    <dl>
+      <dt>{{ copy.here }}</dt><dd>{{ data.times }}</dd>
+      <dt>{{ copy.before }}</dt><dd>{{ data.before }}</dd>
+      <dt>{{ copy.after }}</dt><dd>{{ data.after }}</dd>
+      <dt>{{ copy.state }}</dt><dd>{{ data.state }}</dd>
+    </dl>
+    <div class="actions">
+      <ki-button variant="secondary" size="sm" (click)="read(row()!, column()!, data.count)">{{ data.read }}</ki-button>
+      <ki-button variant="quaternary" size="sm" (click)="openRoot.emit(row()!.id)">{{ copy.openRoot }}</ki-button>
+    </div>
+  </vv-side>
+} @else if (picked()?.kind === 'phrases' && row() && column()) {
+  <vv-side [heading]="times(cell()!.count)" [over]="over(row()!, column()!.part)" (closed)="picks.emit(null)" (went)="went()">
+    <ul>
+      @for (item of phrases(); track item.key) {
+        <li>
+          <button type="button" class="vv-plain sentence" (click)="goPart(item.part, item.block, item.sentence)">
+            <span class="prose">@for (piece of item.pieces; track $index) {@if (piece.mark) {<mark>{{ piece.text }}</mark>} @else {<span>{{ piece.text }}</span>}}</span>
+            <span class="vv-meta">{{ item.meta }}</span>
+          </button>
+        </li>
+      }
+    </ul>
+  </vv-side>
+} @else if (shared(); as shared) {
+  <vv-side [heading]="shared.name" (closed)="picks.emit(null)">
+    <ul>
+      @for (item of sharedSentences(); track item.key) {
+        <li>
+          <button type="button" class="vv-plain sentence" (click)="goPart(item.part, item.block, item.sentence)">
+            <span class="prose">@for (piece of item.pieces; track $index) {@if (piece.mark) {<mark>{{ piece.text }}</mark>} @else {<span>{{ piece.text }}</span>}}</span>
+            <span class="vv-meta">{{ item.meta }}</span>
+          </button>
+        </li>
+      }
+    </ul>
+  </vv-side>
+} @else if (picked()?.kind === 'route' && row() && route(); as way) {
+  <vv-side [heading]="row()!.name" [over]="copy.route" (closed)="picks.emit(null)" (went)="went()">
+    <p>{{ way.lead }}</p>
+    <dl>
+      <dt>{{ copy.appearsIn }}</dt><dd>{{ way.appears }}</dd>
+      <dt>{{ copy.first }}</dt><dd>{{ way.first }}</dd>
+      <dt>{{ copy.last }}</dt><dd>{{ way.last }}</dd>
+      <dt>{{ copy.longest }}</dt><dd>{{ way.longest }}</dd>
+    </dl>
+    <div class="actions">
+      <ki-button variant="secondary" size="sm" (click)="openRoot.emit(row()!.id)">{{ copy.openRoot }}</ki-button>
+      <ki-button variant="quaternary" size="sm" (click)="picks.emit({ kind: 'decide', root: row()!.id })">{{ copy.decide }}</ki-button>
+    </div>
+  </vv-side>
+} @else if (picked()?.kind === 'decide' && row()) {
+  <vv-side [heading]="decideTitle(row()!)" (closed)="picks.emit(null)">
+    <vv-metrics-decide [board]="board()" [row]="row()!" (done)="picks.emit({ kind: 'route', root: row()!.id })" />
+  </vv-side>
+} @else {
+  <aside class="vv-side" [attr.aria-label]="copy.howTo">
+    <h2>{{ copy.howTo }}</h2>
+    <p class="said">{{ gridSays() }}</p>
+    <hr />
+    <div><p class="head">{{ copy.point }}</p><p class="said">{{ pointSays() }}</p></div>
+    <div><p class="head">{{ copy.pressCell }}</p><p class="said">{{ copy.pressCellSays }}</p></div>
+    <div><p class="head">{{ copy.pressName }}</p><p class="said">{{ copy.pressNameSays }}</p></div>
+    <hr />
+    <div><p class="head">{{ copy.why }}</p><p class="said">{{ copy.whySays }}</p></div>
+  </aside>
+}

@@ -24,6 +24,8 @@ pub enum ErrorCode {
     FolderTaken,
     /// The branch's text is approved or published and locked; nothing was written.
     Locked,
+    /// The AI is working on it; nothing changed.
+    Busy,
     /// The request does not make sense.
     Invalid,
     /// A file could not be read or created.
@@ -34,8 +36,6 @@ pub enum ErrorCode {
     MediaUnsupported,
     /// A file over 50 MB.
     MediaTooBig,
-    /// Branches hold prose only: no media there.
-    MediaInBranch,
 }
 
 /// What a failed command returns.
@@ -176,6 +176,46 @@ pub enum BranchStatus {
     Published,
 }
 
+/// What the author says a tree is at. Vivarium never changes it by itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum TreeState {
+    /// Loose notes.
+    Idea,
+    /// It is being written.
+    Writing,
+    /// The text is whole and is being polished.
+    Reviewing,
+    /// It was left on purpose.
+    Paused,
+    /// Nothing is left to write.
+    Finished,
+}
+
+impl From<TreeState> for vivarium_core::TreeState {
+    fn from(state: TreeState) -> Self {
+        match state {
+            TreeState::Idea => Self::Idea,
+            TreeState::Writing => Self::Writing,
+            TreeState::Reviewing => Self::Reviewing,
+            TreeState::Paused => Self::Paused,
+            TreeState::Finished => Self::Finished,
+        }
+    }
+}
+
+impl From<vivarium_core::TreeState> for TreeState {
+    fn from(state: vivarium_core::TreeState) -> Self {
+        match state {
+            vivarium_core::TreeState::Idea => Self::Idea,
+            vivarium_core::TreeState::Writing => Self::Writing,
+            vivarium_core::TreeState::Reviewing => Self::Reviewing,
+            vivarium_core::TreeState::Paused => Self::Paused,
+            vivarium_core::TreeState::Finished => Self::Finished,
+        }
+    }
+}
+
 /// A work in the library.
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -192,13 +232,21 @@ pub struct WorkSummary {
     pub where_we_are: Option<String>,
     /// Whether a previously seen work could no longer be found.
     pub missing: bool,
-    /// Whether Markdown in this work differs from the saved version.
-    pub changed_outside: bool,
     /// The day of the work's next planned delivery, as `YYYY-MM-DD`, when a branch that is not
     /// published has one. A day that has passed is kept: nothing here knows what day it is.
     pub next_planned: Option<String>,
     /// Every planned delivery of the work's branches that are not published, earliest first.
     pub deliveries: Vec<crate::space::PlannedDelivery>,
+    /// What the author says it is at, when they said it. A tree that says nothing is an idea.
+    pub state: Option<TreeState>,
+    /// Whether the author put it away.
+    pub archived: bool,
+    /// The day they did, as `YYYY-MM-DD`, when the file says it.
+    pub archived_on: Option<String>,
+    /// Whether one of its branches holds text: said only of a tree whose state nobody said.
+    pub begun: bool,
+    /// What its form calls its outermost branches, in the plural: «capítulos».
+    pub branches: Option<String>,
     /// How many branches the outermost level holds, with its noun, such as «3 episodios».
     pub outline: Option<String>,
     /// Where the author last wrote: the labels of that branch and the ones around it, such as
@@ -236,9 +284,13 @@ impl WorkSummary {
             form_name: None,
             where_we_are: None,
             missing: true,
-            changed_outside: false,
             next_planned: None,
             deliveries: Vec::new(),
+            state: None,
+            archived: false,
+            archived_on: None,
+            begun: false,
+            branches: None,
             outline: None,
             following: None,
             followed: None,
@@ -373,7 +425,7 @@ pub struct TreeEdit {
 }
 
 /// A destination relative to the branch tree.
-#[derive(Debug, Deserialize, TS)]
+#[derive(Debug, Deserialize, TS, Clone, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum BranchMove {
     /// Move to the previous position.
@@ -473,10 +525,12 @@ pub struct WorkView {
     pub kit_name: Option<String>,
     /// The types the work's nodes may have: the kit's, and the ones the work added.
     pub types: Vec<TypeInfo>,
-    /// Review choices supplied by this work's kit.
-    pub review_lenses: Vec<ReviewLens>,
+    /// The readings this work's kit offers under «Que la lea la IA».
+    pub readings: Vec<ReviewReading>,
     /// Whether the kit tells the story's own time: only then has the work a timeline to show.
     pub story_time: bool,
+    /// What the menu that inserts a block says and does in a branch, when the kit says it.
+    pub insert: Option<InsertWords>,
     /// Its branches in tree order.
     pub nodes: Vec<BranchNode>,
     /// The branches the author archived, newest first.
@@ -486,6 +540,17 @@ pub struct WorkView {
     /// Whether the author space keeps versions: it has a repository at its root. When it does not, no
     /// version is recorded and there is nothing to list.
     pub keeps_versions: bool,
+}
+
+/// What the kit gives the menu that inserts a block in a branch.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct InsertWords {
+    /// The title of the first group, such as «Para la historia».
+    pub group: String,
+    /// Whether a hyphen that opens a paragraph is a line of dialogue rather than a list.
+    #[serde(default)]
+    pub dash: bool,
 }
 
 /// What came of asking to save a named version.
@@ -626,9 +691,18 @@ pub enum RichBlock {
         /// Its items.
         items: Vec<RichItem>,
     },
-    /// A quote.
+    /// A quote, or a notice.
     Quote {
+        /// The kind a notice names, such as `NOTE`; none for a quote.
+        notice: Option<String>,
         /// What it quotes.
+        content: Vec<RichBlock>,
+    },
+    /// A block that folds.
+    Details {
+        /// The line that stays in sight, in plain words.
+        summary: Vec<Run>,
+        /// What it folds away.
         content: Vec<RichBlock>,
     },
     /// A table.
@@ -671,7 +745,7 @@ pub enum Block {
         /// The block.
         node: RichBlock,
     },
-    /// A picture, sound or film on its own line, in a document that is not a branch.
+    /// A picture, sound or film on its own line.
     Media {
         /// The block's identifier.
         id: String,
@@ -762,6 +836,8 @@ pub struct BranchView {
     /// Whether its text is locked: approved, scheduled or published text changes only after the
     /// author unlocks it.
     pub locked: bool,
+    /// Whether its text changed after it was approved, and she has not said yet what it is now.
+    pub reopened: bool,
     /// Whether this branch is the kit’s publishable level.
     pub publishable: bool,
     /// Its prose.
@@ -881,6 +957,9 @@ pub struct SaveReceipt {
     pub revision: String,
     /// Reading time of the saved prose in minutes.
     pub reading_minutes: u32,
+    /// What this save made of a part she had approved: a draft when it changed its text, approved again when it put it back as it
+    /// was; none when its state is the same.
+    pub status: Option<BranchStatus>,
 }
 
 /// What setting or clearing the planned delivery date of the open branch returns.
@@ -901,6 +980,91 @@ pub struct CopyReceipt {
     pub minutes: u32,
     /// Whether the copy was recorded in the work's decision log.
     pub recorded: bool,
+    /// The blocks that stay in Vivarium and were not copied, by kind.
+    pub left: Vec<LeftBlock>,
+}
+
+/// The blocks of one kind the copy for publishing left out.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct LeftBlock {
+    /// What they are.
+    pub kind: WorkBlockKind,
+    /// How many there are.
+    pub count: u32,
+}
+
+/// What a block that is not published is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum WorkBlockKind {
+    /// A list of tasks.
+    Tasks,
+    /// A block that folds.
+    Fold,
+    /// A notice.
+    Notice,
+    /// A table.
+    Table,
+    /// A picture.
+    Image,
+    /// Several pictures in a row.
+    Gallery,
+    /// A film.
+    Video,
+    /// A sound.
+    Audio,
+    /// A file beside the document.
+    File,
+    /// A link alone on its line.
+    Link,
+    /// A link to another branch or document, alone on its line.
+    Reference,
+    /// Code.
+    Code,
+    /// A view of the work's roots.
+    View,
+    /// A chart.
+    Chart,
+    /// One figure with its words.
+    Figure,
+    /// A diagram.
+    Diagram,
+    /// A form.
+    Form,
+}
+
+/// Every kind with the core's own, in one place.
+const WORK_BLOCKS: [(vivarium_core::WorkBlock, WorkBlockKind); 17] = {
+    use vivarium_core::WorkBlock as Core;
+    [
+        (Core::Tasks, WorkBlockKind::Tasks),
+        (Core::Fold, WorkBlockKind::Fold),
+        (Core::Notice, WorkBlockKind::Notice),
+        (Core::Table, WorkBlockKind::Table),
+        (Core::Image, WorkBlockKind::Image),
+        (Core::Gallery, WorkBlockKind::Gallery),
+        (Core::Video, WorkBlockKind::Video),
+        (Core::Audio, WorkBlockKind::Audio),
+        (Core::File, WorkBlockKind::File),
+        (Core::Link, WorkBlockKind::Link),
+        (Core::Reference, WorkBlockKind::Reference),
+        (Core::Code, WorkBlockKind::Code),
+        (Core::View, WorkBlockKind::View),
+        (Core::Chart, WorkBlockKind::Chart),
+        (Core::Figure, WorkBlockKind::Figure),
+        (Core::Diagram, WorkBlockKind::Diagram),
+        (Core::Form, WorkBlockKind::Form),
+    ]
+};
+
+impl WorkBlockKind {
+    /// The kind the interface names for the core's own; none for one it has no name for.
+    pub(crate) fn of(kind: vivarium_core::WorkBlock) -> Option<Self> {
+        WORK_BLOCKS
+            .iter()
+            .find_map(|(core, named)| (*core == kind).then_some(*named))
+    }
 }
 
 /// The branch a new branch goes into.
@@ -1128,17 +1292,32 @@ pub enum ConsistencyProvider {
     Claude,
 }
 
-/// A review lens the author can choose before a run.
+/// One of the readings the author can ask the AI for (P8): some of the kit's lenses under one name.
 #[derive(Debug, Clone, Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
-pub struct ReviewLens {
+pub struct ReviewReading {
     pub id: String,
     pub label: String,
-    /// The lens is the copy-editing pass of the check, so the review dialog leaves it unchecked.
+    /// What it looks for, in the kit's words.
+    pub about: String,
+    /// Whether it is chosen until the author says otherwise.
+    #[serde(default)]
+    pub chosen: bool,
+    pub lenses: Vec<String>,
+    /// The labels its comments carry on disk.
+    #[serde(default)]
+    pub labels: Vec<crate::comments::CommentLabel>,
+}
+
+/// A lens of the kit: one thing a run looks for.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ReviewLens {
+    pub id: String,
+    /// The lens is the copy-editing pass, which leaves alone what the fixed rules already say.
     #[serde(default)]
     pub at_check: bool,
-    /// The lens is the consistency pass of the check: the one that reads the work's facts against the
-    /// part. A kit with none has no such pass.
+    /// The lens reads the work's facts against the part. A kit with none has no such reading.
     #[serde(default)]
     pub consistency: bool,
 }
@@ -1205,11 +1384,10 @@ pub struct ReviewProgress {
     pub comment_id: Option<String>,
     pub lens: Option<String>,
     pub comments_by_lens: Vec<u32>,
-    pub consistency: bool,
+    /// Which of the kit's readings this is, when the author asked for one.
+    pub reading: Option<String>,
     pub provider: Option<ConsistencyProvider>,
     pub fallback: bool,
-    /// The run is the check's copy-editing pass.
-    pub copyedit: bool,
     /// The run is the independent second reading before a part is approved.
     pub second_reading: bool,
     /// Why Claude did the consistency check, when it did; the check is then by the model that may
@@ -1628,6 +1806,28 @@ pub struct VoiceChange {
     pub work: String,
     /// Where in the work the quote is.
     pub place: String,
+    /// «Cómo es», when the proposal describes a trait.
+    #[serde(default)]
+    pub how: Option<String>,
+    /// The name of the trait it would change; none for a new one.
+    #[serde(default)]
+    pub replaces: Option<String>,
+    /// More passages that explain it, each with the part the author cut, when there is one.
+    #[serde(default)]
+    pub also: Vec<VoiceQuote>,
+    /// Who proposed it, as the author knows them.
+    #[serde(default)]
+    pub agent: Option<String>,
+}
+
+/// A passage that explains a proposal.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct VoiceQuote {
+    /// The exact words of the part.
+    pub quote: String,
+    /// What of them the author would cut.
+    pub cut: Option<String>,
 }
 
 /// A passage the author marked as theirs.
@@ -1642,6 +1842,78 @@ pub struct VoicePassage {
     pub place: String,
     /// The day, as `YYYY-MM-DD`.
     pub date: String,
+    /// What the author likes about it; empty when they have not said.
+    pub note: String,
+    /// The link the file keeps to it.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub link: Option<String>,
+    /// The part it was taken from, when it can be found.
+    pub at: Option<VoicePlace>,
+}
+
+/// The part a passage was taken from, as it is now.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct VoicePlace {
+    /// The work.
+    pub work_id: String,
+    /// The part.
+    pub branch_id: String,
+    /// Where it stands, as the kit's compact labels give it.
+    pub label: String,
+    /// Whether it is published.
+    pub published: bool,
+    /// Set when the part no longer says the passage and the author has not chosen to keep it.
+    pub moved: Option<VoiceMoved>,
+}
+
+/// What happened to a sentence the part no longer says.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct VoiceMoved {
+    /// The day the part last changed, as `YYYY-MM-DD`.
+    pub date: String,
+    /// The sentence of the part that is closest to it, when there is one.
+    pub sentence: Option<String>,
+}
+
+/// A passage that shows a trait.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct VoiceExample {
+    /// The passage.
+    pub text: String,
+    /// Where it is from, as the file says it; empty for a pasted text.
+    pub label: String,
+    /// The link the file keeps to it.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub link: Option<String>,
+    /// The part it was taken from, when it can be found.
+    pub at: Option<VoicePlace>,
+}
+
+/// One trait of how the author writes.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct VoiceTrait {
+    /// What the trait's lines are now, to change them and no others.
+    pub stamp: String,
+    /// Its name.
+    pub name: String,
+    /// «Cómo es», as Markdown, for reading.
+    pub how: String,
+    /// «Cómo es», as the editor's blocks.
+    pub how_blocks: Vec<Block>,
+    /// «Cuándo no», as Markdown, for reading.
+    pub when_not: String,
+    /// «Cuándo no», as the editor's blocks.
+    pub when_blocks: Vec<Block>,
+    /// Whether the author wants to change it.
+    pub change: bool,
+    /// «Así suena».
+    pub examples: Vec<VoiceExample>,
 }
 
 /// Where the current voice does not yet reach the ideal one, with an example.
@@ -1696,10 +1968,16 @@ pub struct VoiceKindView {
     pub id: String,
     /// The name shown to the author.
     pub name: String,
-    /// How the author writes today.
+    /// How the author writes today, a line for each trait.
     pub traits: Vec<String>,
+    /// The same traits, whole and in order: the first ones weigh most.
+    pub items: Vec<VoiceTrait>,
+    /// What the current voice's file says besides its traits, as it says it.
+    pub kept: Vec<String>,
     /// What the author declares for the ideal voice.
     pub declared: String,
+    /// The same, as the editor's blocks.
+    pub declared_blocks: Vec<Block>,
     /// The passages marked as "this is it".
     pub passages: Vec<VoicePassage>,
     /// Where the current voice falls short of the ideal one.
@@ -1715,6 +1993,188 @@ pub struct VoiceLog {
     /// What kind of change it was.
     pub kind: String,
     /// What changed.
+    pub text: String,
+    /// The version that brings back what this line took away.
+    pub restore: Option<String>,
+}
+
+/// Which trait an action is about: its place in the list and what its lines said when it was shown.
+#[derive(Debug, Clone, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct TraitAt {
+    /// Its place, from 0.
+    pub index: u32,
+    /// The stamp the view gave it.
+    pub stamp: String,
+}
+
+/// A passage to add under «Así suena».
+#[derive(Debug, Clone, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct NewExample {
+    /// The words.
+    pub text: String,
+    /// The work and part they were found in; neither for a pasted text.
+    pub work_id: Option<String>,
+    /// The part.
+    pub branch_id: Option<String>,
+}
+
+/// One change the author makes to their voice.
+#[derive(Debug, Deserialize, TS)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum VoiceAction {
+    /// A new trait, at the end of the list.
+    AddTrait {
+        /// Its name, never empty.
+        name: String,
+        /// «Cómo es».
+        how: Vec<BlockEdit>,
+        /// «Cuándo no».
+        when_not: Vec<BlockEdit>,
+    },
+    /// Renames a trait.
+    NameTrait {
+        /// The trait.
+        at: TraitAt,
+        /// Its new name.
+        name: String,
+    },
+    /// Writes «Cómo es» (`when_not` false) or «Cuándo no».
+    WriteTrait {
+        /// The trait.
+        at: TraitAt,
+        /// Which of the two.
+        when_not: bool,
+        /// What the field said when the author began: over anything else nothing is written.
+        was: String,
+        /// The editor's blocks.
+        edits: Vec<BlockEdit>,
+    },
+    /// «Me gusta así» or «Quiero cambiarlo».
+    MarkTrait {
+        /// The trait.
+        at: TraitAt,
+        /// Whether the author wants to change it.
+        change: bool,
+    },
+    /// Puts a trait in another place.
+    MoveTrait {
+        /// The trait.
+        at: TraitAt,
+        /// Its new place, from 0.
+        to: u32,
+    },
+    /// Copies a trait right below itself.
+    DuplicateTrait {
+        /// The trait.
+        at: TraitAt,
+    },
+    /// Takes a trait out of the voice.
+    RemoveTrait {
+        /// The trait.
+        at: TraitAt,
+    },
+    /// Adds a passage to «Así suena».
+    AddExample {
+        /// The trait.
+        at: TraitAt,
+        /// The passage.
+        example: NewExample,
+    },
+    /// Takes a passage out of «Así suena».
+    RemoveExample {
+        /// The trait.
+        at: TraitAt,
+        /// The passage's place, from 0.
+        example: u32,
+    },
+    /// Quotes the sentence the part says now.
+    ReplaceExample {
+        /// The trait.
+        at: TraitAt,
+        /// The passage's place, from 0.
+        example: u32,
+        /// The sentence.
+        text: String,
+    },
+    /// Writes what the author declares for the ideal voice.
+    Declare {
+        /// What the field said when the author began: over anything else nothing is written.
+        was: String,
+        /// The editor's blocks.
+        edits: Vec<BlockEdit>,
+    },
+    /// Says what the author likes of a marked passage.
+    SetNote {
+        /// The passage's place, from 0.
+        index: u32,
+        /// Its words, to be sure it is that one.
+        text: String,
+        /// The note.
+        note: String,
+    },
+    /// Takes a marked passage out of the ideal voice.
+    RemovePassage {
+        /// The passage's place.
+        index: u32,
+        /// Its words.
+        text: String,
+    },
+    /// Quotes the sentence the part says now, for a marked passage.
+    ReplacePassage {
+        /// The passage's place.
+        index: u32,
+        /// Its words.
+        text: String,
+        /// The sentence.
+        with: String,
+    },
+    /// Keeps a passage as it was saved, though the part says it otherwise.
+    KeepPassage {
+        /// Its words.
+        text: String,
+    },
+    /// Brings back a version of a trait, as one more change.
+    Restore {
+        /// The version.
+        id: String,
+    },
+}
+
+/// One version of a trait.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct VoiceVersion {
+    /// Its identifier.
+    pub id: String,
+    /// The day.
+    pub date: String,
+    /// What the change was.
+    pub kind: String,
+    /// The trait's name then.
+    pub name: String,
+    /// Who proposed it, for a proposal.
+    pub agent: Option<String>,
+    /// Whether the trait says this now.
+    pub current: bool,
+}
+
+/// A sentence of the author's parts, found while looking for a passage.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct VoiceSentence {
+    /// The work.
+    pub work_id: String,
+    /// The part.
+    pub branch_id: String,
+    /// Where it stands.
+    pub label: String,
+    /// The sentence.
     pub text: String,
 }
 
@@ -1764,6 +2224,26 @@ pub struct VoicePending {
     pub cut: Option<String>,
     /// How often the author accepted voice comments of that chapter that touch the same passage.
     pub evidence: Option<VoiceEvidence>,
+    /// What the proposal would have the trait say.
+    pub how: Option<String>,
+    /// The trait it would change, with what it says now.
+    pub replaces: Option<String>,
+    /// «Cómo es» of that trait now.
+    pub replaced_how: String,
+    /// Every passage that explains it, the quoted one first.
+    pub quotes: Vec<VoiceQuote>,
+    /// Who proposed it.
+    pub agent: Option<String>,
+    /// The kit's level of what was closed, the group that holds the part when there is one.
+    pub level: TypeInfo,
+    /// Its number, when its type numbers.
+    pub number: Option<u32>,
+    /// Where the quoted part stands.
+    pub place: String,
+    /// The kind of writing.
+    pub kind: String,
+    /// Whether the trait it changes is one the author wants to change and there is an ideal voice.
+    pub toward_declared: bool,
 }
 
 /// What the decision log says about the author and a kind of voice change, in one chapter.

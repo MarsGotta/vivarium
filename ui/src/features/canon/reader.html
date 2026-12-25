@@ -1,7 +1,7 @@
 <div class="reader">
   @if (attributeMessage()) { <p class="vv-meta note" role="status">{{ attributeMessage() }}</p> }
   @if (saveFailed()) { <p class="vv-meta note" role="status">{{ copy.saveFailed }}</p> }
-  <div class="lines" #lines (scroll)="grow(lines)">
+  <div class="lines" #lines (scroll)="grow(lines)" data-root-source="canon" [attr.data-source-path]="'canon/' + view().document.id" [attr.data-source-title]="view().document.title">
   <ol class="rows" [attr.aria-label]="view().document.title">
     @for (row of shown(); track row.key) {
       @if (row.kind === 'scene') {

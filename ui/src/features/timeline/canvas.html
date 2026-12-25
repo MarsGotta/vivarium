@@ -53,10 +53,10 @@
       </div>
     }
 
-    <vv-timeline-events [layout]="drawing()" [selection]="selection()" [general]="general()"
-      (picked)="picked.emit($event)" (arranged)="arranged.emit($event)" />
-    <vv-timeline-parts [layout]="drawing()" [current]="current()" (openPart)="openPart.emit($event)" />
-    <vv-timeline-scenes [layout]="drawing()" (openPart)="openPart.emit($event)" />
-    <vv-timeline-threads [layout]="drawing()" [selection]="selection()" (picked)="picked.emit($event)" />
+    <vv-timeline-events [layout]="drawing()" [selection]="selection()" [general]="general()" [tips]="tips()"
+      (picked)="picked.emit($event)" (openRoot)="openRoot.emit($event)" (arranged)="arranged.emit($event)" />
+    <vv-timeline-parts [layout]="drawing()" [current]="current()" [selection]="selection()" [tips]="tips()" (picked)="picked.emit($event)" (openPart)="openPart.emit($event)" />
+    <vv-timeline-scenes [layout]="drawing()" [tips]="tips()" (picked)="picked.emit($event)" (openPart)="openPart.emit($event)" />
+    <vv-timeline-threads [layout]="drawing()" [selection]="selection()" [tips]="tips()" (picked)="picked.emit($event)" (openRoot)="openRoot.emit($event)" />
   </div>
 </div>
