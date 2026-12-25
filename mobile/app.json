@@ -26,9 +26,25 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Vivarium usa la cámara solo para leer el código que muestra tu Mac. No guarda nada de lo que ve.",
+          "cameraPermission": "Vivarium usa la cámara para leer el código que muestra tu Mac, del que no guarda nada, y para hacer las fotos que tú quieras poner de cabecera.",
           "recordAudioAndroid": false,
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": false,
+          "cameraPermission": "Vivarium usa la cámara para leer el código que muestra tu Mac, del que no guarda nada, y para hacer las fotos que tú quieras poner de cabecera.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": false,
+          "savePhotosPermission": "Vivarium añade a tus Fotos solo las imágenes de cabecera que tú le pidas guardar.",
+          "granularPermissions": []
         }
       ]
     ],

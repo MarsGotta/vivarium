@@ -21,7 +21,7 @@ const WITH_TABS: ReadonlySet<string> = new Set(['ramas', 'raices', 'cuaderno', '
  * of the Árbol, which stand over the three tabs and belong to none.
  */
 export function sidebarMode(route: string): Mode | null {
-  if (WHOLE_PAGES.has(route) || route === 'documento') return null;
+  if (WHOLE_PAGES.has(route) || route === 'documento' || route === 'buscar') return null;
   if (ROOTS.has(route)) return 'raices';
   if (NOTEBOOK.has(route)) return 'cuaderno';
   return 'ramas';

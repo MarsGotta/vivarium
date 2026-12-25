@@ -92,19 +92,20 @@ describe('Decisiones', () => {
     expect(rows[0]).toMatchObject({
       // P16 names the states of a decision: «Al día», «Falta llevarla al texto», «Retirada».
       label: 'Falta llevarla al texto',
-      day: '13 dic',
-      text: 'Nora no sabe todavía que Marta se fue del muelle el día 2.',
-      where: '8 (I), párrafo 3 lo contradice',
+      // Corrected for E114 and P16: a row and its detail say what the desktop's say.
+      meta: expect.stringContaining('13 dic · afecta a '),
+      still: expect.stringContaining('8 (I), párrafo 3'),
     });
   });
 
   it('says a decision held in the text with the parts it names', () => {
-    const asleep = rows.find((row) => row.text.startsWith('Iris se queda dormida'));
-    expect(asleep).toMatchObject({ label: 'Al día', day: '12 dic', where: '5 (I)' });
+    const asleep = rows.find((row) => `${row.title} ${row.said}`.includes('Iris se queda dormida'));
+    expect(asleep).toMatchObject({ label: 'Al día', meta: '12 dic · afecta a 5 (I)' });
   });
 
   it('counts the segments, and a retired decision is still in «Todas»', () => {
-    expect(decisionTabs(rows).map((tab) => tab.label)).toEqual(['Todas · 5', 'Por llevar · 1', 'Retiradas · 1']);
+    // Corrected for P16 (iPhoneDecisiones): the filters carry the desktop's words.
+    expect(decisionTabs(rows).map((tab) => tab.label)).toEqual(['Todas · 5', 'Por llevar al texto · 1', 'Retiradas · 1']);
     expect(filterDecisions(rows, 'pending')).toHaveLength(1);
     expect(filterDecisions(rows, 'retired')).toHaveLength(1);
     expect(filterDecisions(rows, 'all')).toHaveLength(5);

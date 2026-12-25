@@ -41,6 +41,7 @@ export const workspaceCopy = {
     reveal: 'Mostrar en el Finder',
     copied: { masculine: 'copiado', feminine: 'copiada' } satisfies ByGender,
     success: '{label} {copied} · unos {minutes} min de lectura',
+    withoutHeader: '{label} {copied}, sin la imagen de cabecera',
     unrecorded: '{label} {copied}, pero no se ha podido anotar en el registro',
     outside: 'No se ha copiado: {article} {noun} ha cambiado fuera de Vivarium',
     failed: 'No se ha podido copiar el texto',

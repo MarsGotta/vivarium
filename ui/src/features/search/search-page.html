@@ -1,0 +1,32 @@
+<main class="page" #page (scroll)="store.scroll = page.scrollTop" [attr.aria-label]="copy.heading">
+  <div class="column">
+    <h1>{{ copy.heading }}</h1>
+    <label class="vv-find">
+      <ki-icon name="search" aria-hidden="true" />
+      <input #field type="text" role="searchbox" [attr.aria-label]="copy.heading" [placeholder]="copy.placeholder" [value]="store.words()"
+        spellcheck="false" autocorrect="off" autocapitalize="off" (input)="wrote()" (keydown)="keys($event, false)" />
+      @if (store.searching()) {
+        <ki-spinner size="sm" [label]="copy.searching" />
+      } @else if (store.words()) {
+        <ki-icon-button variant="quaternary" size="sm" [label]="copy.empty" (click)="empty()"><ki-icon name="x" /></ki-icon-button>
+      }
+    </label>
+    @if (filters().length) {
+      <div class="chips">
+        @for (chip of filters(); track chip.filter) {
+          <button type="button" class="vv-chip" [attr.data-filter]="chip.filter ?? 'all'" [attr.aria-pressed]="store.filter() === chip.filter" (click)="store.filter.set(chip.filter)">{{ chip.label }}</button>
+        }
+      </div>
+    }
+    <vv-search-states (used)="focusField()" />
+    @if (!store.failed()) {
+      <vv-search-results [work]="faces()" (pressed)="pick($event)" (opened)="open($event)" (keyed)="keys($event, true)" />
+    }
+  </div>
+</main>
+@if (detailShown()) {
+  @if (store.chosen(); as result) {
+    <vv-search-detail [class.over]="narrow()" [result]="result" [words]="words()" [work]="faces()" [verdict]="store.verdicts().get(result.ordinal) ?? null" [over]="narrow()"
+      (opened)="opened.emit($event)" (closed)="closeDetail()" (removed)="removeChosen()" />
+  }
+}

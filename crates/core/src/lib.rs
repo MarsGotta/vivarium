@@ -22,8 +22,10 @@ mod doc_view;
 mod document;
 mod draft;
 mod error;
+mod find;
 mod frontmatter;
 mod functions;
+mod gist;
 mod inline;
 mod join;
 mod kit;
@@ -63,6 +65,7 @@ mod rich_write;
 mod root_facts;
 mod root_header;
 mod root_table;
+mod saved_talk;
 mod scene_ledger;
 mod scene_time;
 mod scene_title;
@@ -127,12 +130,14 @@ pub use doc_view::{
 pub use document::{Block, BlockKind, Document, Edit, RichReplacement};
 pub use draft::insert_draft;
 pub use error::EditError;
+pub use find::{Findable, Phrase, Sentence, words_alone};
 pub use frontmatter::{
     Split, adopt_front, extra_front, field, fold_front, leading_len, split, yaml_text,
 };
 pub use functions::{
     MOVES, Move, PartFacts, QuietRun, StalledArc, quiet_runs, read_moves, stalled_arcs, with_moves,
 };
+pub use gist::{first_sentence, plain_words};
 pub use inline::{Run, parse_runs};
 pub use join::{Contested, JoinSide, Joined, compare_texts, join_texts};
 pub use kit::{
@@ -150,9 +155,10 @@ pub use legacy::{
 pub use markdown_context::{LinkRepairs, markdown_links, markdown_prose, unlink};
 pub use media::{
     MAX_MEDIA_BYTES, MediaKind, MediaLine, Refusal as MediaRefusal, assets_folder,
-    check_attachment, check_import, is_showable, media_kind, media_line, media_stand_in, mime_type,
-    names_a_media_file, numbered_name, parse_gallery, parse_media_line, safe_name,
-    with_folder_renamed, with_media_paths_rewritten, with_media_stand_ins,
+    check_attachment, check_header_image, check_import, is_header_image, is_showable, media_kind,
+    media_line, media_stand_in, mime_type, names_a_media_file, numbered_name, parse_gallery,
+    parse_media_line, safe_name, shows_as_header, with_folder_renamed, with_media_paths_rewritten,
+    with_media_stand_ins,
 };
 pub use mentions::{
     Appearance, MentionNames, UnknownName, alias_in_name, composed, fold as normalize_name,
@@ -165,10 +171,7 @@ pub use offsets::TextOffsets;
 pub use okf_path::okf_path;
 pub use outline::{OutlineLink, OutlineNode, outline_links, plan_excerpt, word_count};
 pub use outline_people::{PersonLink, person_links};
-pub use outputs::{
-    CoverImage, OutputBlock, held_as_is_by_pdf, html_output, html_output_with_cover, pdf_output,
-    pdf_output_with_cover,
-};
+pub use outputs::{OutputBlock, html_output, pdf_output};
 pub use pace::{
     Buffer, Day as CalendarDay, Rhythm, WEEK_DAYS, buffer, clock_time, forecast, instant_of,
     instant_text, rhythm, typical_length, week, week_start,
@@ -207,6 +210,10 @@ pub use rich::{
 pub use root_facts::{Fact, NewFact, add_fact, facts, replace_fact, without_note_word};
 pub use root_header::{HeaderFault, RootHeader, RootMediaEntry, quote};
 pub use root_table::{SheetPair, TakenSheet, leading_pairs, take_sheet};
+pub use saved_talk::{
+    CLAUDE, CODEX, Outcome, Spoken, TalkPart, UNNAMED, YOU, opens_message, proposal_line,
+    read_talk, shielded, with_message, write_talk,
+};
 pub use scene_ledger::{
     AliasRule, DialogueRules, FactRule, Ledger, LedgerIssue, Line, Since, Spot, dialogue,
 };

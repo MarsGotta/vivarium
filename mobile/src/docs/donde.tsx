@@ -1,6 +1,6 @@
 // P19 Dónde estamos: the day, the part that is next, the run of the work, the calendar, what came out and was decided, and what is
 // pending. The engine computes every value on the author's clock; this only names it. «Seguir escribiendo» opens the part; nothing here
-// is edited, and the paragraphs the view does not use stay under «Notas».
+// is edited, and the paragraphs the view does not use stay under «Sin clasificar».
 import { KiButton } from '@kimen/react-native/ki-button';
 import { Pressable, Text, View } from 'react-native';
 

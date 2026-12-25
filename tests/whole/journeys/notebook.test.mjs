@@ -1,14 +1,16 @@
 // gdd:notebook-1 notebook-2 notebook-3 notebook-4 notebook-5 notebook-date-1 (the pages of Decisiones and Revisiones, the filter by state, «Por llevar al texto» and «Nueva entrada» in the bar: the design round of 13 December)
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { waitForResult, pressReview } from '../support/norm.mjs';
-import { authorFiles, pressWhenReady, writeDecision, DECISION, inNotebook, LEGACY, mainText, notebookSpace, openEntry, openNotebook, openRow, pageTitle, rows as pageRows, startEntry, WORK } from '../support/notebook.mjs';
+import { slow } from '../support/waits.mjs';
+import { authorFiles, detail, pressWhenReady, writeDecision, DECISION, inNotebook, LEGACY, mainText, notebookSpace, openEntry, openNotebook, openRow, pageTitle, rows as pageRows, startEntry, WORK } from '../support/notebook.mjs';
 import { launchApp } from '../support/app.mjs';
 import { editInput, unfoldRootTypes } from '../support/roots.mjs';
 import { git, removeSpace, snapshotDiff, text } from '../support/space.mjs';
 import { eventually, openBranch, openWork, page, openView } from '../support/ui.mjs';
+import { caretInNote, noteFiles, noteText, openNotes, press, seen, writeNote } from '../support/notes.mjs';
 
 test('notebook-1 · the Cuaderno mode of the lateral opens the pages of decisions and revisions, and browsing writes nothing', () => inNotebook(async ({ browser, space }) => {
   const before = authorFiles(space);
@@ -46,8 +48,8 @@ test('E73 · a revision shows before and after, takes its reason where it is, an
   await openNotebook(browser, 'Revisiones');
   assert.equal((await page(browser, 'find', 'Nueva entrada', 'titleBar')).length, 0, 'revisions are noted by themselves');
   await openRow(browser, '5 (II): la espera');
-  const open = () => browser.execute(() => document.querySelector('main .row[data-open]')?.innerText.replace(/\s+/g, ' ').trim() ?? '');
-  const shown = await eventually(open, (words) => words.includes('El muelle olía a sal'), { message: 'the two versions' });
+  // Corrected for E114: the revision is read in the detail at the right, no longer inside its row.
+  const shown = await eventually(() => detail(browser), (words) => words.includes('El muelle olía a sal'), { message: 'the two versions' });
   assert.match(shown, /Sin motivo/);
   assert.ok(shown.includes('Iris esperaba.') && !shown.includes('*'), `the Markdown is read, never shown: ${shown}`);
   const original = readFileSync(file);
@@ -161,14 +163,14 @@ test('notebook-6 · a closed entry shows a whole short title, no source path, no
   const tidied = found.find((title) => title.startsWith('Las vísperas'));
   assert.equal(tidied, 'Las vísperas pasan a ser capítulos numerados', 'a title cut mid-word becomes the first clause of its text');
   await openRow(browser, tidied);
-  const open = () => browser.execute(() => document.querySelector('main .row[data-open]')?.innerText.replace(/\s+/g, ' ').trim() ?? '');
-  const shown = await eventually(open, (words) => words.includes('Ahora es 12 (IV)'), { message: 'its description' });
+  // Corrected for E114: the description is in the detail at the right.
+  const shown = await eventually(() => detail(browser), (words) => words.includes('Ahora es 12 (IV)'), { message: 'its description' });
   assert.ok(!shown.includes('retirado.yml') && !shown.includes('Traída'), shown);
   assert.match(shown, /13 dic/, 'the day is short and in Spanish');
   assert.equal(shown.split(tidied).length, 2, `the title is not said twice: ${shown}`);
   assert.ok(!/(^|\s)…/.test(shown), `no line starts with an ellipsis: ${shown}`);
   await openRow(browser, 'Edith ya no pide cambiar de barca');
-  const fresh = await eventually(open, (words) => words.startsWith('Edith'), { message: 'the other row' });
+  const fresh = await eventually(() => detail(browser), (words) => words.includes('Edith'), { message: 'the other row' });
   assert.ok(!fresh.includes('retirado.yml') && !/Sin fecha|undefined|null|\d{4}-\d{2}-\d{2}/.test(fresh), `an undated entry shows no day: ${fresh}`);
   // Where it came from is told in Spanish in its form, never as a path.
   await openEntry(browser, 'Edith ya no pide cambiar de barca');
@@ -190,7 +192,8 @@ test('notebook-7 · E73 · the page of the decisions says where each stands, sea
   assert.match(pending, /afecta a 5 \(II\)/);
   assert.match(await rowOf(browser, 'El faro se apaga'), /Al día/);
   await openRow(browser, 'Nora ya no cuenta barcas');
-  const open = await rowOf(browser, 'Nora ya no cuenta barcas');
+  // Corrected for E114: the actions are in the detail at the right.
+  const open = await detail(browser);
   for (const words of ['Ir a la frase', 'Ya está en el texto', 'Editar', 'Ya no vale']) assert.ok(open.includes(words), `${words}: ${open}`);
   await page(browser, 'click', 'Por llevar al texto · 1', 'editor');
   assert.deepEqual(await eventually(() => titles(browser), (list) => list.length === 1, { message: 'only what waits' }), ['Nora ya no cuenta barcas']);
@@ -233,7 +236,8 @@ test('notebook-8 · a phrase still told only in an episode\'s notes offers «Ir 
     const before = authorFiles(space);
     await openNotebook(browser);
     await openRow(browser, 'La marea ya no se apunta');
-    const shown = await eventually(() => rowOf(browser, 'La marea ya no se apunta'), (words) => words.includes('Ir a la frase'), { message: 'the pending decision told in the notes' });
+    // Corrected for E114: what the row's detail says is at the right.
+    const shown = await eventually(() => detail(browser), (words) => words.includes('Ir a la frase'), { message: 'the pending decision told in the notes' });
     assert.match(shown, /Falta llevarla al texto/);
     assert.match(shown, /las notas de/, `the notes are named by their episode: ${shown}`);
     await openEntry(browser, 'La marea ya no se apunta');
@@ -312,31 +316,114 @@ test('notebook-12 · the date button of an entry with no day is named «Elegir e
   assert.equal(name, 'Elegir el día');
 }));
 
-test('notebook-13 · a loose note starts with its name, is written where it opens and goes only after she says so, with a copy in the versions', () => inNotebook(async ({ browser, space }) => {
-  await openNotebook(browser, 'Notas');
-  assert.ok((await mainText(browser)).includes('Aún no hay notas.'));
-  await startEntry(browser);
-  await editInput(browser, 'vv-notebook-new-entry input', 'La campana del muelle');
-  await pressWhenReady(browser, 'Crear');
-  const file = path.join(space, WORK, 'notebook', 'notes', 'la-campana-del-muelle.md');
-  await eventually(() => existsSync(file), Boolean, { message: 'the file of the note' });
-  await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-notebook-entry textarea'))), Boolean, { message: 'the note open' });
-  const labels = await browser.execute(() => [...document.querySelectorAll('vv-notebook-entry dt')].map((term) => term.textContent.trim()));
-  assert.ok(labels.includes('Texto') && !labels.includes('Frases retiradas'), `a note replaces nothing: ${labels}`);
-  await editInput(browser, 'vv-notebook-entry textarea', 'Suena dos veces y nadie la oye.');
-  await pressWhenReady(browser, 'Guardar');
-  await eventually(() => readFileSync(file, 'utf8'), (source) => source.includes('Suena dos veces y nadie la oye.'), { message: 'the note saved' });
-  const asked = () => browser.execute(() => document.querySelector('vv-note-removal ki-dialog')?.heading ?? null);
-  const pressIn = (scope, label) => browser.execute((scope, label) => [...document.querySelectorAll(`${scope} ki-button`)].find((button) => button.textContent.trim() === label).click(), scope, label);
-  await pressIn('vv-notebook-note-out', 'Quitar');
-  await eventually(asked, (heading) => heading === '¿Quitar «La campana del muelle»?', { message: 'the question' });
-  await pressIn('vv-note-removal ki-dialog', 'Cancelar');
-  await eventually(asked, (heading) => heading === null, { message: 'the question gone' });
-  assert.ok(existsSync(file));
-  await pressIn('vv-notebook-note-out', 'Quitar');
-  await eventually(asked, Boolean, { message: 'the question again' });
-  await pressIn('vv-note-removal ki-dialog', 'Quitar');
-  await eventually(() => existsSync(file), (there) => !there, { message: 'the note gone' });
-  await eventually(() => mainText(browser), (words) => words.includes('Aún no hay notas.'), { message: 'the page without it' });
-  assert.match(git(space, 'log', '--name-only', '--format='), /notebook\/notes\/la-campana-del-muelle\.md/, 'a copy stays in the versions');
+// E99 and E103 of P16 take the place of the form that asked for a name first: a note is written on its page.
+test('notebook-13 · a loose note is written where it is read and goes only after she says so, with a copy in the versions', () => inNotebook(async ({ browser, space }) => {
+  await openNotes(browser);
+  await press(browser, 'Escribe una nota…');
+  await seen(browser, ({ head }) => head === 'Nota nueva', 'the new note');
+  await caretInNote(browser);
+  await writeNote(browser, 'Suena dos veces y nadie la oye.');
+  const [name] = await eventually(() => noteFiles(space), (names) => names.length === 1, { message: 'the file of the note' });
+  await eventually(() => noteText(space, name), (source) => source.includes('Suena dos veces y nadie la oye.'), { message: 'the note saved' });
+  await press(browser, 'Quitar', 'vv-note-view');
+  await press(browser, 'Cancelar', 'vv-note-question');
+  assert.equal(noteFiles(space).length, 1);
+  await press(browser, 'Quitar', 'vv-note-view');
+  await press(browser, 'Quitar', 'vv-note-question');
+  await eventually(() => noteFiles(space), (names) => names.length === 0, { message: 'the note gone' });
+  await seen(browser, ({ text }) => text.includes('Todavía no hay notas'), 'the page without it');
+  assert.match(git(space, 'log', '--name-only', '--format='), new RegExp(`notebook/notes/${name.replaceAll('.', '\\.')}`), 'a copy stays in the versions');
+}));
+
+/** Where every row of the list stands, and what has the keyboard. */
+const places = (browser) => browser.execute(() => [...document.querySelectorAll('main .rows > .row')].map((row) => {
+  const { left, top, width, height } = row.getBoundingClientRect();
+  return [left, top, width, height].map(Math.round).join(' ');
+}));
+const focused = (browser) => browser.execute(() => document.activeElement?.querySelector('b')?.textContent.trim() ?? null);
+const pressKey = (browser, key) => browser.execute((key) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })), key);
+const closeDetail = (browser) => browser.execute(() => document.querySelector('main .vv-side ki-icon-button').click());
+
+test('E114 · a press shows the decision at the right without moving the list, another changes it, the cross closes it and the keyboard goes back to its row', () => inNotebook(async ({ browser, space }) => {
+  const before = authorFiles(space);
+  await openNotebook(browser);
+  await eventually(() => rowOf(browser, 'Nora ya no cuenta barcas'), (row) => row.includes('Falta llevarla al texto'), { message: 'the work searched' });
+  await openRow(browser, 'El faro se apaga');
+  const still = await places(browser);
+  assert.match(await detail(browser), /El faro se apaga/);
+  await openRow(browser, 'Nora ya no cuenta barcas');
+  const other = await eventually(() => detail(browser), (words) => words.includes('Nora ya no cuenta barcas'), { message: 'the other detail' });
+  assert.ok(!other.includes('El faro se apaga'), other);
+  assert.deepEqual(await places(browser), still, 'no row moved');
+  await closeDetail(browser);
+  await eventually(() => detail(browser), (words) => words === '', { message: 'closed' });
+  assert.equal(await eventually(() => focused(browser), Boolean, { message: 'the focus' }), 'Nora ya no cuenta barcas');
+  assert.deepEqual(await places(browser), still, 'closing moves nothing either');
+  const titles = await browser.execute(() => [...document.querySelectorAll('main .row .head b')].map((title) => title.textContent.trim()));
+  const at = titles.indexOf('Nora ya no cuenta barcas');
+  await pressKey(browser, at === 0 ? 'ArrowDown' : 'ArrowUp');
+  assert.equal(await focused(browser), titles[at === 0 ? 1 : at - 1], 'the arrows go from row to row');
+  assert.equal(await detail(browser), '', 'and open nothing by themselves');
+  assert.equal(snapshotDiff(before, authorFiles(space)), '');
+}));
+
+test('E114 · a reason half written stays while she presses another row, the cross or a filter', () => inNotebook(async ({ browser, space }) => {
+  const folder = path.join(space, WORK, 'notebook', 'revisions');
+  writeFileSync(path.join(folder, 'la-espera.md'), '---\ntype: Revision\ntitle: "5 (II): la espera"\nx-vivarium-date: "2026-12-12"\nx-vivarium-about: "branches/ep3-harvest-festival/ch-05-iris/part-2.md"\n---\n\n');
+  await openNotebook(browser, 'Revisiones');
+  await openRow(browser, '5 (II): la espera');
+  await page(browser, 'click', 'Escribir por qué', 'editor');
+  await editInput(browser, 'vv-revision-body textarea', 'A medias.');
+  const written = () => browser.execute(() => document.querySelector('vv-revision-body textarea')?.value ?? null);
+  const back = async (message) => {
+    await openRow(browser, '5 (II): la espera');
+    assert.equal(await eventually(written, (value) => value !== null, { message }), 'A medias.', message);
+  };
+  await openRow(browser, 'Parte (I) rehecha por densidad');
+  await back('after another row');
+  await closeDetail(browser);
+  await back('after the cross');
+  await page(browser, 'click', 'Todas · 2', 'editor');
+  await back('after a filter');
+}));
+
+test('E114 · a decision that cannot be written is said over the page, and her words stay in the field', () => inNotebook(async ({ browser, space }) => {
+  const before = authorFiles(space);
+  const folder = path.join(space, WORK, 'notebook', 'decisions');
+  await openNotebook(browser);
+  chmodSync(folder, 0o555);
+  try {
+    await writeDecision(browser, 'La barca se hunde en febrero.');
+    const notice = () => browser.execute(() => document.querySelector('main vv-decisions-page ki-alert')?.heading ?? '');
+    await eventually(notice, (words) => words.startsWith('No se ha podido crear la entrada'), { message: 'the notice' });
+    assert.equal(await browser.execute(() => document.querySelector('vv-decision-new textarea')?.value), 'La barca se hunde en febrero.');
+    assert.equal(snapshotDiff(before, authorFiles(space)), '');
+  } finally {
+    chmodSync(folder, 0o755);
+  }
+}));
+
+test('E114 · while the notebook is on its way Decisiones waits under its heading, in the drawn gaps', () => inNotebook(async ({ browser }) => {
+  await slow(browser, 'notebook', 3000);
+  await page(browser, 'click', 'Cuaderno', 'navigator');
+  await page(browser, 'click', 'Decisiones', 'navigator');
+  const waiting = () => browser.execute(() => ({ title: document.querySelector('main h1')?.textContent.trim() ?? '', gaps: document.querySelectorAll('main vv-wait .vv-sk').length }));
+  await eventually(waiting, (seen) => seen.title === 'Decisiones' && seen.gaps > 0, { message: 'the wait', timeout: 2500 });
+  await eventually(() => browser.execute(() => Boolean(document.querySelector('main vv-decisions-page'))), Boolean, { message: 'the page', timeout: 8000 });
+}));
+
+test('E114 · a long title is read whole while it is edited at the right, and Enter adds no line', () => inNotebook(async ({ browser }) => {
+  await openNotebook(browser);
+  await openEntry(browser, 'Nora ya no cuenta barcas');
+  const field = 'main .vv-side textarea.entry-title-field';
+  await editInput(browser, field, 'Nora ya no cuenta las barcas amarradas en el muelle cuando espera a Iris por la tarde');
+  const seen = () => browser.execute((field) => {
+    const box = document.querySelector(field);
+    return { label: box.getAttribute('aria-label'), value: box.value, lines: Math.round(box.clientHeight / 20), cut: box.scrollHeight > box.clientHeight || box.scrollWidth > box.clientWidth };
+  }, field);
+  await pressKey(browser, 'Enter');
+  const now = await seen();
+  assert.equal(now.label, 'Título');
+  assert.ok(!now.cut && now.lines > 1, JSON.stringify(now));
+  assert.ok(!now.value.includes('\n'), now.value);
 }));

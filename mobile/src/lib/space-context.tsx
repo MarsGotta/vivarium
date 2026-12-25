@@ -8,7 +8,7 @@ import { today } from '../model/clock';
 import { treeInProgress } from '../model/library';
 import type { WorkSummary } from '../model/payload';
 import { readSpace, type Reading } from '../model/reading';
-import { prepareSpace } from './space';
+import { prepareDeviceFolder, prepareSpace } from './space';
 import { watchWrites } from './space-writes';
 import { notifySaved, onSaved } from './sync-events';
 
@@ -62,6 +62,15 @@ function keepLook(space: SpaceHandle, look: Look): void {
   }
 }
 
+/** The last searches are kept on this device, outside the space. Without the folder they last as long as the app is open. */
+function keepDeviceFiles(space: SpaceHandle): void {
+  try {
+    space.keepDeviceFilesIn(prepareDeviceFolder());
+  } catch {
+    // Nothing else depends on it.
+  }
+}
+
 /** How often the clock is asked whether it is another day. */
 const DAY_POLL_MS = 30_000;
 
@@ -109,6 +118,7 @@ export function SpaceProvider({ children }: { children: ReactNode }) {
           reload();
         },
       );
+      keepDeviceFiles(space);
       if (look.current) keepLook(space, look.current);
       look.current = null;
       return { space, failure: null };

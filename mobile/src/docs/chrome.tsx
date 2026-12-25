@@ -1,5 +1,5 @@
 // The small pieces the document views draw with: the segmented control, the head of a page, the initials chip, the point-of-view pill,
-// the shapes of a state and «Notas».
+// the shapes of a state and «Sin clasificar».
 import { type ReactNode } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 
@@ -137,7 +137,7 @@ export function Decided({ label, day, small }: { label: string; day?: string | n
   );
 }
 
-/** «Notas»: what the view does not recognise, as the author wrote it. */
+/** «Sin clasificar»: what the view does not recognise, as the author wrote it. */
 export function Notes({ notes }: { notes: readonly Block[] }) {
   const p = usePalette();
   if (notes.length === 0) return null;

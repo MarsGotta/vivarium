@@ -21,7 +21,8 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
 </style>
 </helmet>
 <nav aria-label="Lateral del árbol" class="vv-window" style="width: 100%; height: 820px; box-sizing: border-box; display: flex; flex-direction: column;">
-  <div style="padding: 10px 10px 8px; display: flex; flex-direction: column; gap: 1px;">
+  <div style="padding: 8px 10px 0;"><a class="vv-row" href="Buscar.dc.html" aria-current="{{cur.buscar}}" aria-label="Buscar en toda la obra"><ki-icon name="search"></ki-icon>Buscar<span class="vv-row-meta">⇧⌘F</span></a></div>
+  <div style="padding: 6px 10px 8px; display: flex; flex-direction: column; gap: 1px;">
     <div class="vv-side-h" style="position: static; margin-top: 0;">Árbol<ki-tooltip label="Árbol (Tree) · La obra entera. Estas cuatro páginas están siempre a mano, en cualquier pestaña." placement="bottom"><ki-icon-button variant="quaternary" size="xs" label="Qué es el árbol"><ki-icon name="circle-help"></ki-icon></ki-icon-button></ki-tooltip></div>
     <a class="vv-row" href="DocSemilla.dc.html" aria-current="{{cur.semilla}}"><ki-icon name="sprout"></ki-icon>Semilla</a>
     <a class="vv-row" href="DocTono.dc.html" aria-current="{{cur.tono}}"><ki-icon name="audio-lines"></ki-icon>Tono</a>
@@ -86,6 +87,7 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
       <div class="vv-side-h">Memoria de la obra</div>
       <a class="vv-row" href="Decisiones.dc.html" aria-current="{{cur.decisiones}}"><ki-icon name="flag"></ki-icon>Decisiones<span class="vv-count">44</span></a>
       <a class="vv-row" href="Revisiones.dc.html" aria-current="{{cur.revisiones}}"><ki-icon name="history"></ki-icon>Revisiones<span class="vv-count">22</span></a>
+      <a class="vv-row" href="Notas.dc.html" aria-current="{{cur.notas}}"><ki-icon name="sticky-note"></ki-icon>Notas<span class="vv-count">{{ nn }}</span></a>
       <a class="vv-row" href="Entregas.dc.html" aria-current="{{cur.entregas}}"><ki-icon name="calendar-days"></ki-icon>Entregas</a>
     </div>
   </sc-if>
@@ -95,16 +97,18 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
   </div>
 </nav>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"modo": {"editor": "enum", "options": ["ramas", "raices", "cuaderno"], "default": "ramas"}, "activo": {"editor": "text", "default": "parte3"}, "$preview": {"width": 264, "height": 820}}'>
+<script type="text/x-dc" data-dc-script data-props='{"modo": {"editor": "enum", "options": ["ramas", "raices", "cuaderno"], "default": "ramas"}, "activo": {"editor": "text", "default": "parte3"}, "notas": {"editor": "text", "default": "7"}, "$preview": {"width": 264, "height": 820}}'>
 class Component extends DCLogic {
   renderVals() {
     const modo = this.props.modo ?? 'ramas';
     const activo = this.props.activo ?? 'parte3';
-    const ids = ['escaleta','parte1','parte3','parte4','semilla','tono','crono','quien','canon','nora','noraeiris','donde','decisiones','revisiones','entregas','secreto'];
+    const ids = ['escaleta','parte1','parte3','parte4','semilla','tono','crono','quien','canon','nora','noraeiris','donde','decisiones','revisiones','notas','buscar','entregas','secreto'];
     const cur = {};
     ids.forEach((k) => { cur[k] = activo === k ? 'page' : undefined; });
     const m = (k) => (modo === k ? 'page' : undefined);
+    const nn = String(this.props.notas ?? '7');
     return {
+      nn: nn === '0' ? '' : nn,
       esRamas: modo === 'ramas', esRaices: modo === 'raices', esCuaderno: modo === 'cuaderno',
       tab: { ramas: m('ramas'), raices: m('raices'), cuaderno: m('cuaderno') },
       sel: { ramas: String(modo === 'ramas'), raices: String(modo === 'raices'), cuaderno: String(modo === 'cuaderno') },

@@ -217,6 +217,7 @@ fn goes(finding: &HealthFinding, never: &BTreeSet<String>, names: &BTreeSet<Stri
         // What waits in the archive comes with its headers, and only she can bring it back.
         HealthFinding::MalformedRoot { .. }
         | HealthFinding::ArchivedRoots { .. }
+        | HealthFinding::MissingCover { .. }
         | HealthFinding::Unreadable { .. } => false,
         HealthFinding::RepeatedAlias { root_ids, .. } => {
             !root_ids.iter().any(|id| never.contains(id))

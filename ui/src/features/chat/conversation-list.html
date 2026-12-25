@@ -17,3 +17,6 @@
   }
 </div>
 <p class="nothing" role="status" [hidden]="!nothing()">{{ nothing() }}</p>
+@if (nothing()) {
+  <ki-button class="everywhere" variant="quaternary" size="xs" (click)="search.ask(conversations.missing())">{{ everywhere }}</ki-button>
+}

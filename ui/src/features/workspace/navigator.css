@@ -33,6 +33,13 @@
 
 
 
+.search-row {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px 0;
+}
+
 .tree {
   display: flex;
   flex-direction: column;

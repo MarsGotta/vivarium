@@ -30,6 +30,8 @@ import type {
   KnowledgeView,
   Notebook,
   NotebookEdit,
+  NoteDraft,
+  NotePage,
   NotebookEntry,
   OutlinePerson,
   RootRelation,
@@ -157,9 +159,15 @@ import type {
   SceneList,
   StoryFunctions,
   StorySetups,
+  SearchArea,
+  SearchPage,
+  SearchRecheck,
+  SearchReport,
+  SearchResult,
   SceneReceipt,
   PublishInfo,
   PartCoverReceipt,
+  PartCoverView,
   PublishReceipt,
   Resume,
   DiscussionRequest,
@@ -302,6 +310,7 @@ export const client = {
   importPartCover,
   setPartCover: (workId: string, branchId: string, path: string | null, base: string) => call<PartCoverReceipt>('set_part_cover', { workId, branchId, path, base }),
   describePartCover: (workId: string, branchId: string, alt: string, base: string) => call<PartCoverReceipt>('describe_part_cover', { workId, branchId, alt, base }),
+  restorePartCover: (workId: string, branchId: string, cover: PartCoverView | null, base: string) => call<PartCoverReceipt>('restore_part_cover', { workId, branchId, cover, base }),
   draftState: (workId: string, branchId: string) => call<DraftState>('draft_state', { workId, branchId }),
   draftDirection: (workId: string, branchId: string) => call<string>('draft_direction', { workId, branchId }),
   draftAction: (workId: string, branchId: string, action: DraftAction) =>
@@ -346,6 +355,10 @@ export const client = {
     call<void>('delete_notebook_entry', { workId, id, base }),
   createNotebookEntry: (workId: string, kind: string, title: string, about: string | null) =>
     call<NotebookEntry>('create_notebook_entry', { workId, kind, title, about }),
+  readNote: (workId: string, id: string) => call<NotePage>('read_note', { workId, id }),
+  createNote: (workId: string, title: string, edits: readonly BlockEdit[]) => call<NotePage>('create_note', { workId, title, edits }),
+  saveNote: (workId: string, id: string, draft: NoteDraft) => call<NotebookEntry>('save_note', { workId, id, draft }),
+  keepBothNotes: (workId: string, id: string, draft: NoteDraft) => call<boolean>('keep_both_notes', { workId, id, draft }),
   saveNotebookEntry: (workId: string, id: string, base: string, edit: NotebookEdit) =>
     call<NotebookEntry>('save_notebook_entry', { workId, id, base, edit }),
   plotDecisions: (workId: string) => call<PlotDecision[]>('plot_decisions', { workId }),
@@ -786,6 +799,18 @@ export const client = {
   storyFunctions: (workId: string) => call<StoryFunctions>('story_functions', { workId }),
   /** The setups the story planted and has not paid, and the payoffs nothing planted. */
   storySetups: (workId: string) => call<StorySetups>('story_setups', { workId }),
+  /** Every place of the work that says `text`, with no AI; null when a newer search started. */
+  searchWork: (workId: string, text: string) => call<SearchReport | null>('search_work', { workId, text }),
+  /** Fifty results from `offset`: of one place or of all (`area` null), and of one of its groups. */
+  searchPage: (workId: string, text: string, from: { area: SearchArea | null; group: string | null; offset: number }) =>
+    call<SearchPage>('search_page', { workId, text, ...from }),
+  /** What became of a result since the search: the same, changed, silent or gone. */
+  searchRecheck: (workId: string, text: string, result: SearchResult) => call<SearchRecheck>('search_recheck', { workId, text, result }),
+  /** The last five searches of this tree on this computer. */
+  recentSearches: (workId: string) => call<string[]>('recent_searches', { workId }),
+  /** Keeps a search the author made, not each letter of it. */
+  rememberSearch: (workId: string, text: string) => call<string[]>('remember_search', { workId, text }),
+  forgetSearches: (workId: string) => call<void>('forget_searches', { workId }),
   /** The scenes of every part of the work, and the kinds of scene its kit names. */
   workScenes: (workId: string) => call<SceneList>('work_scenes', { workId }),
   /** Gives scenes an id, starts a scene, joins two, or writes what the author says about one; the branch is read again after. */

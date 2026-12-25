@@ -12,7 +12,7 @@ import { ZeedLeads, ZeedPeople, ZeedPremise, ZeedQuestion } from './zeed-parts';
 /**
  * The Semilla's Vista, as DocSemilla draws it: the work in one sentence with its season and its title, the question of the
  * season with where it is answered, the people it follows with what they want and fear, «Lo que has decidido» with one card
- * per decision (decided, kept for the end, or proposed with «Descartar» and «Decidir»), where it leads, and «Notas». Every
+ * per decision (decided, kept for the end, or proposed with «Descartar» and «Decidir»), where it leads, and «Sin clasificar». Every
  * part is the author's own paragraph: a double click edits it in place, and what the text does not say shows empty with
  * «Añadir», never invented. Its styles are the board's, for it and the parts it is drawn with.
  */

@@ -5,12 +5,13 @@ import { Pressable, Text, View } from 'react-native';
 
 import { useSpace } from '../lib/space-context';
 import { useSync } from '../lib/use-sync';
-import { branches, sync as syncWords } from '../model/copy';
+import { branches, sync as syncWords, tabs } from '../model/copy';
 import { ancestorsOf, openAtStart, ramasModel, type BranchRow, type FollowCard } from '../model/ramas';
 import { conflictOf } from '../model/sync';
 import { usePalette } from '../theme/palette';
 import { Icon } from '../ui/Icon';
 import { Card, Eyebrow, Group, Row, Sec, prose } from '../ui/kit';
+import { Magnifier } from '../search/magnifier';
 import { NavBar, PhoneBody, PhoneScreen } from '../shell/phone';
 import { SideRow, SideSec } from '../shell/wide';
 import { NoTree } from './NoTree';
@@ -105,6 +106,7 @@ export function PhoneBranches() {
             </Pressable>
           ) : undefined
         }
+        actions={<Magnifier from={{ label: tabs.ramas, pathname: '/ramas' }} />}
       />
       <PhoneBody>
         <NoTree />

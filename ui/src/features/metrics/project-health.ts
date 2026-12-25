@@ -60,7 +60,7 @@ export class ProjectHealth {
     const finding = item.finding;
     const labels: Partial<Record<HealthFinding['kind'], string>> = {
       brokenLink: copy.repair, repeatedAlias: copy.choose, unreadable: copy.choose, aliasInName: copy.choose, connectionDown: copy.reconnect,
-      dictationModelPartial: copy.download, indexStale: copy.rebuild, linksNowhere: copy.open, missingFile: copy.recover, archivedRoots: copy.show,
+      dictationModelPartial: copy.download, indexStale: copy.rebuild, linksNowhere: copy.open, missingFile: copy.recover, missingCover: copy.open, archivedRoots: copy.show,
     };
     if (finding.kind === 'linksNowhere' && !finding.opens) return copy.reveal;
     // A broken link the author can edit is repaired here; one she cannot (a table, a heading) only opens its root.
@@ -152,6 +152,9 @@ export class ProjectHealth {
         if (!finding.opens) return void this.reveal(finding.place, finding.id);
         details.hidePopover();
         return this.openPlace.emit({ kind: finding.place, id: finding.id });
+      case 'missingCover':
+        details.hidePopover();
+        return this.openPlace.emit({ kind: 'branch', id: finding.branchId });
       case 'connectionDown':
         details.hidePopover();
         return this.connections.open();

@@ -4,7 +4,7 @@
 // away waits under the conversation with its state. Without a Mac the chat says so in one line and keeps what she writes.
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
-import type { Conversation } from '@engine/bindings';
+import type { Conversation, SearchResult } from '@engine/bindings';
 
 import { useAi } from '../lib/ai-context';
 import { queueState, standingLine, turnView, type ProposalView, type Standing, type TurnView } from '../model/ai';
@@ -21,6 +21,8 @@ import { Pill } from './comments';
 import type { ChatList } from './chat-place';
 import type { ChatController, Quoted } from './use-chat';
 import { useHeldText } from '../lib/held-text';
+import { useFound } from '../search/found';
+import { SearchStrip } from '../search/strip';
 
 /** The whole screen draws the conversation as the desktop's window does: hers on a quiet ground at the right, the answer as prose. */
 const Wide = createContext(false);
@@ -140,21 +142,27 @@ function Places({ view }: { view: TurnView }) {
   );
 }
 
+/** The message of a turn a result of the search is in: her question, or the answer. */
+const saidBy = (turn: string, hers: boolean) => (result: SearchResult): boolean =>
+  result.at.kind === 'message' && result.at.turnId === turn && (result.at.speaker.kind === 'author') === hers;
+
 function Turn({ view, deciding, ctl, list }: { view: TurnView; deciding: string | null; ctl: ChatController; list?: ChatList | undefined }) {
   const p = usePalette();
   const whole = useContext(Wide);
   const mine = whole ? p.ink : p.onAccent;
   const read = whole ? view.hasRead ?? view.reading : view.reading;
+  const question = useFound(view.question, saidBy(view.id, true));
+  const answer = useFound(view.answer ?? '', saidBy(view.id, false));
   return (
     <View testID={`turn-${view.id}`} onLayout={list ? (event) => list.laid(view.id, event.nativeEvent.layout.y) : undefined}>
       <Bubble mine>
         {view.quote ? <Text style={[prose(false), { marginBottom: 4, fontSize: 14, lineHeight: 20, color: mine, opacity: 0.85 }]}>{`«${view.quote}»`}</Text> : null}
-        <Text style={{ fontSize: 15, lineHeight: 21, color: mine }}>{view.question}</Text>
+        <Text style={{ fontSize: 15, lineHeight: 21, color: mine }}>{question}</Text>
       </Bubble>
       {read && (view.answer || !view.thinking) ? <Text style={{ marginBottom: 6, fontSize: 13, color: p.ink3 }}>{read}</Text> : null}
       {view.answer ? (
         <Bubble testID={`answer-${view.id}`}>
-          <Text style={{ fontSize: 15, lineHeight: 21, color: p.ink }}>{view.answer}</Text>
+          <Text style={{ fontSize: 15, lineHeight: 21, color: p.ink }}>{answer}</Text>
         </Bubble>
       ) : view.thinking ? (
         // Each answer of the Mac about the run says that it is still at it.
@@ -305,6 +313,7 @@ export function ChatBody({ chat, quoted, onClearQuote, onDraft, prefill, hold = 
     <Wide.Provider value={wide}>
     <View testID="chat-body" style={{ flexGrow: 1, justifyContent: 'space-between' }}>
       <View>
+        <SearchStrip here={(result) => result.place.area === 'conversations' && result.place.conversationId === conversation?.id} />
         {line ? (
           <Text testID="chat-standing" accessibilityLiveRegion="polite" style={{ marginBottom: 12, fontSize: 14, lineHeight: 20, color: p.ink2 }}>{line}</Text>
         ) : null}

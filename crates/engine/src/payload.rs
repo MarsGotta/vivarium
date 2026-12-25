@@ -147,7 +147,7 @@ pub struct WorkTypes {
 }
 
 /// What a navigator row says about its branch.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum NodeStatus {
     /// Still being written.
@@ -487,7 +487,7 @@ pub struct PreparationRoot {
 }
 
 /// The documents a work keeps at its root, besides its branches and roots.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum DocumentKind {
     /// `zeed.md`: the idea the work grows from.

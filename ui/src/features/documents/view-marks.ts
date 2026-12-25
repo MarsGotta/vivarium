@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, InjectionToken, type Signal, inject
 import type { ViewDocument } from '../../engine/bindings';
 import { PrepareForView } from './prepare-for-view';
 
-/** What «Preparar para la vista» needs from the Vista it stands in: the document, how many paragraphs are under «Notas», and what to do once one is marked. */
+/** What «Preparar para la vista» needs from the Vista it stands in: the document, how many paragraphs are under «Sin clasificar», and what to do once one is marked. */
 export interface ViewMarksPlace {
   readonly document: Signal<ViewDocument | null>;
   readonly notes: Signal<number | null>;
@@ -13,9 +13,9 @@ export interface ViewMarksPlace {
 export const VIEW_MARKS = new InjectionToken<ViewMarksPlace>('vv.viewMarks');
 
 /**
- * «Preparar para la vista» where a view draws it: right above «Notas», which it works on (the paragraphs that have no mark
- * yet), or at the end of a view that draws no «Notas» of its own. It shows only while the view leaves paragraphs under
- * «Notas», a run is on, or proposals wait; outside a Vista frame it draws nothing.
+ * «Preparar para la vista» where a view draws it: right above «Sin clasificar», which it works on (the paragraphs that have no mark
+ * yet), or at the end of a view that draws no «Sin clasificar» of its own. It shows only while the view leaves paragraphs under
+ * «Sin clasificar», a run is on, or proposals wait; outside a Vista frame it draws nothing.
  */
 @Component({
   selector: 'vv-view-marks',

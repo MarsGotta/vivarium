@@ -23,6 +23,7 @@ import { ConversationsStore } from '../../state/conversations.store';
       </ki-menu-group>
       <ki-divider />
       @if (chat.current()) {
+        <ki-menu-item value="note" [disabled]="!answered()"><ki-icon slot="start" name="sticky-note" />{{ copy.whole.note }}</ki-menu-item>
         <ki-menu-item value="delete" [disabled]="chat.busy()"><ki-icon slot="start" name="trash-2" />{{ copy.deleteConversation }}</ki-menu-item>
       }
       <ki-menu-item value="new" [disabled]="chat.busy()"><ki-icon slot="start" name="plus" />{{ copy.newTitle }}</ki-menu-item>
@@ -47,17 +48,22 @@ export class ConversationPick {
   readonly wide = input(false, { transform: booleanAttribute });
   protected readonly title = computed(() => this.chat.current()?.title ?? this.copy.newTitle);
 
+  /** Whether there is something to keep: a question nobody has answered yet is no note. */
+  protected readonly answered = computed(() => this.chat.current()?.turns.some((turn) => turn.answer.trim() !== '') ?? false);
+
   protected when(iso: string): string {
     const at = Date.parse(iso) / 1000;
     const now = Date.now() / 1000;
     return daysBefore(at, now) === 0 ? es.versions.now : versionDay(at, now);
   }
 
-  /** What the menu chose: another conversation, a new one, or deleting the open one. */
+  /** What the menu chose: another conversation, a new one, keeping the open one as a note or deleting it. */
   protected picked(event: Event): void {
     const { value } = (event as CustomEvent<{ value: string }>).detail;
     const open = this.chat.selectedId();
-    if (value !== 'delete') this.chat.choose(value === 'new' ? null : value);
+    if (value === 'note') {
+      if (open) void this.conversations.saveAsNote(open);
+    } else if (value !== 'delete') this.chat.choose(value === 'new' ? null : value);
     else if (open) this.conversations.ask(open);
   }
 }

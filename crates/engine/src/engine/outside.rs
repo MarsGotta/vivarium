@@ -15,7 +15,7 @@ use crate::store;
 /// The name of the version that holds what another program wrote.
 pub(super) const OUTSIDE: &str = "Cambio hecho fuera de Vivarium";
 /// The name of the version that holds the text the author had typed and not saved.
-const UNSAVED: &str = "Tu texto sin guardar";
+pub(super) const UNSAVED: &str = "Tu texto sin guardar";
 
 /// Puts the file as another program left it into a version. A space that keeps no versions has
 /// nowhere to put it, and then nothing is recorded and nothing is lost that was not already.

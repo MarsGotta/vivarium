@@ -157,26 +157,28 @@ impl Engine {
             return Ok(OutputsReceipt {
                 folder: None,
                 files: Vec::new(),
+                failed: Vec::new(),
                 recorded: false,
             });
         };
         let folder = outputs::check_folder(&folder, &work)?;
-        let cover = outputs::cover_of(&store::Directory::open(&work)?, branch_id, &source);
-        let files = outputs::write(&state.store, &folder, branch_id, source, cover.as_ref())?;
-        let recorded = state
-            .store
-            .append_decision(
-                &work,
-                &Decision {
-                    date,
-                    branch: branch_id,
-                    action: Action::Outputs { files: &files },
-                },
-            )
-            .is_ok();
+        let (files, failed) = outputs::write(&state.store, &folder, branch_id, source)?;
+        let recorded = !files.is_empty()
+            && state
+                .store
+                .append_decision(
+                    &work,
+                    &Decision {
+                        date,
+                        branch: branch_id,
+                        action: Action::Outputs { files: &files },
+                    },
+                )
+                .is_ok();
         Ok(OutputsReceipt {
             folder: Some(folder.to_string_lossy().into_owned()),
             files,
+            failed,
             recorded,
         })
     }

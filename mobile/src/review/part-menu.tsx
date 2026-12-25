@@ -8,13 +8,15 @@ import { usePalette, withAlpha } from '../theme/palette';
 import { useInsets } from '../ui/insets';
 import { AppModal } from '../ui/modal';
 
-export function PartMenu({ visible, published, onClose, onPick, onApprove }: {
+export function PartMenu({ visible, published, onClose, onPick, onApprove, onAddImage }: {
   visible: boolean;
   published: boolean;
   onClose: () => void;
   onPick: () => void;
   /** «Aprobar», for a part that is a draft. */
   onApprove?: (() => void) | undefined;
+  /** «Añadir imagen de cabecera», for a part with none that may take one. */
+  onAddImage?: (() => void) | undefined;
 }) {
   const p = usePalette();
   const insets = useInsets();
@@ -29,6 +31,11 @@ export function PartMenu({ visible, published, onClose, onPick, onApprove }: {
           {onApprove ? (
             <Pressable testID="part-menu-approve" accessibilityRole="menuitem" accessibilityLabel={es.secondReading.approve} onPress={onApprove} style={{ minHeight: 44, paddingHorizontal: 16, justifyContent: 'center', borderBottomWidth: 1, borderBottomColor: p.line }}>
               <Text style={{ fontSize: 17, color: p.ink }}>{es.secondReading.approve}</Text>
+            </Pressable>
+          ) : null}
+          {onAddImage ? (
+            <Pressable testID="part-menu-image" accessibilityRole="menuitem" accessibilityLabel={es.cover.add} onPress={onAddImage} style={{ minHeight: 44, paddingHorizontal: 16, justifyContent: 'center', borderBottomWidth: 1, borderBottomColor: p.line }}>
+              <Text style={{ fontSize: 17, color: p.ink }}>{es.cover.add}</Text>
             </Pressable>
           ) : null}
           <Pressable testID="part-menu-publish" accessibilityRole="menuitem" accessibilityLabel={label} onPress={onPick} style={{ minHeight: 44, paddingHorizontal: 16, justifyContent: 'center' }}>

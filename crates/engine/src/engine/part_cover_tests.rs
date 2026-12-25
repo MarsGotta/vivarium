@@ -121,7 +121,7 @@ fn only_a_picture_beside_the_part_is_a_cover_and_the_prose_still_takes_no_media(
     let (_space, engine, _work) = tidewater()?;
     for (name, bytes) in [
         ("a.mp3", PNG.to_vec()),
-        ("a.heic", PNG.to_vec()),
+        ("a.svg", PNG.to_vec()),
         ("a.pdf", PNG.to_vec()),
         ("a.png", Vec::new()),
     ] {
@@ -198,7 +198,7 @@ fn the_publish_step_knows_the_picture_and_where_its_file_is() -> Test {
 }
 
 #[test]
-fn the_copied_text_never_holds_the_picture_and_the_outputs_put_it_at_the_top() -> Test {
+fn the_copied_text_never_holds_the_picture() -> Test {
     let (space, engine, work) = tidewater()?;
     let opened = engine.open_branch(WORK, PART)?;
     let path = engine.import_part_cover(WORK, PART, "cabecera.png", PNG)?;
@@ -220,45 +220,133 @@ fn the_copied_text_never_holds_the_picture_and_the_outputs_put_it_at_the_top() -
     Ok(())
 }
 
-/// The HTML an output run left for the part, after the part's picture was `with` or not.
-fn html_of(engine: &Engine, folder: &Path, revision: &str) -> Result<String, Box<dyn Error>> {
+/// The bytes of the HTML and the PDF saved from the part as it is at `revision`.
+fn outputs_of(
+    engine: &Engine,
+    folder: &std::path::Path,
+    revision: &str,
+) -> Result<(Vec<u8>, Vec<u8>), Box<dyn Error>> {
     engine.write_outputs(WORK, PART, revision, "2026-12-18")?;
-    Ok(fs::read_to_string(
-        folder.join("ep3-harvest-festival-ch-05-iris-part-2.html"),
-    )?)
+    let stem = "ep3-harvest-festival-ch-05-iris-part-2";
+    Ok((
+        fs::read(folder.join(format!("{stem}.html")))?,
+        fs::read(folder.join(format!("{stem}.pdf")))?,
+    ))
 }
 
-/// The part open with a picture copied in, named and described «El faro»: the revision its file has now.
-fn covered(engine: &Engine) -> Result<String, Box<dyn Error>> {
+/// E111: the HTML and the PDF carry the prose and nothing of the picture, the same as a part with none.
+#[test]
+fn the_outputs_never_carry_the_picture() -> Test {
+    let (_space, engine, _work) = tidewater()?;
+    let opened = engine.open_branch(WORK, PART)?;
+    let folder = tempfile::tempdir()?;
+    engine.choose_outputs_folder(WORK, folder.path())?;
+    let written = |revision: &str| outputs_of(&engine, folder.path(), revision);
+    let plain = written(&opened.revision)?;
+    let path = engine.import_part_cover(WORK, PART, "cabecera.png", PNG)?;
+    let set = engine.set_part_cover(WORK, PART, Some(&path), &opened.revision)?;
+    let said = engine.describe_part_cover(WORK, PART, "El faro", &set.revision)?;
+    let covered = written(&said.revision)?;
+    assert!(covered == plain, "the picture changes neither file");
+    assert!(!String::from_utf8_lossy(&covered.0).contains("<img"));
+    Ok(())
+}
+
+/// The part with a header image and the words for it.
+fn described_cover(engine: &Engine) -> Result<crate::PartCoverReceipt, Box<dyn Error>> {
     let opened = engine.open_branch(WORK, PART)?;
     let path = engine.import_part_cover(WORK, PART, "cabecera.png", PNG)?;
     let set = engine.set_part_cover(WORK, PART, Some(&path), &opened.revision)?;
-    Ok(engine
-        .describe_part_cover(WORK, PART, "El faro", &set.revision)?
-        .revision)
+    Ok(engine.describe_part_cover(WORK, PART, "El faro", &set.revision)?)
 }
 
+/// E109: what a change took away comes back with its words, in one write, and never over a part that changed since.
 #[test]
-fn the_outputs_put_the_picture_at_the_top() -> Test {
+fn a_change_is_given_back_with_its_words_unless_the_part_changed_since() -> Test {
+    let (_space, engine, work) = tidewater()?;
+    let said = described_cover(&engine)?;
+    let described = fs::read_to_string(work.join(PART))?;
+    let gone = engine.set_part_cover(WORK, PART, None, &said.revision)?;
+    let back = engine.restore_part_cover(WORK, PART, said.cover.as_ref(), &gone.revision)?;
+    assert_eq!(fs::read_to_string(work.join(PART))?, described);
+    fs::write(work.join(PART), format!("{described}\nLena.\n"))?;
+    let refused = engine.restore_part_cover(WORK, PART, None, &back.revision);
+    assert!(
+        matches!(refused, Err(EngineError::ExternalEditConflict)),
+        "{refused:?}"
+    );
+    Ok(())
+}
+
+/// What is given back names a picture beside the part, and nothing else.
+#[test]
+fn only_a_picture_beside_the_part_is_given_back() -> Test {
     let (_space, engine, _work) = tidewater()?;
-    let revision = covered(&engine)?;
-    let folder = tempfile::tempdir()?;
-    engine.choose_outputs_folder(WORK, folder.path())?;
-    let html = html_of(&engine, folder.path(), &revision)?;
-    let body = html.split("<body>\n").nth(1).unwrap_or_default();
-    assert!(
-        body.starts_with("<img src=\"data:image/png;base64,"),
-        "{body}"
-    );
-    assert!(
-        body.lines()
-            .next()
-            .unwrap_or_default()
-            .contains("alt=\"El faro\"")
-    );
-    // A part with no picture gives the output it always gave.
-    let plain = engine.set_part_cover(WORK, PART, None, &revision)?;
-    assert!(!html_of(&engine, folder.path(), &plain.revision)?.contains("<img"));
+    let revision = engine.open_branch(WORK, PART)?.revision;
+    for path in [
+        "../part-2.assets/a.png",
+        "part-2.assets/../a.png",
+        "other.assets/a.png",
+        "part-2.assets/a.mp3",
+    ] {
+        let cover = crate::PartCoverView {
+            path: path.to_owned(),
+            alt: None,
+        };
+        let refused = engine.restore_part_cover(WORK, PART, Some(&cover), &revision);
+        assert!(matches!(refused, Err(EngineError::Invalid(_))), "{path}");
+    }
+    Ok(())
+}
+
+/// The branches whose header image Salud says it does not find.
+fn lost(engine: &Engine) -> Result<Vec<String>, Box<dyn Error>> {
+    let found = engine.project_health(WORK)?;
+    let branches = found.into_iter().filter_map(|finding| match finding {
+        crate::HealthFinding::MissingCover { branch_id, .. } => Some(branch_id),
+        _ => None,
+    });
+    Ok(branches.collect())
+}
+
+/// E107: HEIC is kept as it is and served; SVG and AVIF are not taken.
+#[test]
+fn a_heic_is_kept_as_it_is() -> Test {
+    let (_space, engine, work) = tidewater()?;
+    let opened = engine.open_branch(WORK, PART)?;
+    for name in ["a.svg", "a.avif"] {
+        let refused = engine.import_part_cover(WORK, PART, name, PNG);
+        assert!(
+            matches!(refused, Err(EngineError::MediaUnsupported)),
+            "{name}"
+        );
+    }
+    let path = engine.import_part_cover(WORK, PART, "faro.HEIC", PNG)?;
+    assert_eq!(path, "part-2.assets/faro.heic");
+    engine.set_part_cover(WORK, PART, Some(&path), &opened.revision)?;
+    let folder = work.join("branches/ep3-harvest-festival/ch-05-iris");
+    assert_eq!(fs::read(folder.join(&path))?, PNG);
+    let served = engine.media_slice(
+        &format!("{WORK}/branches/ep3-harvest-festival/ch-05-iris/{path}"),
+        None,
+    )?;
+    assert_eq!(served.mime, "image/heic");
+    Ok(())
+}
+
+/// E110: a picture that is gone is in Salud.
+#[test]
+fn a_lost_picture_is_in_salud() -> Test {
+    let (_space, engine, work) = tidewater()?;
+    let opened = engine.open_branch(WORK, PART)?;
+    let path = engine.import_part_cover(WORK, PART, "faro.png", PNG)?;
+    engine.set_part_cover(WORK, PART, Some(&path), &opened.revision)?;
+    assert!(lost(&engine)?.is_empty());
+    fs::remove_file(
+        work.join("branches/ep3-harvest-festival/ch-05-iris")
+            .join(&path),
+    )?;
+    assert_eq!(lost(&engine)?, [PART]);
     Ok(())
 }
 

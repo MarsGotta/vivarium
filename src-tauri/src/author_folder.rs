@@ -43,6 +43,54 @@ pub(crate) async fn pick_with(
     Ok(receive.recv().await.flatten())
 }
 
+/// Asks for a folder, new ones allowed, with the panel open on `start` when it is given; a debug build answers with the path
+/// `debug_variable` holds instead.
+pub(crate) async fn pick_from(
+    app: &AppHandle,
+    debug_variable: &'static str,
+    start: Option<String>,
+) -> tauri::Result<Option<String>> {
+    #[cfg(debug_assertions)]
+    if let Ok(path) = std::env::var(debug_variable) {
+        return Ok(Some(path));
+    }
+    #[cfg(not(debug_assertions))]
+    let _ = debug_variable;
+    let (send, receive) = tauri::async_runtime::channel(1);
+    app.run_on_main_thread(move || {
+        let _ = send.try_send(folder_panel(start.as_deref()));
+    })?;
+    let mut receive = receive;
+    Ok(receive.recv().await.flatten())
+}
+
+#[cfg(target_os = "macos")]
+fn folder_panel(start: Option<&str>) -> Option<String> {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{NSModalResponseOK, NSOpenPanel};
+    use objc2_foundation::{NSString, NSURL};
+
+    let panel = NSOpenPanel::openPanel(MainThreadMarker::new()?);
+    panel.setCanChooseDirectories(true);
+    panel.setCanChooseFiles(false);
+    panel.setCanCreateDirectories(true);
+    if let Some(start) = start {
+        panel.setDirectoryURL(Some(&NSURL::fileURLWithPath_isDirectory(
+            &NSString::from_str(start),
+            true,
+        )));
+    }
+    if panel.runModal() == NSModalResponseOK {
+        return panel.URL()?.path().map(|path| path.to_string());
+    }
+    None
+}
+
+#[cfg(not(target_os = "macos"))]
+fn folder_panel(_start: Option<&str>) -> Option<String> {
+    None
+}
+
 /// Asks for a Markdown document with the system's panel; a debug build answers with the file
 /// `debug_variable` names instead.
 pub(crate) async fn pick_document(

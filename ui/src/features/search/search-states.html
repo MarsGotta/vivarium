@@ -1,0 +1,51 @@
+@if (unread(); as said) {
+  <div class="unread" role="status">
+    <ki-icon name="info" aria-hidden="true" />
+    <div>{{ said }}
+      <div class="ways">
+        <ki-button variant="quaternary" size="xs" (click)="retry()">{{ copy.retry }}</ki-button>
+        <ki-button variant="quaternary" size="xs" (click)="health()">{{ copy.health }}</ki-button>
+      </div>
+    </div>
+  </div>
+}
+@switch (state()) {
+  @case ('failed') {
+    <div class="says" role="status">
+      <b>{{ copy.failed }}</b>
+      <p>{{ copy.failedHint }}</p>
+      <div class="ways"><ki-button variant="quaternary" size="xs" (click)="retry()">{{ copy.retry }}</ki-button></div>
+    </div>
+  }
+  @case ('phrase') {
+    <div class="says" role="status">
+      <b>{{ copy.notPhrase }}</b>
+      <p>{{ copy.oneWord }}</p>
+      <div class="ways">
+        @for (one of alone(); track one.word) {
+          <ki-button variant="quaternary" size="xs" (click)="searchFor(one.word)">{{ one.label }}</ki-button>
+        }
+      </div>
+    </div>
+  }
+  @case ('none') {
+    <div class="says" role="status">
+      <b>{{ noneTitle() }}</b>
+      <p>{{ copy.noneHint }}</p>
+    </div>
+  }
+  @case ('elsewhere') {
+    <div class="says" role="status">
+      <b>{{ nothingIn() }}</b>
+      <div class="ways"><ki-button variant="quaternary" size="xs" (click)="everywhere()">{{ seeAll() }}</ki-button></div>
+    </div>
+  }
+  @case ('waiting') {
+    <div class="waiting" aria-hidden="true">
+      @for (bar of [['130px', '92%'], ['110px', '74%'], ['150px', '84%']]; track $index) {
+        <div><span class="vv-sk" [style.width]="bar[0]" style="height: 11px"></span><span class="vv-sk" [style.width]="bar[1]" style="height: 13px"></span></div>
+      }
+    </div>
+  }
+  @case ('first') { <vv-search-first (used)="used.emit()" /> }
+}

@@ -2,7 +2,7 @@
 
 use std::{
     io,
-    sync::{Arc, Mutex, mpsc::Sender},
+    sync::{Arc, Mutex, PoisonError, mpsc::Sender},
     time::Duration,
 };
 
@@ -111,6 +111,11 @@ impl Scope {
         scope.quote.clone_from(&turn.quote);
         scope.selection.clone_from(&turn.selection);
         scope.anchor.clone_from(&turn.anchor);
+        // Codex names no model, so the turn says which AI it asked.
+        if by == "ai:codex" {
+            let live = scope.live.get_mut().unwrap_or_else(PoisonError::into_inner);
+            live.model = Some("codex".to_owned());
+        }
         scope
     }
 
@@ -315,7 +320,8 @@ impl Scope {
         let mut live = lock(&self.live);
         match output {
             ChatOutput::Connected(model) => {
-                live.model = model.map(str::to_owned);
+                // Codex names no model: what the turn already says stays.
+                live.model = model.map(str::to_owned).or_else(|| live.model.take());
                 self.connected.cancel();
             }
             ChatOutput::Text(text) if !self.drafting => live.answer.push_str(text),

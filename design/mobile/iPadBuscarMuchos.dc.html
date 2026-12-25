@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>iPad · Buscar: cientos de resultados</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<link rel="stylesheet" href="vivarium-movil.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}
+.bq{max-width:720px;margin:0 auto;padding:32px 32px 60px;box-sizing:content-box}
+.bq-g{display:flex;align-items:baseline;gap:8px;margin:26px 0 4px;font-size:13px;font-weight:600}.bq-g span{font-weight:400;color:var(--vv-ink-3)}
+.bq-r{display:grid;grid-template-columns:18px minmax(0,1fr);gap:0 12px;width:100%;box-sizing:border-box;padding:11px 14px;margin:0 -14px;width:calc(100% + 28px);border:1px solid transparent;border-radius:12px;font-size:13px;line-height:20px;transition:background-color 150ms ease-out}
+.bq-r:hover{background:var(--vv-panel)}.bq-r[data-on]{border-color:var(--vv-line-2);background:var(--vv-raised)}
+.bq-r>ki-icon{width:15px;height:15px;margin-top:3px;color:var(--vv-ink-3)}.bq-r b{font-weight:600}.bq-r small{margin-left:8px;font-size:12px;color:var(--vv-ink-3)}
+.bq-f{display:block;margin-top:2px;font-family:var(--vv-font-prose);font-size:16px;line-height:25px;color:var(--vv-ink)}
+.bq-d{flex:0 0 340px;height:820px;box-sizing:border-box;border-left:1px solid var(--vv-line);background:var(--vv-window);padding:22px 20px;overflow:auto;font-size:13px;line-height:20px}
+.bq-c{margin:18px 0;padding:18px 0;border:solid var(--vv-line);border-width:1px 0;font-family:var(--vv-font-prose);font-size:16px;line-height:26px;color:var(--vv-ink-2)}.bq-c p{margin:0 0 10px}.bq-c p:last-child{margin:0}.bq-c p[data-f]{color:var(--vv-ink)}
+.bq-u{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;border-top:1px solid var(--vv-line);font-size:14px}.bq-u:first-child{border-top:0}.bq-u ki-icon{width:15px;height:15px;color:var(--vv-ink-3)}.bq-u:hover{color:var(--vv-moss-ink)}
+.vt-body main,.bq-d,.nt-l,.cq-s{height:746px!important}.vt .cq{padding-top:18px}.vt .bq{padding-top:14px}.vt .nt-l{padding-top:18px}
+</style>
+</helmet>
+<div class="vt"><div class="vt-status"><span>9:41&nbsp;&nbsp;mar 15 dic</span><span><ki-icon name="wifi"></ki-icon>100 %<ki-icon name="battery-full"></ki-icon></span></div><div class="vt-main"><section class="vt-detail" data-bg="papel"><div class="vt-bar"><button type="button" class="vm-ib" aria-label="Mostrar lateral"><ki-icon name="panel-left"></ki-icon></button><span class="vt-t">Buscar</span><span class="vm-sp"></span><button type="button" class="vm-ib" aria-label="Buscar en toda la obra" aria-pressed="true" style="background:var(--vv-moss-tint)"><ki-icon name="search"></ki-icon></button><ki-button variant="quaternary" size="sm" style="white-space:nowrap;flex:none"><ki-icon slot="start" name="waypoints"></ki-icon>Mapa</ki-button><ki-button variant="quaternary" size="sm" style="white-space:nowrap;flex:none"><ki-icon slot="start" name="chart-column"></ki-icon>Métricas</ki-button></div><div class="vt-body" data-flush><div style="display:flex;height:100%;position:relative">
+    <main style="flex:999 1 560px;min-width:0;height:820px;overflow:auto;background:var(--vv-paper)"><div class="bq"><h1 style="margin:0 0 16px;font-family:var(--vv-font-prose);font-size:32px;line-height:40px;font-weight:500">Buscar en toda la obra</h1>
+      <div class="vv-find"><ki-icon name="search"></ki-icon><span style="flex:1">casa</span><ki-icon-button variant="quaternary" size="sm" label="Vaciar"><ki-icon name="x"></ki-icon></ki-icon-button></div><div style="display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0"><span class="vv-chip" aria-pressed="false">Todo · 312</span><span class="vv-chip" aria-pressed="true">Ramas · 272</span><span class="vv-chip" aria-pressed="false">Raíces · 18</span><span class="vv-chip" aria-pressed="false">Árbol · 7</span><span class="vv-chip" aria-pressed="false">Cuaderno · 6</span><span class="vv-chip" aria-pressed="false">Conversaciones · 9</span></div>
+      <p class="vv-meta" style="margin:14px 0 6px">Por episodios, en orden de lectura</p>
+      <sc-for list="{{ ep }}" as="e" hint-placeholder-count="4"><section style="border-top:1px solid var(--vv-line)"><button type="button" class="vv-plain" aria-expanded="{{ e.exp }}" onClick="{{ e.pick }}" style="display:flex;align-items:center;gap:10px;width:100%;min-height:44px;font-size:14px;font-weight:600"><ki-icon name="{{ e.i }}" style="width:14px;height:14px;color:var(--vv-ink-3)"></ki-icon><span style="flex:1">{{ e.t }}</span><span style="font-weight:400;color:var(--vv-ink-3)">{{ e.n }}</span></button><sc-if value="{{ e.cuatro }}" hint-placeholder-val="{{ true }}"><div style="padding:0 0 10px 14px"><div class="bq-r"><ki-icon name="file-text"></ki-icon><span><b>7 (I) · Iris</b><small>publicada</small><span class="bq-f">Volvió a <span class="vv-hit">casa</span> andando.</span></span></div><div class="bq-r"><ki-icon name="file-text"></ki-icon><span><b>7 (I) · Iris</b><small>publicada</small><span class="bq-f">La <span class="vv-hit">casa</span> olía a cera.</span></span></div><div class="bq-r"><ki-icon name="file-text"></ki-icon><span><b>7 (II) · Iris</b><small>publicada</small><span class="bq-f">Dejó la radio de la cocina puesta para no oír la <span class="vv-hit">casa</span>.</span></span></div><div class="bq-r" data-on><ki-icon name="file-text"></ki-icon><span><b>8 (III) · Nora</b><small>borrador</small><span class="bq-f">Iris se paró delante de la <span class="vv-hit">casa</span> de los Vance y no apagó el motor.</span></span></div><div style="margin:8px 0 0 -4px"><ki-button variant="quaternary" size="xs">Ver 45 más</ki-button></div></div></sc-if><sc-if value="{{ e.otro }}" hint-placeholder-val="{{ false }}"><div style="padding:0 0 10px 14px"><div class="bq-r"><ki-icon name="file-text"></ki-icon><span><b>Primera parte</b><small>publicada</small><span class="bq-f">La <span class="vv-hit">casa</span> estaba a oscuras.</span></span></div></div></sc-if></section></sc-for>
+    </div></main><aside class="bq-d" aria-label="Detalle del resultado"><p class="vv-meta" style="margin:0">La carta perdida · borrador</p><b style="display:block;font-size:17px;line-height:24px;font-weight:600">8 (III) · Nora</b><div class="bq-c"><p data-f>Iris se paró delante de la <span class="vv-hit">casa</span> de los Vance y no apagó el motor.</p><p>La radio seguía con la canción de antes, la que ninguna de las dos había elegido.</p></div><div style="display:flex;align-items:center;gap:10px"><a href="BuscarAbierto.dc.html" style="text-decoration:none;display:inline-flex"><ki-button style="pointer-events:none" tabindex="-1" variant="secondary" size="sm">Abrir</ki-button></a><span class="vv-meta"></span></div></aside>
+</div></div></section></div><span class="vt-home" aria-hidden="true"></span></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1180,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const E=[["1 · La primera marea", 61], ["2 · El faro apagado", 74], ["3 · La fiesta del puerto", 88], ["4 · La carta perdida", 49]], ab=this.state?.ab===undefined?3:this.state.ab; return { ep:E.map(([t,n],i)=>({t,n,i:ab===i?'chevron-down':'chevron-right',exp:String(ab===i),cuatro:ab===i&&i===3,otro:ab===i&&i!==3,pick:()=>this.setState({ab:ab===i?null:i})})) };
+  }
+}
+</script>
+</body>
+</html>

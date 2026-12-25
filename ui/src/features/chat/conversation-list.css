@@ -11,3 +11,6 @@
 .kept { flex: none; height: 8px; }
 .nothing { margin: 14px 10px 0; font-size: 13px; line-height: 20px; color: var(--vv-ink-2); overflow-wrap: anywhere; }
 .nothing[hidden] { display: none; }
+
+/* The same words, looked for in the whole work (E85). */
+.everywhere { align-self: flex-start; margin: 4px 0 0 2px; }

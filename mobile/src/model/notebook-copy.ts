@@ -17,8 +17,6 @@ export const notebook = {
 
 export const decisionsCopy = {
   new: 'Nueva decisión',
-  filters: { all: 'Todas', pending: 'Por llevar', retired: 'Retiradas' },
-  contradicts: { one: '{place} lo contradice', many: '{place} lo contradicen' },
 } as const;
 
 export const notesCopy = {

@@ -40,7 +40,7 @@ import { DOCUMENT_ICONS, documentOf, isDocumentCurrent, TREE_PAGES } from './nav
   `,
   styleUrl: './navigator-mode.css',
   styles: `
-    .tree-pages { flex: none; display: flex; flex-direction: column; gap: 1px; padding: 10px 10px 8px; border-bottom: 1px solid var(--vv-line); }
+    .tree-pages { flex: none; display: flex; flex-direction: column; gap: 1px; padding: 6px 10px 8px; border-bottom: 1px solid var(--vv-line); }
     .head { position: static; margin-top: 0; }
   `,
 })

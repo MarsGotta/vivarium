@@ -1,19 +1,24 @@
 // Plain TypeScript, no framework: how the outputs of a part are worded.
 import { agree, es, fill } from '../copy/es';
 import type { BranchView, OutputsReceipt } from '../engine/bindings';
-import { folderName } from './library';
 import { lowerFirst } from './phrases';
 
 export type OutputsResult = OutputsReceipt | 'cancelled' | 'outside' | 'inside' | 'failed';
 
-/** What the notice says after the author asked for the files. */
-export function outputsNotice(branch: BranchView, result: OutputsResult): string {
+/** What is said after the author asked for the files: both are saved, what could not be and may be tried again, or a line. */
+export type OutputsOutcome = { readonly kind: 'saved' } | { readonly kind: 'failed' | 'line'; readonly text: string };
+
+export function outputsOutcome(branch: BranchView, result: OutputsResult): OutputsOutcome {
   const copy = es.outputs;
-  if (result === 'failed') return copy.failed;
-  if (result === 'inside') return copy.inside;
-  if (result === 'cancelled') return copy.cancelled;
+  if (result === 'failed') return { kind: 'failed', text: copy.failedBoth };
+  if (result === 'inside') return { kind: 'line', text: copy.inside };
+  if (result === 'cancelled') return { kind: 'line', text: copy.cancelled };
   if (result === 'outside') {
-    return fill(copy.outside, { article: lowerFirst(agree(es.outside.article, branch.level.gender)), noun: branch.level.noun });
+    const text = fill(copy.outside, { article: lowerFirst(agree(es.outside.article, branch.level.gender)), noun: branch.level.noun });
+    return { kind: 'line', text };
   }
-  return fill(copy.done, { files: result.files.join(' y '), folder: folderName(result.folder ?? '') });
+  const [first] = result.failed;
+  if (first === undefined) return { kind: 'saved' };
+  const one = first === 'html' ? copy.failedHtml : copy.failedPdf;
+  return { kind: 'failed', text: result.failed.length > 1 ? copy.failedBoth : one };
 }

@@ -1,9 +1,14 @@
 // The frame of a page that hangs from the Cuaderno or from Tú, as the boards draw it: on the iPhone a navigation bar with the way
 // back, the title in the middle and the actions at the right; on the iPad the detail's bar with the title and the actions.
+import type { SearchResult } from '@engine/bindings';
 import { type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
+import { es } from '@ui/copy/es';
+import { useTrip } from '../lib/search-context';
 import { BAR, shellFor } from '../model/layout';
+import { SearchStrip } from '../search/strip';
+import { useTravel } from '../search/use-travel';
 import { BarButton, WideBar } from '../shell/bar';
 import { Detail } from '../shell/wide';
 import { NavBar, PhoneScreen } from '../shell/phone';
@@ -19,6 +24,8 @@ export interface PageAction {
   readonly disabled?: boolean;
   readonly testID?: string;
 }
+
+const nowhere = () => false;
 
 /** `.vm-nav-t`: the title of a pushed page. */
 export function NavTitle({ children }: { children: string }) {
@@ -44,6 +51,7 @@ export function Page({
   wideBack,
   over,
   panel,
+  searched,
   children,
 }: {
   testID: string;
@@ -58,19 +66,25 @@ export function Page({
   over?: ReactNode;
   /** The iPad's column at the right of the page. */
   panel?: ReactNode;
+  /** Whether a result of the search is read on this page: the strip then stands under the bar. */
+  searched?: (result: SearchResult) => boolean;
   children: ReactNode;
 }) {
+  const hit = useTrip(searched ?? nowhere);
+  const toSearch = useTravel().back;
+  const strip = searched ? <SearchStrip here={searched} /> : null;
   const { width } = useWindowDimensions();
   if (shellFor(width) === 'tabs') {
     return (
       <PhoneScreen testID={testID}>
         <NavBar
-          back={back}
+          back={hit ? { label: es.search.strip.backShort, onPress: toSearch } : back}
           title={<NavTitle>{title}</NavTitle>}
           actions={actions.map((action) => (
             <IconButton key={action.label} name={action.icon} label={action.label} onPress={action.onPress} disabled={action.disabled ?? !action.onPress} testID={action.testID} />
           ))}
         />
+        {strip}
         <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }} contentInsetAdjustmentBehavior="never">
           {children}
         </ScrollView>
@@ -84,6 +98,7 @@ export function Page({
   return (
     <Detail tone="window" testID={testID}>
       {wideBack ? <BackBar title={title} back={back}>{buttons}</BackBar> : <WideBar title={title}>{buttons}</WideBar>}
+      {strip}
       <View style={{ flex: 1, flexDirection: 'row' }}>
         <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 24 }}>
           <View style={{ maxWidth: max, width: '100%', alignSelf: centered ? 'center' : 'flex-start' }}>{children}</View>

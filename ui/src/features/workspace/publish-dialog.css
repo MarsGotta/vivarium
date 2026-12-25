@@ -2,10 +2,10 @@
   display: contents;
 }
 
-/* Publicar.dc.html: 480 of content inside 24 of padding (528 wide), a serif title, 16 between rows, 18 of radius. */
+/* Publicar.dc.html: 540 of content inside 24 of padding (588 wide), a serif title, 16 between rows, 18 of radius. */
 ki-dialog {
-  --ki-dialog-min-width: 528px;
-  --ki-dialog-max-width: 528px;
+  --ki-dialog-min-width: 588px;
+  --ki-dialog-max-width: 588px;
   --ki-dialog-radius: 18px;
   --ki-dialog-bg: var(--vv-raised);
   --ki-dialog-bg-image: none;
@@ -122,20 +122,26 @@ ki-dialog::part(heading) {
   text-align: start;
 }
 
-/* «Guardar HTML y PDF…» takes the start of the action row, so the row keeps its drawn height and its two drawn buttons. */
-.outputs {
-  margin-inline-end: auto;
+.outputs-box {
+  border-top: 1px solid var(--vv-line);
+  padding-top: 14px;
 }
 
-/* round 7: part cover. The line that says the header image is uploaded by hand: a quiet row, with its Finder action at the end. */
+/* Publicar.dc.html: the header image in small, what to do with it and where its file is. */
 .cover-line {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-  color: var(--vv-ink-2);
-  font-size: var(--vv-text-ui);
+  gap: 12px;
+  font-size: 13px;
   line-height: 20px;
+}
+
+.cover-line img {
+  flex: none;
+  width: 84px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 6px;
 }
 
 .cover-line span {

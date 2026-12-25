@@ -8,7 +8,7 @@
    "x": 0,
    "y": 0,
    "w": 1440,
-   "h": 960,
+   "h": 1064,
    "title": "Versión móvil · cómo funciona",
    "page": "movil"
   },
@@ -267,8 +267,9 @@
    "y": 8296,
    "w": 393,
    "h": 852,
-   "title": "iPhone · P16 Cuaderno: Decisiones",
-   "page": "movil"
+   "title": "iPhone · Cuaderno: Decisiones",
+   "page": "movil",
+   "is_interactive": true
   },
   "iPhoneEntregas.dc.html": {
    "x": 946,
@@ -317,8 +318,9 @@
    "y": 9268,
    "w": 1180,
    "h": 820,
-   "title": "iPad · P16 Cuaderno: Decisiones",
-   "page": "movil"
+   "title": "iPad · Cuaderno: Decisiones",
+   "page": "movil",
+   "is_interactive": true
   },
   "iPadEntregas.dc.html": {
    "x": 1260,
@@ -454,16 +456,16 @@
    "page": "movil"
   },
   "OscuroiPhoneEscribir.dc.html": {
-   "x": 0,
-   "y": 12880,
+   "x": 9933,
+   "y": 15436,
    "w": 393,
    "h": 852,
    "title": "iPhone · P5 Escribir · oscuro",
    "page": "movil"
   },
   "OscuroiPhoneEscaleta.dc.html": {
-   "x": 473,
-   "y": 12880,
+   "x": 10406,
+   "y": 15436,
    "w": 393,
    "h": 852,
    "title": "iPhone · P19 Escaleta · oscuro",
@@ -471,32 +473,32 @@
    "is_interactive": true
   },
   "OscuroiPhoneMapa.dc.html": {
-   "x": 946,
-   "y": 12880,
+   "x": 10879,
+   "y": 15436,
    "w": 393,
    "h": 852,
    "title": "iPhone · P12 Mapa · oscuro",
    "page": "movil"
   },
   "OscuroiPhoneDonde.dc.html": {
-   "x": 1419,
-   "y": 12880,
+   "x": 11352,
+   "y": 15436,
    "w": 393,
    "h": 852,
    "title": "iPhone · P19 Dónde estamos · oscuro",
    "page": "movil"
   },
   "OscuroiPadEscribir.dc.html": {
-   "x": 0,
-   "y": 13852,
+   "x": 18900,
+   "y": 16408,
    "w": 1180,
    "h": 820,
    "title": "iPad · P5 Escribir · oscuro",
    "page": "movil"
   },
   "OscuroiPadSemilla.dc.html": {
-   "x": 1260,
-   "y": 13852,
+   "x": 20160,
+   "y": 16408,
    "w": 1180,
    "h": 820,
    "title": "iPad · P19 Semilla · oscuro",
@@ -604,7 +606,8 @@
    "w": 393,
    "h": 852,
    "title": "iPhone · Cuaderno: Revisiones",
-   "page": "movil"
+   "page": "movil",
+   "is_interactive": true
   },
   "iPadRevisiones.dc.html": {
    "x": 6300,
@@ -612,7 +615,8 @@
    "w": 1180,
    "h": 820,
    "title": "iPad · Cuaderno: Revisiones",
-   "page": "movil"
+   "page": "movil",
+   "is_interactive": true
   },
   "iPhoneVozRasgo.dc.html": {
    "x": 3784,
@@ -743,6 +747,583 @@
    "title": "iPad · Chat a toda la pantalla",
    "page": "movil",
    "is_interactive": true
+  },
+  "iPhoneNotas.dc.html": {
+   "x": 6149,
+   "y": 8296,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Cuaderno: Notas",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPhoneNota.dc.html": {
+   "x": 6622,
+   "y": 8296,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Una nota",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPhoneNotaConversacion.dc.html": {
+   "x": 7095,
+   "y": 8296,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Una conversación guardada",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPhoneNotaNueva.dc.html": {
+   "x": 7568,
+   "y": 8296,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Una nota nueva",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPhoneNotasVacia.dc.html": {
+   "x": 8041,
+   "y": 8296,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Notas: la sección vacía",
+   "page": "movil"
+  },
+  "iPhoneNotaQuitar.dc.html": {
+   "x": 8514,
+   "y": 8296,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Quitar una nota",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPhoneGuardarNota.dc.html": {
+   "x": 8987,
+   "y": 8296,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Guardar una conversación en Notas",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPadNotas.dc.html": {
+   "x": 10080,
+   "y": 9268,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · Cuaderno: Notas",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPadNotasConversacion.dc.html": {
+   "x": 11340,
+   "y": 9268,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · Una conversación guardada",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPadNotaNueva.dc.html": {
+   "x": 12600,
+   "y": 9268,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · Una nota nueva",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPadNotasVacia.dc.html": {
+   "x": 13860,
+   "y": 9268,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · Notas: la sección vacía",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPadNotaQuitar.dc.html": {
+   "x": 15120,
+   "y": 9268,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · Quitar una nota",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPadGuardarNota.dc.html": {
+   "x": 16380,
+   "y": 9268,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · Guardar una conversación en Notas",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPadPublicar.dc.html": {
+   "x": 10080,
+   "y": 4684,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · P10 Marcar como publicada",
+   "page": "movil"
+  },
+  "iPhoneBuscarInicio.dc.html": {
+   "x": 0,
+   "y": 12880,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Buscar: sin escribir nada",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPhoneBuscar.dc.html": {
+   "x": 473,
+   "y": 12880,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Buscar en toda la obra",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPhoneBuscarDetalle.dc.html": {
+   "x": 946,
+   "y": 12880,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Buscar: tocar un resultado",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPhoneBuscarAbierto.dc.html": {
+   "x": 1419,
+   "y": 12880,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Buscar: abrir y volver",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPadBuscarInicio.dc.html": {
+   "x": 0,
+   "y": 13852,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · Buscar: sin escribir nada",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPadBuscar.dc.html": {
+   "x": 1260,
+   "y": 13852,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · Buscar en toda la obra",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPadBuscarMuchos.dc.html": {
+   "x": 2520,
+   "y": 13852,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · Buscar: cientos de resultados",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPadBuscarAbierto.dc.html": {
+   "x": 3780,
+   "y": 13852,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · Buscar: abrir y volver",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "MovilBuscarNotas.dc.html": {
+   "x": 5200,
+   "y": 12880,
+   "w": 1440,
+   "h": 2056,
+   "title": "iPhone y iPad · estados de Buscar y Notas",
+   "page": "movil"
+  },
+  "OscuroiPhoneBuscarInicio.dc.html": {
+   "x": 0,
+   "y": 15436,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Buscar: sin escribir nada · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPhoneBuscar.dc.html": {
+   "x": 473,
+   "y": 15436,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Buscar en toda la obra · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPhoneBuscarDetalle.dc.html": {
+   "x": 946,
+   "y": 15436,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Buscar: tocar un resultado · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPhoneBuscarAbierto.dc.html": {
+   "x": 1419,
+   "y": 15436,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Buscar: abrir y volver · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPhoneCuaderno.dc.html": {
+   "x": 1892,
+   "y": 15436,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Cuaderno · oscuro",
+   "page": "movil"
+  },
+  "OscuroiPhoneNotas.dc.html": {
+   "x": 2365,
+   "y": 15436,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Cuaderno: Notas · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPhoneNota.dc.html": {
+   "x": 2838,
+   "y": 15436,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Una nota · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPhoneNotaConversacion.dc.html": {
+   "x": 3311,
+   "y": 15436,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Una conversación guardada · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPhoneNotaNueva.dc.html": {
+   "x": 3784,
+   "y": 15436,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Una nota nueva · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPhoneNotasVacia.dc.html": {
+   "x": 4257,
+   "y": 15436,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Notas: la sección vacía · oscuro",
+   "page": "movil"
+  },
+  "OscuroiPhoneNotaQuitar.dc.html": {
+   "x": 4730,
+   "y": 15436,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Quitar una nota · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPhoneGuardarNota.dc.html": {
+   "x": 5203,
+   "y": 15436,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Guardar una conversación en Notas · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPhonePublicar.dc.html": {
+   "x": 5676,
+   "y": 15436,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · P10 Marcar como publicada · oscuro",
+   "page": "movil"
+  },
+  "OscuroiPhoneEntregas.dc.html": {
+   "x": 6149,
+   "y": 15436,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Cuaderno: Entregas · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPhoneEntregasDetalle.dc.html": {
+   "x": 6622,
+   "y": 15436,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Entregas: tocar una entrega · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPadBuscarInicio.dc.html": {
+   "x": 0,
+   "y": 16408,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · Buscar: sin escribir nada · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPadBuscar.dc.html": {
+   "x": 1260,
+   "y": 16408,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · Buscar en toda la obra · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPadBuscarMuchos.dc.html": {
+   "x": 2520,
+   "y": 16408,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · Buscar: cientos de resultados · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPadBuscarAbierto.dc.html": {
+   "x": 3780,
+   "y": 16408,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · Buscar: abrir y volver · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPadNotas.dc.html": {
+   "x": 5040,
+   "y": 16408,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · Cuaderno: Notas · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPadNotasConversacion.dc.html": {
+   "x": 6300,
+   "y": 16408,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · Una conversación guardada · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPadNotaNueva.dc.html": {
+   "x": 7560,
+   "y": 16408,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · Una nota nueva · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPadNotasVacia.dc.html": {
+   "x": 8820,
+   "y": 16408,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · Notas: la sección vacía · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPadNotaQuitar.dc.html": {
+   "x": 10080,
+   "y": 16408,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · Quitar una nota · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPadGuardarNota.dc.html": {
+   "x": 11340,
+   "y": 16408,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · Guardar una conversación en Notas · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPadPublicar.dc.html": {
+   "x": 12600,
+   "y": 16408,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · P10 Marcar como publicada · oscuro",
+   "page": "movil"
+  },
+  "OscuroiPadEntregas.dc.html": {
+   "x": 13860,
+   "y": 16408,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · Cuaderno: Entregas · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroMovilBuscarNotas.dc.html": {
+   "x": 21420,
+   "y": 15436,
+   "w": 1440,
+   "h": 2056,
+   "title": "iPhone y iPad · estados de Buscar y Notas · oscuro",
+   "page": "movil"
+  },
+  "iPadCabecera.dc.html": {
+   "x": 11340,
+   "y": 4684,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · Imagen de cabecera",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPhoneCabecera.dc.html": {
+   "x": 7568,
+   "y": 3712,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Imagen de cabecera",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPhoneCabeceraOpciones.dc.html": {
+   "x": 8041,
+   "y": 3712,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Imagen de cabecera: tocarla",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPhoneDecisionesDetalle.dc.html": {
+   "x": 9460,
+   "y": 8296,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Decisiones: tocar una",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "iPhoneRevisionesDetalle.dc.html": {
+   "x": 9933,
+   "y": 8296,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Revisiones: tocar una",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPhoneCabecera.dc.html": {
+   "x": 7095,
+   "y": 15436,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Imagen de cabecera · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPhoneCabeceraOpciones.dc.html": {
+   "x": 7568,
+   "y": 15436,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Imagen de cabecera: tocarla · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPhoneDecisiones.dc.html": {
+   "x": 8041,
+   "y": 15436,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Cuaderno: Decisiones · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPhoneDecisionesDetalle.dc.html": {
+   "x": 8514,
+   "y": 15436,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Decisiones: tocar una · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPhoneRevisiones.dc.html": {
+   "x": 8987,
+   "y": 15436,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Cuaderno: Revisiones · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPhoneRevisionesDetalle.dc.html": {
+   "x": 9460,
+   "y": 15436,
+   "w": 393,
+   "h": 852,
+   "title": "iPhone · Revisiones: tocar una · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPadCabecera.dc.html": {
+   "x": 15120,
+   "y": 16408,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · Imagen de cabecera · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPadDecisiones.dc.html": {
+   "x": 16380,
+   "y": 16408,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · Cuaderno: Decisiones · oscuro",
+   "page": "movil",
+   "is_interactive": true
+  },
+  "OscuroiPadRevisiones.dc.html": {
+   "x": 17640,
+   "y": 16408,
+   "w": 1180,
+   "h": 820,
+   "title": "iPad · Cuaderno: Revisiones · oscuro",
+   "page": "movil",
+   "is_interactive": true
   }
  },
  "notes": {
@@ -780,7 +1361,7 @@
    "page": "movil"
   },
   "n-movil-ramas": {
-   "x": 7600,
+   "x": 8514,
    "y": 3712,
    "w": 380,
    "text": "En el iPhone, la parte ocupa toda la pantalla y lo demás sube en hojas: Chat y Comentarios, y Revisar. El Árbol (Semilla, Tono, Escaleta, Dónde estamos) encabeza la pestaña Ramas. En el iPad, el Árbol queda fijo arriba del lateral y Mapa y Métricas, siempre en la barra. Marcar como publicada dice qué queda abierto y nunca bloquea. Insertar abre el mismo menú que «/» en el Mac, y «Añadir a una raíz» sale al seleccionar texto.",
@@ -810,11 +1391,11 @@
    "y": 7996,
    "text": "Cuaderno, tu voz y ajustes",
    "kind": "title1",
-   "maxW": 6000,
+   "maxW": 9000,
    "page": "movil"
   },
   "n-movil-cuaderno": {
-   "x": 6300,
+   "x": 10406,
    "y": 8296,
    "w": 380,
    "text": "En el iPhone y el iPad no hay pasar por encima: un toque abre la misma explicación en una hoja (iPhone) o en el panel (iPad). Cambiar de día: tocas «Cambiar de día» y luego el día nuevo. Dónde estamos vive en el Árbol. Tu voz, Ajustes y la Salud cuelgan de la pestaña Tú; la salud nunca es roja.",
@@ -841,10 +1422,27 @@
   },
   "t-movil-oscuro": {
    "x": 0,
-   "y": 12580,
+   "y": 15136,
    "text": "Modo oscuro",
    "kind": "title1",
+   "maxW": 12000,
+   "page": "movil"
+  },
+  "t-movil-buscar": {
+   "x": 0,
+   "y": 12580,
+   "text": "Buscar en toda la obra",
+   "kind": "title1",
    "maxW": 6000,
+   "page": "movil"
+  },
+  "n-movil-buscar": {
+   "x": 1972,
+   "y": 12880,
+   "w": 380,
+   "text": "En el iPhone, la lupa está arriba en Ramas, Raíces y Cuaderno; un toque en un resultado sube una hoja con «Abrir», y «Búsqueda», arriba a la izquierda, devuelve a la lista. En el iPad es la página del Mac, con la lupa siempre en la barra. Las notas se pueden escribir, quitar y guardar desde el chat, igual que en el Mac.",
+   "fill": "green",
+   "size": "m",
    "page": "movil"
   }
  }

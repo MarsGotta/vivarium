@@ -54,6 +54,7 @@ type Finding<K extends HealthFinding['kind']> = Extract<HealthFinding, { kind: K
 /** How each kind of finding is said: `work` is the tree it is about, `links` how many files a root's broken links point to. */
 const SAY: { readonly [K in HealthFinding['kind']]: (finding: Finding<K>, work: string, links: number) => string } = {
   missingFile: (finding) => fill(copy.plain.missingFile, { document: documentName(finding.path) }),
+  missingCover: (finding) => fill(copy.plain.missingCover, { name: finding.title }),
   malformedRoot: (finding) => fill(copy.plain.malformedRoot, { name: nameInWords(finding.path) }),
   unreadable: (finding) => fill(copy.plain.unreadable, { name: finding.place === 'document' ? documentName(finding.id) : `«${finding.title}»` }),
   brokenLink: (finding, _work, links) => brokenLinks(finding.rootName, links),

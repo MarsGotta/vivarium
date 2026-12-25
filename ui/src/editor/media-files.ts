@@ -192,9 +192,11 @@ export function chooseFiles(chosen: (files: File[]) => void, accept = ACCEPT, mu
   input.click();
 }
 
-/** The picker of a part's header image: one picture. */
+const HEADER_PICTURES = 'image/png,image/jpeg,image/gif,image/webp,image/heic,image/heif,.heic,.heif';
+
+/** The picker of a part's header image: one picture, of the formats a header takes. */
 export function choosePicture(chosen: (file: File) => void): void {
-  chooseFiles((files) => chosen(files[0] as File), PICTURES, false);
+  chooseFiles((files) => chosen(files[0] as File), HEADER_PICTURES, false);
 }
 
 /** The picker of «Archivo»: files of any format, to be attached beside the document. */

@@ -38,5 +38,5 @@ const open = async ({ browser }) => {
 };
 
 boards('publish-facts-1 · the facts line of the publish dialog', inPart, [
-  { go: open, board: 'Publicar', within: 'ki-dialog .marking-box', drawnWithin: '[role="dialog"] > div:nth-of-type(3)', least: 2 },
+  { go: open, board: 'Publicar', within: 'ki-dialog .marking-box', drawnWithin: '[role="dialog"] > div:nth-of-type(5)', least: 2 },
 ]);

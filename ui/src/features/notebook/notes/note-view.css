@@ -1,0 +1,30 @@
+/* The note of the board: a quiet line over a column of text, 600 wide at most. */
+:host { display: block; min-height: 0; }
+.head { display: flex; align-items: center; gap: 4px; height: 52px; box-sizing: border-box; padding: 0 14px 0 32px; font-size: 12px; color: var(--vv-ink-3); }
+.head span { flex: 1; min-width: 0; }
+.body { max-width: 664px; margin: 0 auto; box-sizing: border-box; padding: 18px 32px 60px; }
+.title { display: block; width: 100%; box-sizing: border-box; margin: 0 0 14px; padding: 0; border: 0; outline: 0; resize: none; overflow: hidden; background: transparent; font-family: var(--vv-font-prose); font-size: 26px; line-height: 34px; font-weight: 500; color: var(--vv-ink); }
+.title::placeholder { color: var(--vv-ink-3); }
+
+vv-note-text { --vv-prose-size: 17px; --vv-prose-leading: 28px; }
+vv-note-text ::ng-deep .vv-prose { outline: 0; }
+vv-note-text ::ng-deep .vv-prose p { margin: 0 0 12px; }
+vv-note-text ::ng-deep .vv-prose :is(ul, ol) { margin: 0 0 12px; padding-left: 22px; }
+vv-note-text ::ng-deep .vv-prose li { margin: 0 0 4px; }
+vv-note-text ::ng-deep .vv-prose li p { margin: 0; }
+.plain ::ng-deep .vv-prose { min-height: 120px; }
+
+/* A saved conversation (vv-talk): her questions at the right on a ground, the answers at the left with none. */
+.talk { display: flex; flex-direction: column; gap: 18px; }
+.message small { display: block; margin-bottom: 4px; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--vv-ink-3); }
+.message vv-note-text { --vv-prose-size: 15px; --vv-prose-leading: 24px; --vv-text-font: var(--vv-font-ui); }
+.message ::ng-deep .vv-prose p:last-child { margin-bottom: 0; }
+.mine { align-self: flex-end; max-width: 78%; min-width: 120px; }
+.mine small { text-align: right; }
+.mine vv-note-text { padding: 10px 14px; border-radius: 14px 14px 4px 14px; background: var(--vv-sunk); }
+.proposal { padding: 10px 12px; border: 1px solid var(--vv-line); border-radius: 10px; }
+.proposal small { margin-bottom: 2px; font-weight: 400; }
+.proposal vv-note-text { --vv-prose-size: 17px; --vv-prose-leading: 26px; --vv-text-font: var(--vv-font-prose); }
+
+.failed { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; padding: 10px 12px; border-radius: 10px; background: var(--vv-panel); font-size: 13px; line-height: 20px; color: var(--vv-ink); }
+.failed span { flex: 1; min-width: 200px; }

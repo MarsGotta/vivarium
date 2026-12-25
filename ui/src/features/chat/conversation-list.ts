@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, output, viewChild } from '@angular/core';
-import { KiIcon, KiIconButton } from '@kimen/angular';
+import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import { ChatStore } from '../../state/chat.store';
+import { SearchStore } from '../../state/search.store';
 import { ConversationsStore } from '../../state/conversations.store';
 import { ConversationRow } from './conversation-row';
 
@@ -9,7 +10,7 @@ import { ConversationRow } from './conversation-row';
 @Component({
   selector: 'vv-conversation-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ConversationRow, KiIcon, KiIconButton],
+  imports: [KiButton, ConversationRow, KiIcon, KiIconButton],
   templateUrl: './conversation-list.html',
   styleUrl: './conversation-list.css',
   host: { role: 'navigation', '[attr.aria-label]': 'copy.conversations' },
@@ -22,6 +23,8 @@ export class ConversationList {
   protected readonly conversations = inject(ConversationsStore);
   protected readonly copy = es.chat.whole;
   protected readonly newTitle = es.chat.newTitle;
+  protected readonly search = inject(SearchStore);
+  protected readonly everywhere = es.search.heading;
   protected readonly nothing = computed(() => (this.conversations.missing() ? fill(this.copy.none, { words: this.conversations.missing() }) : null));
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
 

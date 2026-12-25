@@ -17,8 +17,8 @@ export interface AddRequest {
   readonly block?: string | null;
   readonly image?: boolean;
   readonly anchor: AddAnchor;
-  /** A chat's or the canon's; the open part when not said. */
-  readonly from?: 'chat' | 'canon';
+  /** A chat's, the canon's or a note's; the open part when not said. */
+  readonly from?: 'chat' | 'canon' | 'note';
   readonly path?: string | null;
   readonly title?: string | null;
 }
@@ -78,7 +78,7 @@ export class AddToRoot {
   private source(request: AddRequest): AdditionSource {
     const part = this.work.roots.active() ? null : this.work.current()?.id ?? null;
     return {
-      document: request.from === 'canon' ? request.path ?? null : part,
+      document: request.from === 'canon' || request.from === 'note' ? request.path ?? null : part,
       words: request.words.trim(),
       blockId: request.block ?? null,
       fromAi: request.from === 'chat',

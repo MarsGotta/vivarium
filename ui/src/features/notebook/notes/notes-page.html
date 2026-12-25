@@ -1,0 +1,52 @@
+<section class="list" [attr.aria-label]="copy.title">
+  <h1>{{ copy.title }}</h1>
+  <p class="hint">{{ copy.hint }}</p>
+  <button type="button" class="vv-plain write" (click)="write()"><ki-icon name="plus" aria-hidden="true" />{{ copy.write }}</button>
+  @if (filters().length) {
+    <div class="filters" role="group" [attr.aria-label]="copy.filtersLabel">
+      @for (item of filters(); track item.filter) {
+        <button type="button" class="vv-chip" [attr.data-filter]="item.filter" [attr.aria-pressed]="filter() === item.filter" (click)="choose(item.filter)">{{ item.label }}</button>
+      }
+    </div>
+  }
+  @if (!store.loaded()) {
+    <vv-wait class="wait" shape="entries" [label]="copy.loading" (retry)="store.reload()" />
+  }
+  <div class="rows" [attr.aria-label]="copy.list">
+    @for (row of shown(); track row.key) {
+      <button type="button" class="vv-plain row" [attr.data-note]="row.key" [attr.aria-current]="row.key === notes.open() ? 'true' : null" (click)="notes.show(row.key)" (keydown)="walk($event)">
+        <b>{{ row.title }}</b>
+        <small>
+          @if (row.talk) { <ki-icon name="messages-square" [attr.aria-label]="copy.talk" /> }
+          @if (row.day) { <span class="day">{{ row.day }} ·</span> }
+          <span class="line">{{ row.line }}</span>
+        </small>
+      </button>
+    }
+  </div>
+</section>
+<div class="open">
+  @if (unreadable()) {
+    <div class="unreadable">
+      <p role="alert">{{ copy.unreadable }}</p>
+      <ki-button variant="quaternary" size="sm" (click)="retryRead()">{{ copy.retry }}</ki-button>
+      <ki-button variant="quaternary" size="sm" (click)="openHealth()">{{ copy.health }}</ki-button>
+    </div>
+  } @else if (notes.current(); as note) {
+    @for (key of [note.key]; track key) {
+      <vv-note-view [note]="note" (removing)="ask()" />
+    }
+    @if (note.state === 'conflict') {
+      <vv-note-conflict [note]="note" />
+    }
+  } @else if (store.loaded() && rows().length === 0) {
+    <div class="nothing">
+      <ki-icon name="sticky-note" aria-hidden="true" />
+      <b>{{ copy.emptyTitle }}</b>
+      <span>{{ copy.emptyBody }}</span>
+    </div>
+  }
+</div>
+@if (removing(); as asked) {
+  <vv-note-question [title]="asked.row.title" [talk]="asked.row.talk" [failed]="asked.failed" (kept)="removing.set(null)" (confirmed)="remove(asked.row)" />
+}

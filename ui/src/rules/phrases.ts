@@ -111,27 +111,31 @@ export function publishWords(branch: BranchView, template: string): string {
   });
 }
 
-/** What the notice of a copy says when some blocks stayed out of it: «Texto copiado, sin 1 lista de tareas»; null when none did. */
-export function copiedWithout({ left }: CopyReceipt): string | null {
-  return left.length > 0 ? fill(es.insert.copiedWithout, { blocks: leftWords(left) }) : null;
+/** What the notice of a copy says when some blocks stayed out of it: «Texto copiado, sin 1 lista de tareas»; null when none did.
+ *  With `header`, the header image of the part is named among what stayed out. */
+export function copiedWithout({ left }: CopyReceipt, header = false): string | null {
+  return left.length > 0 ? fill(es.insert.copiedWithout, { blocks: leftWords(left, header) }) : null;
 }
 
 /** What the copy left out: «1 lista de tareas y 2 tablas». */
-function leftWords(left: CopyReceipt['left']): string {
+function leftWords(left: CopyReceipt['left'], header: boolean): string {
   const words = left.map(({ kind, count }) => `${count} ${es.insert.left[kind][count === 1 ? 0 : 1]}`);
+  if (header) words.push(es.cover.leftOut);
   const last = words.at(-1) ?? '';
   return words.length > 1 ? `${words.slice(0, -1).join(', ')}${es.insert.and}${last}` : last;
 }
 
-export function copyNotice(branch: BranchView, result: CopyReceipt | 'outside' | 'failed'): string {
+export function copyNotice(branch: BranchView, result: CopyReceipt | 'outside' | 'failed', header = false): string {
   const { level, label } = branch;
   const copy = es.cycle;
   if (result === 'failed') return copy.failed;
   if (result === 'outside') {
     return fill(copy.outside, { article: lowerFirst(agree(es.outside.article, level.gender)), noun: level.noun });
   }
-  const without = result.recorded ? copiedWithout(result) : null;
-  return without ?? fill(result.recorded ? copy.success : copy.unrecorded, {
+  const without = result.recorded ? copiedWithout(result, header) : null;
+  if (without) return without;
+  if (result.recorded && header) return fill(copy.withoutHeader, { label, copied: agree(copy.copied, level.gender) });
+  return fill(result.recorded ? copy.success : copy.unrecorded, {
     label,
     copied: agree(copy.copied, level.gender),
     minutes: String(result.minutes),
@@ -139,7 +143,7 @@ export function copyNotice(branch: BranchView, result: CopyReceipt | 'outside' |
 }
 
 /** "Otro programa la editó a las 14:52. Las dos versiones se guardan; elige con cuál sigues." */
-export function outsideBody(level: TypeInfo, modifiedAt: number, kept = false): string {
+export function outsideBody(level: Pick<TypeInfo, 'gender'>, modifiedAt: number, kept = false): string {
   const { time, hour } = clockOf(modifiedAt);
   const at = fill(hour === 1 ? es.outside.atOne : es.outside.atMany, { time });
   return fill(kept ? es.outside.bodyKept : es.outside.body, { It: agree(es.outside.edited, level.gender), at });

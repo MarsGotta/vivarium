@@ -18,7 +18,7 @@ import { Wait } from '../../../shared/wait';
  * «Dónde estamos» as a view, as DocDonde draws it: the day, what is to be written today, the run of the work and its
  * week, the delivery calendar, what came out and was decided, what is pending and the note of the last session. The
  * engine computes every value on the author's clock; this only names it. What the view does not use of the text sits
- * under the shared «Notas», where a double click edits a paragraph in place as in every view; the text stays the author's.
+ * under the shared «Sin clasificar», where a double click edits a paragraph in place as in every view; the text stays the author's.
  */
 @Component({
   selector: 'vv-where-we-are-view',

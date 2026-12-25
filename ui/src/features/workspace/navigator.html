@@ -1,5 +1,11 @@
 <div class="wrap">
   <nav class="vv-window nav" [attr.aria-label]="copy.label" [attr.data-mode]="mode()">
+    <div class="search-row">
+      <button type="button" class="vv-row vv-row-link" [attr.aria-label]="searchCopy.heading" aria-keyshortcuts="Meta+Shift+F"
+        [attr.aria-current]="searching() ? 'page' : null" (click)="search()">
+        <ki-icon name="search" aria-hidden="true" /><span>{{ searchCopy.name }}</span><span class="vv-row-meta">{{ searchCopy.keys }}</span>
+      </button>
+    </div>
     <vv-navigator-tree (opened)="opened.emit()" />
     <vv-navigator-modes [mode]="mode()" (chosen)="mode.set($event)" />
 

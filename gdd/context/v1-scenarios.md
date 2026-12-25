@@ -5,7 +5,7 @@ date: 2026-12-08
 
 # Vivarium · v1 scenarios
 
-v1 meets these 84 scenarios. The original writes them in Gherkin in Spanish so they also serve as acceptance tests; this copy translates them to English Gherkin. In parentheses, the screen where they happen (P1–P23, as in [v1-spec.md](v1-spec.md); E59 and E60 happen on every screen of an open work). E61 to E84, and the corrections of E10, E16, E17, E22, E45, E46, E50, E54, E55, E59 and E60, come from the document of 24 December 2026.
+v1 meets these 114 scenarios. The original writes them in Gherkin in Spanish so they also serve as acceptance tests; this copy translates them to English Gherkin. In parentheses, the screen where they happen (P1–P23, as in [v1-spec.md](v1-spec.md); E59 and E60 happen on every screen of an open work). E61 to E84, and the corrections of E10, E16, E17, E22, E45, E46, E50, E54, E55, E59 and E60, come from the document of 24 December 2026.
 
 Project health needs no scenarios of its own: each P15 check shows up as a notice with its fix and never prevents writing.
 
@@ -393,7 +393,7 @@ Feature: The work's documents (P19)
     Given the Zeed has a paragraph that starts in bold and carries "(decidido)"
     When the Zeed is opened
     Then that paragraph is seen as a decision card
-    And the paragraphs Vivarium does not recognise appear in "Notes", at the end
+    And the paragraphs Vivarium does not recognise appear in "Unclassified", at the end
     And in Text no Markdown symbol is seen
 ```
 
@@ -539,4 +539,197 @@ Feature: Trees, right click, the chat enlarged and approving (P2, P4, P5, P7, P2
     When the connection is cut during the reading
     Then Vivarium says why and offers to try again, to have the other model read it or to approve without a reading
     And the part stays a draft
+```
+
+```gherkin
+Feature: Search the whole work (P24)
+
+  Scenario: E85 Reach the search
+    Given the author is on any screen of the work
+    When they press ⇧⌘F, "Search" in the lateral or Edit › Search the whole work
+    Then the search page opens with the caret in the field
+    And if they came from focus mode, on going Back the part is where it was and in focus mode
+
+  Scenario: E86 Search from the chat
+    Given no conversation contains "bicicleta"
+    When the author presses "Search the whole work" in the list of the chat
+    Then the search opens with "bicicleta" written and already looked for
+    And Back returns them to the chat
+
+  Scenario: E87 Before writing anything
+    When the author opens the search without writing anything
+    Then they see the last things they looked for, five at most
+    And pressing Forget makes them disappear
+    And the first time they only see which places are searched
+
+  Scenario: E88 Whole words, without accents and with ñ
+    Given the work contains "canción", "años" and "farol"
+    When the author looks for "CANCION"
+    Then "canción" is found
+    And "anos" does not find "años"
+    And "faroles" does not find "farol"
+    And "el farol" only finds the two words together
+
+  Scenario: E89 Search every place at once
+    Given no AI is connected
+    And "farol" is in a part, a root, the Outline, a decision, a note and a conversation
+    When the author looks for "farol"
+    Then the six come out, in the groups Branches, Roots, Tree, Notebook and Conversations
+    And each one says where it is and shows the sentence with the word marked
+    And no notice says that the AI is missing
+
+  Scenario: E90 Keep to one place
+    Given "farol" has 10 results, 4 of them in Branches
+    When the author presses "Branches · 4"
+    Then only those 4 are seen
+    And if they write a word that is not in Branches, they read that there is nothing there and can see those of the whole work
+
+  Scenario: E91 One click shows the result
+    When the author presses a result or reaches it with the arrows
+    Then on the right they see the sentence with what comes before and after
+    And the list neither moves nor changes
+
+  Scenario: E92 Open leads to the exact place
+    When the author presses Open, double-clicks or presses ⌘↵ on a result of 8 (III)
+    Then 8 (III) opens at that paragraph, with the word marked
+    And a published part opens to be read
+    And a result of the chat opens the conversation at that message
+
+  Scenario: E93 Come back to the search
+    Given the author opened the third result with the filter Branches on
+    When they press "Back to the search", ⇧⌘F or Back
+    Then they find the same word, the same filter, the same chosen result and the list at the same height
+    And if they press × instead, the strip and the mark go away and they stay where they are
+
+  Scenario: E94 Hundreds of results
+    Given "casa" comes out 272 times in Branches
+    When the author looks for it
+    Then the results of Branches come folded by the first level of the tree, each with its number
+    And "See more" brings 50 each time
+
+  Scenario: E95 It is not in the work
+    When the author looks for "bicicleta" and it is not there
+    Then they read that it is not in this work, with no suggestions
+    And if they look for a sentence that is not there as written, they can look for each word that does exist, with its number
+
+  Scenario: E96 Not everything could be looked at
+    Given 5 (II) cannot be read
+    When the author looks for "farol"
+    Then they see the other results and that 5 (II) could not be looked at, with Try again and See in Health
+    And if the whole search fails, it says so, offers to try again and keeps the word
+
+  Scenario: E97 The result changed or no longer exists
+    Given the list shows a sentence of 8 (III) and another of 8 (IV)
+    When 8 (III) stops saying the word and 8 (IV) is archived
+    Then the first says that the sentence has changed, with Open the part and Remove from the list
+    And the second says that 8 (IV) is no longer in the tree, without Open
+    And if the sentence changes but keeps the word, it is brought up to date by itself
+
+  Scenario: E98 Search on the iPhone and the iPad
+    When the author taps the magnifying glass in Branches, Roots or Notebook of the iPhone and taps a result
+    Then a sheet comes up with the sentence and Open
+    And after opening it, "Search" returns to the list as it was
+    And on the iPad the magnifying glass is in the bar and the detail comes out on the right
+```
+
+```gherkin
+Feature: Notes and publishing (P10, P16)
+
+  Scenario: E99 Write a note
+    When the author presses "Write a note…" and writes a sentence without a title
+    Then it is saved by itself and comes out in the list with that sentence as its title
+    And if they leave without writing anything, no empty note remains
+
+  Scenario: E100 Give it shape without seeing signs
+    When the author types ## and a space, or selects a word and presses Bold
+    Then they see the heading or the bold, and no Markdown sign
+    And they do not see it either when the note is opened again
+
+  Scenario: E101 Keep a conversation
+    When the author chooses "Keep as a note in the Notebook" in the menu of a conversation
+    Then they stay in the chat and see that it was kept in Notes, with Undo
+    And pressing Undo takes the note away without asking
+    And if it could not be kept, it says so and offers to try again
+
+  Scenario: E102 Read a conversation that was kept
+    When the author opens that note
+    Then their questions are on the right, with a background and "Tú", and the answers on the left, without a background and with the name of the AI
+    And no line starts with ">"
+    And if they touch up a message, the chat does not change
+    And if the conversation was deleted from the chat, "Open the conversation" does not come out
+
+  Scenario: E103 Remove a note
+    When the author presses Remove
+    Then a question says what is deleted, with the focus on Cancel
+    And if the note is a conversation, it says that it is still in the chat
+    And on confirming, the next one opens and they see "Note removed"
+
+  Scenario: E104 A note that is not being saved
+    Given the folder cannot be written
+    When the author writes in a note
+    Then they read that it could not be saved and that what they wrote is still there, with Try again
+    And they can go to another note without losing what they wrote
+    And the list says "Not saved" until it is saved
+
+  Scenario: E105 Notes on the iPhone and the iPad
+    When the author swipes a note on the iPhone or opens its ⋯ menu
+    Then they can remove it, with the same question as on the Mac
+    And from ⋯, beside the name of a conversation, they can keep it in Notes
+
+  Scenario: E106 No platform by its name
+    When the author marks a part as published, looks at it in Deliveries or copies the text
+    Then no text names a platform
+    And they read that Vivarium does not publish for them, and to come back to mark it
+```
+
+```gherkin
+Feature: Header image, HTML and PDF, and the detail of the Notebook (P5, P10, P16)
+
+  Scenario: E107 Put a header image
+    Given the part 8 (III) has no header image
+    When the author drags an image over the title, pastes it or chooses it
+    Then the image stays above the title, whole and not cropped
+    And it is not shown in focus mode and does not change the reading time
+
+  Scenario: E108 A file that is not valid
+    When the author drops a file that is not an image
+    Then they read that it is not an image and which formats are valid, and can choose another
+    And if there already was an image, it stays
+
+  Scenario: E109 Change it, describe it and remove it
+    Given the part has a header image
+    When the author presses Remove
+    Then the image disappears without asking and a notice offers Undo
+    And changing it for another can be undone too
+    And the description they write is read by screen readers and does not come out in the text
+
+  Scenario: E110 The image cannot be found
+    Given the file of the image was deleted outside Vivarium
+    When the author opens the part
+    Then they read that the header image cannot be found, with Look for it and Remove
+    And it comes out in Health too
+
+  Scenario: E111 Publish with a header image
+    Given the part has a header image
+    When the author presses Mark as published
+    Then they see the image and that it has to be uploaded where they publish, at the start of the part, with Show in the Finder
+    And on copying the text, the notice says that it goes without the header image
+    And if the part has no image, that line does not come out
+
+  Scenario: E112 Save as HTML and PDF
+    When the author presses "Save as HTML and PDF…" and chooses a folder
+    Then both are saved with the same text, without the title, scene marks or notes
+    And a notice offers Show in the Finder
+    And if one fails, it says which, and the other stays saved
+
+  Scenario: E113 The header image on the iPhone and the iPad
+    When the author taps the image on the iPhone
+    Then they can change it, describe it, save it to Photos or remove it
+    And on the iPad the same actions come out over the image when it is tapped
+
+  Scenario: E114 A decision or a revision, on the right
+    When the author presses an entry in Decisions or in Revisions
+    Then its detail and its actions come out on the right and the list does not move
+    And pressing another changes the detail; the × closes it
+    And on the iPhone a sheet comes up
 ```

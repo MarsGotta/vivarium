@@ -51,7 +51,7 @@ describe('the Semilla', () => {
     expect(model.decisions.at(-1)?.kind).toBe('proposed');
   });
 
-  it('leaves what it does not recognise under «Notas», as she wrote it', () => {
+  it('leaves what it does not recognise under «Sin clasificar», as she wrote it', () => {
     expect(model.notes.map((note) => noteText(note).text)).toContain('Una nota que la vista no reconoce: el faro no se enciende en todo el episodio 4.');
   });
 });

@@ -823,20 +823,30 @@
 /* Every item of an entry shows its description field, even while it is empty, as the entry has no pointer to find it by. */
 .entry-media .vv-media-caption::placeholder { color: var(--vv-ink-3); }
 
-/* round 7: part cover */
-/* A part's header image: above the title, as wide as the text column allows and in its own shape, never so tall that it pushes the text far down. */
 .vv-part-cover-host { display: block; }
-.vv-part-cover { position: relative; display: block; width: fit-content; max-width: 640px; margin: 0 0 20px; padding: 0; }
-.vv-part-cover .frame { position: relative; display: flex; justify-content: center; border-radius: var(--vv-r-lg); }
-.vv-part-cover img { display: block; width: auto; max-width: 100%; max-height: 240px; border-radius: var(--vv-r-lg); }
-.vv-part-cover .acts { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; padding: 3px; border-radius: 10px; background: var(--vv-raised); box-shadow: var(--vv-shadow-pop); opacity: 0; transition: opacity 120ms; }
+.vv-part-cover { position: relative; margin: 0 0 24px; padding: 0; }
+.vv-part-cover .frame { position: relative; display: flex; justify-content: center; }
+.vv-part-cover img { display: block; width: auto; max-width: 100%; height: auto; max-height: 320px; border-radius: var(--vv-r-lg); }
+.vv-part-cover .acts { position: absolute; top: 10px; right: 10px; display: flex; gap: 2px; padding: 4px; border-radius: 10px; background: var(--vv-raised); box-shadow: var(--vv-shadow-pop); white-space: nowrap; opacity: 0; transition: opacity 120ms; }
 .vv-part-cover:hover .acts, .vv-part-cover:focus-within .acts { opacity: 1; }
-.vv-part-cover .acts button { margin: 0; padding: 3px 8px; border: 0; border-radius: var(--vv-r-sm); background: transparent; color: var(--vv-ink-2); font: 500 12px/18px var(--vv-font-ui); white-space: nowrap; cursor: pointer; }
-.vv-part-cover .acts button:hover { background: var(--vv-moss-tint); color: var(--vv-moss-ink); }
-.vv-part-cover .acts button:focus-visible { outline: 1.5px solid var(--vv-moss); outline-offset: 1px; }
-.vv-part-cover figcaption { margin-top: 6px; }
-/* Where a picture dropped above the text lands: the moss line along the top of the part. */
-.part.cover-over { box-shadow: inset 0 2px 0 var(--vv-moss); }
+.vv-part-cover .vv-cover-note { margin: 0; }
+/* «Añadir imagen de cabecera» shows over the title, in the air above it: it takes no room. Its foot joins the title, so the pointer
+   goes from one to the other. */
+.vv-cover-add { position: relative; height: 0; }
+.vv-cover-add > div { position: absolute; left: -8px; bottom: 0; padding-bottom: 8px; opacity: 0; transition: opacity 120ms; }
+.part:has(.heading:hover) .vv-cover-add > div, .vv-cover-add > div:hover, .vv-cover-add > div:focus-within { opacity: 1; }
+.vv-cover-box { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 150px; box-sizing: border-box; margin: 0 0 24px; padding: 16px; border: 1.5px dashed var(--vv-line-2); border-radius: 12px; background: var(--vv-panel); font-size: var(--vv-text-ui); color: var(--vv-ink-2); }
+.vv-cover-box > ki-icon { width: 18px; height: 18px; }
+.vv-cover-box .close { position: absolute; top: 8px; right: 8px; }
+.vv-cover-box.over { border-color: var(--vv-moss); background: var(--vv-moss-tint); color: var(--vv-moss-ink); font-weight: 600; }
+/* Over an image that is there, the box lies on it and moves nothing. */
+.vv-cover-box.on-top { position: absolute; inset: 0; min-height: 0; margin: 0; pointer-events: none; }
+.vv-cover-note { display: flex; align-items: center; gap: 8px; margin: 0 0 24px; padding: 10px 8px 10px 14px; border-radius: 10px; background: var(--vv-panel); font-size: var(--vv-text-ui); line-height: 20px; }
+.vv-cover-note > span { flex: 1; }
+.vv-cover-describe { position: absolute; right: 10px; top: 54px; z-index: 5; width: 320px; box-sizing: border-box; padding: 14px; font-size: var(--vv-text-ui); line-height: 20px; text-align: start; }
+.vv-cover-describe b { display: block; font-weight: 600; }
+.vv-cover-describe span { display: block; color: var(--vv-ink-2); }
+.vv-cover-describe textarea { display: block; width: 100%; box-sizing: border-box; margin: 8px 0 10px; border: 1px solid var(--vv-moss); border-radius: 8px; padding: 8px 10px; outline: 0; resize: none; background: var(--vv-paper); color: var(--vv-ink); font: inherit; }
 
 /* ── Documentos de la obra (P19): los cuatro tonos de hilo y las piezas compartidas de la vista ─────────
    Hilos: cuatro tonos para distinguir punto de vista, hilos y bloques en las vistas de la obra.
@@ -1055,3 +1065,15 @@ ki-dialog.vv-dlg::part(heading), ki-dialog.vv-dlg::part(body) { text-align: star
 ki-dialog.vv-dlg::part(heading) { font-weight: 500; }
 ki-dialog.vv-dlg > .vv-dlg-f { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 0; }
 ki-dialog.vv-dlg > .vv-dlg-f > .start { margin-inline-end: auto; }
+
+/* Buscar en toda la obra (P24): the field, a found word and the strip that leads back. */
+.vv-hit { background: rgba(var(--vv-moss-rgb), 0.2); border-radius: 3px; color: inherit; font-weight: 600; }
+.vv-find { display: flex; align-items: center; gap: 10px; min-height: 48px; box-sizing: border-box; padding: 0 8px 0 14px; border: 1px solid var(--vv-line-2); border-radius: 12px; background: var(--vv-raised); font-size: 16px; color: var(--vv-ink); }
+.vv-find:focus-within { border-color: var(--vv-moss); box-shadow: 0 0 0 3px var(--vv-moss-tint); }
+.vv-find > ki-icon { width: 18px; height: 18px; flex: none; color: var(--vv-ink-3); }
+.vv-find input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; color: inherit; padding: 0; }
+.vv-back { display: flex; flex: none; align-items: center; gap: 4px; min-height: 40px; box-sizing: border-box; padding: 0 10px; border-bottom: 1px solid var(--vv-line); background: var(--vv-panel); font-size: 13px; color: var(--vv-ink-2); }
+.vv-dark .vv-hit { background: rgba(var(--vv-moss-rgb), 0.38); }
+/* The same mark over words the app only shows: nothing is added to them. */
+::highlight(vv-search) { background-color: rgba(var(--vv-moss-rgb), 0.24); }
+.vv-dark ::highlight(vv-search) { background-color: rgba(var(--vv-moss-rgb), 0.42); }

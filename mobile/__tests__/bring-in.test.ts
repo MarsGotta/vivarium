@@ -70,8 +70,8 @@ describe('«Lo que he encontrado»', () => {
 
 describe('«Traer N archivos»', () => {
   it('counts every file the inventory found', () => {
-    expect(bringLabel(local)).toBe('Traer 12 archivos');
-    expect(bringLabel({ ...local, inventory: { bible: 1, manuscript: 0, toneAndSkills: 0, unrecognized: [] } })).toBe('Traer 1 archivo');
+    expect(bringLabel(local)).toBe('Importar 12 archivos');
+    expect(bringLabel({ ...local, inventory: { bible: 1, manuscript: 0, toneAndSkills: 0, unrecognized: [] } })).toBe('Importar 1 archivo');
   });
 
   it('goes only when every group is decided and every file in question settled, as on the desktop', () => {

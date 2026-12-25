@@ -1,0 +1,57 @@
+:host {
+  display: contents;
+}
+
+.entry-title-field {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-family: inherit;
+  font-size: var(--vv-text-ui);
+  font-weight: 600;
+  line-height: 20px;
+  color: inherit;
+  caret-color: var(--vv-moss);
+}
+
+:host-context(.page) .entry-title-field,
+:host-context(.vv-side) .entry-title-field {
+  font-size: 14px;
+}
+
+.entry-title-field:focus-visible {
+  outline: 1px solid var(--vv-moss);
+  outline-offset: 3px;
+  border-radius: var(--vv-r-sm);
+}
+
+/* The wrapping title grows with its words: a hidden copy of them, set the same way, gives the cell its height. */
+.grow {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.grow::after,
+.grow textarea {
+  grid-area: 1 / 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.grow::after {
+  content: attr(data-value) ' ';
+  visibility: hidden;
+}
+
+.grow textarea {
+  margin: 0;
+  overflow: hidden;
+  resize: none;
+}

@@ -3,7 +3,9 @@
 use super::{Reply, blocking};
 use tauri::State;
 use tauri::ipc::{InvokeBody, Request};
-use vivarium_engine::{ApiError, Engine, ErrorCode, MAX_MEDIA_BYTES, PartCoverReceipt};
+use vivarium_engine::{
+    ApiError, Engine, ErrorCode, MAX_MEDIA_BYTES, PartCoverReceipt, PartCoverView,
+};
 
 area! {
     import_media,
@@ -12,6 +14,7 @@ area! {
     import_part_cover,
     set_part_cover,
     describe_part_cover,
+    restore_part_cover,
 }
 
 /// The header that names the work the document is in; absent for a document of the space itself.
@@ -134,6 +137,21 @@ async fn set_part_cover(
 ) -> Reply<PartCoverReceipt> {
     blocking(&engine, move |engine| {
         engine.set_part_cover(&work_id, &branch_id, path.as_deref(), &base)
+    })
+    .await
+}
+
+/// Gives the open part back the header image it had before a change.
+#[tauri::command]
+async fn restore_part_cover(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    cover: Option<PartCoverView>,
+    base: String,
+) -> Reply<PartCoverReceipt> {
+    blocking(&engine, move |engine| {
+        engine.restore_part_cover(&work_id, &branch_id, cover.as_ref(), &base)
     })
     .await
 }

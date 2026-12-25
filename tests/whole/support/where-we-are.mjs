@@ -155,7 +155,7 @@ export const readView = (browser) => browser.execute(() => {
     feed: all('.dw-feed > li').map((li) => `${words(li.querySelector('.dw-d'))} ${li.querySelector('.dw-b')?.getAttribute('data-k') ?? 'pub'} ${words(li.querySelector('b'))}${li.querySelector('.m') ? ` ${words(li.querySelector('.m'))}` : ''}`),
     pending: all('.dw-item').map((item) => `${words(item.querySelector('b'))} | ${words(item.querySelector('div span'))} | ${words(item.querySelector('.vv-count')) ?? ''}`),
     note: words(one('.dw-note')),
-    // «Notas» is the shared one of every view (vv-doc-notes): its heading's own words, before its hint.
+    // «Sin clasificar» is the shared one of every view (vv-doc-notes): its heading's own words, before its hint.
     notesHeading: words(one('vv-doc-notes h2')?.firstChild ?? null),
     notes: all('vv-doc-notes .note').map(words),
   };

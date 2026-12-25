@@ -169,7 +169,18 @@ Answers of the author to what the round of 24 December left open.
 
 - **The state of a tree is kept under English keys.** `x-vivarium-state` and `x-vivarium-archived`, in the tree's `index.md`, like every other key of the format.
 - **«Notas» is the third section of the Cuaderno.** It holds loose notes, as Markdown files in `notebook/notes/` with the type `Note`. A note decides nothing and retires nothing: «Comprobar» does not read it, and the AI is told so when it reads the Cuaderno. It is there for any kind of document, whatever the kit.
-- **A conversation of the chat can be kept as a note** («Guardar como nota en el Cuaderno», in its menu on the Mac). The note holds what the author asked, quoted, and what was answered, as it was written; a question with no answer is left out, and so are the proposals. The conversation stays as it was, and «Deshacer» takes the note back.
+- **A conversation of the chat can be kept as a note** («Guardar como nota en el Cuaderno», in its menu on the Mac). The conversation stays as it was, and «Deshacer» takes the note back.
 - **No publishing platform is named in the interface.** The notices say «donde publiques», because Vivarium is for any kind of document.
-- **«Buscar en toda la obra» waits for a board.** No board draws it, so it is not built.
-- **Choices made under these decisions,** told to the author with the change: no board draws «Notas», so its page follows the sections the Cuaderno already has; a note is taken away with «Quitar», which asks first and leaves a copy in Versiones; on the phone and tablet the notes are read, written and started, and keeping a conversation or taking a note away is done on the Mac.
+- **A note is taken away with «Quitar»,** which asks first and leaves a copy in Versiones.
+
+### The afternoon round: search, notes and header image
+
+Two rounds of boards drawn on 25 December, and the author's answers to the questions they left. The specification's sections P5, P10, P16, P19 and P24 and the scenarios E62 and E85 to E114 carry them.
+
+- **How a kept conversation is written on disk.** Each message has who speaks above it, in bold on a line of its own: «Tú», or the name of the AI that answered. Each proposal says what it was for and what the author did with it («la aceptaste», «la rechazaste», «quedó pendiente»). The notes that already exist are not converted: the old form, with the questions quoted, is still read as a conversation.
+- **The header image is not in the HTML nor in the PDF.** The author uploads it by hand where they publish. JPG, PNG, HEIC, GIF and WebP are accepted. In a published part the image can only be shown in the Finder. Changing it and removing it can be undone.
+- **Chapters and episodes keep their header image** too, although no board draws them.
+- **«Preparar HTML y PDF…» stays in the menu of each part,** besides «Guardar en HTML y PDF…» in the publishing dialog.
+- **Three Expo modules for the phone:** `expo-image-picker`, `expo-media-library` and `expo-image-loader`, to choose the header image and to save it to Photos.
+- **Still open:** whether the scene break comes out in the copied text, in the HTML and in the PDF. Nothing changed there.
+- **Choices made under these decisions,** told to the author with the change: editing a note writes down when, in `x-vivarium-edited`, so that the last one touched is the first of the list; when a note changed outside and in Vivarium, both texts are kept as versions before the author picks one; the names Vivarium writes over the messages are not found by the search.

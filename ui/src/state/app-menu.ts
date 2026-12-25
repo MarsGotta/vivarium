@@ -4,7 +4,7 @@ import { type ShellAction, ShellActions } from './shell-actions';
 
 /** Every action the macOS menu can name, as the app's menu declares them. */
 const MENU_ACTIONS: readonly ShellAction[] = [
-  'newBranch', 'newRoot', 'review', 'draft', 'publish', 'close', 'named', 'copy', 'listen', 'focus', 'reveal', 'navigator', 'panel', 'map', 'metrics',
+  'newBranch', 'newRoot', 'review', 'draft', 'publish', 'close', 'named', 'copy', 'listen', 'focus', 'reveal', 'navigator', 'panel', 'map', 'metrics', 'search',
 ];
 
 /**

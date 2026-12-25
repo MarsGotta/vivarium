@@ -179,22 +179,15 @@ textarea {
   padding: 12px 0 6px;
 }
 
-.entry-title-field {
-  flex: 1 1 auto;
-  min-width: 0;
-  border: 0;
-  background: transparent;
-  padding: 0;
-  font-family: inherit;
-  color: inherit;
-  caret-color: var(--vv-moss);
-}
-
-.entry-title-field:focus-visible {
-  outline: 1px solid var(--vv-moss);
-  outline-offset: 3px;
-  border-radius: var(--vv-r-sm);
-}
-
 /* round 6: media: the line under an entry's text that adds a picture, a sound or a film. */
 .entry-media-add { margin: 8px 0 0; display: flex; align-items: center; gap: 8px; }
+
+/* At the right of Decisiones and Revisiones the column is narrow: the form is one column, flush with what stands over it. */
+:host-context(.vv-side) .entry-head { padding: 0 0 8px; gap: 8px; }
+/* The column's own head already says the day and what it affects; the line stays only for its two links. */
+:host-context(.vv-side) .entry-meta { padding: 0 0 8px; margin-top: 0; }
+:host-context(.vv-side) .entry-meta:not(:has(.link)) { display: none; }
+:host-context(.vv-side) .entry-form { padding: 0; }
+:host-context(.vv-side) .fields { grid-template-columns: minmax(0, 1fr); }
+:host-context(.vv-side) .fields dt { padding: 10px 0 0; border-bottom: 0; }
+:host-context(.vv-side) .fields dd { padding: 4px 0 10px; }

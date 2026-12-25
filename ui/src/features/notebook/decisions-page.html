@@ -1,49 +1,57 @@
-<h1>{{ section().label ?? heading }}</h1>
-<p class="lead">{{ lead }}</p>
-<vv-decision-new (written)="written($event)" />
-@if (section().entries.length) {
-  <div class="filters" role="group" [attr.aria-label]="filterLabel">
-    @for (item of filters(); track item.filter) {
-      <button type="button" class="vv-chip" [attr.data-filter]="item.filter" [attr.aria-pressed]="filter() === item.filter" (click)="choose(item.filter)">{{ item.label }}</button>
+<div class="sheet" [attr.data-alone]="detail().length ? null : ''">
+  <div class="column">
+    <vv-notebook-failed />
+    <h1>{{ section().label ?? heading }}</h1>
+    <p class="lead">{{ lead }}</p>
+    <vv-decision-new (written)="written($event)" />
+    @if (section().entries.length) {
+      <div class="filters" role="group" [attr.aria-label]="filterLabel">
+        @for (item of filters(); track item.filter) {
+          <button type="button" class="vv-chip" [attr.data-filter]="item.filter" [attr.aria-pressed]="filter() === item.filter" (click)="choose(item.filter)">{{ item.label }}</button>
+        }
+      </div>
+    }
+    <ul class="rows" [attr.aria-label]="listLabel">
+      @for (row of rows(); track row.entry.id) {
+        <li class="row" [attr.data-standing]="row.standing" [attr.data-open]="choice.openId() === row.entry.id ? '' : null">
+          <button type="button" class="vv-plain head" [attr.data-entry]="row.entry.id" [attr.aria-current]="choice.openId() === row.entry.id ? 'true' : null" (click)="choice.pick(row.entry.id, $event)" (keydown)="choice.walk($event)">
+            <b>{{ row.title }}</b><span class="state" [attr.data-pending]="row.standing === 'pending' ? '' : null">{{ row.state }}</span>
+            <small>{{ row.meta }}</small>
+          </button>
+        </li>
+      }
+    </ul>
+    @if (!section().entries.length) {
+      <p class="nothing">{{ empty }}</p>
+    } @else if (!rows().length) {
+      <p class="nothing" role="status">{{ copy.nothing }}</p>
+    }
+    @if (rest(); as more) {
+      <ki-button class="older" variant="quaternary" size="xs" (click)="showOlder()">{{ more }}</ki-button>
     }
   </div>
-}
-<ul class="rows" [attr.aria-label]="listLabel">
-  @for (row of rows(); track row.entry.id) {
-    <li class="row" [attr.data-standing]="row.standing" [attr.data-open]="openId() === row.entry.id ? '' : null">
-      @if (store.selected() === row.entry.id) {
-        <vv-notebook-entry [entry]="row.entry" [parts]="parts()" />
+</div>
+@for (row of detail(); track row.entry.id) {
+  @let editing = store.selected() === row.entry.id;
+  <vv-side look="entry" [over]="row.meta" [heading]="editing ? '' : row.title" [state]="editing ? '' : row.state" [stressed]="row.standing === 'pending'" (closed)="choice.close()">
+    <div class="detail-body">
+      @if (editing) {
+        <vv-notebook-entry [entry]="row.entry" [parts]="parts()" [wraps]="true" />
       } @else {
-        <button type="button" class="vv-plain head" [attr.data-entry]="row.entry.id" [attr.aria-expanded]="openId() === row.entry.id" (click)="toggle(row.entry.id)">
-          <b>{{ row.title }}</b><span class="state" [attr.data-pending]="row.standing === 'pending' ? '' : null">{{ row.state }}</span><ki-icon name="chevron-down" aria-hidden="true" />
-          <small>{{ row.meta }}</small>
-        </button>
-        @if (openId() === row.entry.id) {
-          <div class="body">
-            <p>{{ row.said | markdownLine }} @if (row.still) { <span>{{ row.still }}</span> }</p>
-            <div class="ways">
-              @if (row.place; as place) {
-                <ki-button variant="secondary" size="xs" (click)="goTo(place)">{{ copy.goTo }}</ki-button>
-                <ki-button variant="quaternary" size="xs" [disabled]="store.busy()" (click)="mark(row.entry, 'settled')">{{ copy.settled }}</ki-button>
-              }
-              @if (row.standing === 'retired') {
-                <ki-button variant="quaternary" size="xs" [disabled]="store.busy()" (click)="mark(row.entry, 'restored')">{{ copy.restore }}</ki-button>
-              } @else {
-                <ki-button variant="quaternary" size="xs" (click)="edit(row.entry.id)">{{ copy.edit }}</ki-button>
-                <ki-button variant="quaternary" size="xs" [disabled]="store.busy()" (click)="mark(row.entry, 'retired')">{{ copy.retire }}</ki-button>
-              }
-            </div>
-          </div>
-        }
+        <p>{{ row.said | markdownLine }} @if (row.still) { <span>{{ row.still }}</span> }</p>
+        <div class="ways">
+          @if (row.place; as place) {
+            <ki-button variant="secondary" size="xs" (click)="goTo(place)">{{ copy.goTo }}</ki-button>
+            <ki-button variant="quaternary" size="xs" [disabled]="store.busy()" (click)="mark(row.entry, 'settled')">{{ copy.settled }}</ki-button>
+          }
+          @if (row.standing === 'retired') {
+            <ki-button variant="quaternary" size="xs" [disabled]="store.busy()" (click)="mark(row.entry, 'restored')">{{ copy.restore }}</ki-button>
+          } @else {
+            <ki-button variant="quaternary" size="xs" (click)="choice.edit(row.entry.id)">{{ copy.edit }}</ki-button>
+            <ki-button variant="quaternary" size="xs" [disabled]="store.busy()" (click)="mark(row.entry, 'retired')">{{ copy.retire }}</ki-button>
+          }
+        </div>
       }
-    </li>
-  }
-</ul>
-@if (!section().entries.length) {
-  <p class="nothing">{{ empty }}</p>
-} @else if (!rows().length) {
-  <p class="nothing" role="status">{{ copy.nothing }}</p>
-}
-@if (rest(); as more) {
-  <ki-button class="older" variant="quaternary" size="xs" (click)="showOlder()">{{ more }}</ki-button>
+    </div>
+  </vv-side>
 }

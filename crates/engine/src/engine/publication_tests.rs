@@ -380,15 +380,40 @@ fn a_file_the_author_keeps_by_the_name_of_an_output_is_not_replaced() -> Test {
         .engine
         .write_outputs(WORK, PART_2, &view.revision, "2026-12-12")?;
     let mine = outside.path().join(&first.files[0]);
+    let other = outside.path().join(&first.files[1]);
     fs::write(&mine, "my own notes, not an output")?;
-    let refused = run
+    fs::remove_file(&other)?;
+    // E112: the one that fails is said, and the other stays saved.
+    let receipt = run
         .engine
-        .write_outputs(WORK, PART_2, &view.revision, "2026-12-12");
-    assert!(
-        matches!(refused, Err(EngineError::Invalid(_))),
-        "{refused:?}"
-    );
+        .write_outputs(WORK, PART_2, &view.revision, "2026-12-12")?;
+    assert_eq!(receipt.failed, [crate::OutputFormat::Html]);
+    assert_eq!(receipt.files, [first.files[1].clone()]);
     assert_eq!(fs::read_to_string(&mine)?, "my own notes, not an output");
+    assert!(other.is_file());
+    Ok(())
+}
+
+#[test]
+fn with_both_names_taken_nothing_is_saved_or_recorded() -> Test {
+    let run = started()?;
+    let view = run.engine.open_branch(WORK, PART_2)?;
+    let outside = tempfile::tempdir()?;
+    run.engine.choose_outputs_folder(WORK, outside.path())?;
+    for extension in ["html", "pdf"] {
+        let name = format!("ep3-harvest-festival-ch-05-iris-part-2.{extension}");
+        fs::write(outside.path().join(name), "mine")?;
+    }
+    let neither = run
+        .engine
+        .write_outputs(WORK, PART_2, &view.revision, "2026-12-12")?;
+    assert!(neither.files.is_empty() && !neither.recorded);
+    assert_eq!(neither.failed.len(), 2);
+    let shown = run.engine.reveal_path(&crate::RevealTarget::Outputs {
+        work_id: WORK.into(),
+        branch_id: PART_2.into(),
+    })?;
+    assert!(shown.ends_with("ep3-harvest-festival-ch-05-iris-part-2.html"));
     Ok(())
 }
 

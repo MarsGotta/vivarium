@@ -45,10 +45,10 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
         writeFileSync(path.join(space, WORK, 'notebook/decisions/la-marea.md'), '---\ntype: Decision\ntitle: La marea ya no se apunta\nx-vivarium-decided-on: "2026-12-12"\nx-vivarium-retired-phrases:\n  - la marea de los martes\nx-vivarium-state: decidida\n---\n\nIris ya no apunta las mareas.\n');
         await sizeViewport(browser, 1440, 900);
         await openNotebook(browser);
-        // Decisiones.dc.html draws each decision as a row: opened where it is, «Ir a la frase» leads to the notes.
+        // E114: a press on the decision's row shows it at the right, where «Ir a la frase» leads to the notes.
         await openRow(browser, 'La marea ya no se apunta');
         await eventually(() => browser.execute(() => {
-          const button = [...document.querySelectorAll('main .row[data-open] ki-button')].find((item) => item.textContent.trim() === 'Ir a la frase');
+          const button = [...document.querySelectorAll('main .vv-side ki-button')].find((item) => item.textContent.trim() === 'Ir a la frase');
           button?.click();
           return Boolean(button);
         }), Boolean, { message: 'the pending decision' });

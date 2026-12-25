@@ -35,6 +35,7 @@ pub use finder::{RevealTarget, SystemPane};
 pub use library::{FolderEntry, FolderEntryKind, FolderPreview, SpaceChoice};
 pub use links::{LinkAt, LinkRepairText};
 pub use notebook_marks::{DecisionMark, MarkedEntry};
+pub use notes::{NoteDraft, NotePage, NotePart};
 pub use outside_files::{OutsidePassage, OutsidePiece, OutsidePieceKind};
 pub use phone_ai::{Flushed, FlushedOne, Queued, QueuedKind};
 pub use phone_bring_in::{CopiedFolder, LeftFile, LeftWhy};
@@ -67,6 +68,7 @@ mod media_readers_tests;
 #[cfg(test)]
 mod media_tests;
 mod mentions;
+pub(crate) use mentions::{FileStamp, file_stamp};
 mod migration;
 #[cfg(test)]
 mod migration_labels_tests;
@@ -84,6 +86,9 @@ mod named_version;
 mod new_tree;
 mod notebook;
 mod notebook_marks;
+mod notes;
+#[cfg(test)]
+mod notes_tests;
 mod phone_ai;
 mod phone_arrived;
 mod phone_bring_in;
@@ -188,6 +193,7 @@ mod voice_tests;
 #[cfg(test)]
 mod where_we_are_tests;
 mod who_knows;
+mod work_search;
 pub use language_tools::UnknownNameCard;
 pub use mentions::PreviewRoot;
 pub use new_tree::{
@@ -920,6 +926,8 @@ pub struct Engine {
     phone: bool,
     /// The runs the Mac follows for phones, and the queue of the phone's own requests.
     phone_ai: Arc<phone_ai::PhoneAi>,
+    /// What the searches of the work keep between them.
+    search: Arc<crate::work_search::Memory>,
 }
 
 #[derive(Default)]
@@ -1037,6 +1045,7 @@ impl Engine {
             space_gate: Arc::default(),
             phone: false,
             phone_ai: Arc::default(),
+            search: Arc::default(),
         };
         engine.watch_quiet_chats();
         Ok(engine)

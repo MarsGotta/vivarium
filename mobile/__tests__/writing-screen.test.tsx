@@ -86,6 +86,11 @@ jest.mock('../src/review/addition', () => ({ Addition: () => null, AdditionLine:
 jest.mock('../src/review/close', () => ({ CycleClose: () => null }));
 jest.mock('../src/review/spelling-menu', () => ({ SpellingMenu: () => null }));
 jest.mock('../src/review/draft', () => ({ DraftAsk: () => null, DraftBlock: () => null }));
+// The header image has its own tests: the screen only draws it.
+jest.mock('../src/review/use-cover', () => ({ useCover: () => ({ held: { cover: null, file: null }, hush: () => undefined }) }));
+jest.mock('../src/review/use-outputs', () => ({ useOutputs: () => ({}) }));
+jest.mock('../src/screens/cover', () => ({ HeaderImage: () => null }));
+jest.mock('../src/screens/cover-popup', () => ({ CoverPopup: () => null }));
 jest.mock('../src/screens/Roots', () => ({ openRoot: () => undefined }));
 jest.mock('../src/screens/write-parts', () => ({ MetaLine: () => null, PartTitle: () => null, PrepareLine: () => null, Toolbar: () => null, WriteBar: () => null, useKeyboard: () => ({ shown: false, height: 0 }) }));
 jest.mock('../src/shell/phone', () => ({ NavBar: () => null }));

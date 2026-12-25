@@ -1,6 +1,7 @@
 // «Revisar»: one place for the whole review of a part. Above, what Vivarium sees by itself, without AI, with its fixes; below, the
 // readings the AI makes on the Mac when she asks. And the confirmation of publishing, which nothing here blocks.
 import { router } from 'expo-router';
+import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { agree, es, fill } from '@ui/copy/es';
 import type { Gender } from '@engine/bindings';
@@ -384,19 +385,28 @@ export function ReviewBody(props: ReviewBodyProps) {
 }
 
 /** What «Publicar» says before it marks the part: Vivarium publishes nothing, and what is still open blocks nothing. */
-export function PublishBody({ model, onCopy, onReview, onConfirm, notice }: { model: PublishModel; onCopy: Work; onReview: () => void; onConfirm: Work; notice: string | null }) {
+export function PublishBody({ model, onCopy, onReview, onConfirm, notice, takeaway }: {
+  model: PublishModel;
+  onCopy: Work;
+  onReview: () => void;
+  onConfirm: Work;
+  notice: string | null;
+  /** The HTML and PDF and the header image, between the copy and what is left open. */
+  takeaway?: ReactNode;
+}) {
   const p = usePalette();
   return (
     <View testID="publish-body" style={{ flexGrow: 1 }}>
       <Text style={{ marginHorizontal: 4, fontSize: 15, lineHeight: 21, color: p.ink2 }}>{es.publish.body}</Text>
       <View style={{ marginTop: 14 }}>
-        <WaitButton wide variant="secondary" icon="copy" label={`${es.cycle.copy} · ${model.reading}`} doing={es.cycle.copy} work={onCopy} testID="publish-copy" />
+        <WaitButton wide variant="secondary" icon="copy" label={`${words.copyText} · ${model.reading}`} doing={words.copyText} work={onCopy} testID="publish-copy" />
       </View>
       {notice ? (
         <Text testID="publish-notice" accessibilityLiveRegion="polite" style={{ marginTop: 8, marginHorizontal: 4, fontSize: 14, lineHeight: 20, color: p.ink2 }}>
           {notice}
         </Text>
       ) : null}
+      {takeaway}
       {model.open ? (
         <View testID="publish-open" style={{ marginTop: 14, padding: 14, borderRadius: 12, backgroundColor: p.raised, boxShadow: `0 0 0 1px ${p.line}` }}>
           <Text style={{ fontSize: 15, lineHeight: 21, fontWeight: '600', color: p.ink }}>{model.open}</Text>

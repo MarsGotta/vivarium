@@ -7,22 +7,26 @@
         <span class="vv-meta">{{ reading() }}</span>
       </div>
 
+      <!-- While the two versions are put to her there is nothing to take along, and the question stays in sight. -->
+      @if (!conflict()) {
+        <div class="outputs-box">
+          <vv-outputs-save [workId]="workId()" [branch]="branch()" [(busy)]="busy" />
+        </div>
+
+        @if (thumbnail(); as src) {
+          <div class="cover-line">
+            <img [src]="src" [alt]="coverAlt()" (error)="lost.set(true)" />
+            <span>{{ coverCopy.publishLine }}</span>
+            <ki-button variant="secondary" size="sm" (click)="showCover()">{{ coverCopy.reveal }}</ki-button>
+          </div>
+        }
+      }
+
       @if (openText(); as open) {
         <div class="open-box">
           <div class="open-text"><b>{{ open }}</b><span>{{ sinceText() }}</span></div>
           <ki-button variant="secondary" size="sm" [waits]="busy()" (click)="review.emit()">{{ copy.review }}</ki-button>
         </div>
-      }
-
-      @if (info()?.cover) {
-        <div class="cover-line">
-          <ki-icon name="image" aria-hidden="true" />
-          <span>{{ coverCopy.publishLine }}</span>
-          <ki-button variant="quaternary" size="sm" (click)="showCover()">{{ coverCopy.reveal }}</ki-button>
-        </div>
-        @if (coverOutOfPdf()) {
-          <span class="vv-meta" role="status">{{ coverCopy.notInPdf }}</span>
-        }
       }
 
       <div class="marking-box">
@@ -35,14 +39,11 @@
       @if (failureText(); as message) {
         <span class="body" role="status">{{ message }}</span>
       }
-      @if (notice(); as message) {
-        <span class="body" role="status">{{ message }}</span>
-      }
       @if (conflict()) {
         <vv-conflict-dialog [embedded]="true" (resolved)="cancel()" />
       }
     </div>
-    <ki-button slot="footer" class="outputs" variant="quaternary" size="sm" [waits]="busy()" (click)="saveOutputs()">{{ outputsLabel }}</ki-button>
+    <vv-toast [text]="notice()" icon="check" />
     <ki-button slot="footer" variant="quaternary" size="sm" autofocus [waits]="busy()" (click)="cancel()">{{ copy.cancel }}</ki-button>
     <ki-button slot="footer" variant="primary" size="sm" [waits]="busy()" (click)="confirm()">{{ copy.confirm }}</ki-button>
   </ki-dialog>

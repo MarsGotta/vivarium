@@ -1,5 +1,5 @@
 // gdd:docview-1 — The Semilla opens in its Vista, as DocSemilla draws it: its season, title and premise, its question, the two
-// people, its decisions as cards (decided, kept for the end, proposed) and «Notas»; no reading time, no «Punto de vista», no
+// people, its decisions as cards (decided, kept for the end, proposed) and «Sin clasificar»; no reading time, no «Punto de vista», no
 // Preparar card, and the panel closed (P5, P19).
 // gdd:docview-2 — «Texto» shows the editor with the document's text and no Markdown symbols; the choice is kept for that
 // document while the app runs, and another document still opens in its Vista.
@@ -7,7 +7,7 @@
 // holds exactly the new paragraph with every other byte as it was.
 // gdd:docview-4 — «Decidir» rewrites only that paragraph's marker; «Descartar» asks first with the paragraph's exact text and
 // then takes only that paragraph out of the file.
-// gdd:docview-5 — A paragraph the Vista does not recognise stays as the author wrote it, under «Notas».
+// gdd:docview-5 — A paragraph the Vista does not recognise stays as the author wrote it, under «Sin clasificar».
 // gdd:docview-7 — The Guía de práctica opens from the space menu in its Vista, its text out of sight until «Texto».
 //
 // gdd:docview-8 — A decision whose marker says no day shows the day the marker first appeared in the file's versions («3 oct,
@@ -75,7 +75,7 @@ test('docview-1 · the Semilla opens in its Vista with its season, title, questi
     assert.equal(view.swap, '', 'docview-1: a Semilla that says nothing of an earlier season draws no words between the two');
     assert.equal(view.watches, 'Si una decisión cambia, Vivarium busca en la obra lo que la contradice');
     // P5: a document of the work shows no reading time, no point of view and no Preparar card, and the panel opens closed.
-    // «Preparar para la vista» (P19) may stand above «Notas»: the card a part shows is what must not.
+    // «Preparar para la vista» (P19) may stand above «Sin clasificar»: the card a part shows is what must not.
     assert.ok(!/min de lectura|Punto de vista/.test(view.mainWords), 'docview-1: the Semilla shows a part\'s reading time or point of view');
     assert.equal(view.prepareCard, false, 'docview-1: the Semilla shows the Preparar card of a part');
     assert.equal(await page(browser, 'regionExists', 'panel'), false, 'docview-1: the panel is open beside the Semilla');
@@ -186,7 +186,8 @@ test('docview-4 · «Decidir» rewrites only the proposal\'s marker, and «Desca
   }
 });
 
-test('docview-5 · a paragraph the Vista does not recognise stays under «Notas», as the author wrote it', async () => {
+// Corrected for E62: the ending of the Vista is headed «Sin clasificar».
+test('docview-5 · a paragraph the Vista does not recognise stays under «Sin clasificar», as the author wrote it', async () => {
   const space = seededSpace();
   const app = await launchAt(space, NOW);
   try {
@@ -194,18 +195,18 @@ test('docview-5 · a paragraph the Vista does not recognise stays under «Notas�
     await openWork(browser);
     await openDocument(browser, 'Semilla');
     const view = await vistaOf(browser, 'docview-5: the Semilla in its Vista');
-    assert.ok(view.sections.some((section) => section.startsWith('Notas')), 'docview-5: the Vista has no «Notas»');
-    assert.ok(view.notes.includes(NOTE), `docview-5: «Notas» does not hold the paragraph: ${JSON.stringify(view.notes)}`);
-    assert.ok(view.notes.some((note) => note.includes('Hilo') && note.includes('Estado')), 'docview-5: the table is not under «Notas»');
+    assert.ok(view.sections.some((section) => section.startsWith('Sin clasificar')), 'docview-5: the Vista has no «Sin clasificar»');
+    assert.ok(view.notes.includes(NOTE), `docview-5: «Sin clasificar» does not hold the paragraph: ${JSON.stringify(view.notes)}`);
+    assert.ok(view.notes.some((note) => note.includes('Hilo') && note.includes('Estado')), 'docview-5: the table is not under «Sin clasificar»');
     assert.ok(!view.cards.some((card) => (card.body ?? '').includes('Aquí queda')), 'docview-5: the paragraph is drawn as a card');
-    assert.ok(!view.notes.some((note) => note.includes('**') || note.startsWith('#') || note.includes('| ---')), 'docview-5: «Notas» shows Markdown symbols');
+    assert.ok(!view.notes.some((note) => note.includes('**') || note.startsWith('#') || note.includes('| ---')), 'docview-5: «Sin clasificar» shows Markdown symbols');
   } finally {
     await app.close();
     removeSpace(space);
   }
 });
 
-test('docview-7 · the practice guide opens in its Vista from the space menu, its text under «Notas» and its editor out of sight until «Texto»', async () => {
+test('docview-7 · the practice guide opens in its Vista from the space menu, its text under «Sin clasificar» and its editor out of sight until «Texto»', async () => {
   const space = seededSpace();
   const app = await launchAt(space, NOW);
   try {
@@ -215,7 +216,7 @@ test('docview-7 · the practice guide opens in its Vista from the space menu, it
     await page(browser, 'click', 'Crear la guía', null);
     const view = await eventually(() => inView(browser, 'read'), (read) => read.view === 'vv-doc-guide-view' && read.notes.length > 0, { message: 'docview-7: the guide in its Vista' });
     assert.deepEqual(view.toggle, { Vista: true, Texto: false });
-    assert.ok(view.notes.some((note) => note.startsWith('Ahora')), `docview-7: the guide's text is not under «Notas»: ${JSON.stringify(view.notes)}`);
+    assert.ok(view.notes.some((note) => note.startsWith('Ahora')), `docview-7: the guide's text is not under «Sin clasificar»: ${JSON.stringify(view.notes)}`);
     await sleep(500);
     assert.equal((await inView(browser, 'read')).proseShown, false, 'docview-7: the guide\'s text shows in the editor under its Vista');
     await page(browser, 'click', 'Texto', null);

@@ -13,7 +13,7 @@ import { Toast } from './toast';
   selector: 'vv-applied-notice',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Toast],
-  template: '<vv-toast [text]="text()" [icon]="chat.applied() || kept() ? \'check\' : null" [action]="kept() && !kept()?.undo ? null : copy.undo" (acted)="undo()" />',
+  template: '<vv-toast [text]="text()" [icon]="chat.applied() ? \'check\' : kept()?.icon ?? null" [action]="kept() ? kept()!.action : copy.undo" (acted)="undo()" />',
 })
 export class AppliedNotice {
   protected readonly chat = inject(ChatStore);
@@ -30,7 +30,7 @@ export class AppliedNotice {
   protected undo(): void {
     const applied = this.chat.applied();
     if (applied) void this.chat.undo(applied.id, applied.conversationId);
-    else if (this.kept()) void this.notebook.undo();
+    else if (this.kept()) this.kept()?.act?.();
     else void this.chat.restoreDeleted();
   }
 }

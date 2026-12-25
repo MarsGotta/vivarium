@@ -1,5 +1,5 @@
-use std::fs;
 use std::path::{Component, Path, PathBuf};
+use std::{fs, io};
 
 use serde::Serialize;
 use vivarium_core::{Document, RootHeader, alias_in_name, field, normalize_name, quote, split};
@@ -95,6 +95,49 @@ impl OpenRoot {
 
     pub(crate) fn source(&self) -> &str {
         self.document.source()
+    }
+
+    /// What the root says, for the search of the work: its summary, the state its header gives and each value of its
+    /// card as words. A value the card takes from the text's own data sheet is left to the text.
+    pub(crate) fn searched(&self, types: &[RootType]) -> Searched<'_> {
+        let header = self.header();
+        let mut summary = summary(&self.id, header.as_ref(), types, self.revision.clone());
+        if summary.malformed {
+            summary.name = named(&summary.name, self.document.source());
+        }
+        let mut values = Vec::new();
+        if let Some(header) = header.as_ref() {
+            values = self.fields(&summary, header, types);
+            values.extend(own_fields(header));
+        }
+        Searched {
+            fields: values
+                .into_iter()
+                .filter(|value| !value.from_text)
+                .flat_map(|value| self.said(value))
+                .collect(),
+            status: header.as_ref().map(|header| header.status().to_owned()),
+            summary,
+            document: &self.document,
+        }
+    }
+
+    /// The lines of one value of the card: each one with its field's key and label.
+    fn said(&self, value: RootValue) -> Vec<(String, String, String)> {
+        let separator = value.field.separator.as_deref().unwrap_or(" · ");
+        let rows = value.records.iter().map(|row| {
+            let cells: Vec<&str> = row.iter().map(|cell| cell.label.as_str()).collect();
+            let mut held = cells;
+            held.retain(|cell| !cell.is_empty());
+            held.join(separator)
+        });
+        let plain = value
+            .values
+            .iter()
+            .map(|one| self.reference_name(one).unwrap_or_else(|| one.clone()));
+        rows.chain(plain)
+            .map(|line| (value.field.key.clone(), value.field.label.clone(), line))
+            .collect()
     }
 
     pub(crate) fn view(&self, types: &[RootType]) -> RootView {
@@ -778,6 +821,83 @@ impl RootSource {
             &[],
             store::hash(self.source.as_bytes()),
         )
+    }
+}
+
+/// A root as the search of the work reads it.
+pub(crate) struct Searched<'a> {
+    pub(crate) summary: RootSummary,
+    pub(crate) status: Option<String>,
+    pub(crate) fields: Vec<(String, String, String)>,
+    pub(crate) document: &'a Document,
+}
+
+/// Every root file of a work for its search, read through the held directory: what the navigator would list,
+/// and apart, the ids of the files and folders that cannot be read.
+pub(crate) fn search_files(
+    work: &store::Directory,
+    types: &[RootType],
+) -> (Vec<OpenRoot>, Vec<String>) {
+    let mut found = (Vec::new(), Vec::new());
+    walk_search(work, types, Path::new(DIRECTORY), &mut found);
+    found.0.sort_by(|left, right| left.id.cmp(&right.id));
+    found
+}
+
+fn walk_search(
+    work: &store::Directory,
+    types: &[RootType],
+    folder: &Path,
+    found: &mut (Vec<OpenRoot>, Vec<String>),
+) {
+    let entries = match work.entries(folder) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return,
+        Err(_) => {
+            found.1.push(folder.to_string_lossy().into_owned());
+            return;
+        }
+    };
+    for (name, directory) in entries {
+        let path = folder.join(&name);
+        if !visible_component(Component::Normal(&name)) {
+            continue;
+        }
+        if directory && !is_assets_folder(&path) {
+            walk_search(work, types, &path, found);
+        } else if !directory && concept(&path) {
+            search_file(work, types, &path, found);
+        }
+    }
+}
+
+fn search_file(
+    work: &store::Directory,
+    types: &[RootType],
+    path: &Path,
+    found: &mut (Vec<OpenRoot>, Vec<String>),
+) {
+    let Some(id) = path.to_str() else {
+        return;
+    };
+    let Ok(bytes) = work.read(path) else {
+        found.1.push(id.to_owned());
+        return;
+    };
+    if std::str::from_utf8(&bytes).is_err() {
+        found.1.push(id.to_owned());
+        return;
+    }
+    let text = String::from_utf8_lossy(&bytes);
+    let header = RootHeader::read(split(&text).front);
+    let replaced = header.as_ref().and_then(supersession).is_some();
+    let listed = header.is_some()
+        || RootHeader::is_candidate(&text)
+        || sits_in_a_type_folder(id, &text, types);
+    if listed && !replaced {
+        found
+            .0
+            .push(OpenRoot::holding(work.path(), id.to_owned(), &bytes));
     }
 }
 

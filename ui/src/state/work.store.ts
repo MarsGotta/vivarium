@@ -796,6 +796,33 @@ export class WorkStore {
     return refused ?? (written ? null : 'nothing');
   }
 
+  /**
+   * Gives the open part back the header image it had. `read` is the part as it was read when the change was made: another reading
+   * since then is what came from outside, and nothing is undone over it.
+   */
+  async restoreCover(cover: PartCoverView, read: object | null): Promise<'done' | 'outside' | 'failed'> {
+    const work = this.work();
+    const loaded = this.loaded();
+    if (!work || !loaded || this.reading()) return 'failed';
+    if (loaded !== read) return 'outside';
+    let done = false;
+    let outside = false;
+    await this.withSettledEditor(async () => {
+      try {
+        const receipt = await this.engine.restorePartCover(work.id, loaded.view.id, cover, loaded.revision);
+        loaded.revision = receipt.revision;
+        loaded.cover.set(receipt.cover);
+        done = true;
+        void this.loadVersions();
+      } catch (error) {
+        outside = error instanceof EngineError && error.code === 'externalEditConflict';
+      }
+    }, 'keepTyping');
+    if (outside) await this.refreshAfterWriteConflict(work.id, loaded.view.id);
+    if (done) return 'done';
+    return outside || this.conflict() !== null ? 'outside' : 'failed';
+  }
+
   /** Says what the header image shows (empty takes the words away). */
   async describeCover(alt: string): Promise<boolean> {
     const work = this.work();
@@ -940,26 +967,17 @@ export class WorkStore {
    * Writes the HTML and the PDF of the saved part to the outputs folder, asking for the folder first when
    * the author has not chosen one.
    */
-  async saveOutputs(workId: string, branchId: string): Promise<OutputsReceipt | 'cancelled' | 'outside' | 'inside' | 'failed'> {
+  async saveOutputs(workId: string, branchId: string, ask: boolean): Promise<OutputsReceipt | 'cancelled' | 'outside' | 'inside' | 'failed'> {
     const loaded = this.loadedBranch(workId, branchId);
     if (!loaded?.view.publishable) return 'failed';
     const settled = await this.settle();
     if (this.loadedBranch(workId, branchId) !== loaded) return 'outside';
     if (!settled) return this.scheduler.waitingForConflict ? 'outside' : 'failed';
     try {
-      const chosen = await this.engine.outputsFolder(workId) ?? await this.engine.chooseOutputsFolder(workId);
+      const chosen = ask ? await this.engine.chooseOutputsFolder(workId) : await this.engine.outputsFolder(workId);
       return chosen === null ? 'cancelled' : await this.engine.writeOutputs(workId, branchId, loaded.revision);
     } catch (error) {
       return outputsFailure(error);
-    }
-  }
-
-  /** Asks for another outputs folder. The folder it names, or null when the author closes the panel. */
-  async chooseOutputsFolder(workId: string): Promise<string | null> {
-    try {
-      return await this.engine.chooseOutputsFolder(workId);
-    } catch {
-      return null;
     }
   }
 

@@ -1,9 +1,9 @@
-import { ChangeDetectionStrategy, Component, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
 import { KiButton, KiDialog, KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { BranchView, PublishInfo } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
-import { outputsNotice } from '../../rules/outputs';
+import { askedAnew, mediaUrl } from '../../engine/media';
 import { copyNotice, joinWith, publishWords } from '../../rules/phrases';
 import { changedLine } from '../../rules/review';
 import { countLine } from '../../rules/norm';
@@ -12,17 +12,21 @@ import { NormStore } from '../../state/norm.store';
 import { ReadingStore } from '../../state/reading.store';
 import { WorkStore } from '../../state/work.store';
 import { ConflictDialog } from './conflict-dialog';
+import { OutputsSave } from './outputs-save';
+import { Toast } from './toast';
 import { ActionButton, type ActionOutcome } from '../../shared/action-button';
 import { Waits } from '../../shared/waits';
 
 /** How many facts the dialog names before it says how many more there are. */
 const MOST_FACTS = 3;
+/** How long the notice of a copy stays, as the one of the title bar. */
+const NOTICE_MS = 5_000;
 
 /** The confirmation and its publication details, as drawn in Publicar.dc.html. */
 @Component({
   selector: 'vv-publish-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiDialog, KiIcon, ActionButton, ConflictDialog, Waits],
+  imports: [KiButton, KiDialog, KiIcon, ActionButton, ConflictDialog, OutputsSave, Toast, Waits],
   templateUrl: './publish-dialog.html',
   styleUrl: './publish-dialog.css',
 })
@@ -43,10 +47,10 @@ export class PublishDialog {
   protected readonly copy = es.publish;
   protected readonly closeLine = es.publish.cycleClose;
   protected readonly copyLabel = es.cycle.copy;
-  protected readonly outputsLabel = es.outputs.button;
   protected readonly coverCopy = es.cover;
   protected readonly info = signal<PublishInfo | null>(null);
   protected readonly notice = signal<string | null>(null);
+  private noticeTimer: ReturnType<typeof setTimeout> | undefined;
   protected readonly failure = signal<'outside' | 'failed' | null>(null);
   protected readonly busy = signal(false);
   protected readonly conflict = computed(() => this.failure() === 'outside' && this.store.conflict() !== null);
@@ -85,6 +89,7 @@ export class PublishDialog {
 
   constructor() {
     afterNextRender(() => void this.loadInfo());
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.noticeTimer));
   }
 
   private async loadInfo(): Promise<void> {
@@ -97,35 +102,36 @@ export class PublishDialog {
     }
   }
 
-  /** What was copied is told in the dialog; why it could not be, beside its button. */
+  /** What was copied is told in the passing notice; why it could not be, beside its button. */
   protected readonly copyToClipboard = async (): Promise<ActionOutcome> => {
-    this.notice.set(null);
+    this.say(null);
     const branch = this.branch();
     const result = await this.store.copyForPublishing(this.workId(), branch.id);
-    const words = copyNotice(branch, result);
+    const words = copyNotice(branch, result, this.thumbnail() !== null);
     if (typeof result === 'string') return words;
-    this.notice.set(words);
+    this.say(words);
     return null;
   };
 
-  /** A header image the PDF cannot hold (a SVG has no rasteriser here, an AVIF no decoder): only the HTML carries it. */
-  protected readonly coverOutOfPdf = computed(() => /\.(svg|avif)$/i.test(this.info()?.cover?.path ?? ''));
+  private say(words: string | null): void {
+    clearTimeout(this.noticeTimer);
+    this.notice.set(words);
+    if (words) this.noticeTimer = setTimeout(() => this.notice.set(null), NOTICE_MS);
+  }
+
+  /** The address of the part's header image, when it names one that is there. */
+  protected readonly thumbnail = computed(() => {
+    const cover = this.info()?.cover;
+    const src = cover ? askedAnew(mediaUrl(this.workId(), this.branch().id, cover.path)) : null;
+    return this.lost() ? null : src;
+  });
+  protected readonly coverAlt = computed(() => this.info()?.cover?.alt ?? '');
+  /** A header image that did not load is not there: there is nothing to upload. */
+  protected readonly lost = signal(false);
 
   /** The header image of the part is uploaded by hand where she publishes: the Finder shows where its file is. */
   protected showCover(): void {
     void this.engine.revealInFinder({ kind: 'partCover', workId: this.workId(), branchId: this.branch().id }).catch(() => undefined);
-  }
-
-  protected async saveOutputs(): Promise<void> {
-    if (this.busy()) return;
-    this.busy.set(true);
-    this.notice.set(null);
-    try {
-      const branch = this.branch();
-      this.notice.set(outputsNotice(branch, await this.store.saveOutputs(this.workId(), branch.id)));
-    } finally {
-      this.busy.set(false);
-    }
   }
 
   protected async confirm(): Promise<void> {

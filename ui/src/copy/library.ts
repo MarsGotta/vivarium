@@ -204,7 +204,7 @@ export const libraryCopy = {
     practiceError: 'No se ha podido abrir la guía de práctica.',
   },
   bringIn: {
-    title: 'Importar árbol',
+    title: 'Importar un árbol',
     space: {
       title: 'Esto es lo que hay en tu espacio',
       intro: 'Nada se escribe hasta que confirmes, y antes de cada obra se guarda una versión.',

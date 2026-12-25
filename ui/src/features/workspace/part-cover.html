@@ -1,0 +1,60 @@
+@if (holds()) {
+  @if (covers.failure(); as failure) {
+    <div class="vv-cover-note" role="alert">
+      <span>{{ words(failure) }}</span>
+      <ki-button variant="quaternary" size="xs" (click)="mend(failure)">{{ failure.again ? copy.retry : copy.chooseOther }}</ki-button>
+    </div>
+  }
+  @if (covers.saving()) {
+    <div class="vv-cover-box" role="status" aria-busy="true"><ki-spinner size="sm" [label]="copy.saving" />{{ copy.saving }}</div>
+  } @else if (box()) {
+    @if (covers.over()) {
+      <div class="vv-cover-box over">{{ copy.dropHere }}</div>
+    } @else {
+      <div class="vv-cover-box">
+        <ki-icon name="image" aria-hidden="true" />{{ copy.prompt }}
+        <ki-button #chooser variant="secondary" size="xs" (click)="choose()">{{ copy.chooseFile }}</ki-button>
+        <ki-icon-button class="close" variant="quaternary" size="xs" [label]="copy.cancel" (click)="covers.boxOpen.set(false)"><ki-icon name="x" /></ki-icon-button>
+      </div>
+    }
+  } @else if (cover(); as cover) {
+    <figure class="vv-part-cover">
+      @if (missing()) {
+        <div class="vv-cover-note">
+          <span>{{ copy.missing }}</span>
+          @if (covers.takes()) {
+            <ki-button variant="quaternary" size="xs" (click)="choose()">{{ copy.find }}</ki-button>
+            <ki-button variant="quaternary" size="xs" (click)="covers.remove()">{{ copy.remove }}</ki-button>
+          }
+        </div>
+      } @else {
+        <div class="frame">
+          <img [src]="src()" [alt]="cover.alt ?? ''" draggable="false" (error)="broken()" />
+          <div class="acts" role="toolbar" [attr.aria-label]="copy.actions">
+            @if (covers.takes()) {
+              <ki-button variant="quaternary" size="xs" (click)="covers.openBox()">{{ copy.change }}</ki-button>
+              <ki-button #describe variant="quaternary" size="xs" (click)="covers.describing.set(!covers.describing())">{{ copy.describe }}</ki-button>
+            }
+            <ki-button variant="quaternary" size="xs" (click)="reveal()">{{ copy.reveal }}</ki-button>
+            @if (covers.takes()) {
+              <ki-button variant="quaternary" size="xs" (click)="covers.remove()">{{ copy.remove }}</ki-button>
+            }
+          </div>
+          @if (covers.describing()) {
+            <vv-cover-description (closed)="closeDescription()" />
+          }
+        </div>
+      }
+      @if (covers.over()) {
+        <div class="vv-cover-box over on-top">{{ copy.dropHere }}</div>
+      }
+    </figure>
+  } @else if (covers.takes() && !covers.failure()) {
+    <div class="vv-cover-add">
+      <div>
+        <ki-button variant="quaternary" size="xs" (click)="covers.openBox()"><ki-icon slot="start" name="image" />{{ copy.add }}</ki-button>
+      </div>
+    </div>
+  }
+}
+<vv-toast [text]="covers.notice()?.text ?? null" icon="check" [action]="covers.notice()?.undo ? copy.undo : null" (acted)="covers.notice()?.undo?.()" />

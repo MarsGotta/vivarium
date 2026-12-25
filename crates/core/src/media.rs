@@ -13,6 +13,8 @@ pub const MAX_MEDIA_BYTES: usize = 50 * 1024 * 1024;
 const ASSETS_SUFFIX: &str = ".assets";
 
 const IMAGES: [&str; 7] = ["png", "jpg", "jpeg", "gif", "webp", "avif", "svg"];
+/// The formats a header image may be added in. HEIC is kept as it is: the system shows it.
+const HEADER_IMAGES: [&str; 7] = ["png", "jpg", "jpeg", "gif", "webp", "heic", "heif"];
 const AUDIO: [&str; 5] = ["m4a", "mp3", "wav", "aac", "ogg"];
 const VIDEO: [&str; 4] = ["mp4", "m4v", "mov", "webm"];
 
@@ -64,7 +66,9 @@ pub fn media_kind(path: &str) -> Option<MediaKind> {
 }
 
 /// The type a browser needs to play a media file: what each extension is.
-const MIME_TYPES: [(&str, &str); 16] = [
+const MIME_TYPES: [(&str, &str); 18] = [
+    ("heic", "image/heic"),
+    ("heif", "image/heif"),
     ("png", "image/png"),
     ("jpg", "image/jpeg"),
     ("jpeg", "image/jpeg"),
@@ -114,6 +118,35 @@ pub fn check_import(file_name: &str, length: usize) -> Result<MediaKind, Refusal
         return Err(Refusal::TooBig);
     }
     Ok(kind)
+}
+
+/// Whether a path names a picture in one of the formats a header image is added in.
+#[must_use]
+pub fn is_header_image(path: &str) -> bool {
+    extension(path).is_some_and(|extension| HEADER_IMAGES.contains(&extension.as_str()))
+}
+
+/// Whether a path may stand as a header image: a format it is added in, or any picture a part was given before (SVG, AVIF).
+#[must_use]
+pub fn shows_as_header(path: &str) -> bool {
+    is_header_image(path) || media_kind(path) == Some(MediaKind::Image)
+}
+
+/// Whether a picture of this name and size may be added as a header image.
+///
+/// # Errors
+/// The reason, when it is not one of the formats, is empty, over the cap or has no name.
+pub fn check_header_image(file_name: &str, length: usize) -> Result<(), Refusal> {
+    if extension(file_name).is_none() {
+        return Err(Refusal::Nameless);
+    }
+    if !is_header_image(file_name) || length == 0 {
+        return Err(Refusal::Unsupported);
+    }
+    if length > MAX_MEDIA_BYTES {
+        return Err(Refusal::TooBig);
+    }
+    Ok(())
 }
 
 /// Whether a file of any format may be attached to a document. It is only kept beside it, never opened,
@@ -190,7 +223,7 @@ pub fn is_showable(path: &str) -> bool {
         && path
             .split('/')
             .all(|part| !part.is_empty() && !part.starts_with('.'))
-        && media_kind(path).is_some()
+        && (media_kind(path).is_some() || is_header_image(path))
 }
 
 /// A line of a document that is a picture, a sound or a film: a standalone image
@@ -683,5 +716,31 @@ mod tests {
             with_media_stand_ins(text),
             "Antes.\n\n[imagen: Nora en la ventana]\n\n[audio: Su voz]\n\n[vídeo: Rodaje]\n[imagen]\n"
         );
+    }
+
+    /// E107, E108: a header image takes five formats, HEIC among them, which a document's own pictures still refuse.
+    #[test]
+    fn a_header_image_takes_its_own_formats() {
+        for name in [
+            "a.JPG", "a.jpeg", "a.png", "a.gif", "a.webp", "a.heic", "a.HEIF",
+        ] {
+            assert_eq!(check_header_image(name, 10), Ok(()), "{name}");
+            assert!(is_showable(&format!("part.assets/{name}")), "{name}");
+        }
+        for name in ["a.svg", "a.avif", "a.mp3", "a.pdf", "a.txt"] {
+            assert_eq!(
+                check_header_image(name, 10),
+                Err(Refusal::Unsupported),
+                "{name}"
+            );
+        }
+        assert!(shows_as_header("a.svg") && shows_as_header("a.avif"));
+        assert_eq!(check_header_image("a.png", 0), Err(Refusal::Unsupported));
+        assert_eq!(
+            check_header_image("a.png", MAX_MEDIA_BYTES + 1),
+            Err(Refusal::TooBig)
+        );
+        assert_eq!(media_kind("a.heic"), None);
+        assert_eq!(mime_type("a.heic"), "image/heic");
     }
 }

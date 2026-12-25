@@ -14,6 +14,8 @@ export class WorkspaceViews {
   readonly canonOpen = signal(false);
   readonly knowledgeOpen = signal(false);
   readonly calendarOpen = signal(false);
+  /** «Buscar en toda la obra». */
+  readonly searchOpen = signal(false);
   /**
    * Whether a view or one of the author's pages (Guía de práctica, Tu voz) stands in the centre, over the place the author
    * was in. The lateral then marks only that view's entry, or none when the page has no entry (PropLateral: one selected row).

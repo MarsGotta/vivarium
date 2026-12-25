@@ -1,0 +1,9 @@
+:host { display: contents; }
+
+/* The list scrolls on its own, beside the detail, so that neither moves the other (Decisiones, Revisiones). */
+.sheet { flex: 1 1 0; min-width: 0; overflow-y: auto; box-sizing: border-box; padding: 36px 32px min(96px, 25vh); scrollbar-width: thin; scrollbar-color: var(--vv-line-2) transparent; }
+/* Closed, the list keeps the place it had beside the detail: nothing moves under her. */
+.sheet[data-alone] { padding-right: calc(32px + 340px); }
+.column { max-width: min(760px, max(var(--vv-editor-measure, 760px), 640px)); margin: 0 auto; }
+.detail-body { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--vv-line); font-size: 13px; line-height: 21px; color: var(--vv-ink-2); }
+.detail-body p { margin: 0; }

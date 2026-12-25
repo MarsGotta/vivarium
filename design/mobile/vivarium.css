@@ -752,3 +752,20 @@
 .vv-dlg p { margin: 0; }
 .vv-dlg-f { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 .vv-dark .vv-sk { background: var(--vv-line-2); }
+
+/* ── Buscar en toda la obra y Notas ──────────────────────────────────────── */
+.vv-hit { background: rgba(var(--vv-moss-rgb), 0.2); border-radius: 3px; color: inherit; font-weight: 600; }
+.vv-find { display: flex; align-items: center; gap: 10px; min-height: 48px; box-sizing: border-box; padding: 0 8px 0 14px; border: 1px solid var(--vv-line-2); border-radius: 12px; background: var(--vv-raised); font-size: 16px; color: var(--vv-ink); }
+.vv-find:focus-within, .vv-find[data-on] { border-color: var(--vv-moss); box-shadow: 0 0 0 3px var(--vv-moss-tint); }
+.vv-find > ki-icon { width: 18px; height: 18px; flex: none; color: var(--vv-ink-3); }
+.vv-find input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; color: inherit; padding: 0; }
+.vv-find input::-webkit-search-cancel-button { display: none; }
+.vv-back { display: flex; align-items: center; gap: 4px; min-height: 40px; box-sizing: border-box; padding: 0 10px; border-bottom: 1px solid var(--vv-line); background: var(--vv-panel); font-size: 13px; color: var(--vv-ink-2); }
+/* Una conversación guardada: quién habla se ve por el sitio y por el nombre */
+.vv-talk { display: flex; flex-direction: column; gap: 18px; font-size: 15px; line-height: 24px; }
+.vv-talk p { margin: 0; }
+.vv-talk small { display: block; margin-bottom: 4px; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--vv-ink-3); }
+.vv-talk > [data-q] { align-self: flex-end; max-width: 78%; }
+.vv-talk > [data-q] small { text-align: right; }
+.vv-talk > [data-q] > div { padding: 10px 14px; border-radius: 14px 14px 4px 14px; background: var(--vv-sunk); }
+.vv-dark .vv-hit { background: rgba(var(--vv-moss-rgb), 0.38); }

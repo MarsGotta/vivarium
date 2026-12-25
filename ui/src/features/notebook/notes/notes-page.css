@@ -1,0 +1,31 @@
+/* The list at the left and the note at the right, each with its own scroll (Notas). */
+:host { display: flex; flex: 1 1 0; min-width: 0; min-height: 0; }
+.list { flex: 0 1 452px; min-width: 260px; box-sizing: border-box; overflow-y: auto; border-right: 1px solid var(--vv-line); padding: 32px 28px; scrollbar-width: thin; scrollbar-color: var(--vv-line-2) transparent; }
+h1 { margin: 0; font-family: var(--vv-font-prose); font-size: 32px; line-height: 40px; font-weight: 500; }
+.hint { margin: 6px 0 0; font-size: 14px; line-height: 22px; color: var(--vv-ink-2); }
+.write { display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; min-height: 44px; margin-top: 20px; padding: 0 14px; border: 1px solid var(--vv-line); border-radius: 12px; background: var(--vv-raised); font-size: 14px; color: var(--vv-ink-3); }
+.write:hover { border-color: var(--vv-line-2); }
+.write ki-icon { width: 16px; height: 16px; color: var(--vv-moss); }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0 10px; }
+.filters .vv-chip { cursor: pointer; }
+.wait { margin-top: 16px; }
+.rows { margin-top: 10px; }
+.filters + .rows { margin-top: 0; }
+.row { display: block; width: calc(100% + 28px); box-sizing: border-box; margin: 0 -14px; padding: 12px 14px; border: 1px solid transparent; border-top-color: var(--vv-line); font-size: 14px; line-height: 20px; }
+.row:hover { background: var(--vv-panel); }
+.row b { display: block; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.row[aria-current] { border-color: var(--vv-line-2); border-radius: 12px; background: var(--vv-raised); }
+.row[aria-current] + .row { border-top-color: transparent; }
+.row small { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 12px; line-height: 18px; color: var(--vv-ink-3); }
+.row small ki-icon { width: 13px; height: 13px; flex: none; }
+.day { flex: none; }
+.line { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+.open { display: flex; flex-direction: column; flex: 999 1 420px; min-width: 0; }
+vv-note-view { flex: 1 1 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--vv-line-2) transparent; }
+.nothing { display: flex; flex-direction: column; justify-content: center; height: 100%; max-width: 320px; margin: 0 auto; padding: 0 16px; font-size: 14px; line-height: 22px; }
+.nothing ki-icon { width: 20px; height: 20px; margin-bottom: 10px; color: var(--vv-ink-3); }
+.nothing b { font-size: 15px; font-weight: 600; }
+.nothing span { color: var(--vv-ink-2); }
+.unreadable { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; padding: 52px 32px; }
+.unreadable p { flex-basis: 100%; margin: 0 0 6px; font-size: 13px; line-height: 20px; color: var(--vv-ink-2); }

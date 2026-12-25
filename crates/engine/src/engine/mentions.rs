@@ -222,7 +222,8 @@ impl Engine {
     /// If the work or its root index cannot be read.
     pub fn project_health(&self, work_id: &str) -> Result<Vec<crate::HealthFinding>, EngineError> {
         let Ok(open) = self.index_work(work_id) else {
-            return self.read_health(work_id);
+            let findings = self.with_missing_covers(work_id, self.read_health(work_id)?)?;
+            return Ok(self.with_unreadable_notes(work_id, findings));
         };
         // What the index holds decides whether it is behind the files.
         let sources = || self.work_sources(&open, Cache::state(&open.directory));
@@ -230,7 +231,57 @@ impl Engine {
             .kept
             .findings
             .get(sources, || self.read_health(work_id))?;
-        Ok(self.with_unreadable(work_id, findings))
+        let findings = self.with_unreadable(work_id, self.with_missing_covers(work_id, findings)?);
+        Ok(self.with_unreadable_notes(work_id, findings))
+    }
+
+    /// Adds the notes of the notebook that cannot be read, which no index keeps.
+    fn with_unreadable_notes(
+        &self,
+        work_id: &str,
+        mut findings: Vec<crate::HealthFinding>,
+    ) -> Vec<crate::HealthFinding> {
+        let notes = || -> Result<_, EngineError> {
+            let path = self.work(work_id)?;
+            let config = self.notebook_config(&path)?;
+            let work = store::Directory::open(&path)?;
+            Ok(crate::notebook::unreadable_notes(&work, &config))
+        };
+        for note in notes().unwrap_or_default() {
+            let said = findings.iter().any(|found| {
+                matches!(found, crate::HealthFinding::Unreadable { id, .. } if *id == note.id)
+            });
+            if !said {
+                findings.push(crate::HealthFinding::Unreadable {
+                    place: PlaceKind::Entry,
+                    id: note.id,
+                    title: note.title,
+                });
+            }
+        }
+        findings
+    }
+
+    /// Adds the header images that parts name and that are not there. It is asked of the disk every time: a picture deleted outside
+    /// changes no text, so nothing the index keeps would tell.
+    fn with_missing_covers(
+        &self,
+        work_id: &str,
+        mut findings: Vec<crate::HealthFinding>,
+    ) -> Result<Vec<crate::HealthFinding>, EngineError> {
+        let work = self.work(work_id)?;
+        let directory = store::Directory::open(&work)?;
+        let nodes = crate::tree::scan_open(&directory, &self.work_kit(&work));
+        findings.extend(
+            nodes
+                .into_iter()
+                .filter(|node| super::part_cover::cover_is_missing(&directory, &node.id))
+                .map(|node| crate::HealthFinding::MissingCover {
+                    branch_id: node.id,
+                    title: node.label,
+                }),
+        );
+        Ok(findings)
     }
 
     fn read_health(&self, work_id: &str) -> Result<Vec<crate::HealthFinding>, EngineError> {
@@ -518,9 +569,9 @@ struct Rules {
 }
 
 // Include inode and change time to catch replacements and edits that keep their modification time.
-pub(super) type FileStamp = (u64, u64, i64, i64, i64, i64);
+pub(crate) type FileStamp = (u64, u64, i64, i64, i64, i64);
 
-pub(super) fn file_stamp(meta: &Metadata) -> FileStamp {
+pub(crate) fn file_stamp(meta: &Metadata) -> FileStamp {
     (
         meta.ino(),
         meta.len(),

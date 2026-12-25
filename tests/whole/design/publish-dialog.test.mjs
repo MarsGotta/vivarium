@@ -1,6 +1,8 @@
 // gdd:publish-12 — The publish dialog looks as Publicar.dc.html (and its Oscuro twin) draws it over the editor, with this part's own
 // reading time and open comments, and close-24's line about the cycle close. One line is not the board's: the author decided on 25
 // December that no publishing platform is named, so «Hazlo en Wattpad» is «Hazlo donde sueles publicar» (owner-decisions.md).
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
 import { commentsOf, makePublishSpace, openDialogFromTitleBar, openPart2, publishEnv } from '../support/publish.mjs';
 import { boards } from '../support/same-words.mjs';
@@ -25,3 +27,13 @@ boards('publish-12 · the publish dialog', inPart, [
       'Vivarium no publica por ti. Hazlo donde sueles publicar y vuelve aquí para marcarla.'],
   },
 ]);
+
+test('publish-12 · the publish dialog is as wide as the board draws it: 540 of content inside 24 of padding', () =>
+  inPart('light', async ({ browser }) => {
+    await openDialogFromTitleBar(browser);
+    const width = await browser.execute(() => {
+      const dialog = document.querySelector('vv-publish-dialog ki-dialog');
+      return Math.round(dialog.querySelector('.content').getBoundingClientRect().width);
+    });
+    assert.equal(width, 540);
+  }));

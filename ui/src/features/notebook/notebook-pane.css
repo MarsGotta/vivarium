@@ -25,6 +25,17 @@
   gap: 24px;
 }
 
+/* Decisiones and Revisiones fill the place: their list and, at its right, the detail, each with its own scroll. */
+.notebook-paper.own {
+  display: flex;
+  overflow: hidden;
+  padding: 0;
+}
+
+.own > .notebook-card {
+  display: contents;
+}
+
 /* The page of one section keeps the drawing's rhythm: the header, then the list sixteen points below. */
 .notebook-card.page {
   gap: 16px;

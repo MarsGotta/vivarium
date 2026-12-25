@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>iPad · P10 Marcar como publicada</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<link rel="stylesheet" href="vivarium-movil.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}
+ki-button{white-space:nowrap;flex:none}
+.vm-leaf{background:var(--vv-leaf);border-radius:2px;box-shadow:0 2px 0 -1px var(--vv-hilo-2)}
+.vm-meta{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--vv-ink-3);margin:2px 0 14px}
+.vm-prep{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;margin:0 0 16px;border-radius:10px;background:var(--vv-moss-wash);font-size:14px;color:var(--vv-ink-2)}
+.vm-prep ki-icon{width:16px;height:16px;color:var(--vv-moss);flex:none}
+.vm-prep b{font-weight:600;color:var(--vv-ink)}
+.vm-tool{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:56px;padding:4px 0;border:0;background:none;font:500 10px var(--vv-font-ui);color:var(--vv-ink-2)}
+.vm-tool ki-icon{width:22px;height:22px}
+.vm-tool[data-on]{color:var(--vv-moss)}
+.vm-ptitle{margin:4px 0 2px;font-family:var(--vv-font-prose);font-size:26px;line-height:32px;font-weight:500}
+.vm-msg{max-width:88%;padding:10px 14px;border-radius:18px;font-size:15px;line-height:21px;margin-bottom:8px}
+.vm-msg[data-me]{margin-left:auto;background:var(--vv-moss);color:var(--vv-on-accent);border-bottom-right-radius:6px}
+.vm-msg:not([data-me]){background:var(--vv-raised);box-shadow:0 0 0 1px var(--vv-line);border-bottom-left-radius:6px}
+.vm-prop{border-radius:12px;background:var(--vv-raised);box-shadow:0 0 0 1px var(--vv-line);padding:12px 14px;margin-bottom:8px}
+.vm-prop h4{margin:0;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;color:var(--vv-ink-3)}
+.vm-prop p{margin:6px 0 0;font-size:15px;line-height:21px}
+.vm-prop del{color:var(--vv-ink-3);text-decoration-color:var(--vv-del-line)}
+.vm-prop ins{text-decoration:none;background:var(--vv-moss-tint);color:var(--vv-moss-ink);border-radius:3px;padding:0 2px}
+.vm-input{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;padding:0 6px 0 16px;border-radius:22px;background:var(--vv-raised);box-shadow:0 0 0 1px var(--vv-line-2);font-size:16px;color:var(--vv-ink-3);box-sizing:border-box}
+.vm-input span{flex:1}
+.vm-com{padding:14px 16px;border-top:1px solid var(--vv-line)}
+.vm-com:first-child{border-top:0}
+.vm-com header{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--vv-ink-3)}
+.vm-com blockquote{margin:8px 0 0;padding-left:10px;border-left:3px solid var(--vv-hilo-2);font-family:var(--vv-font-prose);font-size:15px;line-height:22px;color:var(--vv-ink-2)}
+.vm-com p{margin:6px 0 0;font-size:15px;line-height:21px}
+.vm-com .vm-acts{display:flex;gap:6px;margin-top:10px}
+.vm-draft{border-radius:12px;border:1.5px dashed var(--vv-moss-line);background:var(--vv-moss-wash);padding:12px 14px 4px;margin:0 0 14px}
+.vm-draft-n{font-family:var(--vv-font-ui);font-size:13px;line-height:19px;color:var(--vv-ink-2);margin-bottom:8px}
+.vm-draft-n b{color:var(--vv-moss-ink);font-weight:600}
+.vm-draft .vm-prose p{color:var(--vv-ink-soft)}
+.vm-step{display:flex;gap:12px;padding:12px 16px;border-top:1px solid var(--vv-line)}
+.vm-step:first-child{border-top:0}
+.vm-step>span:first-child{width:26px;height:26px;flex:none;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;background:var(--vv-sunk);color:var(--vv-ink-2)}
+.vm-step[data-st="ok"]>span:first-child{background:var(--vv-moss);color:var(--vv-on-accent)}
+.vm-step[data-st="run"]>span:first-child{background:var(--vv-moss-tint);color:var(--vv-moss-ink)}
+.vm-step b{display:block;font-size:16px;font-weight:600}
+.vm-step small{display:block;font-size:14px;line-height:20px;color:var(--vv-ink-2);margin-top:2px}
+.vm-yn{display:flex;gap:4px;margin-left:auto;flex:none}
+.vm-yn button{width:36px;height:36px;border-radius:18px;border:0;display:flex;align-items:center;justify-content:center;background:var(--vv-sunk);color:var(--vv-ink-2)}
+.vm-yn button[data-ok]{background:var(--vv-moss-tint);color:var(--vv-moss-ink)}
+.vm-yn ki-icon{width:18px;height:18px}
+</style>
+</helmet>
+<div class="vt"><div class="vt-status"><span>9:41&nbsp;&nbsp;mar 15 dic</span><span><ki-icon name="wifi"></ki-icon>100 %<ki-icon name="battery-full"></ki-icon></span></div><div class="vt-main"><aside class="vt-side"><div class="vt-side-h"><button type="button" class="vm-ib" aria-label="Ocultar lateral"><ki-icon name="panel-left"></ki-icon></button><span style="font-size:15px;font-weight:600">Tidewater</span></div><div style="flex:none;padding:0 10px 8px"><p class="vm-sec" style="margin-top:0">Árbol</p><a href="#" class="vm-row" data-ic><ki-icon name="sprout"></ki-icon><span>Semilla</span></a><a href="#" class="vm-row" data-ic><ki-icon name="audio-lines"></ki-icon><span>Tono</span></a><a href="#" class="vm-row" data-ic><ki-icon name="list-ordered"></ki-icon><span>Escaleta</span></a><a href="#" class="vm-row" data-ic><ki-icon name="map-pin"></ki-icon><span>Dónde estamos</span><span class="vm-r">hoy</span></a></div><div style="flex:none;padding:8px 12px;border-top:1px solid var(--vv-line)"><div class="vm-seg" role="group" aria-label="Pestañas del lateral"><button type="button" aria-pressed="true">Ramas</button><button type="button" aria-pressed="false">Raíces</button><button type="button" aria-pressed="false">Cuaderno</button></div></div><div class="vt-side-b"><p class="vm-sec">Episodios y partes</p><a href="#" class="vm-row" data-ic><ki-icon name="chevron-right"></ki-icon><span>1 · La primera marea</span></a><a href="#" class="vm-row" data-ic><ki-icon name="chevron-right"></ki-icon><span>2 · El faro apagado</span></a><a href="#" class="vm-row" data-ic><ki-icon name="chevron-right"></ki-icon><span>3 · La fiesta del puerto</span></a><a href="#" class="vm-row" data-ic><ki-icon name="chevron-down"></ki-icon><span>4 · La carta perdida</span></a><a href="#" class="vm-row" data-ind="1"><span>Víspera · Lucía</span><span class="vm-r">publicada</span></a><a href="#" class="vm-row" data-ind="1"><span>7 · Iris</span><span class="vm-r"><ki-icon name="chevron-right"></ki-icon></span></a><a href="#" class="vm-row" data-ind="1"><span>8 · Nora</span><span class="vm-r"><ki-icon name="chevron-down"></ki-icon></span></a><a href="#" class="vm-row" data-ind="2"><span>Parte (I)</span><span class="vm-r">publicada</span></a><a href="#" class="vm-row" data-ind="2"><span>Parte (II)</span><span class="vm-r">publicada</span></a><a href="#" class="vm-row" aria-current="page" data-ind="2"><span>Parte (III)</span><span class="vm-r">borrador</span></a><a href="#" class="vm-row" data-ind="2"><span>Parte (IV)</span><span class="vm-r">borrador</span></a><a href="#" class="vm-row" data-ic><ki-icon name="chevron-right"></ki-icon><span>5 · El naufragio</span></a><a href="#" class="vm-row" data-ic><ki-icon name="chevron-right"></ki-icon><span>6 · La segunda red</span></a><a href="#" class="vm-row" data-ic><ki-icon name="chevron-right"></ki-icon><span>7 · Invierno</span></a></div><div class="vt-side-f"><span class="vv-ini">LM</span>Lía Montero<span style="margin-left:auto;color:var(--vv-ink-3)"><ki-icon name="chevrons-up-down" style="width:16px;height:16px"></ki-icon></span></div></aside><section class="vt-detail" data-bg="papel"><div class="vt-bar"><span class="vt-crumb" style="padding-left:8px">8 · Nora /</span><span class="vt-t">Parte (III)</span><span class="vm-sp"></span><button type="button" class="vm-ib" aria-label="Buscar en toda la obra"><ki-icon name="search"></ki-icon></button><ki-button variant="quaternary" size="sm" style="white-space:nowrap;flex:none"><ki-icon slot="start" name="waypoints"></ki-icon>Mapa</ki-button><ki-button variant="quaternary" size="sm" style="white-space:nowrap;flex:none"><ki-icon slot="start" name="chart-column"></ki-icon>Métricas</ki-button><ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="list-checks"></ki-icon>Revisar</ki-button><ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="pen-line"></ki-icon>Borrador</ki-button><button type="button" class="vm-ib" aria-label="Panel"><ki-icon name="panel-right"></ki-icon></button></div><div class="vt-body"><div style="max-width:620px;margin:0 auto"><p class="vm-ptitle">Parte (III)</p><div class="vm-meta"><span class="vv-st" data-st="bor"></span>Borrador · 1.240 palabras · unos 6 min<span style="margin-left:auto">Guardado</span></div><div class="vm-prep"><ki-icon name="compass"></ki-icon><span><b>Preparar</b> · la cena en el faro · practicas subtexto</span><span style="margin-left:auto"><ki-icon name="chevron-down"></ki-icon></span></div><div class="vm-prose">
+<p>La madre de <span class="vv-mention">Nora</span> había encendido el farol del porche aunque nadie iba a subir. Nora lo vio desde la cuesta y no dijo nada.</p>
+<p>—¿Sigues saliendo con las barcas? —preguntó su madre mientras servía.</p>
+<p>—Los martes y los sábados.</p>
+<p>—<span class="vv-mention">Clara</span> dice que ya no te ve por el faro.</p>
+<p><span class="vm-leaf">Nora dejó la cuchara junto al plato, sin mirarla</span>, como si el cristal fuera lo único que pudiera romperse esa noche.</p>
+<p>Fuera, alguien amarraba mal la barca por tercera vez.</p>
+</div></div></div></section></div><div class="vm-scrim"></div><div class="vt-modal" style="width:520px;margin-left:-260px;top:120px;bottom:auto"><div class="vm-sheet-h" style="padding:0 8px 0 20px"><span></span><span class="vm-nav-t">Publicar · Parte (III)</span><button type="button" class="vm-ib" aria-label="Cerrar"><ki-icon name="x"></ki-icon></button></div><div style="padding:0 20px 24px;display:flex;flex-direction:column"><p style="margin:0 4px 14px;font-size:15px;line-height:21px;color:var(--vv-ink-2)">Vivarium no publica por ti. Hazlo donde sueles publicar y vuelve aquí para marcarla.</p><button type="button" class="vm-btn vm-wide" data-v="2"><ki-icon name="copy"></ki-icon>Copiar el texto · 6 min de lectura</button><div class="vm-group" style="box-shadow:0 0 0 1px var(--vv-line);margin-top:14px;font-size:15px;line-height:21px"><div style="padding:12px 16px;color:var(--vv-ink-2)">Un HTML para pegar donde publiques y un PDF para leer en el móvil, con el mismo texto, sin título, sin marcas de escena y sin notas.<button type="button" class="vv-plain" style="display:block;min-height:40px;margin-top:2px;color:var(--vv-moss);font-size:16px;font-weight:500">Guardar en HTML y PDF…</button></div><div style="display:flex;gap:12px;padding:12px 16px 6px;border-top:1px solid var(--vv-line)"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20640%20260%22%20width%3D%22640%22%20height%3D%22260%22%20preserveAspectRatio%3D%22xMidYMid%20slice%22%3E%3Crect%20width%3D%22640%22%20height%3D%22260%22%20fill%3D%22%23C8D9CD%22/%3E%3Ccircle%20cx%3D%22508%22%20cy%3D%2262%22%20r%3D%2220%22%20fill%3D%22%23FDFDFB%22%20opacity%3D%22.8%22/%3E%3Cpath%20d%3D%22M0%20168Q120%20112%20262%20150T640%20128V260H0Z%22%20fill%3D%22%23A0BEAA%22/%3E%3Cpath%20d%3D%22M0%20206Q190%20158%20372%20196T640%20182V260H0Z%22%20fill%3D%22%236E9A7D%22/%3E%3Cpath%20d%3D%22M196%20186V140L230%20116L264%20140V186Z%22%20fill%3D%22%233E6A4F%22/%3E%3Crect%20x%3D%22222%22%20y%3D%22148%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%221%22%20fill%3D%22%23EED9A0%22/%3E%3Cpath%20d%3D%22M250%20260Q300%20214%20236%20186H224Q260%20214%20176%20260Z%22%20fill%3D%22%23C8D9CD%22%20opacity%3D%22.7%22/%3E%3C/svg%3E" alt="Una casa de noche, con una ventana encendida" style="display:block;object-fit:cover;border-radius:12px;width:84px;height:44px;flex:none;border-radius:6px"><div>Imagen de cabecera: súbela donde publiques, al principio de la parte<button type="button" class="vv-plain" style="display:block;min-height:40px;color:var(--vv-moss);font-size:16px;font-weight:500">Guardar en Fotos</button></div></div></div><div class="vm-card" style="margin-top:14px"><h3>Queda abierto: 1 falta y 1 comentario de historia</h3><p>Has cambiado 2 párrafos desde la última lectura. No impide publicar.</p><div class="vm-acts"><button type="button" class="vm-btn" data-s="s" data-v="2">Revisar</button></div></div><button type="button" class="vm-btn vm-wide" style="margin-top:16px">Marcar como publicada</button></div></div><span class="vt-home" aria-hidden="true"></span></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1180,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

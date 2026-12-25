@@ -12,6 +12,7 @@ export class Engine {
   readonly importPartCover = client.importPartCover;
   readonly setPartCover = client.setPartCover;
   readonly describePartCover = client.describePartCover;
+  readonly restorePartCover = client.restorePartCover;
   readonly draftState = client.draftState;
   readonly draftDirection = client.draftDirection;
   readonly draftAction = client.draftAction;
@@ -44,6 +45,10 @@ export class Engine {
   readonly deleteNotebookEntry = client.deleteNotebookEntry;
   readonly createNotebookEntry = client.createNotebookEntry;
   readonly saveNotebookEntry = client.saveNotebookEntry;
+  readonly readNote = client.readNote;
+  readonly createNote = client.createNote;
+  readonly saveNote = client.saveNote;
+  readonly keepBothNotes = client.keepBothNotes;
   readonly plotDecisions = client.plotDecisions;
   readonly decisionReport = client.decisionReport;
   readonly branchRetired = client.branchRetired;
@@ -251,6 +256,12 @@ export class Engine {
   readonly rootVersions = client.rootVersions;
   readonly versionText = client.versionText;
   readonly restoreVersion = client.restoreVersion;
+  readonly searchWork = client.searchWork;
+  readonly searchPage = client.searchPage;
+  readonly searchRecheck = client.searchRecheck;
+  readonly recentSearches = client.recentSearches;
+  readonly rememberSearch = client.rememberSearch;
+  readonly forgetSearches = client.forgetSearches;
   readonly onVersionsChanged = client.onVersionsChanged;
   readonly cycleClose = client.cycleClose;
   readonly runCycleClose = client.runCycleClose;

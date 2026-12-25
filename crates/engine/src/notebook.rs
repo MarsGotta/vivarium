@@ -32,6 +32,9 @@ const NOTE_TYPE: &str = "Note";
 /// The key of a note that holds a conversation of the chat, with the conversation it was: its text is not only the author's.
 pub(crate) const CONVERSATION: &str = "x-vivarium-conversation";
 
+/// The key of a note that says when the author last edited it: the list goes by it.
+pub(crate) const EDITED: &str = "x-vivarium-edited";
+
 /// The keys of a revision Vivarium noted: the passage as it read and as it reads.
 pub(crate) const BEFORE: &str = "x-vivarium-before";
 /// See [`BEFORE`].
@@ -115,6 +118,12 @@ pub struct NotebookEntry {
     pub title: String,
     /// The day it is about, as the author wrote it.
     pub date: Option<String>,
+    /// When the author last edited it, for a note she has edited.
+    pub edited: Option<String>,
+    /// Whether it is a note with no title of its own: `title` is then its first sentence.
+    pub untitled: bool,
+    /// A few plain words of its text, for a note's line in the list.
+    pub excerpt: String,
     /// The branch it is about, when it is linked to one.
     pub about: Option<String>,
     /// Where that branch sits, when it is still in the work.
@@ -427,18 +436,15 @@ pub(crate) fn entry_of(
         .unwrap_or_default()
         .trim()
         .to_lowercase();
-    let name = Path::new(id)
-        .file_stem()
-        .and_then(|stem| stem.to_str())
-        .unwrap_or(id);
+    let gist = Gist::of(kind, id, &header, parts.body);
     Some(NotebookEntry {
         id: id.to_owned(),
         revision: store::hash(source.as_bytes()),
         kind: kind.to_owned(),
-        title: text_of(&header, "title").map_or_else(
-            || name.to_owned(),
-            |title| vivarium_core::tidy_title(&title),
-        ),
+        title: gist.title,
+        edited: text_of(&header, EDITED),
+        untitled: gist.untitled,
+        excerpt: gist.excerpt,
         date: text_of(&header, &config.decided_on)
             .or_else(|| text_of(&header, &keys.notebook.date)),
         about: text_of(&header, &keys.notebook.about),
@@ -467,6 +473,39 @@ pub(crate) fn entry_of(
         media: media_in(parts.body),
         legacy,
     })
+}
+
+/// How an entry is named in a list: its title and, for a note, a few words of its text.
+struct Gist {
+    title: String,
+    untitled: bool,
+    excerpt: String,
+}
+
+/// How many characters of a note's text its line in the list may take.
+const EXCERPT: usize = 160;
+
+impl Gist {
+    fn of(kind: &str, id: &str, header: &RootHeader<'_>, body: &str) -> Self {
+        let note = kind == NOTE;
+        let text = match (note, header.text(CONVERSATION)) {
+            (false, _) => String::new(),
+            (true, None) => body.to_owned(),
+            (true, Some(_)) => vivarium_core::read_talk(body)
+                .first()
+                .map_or_else(String::new, |part| part.text(body)),
+        };
+        let excerpt = vivarium_core::plain_words(&text);
+        let written = text_of(header, "title").map(|title| vivarium_core::tidy_title(&title));
+        let name = Path::new(id).file_stem().and_then(|stem| stem.to_str());
+        Self {
+            untitled: note && written.is_none(),
+            title: written
+                .or_else(|| vivarium_core::first_sentence(&text))
+                .unwrap_or_else(|| name.unwrap_or(id).to_owned()),
+            excerpt: excerpt.chars().take(EXCERPT).collect(),
+        }
+    }
 }
 
 /// What a line of the text says under a bold label, as the bring-in wrote it: «**Quién.** Aida. **Hasta.** el episodio 6.»
@@ -526,16 +565,28 @@ pub(crate) fn read_entries(work: &Directory, keys: &DecisionsConfig) -> Vec<Note
             found.extend(entry_of(keys, DECISION, &root.id, &root.source, true));
         }
     }
+    newest_first(&mut found);
+    found
+}
+
+/// The order of a kind's entries: newest first, a note by the day it was last edited, and what has no day last.
+pub(crate) fn newest_first(found: &mut [NotebookEntry]) {
+    let day = |entry: &NotebookEntry| entry.edited.clone().or_else(|| entry.date.clone());
     found.sort_by(|left, right| {
-        right
-            .date
-            .is_some()
-            .cmp(&left.date.is_some())
-            .then_with(|| right.date.cmp(&left.date))
+        day(right)
+            .cmp(&day(left))
             .then_with(|| left.title.to_lowercase().cmp(&right.title.to_lowercase()))
             .then_with(|| left.id.cmp(&right.id))
     });
-    found
+}
+
+/// Every file of the notebook as its kind and its id, unread.
+pub(crate) fn listed(work: &Directory, keys: &DecisionsConfig) -> Vec<(String, PathBuf)> {
+    let files = |kind: KindDef| {
+        let found = files_of(work, &kind.folder).into_iter();
+        found.map(move |path| (kind.id.clone(), path))
+    };
+    keys.kinds().into_iter().flat_map(files).collect()
 }
 
 /// A file of the notebook, and the kind its folder says it is, or nothing when the id is not one.
@@ -550,6 +601,36 @@ fn kind_of_path(keys: &DecisionsConfig, id: &str) -> Option<KindDef> {
                 .find(|kind| second.as_os_str() == Path::new(&kind.folder).as_os_str())
         })
         .flatten()
+}
+
+/// Whether the id is that of a file of the notebook's notes.
+pub(crate) fn is_note(keys: &DecisionsConfig, id: &str) -> bool {
+    kind_of_path(keys, id).is_some_and(|kind| kind.id == NOTE)
+}
+
+/// A note whose file cannot be read as one: its id and its file's name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct UnreadableNote {
+    /// The file's id in the work.
+    pub id: String,
+    /// The file's name, without its ending.
+    pub title: String,
+}
+
+/// The notes that are there and cannot be read.
+pub(crate) fn unreadable_notes(work: &Directory, keys: &DecisionsConfig) -> Vec<UnreadableNote> {
+    let folder = keys.kind(NOTE).map(|kind| kind.folder).unwrap_or_default();
+    files_of(work, &folder)
+        .into_iter()
+        .filter_map(|path| {
+            let id = path.to_string_lossy().into_owned();
+            let read =
+                read_text(work, &path).and_then(|source| entry_of(keys, NOTE, &id, &source, false));
+            let title = path.file_stem()?.to_string_lossy().into_owned();
+            read.is_none().then_some(UnreadableNote { id, title })
+        })
+        .collect()
 }
 
 fn first_free(work: &Directory, folder: &Path, title: &str) -> PathBuf {
@@ -584,7 +665,12 @@ pub(crate) struct NewEntry<'a> {
 }
 
 /// The file of a new entry of `kind`.
-fn new_file(keys: &DecisionsConfig, kind: &KindDef, title: &str, new: &NewEntry<'_>) -> String {
+fn new_file(
+    keys: &DecisionsConfig,
+    kind: &KindDef,
+    title: &str,
+    new: &NewEntry<'_>,
+) -> Result<String, EngineError> {
     let mut lines = vec![quoted(&keys.notebook.date, new.date)];
     if let Some(about) = new.about.filter(|about| !about.is_empty()) {
         lines.push(quoted(&keys.notebook.about, about));
@@ -596,14 +682,36 @@ fn new_file(keys: &DecisionsConfig, kind: &KindDef, title: &str, new: &NewEntry<
     if kind.id == DECISION {
         lines.push(format!("{}: decidida", keys.state));
     }
-    root_file(&RootSpec {
+    let text = root_file(&RootSpec {
         kind: &kind.type_id,
         title,
         draft: false,
         lines,
         sources: Vec::new(),
         body: new.body,
-    })
+    });
+    if title.is_empty() {
+        return with_front(&text, "title", "");
+    }
+    Ok(text)
+}
+
+/// The file with one key of its front matter set, or taken away when the value is empty, and nothing else touched.
+pub(crate) fn with_front(source: &str, key: &str, value: &str) -> Result<String, EngineError> {
+    let parts = split(source);
+    let front = set(parts.front, key, value)?;
+    Ok(format!("{}{front}{}", parts.bom, parts.body))
+}
+
+/// What a new entry's file is named after: its title, or, for a note that has only text, the first sentence of it.
+fn name_for(new: &NewEntry<'_>, title: &str) -> Result<String, EngineError> {
+    let name = match (title.is_empty(), new.kind == NOTE) {
+        (false, _) => Some(title.to_owned()),
+        (true, true) => vivarium_core::first_sentence(new.body)
+            .or_else(|| (!new.body.trim().is_empty()).then(|| NOTE.to_owned())),
+        (true, false) => None,
+    };
+    name.ok_or_else(|| EngineError::Invalid("an entry needs a title".to_owned()))
 }
 
 /// Writes a new entry through the store, at the first free name for its title.
@@ -614,16 +722,14 @@ pub(crate) fn create(
     new: &NewEntry<'_>,
 ) -> Result<NotebookEntry, EngineError> {
     let title = new.title.split_whitespace().collect::<Vec<_>>().join(" ");
-    if title.is_empty() {
-        return Err(EngineError::Invalid("an entry needs a title".to_owned()));
-    }
+    let name = name_for(new, &title)?;
     let kind = keys
         .kind(new.kind)
         .ok_or_else(|| EngineError::Invalid("unknown notebook kind".to_owned()))?;
-    let text = new_file(keys, &kind, &title, new);
+    let text = new_file(keys, &kind, &title, new)?;
     let folder = Path::new(FOLDER).join(&kind.folder);
     loop {
-        let path = first_free(work, &folder, &title);
+        let path = first_free(work, &folder, &name);
         match store.create_inside(work, &path, text.as_bytes(), true) {
             Ok(()) => {
                 let id = path.to_string_lossy().into_owned();
@@ -726,20 +832,38 @@ pub(crate) fn edited(
     )
 }
 
+/// The kind of the entry this path holds, and whether it is a decision kept as a root.
+fn entry_kind(
+    work: &Directory,
+    keys: &DecisionsConfig,
+    id: &str,
+) -> Result<(String, bool), EngineError> {
+    match kind_of_path(keys, id) {
+        Some(kind) => Ok((kind.id, false)),
+        None if is_legacy(work, keys, id) => Ok((DECISION.to_owned(), true)),
+        None => Err(EngineError::NotFound(id.to_owned())),
+    }
+}
+
+/// A note she changed also says when.
+fn stamped(kind: &str, now: &str, before: &str, next: String) -> Result<String, EngineError> {
+    if next != before && kind == NOTE {
+        with_front(&next, EDITED, now)
+    } else {
+        Ok(next)
+    }
+}
+
 /// Saves the author's changes to an entry, when the file is still the one they saw.
 pub(crate) fn save(
     store: &mut Store,
     work: &Directory,
     keys: &DecisionsConfig,
     id: &str,
-    base: &str,
+    (base, now): (&str, &str),
     edit: &NotebookEdit,
 ) -> Result<NotebookEntry, EngineError> {
-    let (kind, legacy) = match kind_of_path(keys, id) {
-        Some(kind) => (kind.id, false),
-        None if is_legacy(work, keys, id) => (DECISION.to_owned(), true),
-        None => return Err(EngineError::NotFound(id.to_owned())),
-    };
+    let (kind, legacy) = entry_kind(work, keys, id)?;
     let path = Path::new(id);
     let bytes = work
         .read(path)
@@ -748,7 +872,7 @@ pub(crate) fn save(
         return Err(EngineError::ExternalEditConflict);
     }
     let source = String::from_utf8(bytes).map_err(|_| unreadable())?;
-    let next = edited(keys, &source, edit)?;
+    let next = stamped(&kind, now, &source, edited(keys, &source, edit)?)?;
     if next != source {
         store
             .write_inside(work, path, next.as_bytes(), base)

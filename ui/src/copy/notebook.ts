@@ -11,7 +11,7 @@ export const notebookCopy = {
     sections: {
       decision: { name: 'Decisiones', hint: 'Lo que ya está decidido, para no volver a discutirlo. La IA también lo respeta.', empty: 'Aún no hay decisiones. Apunta una cuando cambies algo de la historia.' },
       revision: { name: 'Revisiones', hint: 'Qué rehiciste y por qué. El cambio se apunta solo; el motivo lo pones tú.', empty: 'Aún no hay revisiones. Aparecen cuando rehaces algo que ya habías publicado.' },
-      note: { name: 'Notas', hint: 'Ideas sueltas y conversaciones que has guardado del chat. No deciden nada, y la IA lo sabe.', empty: 'Aún no hay notas. Escribe una, o guarda aquí una conversación del chat.' },
+      note: { name: 'Notas', hint: 'Ideas sueltas. Aquí no se decide nada.', empty: 'Aún no hay notas. Escribe una, o guarda aquí una conversación del chat.' },
     },
     emptyKit: 'Aún no hay entradas.',
     /** The eyebrow of a page of one section: the Cuaderno it belongs to. */
@@ -61,6 +61,9 @@ export const notebookCopy = {
       olderOne: 'Y 1 más antigua',
       nowhere: 'no afecta a ninguna parte escrita',
       still: 'La frase sigue en {where}.',
+      // The line under the bar on the phone, where there is no room for the whole hint (iPhoneDecisiones, iPhoneRevisiones).
+      shortDecisions: 'Lo que ya está decidido, para no volver a discutirlo.',
+      shortRevisions: 'Qué rehiciste y por qué.',
       heeded: 'La IA la tendrá en cuenta desde ahora.',
       goTo: 'Ir a la frase',
       settled: 'Ya está en el texto',

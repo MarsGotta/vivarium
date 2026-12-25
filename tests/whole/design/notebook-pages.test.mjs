@@ -96,7 +96,11 @@ const see = (browser, selector) => eventually(() => browser.execute((at) => Bool
 
 boards('notebook-10 · Decisiones and Revisiones', inSpace(memorySpace), [
   { go: async ({ browser }) => { await openNotebook(browser, 'Decisiones'); await see(browser, 'li[data-standing="pending"]'); }, board: 'Decisiones', within: 'main', drawnWithin: 'main', least: 8 },
-  { go: async ({ browser }) => { await openNotebook(browser, 'Revisiones'); await openRow(browser, REVISIONS[0][2]); }, board: 'Revisiones', within: 'main', drawnWithin: 'main', least: 8 },
+  // E114: the decision she pressed is read in the panel at the right.
+  { go: ({ browser }) => openRow(browser, 'En 8 (I), Iris ya no le reprocha a Nora que solo venga cuando le conviene'), board: 'Decisiones', within: 'main .vv-side', drawnWithin: 'aside.cq-s', least: 4 },
+  { go: async ({ browser }) => { await openNotebook(browser, 'Revisiones'); await openRow(browser, REVISIONS[0][2]); }, board: 'Revisiones', within: 'main .column', drawnWithin: 'main', least: 7 },
+  // E114: the revision she pressed is read in the panel at the right, not inside its row.
+  { go: async () => undefined, board: 'Revisiones', within: 'main .vv-side', drawnWithin: 'aside.cq-s', least: 6 },
 ]);
 
 boards('notebook-10 · Entregas, the month and a part of it', inSpace(monthSpace), [

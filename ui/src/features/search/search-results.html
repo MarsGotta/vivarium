@@ -1,0 +1,39 @@
+@for (section of sections(); track section.area) {
+  <section [attr.aria-label]="section.name" [attr.data-area]="section.area">
+    @if (section.headed) { <h2>{{ section.name }}<span>{{ section.count }}</span></h2> }
+    @if (section.order) { <p class="order">{{ section.order }}</p> }
+    @for (group of section.groups; track group.key) {
+      <button type="button" class="vv-plain group" [attr.data-group]="group.group.id" [attr.aria-expanded]="group.open" (click)="toggle(section.area, group.group.id)">
+        <ki-icon [name]="group.open ? 'chevron-down' : 'chevron-right'" aria-hidden="true" />
+        <span>{{ group.group.label }}</span><small>{{ group.group.count }}</small>
+      </button>
+      @if (group.open) {
+        <div class="folded">
+          @for (row of group.rows; track row.result.ordinal) {
+            <ng-container *ngTemplateOutlet="line; context: { $implicit: row }" />
+          }
+          @if (group.rest > 0) {
+            <ki-button class="more" variant="quaternary" size="xs" (click)="more(section.area, group.group.id)">{{ moreWords(group.rest) }}</ki-button>
+          }
+        </div>
+      }
+    }
+    @for (row of section.rows; track row.result.ordinal) {
+      <ng-container *ngTemplateOutlet="line; context: { $implicit: row }" />
+    }
+    @if (section.rest > 0) {
+      <ki-button class="more" variant="quaternary" size="xs" (click)="more(section.area, null)">{{ moreWords(section.rest) }}</ki-button>
+    }
+  </section>
+}
+
+<ng-template #line let-row>
+  <button type="button" class="vv-plain result" [attr.data-result]="row.result.ordinal" [attr.data-said-not]="store.verdicts().has(row.result.ordinal) ? '' : null"
+    [attr.data-on]="store.chosen()?.ordinal === row.result.ordinal ? '' : null" [attr.aria-current]="store.chosen()?.ordinal === row.result.ordinal ? 'true' : null"
+    (click)="press(row.result, $event)" (dblclick)="opened.emit(row.result)" (keydown)="keyed.emit($event)">
+    <ki-icon [name]="row.face.icon" aria-hidden="true" />
+    <span class="what"><b>{{ row.face.title }}</b>&ngsp;<small>{{ row.face.small }}</small>
+      <span class="sentence">@for (piece of row.pieces; track $index) {<span [class.vv-hit]="piece.hit">{{ piece.text }}</span>}</span>
+    </span>
+  </button>
+</ng-template>

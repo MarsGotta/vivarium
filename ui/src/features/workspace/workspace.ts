@@ -27,6 +27,9 @@ import { ChatStore } from '../../state/chat.store';
 import { ListenStore } from '../../state/listen.store';
 import { type PlaceRequest, WorkStore } from '../../state/work.store';
 import { MapPanel } from '../../state/map-panel';
+import { SearchStore } from '../../state/search.store';
+import { SearchStrip, SearchView } from '../search';
+import { searchJourney } from './search-journey';
 import { CommentsStore } from '../../state/comments.store';
 import { ApprovalStore } from '../../state/approval.store';
 import { ViewMemory } from '../../state/view-memory';
@@ -70,8 +73,8 @@ const NARROW_WINDOW = '(max-width: 1199px)';
 @Component({
   selector: 'vv-workspace',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [ListenStore, MetricsStore, DraftStore, ScreenHistory, WorkspaceViews, MapPanel, ViewMemory],
-  imports: [AddToRootHost, WholeChat, FocusAssistant, PlaceWait, AuthorPage, BranchDialog, ColumnHandle, ColumnsRoom, KiIcon, KiIconButton, KiKbd, MetricsPane, Toast, TitleBar, Navigator, EditorPane, Panel, StatusBar, ConflictDialog, PublicationDialogs, NotebookPane, RootPane, RootNameDialog, RootDialogs, WorkMap, WorkTimeline, RootsViews, WorkCalendar, CycleCloseScreen, DraftDialog, DictationPill, OutsideCard],
+  providers: [ListenStore, MetricsStore, DraftStore, ScreenHistory, WorkspaceViews, MapPanel, ViewMemory, SearchStore],
+  imports: [SearchStrip, SearchView, AddToRootHost, WholeChat, FocusAssistant, PlaceWait, AuthorPage, BranchDialog, ColumnHandle, ColumnsRoom, KiIcon, KiIconButton, KiKbd, MetricsPane, Toast, TitleBar, Navigator, EditorPane, Panel, StatusBar, ConflictDialog, PublicationDialogs, NotebookPane, RootPane, RootNameDialog, RootDialogs, WorkMap, WorkTimeline, RootsViews, WorkCalendar, CycleCloseScreen, DraftDialog, DictationPill, OutsideCard],
   templateUrl: './workspace.html',
   styleUrl: './workspace.css',
   host: { '(document:keydown)': 'keydown($event)' },
@@ -118,6 +121,7 @@ export class Workspace {
   protected readonly mapScope = this.views.mapScope;
   protected readonly timelineOpen = this.views.timelineOpen;
   protected readonly calendarOpen = this.views.calendarOpen;
+  private readonly searchOpen = this.views.searchOpen;
   protected readonly timelineScope = this.views.timelineScope;
   protected readonly canonOpen = this.views.canonOpen;
   protected readonly knowledgeOpen = this.views.knowledgeOpen;
@@ -188,6 +192,7 @@ export class Workspace {
       this.shell.register('reveal', () => void this.revealBranch(), () => when() && this.store.current() !== null && !this.store.roots.active()),
       this.shell.register('navigator', () => this.toggleLateral(), () => !this.focused()),
       this.shell.register('panel', () => this.togglePanel(), () => !this.focused()),
+      this.shell.register('search', () => this.openSearch(), () => !this.publication() && this.store.work() !== null),
     ];
     inject(DestroyRef).onDestroy(() => owned.forEach((release) => release()));
   })();
@@ -218,6 +223,8 @@ export class Workspace {
         return [es.notebook.name, es.calendar.title];
       case 'chat':
         return [es.chat.label];
+      case 'search':
+        return [es.search.name];
       default:
         return [es.metrics.title];
     }
@@ -327,7 +334,7 @@ export class Workspace {
   }
   private readonly openViewName = computed<ViewName | null>(() => {
     const flags: readonly [boolean, ViewName][] = [
-      [this.mapOpen(), 'map'], [this.timelineOpen(), 'timeline'], [this.canonOpen(), 'canon'], [this.knowledgeOpen(), 'knowledge'], [this.calendarOpen(), 'calendar'], [this.chatOpen(), 'chat'],
+      [this.mapOpen(), 'map'], [this.timelineOpen(), 'timeline'], [this.canonOpen(), 'canon'], [this.knowledgeOpen(), 'knowledge'], [this.calendarOpen(), 'calendar'], [this.chatOpen(), 'chat'], [this.searchOpen(), 'search'],
     ];
     const metrics = this.metrics.view();
     return flags.find(([open]) => open)?.[1] ?? (metrics ? (metrics === 'craft' ? 'metrics-craft' : 'metrics-roots') : null);
@@ -355,6 +362,18 @@ export class Workspace {
       }
       if (now) this.last = now;
     });
+  });
+  protected readonly search = searchJourney({
+    place: this.place,
+    focused: computed(() => this.focused()),
+    openPage: () => this.toggleView('search', this.searchOpen),
+    openRoot: (id) => this.openViewRoot(id),
+    openChat: async () => {
+      if (!this.chatOpen()) await this.openChat();
+    },
+    closeViews: () => this.closeViewsForPlace(),
+    focus: (on) => this.setFocus(on),
+    passing: (move) => this.passing(move),
   });
   protected readonly calendarWork = computed(() => (this.calendarOpen() ? this.store.work()?.id ?? null : null));
 
@@ -448,11 +467,32 @@ export class Workspace {
       if (!event.repeat) void (event.key === '[' ? this.goBack() : this.goForward());
       return;
     }
-    if (isWindowKey(event) && this.shell.can('chat')) {
-      event.preventDefault();
-      if (!event.repeat) this.toggleChat();
-    } else if (this.focused() && isTalkKey(event)) this.talk(event);
+    if (this.placeShortcut(event)) return;
+    if (this.focused() && isTalkKey(event)) this.talk(event);
     else this.dictationShortcut(event);
+  }
+
+  /** ⇧⌘F opens the search and ⇧⌘J the chat at the whole window, from anywhere. */
+  private placeShortcut(event: KeyboardEvent): boolean {
+    const run = isSearchKey(event) && this.shell.can('search') ? () => this.openSearch() : isWindowKey(event) && this.shell.can('chat') ? () => this.toggleChat() : null;
+    if (!run) return false;
+    event.preventDefault();
+    if (!event.repeat) run();
+    return true;
+  }
+
+  /** «Buscar en toda la obra», from wherever she is; on the page already, the words are selected to write over them (E85). */
+  protected openSearch(): void {
+    if (!questionOpen()) void this.search.open();
+  }
+
+  private async passing(move: () => Promise<void>): Promise<void> {
+    this.walking += 1;
+    try {
+      await move();
+    } finally {
+      this.arrive();
+    }
   }
 
   private talk(event: KeyboardEvent): void {
@@ -536,6 +576,7 @@ export class Workspace {
     if (target.kind === 'branch') await this.store.openBranch(target.id);
     else if (target.kind === 'root') await this.store.openMentionRoot(target.id);
     else await this.store.openNotebook(null, target.section);
+    this.search.returned(target);
   }
 
   private async showView(view: ViewName): Promise<void> {
@@ -545,6 +586,7 @@ export class Workspace {
     else if (view === 'knowledge') await this.toggleKnowledge();
     else if (view === 'calendar') await this.toggleCalendar();
     else if (view === 'chat') await this.openChat();
+    else if (view === 'search') await this.toggleView('search', this.searchOpen);
     else {
       this.toggleMetrics();
       this.metrics.view.set(view === 'metrics-craft' ? 'craft' : 'roots');
@@ -559,6 +601,7 @@ export class Workspace {
     this.knowledgeOpen.set(false);
     this.calendarOpen.set(false);
     this.chatOpen.set(false);
+    this.searchOpen.set(false);
     this.metrics.view.set(null);
   }
 
@@ -634,7 +677,7 @@ export class Workspace {
 
   /** Whether a page of one section of the Cuaderno is open, which gives the bar its «Nueva entrada». */
   // Decisiones writes a new one at its top and Revisiones notes them by itself: only a kit's own sections have «Nueva entrada» in the bar.
-  protected readonly notebookPage = computed(() => this.store.roots.notebookOpen() && !['decision', 'revision', null].includes(this.store.roots.notebookSection()) && !this.viewOpen());
+  protected readonly notebookPage = computed(() => this.store.roots.notebookOpen() && !['decision', 'revision', 'note', null].includes(this.store.roots.notebookSection()) && !this.viewOpen());
   private readonly notebook = inject(NotebookStore);
 
   protected newNotebookEntry(): void {
@@ -856,9 +899,9 @@ export class Workspace {
   /** The chat is where she talks, not what she talks about: with it at the whole window, she is where she was. */
   private viewUnderChat(): CentreView | null {
     const view = this.openViewName();
-    if (view !== 'chat') return view;
     const under = this.under?.view;
-    return under?.kind === 'view' && under.view !== 'chat' ? under.view : null;
+    const shown = view !== 'chat' ? view : under?.kind === 'view' ? under.view : null;
+    return shown === 'chat' || shown === 'search' ? null : shown;
   }
 
   private authorPageShown(): ShownPage | null {
@@ -938,6 +981,11 @@ export class Workspace {
     this.closePublish();
     this.shell.run('review');
   }
+}
+
+/** ⇧⌘F: «Buscar en toda la obra». */
+function isSearchKey(event: KeyboardEvent): boolean {
+  return event.metaKey && event.shiftKey && !event.altKey && !event.ctrlKey && event.key.toLowerCase() === 'f';
 }
 
 /** ⌘[ and ⌘]: back and forward. */

@@ -290,7 +290,8 @@ test('chat-window-14 · E82 · a conversation is kept as a note of the Cuaderno 
     const source = readFileSync(path.join(folder, notes()[0]), 'utf8');
     assert.match(source, /^---\ntype: Note\ntitle: "?La noche del faro"?\n/);
     for (const turn of SEVERAL[1].turns) {
-      assert.ok(source.includes(`> ${turn.question.split('\n')[0]}`), turn.question);
+      // E102: who speaks is named above each message, and no line starts with «>».
+      assert.ok(source.includes(`**Tú**\n\n${turn.question.split('\n')[0]}`), turn.question);
       assert.ok(source.includes(turn.answer.trim()), turn.answer);
     }
     assert.deepEqual(saved(space, SEVERAL[1].id), before, 'the conversation stays as it was');

@@ -24,8 +24,7 @@ const steps = Object.fromEntries(Object.entries(STEPS).map(([name, nth]) => [nam
 
 // The page of each step, with the same copy in the app and in the drawing.
 const plan = {
-  // Biblioteca, drawn after TraerObra, calls it «Importar árbol»; the newer board wins.
-  title: { text: 'Traer un árbol existente', within: 'header', app: { text: 'Importar árbol', within: 'header' } },
+  title: { text: 'Importar un árbol', within: 'header' },
   ...steps,
   heading: { css: 'h1' },
   intro: { text: '«Tidewater», en', starts: true },

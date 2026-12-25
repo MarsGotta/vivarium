@@ -16,7 +16,7 @@ export function documentOf(store: WorkStore, kind: WorkDocument['kind']): WorkDo
 
 /** Whether a view of the work stands in the centre, whichever it is. */
 export function viewOpen(views: WorkspaceViews, metrics: MetricsStore): boolean {
-  return views.mapOpen() || views.timelineOpen() || views.canonOpen() || views.knowledgeOpen() || views.calendarOpen() || metrics.view() !== null;
+  return views.mapOpen() || views.timelineOpen() || views.canonOpen() || views.knowledgeOpen() || views.calendarOpen() || views.searchOpen() || metrics.view() !== null;
 }
 
 /** Whether a document of the work is the place the author is in: it is open in the editor, with no view, page or root over it. */
@@ -30,7 +30,7 @@ export type LateralMode = 'ramas' | 'raices' | 'cuaderno';
 
 /** The tab that lists the view standing in the centre; the map and the metrics are the bar's, and stand in no tab. */
 function modeOfView(views: WorkspaceViews): LateralMode | null {
-  if (views.mapOpen()) return null;
+  if (views.mapOpen() || views.searchOpen()) return null;
   return views.calendarOpen() ? 'cuaderno' : 'raices';
 }
 

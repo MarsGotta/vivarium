@@ -1,42 +1,47 @@
-import { Directive, ElementRef, effect, inject } from '@angular/core';
+import { Directive, ElementRef, effect, inject, input } from '@angular/core';
+import { carriesCover } from '../../rules/cover';
+import { CoverStore } from '../../state/cover.store';
 import { WorkStore } from '../../state/work.store';
-import { applyCover, carriesCover } from './cover-actions';
 
 /**
- * The area above a part's text takes a picture dropped on it as the part's header image. A drop on the text itself is the editor's
- * (which says why a part takes no media), and a document or a note has no header: this is only for the parts, chapters and episodes of the work.
+ * The area above a part's text takes a picture dragged over it as the part's header image, the title included. A drop on the text
+ * itself is the editor's (which says why a part takes no media), and a document or a note has no header. A published part lets
+ * the drop go by, so that the window never opens the file.
  */
 @Directive({ selector: '[vvCoverDrop]' })
 export class CoverDrop {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly store = inject(WorkStore);
+  private readonly covers = inject(CoverStore);
+  /** Off in focus mode, which shows no header. */
+  readonly on = input(true, { alias: 'vvCoverDrop' });
 
   constructor() {
-    const over = (event: DragEvent): boolean => this.takes(event) && event.dataTransfer?.types.includes('Files') === true;
     this.host.addEventListener('dragover', (event) => {
-      if (!over(event)) return this.host.classList.remove('cover-over');
-      event.preventDefault();
-      this.host.classList.add('cover-over');
+      const over = this.ours(event);
+      if (over) event.preventDefault();
+      this.covers.over.set(over && this.covers.takes());
     });
     this.host.addEventListener('dragleave', (event) => {
-      if (!this.host.contains(event.relatedTarget as Node | null)) this.host.classList.remove('cover-over');
+      if (!this.host.contains(event.relatedTarget as Node | null)) this.covers.over.set(false);
     });
     this.host.addEventListener('drop', (event) => {
-      this.host.classList.remove('cover-over');
+      this.covers.over.set(false);
       const file = event.dataTransfer?.files[0];
-      if (!over(event) || !file) return;
+      if (!this.ours(event) || !file) return;
       event.preventDefault();
-      void applyCover(this.store, file);
+      void this.covers.take(file);
     });
     // The drop zone follows the part that is open: nothing to hold between parts.
     effect(() => {
       this.store.loaded();
-      this.host.classList.remove('cover-over');
+      this.covers.over.set(false);
     });
   }
 
-  private takes(event: Event): boolean {
+  private ours(event: DragEvent): boolean {
     const inText = event.target instanceof HTMLElement && event.target.closest('.prose-host') !== null;
-    return !inText && carriesCover(this.store.current()) && !this.store.reading();
+    const files = event.dataTransfer?.types.includes('Files') === true;
+    return files && !inText && this.on() && carriesCover(this.store.current()) && !this.store.reading();
   }
 }

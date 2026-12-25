@@ -42,14 +42,14 @@ Feature: Marking a part as published
     Scenario: The dialog tells the truth about open comments
       Given two comments on part 2 are open
       When the author opens the publish dialog
-      Then it says "¿Marcar la parte (II) como publicada?", "Vivarium no publica por ti. Hazlo en Wattpad y vuelve aquí para marcarla." and "Quedan 2 comentarios abiertos. No bloquean nada."
+      Then it says "¿Marcar la parte (II) como publicada?", "Vivarium no publica por ti. Hazlo donde sueles publicar y vuelve aquí para marcarla." and "Quedan 2 comentarios abiertos. No bloquean nada."
       And it shows "Unos 2 minutos de lectura"
 
     @brief:mark-published @id:publish-14
     Scenario: With every comment resolved the dialog leaves out the comment line under "Al marcarla"
       Given the two comments on part 2 are both resolved
       When the author opens the publish dialog
-      Then it says "¿Marcar la parte (II) como publicada?" and "Vivarium no publica por ti. Hazlo en Wattpad y vuelve aquí para marcarla."
+      Then it says "¿Marcar la parte (II) como publicada?" and "Vivarium no publica por ti. Hazlo donde sueles publicar y vuelve aquí para marcarla."
       And under "Al marcarla" it shows the cycle close line and no line about comments
 
   @assumed

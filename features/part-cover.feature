@@ -1,16 +1,17 @@
 Feature: A part of the novel can carry a header image above its text
 
-  Wattpad lets a part carry media at its top. Each part of the novel can have one header image (a picture) above its text, in its own front
+  Where she publishes, a part can carry media at its top. Each part of the novel can have one header image (a picture) above its text, in its own front
   matter (x-vivarium-cover, and x-vivarium-cover-alt for its words) and as a file beside the part in "<part-stem>.assets/". The part's text
   stays prose only: the picture is no block of it, the prose still takes no media, and the copied text never holds the picture. Round 7 of
-  December 2026, the author's decision of 18 December.
+  December 2026, the author's decision of 18 December; how it is drawn, what it takes and where it does not go follow her decisions of 25
+  December (E107 to E113 of gdd/context/v1-scenarios.md).
 
   Background:
     Given the prepared author space "fixtures/tidewater-space" with the work "Tidewater" as write-next-part describes it
     And the space is a git repository whose author identity is set
 
   @assumed
-  Rule: A picture dropped on the area above the text, or chosen from the «⋯» menu of the part, becomes its header image: copied beside the part and named in its front matter, and nothing else of the file changes. It takes a description and can be taken away, and taking it away leaves the file in its folder
+  Rule: A picture dropped on the area above the text, pasted there, or chosen from the «⋯» menu of the part, becomes its header image: copied beside the part and named in its front matter, and nothing else of the file changes. It takes a description and can be changed or taken away, at once and with «Deshacer», and taking it away leaves the file in its folder
 
     @brief:p7-part-cover @id:part-cover-1
     Scenario: A dropped picture is the header, is described and is taken away
@@ -30,29 +31,31 @@ Feature: A part of the novel can carry a header image above its text
       And what is chosen becomes the header image, and «⋯» then offers «Cambiar imagen de cabecera…»
 
   @assumed
-  Rule: The header image is allowed on an approved, scheduled and published part too, because it does not touch the text: the text stays protected and the file's prose is as it was
+  Rule: The header image is allowed on an approved and a scheduled part too, because it does not touch the text: the text stays protected and the file's prose is as it was. A published part keeps the one it has until «Editar igualmente»
 
     @brief:p7-part-cover @id:part-cover-3
-    Scenario: A published part takes a header image and keeps its text protected
-      Given part 2 is published
+    Scenario: An approved part takes a header image and keeps its text protected, and a published one only shows it in the Finder
+      Given part 2 is approved
       When the author drops a picture above its text
       Then the part shows the banner, its front matter names the picture and its status and its text are as they were
       And its text is still read-only
+      When the part is published
+      Then the banner offers «Mostrar en el Finder» and nothing else, and a picture dropped above the text changes nothing
 
   @assumed
-  Rule: A header image is uploaded in Wattpad by hand: the publish step says so and shows the file in the Finder, the copied text never holds it, and the HTML and the PDF of the part put it at the top
+  Rule: A header image is uploaded by hand where she publishes: the publish step says so and shows the file in the Finder, and neither the copied text nor the HTML and the PDF of the part hold it
 
     @brief:p7-part-cover @id:part-cover-4
     Scenario: The publish step names the header image and the copy does not hold it
       Given part 2 has a header image
       When the author opens the publish step and copies the text for publishing
-      Then the step says «Imagen de cabecera: súbela en Wattpad al principio de la parte» with «Mostrar en el Finder»
+      Then the step says «Imagen de cabecera: súbela donde publiques, al principio de la parte» with «Mostrar en el Finder»
       And the copied text holds the prose and nothing of the picture, no name, path or image
 
     @brief:p7-part-cover @id:part-cover-5
     Scenario: Only pictures, with the limits of every media file
-      When the author drops a sound, a HEIC picture or a file of more than 50 MB above the text
-      Then one calm line says why («Esta foto es HEIC y no se puede mostrar. Expórtala como JPEG y añádela otra vez.», «Los archivos de más de 50 MB hacen pesadas las versiones de tu carpeta.») and nothing is added
+      When the author drops a sound or a file of more than 50 MB above the text
+      Then one calm line says why («Ese archivo no es una imagen. Valen JPG, PNG, HEIC, GIF y WebP.», «Los archivos de más de 50 MB hacen pesadas las versiones de tu carpeta.»), and the picture the part had stays
 
   @assumed
   Rule: What reads a part for a model says its header image in words and never sends the picture: «[imagen de cabecera: alt]» at the top of the text a tool returns

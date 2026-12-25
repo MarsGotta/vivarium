@@ -6,7 +6,7 @@ import { InPlace } from './in-place';
 import { ViewMarks } from './view-marks';
 
 /**
- * «Notas», at the end of every view (DocVistaTexto: «Lo que no cabe, se queda»): each block the view does not recognise, in the
+ * «Sin clasificar», at the end of every view (DocVistaTexto: «Lo que no cabe, se queda»): each block the view does not recognise, in the
  * order of the text and drawn as the author wrote it, with its headings, lists and tables and never its Markdown. A double
  * click edits a note in place, as it edits a card. «Preparar para la vista», which marks these paragraphs, stands right above.
  */

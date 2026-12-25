@@ -118,7 +118,29 @@ fn declarations(cfg: &Config) -> Vec<String> {
     .chain(style_declarations(cfg))
     .chain(crate::engine::where_we_are_declarations(cfg))
     .chain(hub_declarations(cfg))
+    .chain(search_declarations(cfg))
     .collect()
+}
+
+/// «Buscar en toda la obra».
+fn search_declarations(cfg: &Config) -> [String; 15] {
+    [
+        crate::SearchArea::decl(cfg),
+        crate::SearchCounts::decl(cfg),
+        crate::SearchReport::decl(cfg),
+        crate::SearchAreaResults::decl(cfg),
+        crate::SearchGroup::decl(cfg),
+        crate::SearchPage::decl(cfg),
+        crate::SearchResult::decl(cfg),
+        crate::SearchRange::decl(cfg),
+        crate::SearchContext::decl(cfg),
+        crate::SearchPlace::decl(cfg),
+        crate::SearchSpeaker::decl(cfg),
+        crate::SearchSpot::decl(cfg),
+        crate::SearchWordCount::decl(cfg),
+        crate::SearchUnread::decl(cfg),
+        crate::SearchRecheck::decl(cfg),
+    ]
 }
 
 /// What the author does with whole trees in the library, and the folders that can come into it.
@@ -148,7 +170,7 @@ fn delivery_declarations(cfg: &Config) -> [String; 7] {
 }
 
 /// The language and craft types: ignored words, suggestions' companions and the unknown-name card.
-fn language_declarations(cfg: &Config) -> [String; 27] {
+fn language_declarations(cfg: &Config) -> [String; 31] {
     [
         crate::UnknownNameCard::decl(cfg),
         crate::PlotDecision::decl(cfg),
@@ -157,6 +179,10 @@ fn language_declarations(cfg: &Config) -> [String; 27] {
         crate::NotebookEntry::decl(cfg),
         crate::notebook::EntryMedia::decl(cfg),
         crate::NotebookEdit::decl(cfg),
+        crate::UnreadableNote::decl(cfg),
+        crate::NotePart::decl(cfg),
+        crate::NotePage::decl(cfg),
+        crate::NoteDraft::decl(cfg),
         crate::LedgerRow::decl(cfg),
         crate::KnowledgeView::decl(cfg),
         crate::LedgerKnows::decl(cfg),
@@ -479,6 +505,7 @@ fn library_declarations(cfg: &Config) -> Vec<String> {
         crate::UnlockReceipt::decl(cfg),
         crate::CalendarEntry::decl(cfg),
         crate::Calendar::decl(cfg),
+        crate::OutputFormat::decl(cfg),
         crate::OutputsReceipt::decl(cfg),
     ]
 }

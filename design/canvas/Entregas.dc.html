@@ -102,7 +102,7 @@ class Component extends DCLogic {
     const E={pub:'Publicada',apr:'Aprobada',bor:'Borrador',no:'Por escribir'};
     const p=sel!=null?B.find(q=>q.k===sel):null; let det=null;
     if(p){const e=es[p.k],pub=e==='pub',d=fe[p.k]; det={sobre:E[e]+(p.min?' · '+p.min+' min de lectura':''),t:nom(p),r:p.r,f:d?largo(d):'Sin fecha',mov:!pub,bm:mv?'Cancelar':d?'Cambiar':'Poner fecha',apr:e==='bor',cop:e==='apr',quita:!pub&&!!d,
-      pasos:[{t:'Borrador',s:e==='no'?'Aún no has empezado':'Escrita',ok:e!=='no'?'':undefined},{t:'Aprobada',s:e==='apr'||pub?'Lista para salir':'Cuando la des por buena',ok:e==='apr'||pub?'':undefined},{t:'Publicada',s:pub?'En Wattpad':'La publicas tú, en Wattpad',ok:pub?'':undefined}]};}
+      pasos:[{t:'Borrador',s:e==='no'?'Aún no has empezado':'Escrita',ok:e!=='no'?'':undefined},{t:'Aprobada',s:e==='apr'||pub?'Lista para salir':'Cuando la des por buena',ok:e==='apr'||pub?'':undefined},{t:'Publicada',s:pub?'Marcada por ti':'La publicas tú, donde sueles publicar',ok:pub?'':undefined}]};}
     const sinf=B.filter(q=>!fe[q.k]);
     const cel=[]; for(let i=-1;i<34;i++){const d=i+1; const off=d<1||d>31; const it=off?[]:B.filter(q=>fe[q.k]===d);
       cel.push({n:d<1?30:d>31?d-31:d,off:off?'':undefined,hoy:d===HOY?'':undefined,sel:dia===d&&!off?'':undefined,mueve:mv&&!off&&d>=HOY?'':undefined,mas:!off&&d>=HOY,lab:off?'Fuera de diciembre':largo(d)+(it.length?', '+it.length+' entregas':', libre'),

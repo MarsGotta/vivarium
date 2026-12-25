@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>iPad · Buscar: abrir y volver</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<link rel="stylesheet" href="vivarium-movil.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}
+.vt-body main,.bq-d,.nt-l,.cq-s{height:746px!important}.vt .cq{padding-top:18px}.vt .bq{padding-top:14px}.vt .nt-l{padding-top:18px}
+</style>
+</helmet>
+<div class="vt"><div class="vt-status"><span>9:41&nbsp;&nbsp;mar 15 dic</span><span><ki-icon name="wifi"></ki-icon>100 %<ki-icon name="battery-full"></ki-icon></span></div><div class="vt-main"><section class="vt-detail" data-bg="papel"><div class="vt-bar"><button type="button" class="vm-ib" aria-label="Mostrar lateral"><ki-icon name="panel-left"></ki-icon></button><span class="vt-t">8 · Parte (III)</span><span class="vm-sp"></span><button type="button" class="vm-ib" aria-label="Buscar en toda la obra"><ki-icon name="search"></ki-icon></button><ki-button variant="quaternary" size="sm" style="white-space:nowrap;flex:none"><ki-icon slot="start" name="waypoints"></ki-icon>Mapa</ki-button><ki-button variant="quaternary" size="sm" style="white-space:nowrap;flex:none"><ki-icon slot="start" name="chart-column"></ki-icon>Métricas</ki-button></div><div class="vt-body" data-flush><div style="display:flex;height:100%;position:relative">
+    <main style="flex:999 1 560px;min-width:0;height:820px;overflow:hidden;background:var(--vv-paper)"><sc-if value="{{ tira }}" hint-placeholder-val="{{ true }}"><div class="vv-back" role="region" aria-label="Búsqueda en marcha"><a href="iPadBuscar.dc.html" style="text-decoration:none;display:inline-flex"><ki-button style="pointer-events:none" tabindex="-1" variant="quaternary" size="sm"><ki-icon slot="start" name="chevron-left"></ki-icon>Volver a la búsqueda</ki-button></a><span style="flex:1;text-align:center">«radio» · {{ n }} de 10</span><ki-button variant="quaternary" size="sm" onClick="{{ ant }}">Anterior</ki-button><ki-button variant="quaternary" size="sm" onClick="{{ sig }}">Siguiente</ki-button><ki-icon-button variant="quaternary" size="sm" label="Dejar la búsqueda" onClick="{{ deja }}"><ki-icon name="x"></ki-icon></ki-icon-button></div></sc-if>
+      <div style="max-width:640px;margin:0 auto;padding:32px 32px 0"><div style="display:flex;align-items:flex-start;gap:12px"><div style="flex:1;min-width:0"><h1 style="margin:0;font-family:var(--vv-font-prose);font-size:32px;line-height:40px;font-weight:500;letter-spacing:-0.01em">Parte (III)</h1><p style="margin:8px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:12px;color:var(--vv-ink-3)"><ki-badge size="sm">Borrador</ki-badge><span>10 min de lectura</span><span>Narra Nora</span><span>Prevista mar 15 dic</span></p></div></div><div class="vv-prose" style="margin-top:28px"><p>Iris se paró ante el portal de los Vance y no apagó el motor. La <span class="{{ m1 }}">radio</span> seguía con la canción de antes, la que ninguna de las dos había elegido.</p><p>—¿Vas a subir? —preguntó Nora.</p><p>—Todavía no.</p><p>Iris apagó la <span class="{{ m2 }}">radio</span>. Se quedaron mirando la linterna del faro, que la luz se encendía y se apagaba.</p><p>—Mañana lo verás —dijo al fin—. Casi todo.</p></div></div></main>
+</div></div></section></div><span class="vt-home" aria-hidden="true"></span></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1180,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s=this.state??{}, S=(o)=>this.setState(o), n=s.n??3, t=!s.x; return { n, tira:t, m1:t&&n===3?'vv-hit':'', m2:t&&n===4?'vv-hit':'', ant:()=>S({n:3}), sig:()=>S({n:4}), deja:()=>S({x:true}) };
+  }
+}
+</script>
+</body>
+</html>

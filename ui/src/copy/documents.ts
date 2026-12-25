@@ -1,5 +1,5 @@
 // The Vista of the work's documents (P19, DocVistaTexto, DocSemilla): the control that switches it with the text, the
-// paragraph edited in place, «Notas», and the Semilla's own words.
+// paragraph edited in place, «Sin clasificar», and the Semilla's own words.
 export const documentsCopy = {
   docViews: {
     toggle: 'Cómo ver el documento',
@@ -9,7 +9,7 @@ export const documentsCopy = {
     loading: 'Leyendo el documento…',
     failed: 'No se ha podido leer el documento.',
     retry: 'Reintentar',
-    notes: 'Notas',
+    notes: 'Sin clasificar',
     notesHint: 'Lo que la vista no reconoce, tal como lo escribiste.',
     empty: 'Aún no hay nada que la vista reconozca. Lo que escribas en Texto aparecerá aquí.',
     add: 'Añadir',

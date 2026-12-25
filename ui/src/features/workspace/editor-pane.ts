@@ -53,7 +53,7 @@ import { DraftLimit } from './draft-limit';
 import { AppliedNotice } from './applied-notice';
 import { DraftNotice } from './draft-notice';
 import { Drafting, EmptyBranch, EmptyTree } from './editor-states';
-import { SelectionBar, type SelectionBarState } from './selection-bar';
+import { SelectionBar, type SelectionBarState } from '../../shared/selection-bar';
 import { ListenPlayer } from './listen-player';
 import { MentionController } from './mention-controller';
 import { OutlineHint } from './outline-hint';
