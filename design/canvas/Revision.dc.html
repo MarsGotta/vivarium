@@ -15,21 +15,21 @@
 <style>body{margin:0;background:var(--vv-window)}a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}</style>
 </helmet>
 <div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
-  <dc-import name="BarraTitulo" crumb="Episodio 3 / Capítulo 5 / Parte (II)" hint-size="100%,52px"></dc-import>
+  <dc-import name="PropBarra" crumb="4 · La carta perdida / 8 · Nora / Parte (III)" acciones="parte" inspector="{{ true }}" hint-size="100%,52px"></dc-import>
 
   <div style="display: flex; flex-wrap: wrap; border-top: 1px solid var(--vv-line);">
     <div style="flex: 1 1 248px; min-width: 0; height: 820px; border-right: 1px solid var(--vv-line); overflow: hidden;">
-      <dc-import name="Navegador" tab="ramas" active="parte2" hint-size="100%,820px"></dc-import>
+      <dc-import name="PropLateral" modo="ramas" activo="parte3" hint-size="100%,820px"></dc-import>
     </div>
 
     <main style="flex: 999 1 560px; min-width: 0; height: 820px; overflow: hidden; position: relative; background: var(--vv-paper);">
       <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px 0 32px;">
-        <p class="vv-meta" style="margin: 0;">Episodio 3 · Capítulo 5</p>
+        <p class="vv-meta" style="margin: 0;">4 · La carta perdida · 8 · Nora</p>
         <ki-icon-button variant="quaternary" size="sm" label="Modo foco"><ki-icon name="maximize-2"></ki-icon></ki-icon-button>
       </div>
       <div style="width: 100%; max-width: 640px; margin: 0 auto; padding: 4px 32px 0; box-sizing: content-box;">
         <div style="display: flex; align-items: center; gap: 12px;">
-          <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 32px; line-height: 40px; font-weight: 500; letter-spacing: -0.01em;">Parte (II)</h1>
+          <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 40px; font-weight: 500; letter-spacing: -0.01em;">Parte (III)</h1>
           <ki-badge size="sm">Borrador</ki-badge>
         </div>
         <button type="button" style="margin-top: 16px; width: 100%; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border: 1px solid var(--vv-line); border-radius: 10px; background: var(--vv-raised); font: inherit; font-size: 13px; color: var(--vv-ink); cursor: pointer;">
@@ -40,11 +40,11 @@
         </button>
 
         <div class="vv-prose" style="margin-top: 28px;">
-          <p>El muelle olía a sal y a gasóleo frío de la noche. <span class="vv-mention">Iris</span> caminaba delante, con las manos hundidas en el chaquetón, <span class="vv-leaf">como hacía su padre</span>, y <span class="vv-mention">Nora</span> contaba las barcas amarradas como quien cuenta deudas pendientes.</p>
+          <p>El muelle olía a sal y a gasóleo frío de la noche. <span class="vv-mention">Iris</span> caminaba delante, con las manos en el chaquetón, <span class="vv-leaf">como hacía su padre</span>, y <span class="vv-mention">Nora</span> contaba las barcas amarradas como quien cuenta deudas pendientes.</p>
           <p>—No hace falta que te quedes —dijo <span class="vv-mention">Nora</span>.</p>
           <p><span class="vv-select">—Me quedo.</span></p>
-          <p>Durante un rato solo se oyó el agua contra los pilotes. En el bar del puerto alguien silbaba una canción con una <span class="vv-leaf">tristesa</span> que no era suya. <span class="vv-mention">Nora</span> se tocó el bolsillo del abrigo; allí seguía el fajo de <span class="vv-mention">cartas</span>, atado con un cordel que ya no aguantaba otro nudo.</p>
-          <p><span class="vv-leaf vv-leaf-on">Cuando <span class="vv-mention">la campana</span> dio las diez</span>, <span class="vv-mention">Iris</span> se volvió por fin. Tenía la cara de quien ha decidido algo y todavía no sabe qué.</p>
+          <p>Durante un rato solo se oyó el agua contra los pilotes. En el bar del puerto alguien silbaba una canción con una <span class="vv-leaf">tristesa</span> que no era suya. <span class="vv-mention">Nora</span> se tocó el bolsillo del abrigo; allí seguía el fajo de <span class="vv-mention">cartas</span> , atado con un cordel que no aguantaba otro nudo.</p>
+          <p><span class="vv-leaf vv-leaf-on">Cuando <span class="vv-mention">la campana</span> dio las diez en punto</span>, <span class="vv-mention">Iris</span> se volvió por fin. Tenía la cara de quien ha decidido algo y no sabe qué.</p>
           <p>—¿Piensas quedarte callada hasta que salga el ferry?</p>
         </div>
       </div>
@@ -59,30 +59,30 @@
       </div>
     </main>
 
-    <aside aria-label="Panel" style="flex: 0 0 340px; box-sizing: border-box; min-width: 0; height: 820px; overflow: hidden; border-left: 1px solid var(--vv-line); background: var(--vv-window); display: flex; flex-direction: column;">
-      <div style="padding: 0 16px;"><div class="vv-tab-line" role="tablist" aria-label="Panel"><a href="#">Chat</a><a href="#" aria-current="page">Comentarios<span class="vv-count" style="margin-left: 6px;">3</span></a></div></div>
+    <aside aria-label="Panel" style="flex: 0 0 340px; box-sizing: border-box; height: 820px; overflow: hidden; border-left: 1px solid var(--vv-line); background: var(--vv-window); display: flex; flex-direction: column;">
+      <div style="padding: 0 16px;"><nav class="vv-tab-line" aria-label="Panel"><a href="Main.dc.html">Chat</a><a href="Revision.dc.html" aria-current="page">Comentarios<span class="vv-count" style="margin-left: 6px;">3</span></a></nav></div>
 
       <div style="display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 8px;">
         <div style="display: flex; align-items: baseline; justify-content: space-between;">
           <span style="display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600;">3 abiertos</span>
-          <span class="vv-meta">Revisión con Codex · 5 lentes</span>
+          <span class="vv-meta">Leída hoy, 14:41</span>
         </div>
         <div role="group" aria-label="Filtrar por etiqueta" style="display: flex; flex-wrap: wrap; gap: 6px;">
-          <ki-button variant="outline" size="xs" toggle selected>Todas</ki-button>
-          <ki-button variant="outline" size="xs" toggle>Continuidad</ki-button>
-          <ki-button variant="outline" size="xs" toggle>Norma</ki-button>
-          <ki-button variant="outline" size="xs" toggle>Voz</ki-button>
+          <button type="button" class="vv-chip" aria-pressed="true">Todos</button>
+          <button type="button" class="vv-chip" aria-pressed="false">Historia · 1</button>
+          <button type="button" class="vv-chip" aria-pressed="false">Corrección · 1</button>
+          <button type="button" class="vv-chip" aria-pressed="false">Escritura · 1</button>
         </div>
       </div>
 
       <div style="flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 10px; padding: 4px 12px 12px;">
         <div style="background: var(--vv-raised); border-radius: 12px; box-shadow: 0 0 0 1.5px var(--vv-moss); padding: 14px; display: flex; flex-direction: column; gap: 10px;">
           <div style="display: flex; align-items: center; gap: 8px;">
-            <ki-badge size="xs" tone="info">Continuidad</ki-badge>
+            <ki-badge size="xs" tone="info">Historia</ki-badge>
             <span class="vv-meta" style="margin-left: auto;">Codex</span>
           </div>
-          <p style="margin: 0; font-family: var(--vv-font-prose); font-size: 14px; line-height: 22px; color: var(--vv-ink-2);">«Cuando la campana dio las diez»</p>
-          <p style="margin: 0; font-size: 13px; line-height: 20px;">En la parte (I) solo Nora conoce la señal. Si aquí Iris la entiende, contradice la raíz; si solo se vuelve, como ahora, funciona.</p>
+          <p style="margin: 0; font-family: var(--vv-font-prose); font-size: 14px; line-height: 22px; color: var(--vv-ink-2);">«Cuando la campana dio las diez en punto»</p>
+          <p style="margin: 0; font-size: 13px; line-height: 20px;">En la parte (I) solo Nora conoce la campana. Si aquí Iris la reconoce, contradice la raíz; si no reacciona, como ahora, funciona.</p>
           <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px;">
             <ki-button variant="secondary" size="sm">Responder</ki-button>
             <ki-button variant="quaternary" size="sm">Rechazar</ki-button>
@@ -92,8 +92,8 @@
 
         <div style="background: var(--vv-raised); border-radius: 12px; border: 1px solid var(--vv-line); padding: 14px; display: flex; flex-direction: column; gap: 10px;">
           <div style="display: flex; align-items: center; gap: 8px;">
-            <ki-badge size="xs">Norma</ki-badge>
-            <span class="vv-meta" style="margin-left: auto;">Corrección</span>
+            <ki-badge size="xs">Corrección</ki-badge>
+            <span class="vv-meta" style="margin-left: auto;">Claude</span>
           </div>
           <p style="margin: 0; font-family: var(--vv-font-prose); font-size: 14px; line-height: 22px;"><span class="vv-del">tristesa</span> <span class="vv-add">tristeza</span></p>
           <p style="margin: 0; font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">Lleva tilde: hiato de vocal cerrada tónica.</p>
@@ -105,7 +105,7 @@
 
         <div style="background: var(--vv-raised); border-radius: 12px; border: 1px solid var(--vv-line); padding: 14px; display: flex; flex-direction: column; gap: 10px;">
           <div style="display: flex; align-items: center; gap: 8px;">
-            <ki-badge size="xs">Voz</ki-badge>
+            <ki-badge size="xs">Escritura</ki-badge><span class="vv-meta">voz</span>
             <span class="vv-meta" style="margin-left: auto;">Claude</span>
           </div>
           <p style="margin: 0; font-family: var(--vv-font-prose); font-size: 14px; line-height: 22px;">con las manos hundidas en el chaquetón<span class="vv-del">, como hacía su padre,</span> y</p>
@@ -124,7 +124,7 @@
     </aside>
   </div>
 
-  <dc-import name="BarraEstado" ai="Revisión terminada" ai-tone="success" hint-size="100%,32px"></dc-import>
+  <dc-import name="PropEstado" ia="listo" salud="ok" faltas="1 falta" hint-size="100%,28px"></dc-import>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>

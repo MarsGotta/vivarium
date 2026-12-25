@@ -46,6 +46,7 @@ macro_rules! area {
     };
 }
 
+mod additions;
 mod agents;
 mod canon;
 mod decisions;
@@ -65,7 +66,8 @@ mod workspace;
 
 /// Whether `name` is a command of the areas `first_areas` runs.
 fn is_first(name: &str) -> bool {
-    agents::NAMES.contains(&name)
+    additions::NAMES.contains(&name)
+        || agents::NAMES.contains(&name)
         || canon::NAMES.contains(&name)
         || decisions::NAMES.contains(&name)
         || documents::NAMES.contains(&name)
@@ -77,6 +79,7 @@ fn is_first(name: &str) -> bool {
 
 /// Runs the commands of the first areas.
 fn first_areas() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    let additions = additions::handler();
     let agents = agents::handler();
     let canon = canon::handler();
     let decisions = decisions::handler();
@@ -87,7 +90,9 @@ fn first_areas() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
     let media = media::handler();
     move |invoke| {
         let name = invoke.message.command();
-        if agents::NAMES.contains(&name) {
+        if additions::NAMES.contains(&name) {
+            additions(invoke)
+        } else if agents::NAMES.contains(&name) {
             agents(invoke)
         } else if canon::NAMES.contains(&name) {
             canon(invoke)

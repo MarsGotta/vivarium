@@ -5,10 +5,12 @@ use std::fs;
 
 use serde_json::{Value, json};
 
-use super::tool_server_tests::{PART_2, Run, Test, WORK, opened};
+use super::tool_server_tests::{PART_1, PART_2, Run, Test, WORK, opened};
 use crate::error::EngineError;
 use crate::payload::{Block, BlockEdit};
-use crate::second_reading::{SecondReadingOutcome, SecondReadingSkip, SecondReadingTrigger};
+use crate::second_reading::{
+    SecondReadingOutcome, SecondReadingRequest, SecondReadingSkip, SecondReadingTrigger,
+};
 use crate::settings::Model;
 
 fn log(run: &Run) -> Vec<Value> {
@@ -46,6 +48,13 @@ fn with_a_word(view: &crate::payload::BranchView) -> Vec<BlockEdit> {
         .collect()
 }
 
+fn asked(trigger: SecondReadingTrigger) -> SecondReadingRequest {
+    SecondReadingRequest {
+        trigger,
+        model: None,
+    }
+}
+
 fn ready() -> Result<Run, Box<dyn std::error::Error>> {
     let run = opened()?;
     run.engine.open_branch(WORK, PART_2)?;
@@ -53,22 +62,29 @@ fn ready() -> Result<Run, Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn the_reading_is_on_by_default_and_the_author_can_turn_it_off_and_on() -> Test {
+fn the_reading_is_on_with_two_models_until_the_author_says_otherwise() -> Test {
     let run = ready()?;
-    assert!(run.engine.second_reading_setting(None)?);
-    assert!(!run.engine.second_reading_setting(Some(false))?);
-    assert!(!run.engine.second_reading_setting(None)?, "it is kept");
+    let both = (true, true);
+    assert!(run.engine.second_reading_setting(None, both)?);
+    for alone in [(true, false), (false, true), (false, false)] {
+        assert!(!run.engine.second_reading_setting(None, alone)?);
+    }
+    assert!(!run.engine.second_reading_setting(Some(false), both)?);
+    assert!(
+        !run.engine.second_reading_setting(None, both)?,
+        "it is kept"
+    );
     assert!(
         !run.engine
             .second_reading_state(WORK, PART_2, (true, true))?
             .enabled
     );
-    assert!(run.engine.second_reading_setting(Some(true))?);
-    assert!(
-        run.engine
-            .second_reading_state(WORK, PART_2, (true, true))?
-            .enabled
-    );
+    assert!(run.engine.second_reading_setting(Some(true), both)?);
+    let alone = run
+        .engine
+        .second_reading_state(WORK, PART_2, (true, false))?;
+    assert!(alone.enabled, "what she chose holds with one model too");
+    assert_eq!(alone.connected, [Model::Claude]);
     Ok(())
 }
 
@@ -200,27 +216,23 @@ fn with_no_model_connected_nothing_starts_and_the_history_says_why() -> Test {
     let state = run.engine.start_second_reading(
         WORK,
         PART_2,
-        SecondReadingTrigger::DraftAccepted,
+        asked(SecondReadingTrigger::Approve),
         (false, false),
     )?;
     let record = state.record.ok_or("no record")?;
     assert_eq!(record.reason, Some(SecondReadingSkip::NoModel));
-    assert_eq!(record.trigger, Some(SecondReadingTrigger::DraftAccepted));
+    assert_eq!(record.trigger, Some(SecondReadingTrigger::Approve));
     assert_eq!(log(&run).len(), 1);
+    assert!(run.engine.second_reading_run(WORK, PART_2)?.is_none());
     Ok(())
 }
 
 #[test]
 fn only_the_open_part_is_read_and_a_path_that_leaves_the_work_is_refused() -> Test {
     let run = ready()?;
-    for branch in [
-        "../index.md",
-        "/etc/passwd",
-        "branches/ep3-harvest-festival/ch-05-iris/part-1.md",
-        "",
-    ] {
+    for branch in ["../index.md", "/etc/passwd", PART_1, ""] {
         let state = run.engine.second_reading_state(WORK, branch, (true, true));
-        assert!(matches!(state, Err(EngineError::NotFound(_))), "{branch}");
+        assert_eq!(state.is_ok(), branch == PART_1, "{branch}");
         let skip = run.engine.skip_second_reading(
             WORK,
             branch,
@@ -231,11 +243,32 @@ fn only_the_open_part_is_read_and_a_path_that_leaves_the_work_is_refused() -> Te
         let start = run.engine.start_second_reading(
             WORK,
             branch,
-            SecondReadingTrigger::Approve,
+            asked(SecondReadingTrigger::Approve),
             (true, true),
         );
         assert!(matches!(start, Err(EngineError::NotFound(_))), "{branch}");
     }
     assert!(log(&run).is_empty());
+    Ok(())
+}
+
+#[test]
+fn a_part_that_is_not_open_says_what_was_read_of_it_too() -> Test {
+    let run = ready()?;
+    run.engine.skip_second_reading(
+        WORK,
+        PART_2,
+        SecondReadingSkip::Declined,
+        SecondReadingTrigger::Approve,
+    )?;
+    run.engine.open_branch(WORK, PART_1)?;
+    let state = run
+        .engine
+        .second_reading_state(WORK, PART_2, (true, true))?;
+    assert_eq!(
+        state.record.and_then(|record| record.reason),
+        Some(SecondReadingSkip::Declined)
+    );
+    assert!(state.reader.is_some());
     Ok(())
 }

@@ -276,12 +276,26 @@ fn change_time(meta: &Metadata) -> (i64, i64) {
 /// The lists of proposals a run's own tool keeps in `.vivarium/`, through the store, while the run goes on.
 const PROPOSAL_LISTS: [&str; 2] = ["presence.json", "paragraph-proposals.json"];
 
+/// What the author decides about the work from the app, a run going on or not: none of it is prose, and only the app writes it.
+const AUTHORS_LISTS: [&str; 7] = [
+    crate::metrics_aside::AT,
+    crate::language::IGNORED_FILE,
+    crate::kit::WORK_TYPES,
+    crate::engine::MAP_PINS,
+    crate::index::KEPT_ALIASES,
+    crate::archived_roots::DISMISSED,
+    crate::tree::LOCATIONS,
+];
+
 fn can_write(path: &Path) -> bool {
     let Ok(metadata) = path.strip_prefix(".vivarium") else {
         return true;
     };
     metadata == Path::new("decisions.jsonl")
         || metadata == Path::new(review::MENTION_DISMISSALS)
+        || AUTHORS_LISTS.iter().any(|list| path == Path::new(list))
+        // The team's layer: the journal of what each run did, and what the author accepts for it.
+        || metadata.starts_with("agent")
         || PROPOSAL_LISTS
             .iter()
             .any(|list| metadata == Path::new(list))
@@ -409,6 +423,28 @@ mod tests {
     }
 
     #[test]
+    fn review_5_what_the_author_decides_in_the_app_is_no_change_but_another_programs_is()
+    -> io::Result<()> {
+        let work = tempfile::tempdir()?;
+        std::fs::create_dir(work.path().join(".vivarium"))?;
+        for list in AUTHORS_LISTS {
+            std::fs::write(work.path().join(list), b"{}")?;
+        }
+        let mut store = Store::default();
+        let check = store.review_integrity(Directory::open(work.path())?);
+        let stop = CancellationToken::new();
+        check.check(&stop)?;
+        for list in AUTHORS_LISTS {
+            let written = store.write(&work.path().join(list), b"[]", &hash(b"{}"));
+            assert!(written.is_ok(), "{list}");
+            assert!(check.check(&stop).is_ok(), "{list}");
+        }
+        std::fs::write(work.path().join(crate::language::IGNORED_FILE), b"{}")?;
+        assert!(check.check(&stop).is_err());
+        Ok(())
+    }
+
+    #[test]
     fn discuss_1_allows_the_store_to_update_another_branchs_leaves() -> io::Result<()> {
         let work = tempfile::tempdir()?;
         let sidecars = work.path().join(".vivarium/leaves");
@@ -453,6 +489,26 @@ mod tests {
             check.check(&stop)?;
             std::fs::write(work.path().join(&at), b"{}")?;
             assert!(check.check(&stop).is_err(), "{list}");
+        }
+        Ok(())
+    }
+
+    // Between two readings of the same part the first one's entry goes to the journal, and the author may
+    // accept a memory meanwhile: neither is somebody else's change.
+    #[test]
+    fn review_5_the_teams_layer_may_change_through_the_store_and_only_through_it() -> io::Result<()>
+    {
+        for file in ["journal/2026-12-24.md", "outcomes.jsonl", "memory/ritmo.md"] {
+            let work = tempfile::tempdir()?;
+            let mut store = Store::default();
+            let check = store.review_integrity(Directory::open(work.path())?);
+            let stop = CancellationToken::new();
+            check.check(&stop)?;
+            let at = Path::new(".vivarium/agent").join(file);
+            store.create_inside(&Directory::open(work.path())?, &at, b"One", true)?;
+            check.check(&stop)?;
+            std::fs::write(work.path().join(&at), b"Another")?;
+            assert!(check.check(&stop).is_err(), "{file}");
         }
         Ok(())
     }

@@ -243,11 +243,19 @@ fn a_link_or_a_binary_file_in_the_layer_is_not_read_and_is_said() -> Test {
 // ── The chat's read tools ───────────────────────────────────────────────────────────────────────
 
 async fn chatting(run: &Run, turn: &str) -> Result<(Client, crate::ai::Running), Box<dyn Error>> {
+    chatting_about(run, PART_2, turn).await
+}
+
+async fn chatting_about(
+    run: &Run,
+    part: &str,
+    turn: &str,
+) -> Result<(Client, crate::ai::Running), Box<dyn Error>> {
     let whole = lock(&run.engine.server)
         .vivarium
         .clone()
         .ok_or("no serving work")?;
-    let server = whole.chatting(PART_2, turn).ok_or("no chat server")?;
+    let server = whole.chatting(part, turn).ok_or("no chat server")?;
     let running = crate::ai::start(server).ok_or("no server")?;
     let config = Config {
         url: format!("http://{}/mcp", running.address),
@@ -290,6 +298,24 @@ fn put_memories(space: &Path) -> Test {
         ".vivarium/agent/memory.md",
         "- [Ritmo de cierre](memory/ritmo.md) — con un gesto\n",
     )?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_question_about_the_whole_work_reads_any_part_and_changes_the_prose_of_none() -> Test {
+    let run = opened()?;
+    let (client, _server) = chatting_about(&run, "", "turn").await?;
+    let read = call(&client, "read_branch", json!({ "branch": PART_2 })).await?;
+    assert_ne!(read.is_error, Some(true), "{}", text(&read));
+    call(&client, "read_decisions", json!({})).await?;
+    let change = json!({ "quote": "Nora", "replacement": "Iris", "rationale": "Otro nombre." });
+    let refused = call(&client, "propose_prose", change).await?;
+    assert_eq!(refused.is_error, Some(true));
+    assert!(
+        text(&refused).contains("which part to open"),
+        "{}",
+        text(&refused)
+    );
     Ok(())
 }
 
@@ -409,10 +435,10 @@ fn results(answer: &rmcp::model::CallToolResult) -> Result<Vec<Value>, Box<dyn E
 fn turn(id: &str, question: &str, answer: &str) -> ChatTurn {
     ChatTurn {
         id: id.to_owned(),
-        branch: ChatBranch {
+        branch: Some(ChatBranch {
             id: PART_2.to_owned(),
             label: "Parte (II)".to_owned(),
-        },
+        }),
         quote: None,
         question: question.to_owned(),
         model: None,
@@ -440,6 +466,7 @@ pub(super) fn put_conversation(run: &Run, turns: Vec<ChatTurn>) -> Test {
         title: "La campana".to_owned(),
         updated_at: "2026-12-10T10:00:00Z".to_owned(),
         model: None,
+        pinned: false,
         turns,
     };
     put(

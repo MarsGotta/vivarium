@@ -4,7 +4,7 @@ import { es, fill } from '../../../copy/es';
 import type { OutlineGroup, OutlineStation, OutlineUnit, OutlineView } from '../../../engine/bindings';
 import { columnMeta, shapeOf } from '../../../rules/outline-views';
 import { OutlineViewsStore } from '../../../state/outline-views.store';
-import { WorkStore } from '../../../state/work.store';
+import { OutlineEditStore } from '../../../state/outline-edit.store';
 import { BoardDrag } from './board-drag';
 import { OutlineCard } from './outline-card';
 
@@ -35,7 +35,7 @@ type Entry = { kind: 'cap'; group: OutlineGroup } | { kind: 'unit'; unit: Outlin
             }
           </div>
         } @else {
-          <vv-outline-card [outline]="outline()" [unit]="entry.unit" [workId]="workId()" />
+          <vv-outline-card [outline]="outline()" [unit]="entry.unit" [workId]="workId()" [station]="station().heading" />
         }
         @if (entry.kind === 'cap' && into(entry.group.id)) {
           <div class="dt-drop" aria-hidden="true"></div>
@@ -55,7 +55,7 @@ export class OutlineColumn {
   /** Its place, for a station with no number. */
   readonly at = input(0);
   private readonly views = inject(OutlineViewsStore);
-  private readonly work = inject(WorkStore);
+  private readonly edit = inject(OutlineEditStore);
   private readonly drag = inject(BoardDrag);
   protected readonly shape = computed(() => shapeOf(this.station().state));
   protected readonly meta = computed(() => columnMeta(this.station(), this.outline()));
@@ -91,18 +91,11 @@ export class OutlineColumn {
   protected dropped(event: DragEvent): void {
     event.preventDefault();
     event.stopPropagation();
-    this.drag.dropped();
+    this.drag.dropped(this.station().heading);
   }
 
-  /** «Añadir»: a new unit in the column's last group, or in the station, by the tree's own path. */
+  /** «Añadir»: a new unit at the end of the column, in its last group, by the tree's own path. */
   protected add(): void {
-    const work = this.work.work();
-    const parent = work?.nodes.find((row) => row.id === this.target());
-    if (!work || !parent) return;
-    void this.work.addBranch({
-      parent: { id: parent.id, label: parent.label, number: parent.numberText ?? '', level: parent.level, folder: parent.folder },
-      level: work.types.find((kind) => kind.id === this.outline().unitType.id) ?? null,
-      suggested: true,
-    });
+    void this.edit.change({ kind: 'addUnit', parent: this.target(), before: null });
   }
 }

@@ -171,7 +171,7 @@ fn vacant_target(
         };
         let to = folder.join(name);
         let id = to.to_str().ok_or_else(super::unreadable)?;
-        let stub = redirect(kind, id);
+        let stub = points_to(&kind.id, id);
         match work.read(&to) {
             Ok(bytes) if bytes == stub.as_bytes() => return Ok((to, stub)),
             Ok(_) => {}
@@ -182,10 +182,11 @@ fn vacant_target(
     super::no_filename()
 }
 
-fn redirect(kind: &RootType, id: &str) -> String {
+/// The file a root leaves at its old place, which only says where it is now.
+pub(crate) fn points_to(type_id: &str, id: &str) -> String {
     format!(
         "---\ntype: {}\nstatus: deprecated\nsuperseded_by: {}\n---\n",
-        quote(&kind.id),
+        quote(type_id),
         quote(&bundle_path(id))
     )
 }

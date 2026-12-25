@@ -11,6 +11,7 @@ import { healthCopy } from '../model/notebook-copy';
 import { shellFor } from '../model/layout';
 import { usePalette, withAlpha } from '../theme/palette';
 import { Btn, Foot, Group, IconButton } from '../ui/kit';
+import { RowsGaps } from '../ui/skeletons';
 import { es, fill } from '@ui/copy/es';
 import { AppModal } from '../ui/modal';
 import { useInsets } from '../ui/insets';
@@ -19,7 +20,7 @@ import { useInsets } from '../ui/insets';
 export function useHealth() {
   const { space, work } = useWork();
   const read = useRead(space && work ? () => healthRows(parseHealth(space.projectHealth(work.id)), work.title) : null, [space, work?.id]);
-  return { rows: read.value, reload: read.reload, meta: read.value ? healthMeta(read.value.length) : undefined };
+  return { rows: read.value, failed: read.failed, reload: read.reload, meta: read.value ? healthMeta(read.value.length) : undefined };
 }
 
 /** `.vm-row` of a warning: the dot, its words and, when the phone can put it right, its button. */
@@ -59,7 +60,7 @@ export function HealthSheet({ visible, onClose, health }: { visible: boolean; on
   const wide = shellFor(width) === 'sidebar';
   const insets = useInsets();
   const { space, work } = useWork();
-  const { rows, reload } = health;
+  const { rows, failed, reload } = health;
   const fix = (kind: Fix, choice?: string) => {
     if (!space || !work) return;
     try {
@@ -81,7 +82,11 @@ export function HealthSheet({ visible, onClose, health }: { visible: boolean; on
         </Group>
       ) : rows ? (
         <Foot>{healthCopy.nothing}</Foot>
-      ) : null}
+      ) : failed ? (
+        <Foot>{healthCopy.failed}</Foot>
+      ) : (
+        <RowsGaps count={2} />
+      )}
     </>
   );
   if (wide) {

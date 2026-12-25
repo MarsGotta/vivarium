@@ -10,6 +10,7 @@ import { makeSpace, removeSpace } from '../support/space.mjs';
 import { ROOTS, openRoot } from '../support/roots.mjs';
 import { THEO, inRootActions } from '../support/root-actions.mjs';
 import { eventually, page, openView } from '../support/ui.mjs';
+import { gridNames } from '../support/metrics.mjs';
 
 const PART_1 = PART_2.replace('part-2', 'part-1');
 const PART_1_BODY = [
@@ -69,17 +70,14 @@ test('relations-9 · a pair that never coincides says so, how the check works an
   assert.ok(THEO);
 }, { prepare }));
 
-test('relations-10 · the metrics list no relation and count the pair where the two are together in scenes, though its name is never written', () => inRootActions(async ({ browser }) => {
+// E72, Metricas.dc.html: the page draws no «Quién coincide con quién»; the count of scenes is on the relation's own page
+// (relations-8). The grid lists people and things, never a relation.
+test('relations-10 · E72 · the metrics list no relation', () => inRootActions(async ({ browser }) => {
   await openView(browser, 'Métricas');
-  const rows = await eventually(() => browser.execute(() => {
-    const table = document.querySelector('main [role=table][aria-label="Menciones por raíz"]');
-    return table && [...table.querySelectorAll('[role=row]')].map((row) => row.innerText.trim());
-  }), (found) => found?.length > 1, { message: 'the table of roots' });
+  const rows = await eventually(() => gridNames(browser), (found) => found.length > 1, { message: 'the rows' });
   assert.ok(rows.every((row) => !row.includes('Nora e Iris')), `no relation among the roots: ${rows.join(' / ')}`);
-  const options = await browser.execute(() => [...document.querySelectorAll('main ki-select ki-option')].map((option) => option.textContent.trim()));
-  assert.ok(!options.some((option) => /Relaci/i.test(option)), `no relations in the filter: ${options.join(', ')}`);
-  const card = await browser.execute(() => document.querySelector('main vv-metric-cards .card.pairs')?.innerText.replace(/\s+/g, ' ').trim());
-  assert.match(card, /(Iris Calloway y Nora Vance|Nora Vance e Iris Calloway) · en 2 escenas/, 'two scenes together, the count the relation page gives');
+  const chips = await browser.execute(() => [...document.querySelectorAll('vv-metrics-grid .vv-chip')].map((chip) => chip.textContent.trim()));
+  assert.ok(!chips.some((chip) => /Relaci/i.test(chip)), `no relations in the filter: ${chips.join(', ')}`);
 }, { prepare }));
 
 const CHAPTER = `${CHAPTER_5}/branch.md`;

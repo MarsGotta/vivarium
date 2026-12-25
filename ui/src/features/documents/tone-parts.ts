@@ -132,7 +132,7 @@ export class ToneDial {
   }
 }
 
-/** The two lists, «Sí» and «Nunca», and beside each «nunca» rule what Comprobar finds of it when it makes that check. */
+/** The two lists, «Sí» and «Nunca», and beside each «nunca» rule what Revisar finds of it when it makes that check. */
 @Component({
   selector: 'vv-tone-lists',
   changeDetection: ChangeDetectionStrategy.OnPush,

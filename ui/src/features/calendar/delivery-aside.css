@@ -1,0 +1,8 @@
+:host { display: contents; }
+
+.soft { color: var(--vv-ink-2); }
+.named { display: block; width: 100%; padding: 8px 0; }
+.named b { font-weight: 600; }
+.named small { display: block; color: var(--vv-ink-3); font-size: 12px; line-height: 17px; }
+.loose { display: flex; flex-direction: column; gap: 4px; padding-top: 16px; border-top: 1px solid var(--vv-line); }
+.loose > b { font-size: 15px; font-weight: 600; }

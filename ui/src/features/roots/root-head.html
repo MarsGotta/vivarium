@@ -5,7 +5,7 @@
         }
         <div class="root-title">
         <div class="root-type">
-          <p class="vv-meta type-name">{{ eyebrow() }}</p>
+          <p class="type-name" [class.vv-meta]="!templated()" [class.vv-eyebrow]="templated()">{{ eyebrow() }}</p>
           @if (badge(); as status) {
             <ki-badge size="xs" [tone]="firm() ? 'success' : 'neutral'">{{ status }}</ki-badge>
           }

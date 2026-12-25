@@ -5,12 +5,13 @@ import type { CloseDecision, CloseProposal } from '../../engine/bindings';
 import { closeDiff } from '../../rules/close-proposal';
 import { closeForm, withText } from '../../state/close-form';
 import { type PlaceRequest, WorkStore } from '../../state/work.store';
+import { Waits } from '../../shared/waits';
 
 /** One change proposed for a place that still tells a replaced version: the sentence and what it becomes. */
 @Component({
   selector: 'vv-decision-change',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, KiTextarea],
+  imports: [KiButton, KiIcon, KiTextarea, Waits],
   templateUrl: './decision-change.html',
   styleUrl: './decision-change.css',
   host: { '(keydown.escape)': 'cancel($event)' },

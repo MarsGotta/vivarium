@@ -1,0 +1,5 @@
+.row { display: grid; grid-template-columns: 140px minmax(0, 1fr); align-items: center; gap: 10px; margin-bottom: 8px; font-size: 13px; }
+ki-input.name::part(field) { border-color: transparent; background: transparent; color: var(--vv-ink-3); }
+span.name { color: var(--vv-ink-3); }
+.said { min-height: 30px; display: flex; align-items: center; padding: 0 10px; border: 1px solid var(--vv-line); border-radius: 8px; }
+ki-form { --ki-form-gap: 0; --ki-card-border-width: 0; --ki-card-body-padding: 0; --ki-card-bg: transparent; }

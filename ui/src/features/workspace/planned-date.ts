@@ -3,6 +3,7 @@ import { KiButton, KiIcon } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { isIsoDate, plannedName, shortPlanned } from '../../rules/planned';
 import { WorkStore } from '../../state/work.store';
+import { Waits } from '../../shared/waits';
 
 /**
  * The planned delivery date of the open branch, in its header, and the popover that sets it: as
@@ -11,7 +12,7 @@ import { WorkStore } from '../../state/work.store';
 @Component({
   selector: 'vv-planned-date',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon],
+  imports: [KiButton, KiIcon, Waits],
   templateUrl: './planned-date.html',
   styleUrl: './planned-date.css',
   host: { '(document:keydown.escape)': 'close()' },

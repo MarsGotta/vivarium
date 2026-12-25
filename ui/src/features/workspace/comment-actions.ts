@@ -1,17 +1,19 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, input, viewChild } from '@angular/core';
 import { KiButton } from '@kimen/angular';
-import { es } from '../../copy/es';
+import { es, fill } from '../../copy/es';
 import type { CommentCard } from '../../engine/bindings';
 import { ChatStore } from '../../state/chat.store';
 import { CommentsStore } from '../../state/comments.store';
 import { heldForm } from '../../state/held-forms';
+import { ReadingStore } from '../../state/reading.store';
 import { ReviewStore } from '../../state/review.store';
 import { WorkStore } from '../../state/work.store';
+import { Waits } from '../../shared/waits';
 
 @Component({
   selector: 'vv-comment-actions',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton],
+  imports: [KiButton, Waits],
   templateUrl: './comment-actions.html',
   styleUrl: './comment-panel.css',
   host: { class: 'review-card-actions' },
@@ -22,6 +24,7 @@ export class CommentActions {
   private readonly composeField = viewChild<ElementRef<HTMLTextAreaElement>>('replyText');
   protected readonly store = inject(CommentsStore);
   protected readonly review = inject(ReviewStore);
+  protected readonly reading = inject(ReadingStore);
   protected readonly chat = inject(ChatStore);
   protected readonly copy = es.comments;
   protected readonly retryLabel = es.review.retry;
@@ -51,8 +54,9 @@ export class CommentActions {
   protected readonly failed = computed(() => {
     const stage = this.discussionStage();
     if (stage === 'cancelled' || stage === 'done' || (stage === null && !this.retry())) return null;
-    if (stage === 'integrityError' || stage === 'usageLimit') return es.review[stage];
-    return this.copy.discussionFailed;
+    const model = { model: this.review.name() };
+    if (stage === 'integrityError' || stage === 'usageLimit') return fill(es.review[stage], model);
+    return fill(this.copy.discussionFailed, model);
   });
   protected readonly privateNote = computed(() => this.item().author === 'author' && this.item().thread.length === 0);
   protected readonly root = computed(() => {

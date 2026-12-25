@@ -3,6 +3,9 @@ import { KiIcon } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { TimelineEvent } from '../../engine/bindings';
 import { dropBefore, EVENT_Y, stepBefore, type PlacedEvent, type TimelineLayout } from '../../rules/timeline';
+import type { TimelineTips } from '../../rules/timeline-tips';
+import { Opens } from '../../shared/opens';
+import { Tip } from '../../shared/tip';
 import type { Arrangement, Selection } from './selection';
 
 interface Drag {
@@ -16,7 +19,7 @@ interface Drag {
 @Component({
   selector: 'vv-timeline-events',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon],
+  imports: [KiIcon, Opens, Tip],
   templateUrl: './events.html',
   styleUrl: './events.css',
 })
@@ -24,7 +27,9 @@ export class TimelineEvents {
   readonly layout = input.required<TimelineLayout>();
   readonly selection = input<Selection | null>(null);
   readonly general = input.required<boolean>();
+  readonly tips = input.required<TimelineTips>();
   readonly picked = output<Selection>();
+  readonly openRoot = output<string>();
   readonly arranged = output<Arrangement>();
   protected readonly copy = es.timeline;
   protected readonly y = EVENT_Y;

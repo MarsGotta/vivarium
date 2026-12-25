@@ -14,13 +14,14 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
 <style>body{margin:0;background:var(--vv-paper)}a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}</style>
 </helmet>
-<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column; background: var(--vv-paper);">
-  <div style="height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px 0 18px;">
-    <div class="vv-lights" aria-hidden="true" style="opacity: 0.55;"><span></span><span></span><span></span></div>
-    <span class="vv-meta">Parte (II)</span>
-    <ki-icon-button variant="quaternary" size="sm" label="Salir del modo foco" style="opacity: 0.55;"><ki-icon name="minimize-2"></ki-icon></ki-icon-button>
+<div class="vv-window" style="position: relative; min-height: 900px; display: flex; flex-direction: column; background: var(--vv-paper);">
+  <div style="height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px 0 18px; opacity: 0.55;">
+    <div class="vv-lights" aria-hidden="true"><span></span><span></span><span></span></div>
+    <span class="vv-meta">Parte (III)</span>
+    <ki-icon-button variant="quaternary" size="sm" label="Salir del modo foco"><ki-icon name="minimize-2"></ki-icon></ki-icon-button>
   </div>
 
+  <div style="position: absolute; right: 24px; top: 50%; transform: translateY(-50%); z-index: 5;"><ki-tooltip label="Hablar con Claude (⌥⌘J)" placement="left"><a href="FocoAsistente.dc.html" style="display:inline-flex;text-decoration:none"><button type="button" class="vv-foco-b" aria-label="Hablar con Claude"><svg class="vv-copa" width="24" height="24" viewBox="0 0 100 100" aria-hidden="true"><rect class="r r1" x="30" y="5" width="44" height="14" rx="7"/><rect class="r r2 p" x="6" y="26" width="84" height="14" rx="7"/><rect class="r r3" x="24" y="47" width="64" height="14" rx="7"/><rect x="43" y="47" width="14" height="48" rx="7"/></svg></button></a></ki-tooltip></div>
   <main style="flex: 1 1 auto; display: flex; justify-content: center; padding: 72px 24px 48px;">
     <div class="vv-prose" style="width: 100%; max-width: 640px; font-size: 19px; line-height: 1.75;">
       <p>Durante un rato solo se oyó el agua contra los pilotes. En el bar del puerto alguien silbaba una canción con una tristeza que no era suya. Nora se tocó el bolsillo del abrigo; allí seguía el fajo de cartas, atado con un cordel que ya no aguantaba otro nudo.</p>

@@ -164,7 +164,7 @@ test('outside-both-2 · with text typed and not saved, the question says both ar
     const theirs = replaceLastParagraph(original, THEIRS);
     writeAsAnotherProgram(space, PART_2, theirs);
     const asked = await eventually(() => branchDialog(browser).then((dialog) => dialog ?? page(browser, 'shownWords', 'dialog').then((words) => (words?.length ? { text: words.join(' ') } : null))), Boolean, { message: 'the question' });
-    assert.match(asked.text, /Las dos versiones se guardan; elige con cuál sigues\./);
+    assert.match(asked.text, /Las dos se guardan: elige con cuál sigues\./);
     const list = await eventually(() => subjects(space), (found) => found.includes('Cambio hecho fuera de Vivarium') && found.includes('Tu texto sin guardar'), { message: 'both texts in versions' });
     assert.ok(list.length >= 3);
     assert.deepEqual(bytes(space, PART_2), theirs, 'the file is still what the other program wrote');

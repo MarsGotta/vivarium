@@ -48,7 +48,7 @@
       <div class="action">
         <span class="vv-meta" role="status">{{ store.notice() ?? (current.ready ? copy.ready : copy.pending) }}</span>
         <ki-button variant="quaternary" size="sm" (click)="store.close()">{{ back }}</ki-button>
-        <ki-button variant="primary" size="sm" [disabled]="!current.ready || store.busy()" (click)="store.confirmPlan()">{{ copy.confirm }}</ki-button>
+        <ki-button variant="primary" size="sm" [disabled]="!current.ready" [waits]="store.busy()" (click)="store.confirmPlan()">{{ copy.confirm }}</ki-button>
       </div>
     </section>
   </div>

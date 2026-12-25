@@ -16,6 +16,7 @@ mod chronology;
 mod comments;
 mod continuity;
 mod craft;
+mod dictionary;
 mod diff;
 mod doc_view;
 mod document;
@@ -44,6 +45,7 @@ mod outline_people;
 mod outputs;
 mod pace;
 mod paragraph_change;
+mod part_sound;
 mod planned;
 mod practice;
 mod preferences;
@@ -54,9 +56,11 @@ mod publishing;
 mod relation;
 mod retired;
 mod retired_list;
+mod rewrites;
 mod rich;
 mod rich_text;
 mod rich_write;
+mod root_facts;
 mod root_header;
 mod root_table;
 mod scene_ledger;
@@ -68,8 +72,12 @@ mod setups;
 mod similar;
 mod story_time;
 mod style;
+mod text_changes;
+mod told_apart;
+mod tree_state;
 mod view_marks;
 mod voice;
+mod voice_traits;
 mod walk;
 mod when_day;
 
@@ -78,7 +86,7 @@ pub use branch::{
     order_cmp, part_cover, point_of_view, read_branch, read_branch_header, recognize,
     with_archived, with_name, with_number, with_order, with_part_cover, with_part_cover_alt,
     with_part_cover_folder, with_planned_day, with_point_of_view, with_scheduled, with_state,
-    with_title, with_type,
+    with_story_start, with_title, with_type,
 };
 pub use bring_in::{
     Heading, Node, PartState, Section, Span, StatusRow, front_field, parse_heading, section_named,
@@ -96,9 +104,11 @@ pub use continuity::{
     Destination, TextLink, destination, heading_anchors, names_a_heading, text_links,
 };
 pub use craft::{Craft, FLAT_BAND, FLAT_MIN_SENTENCES, FlatRun, craft_rules};
+pub use dictionary::{DictionaryEntry, dictionary_address, dictionary_entry, web_address};
 pub use doc_view::{
     BranchLine, KeptLine, OutlinePremise, OutlineRule, OutlineRules, OutlineText, OutlineWords,
-    TurningLine, ZeedSwap, decided_titles, outline_sections, outline_text, plan_item,
+    TurningLine, ZeedSwap, decided_titles, lead_narrator, outline_sections, outline_text,
+    plan_item,
 };
 pub use doc_view::{
     DIAL_SCALE, Day, DecisionState, DialWords, GuideChecklist, GuideItem, GuideParts, GuideQuote,
@@ -108,6 +118,11 @@ pub use doc_view::{
     dial_value, dials_end, discard as discard_paragraph, guide_parts, is_example,
     log_entries as practice_log_entries, never_rule, notes_of, practice_trace, set_dial,
     settle as settle_practice, table_entries, toggle_task, tone_parts, view_blocks, zeed_parts,
+};
+pub use doc_view::{
+    OutlineSummary, ThreadEntry, ThreadMark, day_words, insert_block, move_block, remove_block,
+    renumber_references, replace_when, set_line_body, set_line_narrator, set_paragraph,
+    swap_sections, write_thread,
 };
 pub use document::{Block, BlockKind, Document, Edit, RichReplacement};
 pub use draft::insert_draft;
@@ -134,9 +149,10 @@ pub use legacy::{
 };
 pub use markdown_context::{LinkRepairs, markdown_links, markdown_prose, unlink};
 pub use media::{
-    MAX_MEDIA_BYTES, MediaKind, MediaLine, Refusal as MediaRefusal, assets_folder, check_import,
-    is_showable, media_kind, media_line, media_stand_in, mime_type, names_a_media_file,
-    numbered_name, parse_media_line, safe_name, with_media_paths_rewritten, with_media_stand_ins,
+    MAX_MEDIA_BYTES, MediaKind, MediaLine, Refusal as MediaRefusal, assets_folder,
+    check_attachment, check_import, is_showable, media_kind, media_line, media_stand_in, mime_type,
+    names_a_media_file, numbered_name, parse_gallery, parse_media_line, safe_name,
+    with_folder_renamed, with_media_paths_rewritten, with_media_stand_ins,
 };
 pub use mentions::{
     Appearance, MentionNames, UnknownName, alias_in_name, composed, fold as normalize_name,
@@ -160,7 +176,11 @@ pub use pace::{
 pub use paragraph_change::{
     BlockShape, ParagraphError, ParagraphPlace, change_paragraph, holds_paragraphs, shape_of,
 };
-pub use planned::{PLANNED, is_iso_date, with_planned};
+pub use part_sound::{
+    LEVEL_BAND, LEVEL_MIN_PARAGRAPHS, ParagraphSound, PartSound, WordUse, level_stretches,
+    longest_silence,
+};
+pub use planned::{PLANNED, is_iso_date, with_planned, with_text as with_front_text};
 pub use practice::{
     PracticeNext, add_practice_entry, new_practice_log, practice_next, practice_now,
 };
@@ -179,10 +199,12 @@ pub use retired_list::{
     RetiredEntry, classify_retired, day_in, read_retired_list, short_title, short_title_within,
     tidy_title, without_attribution,
 };
+pub use rewrites::{Rewrite, rewritten_passages};
 pub use rich::{
     Align, CodeStyle, HeadStyle, Item, ItemStyle, List, ListKind, ListStyle, Node as RichNode,
     Quiet, QuoteStyle, RowSource, Table, TableStyle, Text as RichText,
 };
+pub use root_facts::{Fact, NewFact, add_fact, facts, replace_fact, without_note_word};
 pub use root_header::{HeaderFault, RootHeader, RootMediaEntry, quote};
 pub use root_table::{SheetPair, TakenSheet, leading_pairs, take_sheet};
 pub use scene_ledger::{
@@ -204,16 +226,28 @@ pub use style::{
     TraitHit, TraitSpec, caps_in, dialect_slips, new_caps_file, parse_caps, repeated_motifs,
     scope_text, style_findings, trait_hits, with_scope,
 };
+pub use text_changes::{
+    ChangedPassage, ChangedPiece, PieceKind, changed_passages, changed_prose, corrected_words,
+};
+pub use told_apart::{Told, ToldTogether, told_together};
+pub use tree_state::{TreeArchived, TreeState, tree_archived, with_tree_archived, with_tree_state};
 pub use view_marks::{
     MarksRefusal, STATUS_MARKERS, has_view_marks, marks_only, without_view_marks,
 };
 pub use voice::{
-    Gap, LogEntry, PASSAGES_HEADING, Passage, add_gap, add_passage, add_trait, append_log,
-    declared, gaps, log_entries, log_line, new_file, new_index, new_log, occurrences, passages,
-    traits, with_declared, with_traits,
+    Gap, LogEntry, PASSAGES_HEADING, Passage, add_gap, add_passage, append_log, declared, gaps,
+    log_entries, log_line, new_file, new_index, new_log, occurrences, passages, remove_passage,
+    set_passage_note, set_passage_text, with_declared,
+};
+pub use voice_traits::{
+    Example, Trait, TraitItem, closest_sentence, folded, insert_chunk, insert_trait, kept_text,
+    move_trait, read_link, remove_trait, render_trait, replace_trait, sentences_of, shown_words,
+    trait_items, trait_line, write_link,
 };
 pub use walk::{Step, shortest_path, within};
 pub use when_day::{day_number, days_in, story_days, when_line};
+pub use work_blocks::WorkBlock;
 
 mod proposal;
+mod work_blocks;
 pub use proposal::replace_body_quote;

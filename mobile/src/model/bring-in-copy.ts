@@ -1,8 +1,10 @@
-// The words of «Traer un árbol» (P4) on the phone and the tablet that the desktop's bring-in screens do not say: the boards'
+// The words of «Añadir árbol» (P4) on the phone and the tablet that the desktop's bring-in screens do not say: the boards'
 // own lines and the copy of the folder picked in Files. Everything the two share comes from the desktop's `es.bringIn`.
 
+import { es } from '@ui/copy/es';
+
 export const bringIn = {
-  title: 'Traer un árbol',
+  title: es.library.add.title,
   cancel: 'Cancelar',
   change: 'Cambiar',
   choose: 'Elegir una carpeta',

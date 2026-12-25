@@ -5,8 +5,46 @@
     <title>Vivarium</title>
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      /* The picture of the start (LogoCopaEstados «Abriendo»): it is here before the app exists, with the colours of
+         vivarium.css written out, and the app removes it when the first screen is up. Nothing shows before 200 ms. */
+      /* The page itself is paper while the picture stands, so that nothing white shows before it. */
+      html:has(#vv-splash) { background: #fdfdfb; }
+      #vv-splash {
+        position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center;
+        background: #fdfdfb; font: 13px/18px -apple-system, BlinkMacSystemFont, system-ui, sans-serif; color: #646860;
+        animation: vv-splash-in 200ms ease 200ms both;
+      }
+      #vv-splash svg, #vv-splash p { pointer-events: none; }
+      #vv-splash svg { display: block; fill: #3e6a4f; }
+      #vv-splash .p { fill: #6e9a7d; }
+      #vv-splash .w { animation: vv-splash-in 100ms ease-out both; }
+      #vv-splash p { position: absolute; top: calc(50% + 58px); margin: 0; animation: vv-splash-in 200ms ease 1100ms both; }
+      @keyframes vv-splash-in { from { opacity: 0; } to { opacity: 1; } }
+      @media (prefers-color-scheme: dark) {
+        html:has(#vv-splash) { background: #161714; }
+        #vv-splash { background: #161714; color: #9a9c91; }
+        #vv-splash svg { fill: #74a585; }
+        #vv-splash .p { fill: #c4e2cd; }
+      }
+      @media (prefers-reduced-motion: reduce) { #vv-splash .w { animation: none; } }
+    </style>
   </head>
   <body>
     <vv-root></vv-root>
+    <div id="vv-splash" data-tauri-drag-region>
+      <svg width="88" height="88" viewBox="0 0 100 100" aria-hidden="true">
+        <rect class="w" style="animation-delay: 200ms" x="37" y="9" width="26" height="9.5" rx="4.75" />
+        <rect class="w" style="animation-delay: 300ms" x="22" y="23" width="17" height="9.5" rx="4.75" />
+        <rect class="w" style="animation-delay: 400ms" x="43" y="23" width="33" height="9.5" rx="4.75" />
+        <rect class="w p" style="animation-delay: 500ms" x="10" y="37" width="32" height="9.5" rx="4.75" />
+        <rect class="w" style="animation-delay: 600ms" x="46" y="37" width="14" height="9.5" rx="4.75" />
+        <rect class="w" style="animation-delay: 700ms" x="64" y="37" width="26" height="9.5" rx="4.75" />
+        <rect class="w" style="animation-delay: 800ms" x="19" y="51" width="21" height="9.5" rx="4.75" />
+        <rect class="w" style="animation-delay: 900ms" x="45.2" y="51" width="35" height="9.5" rx="4.75" />
+        <rect x="45.2" y="51" width="9.5" height="42" rx="4.75" />
+      </svg>
+      <p role="status"></p>
+    </div>
   </body>
 </html>

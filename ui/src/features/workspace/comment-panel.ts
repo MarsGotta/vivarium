@@ -1,29 +1,39 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { KiButton, KiButtonGroup, KiIcon, KiMenu, KiMenuGroup, KiMenuItem } from '@kimen/angular';
-import type { CommentLabel } from '../../engine/bindings';
-import { es } from '../../copy/es';
+import { KiButton, KiIcon, KiMenu, KiMenuGroup, KiMenuItem } from '@kimen/angular';
+import { es, fill } from '../../copy/es';
+import { type CommentGroup, readLine } from '../../rules/review';
 import { CommentsStore } from '../../state/comments.store';
-import { ReviewNotice } from './review-notice';
-import { ReviewStore } from '../../state/review.store';
-import { SecondReadingStore } from '../../state/second-reading.store';
-import { CommentCard } from './comment-card';
-import { CommentsNothing } from './comments-nothing';
+import { ReadingNotice } from './reading-notice';
+import { ReadingStore } from '../../state/reading.store';
+import { WorkStore } from '../../state/work.store';
+import { CommentList } from './comment-list';
 import { DetachedComment } from './detached-comment';
 
 @Component({
   selector: 'vv-comment-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiButtonGroup, KiIcon, KiMenu, KiMenuGroup, KiMenuItem, CommentCard, CommentsNothing, DetachedComment, ReviewNotice],
+  imports: [KiButton, KiIcon, KiMenu, KiMenuGroup, KiMenuItem, CommentList, DetachedComment, ReadingNotice],
   templateUrl: './comment-panel.html',
   styleUrl: './comment-panel.css',
   host: { class: 'review-panel' },
 })
 export class CommentPanel {
   protected readonly store = inject(CommentsStore);
-  protected readonly review = inject(ReviewStore);
-  protected readonly reading = inject(SecondReadingStore);
-  protected pickLabel(event: Event): void {
-    this.store.toggleLabel((event as CustomEvent<{ value: string }>).detail.value as CommentLabel);
+  private readonly work = inject(WorkStore);
+  private readonly readings = inject(ReadingStore);
+  protected pickGroup(event: Event): void {
+    this.store.toggleGroup((event as CustomEvent<{ value: string }>).detail.value);
+  }
+
+  /** «Leída hoy, 14:41». */
+  protected readonly readAt = computed(() => {
+    const [last, part] = [this.readings.lastRead(), this.work.current()];
+    return last && part ? readLine(last, part.level.gender, Date.now() / 1000, true) : null;
+  });
+
+  /** «Historia · 1». */
+  protected chip({ id, label }: CommentGroup): string {
+    return fill(this.copy.count, { label, n: String(this.store.counts().get(id) ?? 0) });
   }
 
   protected readonly toggle = (open: boolean): boolean => !open;

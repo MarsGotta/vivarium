@@ -48,7 +48,7 @@
         </label>
         <p class="vv-meta" role="status" [hidden]="!notice()">{{ notice() }}</p>
         <div class="form-actions">
-          <ki-button variant="secondary" size="xs" [disabled]="rules.busy() || !current.rule.trim()" (click)="save()">{{ common.save }}</ki-button>
+          <ki-button variant="secondary" size="xs" [disabled]="!current.rule.trim()" [waits]="rules.busy()" (click)="save()">{{ common.save }}</ki-button>
           <ki-button variant="quaternary" size="xs" (click)="form.drop()">{{ common.cancel }}</ki-button>
         </div>
       </section>

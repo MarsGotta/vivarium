@@ -31,7 +31,6 @@ const NOW = new Date(2026, 11, 19, 10, 0, 0);
 
 /** Opens a document of the work from Raíces, as the author does, and waits for its Vista or its text. */
 async function openDocument(browser, name) {
-  await page(browser, 'click', name === 'Dónde estamos' ? 'Cuaderno' : 'Raíces', 'navigator');
   await sleep(200);
   await page(browser, 'click', name, 'navigator');
 }
@@ -103,7 +102,7 @@ test('docview-2 · «Texto» shows the editor with the text and no Markdown, the
     await vistaOf(browser, 'docview-2: the Semilla in its Vista again');
     await sleep(500);
     assert.equal((await inView(browser, 'read')).proseShown, false, 'docview-2: the Semilla\'s text shows under its Vista');
-    await page(browser, 'click', 'Texto', 'editor');
+    await page(browser, 'click', 'Texto', 'titleBar');
     const editor = await eventually(() => page(browser, 'editor'), (shown) => shown.exists && shown.text.includes('Solo lo que dicen las cartas'), { message: 'docview-2: the editor with the Semilla' });
     assert.ok(!editor.text.includes('**') && !editor.text.includes('#'), 'docview-2: the text shows Markdown symbols');
     assert.deepEqual((await inView(browser, 'read')).toggle, { Vista: false, Texto: true });
@@ -112,7 +111,7 @@ test('docview-2 · «Texto» shows the editor with the text and no Markdown, the
     assert.deepEqual(tone.toggle, { Vista: true, Texto: false }, 'docview-2: the Tono took the Semilla\'s choice');
     await openDocument(browser, 'Semilla');
     await eventually(() => inView(browser, 'read'), (view) => view.proseShown && view.toggle && view.toggle.Texto, { message: 'docview-2: the Semilla back in its text' });
-    await page(browser, 'click', 'Vista', 'editor');
+    await page(browser, 'click', 'Vista', 'titleBar');
     await vistaOf(browser, 'docview-2: the Semilla back in its Vista');
   } finally {
     await app.close();

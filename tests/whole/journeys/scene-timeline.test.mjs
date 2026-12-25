@@ -78,7 +78,7 @@ test('scene-timeline-5 · Cronología draws the scenes in a lane under their par
     [2, '2026-11-16 08:00', true],
     [3, '2026-11-30', true],
   ]);
-  assert.match(second[1].label, /Tiene un aviso en Comprobar/);
+  assert.match(second[1].label, /Tiene un aviso en Revisar/);
   assert.deepEqual(authored(space), before, 'opening Cronología writes nothing');
 });
 

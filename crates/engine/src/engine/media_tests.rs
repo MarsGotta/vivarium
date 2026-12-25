@@ -89,7 +89,7 @@ fn a_name_that_climbs_out_of_the_folder_stays_in_it() -> Test {
 
 #[test]
 fn the_owner_decides_what_may_hold_media() -> Test {
-    let (_space, engine, work) = tidewater()?;
+    let (_space, engine, _work) = tidewater()?;
     let refuses = |owner: &str| engine.import_media(Some(WORK), owner, "a.png", PNG);
     assert!(matches!(
         refuses("/etc/passwd.md"),
@@ -119,22 +119,19 @@ fn the_owner_decides_what_may_hold_media() -> Test {
         refuses("roots/characters"),
         Err(EngineError::Invalid(_))
     ));
-    assert!(matches!(refuses(BRANCH), Err(EngineError::MediaInBranch)));
-    assert!(
-        !work
-            .join("branches/ep3-harvest-festival/branch.assets")
-            .exists()
-    );
     assert!(refuses("tone.md").is_ok());
     Ok(())
 }
 
 #[test]
-fn a_note_beside_the_branches_holds_media_but_a_branch_does_not() -> Test {
+fn a_note_beside_the_branches_and_a_branch_hold_media() -> Test {
     let (_space, engine, work) = tidewater()?;
     fs::write(work.join("branches/notes.md"), "Notes.\n")?;
     let path = engine.import_media(Some(WORK), "branches/notes.md", "map.png", PNG)?;
     assert_eq!(path, "notes.assets/map.png");
+    // P20: a branch takes every block too.
+    let path = engine.import_media(Some(WORK), BRANCH, "map.png", PNG)?;
+    assert_eq!(path, "branch.assets/map.png");
     Ok(())
 }
 
@@ -386,7 +383,7 @@ fn a_caption_edit_changes_only_its_line_and_a_new_block_is_added() -> Test {
 }
 
 #[test]
-fn a_document_of_the_work_shows_media_and_a_branch_refuses_it() -> Test {
+fn a_document_and_a_branch_show_media_and_the_copy_for_publishing_leaves_it_out() -> Test {
     use crate::payload::{Block, BlockEdit, MediaBlockKind};
     let (_space, engine, work) = tidewater()?;
     fs::write(
@@ -395,7 +392,7 @@ fn a_document_of_the_work_shows_media_and_a_branch_refuses_it() -> Test {
     )?;
     let view = engine.open_branch(WORK, "tone.md")?;
     assert!(matches!(view.blocks.last(), Some(Block::Media { .. })));
-    let part = engine.open_branch(WORK, "branches/ep3-harvest-festival/ch-05-iris/part-1.md")?;
+    let part = engine.open_branch(WORK, "branches/ep3-harvest-festival/ch-05-iris/part-2.md")?;
     let mut edits: Vec<BlockEdit> = part.blocks.into_iter().map(Block::unchanged_edit).collect();
     edits.push(BlockEdit::Media {
         id: "new".into(),
@@ -403,17 +400,110 @@ fn a_document_of_the_work_shows_media_and_a_branch_refuses_it() -> Test {
         text: "x".into(),
         path: "x.assets/x.png".into(),
     });
-    let refused = engine.save_branch(
-        WORK,
-        "branches/ep3-harvest-festival/ch-05-iris/part-1.md",
-        edits,
-        &part.revision,
-        false,
-        None,
+    let id = "branches/ep3-harvest-festival/ch-05-iris/part-2.md";
+    let saved = engine.save_branch(WORK, id, edits, &part.revision, false, None)?;
+    assert!(fs::read_to_string(work.join(id))?.ends_with("\n\n![x](x.assets/x.png)\n"));
+    let shown = engine.open_branch(WORK, id)?;
+    assert!(matches!(shown.blocks.last(), Some(Block::Media { .. })));
+    let mut copied = String::new();
+    let receipt =
+        engine.copy_for_publishing(WORK, id, &saved.revision, "2026-12-24", |plain, _| {
+            copied = plain.to_owned();
+            Ok(())
+        })?;
+    assert!(!copied.contains("x.png"));
+    assert_eq!(
+        receipt.left,
+        [crate::payload::LeftBlock {
+            kind: crate::payload::WorkBlockKind::Image,
+            count: 1
+        }]
+    );
+    Ok(())
+}
+
+#[test]
+fn a_file_of_any_format_is_attached_beside_its_owner_and_weighed_from_there() -> Test {
+    let (_space, engine, work) = tidewater()?;
+    let path = engine.import_attachment(Some(WORK), NORA, "Plano del muelle.PDF", b"%PDF-1.7")?;
+    assert_eq!(path, "nora-vance.assets/plano-del-muelle.pdf");
+    let file = work.join("roots/characters/nora-vance.assets/plano-del-muelle.pdf");
+    assert_eq!(fs::read(file)?, b"%PDF-1.7");
+    assert_eq!(engine.attachment_size(Some(WORK), NORA, &path)?, 8);
+    Ok(())
+}
+
+#[test]
+fn an_attachment_is_not_a_document_and_only_files_of_its_folder_are_weighed() -> Test {
+    let (_space, engine, _work) = tidewater()?;
+    assert!(
+        engine
+            .import_attachment(Some(WORK), NORA, "otra.md", b"# x")
+            .is_err()
     );
     assert!(
-        matches!(refused, Err(EngineError::MediaInBranch)),
-        "{refused:?}"
+        engine
+            .import_attachment(Some(WORK), NORA, "nada.zip", b"")
+            .is_err()
     );
+    for link in [
+        "nora-vance.md",
+        "nora-vance.assets/../nora-vance.md",
+        "nora-vance.assets/.hidden",
+        "iris-calloway.assets/a.pdf",
+        "/etc/hosts",
+    ] {
+        assert!(
+            engine.attachment_size(Some(WORK), NORA, link).is_err(),
+            "{link}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn a_root_read_for_a_view_stays_closed_and_a_field_changed_there_keeps_every_other_byte() -> Test {
+    let (_space, engine, work) = tidewater()?;
+    let before = fs::read_to_string(work.join(NORA))?;
+    let seen = engine.peek_root(WORK, NORA)?;
+    let value = seen
+        .fields
+        .iter()
+        .find(|value| value.editable && !value.field.structured && !value.values.is_empty())
+        .ok_or("no scalar field")?;
+    let (key, old) = (value.field.key.clone(), value.values[0].clone());
+    let edit = || crate::RootFieldEdit {
+        key: key.clone(),
+        value: "Otra cosa".to_owned(),
+    };
+    engine.set_root_fields(WORK, NORA, &seen.revision, vec![edit()])?;
+    let after = fs::read_to_string(work.join(NORA))?;
+    assert_eq!(after, before.replacen(&old, "Otra cosa", 1));
+    assert!(
+        engine
+            .set_root_fields(WORK, NORA, &seen.revision, vec![edit()])
+            .is_err()
+    );
+    Ok(())
+}
+
+#[test]
+fn a_markdown_file_in_a_folder_of_files_is_no_root() -> Test {
+    let (_space, engine, work) = tidewater()?;
+    let folder = work.join("roots/characters/nora-vance.assets");
+    fs::create_dir_all(&folder)?;
+    fs::write(
+        folder.join("notas.md"),
+        "---\ntype: Character\n---\n\nNo.\n",
+    )?;
+    let listed = engine.list_roots(WORK)?;
+    assert!(listed.roots.iter().all(|root| !root.id.contains(".assets")));
+    // Nor is it one for the team, listed or asked for by its path.
+    let directory = crate::store::Directory::open(&work)?;
+    let sources = crate::roots::root_sources(&directory);
+    assert!(sources.iter().any(|root| root.id == NORA));
+    assert!(sources.iter().all(|root| !root.id.contains(".assets")));
+    let inside = "roots/characters/nora-vance.assets/notas.md";
+    assert!(crate::roots::agent_root(&directory, inside).is_none());
     Ok(())
 }

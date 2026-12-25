@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { KiButton, KiStatus } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import { MigrationStore } from '../../state/migration.store';
+import { Waits } from '../../shared/waits';
 
 /** The final report: what was made, what stayed as drafts and what needs the author's hand. */
 @Component({
   selector: 'vv-report-step',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiStatus],
+  imports: [KiButton, KiStatus, Waits],
   templateUrl: './report-step.html',
   styleUrl: './report-step.css',
 })

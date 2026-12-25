@@ -1,7 +1,7 @@
 @for (placed of layout().parts; track placed.part.id) {
   <div class="vv-part" [attr.data-part]="placed.part.id" [style.left.px]="placed.x" [style.top.px]="y" [style.--part-room.px]="layout().partStep - 8">
-    <button type="button" [class.compact]="layout().compact" [class.draft]="placed.part.draft" [class.now]="placed.part.id === current()" [attr.title]="placed.part.trail" [attr.aria-label]="label(placed.part)"
-      (click)="openPart.emit(placed.part.id)">{{ layout().compact ? '' : short(placed.part) }}</button>
+    <button type="button" [class.compact]="layout().compact" [class.draft]="placed.part.draft" [class.now]="placed.part.id === current()" [class.chosen]="selection()?.kind === 'part' && selection()?.id === placed.part.id" [vvTip]="tips().part(placed.part.id)" [attr.aria-label]="label(placed.part)"
+      (click)="picked.emit({ kind: 'part', id: placed.part.id })" (opens)="openPart.emit(placed.part.id)">{{ layout().compact ? '' : short(placed.part) }}</button>
   </div>
 }
 @for (chapter of layout().chapters; track $index) {

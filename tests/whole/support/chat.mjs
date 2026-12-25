@@ -13,13 +13,14 @@ export function makeChatSpace(extra = []) {
 
 /** Types into the chat's Kimen composer (its textarea is inside the element) and sends with its own button. */
 export async function typeInChat(browser, text) {
-  await browser.execute((value) => {
+  await eventually(() => browser.execute((value) => {
     const field = document.querySelector('vv-chat-composer ki-prompt-input')?.shadowRoot?.querySelector('textarea');
-    if (!field) throw new Error('no chat composer');
+    if (!field) return false;
     field.focus();
     field.value = value;
     field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-  }, text);
+    return true;
+  }, text), Boolean, { message: 'the chat composer' });
 }
 
 export async function sendChat(browser, text) {

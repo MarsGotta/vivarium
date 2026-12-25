@@ -1,0 +1,23 @@
+<div class="vv-pop box" role="group" [attr.aria-label]="copy.addPassage">
+  <div class="vz-h">
+    <h2>{{ mode() === 'search' ? copy.addPassage : copy.pastePassage }}</h2>
+    <ki-icon-button variant="quaternary" size="xs" [label]="copy.cancel" (click)="closed.emit()"><ki-icon name="x" /></ki-icon-button>
+  </div>
+  @if (mode() === 'search') {
+    <label class="search"><ki-icon name="search" /><input #field type="search" [attr.aria-label]="copy.searchLabel" [placeholder]="copy.searchLabel" (input)="search(field.value)" /></label>
+    <ul>
+      @for (sentence of found(); track $index) {
+        <li>
+          <button type="button" (click)="pick(sentence)">
+            @let parts = matched(sentence.text, query());
+            <span>{{ parts.before }}<b>{{ parts.match }}</b>{{ parts.after }}</span>
+            <small class="vv-meta">{{ sentence.label }}</small>
+          </button>
+        </li>
+      }
+    </ul>
+  } @else {
+    <textarea #field rows="3" [attr.aria-label]="copy.pastedLabel" [placeholder]="copy.pastedLabel"></textarea>
+    <ki-button variant="primary" size="sm" (click)="paste(field.value)">{{ copy.pasteAdd }}</ki-button>
+  }
+</div>

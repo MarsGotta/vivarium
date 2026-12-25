@@ -1,5 +1,5 @@
-// gdd:block-handles-design — The handle of a block, its «+», the drop line, the blocks selected whole, the handle's menu and the
-// lock of a protected part match the design canvas: «Bloques.dc.html» and its Oscuro twin. Each piece is measured with the same
+// gdd:block-handles-design — The handle of a block, its «+», the drop line, the blocks selected whole and the lock of a
+// protected part (the handle's menu, redrawn on 24 December 2026, is held to InsertarEstados in insert-blocks.test.mjs) match the design canvas: «Bloques.dc.html» and its Oscuro twin. Each piece is measured with the same
 // page-side function in the app (through WebDriver) and on the drawing (rendered in WebKit), in light and dark.
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
 import { artboardRenderer } from '../support/artboard.mjs';
-import { MORE_PART, dragGripTo, hoverBlock, openMenu, hoverChild, press, topOf } from '../support/blocks.mjs';
+import { MORE_PART, dragGripTo, hoverBlock, hoverChild, press, topOf } from '../support/blocks.mjs';
 import { sizeViewport } from '../support/design-page.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { BLOCKS_PART } from '../support/blocks.mjs';
@@ -87,22 +87,6 @@ function measureSelected() {
   return { count: all.length, outline: [c.outlineWidth, c.outlineStyle, c.outlineColor, c.outlineOffset], fill: c.backgroundColor, radius: c.borderRadius };
 }
 
-/** The handle's menu: its entries, their shortcuts and icons, its group, and where its surface stands against the grip. */
-function measureMenu() {
-  const menu = document.querySelector('.vv-blocks-host ki-menu, ki-menu[open]');
-  const grip = document.querySelector('.vv-handle-grip[aria-haspopup="menu"], .vv-handle-grip');
-  const popup = menu.shadowRoot?.querySelector('[part="popup"]');
-  const pb = popup?.getBoundingClientRect();
-  const gb = grip.getBoundingClientRect();
-  return {
-    label: menu.getAttribute('label'),
-    placement: menu.getAttribute('placement'),
-    items: [...menu.querySelectorAll('ki-menu-item')].map((item) => [item.textContent.trim(), item.getAttribute('shortcut'), item.getAttribute('tone'), item.querySelector('ki-icon')?.getAttribute('name'), item.hasAttribute('disabled')]),
-    group: [...menu.querySelectorAll('ki-menu-group')].map((group) => group.getAttribute('label')),
-    surface: pb ? [Math.round(pb.left - gb.left), Math.round(pb.width)] : null,
-  };
-}
-
 /** The handle of an item of a list, and the one of a read-only block the menu acts on: where each sits against the text and its block. */
 function measureItem(inApp) {
   const prose = document.querySelector(inApp ? '.vv-prose' : '.bk-items').closest('.vv-prose');
@@ -130,7 +114,7 @@ function measureLock() {
 }
 
 for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
-  test(`block-handles-design · the handle, the drop line, the selected blocks, the menu and the lock match the board in ${appearance}`, async (t) => {
+  test(`block-handles-design · the handle, the drop line, the selected blocks and the lock match the board in ${appearance}`, async (t) => {
     const renderer = await artboardRenderer();
     t.after(() => renderer.close());
     const drawing = (await renderer.render(`${prefix}Bloques`)).page;
@@ -165,13 +149,6 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
     await press(browser, 'Escape');
     await press(browser, 'ArrowDown', ['shift']);
     assert.deepEqual(await browser.execute(measureSelected), await drawing.evaluate(measureSelected));
-    await press(browser, 'Escape');
-    await hoverBlock(browser, 1);
-    await openMenu(browser);
-    const menu = await browser.execute(measureMenu);
-    const board = await drawing.evaluate(measureMenu);
-    assert.deepEqual({ ...menu, surface: undefined }, { ...board, surface: undefined });
-    assert.deepEqual(menu.surface, board.surface, 'the surface opens under the grip, as drawn');
   });
 
   test(`block-handles-design · the lock of a protected part matches the board in ${appearance}`, async (t) => {

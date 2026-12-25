@@ -31,8 +31,8 @@ export interface SpellingEnginePort {
 export interface SpellingPagePort {
   /** The paragraphs the marks have not seen (all of them when `whole`). */
   paragraphs(whole: boolean): Promise<{ token: number; whole: boolean; paragraphs: SpellingParagraph[] }>;
-  /** Draws the answer; `drawn` is false when the text moved on since the paragraphs were read. */
-  show(token: number, whole: boolean, results: SpellingResult[]): Promise<{ drawn: boolean; count: number; words: string[] }>;
+  /** Draws the answer, or only counts it when this tree goes without underlines; `drawn` is false when the text moved on since the paragraphs were read. */
+  show(token: number, whole: boolean, results: SpellingResult[], underlined: boolean): Promise<{ drawn: boolean; count: number; words: string[] }>;
 }
 
 export interface Cancel {
@@ -77,7 +77,7 @@ export class SpellingDriver {
         const reply = await this.batches(paragraphs, whole ? null : context, cancel);
         if (cancel.aborted) return;
         if (reply) {
-          const shown = await this.page.show(token, whole, reply.results);
+          const shown = await this.page.show(token, whole, reply.results, reply.underlined);
           // The text moved on while the engine answered: the page said so and drew nothing, and the edit that moved it asks again.
           if (cancel.aborted || !shown.drawn) return;
           this.context = reply.context;
@@ -95,7 +95,7 @@ export class SpellingDriver {
 
   private async clear(): Promise<void> {
     const { token } = await this.page.paragraphs(true);
-    await this.page.show(token, true, []);
+    await this.page.show(token, true, [], false);
     this.drawn = false;
   }
 
@@ -103,6 +103,7 @@ export class SpellingDriver {
     const pending = paragraphs.filter(({ text }) => text.trim());
     const results: SpellingResult[] = [];
     let enabled = true;
+    let underlined = true;
     // Even an empty part needs a context, without asking the checker.
     for (let index = 0; index < Math.max(1, pending.length); index += SPELLING_BATCH) {
       const batch = pending.slice(index, index + SPELLING_BATCH).map(({ id, text }) => ({ id, text }));
@@ -110,11 +111,11 @@ export class SpellingDriver {
       if (!reply) throw new Error('the spelling check is unavailable');
       if (cancel.aborted || (context !== null && reply.context !== context)) return null;
       context = reply.context;
-      enabled = reply.enabled;
+      ({ enabled, underlined } = reply);
       results.push(...reply.results);
       await tick();
     }
-    return { context: context ?? '', enabled, results };
+    return { context: context ?? '', enabled, underlined, results };
   }
 }
 
@@ -122,26 +123,6 @@ export class SpellingDriver {
 export function spellingLine(count: SpellingCount): string | null {
   if (typeof count !== 'number' || count === 0) return null;
   return count === 1 ? es.spelling.one : fill(es.spelling.many, { count: String(count) });
-}
-
-/** One row of the list of misspellings: the word, and how many times the part marks it. */
-export interface MisspeltRow {
-  readonly word: string;
-  readonly times: number;
-  /** Where the first of its marks sits among all of them, in the order of the text: what «Ir a la falta» goes to. */
-  readonly index: number;
-}
-
-/** The marked words of the part, each once, in the order of their first mark. */
-export function misspeltRows(words: readonly string[]): MisspeltRow[] {
-  const rows = new Map<string, MisspeltRow>();
-  words.forEach((word, index) => {
-    const key = word.toLowerCase();
-    const known = rows.get(key);
-    if (known) rows.set(key, { ...known, times: known.times + 1 });
-    else rows.set(key, { word, times: 1, index });
-  });
-  return [...rows.values()];
 }
 
 /** What the menu of a marked word holds: its suggestions first, then the two choices that leave it be. */

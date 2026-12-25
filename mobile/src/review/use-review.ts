@@ -1,7 +1,8 @@
 // Reviewing the part on the phone: its comments, the checks that need no model, the mentions the text draws and publishing. Every
 // read and every change goes through the engine's store over the revision of the text she saved, so the screen first lets what she
 // typed be saved; nothing here writes her words except what she accepts or asks for.
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { Clipboard } from 'react-native';
 import type { Space } from 'vivarium-bridge';
 
 /** What `Space.open` returns: the bridge's handle on an open author space. */
@@ -11,6 +12,8 @@ import type {
   CommentCard,
   CommentRange,
   CommentReceipt,
+  Comment,
+  CopyReceipt,
   IgnoreEdit,
   NormReport,
   NormSlip,
@@ -21,12 +24,17 @@ import type {
   StoryWarning,
   UnknownNameCard,
   MentionMark,
+  ReviewReading,
 } from '@engine/bindings';
 
+import type { Answer } from '../../editor-web/protocol';
 import type { EditorHandle } from '../editor/EditorView';
 import { attempt } from '../lib/review-bridge';
 import { nowIso, today } from '../model/clock';
+import { nowSteps, plainSteps, type NowStep } from '../model/check';
+import { review as words } from '../model/copy';
 import type { PartSaver } from '../model/saver';
+import type { Outcome } from '../model/waits';
 
 export interface ReviewPorts {
   readonly space: SpaceHandle | null;
@@ -38,23 +46,28 @@ export interface ReviewPorts {
   readonly reread: () => void | Promise<void>;
   /** The words the spelling check marks now: a repeated unknown name counts as one the check found. */
   readonly flagged?: () => readonly string[];
+  /** The readings the work's kit offers, which name the comments. */
+  readonly readings?: readonly ReviewReading[];
 }
 
 /** Why a change did not happen: the text moved on, or the folder did not take it. */
 export type Trouble = 'stale' | 'failed';
 
+/** What the button that asked for it says beside it. */
+export const outcomeOf = (ended: 'done' | Trouble): Outcome => (ended === 'done' ? undefined : { failed: words.troubles[ended] });
+
 export type CommentsController = ReturnType<typeof useComments>;
-export type CheckController = ReturnType<typeof useCheck>;
+export type NowController = ReturnType<typeof useNow>;
 
 /** The text she saved, settled: what she typed is saved first, and nothing is read or changed while she has a choice to make. */
-async function settled(saver: RefObject<PartSaver | null>): Promise<string | null> {
+export async function settled(saver: RefObject<PartSaver | null>): Promise<string | null> {
   const current = saver.current;
   if (!current) return null;
   await current.flush();
   return current.state === 'unsaved' || current.changedOutside ? null : current.revision;
 }
 
-function newId(): string {
+export function newId(): string {
   const hex = (count: number): string => Array.from({ length: count }, () => Math.floor(Math.random() * 16).toString(16)).join('');
   return `${hex(8)}-${hex(4)}-4${hex(3)}-8${hex(3)}-${hex(12)}`;
 }
@@ -63,6 +76,8 @@ function newId(): string {
 export function useComments(ports: ReviewPorts) {
   const { space, work, part, editor, saver } = ports;
   const [cards, setCards] = useState<CommentCard[] | null>(null);
+  /** The comments could not be read: with no cards and not this, they are still to come. */
+  const [unread, setUnread] = useState(false);
   const [active, setActive] = useState<string | null>(null);
   const [trouble, setTrouble] = useState<{ id: string | null; kind: Trouble } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -81,15 +96,15 @@ export function useComments(ports: ReviewPorts) {
 
   const load = useCallback(async (): Promise<void> => {
     const revision = await settled(saver);
-    if (!space || revision === null) return;
-    const out = attempt<CommentCard[]>(() => space.partComments(work, part, revision));
-    if (out.kind === 'done') show(out.value);
-    else if (out.kind === 'stale') setTrouble({ id: null, kind: 'stale' });
+    const out = space && revision !== null ? attempt<CommentCard[]>(() => space.partComments(work, part, revision)) : null;
+    if (out?.kind === 'done') show(out.value);
+    setUnread(out?.kind !== 'done');
   }, [space, work, part, saver, show]);
 
   /** The author moved to another part: nothing of the last one stays. */
   useEffect(() => {
     setCards(null);
+    setUnread(false);
     setActive(null);
     setDraft(null);
     setTrouble(null);
@@ -105,7 +120,6 @@ export function useComments(ports: ReviewPorts) {
         if (!space || revision === null) return 'stale';
         const out = attempt<CommentReceipt>(() => space.commentAction(work, part, revision, JSON.stringify(action), today(), nowIso()));
         if (out.kind !== 'done') {
-          setTrouble({ id: action.id, kind: out.kind });
           if (out.kind === 'stale') void load();
           return out.kind;
         }
@@ -135,15 +149,15 @@ export function useComments(ports: ReviewPorts) {
   }, [editor]);
 
   const keep = useCallback(
-    async (text: string): Promise<boolean> => {
-      if (!draft || !text.trim()) return false;
+    async (text: string): Promise<'done' | Trouble> => {
+      if (!draft || !text.trim()) return 'failed';
       const result = await perform({ kind: 'note', id: draft.id, ranges: draft.ranges, text: text.trim() });
-      if (result !== 'done') return false;
+      if (result !== 'done') return result;
       setActive(draft.id);
       activeNow.current = draft.id;
       editor.current?.send({ type: 'activate', id: draft.id, reveal: false });
       setDraft(null);
-      return true;
+      return 'done';
     },
     [draft, perform, editor],
   );
@@ -157,138 +171,173 @@ export function useComments(ports: ReviewPorts) {
     [editor],
   );
 
-  return { cards, active, trouble, busy, draft, setDraft, load, perform, begin, keep, select, show };
+  return { cards, readings: ports.readings ?? [], unread, active, trouble, busy, draft, setDraft, load, perform, begin, keep, select, show };
 }
 
-/** What the check found in the saved part, with no model: the norm's slips, the names that look like roots, the story's warnings. */
-export function useCheck(ports: ReviewPorts) {
+interface Read {
+  readonly report: NormReport;
+  readonly names: readonly UnknownNameCard[];
+  readonly warnings: readonly StoryWarning[];
+}
+
+type Told = Extract<Answer, { kind: 'normSteps' }>;
+
+const NOTHING_TOLD: Pick<Told, 'spelled' | 'slips'> = { spelled: [], slips: [] };
+
+/**
+ * «Al momento», without AI: what Vivarium sees by itself in the saved part, read when the panel opens and again after each save,
+ * with «Arreglar los N», «Uno a uno» and «Dejar así» as the desktop's panel does them.
+ */
+export function useNow(ports: ReviewPorts) {
   const { space, work, part, editor, saver } = ports;
-  const [report, setReport] = useState<NormReport | null>(null);
-  const [names, setNames] = useState<UnknownNameCard[]>([]);
-  const [warnings, setWarnings] = useState<StoryWarning[]>([]);
-  const [stale, setStale] = useState(false);
-  const [step, setStep] = useState<number | null>(null);
-  const [change, setChange] = useState<{ before: string; after: string } | null>(null);
+  const [read, setRead] = useState<Read | null>(null);
+  const [told, setTold] = useState(NOTHING_TOLD);
+  /** What she said «Dejar así» to, for as long as this screen lives. */
+  const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
+  const [position, setPosition] = useState<number | null>(null);
   const [trouble, setTrouble] = useState<Trouble | null>(null);
   const [busy, setBusy] = useState(false);
-  const [paragraphs, setParagraphs] = useState(0);
+  const live = useRef(ports);
+  live.current = ports;
+
+  const steps = useMemo(() => nowSteps(told, left), [told, left]);
+  const at = position === null || steps.length === 0 ? null : Math.min(position, steps.length - 1);
 
   const clear = useCallback(() => {
-    setReport(null);
-    setNames([]);
-    setWarnings([]);
-    setStale(false);
-    setStep(null);
-    setChange(null);
+    setRead(null);
+    setTold(NOTHING_TOLD);
+    setPosition(null);
     setTrouble(null);
     editor.current?.send({ type: 'norm', slips: [], current: null });
     editor.current?.send({ type: 'unknownNames', words: [] });
   }, [editor]);
 
-  /** The part was left or the panel closed: the underlines go. */
-  useEffect(() => clear, [work, part]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** The part was left: nothing of the last one stays. */
+  useEffect(() => {
+    clear();
+    setLeft(new Set());
+  }, [work, part, clear]);
 
-  const show = useCallback(
-    (slips: readonly NormSlip[], current: number | null) => {
-      editor.current?.send({ type: 'norm', slips: [...slips], current });
+  /** The sentences of what there is to correct, with the checker's first guess for each marked word. */
+  const tell = useCallback(
+    async (slips: readonly NormSlip[]): Promise<void> => {
+      const guesses: Record<string, string> = {};
+      for (const word of new Set(live.current.flagged?.() ?? [])) {
+        const out = space ? attempt<string[]>(() => space.spellingSuggestions(word)) : null;
+        const guess = out?.kind === 'done' ? out.value[0] : undefined;
+        if (guess !== undefined) guesses[word] = guess;
+      }
+      const answer = await editor.current?.ask({ kind: 'normSteps', slips: [...slips], guesses });
+      setTold(answer ?? NOTHING_TOLD);
+    },
+    [space, editor],
+  );
+
+  const run = useCallback(async (): Promise<Trouble | null> => {
+    const revision = await settled(saver);
+    if (!space || revision === null) {
+      setTrouble('stale');
+      return 'stale';
+    }
+    const out = attempt<NormReport>(() => space.checkNorm(work, part, today()));
+    if (out.kind !== 'done') {
+      setTrouble(out.kind);
+      return out.kind;
+    }
+    const found = attempt<UnknownNameCard[]>(() => space.unknownNames(work, part, [...(live.current.flagged?.() ?? [])]));
+    const story = attempt<StoryWarning[]>(() => space.storyWarnings(work, part));
+    const names = found.kind === 'done' ? found.value : [];
+    setRead({ report: out.value, names, warnings: story.kind === 'done' ? story.value : [] });
+    setTrouble(null);
+    editor.current?.send({ type: 'norm', slips: [...out.value.slips], current: null });
+    editor.current?.send({ type: 'unknownNames', words: names.map((card) => card.word) });
+    await tell(out.value.slips);
+    return null;
+  }, [space, work, part, saver, editor, tell]);
+
+  /** Underlines the slips that are left, with the one she is on apart. */
+  const mark = useCallback(
+    (list: readonly NowStep[], on: number | null) => {
+      const current = on === null ? null : list[on];
+      const slips = list.flatMap((step) => (step.kind === 'norm' ? [step.slip] : []));
+      editor.current?.send({ type: 'norm', slips, current: !current ? null : current.kind === 'norm' ? current.slip : current.target });
     },
     [editor],
   );
 
-  const run = useCallback(async (): Promise<void> => {
-    const revision = await settled(saver);
-    if (!space || revision === null) {
-      setTrouble('stale');
-      return;
-    }
-    setBusy(true);
-    setTrouble(null);
-    try {
-      const out = attempt<NormReport>(() => space.checkNorm(work, part, today()));
-      if (out.kind !== 'done') {
-        setTrouble(out.kind);
-        return;
-      }
-      const found = attempt<UnknownNameCard[]>(() => space.unknownNames(work, part, [...(ports.flagged?.() ?? [])]));
-      const story = attempt<StoryWarning[]>(() => space.storyWarnings(work, part));
-      setReport(out.value);
-      setNames(found.kind === 'done' ? found.value : []);
-      setWarnings(story.kind === 'done' ? story.value : []);
-      setStale(false);
-      setStep(null);
-      setChange(null);
-      show(out.value.slips, null);
-      editor.current?.send({ type: 'unknownNames', words: found.kind === 'done' ? found.value.map((card) => card.word) : [] });
-      const review = await editor.current?.ask({ kind: 'review' });
-      setParagraphs(review?.paragraphs ?? 0);
-    } finally {
-      setBusy(false);
-    }
-  }, [space, work, part, saver, editor, show, ports]);
+  /** What she types ends «Uno a uno», so that nothing moves the text under her hands. */
+  const typed = useCallback(() => setPosition(null), []);
 
-  /** She typed since the check: what it found no longer describes the text. */
-  const markStale = useCallback(() => {
-    setStale((was) => {
-      if (report && !was) {
-        setStep(null);
-        setChange(null);
-        editor.current?.send({ type: 'norm', slips: [], current: null });
-      }
-      return report !== null ? true : was;
-    });
-  }, [report, editor]);
+  const oneByOne = useCallback(() => {
+    if (!steps.length) return;
+    setPosition(0);
+    mark(steps, 0);
+  }, [steps, mark]);
 
-  const go = useCallback(
-    async (to: number | null) => {
-      setStep(to);
-      if (!report || to === null) {
-        setChange(null);
-        show(report?.slips ?? [], null);
-        return;
-      }
-      const slip = report.slips[to];
-      if (!slip) return;
-      show(report.slips, to);
-      const answer = await editor.current?.ask({ kind: 'normChange', slip });
-      setChange(answer?.change ?? null);
-    },
-    [report, show, editor],
-  );
+  const endSteps = useCallback(() => {
+    setPosition(null);
+    mark(steps, null);
+  }, [steps, mark]);
 
-  /** «Arreglar todo» or, with `only`, «Arreglar esta»: the engine writes the slips' own bytes and nothing else. */
-  const fix = useCallback(
-    async (only: number | null): Promise<void> => {
-      if (!space || !report || stale || busy) return;
-      const slips = only === null ? report.slips : report.slips.slice(only, only + 1);
-      if (slips.length === 0) return;
+  /** «Dejar así»: what she is on stays as she wrote it, and the next one comes. */
+  const leave = useCallback(() => {
+    const step = at === null ? undefined : steps[at];
+    if (!step || at === null) return;
+    const kept = steps.filter(({ key }) => key !== step.key);
+    setLeft((was) => new Set(was).add(step.key));
+    const next = kept.length ? Math.min(at, kept.length - 1) : null;
+    setPosition(next);
+    mark(kept, next);
+  }, [at, steps, mark]);
+
+  /**
+   * Corrects over the bytes the check read: the engine writes what the norm changes, and the corrected words are the editor's own
+   * edit, in the same step of its history, saved as typing is.
+   */
+  const correct = useCallback(
+    async (chosen: readonly NowStep[]): Promise<Outcome> => {
+      if (!space || !read || busy || chosen.length === 0) return undefined;
       setBusy(true);
-      setTrouble(null);
       try {
         const revision = await settled(saver);
-        if (revision === null || revision !== report.revision) {
-          setStale(true);
-          return;
+        // The text is another than the one she was shown: it is read again, and nothing is written.
+        if (revision === null || revision !== read.report.revision) {
+          await run();
+          return outcomeOf('stale');
         }
-        const placements = (await editor.current?.ask({ kind: 'normPlacements', slips }))?.placements ?? [];
-        const out = attempt<SaveReceipt>(() =>
-          space.fixNorm(work, part, report.revision, JSON.stringify(placements), only === null ? undefined : JSON.stringify(slips[0])),
-        );
-        if (out.kind !== 'done') {
-          setStale(true);
-          setTrouble(out.kind);
-          return;
+        const slips = chosen.flatMap((step) => (step.kind === 'norm' ? [step.slip] : []));
+        const words = chosen.flatMap((step) => (step.kind === 'spelling' ? [{ target: step.target, correction: step.correction }] : []));
+        if (slips.length) {
+          const placements = (await editor.current?.ask({ kind: 'normPlacements', slips }))?.placements ?? [];
+          const only = slips.length === read.report.slips.length ? undefined : JSON.stringify(slips);
+          const out = attempt<SaveReceipt>(() => space.fixNorm(work, part, read.report.revision, JSON.stringify(placements), only));
+          if (out.kind !== 'done') {
+            await run();
+            return outcomeOf(out.kind);
+          }
+          saver.current?.written(out.value.revision, { words: saver.current.reading?.words ?? 0, readingMinutes: out.value.readingMinutes });
         }
-        saver.current?.written(out.value.revision, { words: saver.current.reading?.words ?? 0, readingMinutes: out.value.readingMinutes });
-        editor.current?.send({ type: 'applyNorm', slips });
+        editor.current?.send({ type: 'applyNorm', slips, words });
+        // The page has told its edit, if it made one, by the time it answers: the save that follows takes it.
+        await editor.current?.ask({ kind: 'passage' });
+        await run();
+        return undefined;
       } finally {
         setBusy(false);
       }
-      setStep(null);
-      setChange(null);
-      await run();
     },
-    [space, report, stale, busy, saver, editor, work, part, run],
+    [space, read, busy, saver, editor, work, part, run],
   );
+
+  const fixAll = useCallback(() => {
+    setPosition(null);
+    return correct(plainSteps(steps));
+  }, [correct, steps]);
+
+  const fixCurrent = useCallback(async (): Promise<Outcome> => {
+    const step = at === null ? undefined : steps[at];
+    return step ? correct([step]) : undefined;
+  }, [at, steps, correct]);
 
   const alias = useCallback(
     (card: UnknownNameCard): boolean => {
@@ -319,63 +368,88 @@ export function useCheck(ports: ReviewPorts) {
     [space, work, run],
   );
 
-  return { report, names, warnings, stale, step, change, trouble, busy, paragraphs, run, clear, markStale, go, fix, alias, ignore };
+  /** How many marked words she left as they are: they no longer count as misspellings. */
+  const leftWords = nowSteps(told, new Set()).filter((step) => step.kind === 'spelling' && left.has(step.key)).length;
+
+  return {
+    report: read?.report ?? null,
+    names: read?.names ?? [],
+    warnings: read?.warnings ?? [],
+    steps,
+    at,
+    leftWords,
+    trouble,
+    busy,
+    run,
+    clear,
+    typed,
+    oneByOne,
+    endSteps,
+    leave,
+    fixAll,
+    fixCurrent,
+    alias,
+    ignore,
+  };
 }
 
-/** What marking the part as published asks and does. */
+/** What marking the part as published asks and does, and the text ready to publish. */
 export function usePublish(ports: ReviewPorts) {
   const { space, work, part, editor, saver, reread } = ports;
-  const [info, setInfo] = useState<PublishInfo | null>(null);
-  const [trouble, setTrouble] = useState<Trouble | null>(null);
+  const [info, setInfo] = useState<{ info: PublishInfo; slips: number; comments: readonly Comment[] } | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const read = useCallback(async (): Promise<boolean> => {
+  const read = useCallback(async (): Promise<'done' | Trouble> => {
     const revision = await settled(saver);
-    if (!space || revision === null) {
-      setTrouble('stale');
-      return false;
-    }
+    if (!space || revision === null) return 'stale';
     const out = attempt<PublishInfo>(() => space.publishInfo(work, part));
-    if (out.kind !== 'done') {
-      setTrouble(out.kind);
-      return false;
-    }
-    setTrouble(null);
-    setInfo(out.value);
-    return true;
+    if (out.kind !== 'done') return out.kind;
+    // What is left open is told where it can be read: publishing does not wait for either.
+    const norm = attempt<NormReport>(() => space.checkNorm(work, part, today()));
+    const cards = attempt<CommentCard[]>(() => space.partComments(work, part, revision));
+    setInfo({ info: out.value, slips: norm.kind === 'done' ? norm.value.slips.length : 0, comments: cards.kind === 'done' ? cards.value.map(({ comment }) => comment) : [] });
+    return 'done';
   }, [space, work, part, saver]);
 
-  const mark = useCallback(async (): Promise<boolean> => {
-    if (busy) return false;
+  /** «Copiar el texto»: the part's saved text on the clipboard, as the desktop copies it. */
+  const copy = useCallback(async (): Promise<{ kind: 'done'; receipt: CopyReceipt } | { kind: Trouble }> => {
+    const revision = await settled(saver);
+    if (!space || revision === null) return { kind: 'stale' };
+    const out = attempt<{ plain: string; receipt: CopyReceipt }>(() => space.copyPart(work, part, today()));
+    if (out.kind !== 'done') return { kind: out.kind };
+    Clipboard.setString(out.value.plain);
+    return { kind: 'done', receipt: out.value.receipt };
+  }, [space, work, part, saver]);
+
+  const mark = useCallback(async (): Promise<'done' | Trouble> => {
+    if (busy) return 'failed';
     setBusy(true);
     try {
       const revision = await settled(saver);
-      if (!space || revision === null) {
-        setTrouble('stale');
-        return false;
-      }
+      if (!space || revision === null) return 'stale';
       const review = (await editor.current?.ask({ kind: 'review' }))?.review ?? null;
       const out = attempt<PublishReceipt>(() => space.publishPart(work, part, undefined, revision, today(), review ? JSON.stringify(review) : undefined));
-      if (out.kind !== 'done') {
-        setTrouble(out.kind);
-        return false;
-      }
+      if (out.kind !== 'done') return out.kind;
       saver.current?.written(out.value.revision, { words: saver.current.reading?.words ?? 0, readingMinutes: out.value.readingMinutes });
       setInfo(null);
       reread();
-      return true;
+      return 'done';
     } finally {
       setBusy(false);
     }
   }, [busy, space, work, part, saver, editor, reread]);
 
-  return { info, trouble, busy, read, mark, cancel: () => setInfo(null) };
+  const cancel = useCallback(() => setInfo(null), []);
+
+  return { info, busy, read, copy, mark, cancel };
 }
 
 /** The roots a mention can name, and the names of the roots drawn in the text. */
 export function useMentions(ports: ReviewPorts) {
   const { space, work, part, editor } = ports;
   const [catalogue, setCatalogue] = useState<RootCatalogue | null>(null);
+  /** The roots could not be read: with no catalogue and not this, they are still to come. */
+  const [unread, setUnread] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const spaceRef = useRef(space);
   spaceRef.current = space;
@@ -385,8 +459,10 @@ export function useMentions(ports: ReviewPorts) {
     try {
       const read = JSON.parse(space.roots(work)) as RootCatalogue;
       setCatalogue(read);
+      setUnread(false);
       return read;
     } catch {
+      setUnread(true);
       return null;
     }
   }, [space, work]);
@@ -416,5 +492,5 @@ export function useMentions(ports: ReviewPorts) {
     [],
   );
 
-  return { catalogue, loadRoots, refresh, later };
+  return { catalogue, unread, loadRoots, refresh, later };
 }

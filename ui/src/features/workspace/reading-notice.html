@@ -1,0 +1,38 @@
+@if (stopped(); as notice) {
+  <div class="notice">
+    <ki-alert tone="warning" [heading]="notice.heading">{{ notice.body }}
+      @switch (notice.way) {
+        @case ('connect') {
+          <ki-button slot="actions" variant="secondary" size="sm" (click)="connections.open()">{{ copy.connect }}</ki-button>
+        }
+        @case ('whole') {
+          <ki-button slot="actions" variant="secondary" size="sm" (click)="reading.readWhole()">{{ copy.again }}</ki-button>
+        }
+        @case ('retry') {
+          <ki-button slot="actions" variant="secondary" size="sm" (click)="reading.goOn()">{{ copy.retry }}</ki-button>
+        }
+        @default {
+          @if (notice.codex) {
+            <ki-button slot="actions" variant="secondary" size="sm" (click)="reading.goOn('codex')">{{ copy.continueWithCodex }}</ki-button>
+          }
+        }
+      }
+      <ki-button slot="actions" variant="quaternary" size="sm" (click)="reading.dismiss()">{{ copy.later }}</ki-button>
+    </ki-alert>
+    @if (notice.left.length) {
+      <div class="left">
+        @for (item of notice.left; track item.id) {
+          <ki-badge size="sm" [tone]="item.tone">{{ item.text }}</ki-badge>
+        }
+      </div>
+    }
+  </div>
+} @else if (same(); as notice) {
+  <div class="notice">
+    <ki-alert tone="neutral" [heading]="copy.sameModel">{{ notice.body }}
+      @if (notice.action) {
+        <ki-button slot="actions" variant="secondary" size="sm" (click)="connectCodex()">{{ notice.action }}</ki-button>
+      }
+    </ki-alert>
+  </div>
+}

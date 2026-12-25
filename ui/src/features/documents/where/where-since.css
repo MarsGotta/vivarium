@@ -1,9 +1,12 @@
 .dw-feed { list-style: none; margin: 10px 0 0; padding: 0; position: relative; }
 .dw-feed::before { content: ""; position: absolute; left: 44px; top: 6px; bottom: 6px; width: 2px; background: var(--vv-line); }
-.dw-feed li { position: relative; display: grid; grid-template-columns: 36px 16px minmax(0, 1fr); gap: 0 8px; align-items: start; padding: 5px 0; font-size: 13px; line-height: 19px; }
+.dw-feed > li { position: relative; display: grid; grid-template-columns: 36px 16px minmax(0, 1fr); gap: 0 8px; align-items: start; padding: 5px 0; font-size: 13px; line-height: 19px; }
 .dw-d { font-size: 11px; color: var(--vv-ink-3); text-align: right; padding-top: 1px; font-variant-numeric: tabular-nums; }
 .dw-b { position: relative; z-index: 1; width: 10px; height: 10px; margin: 4px 0 0 3px; border-radius: 50%; background: var(--vv-moss); box-shadow: 0 0 0 3px var(--vv-raised); }
 .dw-b[data-k="close"] { width: 12px; height: 12px; margin-left: 2px; margin-top: 3px; background: var(--vv-raised); border: 2.5px solid var(--vv-moss); box-sizing: border-box; }
 .dw-b[data-k="dec"] { background: var(--vv-hilo-2); }
 .dw-feed b { font-weight: 600; }
 .m { color: var(--vv-ink-3); }
+/* Several decisions of one day under their title: each on its line, by what it decides. */
+.each { list-style: none; margin: 2px 0 0; padding: 0; }
+.each li { padding: 2px 0; }

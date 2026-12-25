@@ -4,8 +4,11 @@ import { agree, es, fill } from '../../copy/es';
 import type { MapView, RootSummary, RootType } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import { placesLine, placesOf } from '../../rules/connections';
+import type { TipText } from '../../rules/tip';
 import { MapPanel } from '../../state/map-panel';
+import { ViewMemory } from '../../state/view-memory';
 import { WorkStore } from '../../state/work.store';
+import { MapChapterKnows } from './chapter-knows';
 import { MapControls } from './controls';
 import { MapAlone } from './alone';
 import { MapDetail } from './detail';
@@ -14,7 +17,8 @@ import { MapGraph, type Moved } from './graph';
 import { MapEdgePanel, type SuggestionEnds } from './edge-panel';
 import { MapKnowledge } from './knowledge';
 import { MapLink, type NewLink } from './link';
-import { OPEN_SCALE, aroundRoots, edgeKey, focusEdges, isRelation, linesOf, mapLayout, type MapLayout, type MapMode, type MoreChip, type PlacedEdge, type PlacedNode } from './layout';
+import { OPEN_SCALE, aroundRoots, edgeKey, focusEdges, isRelation, linesOf, mapLayout, typeShown, type MapLayout, type MapMode, type MoreChip, type PlacedEdge, type PlacedNode } from './layout';
+import { Wait } from '../../shared/wait';
 
 const ORIGIN = { x: 0, y: 0, scale: 1 };
 /** How far the map may be zoomed out: a whole space's roots fit in the window before the nodes are unreadable. */
@@ -25,6 +29,10 @@ const FIT_MIN = OPEN_SCALE;
 const MARGIN = 24;
 /** The legend and the zoom have their own band under the map, so the room below the drawing is only its margin. */
 const BELOW = 0;
+/** How long the window of the map may take to settle beside the panel, from the moment the panel starts to take its room. */
+const HOLD_MS = 600;
+/** Half a node and its margin: what must be left at the right of a chosen root for it to be whole. */
+const NODE_ROOM = 110;
 /** The size the graph is drawn at before the camera moves and scales it (see work-map.css). */
 const GRAPH = { width: 1440, height: 816 };
 /** The room the panel that asks for the words of a new line needs: its width, and about its height with its words and buttons. */
@@ -32,12 +40,25 @@ const LINK_WIDTH = 300;
 const LINK_HEIGHT = 300;
 const PANS = new Map([['ArrowLeft', [-40, 0]], ['ArrowRight', [40, 0]], ['ArrowUp', [0, -40]], ['ArrowDown', [0, 40]]]);
 
+/** What the map had chosen when the author left it for a root. */
+interface Left {
+  readonly mode: MapMode;
+  readonly centre: string | null;
+  readonly only: string | null;
+  readonly group: string | null;
+  readonly selection: string | null;
+  readonly filters: ReadonlyMap<string, boolean>;
+  readonly suggestions: boolean;
+  readonly camera: { readonly x: number; readonly y: number; readonly scale: number };
+}
+
 @Component({
   selector: 'vv-map',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiEmptyState, KiIcon, KiIconButton, MapAlone, MapControls, MapDetail, MapEdgePanel, MapGraph, MapKnowledge, MapLegend, MapLink],
+  imports: [KiButton, KiEmptyState, KiIcon, KiIconButton, MapAlone, MapChapterKnows, MapControls, MapDetail, MapEdgePanel, MapGraph, MapKnowledge, MapLegend, MapLink, Wait],
   templateUrl: './work-map.html',
   styleUrl: './work-map.css',
+  host: { '(keydown.escape)': 'unselect($event)' },
 })
 export class WorkMap {
   readonly workId = input.required<string>();
@@ -48,11 +69,15 @@ export class WorkMap {
   private readonly engine = inject(Engine);
   private readonly work = inject(WorkStore);
   private readonly panel = inject(MapPanel);
-  private readonly group = signal<string | null>(null);
-  private readonly lastGroup = signal<string | null>(null);
-  protected readonly filters = signal(new Map<string, boolean>());
+  private readonly memory = inject(ViewMemory);
+  private readonly left = this.memory.recall<Left>('map');
+  /** Where the camera stood when the author left, put back once the map is drawn again. */
+  private leftCamera = this.left?.camera ?? null;
+  private readonly group = signal<string | null>(this.left?.group ?? null);
+  private readonly lastGroup = signal<string | null>(this.left?.group ?? null);
+  protected readonly filters = signal(new Map<string, boolean>(this.left?.filters));
   /** Whether the lines the scenes suggest are drawn: off until the author asks (PropMapa). */
-  protected readonly suggestions = signal(false);
+  protected readonly suggestions = signal(this.left?.suggestions ?? false);
   /** The ring whose «N más» the author opened, listed in the panel. */
   protected readonly moreRing = signal<MoreChip['ring'] | null>(null);
   /** The line whose panel is open, by its key. */
@@ -61,17 +86,18 @@ export class WorkMap {
   protected readonly linking = signal<{ readonly from: string; readonly to: string | null; readonly x: number; readonly y: number } | null>(null);
   protected readonly linkBusy = signal(false);
   protected readonly linkFailed = signal(false);
-  protected readonly selection = signal<string | null>(null);
+  protected readonly selection = signal<string | null>(this.left?.selection ?? null);
   /** The root whose neighbours alone are drawn, from the node menu. */
-  protected readonly only = signal<string | null>(null);
+  protected readonly only = signal<string | null>(this.left?.only ?? null);
   /** What the map draws: what is around a root, one chapter, or everything. */
-  protected readonly mode = signal<MapMode>('around');
+  protected readonly mode = signal<MapMode>(this.left?.mode ?? 'around');
   /** The root «Alrededor de» is around. */
-  protected readonly centreId = signal<string | null>(null);
+  protected readonly centreId = signal<string | null>(this.left?.centre ?? null);
   private readonly requested = effect(() => {
     const request = this.work.mapRequest();
     if (!request) return;
     this.work.mapRequest.set(null);
+    this.leftCamera = null;
     this.selection.set(request.root);
     this.around(request.root);
   });
@@ -87,7 +113,7 @@ export class WorkMap {
   });
   private readonly detailTemplate = viewChild<TemplateRef<unknown>>('panelDetail');
   /** The detail of what is chosen takes the shell's panel; it gives it back when nothing is chosen. */
-  private readonly hasDetail = computed(() => Boolean(this.chosenEdge() || this.linkEnds() || this.knowledgeRoot() || this.moreShown() || (this.general() && this.selected())));
+  private readonly hasDetail = computed(() => Boolean(this.chosenEdge() || this.linkEnds() || this.knowledgeRoot() || this.moreShown() || this.selected() || this.chapterKnows()));
   private readonly publishDetail = effect(() => {
     const template = this.hasDetail() ? this.detailTemplate() : null;
     untracked(() => this.panel.detail.set(template ?? null));
@@ -100,7 +126,13 @@ export class WorkMap {
   private readonly measuring = (() => {
     const watch = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
-      if (width && height) this.room.set({ width: Math.round(width - 2 * MARGIN), height: Math.round(height - MARGIN - BELOW) });
+      if (!width || !height) return;
+      const before = this.frame;
+      this.frame = { width, height };
+      if (before && performance.now() < this.holdingUntil) {
+        this.holdingUntil = Math.min(this.holdingUntil, performance.now() + HOLD_MS);
+        this.hold(before);
+      } else this.room.set({ width: Math.round(width - 2 * MARGIN), height: Math.round(height - MARGIN - BELOW) });
     });
     inject(DestroyRef).onDestroy(() => watch.disconnect());
     afterNextRender(() => {
@@ -109,6 +141,10 @@ export class WorkMap {
     });
   })();
   private readonly camera = signal(ORIGIN);
+  /** The size of the map's window now. */
+  private frame: { readonly width: number; readonly height: number } | null = null;
+  /** The panel is opening for what the author chose: until then the map keeps its place, instead of being fitted again. */
+  private holdingUntil = 0;
   /** What the camera was last fitted to: a map is fitted when it opens and when its scope changes, not when a filter moves a node. */
   private fitted = '';
   private readonly fitting = afterRenderEffect(() => {
@@ -118,6 +154,8 @@ export class WorkMap {
     if (!nodes || this.fitted === key) return;
     this.fitted = key;
     this.fit();
+    if (this.leftCamera) this.camera.set(this.leftCamera);
+    this.leftCamera = null;
   });
   private readonly revision = signal(0);
   private readonly listening = this.listenForChanges();
@@ -205,10 +243,14 @@ export class WorkMap {
     const roots = [...(layout?.nodes ?? []).map(({ node }) => node.root), ...(layout?.more ?? []).flatMap((chip) => chip.roots)];
     return new Set(roots.map((root) => root.typeId));
   });
-  /** What «Un capítulo» draws, said over the legend. */
-  protected readonly chapterHint = computed(() => {
-    const level = this.view()?.groupLevel;
-    return this.mode() === 'chapter' && level ? fill(agree(this.copy.scopeHint, level.gender), { level: level.noun }) : '';
+  /** Whether the author put away «Qué sabe cada personaje», until she looks at a chapter again. */
+  protected readonly knowsClosed = signal(false);
+  /** The chapter whose people have their knowledge in the panel while nothing on its map is chosen (MapaCapitulo). */
+  protected readonly chapterKnows = computed(() => {
+    const view = this.view();
+    if (this.mode() !== 'chapter' || this.knowsClosed() || !view?.groupId) return null;
+    const people = new Set(view.types.filter((kind) => kind.relationMember).map((kind) => kind.id));
+    return view.nodes.some(({ root }) => people.has(root.typeId)) ? view.groups.find((group) => group.id === view.groupId) ?? null : null;
   });
   /** The roots a ring had no room for, listed in the panel when its «N más» is pressed. */
   protected readonly moreShown = computed(() => {
@@ -262,9 +304,10 @@ export class WorkMap {
   }
 
   protected toggle(id: string): void {
-    const kind = this.view()?.types.find((type) => type.id === id);
-    if (!kind) return;
-    const checked = this.filters().get(id) ?? !kind.mapHidden;
+    const view = this.view();
+    const kind = view?.types.find((type) => type.id === id);
+    if (!view || !kind) return;
+    const checked = typeShown(kind, this.filters(), view.groupId !== null);
     this.filters.update((filters) => new Map(filters).set(id, !checked));
   }
 
@@ -338,15 +381,23 @@ export class WorkMap {
       this.mode.set('all');
       this.showScope(null);
     } else {
-      this.mode.set('chapter');
       const group = this.groupOption();
+      this.lookAtChapter();
       if (group) this.showScope(group.id);
     }
   }
 
+  /** The map of a chapter opens with nothing chosen on it, and what its people know beside it. */
+  private lookAtChapter(): void {
+    this.mode.set('chapter');
+    this.closePanels();
+    this.selection.set(null);
+    this.knowsClosed.set(false);
+  }
+
   /** A chapter chosen in its list: the map is of that chapter then. */
   protected chooseScope(id: string): void {
-    this.mode.set('chapter');
+    this.lookAtChapter();
     this.showScope(id);
   }
 
@@ -359,6 +410,7 @@ export class WorkMap {
     this.moreRing.set(null);
     this.chosenElsewhere.set(placed);
     this.edgeKeyChosen.set(edgeKey(placed.edge));
+    this.showPanel();
   }
 
   /** The lines that start or end at a root, as its card lists them: the same list in every view, each with its label. */
@@ -466,9 +518,59 @@ export class WorkMap {
     return { id: node.root.id, text };
   });
 
+  /** One click on a root: its detail takes the panel, opened if it was folded, and nothing on the map moves. */
   protected select(id: string): void {
+    this.closePanels();
     this.selection.set(id);
+    this.showPanel();
   }
+
+  /** Escape puts away what was chosen, unless a menu on the map took it. */
+  protected unselect(event: Event): void {
+    if (event.defaultPrevented) return;
+    this.closePanels();
+    this.selection.set(null);
+  }
+
+  private closePanels(): void {
+    this.edgeKeyChosen.set(null);
+    this.linking.set(null);
+    this.moreRing.set(null);
+    this.knowledgeRoot.set(null);
+  }
+
+  private showPanel(): void {
+    if (this.panel.shown()) return;
+    // However long the panel takes to open: on a busy computer it may be more than a moment.
+    this.holdingUntil = Infinity;
+    this.panel.ask();
+  }
+
+  /** The panel took part of the window: the drawing stays where it was on screen, or moves just enough to keep the chosen root in it. */
+  private hold(before: { readonly width: number; readonly height: number }): void {
+    const now = this.frame ?? before;
+    this.camera.update((camera) => {
+      const [x, y] = [camera.x + (before.width - now.width) / 2, camera.y + (before.height - now.height) / 2];
+      const root = this.selected();
+      const at = root ? now.width / 2 + x + camera.scale * (root.x - GRAPH.width / 2) : 0;
+      return { ...camera, x: x - Math.max(0, at + NODE_ROOM - now.width), y };
+    });
+    // Written at once, in the frame the panel opens: a frame later the drawing would be seen to jump.
+    this.host.nativeElement.querySelector<HTMLElement>('.graph')?.style.setProperty('transform', this.transform());
+  }
+
+  /** Going to a root leaves the map as it is, so that coming back finds the same root chosen in the same place. */
+  protected go(id: string): void {
+    this.memory.keep('map', {
+      mode: this.mode(), centre: this.centreId(), only: this.only(), group: this.group(), selection: this.selection(),
+      filters: this.filters(), suggestions: this.suggestions(), camera: this.camera(),
+    } satisfies Left);
+    this.openRoot.emit(id);
+  }
+
+  /** What a root says when it is pointed at: what it is joined to, and where it is named. */
+  protected readonly tipOf = (root: PlacedNode): TipText =>
+    ({ title: root.node.root.name, body: this.connections(root), foot: `${this.copy.mentionsLabel}: ${this.mentions(root)}` });
 
   /** What the root is joined to, counted by type as «Alrededor de» would draw it: «7 personajes · 4 secretos». */
   protected connections(root: PlacedNode): string {
@@ -484,7 +586,7 @@ export class WorkMap {
 
   /** What the root knows, short: «Las cartas y 3 más». */
   protected knows(root: PlacedNode): string {
-    const facts = root.node.facts.filter((fact) => fact.state === 'known');
+    const facts = root.node.facts.filter((fact) => fact.state === 'known' && !fact.suspects);
     if (!facts.length) return '';
     return facts.length === 1 ? facts[0].name : fill(this.copy.knowsShort, { first: facts[0].name, count: String(facts.length - 1) });
   }

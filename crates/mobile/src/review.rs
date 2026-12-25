@@ -78,8 +78,14 @@ impl Space {
         reviewed(self.engine.check_norm(&work_id, &part_id, &date))
     }
 
-    /// Fixes the norm slips of the open part in one change, over the bytes the check read (`SaveReceipt`). `only_json` is one
-    /// `NormSlip` as the check gave it, and `placements_json` the `CommentPlacement[]` the editor computed for the fix.
+    /// The readings she last marked for the AI to make (`string[]`, or null until her first choice), or `next_json` to mark them.
+    pub fn reading_choice(&self, next_json: Option<String>) -> Result<Reviewed, MobileError> {
+        let next: Option<Vec<String>> = optional(next_json.as_deref())?;
+        Ok(reviewed(self.engine.reading_choice(next)))
+    }
+
+    /// Fixes the norm slips of the open part in one change, over the bytes the check read (`SaveReceipt`). `only_json` is the
+    /// `NormSlip[]` to fix, as the check gave them, or none for all of them; and `placements_json` the `CommentPlacement[]` the editor computed for the fix.
     pub fn fix_norm(
         &self,
         work_id: String,
@@ -89,13 +95,13 @@ impl Space {
         only_json: Option<String>,
     ) -> Result<Reviewed, MobileError> {
         let placements: Option<Vec<CommentPlacement>> = optional(placements_json.as_deref())?;
-        let only: Option<NormSlip> = optional(only_json.as_deref())?;
+        let only: Option<Vec<NormSlip>> = optional(only_json.as_deref())?;
         Ok(reviewed(self.engine.fix_norm(
             &work_id,
             &part_id,
             &base,
             placements,
-            only.as_ref(),
+            only.as_deref(),
         )))
     }
 

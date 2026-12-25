@@ -132,6 +132,7 @@
 }
 
 .review-detached-heading {
+  font-weight: 600;
   padding-block-start: var(--vv-s1);
 }
 
@@ -184,7 +185,11 @@ textarea {
 .review-note-actions [hidden],
 .review-status[hidden] { display: none; }
 
-.review-status { display: flex; }
+.review-status { display: flex; gap: var(--vv-r-sm); }
+
+/* The words of the card she is on, and her own, in full ink (Revision.dc.html, EstadosRevision.dc.html). */
+:host(.review-active) .review-rationale,
+.review-rationale.review-own { color: var(--vv-ink); }
 
 /* The card's overflow menu sits at the card's right end; a byline, when there is one, pushes it there. */
 .review-more {

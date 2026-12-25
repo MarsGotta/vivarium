@@ -7,6 +7,7 @@ import { DocumentViewsStore } from '../../state/document-views.store';
 import { type NewParagraph, PARAGRAPH_HOST } from '../../state/paragraph-host';
 import { DaysPipe, DocRuns } from './doc-prose';
 import { InPlace } from './in-place';
+import { Waits } from '../../shared/waits';
 
 /**
  * A proposal of the AI, dashed: «Descartar» asks first with the paragraph's exact text, and takes it out of the file only once
@@ -16,7 +17,7 @@ import { InPlace } from './in-place';
 @Component({
   selector: 'vv-zeed-proposal',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiBadge, KiButton, DaysPipe, DocRuns, InPlace],
+  imports: [KiBadge, KiButton, DaysPipe, DocRuns, InPlace, Waits],
   template: `
     <article class="ds-card" data-prop [vvInPlace]="card().blockId">
       @if (card().title) {
@@ -32,15 +33,15 @@ import { InPlace } from './in-place';
           <p class="vv-meta">{{ copy.discardBody }}</p>
           <span class="acts">
             <ki-button variant="quaternary" size="xs" (click)="asking.set(null)">{{ copy.discardCancel }}</ki-button>
-            <ki-button variant="secondary" size="xs" [disabled]="busy()" (click)="discard()">{{ copy.discardConfirm }}</ki-button>
+            <ki-button variant="secondary" size="xs" [waits]="busy()" (click)="discard()">{{ copy.discardConfirm }}</ki-button>
           </span>
         </div>
       } @else {
         <footer>
           <ki-badge size="xs" tone="info">{{ zeedCopy.proposal }}</ki-badge>
           <span class="acts">
-            <ki-button variant="quaternary" size="xs" [disabled]="busy()" (click)="ask()">{{ copy.discard }}</ki-button>
-            <ki-button variant="secondary" size="xs" [disabled]="busy()" (click)="decide()">{{ copy.decide }}</ki-button>
+            <ki-button variant="quaternary" size="xs" [waits]="busy()" (click)="ask()">{{ copy.discard }}</ki-button>
+            <ki-button variant="secondary" size="xs" [waits]="busy()" (click)="decide()">{{ copy.decide }}</ki-button>
           </span>
         </footer>
       }

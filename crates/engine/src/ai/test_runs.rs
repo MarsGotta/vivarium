@@ -51,9 +51,11 @@ fn review_target(branch: &str) -> review::ReviewTarget {
         discussion: None,
         skip_commented: false,
         copyedit: false,
+        reading: None,
         avoid: Vec::new(),
         second_reading: None,
         journal: None,
+        watch: None,
     }
 }
 

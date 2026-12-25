@@ -224,3 +224,20 @@ async fn what_did_not_travel_in_the_first_round_is_still_said_after_the_last() -
     world.sync().await?;
     assert_the_day_is_on_both(&world).await
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_the_author_made_of_a_work_reaches_the_phone() -> Test {
+    let (world, _host) = lossy().await?;
+    let own = [
+        ("work/.vivarium/types.json", b"{\"types\":[]}".to_vec()),
+        ("work/.vivarium/map-pins.json", b"{\"pins\":{}}".to_vec()),
+        ("work/.vivarium/index.sqlite", b"a cache".to_vec()),
+    ];
+    write_all(world.mac.root.path(), &own)?;
+    world.sync().await?;
+    for (path, bytes) in &own[..2] {
+        assert_eq!(&fs::read(world.phone.path(path))?, bytes, "{path}");
+    }
+    assert!(!world.phone.path("work/.vivarium/index.sqlite").exists());
+    Ok(())
+}

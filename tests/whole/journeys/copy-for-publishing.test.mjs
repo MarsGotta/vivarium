@@ -5,6 +5,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
 import { appendTo, assertSameBytes } from '../support/bytes.mjs';
+import { pressReview, waitForSlips } from '../support/norm.mjs';
 import { clipboard, saveClipboard, seedClipboard } from '../support/pasteboard.mjs';
 import { CHAPTER_5, PART_2 } from '../support/paths.mjs';
 import { bytes, git, makeSpace, removeSpace, splitBranch } from '../support/space.mjs';
@@ -18,9 +19,10 @@ const COPY = 'Copiar el texto para publicar';
 const SUCCESS = 'Parte (II) copiada · unos 2 min de lectura';
 const UNRECORDED = 'Parte (II) copiada, pero no se ha podido anotar en el registro';
 const OUTSIDE = 'No se ha copiado: la parte ha cambiado fuera de Vivarium';
-// T28 of the third design review: the clean row reads «Norma» with «en orden» at its right.
-const CLEAN = 'Norma en orden';
-const ONE = 'Norma: 1 puntos suspensivos';
+// On 24 December 2026 «Revisar» and «Comprobar» became one (documento.md, P8): a check is opening that panel, and it
+// counts the slips of the norm on one row. The counts the checks wait for.
+const CLEAN = 0;
+const ONE = 1;
 const DATE = '2026-12-09';
 const REVIEW = '{"kind":"review","date":"2026-12-08","decision":"accepted"}\n';
 const EARLIER = REVIEW + '{"kind":"review","date":"2026-12-08","decision":"rejected"}\n';
@@ -79,9 +81,9 @@ async function copy(browser, notice = SUCCESS) {
   await see(browser, notice);
 }
 
-async function check(browser, line) {
-  await page(browser, 'click', 'Comprobar', 'titleBar');
-  await see(browser, line, null);
+async function check(browser, slips) {
+  await pressReview(browser);
+  await waitForSlips(browser, slips);
 }
 
 const prose = (source) => splitBranch(source).body.replace('*nunca*', 'nunca').replace('**Vance**', 'Vance').replace('*¿Piensas*', '¿Piensas');
@@ -150,12 +152,12 @@ test('copy-1 · the fixed part is copied in both formats with its reading time',
     const original = bytes(space, PART_2);
     const fixed = Buffer.from(original.toString().replace('\n-Esta', '\n—Esta')
       .replace('\n- ¿Piensas', '\n—¿Piensas').replace('"el Faro"', '«el Faro»'));
-    await check(browser, 'Norma: 2 guiones');
+    await check(browser, 3);
     await page(browser, 'click', 'Arreglar los 3', null);
     // The panel's clean line comes once the editor holds the fixed text and the part is checked again.
     // Corrected citing copy-1: the paragraph with the quotes lies below what the editor shows of this
     // part in a 1440 by 900 window, so the editor's shown text never holds «el Faro» to wait for.
-    await see(browser, CLEAN);
+    await waitForSlips(browser, CLEAN);
     await copy(browser);
     assertSameBytes(bytes(space, PART_2), fixed, 'the part holds the three accepted fixes');
     await assertClipboard(browser, fixed, { marks: true });

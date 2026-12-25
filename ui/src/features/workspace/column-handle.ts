@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, signal } from '@angular/core';
 import { es } from '../../copy/es';
-import { type Column, RANGE, dragged, keyed, widest } from '../../rules/columns';
+import { type Column, LEAST, dragged, keyed, widest } from '../../rules/columns';
 import { LayoutStore } from '../../state/layout.store';
 
 /**
@@ -23,16 +23,12 @@ export class ColumnHandle {
   /** The author is using the keys on this handle, so its focus shows even where the web view would not show it. */
   protected readonly keyed = signal(false);
   protected readonly label = computed(() => es.columns[this.column()]);
-  protected readonly min = computed(() => RANGE[this.column()].min);
-  protected readonly max = computed(() => widest(this.column(), this.rowWidth(), this.layout.widths()));
+  protected readonly min = computed(() => LEAST[this.column()]);
+  protected readonly max = computed(() => widest(this.column(), this.layout.room(), this.layout.widths()));
   protected readonly now = computed(() => this.layout.widths()[this.column()]);
 
   private row(): HTMLElement | null {
     return this.host.nativeElement.parentElement;
-  }
-
-  private rowWidth(): number {
-    return this.row()?.clientWidth ?? 0;
   }
 
   /** The width the column shows now, whether the author set it or the design draws it. */
@@ -53,7 +49,7 @@ export class ColumnHandle {
     const row = this.row();
     if (!this.dragging() || !row) return;
     const edge = row.getBoundingClientRect();
-    this.layout.preview(this.column(), dragged(this.column(), event.clientX - edge.left, edge.width, this.layout.widths()));
+    this.layout.preview(this.column(), dragged(this.column(), event.clientX - edge.left, this.layout.room(), this.layout.widths()));
   }
 
   protected release(): void {
@@ -65,7 +61,7 @@ export class ColumnHandle {
   protected key(event: KeyboardEvent): void {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const widths = { ...this.layout.widths(), [this.column()]: this.shown() };
-    const next = keyed(this.column(), event.key, event.shiftKey, { row: this.rowWidth(), widths });
+    const next = keyed(this.column(), event.key, event.shiftKey, { room: this.layout.room(), widths });
     if (next === null) return;
     event.preventDefault();
     this.keyed.set(true);

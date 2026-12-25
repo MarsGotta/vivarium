@@ -1,5 +1,5 @@
 //! The author's style caps and the work's dialogue dialect, read from `voice/caps.md` in the author
-//! space and checked against a part without a model. The same report feeds Comprobar and the tool
+//! space and checked against a part without a model. The same report feeds Revisar and the tool
 //! the agents read.
 
 use std::borrow::Cow;

@@ -1,9 +1,9 @@
-<aside class="vv-pop detail" [attr.aria-label]="copy.detail">
-  <p class="vv-eyebrow">{{ copy.event }}</p>
-  <span class="detail-title">{{ event().root.name }}</span>
+<vv-side class="detail" [heading]="event().root.name" [over]="copy.event" [label]="copy.detail" (closed)="closed.emit()" (went)="openRoot.emit(event().root.id)">
   <div class="details">
     <span>{{ when() }}</span>
     @if (placing()) { <span class="vv-meta">{{ placing() }}</span> }
+  </div>
+  <div class="details">
     <span class="vv-meta">{{ told().length ? copy.toldIn : copy.toldNowhere }}</span>
     <ul class="parts">
       @for (part of told(); track part.id) {
@@ -11,5 +11,5 @@
       }
     </ul>
   </div>
-  <div><ki-button variant="secondary" size="sm" (click)="openRoot.emit(event().root.id)">{{ copy.openRoot }}</ki-button></div>
-</aside>
+  <div class="actions"><ki-button variant="secondary" size="sm" (click)="openRoot.emit(event().root.id)">{{ copy.openRoot }}</ki-button></div>
+</vv-side>

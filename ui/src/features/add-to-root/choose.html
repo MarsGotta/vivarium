@@ -1,0 +1,30 @@
+@if (!query()) {
+  <p class="vv-ar-q">{{ request().source.words }}</p>
+}
+<div class="vv-ar-s">
+  <ki-icon name="search" />
+  <input type="text" vvFocus role="combobox" aria-expanded="true" aria-controls="vv-root-choices" [attr.aria-activedescendant]="'vv-root-choice-' + active()"
+    [attr.aria-label]="copy.search" [placeholder]="copy.search" [value]="query()" (input)="type($event)" />
+</div>
+@if (query() && !last()) {
+  <p class="none" role="status">{{ copy.none }}</p>
+}
+<div class="vv-ar-l" role="listbox" id="vv-root-choices" [attr.aria-label]="copy.results">
+  @for (group of groups(); track group.label) {
+    @if (group.label) {
+      <div class="vv-ar-g" role="presentation">{{ group.label }}</div>
+    }
+    @for (row of group.rows; track row.root.id) {
+      <button type="button" class="vv-ar-i" role="option" tabindex="-1" [id]="'vv-root-choice-' + row.at" [attr.aria-selected]="active() === row.at"
+        [attr.data-active]="active() === row.at ? '' : null" (pointermove)="active.set(row.at)" (click)="chosen.emit(row.root)">
+        <ki-icon [name]="row.icon" /><span>{{ row.root.name }}</span><small>{{ row.type }}</small>
+      </button>
+    }
+  }
+</div>
+<div class="vv-ar-new">
+  <button type="button" class="vv-ar-i" tabindex="-1" [id]="'vv-root-choice-' + last()" [attr.data-active]="active() === last() ? '' : null"
+    (pointermove)="active.set(last())" (click)="make()">
+    <ki-icon name="plus" /><span>{{ createLabel() }}</span><small>{{ copy.createKeys }}</small>
+  </button>
+</div>

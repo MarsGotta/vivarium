@@ -1,0 +1,29 @@
+:host {
+  display: block;
+}
+
+input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+}
+
+.vv-ar-l {
+  max-height: 260px;
+  overflow: auto;
+}
+
+.vv-ar-i {
+  flex: none;
+  width: 100%;
+}
+
+.none {
+  margin: 0;
+  padding: 4px 16px 12px;
+  color: var(--vv-ink-2);
+}

@@ -2,11 +2,12 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { TimelineEvent, TimelinePart } from '../../engine/bindings';
+import { Side } from '../../shared/side';
 
 @Component({
   selector: 'vv-timeline-event-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton],
+  imports: [KiButton, Side],
   templateUrl: './event-card.html',
   styleUrl: './card.css',
 })
@@ -14,6 +15,7 @@ export class TimelineEventCard {
   readonly event = input.required<TimelineEvent>();
   readonly parts = input.required<readonly TimelinePart[]>();
   readonly general = input.required<boolean>();
+  readonly closed = output<void>();
   readonly openRoot = output<string>();
   readonly openPart = output<string>();
   protected readonly copy = es.timeline;

@@ -7,6 +7,7 @@ import { practisedSince, quoteParagraph, settledLine, settledRange, workedLine }
 import { type NewParagraph, PARAGRAPH_HOST } from '../../state/paragraph-host';
 import { PracticeStore } from '../../state/practice.store';
 import { InPlace } from './in-place';
+import { Waits } from '../../shared/waits';
 
 const year = (): number => new Date().getFullYear();
 
@@ -36,7 +37,7 @@ export class GuideTrace {
 @Component({
   selector: 'vv-guide-focus',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, GuideTrace, InPlace],
+  imports: [KiButton, KiIcon, GuideTrace, InPlace, Waits],
   template: `
     <section class="dg-focus" [attr.aria-label]="copy.nowLabel" [vvInPlace]="item()?.blockId ?? ''">
       @if (item(); as item) {
@@ -59,7 +60,7 @@ export class GuideTrace {
             <p class="vv-meta">{{ copy.settleBody }}</p>
             <span class="acts">
               <ki-button variant="quaternary" size="xs" (click)="asking.set(false)">{{ copy.cancel }}</ki-button>
-              <ki-button variant="secondary" size="xs" [disabled]="busy()" (click)="settle.emit(item)">{{ copy.settleConfirm }}</ki-button>
+              <ki-button variant="secondary" size="xs" [waits]="busy()" (click)="settle.emit(item)">{{ copy.settleConfirm }}</ki-button>
             </span>
           </div>
         } @else {
@@ -68,7 +69,7 @@ export class GuideTrace {
               <vv-guide-trace [trace]="trace" />
               <span>{{ worked() }}</span>
             }
-            <span class="trace-end"><ki-button variant="quaternary" size="xs" [disabled]="busy()" (click)="asking.set(true)">{{ copy.settle }}</ki-button></span>
+            <span class="trace-end"><ki-button variant="quaternary" size="xs" [waits]="busy()" (click)="asking.set(true)">{{ copy.settle }}</ki-button></span>
           </div>
         }
       } @else {

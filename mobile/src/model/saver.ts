@@ -40,6 +40,7 @@ export class PartSaver {
   private outsideChange = false;
   private lastReading: Reading | null = null;
   private choseMine = false;
+  private writing = false;
 
   constructor(
     private readonly ports: SaverPorts,
@@ -54,6 +55,11 @@ export class PartSaver {
   /** «Guardado» while the file holds what the editor holds; «Sin guardar» from the first edit until a save says so. */
   get state(): SaveState {
     return this.serial === this.savedSerial ? 'saved' : 'unsaved';
+  }
+
+  /** A save is under way: it began and has not said how it ended. */
+  get saving(): boolean {
+    return this.writing;
   }
 
   /** The file changed on disk since it was read: nothing more is saved until the author chooses. */
@@ -114,6 +120,8 @@ export class PartSaver {
 
   private async run(): Promise<SaveResult> {
     const serial = this.serial;
+    this.writing = true;
+    this.ports.changed();
     let result: SaveResult;
     try {
       const edits = await this.ports.edits();
@@ -137,6 +145,7 @@ export class PartSaver {
     } catch {
       result = 'failed';
     }
+    this.writing = false;
     this.ports.changed();
     return result;
   }

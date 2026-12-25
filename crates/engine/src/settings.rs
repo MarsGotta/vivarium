@@ -251,8 +251,44 @@ pub(crate) fn text(
         .unwrap_or_default())
 }
 
-/// The width of the workspace's two side columns, in points, as the author dragged them. A value the
-/// author never changed is the width the design draws.
+/// How the author likes the library ordered.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum LibraryOrder {
+    /// The tree opened last goes first.
+    #[default]
+    Recent,
+    /// In groups, by what the author says each tree is at.
+    State,
+    /// By its name.
+    Name,
+}
+
+/// Reads how the library is ordered, or changes it.
+pub(crate) fn library_order(
+    root: &Path,
+    store: &mut Store,
+    next: Option<LibraryOrder>,
+) -> Result<LibraryOrder, EngineError> {
+    let (_lock, mut file) = store::review::space_settings(root)?;
+    let mut data = file.decode::<Map<String, Value>>()?.unwrap_or_default();
+    let kept = data
+        .get("libraryOrder")
+        .and_then(|value| serde_json::from_value(value.clone()).ok())
+        .unwrap_or_default();
+    let Some(next) = next.filter(|next| *next != kept) else {
+        return Ok(kept);
+    };
+    data.insert(
+        "libraryOrder".into(),
+        serde_json::to_value(next).map_err(std::io::Error::other)?,
+    );
+    file.save(store, &data)?;
+    Ok(next)
+}
+
+/// The width of the workspace's two side columns, in points, as the author dragged them, and whether the list
+/// of conversations stands beside the chat. A value the author never changed is what the design draws.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, TS)]
 #[serde(default)]
 pub struct LayoutSettings {
@@ -260,6 +296,8 @@ pub struct LayoutSettings {
     pub navigator: u16,
     /// The panel on the right: the chat, the comments and the versions.
     pub panel: u16,
+    /// Whether the list of conversations stands beside the chat, in the whole window and in a panel wide enough, or she folded it.
+    pub conversations: bool,
 }
 
 impl LayoutSettings {
@@ -267,14 +305,15 @@ impl LayoutSettings {
     pub const DRAWN: Self = Self {
         navigator: 248,
         panel: 340,
+        conversations: true,
     };
-    /// What the navigator may be dragged to.
-    pub const NAVIGATOR_RANGE: std::ops::RangeInclusive<u16> = 200..=420;
-    /// What the panel may be dragged to.
-    pub const PANEL_RANGE: std::ops::RangeInclusive<u16> = 280..=520;
+    /// The least the navigator may be dragged to. How far it widens is the text's to say, on the screen.
+    pub const NAVIGATOR_LEAST: u16 = 200;
+    /// The least the panel may be dragged to.
+    pub const PANEL_LEAST: u16 = 280;
 
     fn valid(&self) -> bool {
-        Self::NAVIGATOR_RANGE.contains(&self.navigator) && Self::PANEL_RANGE.contains(&self.panel)
+        self.navigator >= Self::NAVIGATOR_LEAST && self.panel >= Self::PANEL_LEAST
     }
 }
 
@@ -317,6 +356,72 @@ pub(crate) fn layout(
         .and_then(|value| serde_json::from_value::<LayoutSettings>(value).ok())
         .filter(LayoutSettings::valid)
         .unwrap_or_default())
+}
+
+/// The views whose first-time explanation («Cómo se usa …») the author has already seen, kept in the space
+/// settings. `seen` adds a view's name and `again` takes it back, so that its explanation shows once more.
+pub(crate) fn how_tos(
+    root: &Path,
+    store: &mut Store,
+    seen: Option<&str>,
+    again: Option<&str>,
+) -> Result<Vec<String>, EngineError> {
+    let (_lock, mut file) = store::review::space_settings(root)?;
+    let mut data = file.decode::<Map<String, Value>>()?.unwrap_or_default();
+    let mut views: Vec<String> = data
+        .get(HOW_TOS)
+        .and_then(|value| serde_json::from_value(value.clone()).ok())
+        .unwrap_or_default();
+    let before = views.clone();
+    if let Some(seen) = seen.filter(|seen| !views.iter().any(|view| view == seen)) {
+        if seen.is_empty() || !seen.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+            return Err(EngineError::Invalid("that is not a view's name".into()));
+        }
+        views.push(seen.to_owned());
+    }
+    views.retain(|view| Some(view.as_str()) != again);
+    if views != before {
+        data.insert(HOW_TOS.into(), Value::from(views.clone()));
+        file.save(store, &data)?;
+    }
+    Ok(views)
+}
+
+const HOW_TOS: &str = "seenHowTo";
+
+/// How many of the blocks the author inserted last the menu shows first.
+const RECENT_BLOCKS: usize = 2;
+
+/// Reads the blocks the author inserted last, the newest first, or puts one more in front of them.
+pub(crate) fn recent_blocks(
+    root: &Path,
+    store: &mut Store,
+    used: Option<String>,
+) -> Result<Vec<String>, EngineError> {
+    let (_lock, mut file) = store::review::space_settings(root)?;
+    let mut data = file.decode::<Map<String, Value>>()?.unwrap_or_default();
+    let mut recent = data
+        .get("recentBlocks")
+        .and_then(|value| serde_json::from_value::<Vec<String>>(value.clone()).ok())
+        .unwrap_or_default();
+    let Some(used) = used else {
+        return Ok(recent);
+    };
+    if used.is_empty() || !used.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return Err(EngineError::Invalid("that is not a kind of block".into()));
+    }
+    if recent.first() == Some(&used) {
+        return Ok(recent);
+    }
+    recent.retain(|kind| *kind != used);
+    recent.insert(0, used);
+    recent.truncate(RECENT_BLOCKS);
+    data.insert(
+        "recentBlocks".into(),
+        serde_json::to_value(&recent).map_err(std::io::Error::other)?,
+    );
+    file.save(store, &data)?;
+    Ok(recent)
 }
 
 /// What the author chose for dictation, kept in the space settings.
@@ -592,11 +697,12 @@ mod tests {
         let next = LayoutSettings {
             navigator: 300,
             panel: 400,
+            conversations: false,
         };
         assert_eq!(layout(space.path(), &mut store, Some(next))?, next);
         assert_eq!(layout(space.path(), &mut store, None)?, next);
         let saved = std::fs::read_to_string(space.path().join(".vivarium/space.json"))?;
-        assert!(saved.contains(r#""layout":{"navigator":300,"panel":400}"#));
+        assert!(saved.contains(r#""layout":{"conversations":false,"navigator":300,"panel":400}"#));
         let outside = LayoutSettings {
             navigator: 100,
             ..next
@@ -608,6 +714,22 @@ mod tests {
             !saved.contains("layout"),
             "the drawn widths leave nothing behind"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn the_blocks_inserted_last_come_first_and_only_two_are_kept() -> Tested {
+        let space = space()?;
+        let mut store = Store::default();
+        assert!(recent_blocks(space.path(), &mut store, None)?.is_empty());
+        for used in ["notice", "bars", "table", "bars"] {
+            recent_blocks(space.path(), &mut store, Some(used.into()))?;
+        }
+        assert_eq!(
+            recent_blocks(space.path(), &mut store, None)?,
+            ["bars", "table"]
+        );
+        assert!(recent_blocks(space.path(), &mut store, Some("../x".into())).is_err());
         Ok(())
     }
 

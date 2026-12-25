@@ -90,7 +90,7 @@ async function check() {
   assert.deepEqual(tools.tools.map(({ name }) => name).sort(),
     ['begin_lens', 'list_branches', 'list_roots', 'list_scenes', 'list_skills', 'propose_comment', 'query_graph', 'read_branch', 'read_canon', 'read_character_functions', 'read_craft_metrics',
       'read_decisions', 'read_knowledge', 'read_memory', 'read_more', 'read_notebook', 'read_preferences', 'read_root', 'read_scene', 'read_scene_checks', 'read_setups', 'read_skill', 'read_story_state', 'read_style', 'read_task_context', 'read_timeline', 'read_voice', 'read_where_we_are', 'read_work_document', 'search_canon', 'search_conversations', 'search_memory', 'search_work']);
-  if (config.failure === 'hold') await untilReleased();
+  if (config.failure === 'hold' || (config.hold && cli === 'claude')) await untilReleased();
   const branch = prompt.match(/branch id "([^"]+)"/)[1];
   let uses = 0;
   // Claude reports each tool call in its stream, as the real CLI does; a tool the engine has no stage for cuts the run.
@@ -102,12 +102,26 @@ async function check() {
     assert.equal(reply.isError === true, refused, reply.content[0].text);
     return reply.content[0].text;
   };
-  // The check's copy-editing pass: only the norm lens, with the passages the fixed rules report left alone.
-  if (prompt.includes('Review these lenses in order: norm.')) {
-    writeFileSync(file(`${cli}-copyedit`), prompt);
+  // Every reading but the one against the facts: it goes through its lenses and leaves one comment in the first.
+  const lenses = prompt.match(/Review these lenses in order: ([a-z, ]+)\./)?.[1].split(', ') ?? [];
+  if (!lenses.includes('continuity')) {
+    writeFileSync(file(`${cli}-${lenses.join('-')}`), prompt);
+    if (config.failure === `hold-${lenses[0]}`) await untilReleased();
     await call('read_branch', { branch });
-    await call('begin_lens', { lens: 'norm' });
-    await call('propose_comment', { branch, quote: 'culpa suya', label: 'norma', rationale: 'Mejor una coma antes de «que era».' });
+    for (const lens of lenses) {
+      await call('begin_lens', { lens });
+      if (lens === 'norm') await call('propose_comment', { branch, quote: 'culpa suya', label: 'norma', rationale: 'Mejor una coma antes de «que era».' });
+      const found = { branch, quote: 'era culpa suya', label: 'oficio', rationale: 'El imperfecto se repite en el párrafo.', proposal: 'fue culpa suya' };
+      // Carrying on after Claude's limit, the same quote is proposed again: the engine decides what to do with it.
+      if (lens === 'craft' && cli === 'codex' && config.failure === `limit-${lenses[0]}`) await mcp('tools/call', { name: 'propose_comment', arguments: found });
+      else if (lens === 'craft') await call('propose_comment', found);
+      if (cli === 'claude' && config.failure === `limit-${lenses[0]}`) {
+        log({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected', resetsAt: 1796922000 } });
+        log({ type: 'result', subtype: 'success', is_error: true });
+        process.exitCode = 1;
+        return;
+      }
+    }
     if (cli === 'codex') log({ type: 'turn.completed', usage: { input_tokens: 1, output_tokens: 1 } });
     else log({ type: 'result', subtype: 'success', is_error: false });
     return;

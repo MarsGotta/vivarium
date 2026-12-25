@@ -1,30 +1,11 @@
+@if (folded()) {
+  <ki-icon-button class="unfold" variant="quaternary" size="sm" [label]="copy.whole.unfold" [attr.title]="copy.whole.unfold" (click)="unfolded.emit()"><ki-icon name="panel-left" /></ki-icon-button>
+}
 <span class="title" [attr.title]="title()">{{ title() }}</span>
-<ki-button id="chat-conversations" class="pick" variant="quaternary" size="sm" [attr.aria-label]="copy.pick" [attr.title]="title()">
-  <span class="pick-title">{{ title() }}</span><ki-icon slot="end" name="chevron-down" />
-</ki-button>
-<ki-menu anchor="chat-conversations" placement="bottom-start" [label]="copy.conversations" (ki-select)="picked($event)">
-  <ki-menu-group>
-    @for (row of chat.rows(); track row.id) {
-      <ki-menu-item type="radio" [value]="row.id" [checked]="row.id === chat.selectedId()" [shortcut]="when(row.updatedAt)">{{ row.title }}</ki-menu-item>
-    }
-  </ki-menu-group>
-  <ki-divider />
-  @if (chat.current()) {
-    <ki-menu-item value="delete" [disabled]="chat.busy()"><ki-icon slot="start" name="trash-2" />{{ copy.deleteConversation }}</ki-menu-item>
-  }
-  <ki-menu-item value="new" [disabled]="chat.busy()"><ki-icon slot="start" name="plus" />{{ copy.newTitle }}</ki-menu-item>
-</ki-menu>
+<vv-conversation-pick class="pick-place" />
 <ki-icon-button id="chat-memory" class="memory" variant="quaternary" size="sm" [label]="memoryLabel" [attr.title]="memoryLabel" (click)="chat.memoryOpen.set(true)"><ki-icon name="brain" /></ki-icon-button>
 <ki-icon-button id="chat-tray" class="tray" variant="quaternary" size="sm" [label]="trayLabel" [attr.title]="trayLabel" (click)="openTray()"><ki-icon name="list-checks" /></ki-icon-button>
-<ki-button id="chat-model" class="model" variant="quaternary" size="sm" [attr.title]="chat.turn()?.model">
-  {{ modelName() }}<ki-icon slot="end" name="chevron-down" />
-</ki-button>
-<ki-menu anchor="chat-model" placement="bottom-end" [label]="copy.modelLabel" (ki-select)="chose($event)">
-  <ki-menu-group [label]="copy.modelHeading">
-    @for (option of models(); track option.model) {
-      <ki-menu-item type="radio" [value]="option.model" [checked]="option.checked" [disabled]="!option.offered" [shortcut]="option.state">{{ option.name }}</ki-menu-item>
-    }
-  </ki-menu-group>
-  <ki-divider />
-  <ki-menu-item value="settings">{{ copy.modelsInSettings }}</ki-menu-item>
-</ki-menu>
+<vv-chat-model class="model" />
+<ki-tooltip class="enlarge" [label]="copy.whole.openTip" placement="bottom">
+  <ki-icon-button id="chat-enlarge" variant="quaternary" size="sm" [label]="copy.whole.open" (click)="shell.run('chat')"><ki-icon name="maximize-2" /></ki-icon-button>
+</ki-tooltip>

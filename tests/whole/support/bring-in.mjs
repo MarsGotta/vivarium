@@ -1,5 +1,5 @@
 // Bringing in the author's folder: a prepared legacy space, the fake agent that proposes through Vivarium's tools,
-// and what the author presses and reads on the screens of "Traer un árbol existente".
+// and what the author presses and reads on the screens of «Importar árbol».
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { launchApp } from './app.mjs';
@@ -9,7 +9,7 @@ import { git, makeSpace, removeSpace, snapshot } from './space.mjs';
 import { eventually } from './ui.mjs';
 
 export const FOLDER = 'tidewater';
-export const TITLE = 'Traer un árbol existente';
+export const TITLE = 'Importar árbol';
 /** What the conversion makes, as the engine lays it out. */
 export const FILES_OF_THE_TREE = [
   'tidewater/index.md',
@@ -66,8 +66,8 @@ export async function press(browser, label) {
   await eventually(
     () => browser.execute((text) => {
       const buttons = [...document.querySelectorAll('ki-button')].filter((b) => b.textContent.replace(/\s+/g, ' ').trim() === text && b.getClientRects().length);
-      // The empty library offers the same entry as a card whose title is a native button, and the grid of trees as its dashed card.
-      const card = [...document.querySelectorAll('button.work-open, button.bring-in')].find((n) => n.textContent.trim() === text && n.getClientRects().length);
+      // The empty library offers the same entry as a card whose title is a native button.
+      const card = [...document.querySelectorAll('button.work-open')].find((n) => n.textContent.trim() === text && n.getClientRects().length);
       const inner = buttons[0]?.shadowRoot?.querySelector('button') ?? card;
       if (!inner || inner.disabled) return false;
       inner.click();
@@ -160,8 +160,25 @@ export async function acceptEverything(browser) {
   await archiveWhatCannotBeRead(browser);
 }
 
+/** From the library to the plan of a folder: «Importar un árbol», the folder in «Añadir árbol» and «Ver qué se convierte». */
+export async function importTree(browser, folder = null) {
+  // The library with trees has a button at its head; the empty one, a card.
+  await eventually(() => browser.execute(() => {
+    const way = [...document.querySelectorAll('vv-library .actions ki-button, vv-library-empty .work-open')].find((item) => /^Importar (un )?árbol$/.test(item.textContent.trim()));
+    way?.click();
+    return Boolean(way);
+  }), Boolean, { message: 'the way to import a tree' });
+  await eventually(() => browser.execute((folder) => {
+    const rows = [...document.querySelectorAll('vv-folder-offers .folder')];
+    const row = folder ? rows.find((row) => row.querySelector('b').textContent === folder) : rows.find((row) => row.getAttribute('aria-checked') === 'true');
+    row?.click();
+    return row?.getAttribute('aria-checked') === 'true';
+  }, folder), Boolean, { message: `the folder ${folder ?? 'to import'} chosen in «Añadir árbol»` });
+  await press(browser, 'Ver qué se convierte');
+}
+
 export const openTheFolder = async (browser) => {
-  await press(browser, TITLE);
+  await importTree(browser);
   await waitForText(browser, 'Esto es lo que hay');
 };
 

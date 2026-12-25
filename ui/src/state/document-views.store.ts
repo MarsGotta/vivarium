@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import type { DocumentViewAction } from '../engine/bindings';
 import { Engine } from '../engine/engine.service';
 import { EditorBridge } from './editor-bridge';
@@ -32,6 +32,20 @@ export class DocumentViewsStore {
 
   choose(key: string, mode: DocumentMode): void {
     this.modes.update((modes) => new Map(modes).set(key, mode));
+  }
+
+  /** The document of the work that is open, when what is open is one of them, with the key its mode is kept under. */
+  readonly open = computed(() => {
+    const work = this.work.work();
+    const id = this.work.current()?.id;
+    const document = work?.documents.find((candidate) => candidate.id === id);
+    return work && document ? { workId: work.id, id: document.id, kind: document.kind, key: modeKey(work.id, document.id) } : null;
+  });
+
+  /** What the author chose in the bar for the open document: what was typed in Texto is saved before the Vista reads the text. */
+  look(key: string, mode: DocumentMode): void {
+    if (mode === 'view') void this.work.flushPending();
+    this.choose(key, mode);
   }
 
   /** The paragraphs of the open document of the work, through the workspace's editor and its autosave. */

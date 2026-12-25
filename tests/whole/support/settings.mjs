@@ -43,7 +43,7 @@ export function taskModels(browser) {
 }
 
 /** The eight tasks of «Modelos y salud», in their order. */
-export const TASKS = ['Chat', 'Borrador', 'Revisión', 'Consistencia', 'Cierre de ciclo', 'Migración', 'Comprobar quién está', 'Tareas de fondo'];
+export const TASKS = ['Chat', 'Borrador', 'Revisar · Escritura y Corrección', 'Revisar · Historia', 'Cierre de ciclo', 'Migración', 'Comprobar quién está', 'Tareas de fondo'];
 
 /** Waits until the models have loaded, and returns them. */
 export function loadedModels(browser) {
@@ -91,6 +91,11 @@ export function installCodex(claude, state = 'connected', proposals = [], extra 
   writeFileSync(path.join(folder, 'codex'), `#!${process.execPath}\n${script}`, { mode: 0o700 });
   writeFileSync(path.join(folder, 'codex.json'), JSON.stringify({ state, proposals, ...extra }));
   return {
+    /** Gives it other orders from its next run on. */
+    set: (next) => writeFileSync(path.join(folder, 'codex.json'), JSON.stringify({ state, proposals, ...extra, ...next })),
+    /** Lets the first `runs` held runs end, or every one. */
+    letRuns: (runs) => writeFileSync(path.join(folder, 'codex-let'), String(runs)),
+    finish: () => writeFileSync(path.join(folder, 'codex-finish'), ''),
     /** The prompt of the run Codex was given, or null when it was not run. */
     prompt: () => (existsSync(path.join(folder, 'codex-run')) ? readFileSync(path.join(folder, 'codex-run'), 'utf8') : null),
     /** The developer instructions of the run (the stable part of a chat turn's context), or null. */

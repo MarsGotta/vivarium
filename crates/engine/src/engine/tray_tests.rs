@@ -804,9 +804,11 @@ fn review_target(consistency: bool) -> crate::ai::review::ReviewTarget {
         discussion: None,
         skip_commented: false,
         copyedit: false,
+        reading: None,
         avoid: Vec::new(),
         second_reading: None,
         journal: None,
+        watch: None,
     }
 }
 

@@ -1,0 +1,24 @@
+<div class="head">
+  <ki-icon name="list-checks" class="glyph" aria-hidden="true" />
+  <h2 class="title">{{ title() }}</h2>
+  <ki-icon-button variant="quaternary" size="xs" [label]="copy.close" class="close" (click)="norm.close()">
+    <ki-icon name="x" />
+  </ki-icon-button>
+</div>
+<div class="body">
+  <vv-review-now class="sec" />
+  <vv-style-findings class="sec" />
+  @if (publishable()) {
+    <vv-review-readings class="sec" />
+    <vv-presence-check framed [scope]="presenceScope()" />
+    @if (checklist(); as before) {
+      <section class="sec before" [attr.aria-label]="guideCopy.beforeLabel">
+        <h3 class="vv-review-h">{{ guideCopy.before }}</h3>
+        <vv-guide-checklist [list]="before.list" [revision]="before.revision" (changed)="reread()" />
+      </section>
+    }
+  }
+  @if (foot(); as line) {
+    <p class="vv-meta foot">{{ line }}</p>
+  }
+</div>

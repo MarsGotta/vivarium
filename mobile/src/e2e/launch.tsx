@@ -78,7 +78,10 @@ export function E2eLaunch() {
         note('pairing.json', result);
         if (plan.route) router.replace(plan.route as never);
       });
-    } else if (plan.route) router.replace(plan.route as never);
+    } else if (plan.route) {
+      // Once the app's own opening has sent her to where she writes: a route taken before that is taken back by it.
+      setTimeout(() => router.replace(plan.route as never), 1200);
+    }
     if (plan.sheet) setTimeout(openSheet, 6000);
   }, [choose, pair, openSheet]);
   // The waiting screen the camera's sheet shows, drawn here too because the sheet is opened by a scan.

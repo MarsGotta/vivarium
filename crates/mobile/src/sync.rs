@@ -6,6 +6,7 @@ use std::sync::{Mutex, PoisonError};
 use vivarium_engine::{MacTarget, StartedOver, SyncChoice, SyncProgress};
 
 use super::link::{LinkError, identity, run};
+use super::review::{Reviewed, reviewed};
 use super::{MobileError, Space, json};
 
 /// How far the sync that runs now has got, for a quiet line on a screen. A phone runs one sync at a time.
@@ -90,6 +91,21 @@ impl Space {
     /// How many things have come from the Mac since the app opened, whichever call synced: when it changes, what the screens read is old.
     pub fn arrivals(&self) -> u64 {
         self.engine.arrivals()
+    }
+
+    /// What the syncs brought that she did not do here (`OutsideNotice[]` as JSON, one for each work): each is taken once.
+    pub fn take_arrived(&self) -> Result<String, MobileError> {
+        json(&self.engine.take_arrived())
+    }
+
+    /// The words a sync changed in a text she was told of (`OutsidePassage[]` as JSON).
+    pub fn arrived_passages(&self, work_id: String, id: String) -> Result<String, MobileError> {
+        json(&self.engine.arrived_passages(&work_id, &id)?)
+    }
+
+    /// «Volver a la de antes»: puts back what a text said before the sync changed it.
+    pub fn take_back_arrived(&self, work_id: String, id: String) -> Reviewed {
+        reviewed(self.engine.take_back_arrived(&work_id, &id))
     }
 
     /// Where the part the editor holds open is now, as JSON (`{"work":"…","part":"…"}`): a sync may have taken it to another place.

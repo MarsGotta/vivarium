@@ -14,6 +14,8 @@ import { usePalette } from '../theme/palette';
 import { Icon } from '../ui/Icon';
 import { Btn, Eyebrow } from '../ui/kit';
 import { AppModal } from '../ui/modal';
+import type { Work } from '../lib/use-wait';
+import { Gap, Skeleton, WaitButton } from '../ui/waits';
 import { useInsets } from '../ui/insets';
 import { heldText, useHeldText } from '../lib/held-text';
 
@@ -69,6 +71,19 @@ export function Kinds({ chips, onChoose }: { chips: readonly FormChip[]; onChoos
         </Pressable>
       ))}
     </View>
+  );
+}
+
+/** The kinds until the kits are read: three pills of the same height. */
+export function KindsGaps() {
+  return (
+    <Skeleton testID="gaps-kinds" style={{ marginTop: 2, marginBottom: 12 }}>
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        {[84, 108, 92].map((width) => (
+          <Gap key={width} w={width} h={36} style={{ borderRadius: 18 }} />
+        ))}
+      </View>
+    </Skeleton>
   );
 }
 
@@ -166,7 +181,7 @@ export function Waiting({ items, onDiscard, onRetry }: { items: readonly Queued[
 }
 
 /** `.vm-card`: how the tree would start, with «Crear el árbol» and «Seguir hablando». Its text opens the Semilla and the roots. */
-export function StartCard({ title, line, canCreate, saving, onCreate, onTalk, onOpen }: { title: string; line: string; canCreate: boolean; saving: boolean; onCreate: () => void; onTalk: () => void; onOpen: () => void }) {
+export function StartCard({ title, line, canCreate, saving, onCreate, onTalk, onOpen }: { title: string; line: string; canCreate: boolean; saving: boolean; onCreate: Work; onTalk: () => void; onOpen: () => void }) {
   const p = usePalette();
   return (
     <View testID="tree-start" style={{ marginTop: 4, backgroundColor: p.raised, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, boxShadow: `0 0 0 1px ${p.line}` }}>
@@ -175,7 +190,7 @@ export function StartCard({ title, line, canCreate, saving, onCreate, onTalk, on
         <Text style={{ marginTop: 4, fontSize: 15, lineHeight: 21, color: p.ink2 }}>{line}</Text>
       </Pressable>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-        <Btn small label={es.newTree.create} onPress={onCreate} disabled={!canCreate || saving} testID="tree-create" style={{ opacity: canCreate ? 1 : 0.4 }} />
+        <WaitButton small label={es.newTree.create} doing={words.creating} work={onCreate} disabled={!canCreate} busy={saving} testID="tree-create" />
         <Btn small variant="secondary" label={words.keepTalking} onPress={onTalk} testID="tree-keep-talking" />
       </View>
     </View>

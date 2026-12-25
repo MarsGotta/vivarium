@@ -4,8 +4,8 @@ use std::sync::Arc;
 use vivarium_core::Document;
 
 use super::{Engine, EngineEvent, State, lock};
-use crate::ai::review::{self, Answer, Discussion, ReviewTarget};
-use crate::comments::{Comment, Review, prose_revision};
+use crate::ai::review::{self, Discussion, ReviewTarget};
+use crate::comments::{Comment, Reply, Review, prose_revision};
 use crate::error::EngineError;
 use crate::payload::{CommentCreated, DiscussionRequest};
 use crate::settings::Task;
@@ -53,15 +53,16 @@ impl Engine {
             selection: None,
             skip_commented: false,
             copyedit: false,
+            reading: None,
             avoid: Vec::new(),
             second_reading: None,
             journal: None,
+            watch: None,
         };
         server.review = Some(review::start(
             vivarium,
-            agent,
             self.events.clone(),
-            target,
+            vec![(agent, target)],
             audit,
         )?);
         Ok(())
@@ -146,7 +147,7 @@ impl State {
         directory: &store::Directory,
         branch_id: &str,
         sent: &Comment,
-        answer: Answer,
+        answer: Reply,
         at: &str,
     ) -> Result<Comment, EngineError> {
         let _files = store::review::lock_at(directory)?;
@@ -162,8 +163,7 @@ impl State {
             &mut self.store,
             &Document::parse_as(source, crate::tree::is_verse(directory.path(), branch_id)),
             sent,
-            answer.text,
-            answer.proposal,
+            answer,
             at,
         )
     }

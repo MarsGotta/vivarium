@@ -1,0 +1,48 @@
+@if (kind(); as kind) {
+  <nav [attr.aria-label]="copy.title">
+    <div class="vv-seg" role="group">
+      <button type="button" [attr.aria-pressed]="page().at === 'current'" (click)="seg('current')">{{ copy.current }}</button>
+      <button type="button" [attr.aria-pressed]="page().at === 'ideal'" (click)="seg('ideal')">{{ copy.ideal }}</button>
+    </div>
+    @let at = page();
+    @if (at.at === 'current') {
+      <ul>
+        @for (item of kind.items; track $index) {
+          <li (dragover)="hover($event, $index)" (drop)="drop($event, $index)" [class.over]="over() === $index">
+            <button type="button" class="vz-li trait" draggable="true" [attr.aria-current]="!at.fresh && at.index === $index ? 'true' : null"
+              [attr.aria-keyshortcuts]="'Alt+ArrowUp Alt+ArrowDown'" [title]="copy.moveHint" (click)="open($index)" (keydown)="key($event, $index)"
+              (dragstart)="drag($event, $index)" (dragend)="done()">
+              <ki-icon name="grip-vertical" />
+              <span>{{ item.name }}@if (item.change) { <small>{{ copy.wantsChange }}</small> }</span>
+            </button>
+          </li>
+        }
+      </ul>
+      <ki-button class="add" variant="quaternary" size="sm" (click)="add()"><ki-icon slot="start" name="plus" />{{ copy.addTrait }}</ki-button>
+      @if (kind.kept.length) {
+        <div class="kept">
+          <p class="vv-meta">{{ copy.kept }}</p>
+          @for (text of kind.kept; track $index) { <p>{{ line(text) }}</p> }
+        </div>
+      }
+      <p class="vv-meta hint">{{ copy.orderHint }}</p>
+    } @else if (at.at === 'ideal') {
+      <ul>
+        <li>
+          <button type="button" class="vz-li" [attr.aria-current]="at.part === 'declared' ? 'true' : null" (click)="part('declared')">
+            <ki-icon name="pen-line" /><span>{{ copy.declaredTitle }}<small>{{ copy.declaredNav }}</small></span>
+          </button>
+        </li>
+        <li>
+          <button type="button" class="vz-li" [attr.aria-current]="at.part === 'passages' ? 'true' : null" (click)="part('passages')">
+            <ki-icon name="bookmark-check" /><span>{{ copy.thisIs }}<small>{{ marked() }}</small></span>
+          </button>
+        </li>
+      </ul>
+      <p class="vv-meta hint">{{ copy.markHint }}</p>
+    }
+  </nav>
+  <div class="open">
+    @if (page().at === 'current') { <vv-voice-trait /> } @else { <vv-voice-ideal /> }
+  </div>
+}

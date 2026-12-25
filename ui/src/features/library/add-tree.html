@@ -1,0 +1,23 @@
+@if (adding.shown()) {
+  <ki-dialog open class="vv-dlg" [heading]="heading()" [class.small]="adding.outside()" (ki-close)="adding.close()">
+    @if (adding.outside(); as picked) {
+      <vv-outside-folder [picked]="picked" [space]="space()" />
+      <div slot="footer" class="vv-dlg-f">
+        <ki-button variant="quaternary" size="sm" [disabled]="adding.busy()" (click)="adding.stay()">{{ copy.cancel }}</ki-button>
+        <ki-button variant="secondary" size="sm" [waits]="adding.busy()" (click)="adding.bring(picked.path)">{{ copy.goOn }}</ki-button>
+      </div>
+    } @else {
+      <ki-icon-button class="close" variant="quaternary" size="xs" [label]="copy.close" (click)="adding.close()"><ki-icon name="x" /></ki-icon-button>
+      <vv-folder-offers (newTree)="begin()" />
+      @if (!none()) {
+        <div slot="footer" class="vv-dlg-f">
+        <ki-button class="start" variant="quaternary" size="sm" [disabled]="adding.busy()" (click)="adding.pick()"><ki-icon slot="start" name="folder" />{{ copy.other }}</ki-button>
+        <ki-button variant="secondary" size="sm" [disabled]="adding.busy()" (click)="adding.close()">{{ copy.cancel }}</ki-button>
+        @if (adding.offer(); as offer) {
+          <ki-button variant="primary" size="sm" [waits]="adding.busy()" (click)="adding.go()">{{ offer.can === 'import' ? copy.see : copy.add }}</ki-button>
+        }
+        </div>
+      }
+    }
+  </ki-dialog>
+}

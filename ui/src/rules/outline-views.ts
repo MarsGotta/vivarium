@@ -1,13 +1,11 @@
 // Plain TypeScript, no framework: how the Escaleta's two views (P19, DocEscaleta and DocEscaletaTablero) say what the engine
-// read: the story's days, the state of a station or a unit by its shape, the lines and where they run, the colour of a card,
-// and what Vivarium says before a part lands where it breaks the chronology.
+// read: the story's days, the state of a station or a unit by its shape, the lines and where they run, and the foot of a card.
 import { agree, es, fill } from '../copy/es';
 import type {
   DocumentKind,
   Gender,
   OutlineLine,
   OutlineMark,
-  OutlineMoveCheck,
   OutlineState,
   OutlineStation,
   OutlineUnit,
@@ -58,18 +56,6 @@ export function spanOf(from: string | null, to: string | null): string {
   return `${first.day} ${first.month} – ${last.day} ${last.month} de ${last.year}`;
 }
 
-/** «13 dic 2026»: a day with its year. */
-export function dayWithYear(date: string | null): string {
-  const said = day(date);
-  return said ? `${said.day} ${said.month} ${said.year}` : '';
-}
-
-/** «De 3 oct 1998 a 19 nov 1998»: the story's days, from the first station to the last. */
-export function storyRange(from: string | null, to: string | null): string {
-  if (!from) return '';
-  return fill(copy.span, { from: dayWithYear(from), to: dayWithYear(to ?? from) });
-}
-
 export function capitalized(word: string): string {
   return word ? `${word[0]?.toLocaleUpperCase('es') ?? ''}${word.slice(1)}` : word;
 }
@@ -91,8 +77,10 @@ export function numberWord(n: number, gender: Gender): string {
 /** «víspera y dos capítulos»: what the open station holds. */
 export function composition(station: OutlineStation, view: OutlineView): string {
   const groupType = view.groupType;
-  const count = groupType ? station.groups.length : station.units.length;
-  const kind: TypeInfo = groupType ?? view.unitType;
+  const grouped = groupType !== null && station.groups.length > 0;
+  const count = grouped ? station.groups.length : station.units.length;
+  if (!count) return '';
+  const kind: TypeInfo = grouped ? groupType : view.unitType;
   const groups = `${numberWord(count, kind.gender)} ${count === 1 ? kind.noun : kind.plural}`;
   if (station.hasEve && view.eveType) return fill(copy.composition, { eve: view.eveType.noun, groups });
   return groups;
@@ -126,13 +114,6 @@ export function visibleLines(lines: readonly OutlineLine[], chosen: readonly str
   return lines.flatMap((line, at) => ((chosen ? chosen.includes(line.root) : line.shown) ? [at] : []));
 }
 
-/** The tone a card's edge takes: its point of view's, or the first drawn line it names. None in a work with no colour. */
-export function cardTone(unit: OutlineUnit, colour: 'pov' | 'line', visible: readonly number[], lines: readonly OutlineLine[]): number | null {
-  if (colour === 'pov') return unit.tone;
-  const named = visible.find((at) => unit.lines.includes(at));
-  return named === undefined ? null : (lines[named]?.tone ?? null);
-}
-
 /** The foot of a unit's card in the strip: «Publicada el 11 dic», «Borrador · abierta», «Por escribir». */
 export function unitFoot(unit: OutlineUnit, view: OutlineView): string {
   const gender = unit.eve && view.eveType ? view.eveType.gender : view.unitType.gender;
@@ -142,12 +123,10 @@ export function unitFoot(unit: OutlineUnit, view: OutlineView): string {
   return word;
 }
 
-/** «20 nov · 3 partes»: the head of a station's column on the Tablero. */
+/** «3 partes»: how many units a station's column holds. */
 export function columnMeta(station: OutlineStation, view: OutlineView): string {
   const n = station.units.length;
-  const count = fill(copy.count, { n: String(n), units: n === 1 ? view.unitType.noun : view.unitType.plural });
-  const said = stopDay(station.from);
-  return said ? fill(copy.columnMeta, { day: said, count }) : count;
+  return fill(copy.count, { n: String(n), units: n === 1 ? view.unitType.noun : view.unitType.plural });
 }
 
 /** «17 de 41 publicadas»: how many units are published, as the row of parts says it. */
@@ -165,24 +144,4 @@ export function moveKey(event: Pick<KeyboardEvent, 'key' | 'altKey' | 'ctrlKey' 
 /** The side of a card a dragged part lands on: before it over its upper half, after it over its lower half. */
 export function dropSide(top: number, height: number, y: number): 'before' | 'after' {
   return y - top < height / 2 ? 'before' : 'after';
-}
-
-/** «el 7 oct 1986», «del 6 oct 1986 al 8 oct 1986». */
-function daysSaid(from: string | null, to: string | null): string {
-  if (!from) return '';
-  if (!to || to === from) return fill(copy.onTheDay, { day: dayWithYear(from) });
-  return fill(copy.fromTo, { from: dayWithYear(from), to: dayWithYear(to) });
-}
-
-/** What Vivarium says when a move breaks the chronology; null when it keeps it. */
-export function moveMessage(check: OutlineMoveCheck): string | null {
-  if (!check.breaks) return null;
-  return fill(copy.breaks[check.breaks], {
-    part: check.part,
-    days: daysSaid(check.from, check.to),
-    place: check.place ?? '',
-    start: fill(copy.onTheDay, { day: dayWithYear(check.placeFrom) }),
-    neighbour: check.neighbour ?? '',
-    day: dayWithYear(check.neighbourDay),
-  });
 }

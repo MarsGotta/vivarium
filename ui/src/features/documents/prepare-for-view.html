@@ -1,14 +1,11 @@
 @if (shown()) {
   <section class="prepare" [attr.aria-label]="copy.prepare">
     @if (running()) {
-      <div class="line">
-        <span class="vv-meta" role="status">{{ copy.reading }}</span>
-        <ki-button class="stop" variant="quaternary" size="xs" (click)="stop()">{{ copy.stop }}</ki-button>
-      </div>
+      <vv-thinking line stoppable [says]="copy.reading" (stopped)="stop()" />
     } @else if (offered()) {
       <div class="line">
         @if (connected()) {
-          <ki-button class="start" variant="ghost" size="xs" [attr.title]="copy.about" [disabled]="busy()" (click)="start()">
+          <ki-button class="start" variant="ghost" size="xs" [attr.title]="copy.about" [waits]="busy()" (click)="start()">
             <ki-icon slot="start" name="sparkles" />{{ copy.prepare }}
           </ki-button>
         } @else {

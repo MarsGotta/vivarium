@@ -326,13 +326,15 @@ impl Corpus {
     fn read(work: &Directory, nodes: &[tree::Node], turn: &ChatTurn) -> Self {
         let mut corpus = Self::default();
         let label = |at: usize| tree::short_label(nodes, at);
-        let open = nodes.iter().position(|node| node.id == turn.branch.id);
+        let open = nodes
+            .iter()
+            .position(|node| Some(node.id.as_str()) == turn.part());
         if let Some(at) = open {
             corpus.file(work, (ChatPlaceKind::Branch, &nodes[at].id, label(at)));
         }
-        if let Some(quoted) = &turn.quote {
-            let name = open.map_or_else(|| turn.branch.label.clone(), label);
-            corpus.text((ChatPlaceKind::Branch, &turn.branch.id, name), quoted);
+        if let (Some(quoted), Some(branch)) = (&turn.quote, &turn.branch) {
+            let name = open.map_or_else(|| branch.label.clone(), label);
+            corpus.text((ChatPlaceKind::Branch, &branch.id, name), quoted);
         }
         for (at, node) in nodes.iter().enumerate() {
             if Some(at) != open {

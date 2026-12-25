@@ -7,7 +7,7 @@ use crate::dictation::{self, DictationEvent};
 use crate::error::EngineError;
 use crate::payload::SpaceStatus;
 use crate::settings::{
-    self, DictationSettings, LayoutSettings, Model, ModelSettings, Task, TextSettings,
+    self, DictationSettings, LayoutSettings, LibraryOrder, Model, ModelSettings, Task, TextSettings,
 };
 use crate::space::{self, Launch};
 use crate::store::{Directory, Store};
@@ -96,12 +96,10 @@ impl Engine {
         &self,
         state: &super::State,
         server: &super::WorkServer,
-        revised: bool,
-        copyedit: bool,
+        task: Task,
         requested: Option<Model>,
     ) -> Result<Model, EngineError> {
         let own = server.vivarium.as_ref().map(|open| open.directory());
-        let task = super::run_task(revised, copyedit);
         self.model_in_work(state.root()?, own, task, requested)
     }
 
@@ -133,6 +131,17 @@ impl Engine {
         Ok(text)
     }
 
+    /// The blocks the author inserted last, the newest first; `used` is the one they have just inserted.
+    ///
+    /// # Errors
+    /// When the app was not launched on a space, `used` is no kind of block, or the space's settings cannot
+    /// be read or written.
+    pub fn recent_blocks(&self, used: Option<String>) -> Result<Vec<String>, EngineError> {
+        let mut state = lock(&self.state);
+        let root = state.root()?.to_path_buf();
+        settings::recent_blocks(&root, &mut state.store, used)
+    }
+
     /// Reads the widths of the workspace's side columns, or changes them through the store.
     ///
     /// # Errors
@@ -145,6 +154,30 @@ impl Engine {
         let mut state = lock(&self.state);
         let root = state.root()?.to_path_buf();
         settings::layout(&root, &mut state.store, next)
+    }
+
+    /// Reads how the library is ordered, or changes it through the store.
+    ///
+    /// # Errors
+    /// When the app was not launched on a space, or the space's settings cannot be read or written.
+    pub fn library_order(&self, next: Option<LibraryOrder>) -> Result<LibraryOrder, EngineError> {
+        let mut state = lock(&self.state);
+        let root = state.root()?.to_path_buf();
+        settings::library_order(&root, &mut state.store, next)
+    }
+
+    /// The views whose explanation the author has seen, after adding `seen` or taking back `again`.
+    ///
+    /// # Errors
+    /// When the app was not launched on a space, or the space's settings cannot be read or written.
+    pub fn how_tos(
+        &self,
+        seen: Option<&str>,
+        again: Option<&str>,
+    ) -> Result<Vec<String>, EngineError> {
+        let mut state = lock(&self.state);
+        let root = state.root()?.to_path_buf();
+        settings::how_tos(&root, &mut state.store, seen, again)
     }
 
     /// What the author chose for dictation, or what it is changed to.

@@ -1,12 +1,15 @@
+// On 24 December 2026 «Revisar» and «Comprobar» became one (documento.md, P8): a panel beside the part, the readings
+// «Historia», «Escritura» and «Corrección» instead of lenses, each its own run.
 // gdd:review-1, review-2, review-3, review-3b, review-4, review-4b, review-5, review-6, review-7
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
-import { ACCOUNT, BRANCH, fakeClaude, goToReview, INCOMING_ROOT, MENTIONED_ROOT, OUTSIDE_SELECTION_ROOT, PROPOSAL, QUOTE, RATIONALE, ROOT, ROOT_NAME, startReview, waitForText } from '../support/claude-review.mjs';
+import { ACCOUNT, BRANCH, fakeClaude, goToReview, INCOMING_ROOT, MENTIONED_ROOT, OUTSIDE_SELECTION_ROOT, pressRead, PROPOSAL, QUOTE, RATIONALE, ROOT, ROOT_NAME, showComments, startReview, waitForNotice, waitForRead, waitForText } from '../support/claude-review.mjs';
 import { commentHighlights, LEAVES, makeReviewSpace, openComments } from '../support/review-comments.mjs';
 import { PART_2 } from '../support/paths.mjs';
+import { DECISIONS } from '../support/publish.mjs';
 import { removeSpace, snapshot, text } from '../support/space.mjs';
 import { eventually, page, selectWordSteady, waitForLibrary } from '../support/ui.mjs';
 import { openConnectionsScreen } from '../support/settings.mjs';
@@ -98,18 +101,26 @@ test('review-4 to review-6 · a hostile work stays inert and comments arrive bef
   await openComments(browser);
   const before = files(space);
   await startReview(browser);
-  await waitForText(browser, 'Leyendo Parte (II)…');
-  assert.deepEqual(files(space), before);
+  await waitForText(browser, 'Puedes seguir escribiendo mientras lee.');
+  const reading = files(space);
+  delete reading[DECISIONS];
+  assert.deepEqual(reading, before);
   claude.resume();
-  for (const words of ['Oficio', QUOTE, PROPOSAL, RATIONALE]) await waitForText(browser, words, 'panel');
+  await eventually(() => existsSync(path.join(space, LEAVES)), Boolean, { message: 'the comment arrives' });
+  await showComments(browser);
+  for (const words of ['Escritura', QUOTE, PROPOSAL, RATIONALE]) await waitForText(browser, words, 'panel');
   assert.ok((await commentHighlights(browser)).includes(QUOTE));
   assert.equal(JSON.parse(text(space, LEAVES)).comments[0].quote, QUOTE);
-  await waitForText(browser, 'Claude revisando la parte (II) · ');
+  await waitForText(browser, 'Claude leyendo la parte');
   const during = files(space);
   delete during[LEAVES];
+  delete during[DECISIONS];
+  // «Historia», read first, has left its line in the agent's journal by now.
+  for (const name of Object.keys(during)) if (name.startsWith('tidewater/.vivarium/agent/journal/')) delete during[name];
   assert.deepEqual(during, before);
   claude.finish();
-  await waitForText(browser, 'Revisión terminada');
+  await goToReview(browser).catch(() => undefined);
+  await waitForRead(browser);
   await assert.rejects(fetch(claude.read('endpoint'), { signal: AbortSignal.timeout(1000) }));
   for (const name of ['hook-ran', 'mcp-ran']) assert.ok(!existsSync(path.join(work, name)));
   const after = files(space);
@@ -120,6 +131,10 @@ test('review-4 to review-6 · a hostile work stays inert and comments arrive bef
   assert.equal(journal.length, 1);
   assert.match(text(space, journal[0]), /· review\n\n- Work: tidewater\n/);
   delete after[journal[0]];
+  // The decision log notes the check of what needs no AI, as «Comprobar» did, and when the part was read.
+  const checks = text(space, DECISIONS).trim().split('\n').map((line) => JSON.parse(line));
+  assert.deepEqual([...new Set(checks.map(({ kind }) => kind))].sort(), ['check', 'reading']);
+  delete after[DECISIONS];
   assert.deepEqual(after, before);
 }));
 
@@ -127,7 +142,7 @@ test('review-4 to review-6 · a hostile work stays inert and comments arrive bef
 test('agent-run-layer-1, agent-run-layer-2 · a review is given her identity, her profile, her work and her memories in a private file of the app cache, reads them and only proposes', () => withReview({ prepare: seedTeam }, async (browser, space, claude, app) => {
   await openComments(browser);
   await startReview(browser);
-  await waitForText(browser, 'Revisión terminada');
+  await waitForRead(browser);
   assertFixedLayer(claude.read('review-system'));
   assert.deepEqual(waitingLayers(app.home), [], 'the file is gone when the run ends');
   const written = Object.keys(files(space)).filter((name) => name.includes('.vivarium/agent/') && !name.includes('/journal/'));
@@ -140,40 +155,44 @@ test('agent-run-layer-1, agent-run-layer-2 · a review is given her identity, he
 test('review-7 · a disconnected init stops the child and retry starts a new review', () => withReview({ review: 'disconnected' }, async (browser, space, claude) => {
   await openComments(browser);
   await startReview(browser);
-  await waitForText(browser, 'Reintentar', 'panel');
+  await waitForText(browser, 'Volver a intentarlo', 'sidePanel');
   const pid = Number(claude.read('pid'));
   assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
   assert.ok(!existsSync(path.join(space, LEAVES)));
   claude.set('connected', 'success');
-  await page(browser, 'click', 'Reintentar', 'panel');
-  await waitForText(browser, 'Revisión terminada');
+  await page(browser, 'click', 'Volver a intentarlo', 'sidePanel');
+  await waitForRead(browser);
+  await showComments(browser);
   await waitForText(browser, RATIONALE, 'panel');
 }));
 
 for (const state of ['missing', 'signedOut']) {
-  // review-7: the cycle menu is a ki-menu now; its items are its light children.
-  test(`review-7 · Review is disabled in the toolbar when Claude Code is ${state}`, () => withReview({ state }, async (browser) => {
+  // review-7, as E60 has it since 24 December 2026: «Revisar» also checks without AI, so it stays; what it does not offer is a reading.
+  test(`review-7 · no reading is offered when Claude Code is ${state}`, () => withReview({ state }, async (browser, _space, claude) => {
     await openComments(browser);
-    assert.equal(await browser.execute(() => document.querySelector('vv-cycle-actions ki-button').disabled), true);
-    await page(browser, 'click', 'Más acciones del ciclo');
-    assert.equal(await browser.execute(() => document.querySelector('vv-cycle-actions ki-menu').textContent.includes('Revisar')), false);
+    await page(browser, 'click', 'Revisar', 'titleBar');
+    await waitForText(browser, 'Para que la lea la IA, conecta Claude o Codex. Lo de arriba funciona siempre.', 'sidePanel');
+    await waitForText(browser, 'Conectar', 'sidePanel');
+    assert.equal(await browser.execute(() => /Leer la parte/.test(document.querySelector('vv-review-panel').textContent)), false);
+    assert.ok(!claude.saw('pid'));
   }));
 }
 
 test('review-7 · a failed read after init stops a successful CLI turn', () => withReview({ review: 'failed-tool' }, async (browser, space) => {
   await openComments(browser);
   await startReview(browser);
-  await waitForText(browser, 'Reintentar', 'panel');
+  await waitForText(browser, 'Volver a intentarlo', 'sidePanel');
   assert.equal(existsSync(path.join(space, LEAVES)), false);
 }));
 
 test('review-3b · the author can cancel a running review and the child is reaped', () => withReview({ review: 'hold' }, async (browser, _space, claude) => {
   await openComments(browser);
   await startReview(browser);
-  await waitForText(browser, 'Leyendo Parte (II)…');
+  await eventually(() => claude.saw('pid'), Boolean, { message: 'the run started' });
+  await waitForText(browser, 'Puedes seguir escribiendo mientras lee.');
   const pid = Number(claude.read('pid'));
-  await page(browser, 'click', 'Cancelar');
-  await waitForText(browser, 'Revisión cancelada');
+  await page(browser, 'click', 'Detener', 'sidePanel');
+  await waitForText(browser, 'Leer la parte', 'sidePanel');
   assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
 }));
 
@@ -209,10 +228,10 @@ test('review-5 · a changed manuscript stops the running child even after its by
   const original = readFileSync(file);
   await openComments(browser);
   await startReview(browser);
-  await waitForText(browser, 'Leyendo Parte (II)…');
+  await eventually(() => claude.saw('pid'), Boolean, { message: 'the run started' });
   writeFileSync(file, 'Outside edit');
   writeFileSync(file, original);
-  await waitForText(browser, 'No se pudo confirmar que los archivos del árbol sigan intactos.');
+  await waitForText(browser, 'Un archivo cambió fuera de Vivarium mientras leía. Mira los cambios antes de volver a leer.');
   assert.throws(() => process.kill(Number(claude.read('pid')), 0), { code: 'ESRCH' });
   assert.deepEqual(readFileSync(file), original);
 }));
@@ -237,9 +256,9 @@ test('review-4b · selection reads and comment receipts keep adjacent prose priv
   await openComments(browser);
   assert.equal(await selectWordSteady(browser, 0, QUOTE), true);
   await goToReview(browser);
-  await waitForText(browser, 'Revisar la selección', 'dialog');
-  await page(browser, 'click', 'Revisar', 'dialog');
-  await waitForText(browser, 'Revisión terminada');
+  await waitForText(browser, 'Leer la selección', 'sidePanel');
+  await pressRead(browser);
+  await waitForRead(browser);
   assert.match(JSON.parse(text(space, LEAVES)).comments[0].suffix, /y a gasóleo/);
 }));
 
@@ -247,7 +266,7 @@ test('review-4b · a proposal outside the selected passage is refused', () => wi
   await openComments(browser);
   assert.equal(await selectWordSteady(browser, 0, QUOTE), true);
   await startReview(browser);
-  await waitForText(browser, 'Reintentar', 'panel');
+  await waitForText(browser, 'Volver a intentarlo', 'sidePanel');
   assert.deepEqual(JSON.parse(text(space, LEAVES)).comments.map(({ quote }) => quote), [QUOTE]);
 }));
 
@@ -255,12 +274,14 @@ test('review-4 · a continuity comment links to the contradicted root', () => wi
   writeReviewRoots(space);
   await openComments(browser);
   await startReview(browser);
-  await waitForText(browser, 'Revisión terminada');
+  await waitForRead(browser);
   assert.equal(JSON.parse(text(space, LEAVES)).comments[0].root, ROOT);
   // The review began from the story the engine computes, not from raw files (story-model-1, story-model-3).
   const story = JSON.parse(claude.read('story-review'));
   assert.equal(story.state.currentPart.nextDraft.id, BRANCH);
   assert.ok(story.state.tree.length > 0 && story.voice.kind && story.documents.tone && story.knowledge.roots);
+  await showComments(browser);
+  await waitForText(browser, 'Historia', 'panel');
   await page(browser, 'click', ROOT_NAME, 'panel');
   await waitForText(browser, 'La campana señala la salida.');
 }));
@@ -268,9 +289,8 @@ test('review-4 · a continuity comment links to the contradicted root', () => wi
 test('review-7 · a usage limit leaves the received comment available', () => withReview({ review: 'limit' }, async (browser) => {
   await openComments(browser);
   await startReview(browser);
+  await waitForNotice(browser, 'La lectura se detuvo en Escritura');
   await waitForText(browser, 'Claude llegó a su límite de uso. El comentario ya creado se queda.');
-  assert.equal(await browser.execute(() => document.querySelector('vv-review-notice ki-alert').getAttribute('heading')), 'La revisión se detuvo en la lente Voz');
-  await waitForText(browser, 'Oficio 1');
-  await waitForText(browser, 'Voz · sin terminar');
+  await waitForText(browser, 'Escritura 1 · sin terminar');
   await eventually(() => commentHighlights(browser), (marks) => marks.includes(QUOTE), { message: 'the comment is still anchored' });
 }));

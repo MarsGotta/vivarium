@@ -7,8 +7,8 @@
     <span class="vv-meta" role="status">{{ copy.renameFailed }}</span>
   }
   <div class="actions">
-    <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="close()">{{ copy.cancelRecord }}</ki-button>
-    <ki-button variant="primary" size="sm" [disabled]="busy() || !edited()?.trim() || edited()?.trim() === target().name"
+    <ki-button variant="quaternary" size="sm" [waits]="busy()" (click)="close()">{{ copy.cancelRecord }}</ki-button>
+    <ki-button variant="primary" size="sm" [disabled]="!edited()?.trim() || edited()?.trim() === target().name" [waits]="busy()"
       (click)="confirm()">{{ copy.rename }}</ki-button>
   </div>
 </dialog>

@@ -54,7 +54,7 @@ test('the «Seguir en…» card opens the part she follows', () => {
 
 test('on the iPad’s author menu «Guía de práctica» opens the guide', () => {
   const tree = make(
-    <Sidebar mode="ramas" author="Autora" onMode={() => undefined}>
+    <Sidebar title="Tidewater" tree={null} mode="ramas" author="Autora" onMode={() => undefined} onHide={() => undefined}>
       {null}
     </Sidebar>,
   );

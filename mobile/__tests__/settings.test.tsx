@@ -107,6 +107,15 @@ describe('Ajustes › Conexiones', () => {
     expect(connect).toBe('');
   });
 
+  it('while the Mac is asked, only what it has not said yet waits: what it said before stays', () => {
+    const gaps = (tree: renderer.ReactTestRenderer, id: string) => tree.root.findAll((node) => node.props.testID === id && typeof node.type === 'string')[0]!.findAll((node) => node.props.testID === 'gap-datum' && typeof node.type === 'string').length;
+    mockHub = { mac, state: { kind: 'checking' }, facts: { name: 'Mac de prueba', claude: true, codex: null } as unknown as MacFacts, refresh: async () => undefined };
+    const tree = screen();
+    expect([gaps(tree, 'mac-row'), gaps(tree, 'claude-row'), gaps(tree, 'codex-row')]).toEqual([1, 0, 1]);
+    expect(words(tree, 'claude-row')).toContain('Conectada');
+    expect(words(tree, 'mac-row')).not.toContain('Comprobando');
+  });
+
   it('says Tailscale when that is the way', () => {
     mockHub = { mac, state: { kind: 'connected', route: 'tailscale' }, facts: { name: 'Mac de prueba', claude: false, codex: false }, refresh: async () => undefined };
     expect(rows()[0]).toContain('Conectado por Tailscale');

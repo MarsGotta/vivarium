@@ -1,23 +1,25 @@
 // Files reaching the text: pasted, dropped from Finder onto it, or chosen from «/» «Imagen o archivo». Each file goes to the
 // engine as bytes, which copies it in beside the document; the block that links to it is put where the file was dropped. A
-// moss line shows where a drop will land. A part of the novel takes no media: it says why, calmly.
+// moss line shows where a drop will land. A text that is protected takes none: it says why, calmly.
 import { type Editor, Extension } from '@tiptap/core';
 import { type Node as ProseNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { es } from '../copy/es';
 import { mediaRefusal } from '../copy/media';
-import type { ErrorCode } from '../engine/bindings';
+import type { ErrorCode, MediaBlockKind } from '../engine/bindings';
 import { kindOfName } from '../engine/media';
 import { BLOCK_ID, MEDIA, PARAGRAPH } from '../rules/blocks';
 import { newBlockId } from '../rules/ids';
 import { bytesOf } from '../engine/media-bytes';
 
 export interface MediaFilesOptions {
-  /** Whether this text takes media: a part of the novel does not. */
+  /** Whether this text takes media. */
   allowed: () => boolean;
   /** Copies a file in beside the document; the path of the copy, relative to the document. Throws what the engine refuses. */
   add: (name: string, bytes: Uint8Array) => Promise<string>;
+  /** As `add`, for a file of any format, which is linked and never shown. */
+  attach?: (name: string, bytes: Uint8Array) => Promise<string>;
   /** Says one calm line to the author. */
   say: (line: string) => void;
   /** The document the text is showing now: a file belongs to the one it was added in, never to the next one opened. */
@@ -26,9 +28,12 @@ export interface MediaFilesOptions {
 
 declare module '@tiptap/core' {
   interface Storage {
-    mediaFiles: { bring: (files: File[]) => void };
+    mediaFiles: { bring: (files: File[]) => void; attach: (files: File[]) => void };
   }
 }
+
+/** One import: the options of the text, and whether the files are attached as they are. */
+type Importing = MediaFilesOptions & { readonly attached?: boolean };
 
 const KEY = new PluginKey<number | null>('vivarium-media-drop');
 
@@ -51,7 +56,13 @@ let nextPending = 0;
 
 const PICTURES = 'image/png,image/jpeg,image/gif,image/webp,image/avif,image/svg+xml,.heic,.heif';
 
-const ACCEPT = 'image/png,image/jpeg,image/gif,image/webp,image/avif,image/svg+xml,.heic,.heif,audio/*,video/*,.m4a,.mp3,.wav,.aac,.ogg,.mp4,.m4v,.mov,.webm';
+const SOUNDS = 'audio/*,.m4a,.mp3,.wav,.aac,.ogg';
+
+const FILMS = 'video/*,.mp4,.m4v,.mov,.webm';
+
+const ACCEPT = `${PICTURES},${SOUNDS},${FILMS}`;
+
+const ACCEPT_OF: Readonly<Record<MediaBlockKind, string>> = { image: PICTURES, audio: SOUNDS, video: FILMS };
 
 /** Where a drop at a point lands: between two blocks, on the side of the block under the pointer that the pointer is nearer. */
 function boundaryAt(view: EditorView, point: { left: number; top: number }): number {
@@ -117,15 +128,27 @@ function takePlace(view: EditorView, id: number): Place | undefined {
   return place;
 }
 
+/** The block that stands for a file that came in: a player for a sound or a film, a picture, or else a link to it. */
+function blockOf(view: EditorView, name: string, path: string, attached: boolean): ProseNode {
+  const { schema } = view.state;
+  const kind = kindOfName(path);
+  // A link to a picture is a link, as the file reads it: only «Imagen» puts the picture itself.
+  if (attached && (kind === null || kind === 'image')) {
+    const words = schema.text(name, [schema.marks['link']!.create({ href: path })]);
+    return schema.nodes[PARAGRAPH]!.create({ [BLOCK_ID]: newBlockId() }, words);
+  }
+  return schema.nodes[MEDIA]!.create({ [BLOCK_ID]: newBlockId(), fileKind: kind ?? 'image', text: '', path });
+}
+
 /** Copies the files in one after the other, each in the document the import began in; the blocks of those that came in. */
-async function copyAll(view: EditorView, files: readonly File[], owner: string | null, options: MediaFilesOptions): Promise<{ blocks: ProseNode[]; left: boolean }> {
+async function copyAll(view: EditorView, files: readonly File[], owner: string | null, options: Importing): Promise<{ blocks: ProseNode[]; left: boolean }> {
   const blocks: ProseNode[] = [];
   for (const file of files) {
     if (view.isDestroyed || options.owner() !== owner) return { blocks, left: true };
     try {
-      const path = await options.add(nameOf(file), await bytesOf(file));
-      const kind = kindOfName(path) ?? 'image';
-      blocks.push(view.state.schema.nodes[MEDIA]!.create({ [BLOCK_ID]: newBlockId(), fileKind: kind, text: '', path }));
+      const attach = options.attached ? options.attach : undefined;
+      const path = await (attach ?? options.add)(nameOf(file), await bytesOf(file));
+      blocks.push(blockOf(view, nameOf(file), path, attach !== undefined));
     } catch (error) {
       options.say(refusalLine(error));
     }
@@ -138,9 +161,9 @@ function stillHere(view: EditorView, owner: string | null, options: MediaFilesOp
   return options.owner() === owner && options.allowed() && view.editable;
 }
 
-async function bringIn(view: EditorView, files: readonly File[], at: { from: number; to: number } | number, options: MediaFilesOptions): Promise<void> {
+async function bringIn(view: EditorView, files: readonly File[], at: { from: number; to: number } | number, options: Importing): Promise<void> {
   if (!options.allowed() || !view.editable) {
-    options.say(es.media.inBranch);
+    options.say(es.blocks.protectedLine);
     return;
   }
   // Each import belongs to the document it started in.
@@ -174,9 +197,14 @@ export function choosePicture(chosen: (file: File) => void): void {
   chooseFiles((files) => chosen(files[0] as File), PICTURES, false);
 }
 
-/** The picker the «/» menu opens: the files chosen go where the caret was. */
-export function pickMedia(editor: Editor): void {
-  chooseFiles((files) => editor.storage.mediaFiles.bring(files));
+/** The picker of «Archivo»: files of any format, to be attached beside the document. */
+export function pickFile(editor: Editor): void {
+  chooseFiles((files) => editor.storage.mediaFiles.attach(files), '');
+}
+
+/** The picker the «/» menu opens, for files of one kind when it is given: the files chosen go where the caret was. */
+export function pickMedia(editor: Editor, kind: MediaBlockKind | null = null): void {
+  chooseFiles((files) => editor.storage.mediaFiles.bring(files), kind ? ACCEPT_OF[kind] : ACCEPT);
 }
 
 function dropEvents(options: MediaFilesOptions): Record<string, (view: EditorView, event: Event) => boolean> {
@@ -238,14 +266,16 @@ export const MediaFiles = Extension.create<MediaFilesOptions>({
     return { allowed: () => false, add: () => Promise.reject(new Error('no document')), say: () => undefined, owner: () => null };
   },
   addStorage() {
-    return { bring: (): void => undefined };
+    return { bring: (): void => undefined, attach: (): void => undefined };
   },
   onCreate() {
     const options = this.options;
-    this.storage.bring = (files: File[]): void => {
+    const put = (files: File[], importing: Importing): void => {
       const view = this.editor.view;
-      void bringIn(view, files, caretBlock(view).empty ? caretBlock(view) : caretBlock(view).to, options);
+      void bringIn(view, files, caretBlock(view).empty ? caretBlock(view) : caretBlock(view).to, importing);
     };
+    this.storage.bring = (files: File[]): void => put(files, options);
+    this.storage.attach = (files: File[]): void => put(files, { ...options, attached: true });
   },
   addProseMirrorPlugins() {
     const options = this.options;

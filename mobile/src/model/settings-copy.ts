@@ -24,6 +24,7 @@ export const settingsCopy = {
   /** Her changes to the dictionary or the rules that wait for the Mac; the phone already uses them. */
   spellingWaiting: 'Tus cambios ya cuentan en este dispositivo. {state}',
   spellingFrom: 'Tu diccionario y tus reglas son los de tu Mac: lo que cambies aquí se usa ya y llega a tu Mac cuando se encuentren.',
+  spellingUnread: 'No se ha podido leer tu diccionario.',
   model: 'Modelo',
   effort: 'Esfuerzo',
   choose: 'Elegir',

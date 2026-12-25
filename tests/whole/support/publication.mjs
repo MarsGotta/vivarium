@@ -89,8 +89,8 @@ export function ensureFolder(folder) {
 }
 
 /**
- * Opens the state's popover the way the author does since the design review (R51): the state is the badge of the part, and
- * what changes it («Aprobar…», «Programar…», «Cambiar la programación…») is an item of the cycle's «⋯» menu.
+ * Presses what changes the state in the cycle's «⋯» menu, as the author does since the design review (R51): «Poner fecha…» and
+ * «Cambiar la fecha…» open the popover that hangs from the badge; «Aprobar» approves without one (P23).
  */
 export async function pressState(browser, label) {
   await page(browser, 'click', 'Más acciones del ciclo', 'titleBar');

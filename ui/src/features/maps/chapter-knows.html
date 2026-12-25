@@ -1,0 +1,30 @@
+<aside [attr.aria-label]="title()">
+  <div class="head">
+    <h2>{{ title() }}</h2>
+    <ki-icon-button variant="quaternary" size="xs" [label]="close" (click)="closed.emit()"><ki-icon name="x" /></ki-icon-button>
+  </div>
+  <p class="vv-meta until">{{ until() }}</p>
+  @if (people(); as list) {
+    <ul>
+      @for (person of list; track person.id) {
+        <li>
+          <span class="vv-ini" aria-hidden="true">{{ person.initials }}</span>
+          <div>
+            <b>{{ person.name }}</b>
+            @for (fact of person.facts; track fact.secret) {
+              <p>{{ says(fact) }}</p>
+            } @empty {
+              <p>{{ nothing() }}</p>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+    <p class="vv-meta only">{{ only() }}</p>
+  } @else if (table.error()) {
+    <p class="vv-meta" role="status">{{ copy.failed }}</p>
+    <ki-button size="sm" variant="secondary" (click)="table.reload()">{{ copy.retry }}</ki-button>
+  } @else {
+    <vv-wait [label]="copy.loading" (retry)="table.reload()" />
+  }
+</aside>

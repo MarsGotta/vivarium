@@ -26,15 +26,15 @@ use crate::store::{self, SavedFile, Store};
 pub(crate) use map::PATH as MAP_PATH;
 pub(crate) use plan::{required_groups, title_of};
 pub(crate) use record::{AiGroup, AiItem, Applying, Correction, KnownBy, Record};
-pub(crate) use scan::{Role, is_candidate, nfc, scan};
+pub(crate) use scan::{Role, is_candidate, is_still_to_bring_in, nfc, scan, shape_of_folder};
 #[cfg(test)]
 pub(crate) use space_plan::readable as readable_name;
 pub use space_plan::{
     Duplicate, KitBy, KitOption, NameSource, PlannedWork, SpaceName, SpacePlan, WorkHow,
 };
 pub(crate) use space_plan::{
-    RECORD as SPACE_RECORD, Resolved, SpaceRecord, inside, resolve as resolve_space,
-    units as short_units,
+    RECORD as SPACE_RECORD, Resolved, SpaceRecord, holds_works, inside, is_the_authors_own,
+    resolve as resolve_space, units as short_units,
 };
 pub(crate) use units::{
     Built, Make, Unit, build, collect_markdown, conflicts, destination, relinks, run,

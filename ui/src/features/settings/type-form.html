@@ -31,7 +31,7 @@
       <span class="vv-meta" role="status">{{ message }}</span>
     }
     <div class="actions">
-      <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="cancelled.emit()">{{ copy.cancel }}</ki-button>
-      <ki-button variant="primary" size="sm" [disabled]="busy() || !canSave()" (click)="saved.emit()">{{ copy.save }}</ki-button>
+      <ki-button variant="quaternary" size="sm" [waits]="busy()" (click)="cancelled.emit()">{{ copy.cancel }}</ki-button>
+      <ki-button variant="primary" size="sm" [disabled]="!canSave()" [waits]="busy()" (click)="saved.emit()">{{ copy.save }}</ki-button>
     </div>
   </form>

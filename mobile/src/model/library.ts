@@ -1,38 +1,58 @@
-// Biblioteca: one card for each tree of the space, drawn from the same payloads the Mac's library gets.
-import type { BranchNode, Resume, TypeInfo, WorkSummary, WorkView } from './payload';
+// Biblioteca: her trees as the Mac's library has them, by the desktop's own rules (`ui/src/rules/library`), from the same payloads.
+import type { FolderOffer, LibraryOrder } from '@engine/bindings';
+import { byState, inOrder, type StateGroup } from '@ui/rules/library';
+
+import type { TypeInfo, WorkSummary, WorkView } from './payload';
+
+/** The trees she works on: those whose folder is there and that she has not put away. */
+export function liveTrees(works: readonly WorkSummary[]): WorkSummary[] {
+  return works.filter((work) => !work.missing && !work.archived);
+}
 
 /**
  * The tree in progress: the one where she wrote last, by the time of the last save of its files; the last one listed when
- * two were saved in the same second (a space just put on the device); else the first.
+ * two were saved in the same second (a space just put on the device); else the first. A tree she put away is never it.
  */
 export function treeInProgress(works: readonly WorkSummary[]): WorkSummary | null {
-  const followed = works.filter((work) => !work.missing && work.followed);
-  const latest = followed.reduce<WorkSummary | null>(
+  const live = liveTrees(works);
+  const latest = live.filter((work) => work.followed).reduce<WorkSummary | null>(
     (best, work) => ((work.followed?.at ?? 0) >= (best?.followed?.at ?? -1) ? work : best),
     null,
   );
-  return latest ?? works.find((work) => !work.missing) ?? null;
+  return latest ?? live[0] ?? null;
 }
 
-export interface LibraryCard {
-  readonly id: string;
-  /** The letter on the cover. */
-  readonly initial: string;
-  /** Which of the four thread tones the cover takes, 0 to 3. */
-  readonly tone: 0 | 1 | 2 | 3;
-  readonly title: string;
-  /** «Narrativa larga · Serie por entregas». */
-  readonly kind: string;
-  /** «Episodio 4 de 9 · 17 de 41 partes publicadas», or nothing when the tree has nothing publishable. */
-  readonly progress: string;
-  readonly published: number;
-  readonly total: number;
-  /** The tree in progress, drawn with a moss ring. */
-  readonly current: boolean;
+export interface Shelf {
+  /** «Seguir escribiendo»: the iPad's large card, only while the last used come first. */
+  readonly featured: WorkSummary | null;
+  /** The trees by what they are at, when she orders by state; else empty. */
+  readonly groups: readonly StateGroup[];
+  /** The trees in her order, without the one that stands apart. */
+  readonly trees: readonly WorkSummary[];
+  /** The ones put away, the last one first. */
+  readonly archived: readonly WorkSummary[];
 }
 
-/** The covers take the tones in the order the boards draw them: the second thread, the third, the first, the fourth. */
-const TONES = [1, 2, 0, 3] as const;
+/** What the library draws in her order. `apart` says whether the tree in progress has a place of its own, as on the iPad. */
+export function shelfOf(works: readonly WorkSummary[], order: LibraryOrder, apart: boolean): Shelf {
+  const live = liveTrees(works);
+  const featured = apart && order === 'recent' ? treeInProgress(live) : null;
+  const byGroups = order === 'state';
+  return {
+    featured,
+    groups: byGroups ? byState(live) : [],
+    trees: byGroups ? [] : inOrder(live.filter((work) => work.id !== featured?.id), order),
+    archived: works.filter((work) => !work.missing && work.archived).sort((a, b) => (b.archivedOn ?? '').localeCompare(a.archivedOn ?? '')),
+  };
+}
+
+/**
+ * The folders «Añadir árbol» lists on this device. A tree of the space is in the phone's library already, and a folder of texts
+ * that only the plan of the whole space brings in has its screen on the Mac.
+ */
+export function offered(offers: readonly FolderOffer[]): FolderOffer[] {
+  return offers.filter((offer) => (offer.can === 'import' && offer.whole) || offer.can === 'unknown');
+}
 
 /**
  * The unit the tree publishes, as the Mac names it: the first publishable type the kit numbers, or else the first
@@ -48,54 +68,4 @@ export function unitCounts(view: WorkView): { done: number; total: number } {
   const unit = unitOf(view);
   const units = view.nodes.filter((node) => node.level.id === unit?.id);
   return { done: units.filter((node) => node.status === 'published').length, total: units.length };
-}
-
-/** «Episodio 4 de 9»: where the branch she follows sits among the outermost branches of its type. */
-export function position(view: WorkView, resume: Resume | null): string | null {
-  const follow = resume?.follow;
-  if (!follow) return null;
-  const byId = new Map(view.nodes.map((node) => [node.id, node] as const));
-  let node: BranchNode | undefined = byId.get(follow.branchId);
-  while (node && node.parentId !== null) node = byId.get(node.parentId);
-  if (!node) return null;
-  const siblings = view.nodes.filter((other) => other.depth === 0 && other.level.id === node?.level.id);
-  const at = siblings.findIndex((other) => other.id === node?.id);
-  return at === -1 ? null : `${node.level.label} ${at + 1} de ${siblings.length}`;
-}
-
-/** The participle that agrees with the unit: «publicadas» of parts, «publicados» of stories. */
-function publishedWord(unit: TypeInfo): string {
-  return unit.gender === 'feminine' ? 'publicadas' : 'publicados';
-}
-
-/** «17 de 41 partes publicadas». */
-export function publishedLine(done: number, total: number, unit: TypeInfo): string {
-  return `${done} de ${total} ${unit.plural} ${publishedWord(unit)}`;
-}
-
-export function libraryCards(
-  works: readonly WorkSummary[],
-  views: Readonly<Record<string, WorkView | undefined>>,
-  resumes: Readonly<Record<string, Resume | undefined>>,
-): LibraryCard[] {
-  const live = works.filter((work) => !work.missing);
-  const current = treeInProgress(live)?.id ?? null;
-  return live.map((work, index) => {
-    const view = views[work.id];
-    const unit = view ? unitOf(view) : null;
-    const { done, total } = view ? unitCounts(view) : { done: 0, total: 0 };
-    const where = view ? position(view, resumes[work.id] ?? null) : null;
-    const progress = [where, unit && total > 0 ? publishedLine(done, total, unit) : null].filter(Boolean).join(' · ');
-    return {
-      id: work.id,
-      initial: (work.title.trim()[0] ?? '?').toLocaleUpperCase('es'),
-      tone: TONES[index % TONES.length] ?? 0,
-      title: work.title,
-      kind: [work.kitName, work.formName].filter(Boolean).join(' · '),
-      progress,
-      published: done,
-      total,
-      current: work.id === current,
-    };
-  });
 }

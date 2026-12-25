@@ -60,6 +60,8 @@ export const whereWeAreCopy = {
     closedWith: 'con {last}',
     decided: 'decidida',
     decidedBy: 'decidida por {by}',
+    decidedMany: 'decididas',
+    decidedManyBy: 'decididas por {by}',
     pending: 'Pendiente',
     decisions: 'Decisiones por llevar al texto',
     decisionOne: 'Una frase de {place} contradice lo que decidiste{when}.',

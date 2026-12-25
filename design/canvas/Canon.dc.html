@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>Vivarium · Canon de la serie</title>
+<title>Propuesta · Canon de la serie</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="ds/kimen/components/bundle.css">
 <link rel="stylesheet" href="vivarium.css">
@@ -24,10 +24,10 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
 </style>
 </helmet>
 <div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
-  <dc-import name="BarraTitulo" crumb="Raíces / Canon / Temporada 1 · Episodio 1" acciones="vista" hint-size="100%,52px"></dc-import>
+  <dc-import name="PropBarra" crumb="Raíces / Canon / Temporada 1 · Episodio 1" acciones="vista" hint-size="100%,52px"></dc-import>
   <div style="display: flex; flex-wrap: wrap; flex: 1 1 auto; border-top: 1px solid var(--vv-line);">
     <div style="flex: 1 1 248px; min-width: 0; height: 820px; border-right: 1px solid var(--vv-line); overflow: hidden;">
-      <dc-import name="Navegador" modo="raices" activo="canon" hint-size="100%,820px"></dc-import>
+      <dc-import name="PropLateral" modo="raices" activo="canon" hint-size="100%,820px"></dc-import>
     </div>
     <main style="flex: 999 1 560px; min-width: 0; height: 820px; overflow: hidden; background: var(--vv-paper); display: flex;">
       <nav aria-label="Episodios del canon" style="flex: 0 0 200px; border-right: 1px solid var(--vv-line); padding: 16px 10px; display: flex; flex-direction: column; gap: 1px; background: var(--vv-window);">
@@ -74,7 +74,7 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
       </div>
     </main>
   </div>
-  <dc-import name="BarraEstado" ia="listo" salud="ok" faltas="" hint-size="100%,28px"></dc-import>
+  <dc-import name="PropEstado" ia="listo" salud="ok" faltas="" hint-size="100%,28px"></dc-import>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 900}}'>

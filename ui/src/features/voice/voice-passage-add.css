@@ -1,0 +1,12 @@
+.box { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; }
+input, textarea { box-sizing: border-box; width: 100%; padding: 6px 10px; border: 1px solid var(--vv-line-2); border-radius: 8px; background: var(--vv-paper); color: var(--vv-ink); font: inherit; font-size: 13px; }
+textarea { resize: vertical; font-family: var(--vv-font-prose); font-size: 15px; line-height: 24px; }
+input:focus-visible, textarea:focus-visible { outline: 2px solid var(--vv-moss); outline-offset: 1px; }
+ul { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto; }
+li button { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; width: 100%; padding: 8px 6px; border: 0; border-radius: 6px; background: transparent; color: var(--vv-ink); font: inherit; font-family: var(--vv-font-prose); font-size: 14px; line-height: 21px; text-align: left; cursor: pointer; }
+li button:hover { background: var(--vv-moss-tint); }
+li small { flex: none; font-family: var(--ki-font-family, inherit); }
+.search { position: relative; display: block; }
+.search ki-icon { position: absolute; left: 10px; top: 50%; width: 14px; height: 14px; translate: 0 -50%; color: var(--vv-ink-3); }
+.search input { padding-left: 30px; }
+ki-button { align-self: flex-start; }

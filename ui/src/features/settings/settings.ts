@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { KiIcon } from '@kimen/angular';
 import { es } from '../../copy/es';
+import { TextMenu } from '../../shared/text-menu';
 import { HeldForms } from '../../state/held-forms';
 import { SpaceStore } from '../../state/space.store';
 import { AppearanceSettings } from './appearance-settings';
@@ -31,7 +32,7 @@ interface Entry {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AgentSettings, AppearanceSettings, ConnectionsSettings, DictationSettings, KiIcon, ModelsSettings,
-    SpaceSettings, SpellingSettingsPane, TypesSettings, VoiceSettings,
+    SpaceSettings, SpellingSettingsPane, TextMenu, TypesSettings, VoiceSettings,
   ],
   templateUrl: './settings.html',
   styleUrl: './settings.css',

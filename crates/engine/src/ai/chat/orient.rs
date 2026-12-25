@@ -94,13 +94,16 @@ fn on_screen(server: &Vivarium, screen: &ChatScreen) -> Vec<String> {
 
 /// The branch with what the tree says of it: its label, its type and where its text stands.
 fn branch(server: &Vivarium, scope: &Scope) -> String {
+    let Some(open) = &scope.branch else {
+        return "none, the author asks about the whole work".to_owned();
+    };
     let node = server.work_dir().and_then(|work| {
         tree::scan_open(work, &server.kit)
             .into_iter()
-            .find(|node| node.id == scope.branch.id)
+            .find(|node| node.id == open.id)
     });
     let Some(node) = node else {
-        return one_line(&scope.branch.label);
+        return one_line(&open.label);
     };
     let status = match node.saved_status {
         Some(Status::Draft) => "draft",
@@ -133,8 +136,9 @@ fn mentioned(server: &Vivarium, scope: &Scope) -> (Vec<String>, Vec<String>) {
         return (Vec::new(), Vec::new());
     };
     let sources = roots::root_sources(work);
-    let ids: BTreeSet<String> = documents::source(work, &scope.branch.id)
-        .ok()
+    let ids: BTreeSet<String> = scope
+        .part()
+        .and_then(|part| documents::source(work, part).ok())
         .and_then(|source| roots::mentioned_ids(work, &markdown_prose(split(&source).body)))
         .unwrap_or_default();
     let live = |source: &&roots::RootSource| {

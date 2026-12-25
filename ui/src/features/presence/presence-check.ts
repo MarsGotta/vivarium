@@ -95,7 +95,7 @@ export class PresenceCheck {
     return fill(this.copy.proposal, { name: proposal.name, number: String(proposal.scene + 1), quote: proposal.evidence });
   }
 
-  /** On a relation page the card says which part and scene; in Comprobar the part is the place, so nothing. */
+  /** On a relation page the card says which part and scene; in Revisar the part is the place, so nothing. */
   protected where(proposal: PresenceProposal): string {
     if (!this.relation()) return '';
     return fill(this.copy.partLabel, { part: proposal.part, number: String(proposal.scene + 1) });

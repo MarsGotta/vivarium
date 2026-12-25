@@ -3,7 +3,7 @@ import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { PlacedNode } from './layout';
 
-/** The detail of the root the author points at, in the panel: short rows and the two things to do with it. */
+/** The detail of the root the author pressed, in the panel: short rows and the two things to do with it. */
 @Component({
   selector: 'vv-map-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -74,8 +74,9 @@ import type { PlacedNode } from './layout';
     }
 
     .lines .vv-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 14px;
       width: 100%;
-      justify-content: space-between;
       border: 0;
       background: none;
       font: inherit;
@@ -86,11 +87,10 @@ import type { PlacedNode } from './layout';
 
     .lines .vv-row:hover { background: var(--vv-sunk); }
     .lines .vv-row:hover .with { color: var(--vv-moss-ink); }
-    .lines .go { flex: none; width: 14px; height: 14px; margin-left: 4px; color: var(--vv-ink-3); }
+    .lines .go { width: 14px; height: 14px; color: var(--vv-ink-3); }
     .lines .vv-row:hover .go { color: var(--vv-moss); }
     .lines .vv-row:focus-visible { outline: 2px solid var(--vv-moss); outline-offset: -2px; }
-    .lines .with { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .lines .kind { flex: none; }
+    .lines :is(.with, .kind) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
     .actions {
       display: flex;

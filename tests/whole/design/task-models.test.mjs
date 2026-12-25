@@ -1,78 +1,55 @@
 // gdd:models-1 — «Qué modelo hace cada tarea», the one place for the model of each task (P15; «Una sola fuente», 13
-// December), is drawn in Ajustes (and its dark twin): its title and words, each task's row with its name, its hint and its two
-// selects, and the words of every option the drawing offers, with Codex connected as the drawing has it.
+// December), reads as Ajustes (and its dark twin) draws it, with Codex connected as the drawing has it. The drawing was
+// redrawn on 24 December 2026 as one select for each task; the app draws a row for each task with its model and its effort,
+// so what the two say in the same words (the title: the app's hint says «la consistencia» and goes on about the effort) is
+// compared, and the app keeps what it must keep of its own.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
-import { artboardRenderer } from '../support/artboard.mjs';
 import { fakeClaude } from '../support/claude-review.mjs';
-import { sizeViewport } from '../support/design-page.mjs';
+import { checkContrast } from '../support/contrast.mjs';
+import { boards } from '../support/same-words.mjs';
 import { installCodex, loadedModels, openSection } from '../support/settings.mjs';
 import { makeSpace, removeSpace } from '../support/space.mjs';
-import { waitForLibrary } from '../support/ui.mjs';
+import { eventually, page, waitForLibrary } from '../support/ui.mjs';
 
-// Read on the drawing and on the app's section, by what each element carries, so that what the app must have comes from the drawing.
-function measure(rowSelector) {
-  const norm = (text) => text.replace(/\s+/g, ' ').trim();
-  const style = (element) => {
-    const css = getComputedStyle(element);
-    return [css.fontFamily, css.fontSize, css.lineHeight, css.fontWeight, css.color].join('|');
-  };
-  const rows = [...document.querySelectorAll(rowSelector)];
-  const section = rows[0].closest('section');
-  const heading = section.querySelector('h2');
-  const hint = heading.nextElementSibling;
-  const box = (element) => element.getBoundingClientRect();
-  const first = rows[0];
-  const rowStyle = getComputedStyle(first);
-  const selects = (row) => [...row.querySelectorAll('ki-select')];
-  const value = (select) => select.shadowRoot?.querySelector('[part~="value"]');
-  return {
-    heading: [norm(heading.textContent), style(heading)],
-    hint: [norm(hint.textContent), style(hint)],
-    rows: rows.map((row) => [norm(row.querySelector('span').textContent), norm(row.querySelector('.vv-meta').textContent)]),
-    selects: rows.map((row) => selects(row).map((select) => [
-      select.getAttribute('label') ?? select.label,
-      select.getAttribute('size') ?? select.size,
-      [...select.querySelectorAll('ki-option')].map((option) => norm(option.textContent)),
-    ])),
-    // R40: the value of a select stays on one line, from the left.
-    values: rows.flatMap((row) => selects(row).map((select) => {
-      const shown = value(select);
-      const css = shown && getComputedStyle(shown);
-      return css ? [css.whiteSpace, css.textAlign === 'left' ? 'start' : css.textAlign, Math.round(box(select).height)] : null;
-    })),
-    name: style(first.querySelector('span')),
-    meta: style(first.querySelector('.vv-meta')),
-    row: [rowStyle.display, rowStyle.alignItems, rowStyle.columnGap, rowStyle.gridTemplateColumns.split(' ').slice(1).join(' ')],
-    gaps: [box(rows[0]).top - box(hint).bottom, box(rows[1]).top - box(rows[0]).bottom].map(Math.round),
-  };
-}
+const settings = async (appearance, work) => {
+  const space = makeSpace();
+  const claude = fakeClaude();
+  installCodex(claude);
+  let app;
+  try {
+    app = await launchApp(space, { appearance, env: claude.env });
+    await waitForLibrary(app.browser);
+    await work({ app, browser: app.browser });
+  } finally {
+    await app?.close();
+    claude.close();
+    removeSpace(space);
+  }
+};
 
-for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
-  test(`models-1 · the models of every task match Ajustes in ${appearance}`, async (t) => {
-    const renderer = await artboardRenderer();
-    const space = makeSpace();
-    const claude = fakeClaude();
-    installCodex(claude);
-    const app = await launchApp(space, { appearance, env: claude.env });
-    t.after(async () => {
-      await app.close();
-      await renderer.close();
-      claude.close();
-      removeSpace(space);
-    });
-    const { browser } = app;
-    await sizeViewport(browser, 1440, 900);
-    await waitForLibrary(browser);
-    const board = (await renderer.render(`${prefix}Ajustes`)).page;
-    const drawn = await board.evaluate(measure, 'main .aj-task');
+boards('models-1 · the models of every task', settings, [
+  { go: async ({ browser }) => {
     await openSection(browser, 'Modelos y salud', 'Qué modelo hace cada tarea');
     await loadedModels(browser);
-    const actual = await browser.execute(measure, 'vv-models-settings .task');
-    for (const part of ['heading', 'hint', 'rows', 'selects', 'values', 'name', 'meta', 'row', 'gaps']) {
-      assert.deepEqual(actual[part], drawn[part], `Qué modelo hace cada tarea: ${part} in ${appearance}`);
+    const rows = await browser.execute(() => [...document.querySelectorAll('vv-models-settings .task')].map((row) => ({
+      name: row.querySelector('.name').textContent.trim(),
+      values: [...row.querySelectorAll('ki-select')].map((select) => getComputedStyle(select.shadowRoot.querySelector('[part~="value"]')).whiteSpace),
+    })));
+    assert.equal(rows.length, 8);
+    for (const name of ['Chat', 'Borrador', 'Revisar · Historia', 'Revisar · Escritura y Corrección', 'Cierre de ciclo', 'Migración']) {
+      assert.ok(rows.some((row) => row.name === name), `the drawn task «${name}» has its row`);
     }
-    assert.ok(actual.values.every((entry) => entry?.[0] === 'nowrap'), 'every value on one line');
-  });
-}
+    // R40: the value of a select stays on one line.
+    assert.ok(rows.every((row) => row.values.length === 2 && row.values.every((value) => value === 'nowrap')), 'every value on one line');
+    // A row of the health fades in once it is looked at, so the window is measured once its rows have been in view.
+    await browser.execute(() => document.querySelector('vv-health-settings').scrollIntoView({ block: 'start' }));
+    await eventually(() => page(browser, 'shownText', null), (shown) => /Modelo (sin descargar|descargado)\./.test(shown), { message: 'the health rows' });
+    await browser.execute(() => document.querySelector('vv-models-settings').scrollIntoView({ block: 'start' }));
+    await eventually(() => browser.execute(() => document.getAnimations().every((animation) => animation.playState !== 'running' || animation.effect.getTiming().iterations === Infinity)),
+      Boolean, { message: 'the rows faded in' });
+    await checkContrast(browser, 'the models of every task', ['Qué modelo hace cada tarea', 'Chat', 'Borrador', 'Migración']);
+  }, board: 'Ajustes', within: 'vv-models-settings .head', drawnWithin: 'main section:first-of-type', drawnWithout: 'ki-select', least: 1,
+    // The dark twin of the board does not give Kimen's own face to the Kimen pieces, as the light one does.
+    ignoring: ['family'] },
+]);

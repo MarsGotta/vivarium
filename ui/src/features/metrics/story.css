@@ -1,0 +1,18 @@
+:host { display: flex; flex: 1 1 auto; min-height: 0; min-width: 0; }
+main { flex: 1; display: flex; min-width: 0; min-height: 0; }
+.page { flex: 1; min-width: 0; box-sizing: border-box; padding: 26px 28px 24px 32px; overflow: auto; }
+.page.bare { display: flex; flex-direction: column; }
+.top { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--vv-s4); flex-wrap: wrap; }
+h1 { margin: 0; font-family: var(--vv-font-prose); font-size: 28px; line-height: 36px; font-weight: 500; }
+.intro { margin: 2px 0 0; font-size: 14px; line-height: 22px; color: var(--vv-ink-2); }
+.few { margin: 14px 0 0; font-size: 13px; line-height: 20px; color: var(--vv-ink-2); }
+.empty {
+  --ki-empty-state-heading-font-family: var(--vv-font-prose);
+  --ki-empty-state-heading-size: 22px;
+  --ki-empty-state-heading-line-height: 30px;
+  --ki-empty-state-heading-weight: 500;
+  --ki-empty-state-description-fg: var(--vv-ink-2);
+  --ki-empty-state-max-width: 340px;
+  --ki-empty-state-padding: 0;
+  margin: auto;
+}

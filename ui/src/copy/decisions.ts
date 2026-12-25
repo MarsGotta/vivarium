@@ -2,7 +2,7 @@
 
 export const decisionsCopy = {
   decisions: {
-    /** The card of Comprobar for a sentence that tells what a decision replaced. */
+    /** The card of Revisar for a sentence that tells what a decision replaced. */
     check: {
       label: 'Una decisión que cambiaste',
       told: 'sigue contando lo que cambiaste en «{name}»{when}.',

@@ -1,9 +1,9 @@
 import type { Timeline, TimelineEvent } from '../../engine/bindings';
 import type { TimelineLayout } from '../../rules/timeline';
 
-/** What the author has picked on the chronology: an event or a thread, by its root. */
+/** What the author has picked on the chronology: an event or a thread, by its root, or a part. */
 export interface Selection {
-  readonly kind: 'event' | 'thread';
+  readonly kind: 'event' | 'thread' | 'part';
   readonly id: string;
 }
 

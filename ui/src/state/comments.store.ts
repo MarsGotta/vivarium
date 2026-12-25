@@ -1,17 +1,12 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
-import type { Comment, CommentAction, CommentCard, CommentLabel, CommentRange, CommentReason, MentionRow } from '../engine/bindings';
+import type { Comment, CommentAction, CommentCard, CommentRange, CommentReason, MentionRow } from '../engine/bindings';
 import { es } from '../copy/es';
 import { blockKey, blockOfEdit } from '../rules/blocks';
 import { newUuid } from '../rules/ids';
+import { type CommentGroup, commentGroups, groupOf } from '../rules/review';
 import { EditorBridge } from './editor-bridge';
 import { HeldForms, heldForm } from './held-forms';
 import { type Loaded, WorkStore } from './work.store';
-
-const LABELS: readonly CommentLabel[] = ['continuidad', 'norma', 'voz', 'oficio', 'gusto'];
-
-export function commentLabel(comment: Comment): CommentLabel | null {
-  return comment.label ?? (comment.author === 'author' ? 'gusto' : null);
-}
 
 /** The comment she is writing on a part: its words, and the fragment with what each of its blocks said when she chose it. */
 interface Note {
@@ -49,10 +44,10 @@ export class CommentsStore {
   }, null);
   private readonly anchor = signal<Anchor | null>(null);
   readonly tab = signal<'chat' | 'comentarios' | 'versiones' | 'preparar'>('chat');
-  /** The labels the list is narrowed to; none picked shows them all. */
-  readonly label = signal<readonly CommentLabel[]>([]);
-  /** The labels the «Etiquetas» menu lists, in the order EstadosRevision draws them. */
-  readonly allLabels: readonly CommentLabel[] = ['continuidad', 'norma', 'oficio', 'voz', 'gusto'];
+  /** The groups a comment can fall in: the readings of the work's kit, by their names, and the author's own (EstadosRevision). */
+  readonly groups = computed(() => commentGroups(this.work.work()?.readings ?? []));
+  /** The groups the list is narrowed to, by id; none picked shows them all. */
+  readonly filter = signal<readonly string[]>([]);
   readonly resolved = signal(false);
   readonly showDetached = signal(false);
   readonly confirming = signal<Comment | null>(null);
@@ -68,29 +63,46 @@ export class CommentsStore {
   readonly cards = this.work.commentCards;
   readonly active = this.work.activeComment;
   readonly openCount = computed(() => this.filtered().filter(({ comment, ranges }) => comment.status === 'open' && ranges.length > 0).length);
-  readonly labels = computed(() => LABELS.filter((label) => this.cards()?.some(({ comment }) => commentLabel(comment) === label)));
+  /** The groups that have some comment, open or not. */
+  readonly present = computed(() => this.groups().filter((group) => this.cards()?.some(({ comment }) => this.group(comment) === group)));
   private readonly filtered = computed(() =>
-    (this.cards() ?? []).filter(({ comment }) => this.label().length === 0 || this.label().includes(commentLabel(comment) as CommentLabel)));
-  /** How many comments each label has in the list now: the open ones, or the decided ones, as the list shows. */
+    (this.cards() ?? []).filter(({ comment }) => this.filter().length === 0 || this.filter().includes(this.group(comment)?.id ?? '')));
+  /** How many comments each group has in the list now: the open ones, or the decided ones, as the list shows. */
   readonly counts = computed(() => {
-    const counts = new Map<CommentLabel, number>(LABELS.map((label) => [label, 0]));
+    const counts = new Map<string, number>(this.groups().map(({ id }) => [id, 0]));
     for (const { comment, ranges } of this.cards() ?? []) {
-      const label = commentLabel(comment);
+      const id = this.group(comment)?.id;
       const shown = this.resolved() ? comment.status !== 'open' : comment.status === 'open' && ranges.length > 0;
-      if (label && shown) counts.set(label, (counts.get(label) ?? 0) + 1);
+      if (id && shown) counts.set(id, (counts.get(id) ?? 0) + 1);
     }
     return counts;
   });
-  /** Whether a label is among those shown: all are, until the author picks some. */
-  includes(label: CommentLabel): boolean {
-    return this.label().length === 0 || this.label().includes(label);
+  /** The group of a comment: the reading it comes from, or the author's own. */
+  group(comment: Comment): CommentGroup | null {
+    return groupOf(comment, this.groups());
   }
 
-  /** Adds or takes away one label of the filter; every label, or none, is the same as no filter. */
-  toggleLabel(label: CommentLabel): void {
-    const shown = this.label().length === 0 ? LABELS : this.label();
-    const next = shown.includes(label) ? shown.filter((item) => item !== label) : [...shown, label];
-    this.label.set(next.length === LABELS.length ? [] : next);
+  /** The open comments of the part, by group, in the order the groups go. */
+  readonly openByGroup = computed(() => this.groups().flatMap((group) => {
+    const count = (this.cards() ?? []).filter(({ comment }) => comment.status === 'open' && this.group(comment) === group).length;
+    return count ? [{ group, count }] : [];
+  }));
+
+  /** Whether a group is among those shown: all are, until the author picks some. */
+  includes(id: string): boolean {
+    return this.filter().length === 0 || this.filter().includes(id);
+  }
+
+  /** Adds or takes away one group of the filter; every one, or none, is the same as no filter. */
+  toggleGroup(id: string): void {
+    const all = this.groups().map((group) => group.id);
+    const shown = this.filter().length === 0 ? all : this.filter();
+    this.show(shown.includes(id) ? shown.filter((item) => item !== id) : [...shown, id]);
+  }
+
+  /** Narrows the list to these groups; none, or every one, shows them all. */
+  show(ids: readonly string[]): void {
+    this.filter.set(ids.length === this.groups().length ? [] : ids);
   }
   readonly visible = computed(() => this.filtered().filter(({ comment, ranges }) =>
     this.resolved() ? comment.status !== 'open' : comment.status === 'open' && ranges.length > 0));
@@ -100,7 +112,7 @@ export class CommentsStore {
     !this.resolved() && comment.author !== 'vivarium' && comment.status === 'open' && ranges.length === 0));
   /** No comment of any kind yet, apart from any filter: the panel then only says what puts one there. */
   readonly nothing = computed(
-    () => !this.visible().length && !this.detached().length && !this.resolved() && !this.hasResolved() && !this.labels().length,
+    () => !this.visible().length && !this.detached().length && !this.resolved() && !this.hasResolved() && !this.present().length,
   );
 
   constructor() {
@@ -120,7 +132,7 @@ export class CommentsStore {
     this.anchor.set(note && loaded && this.anchorOf(note, loaded));
     if (samePart) return;
     this.confirming.set(null);
-    this.label.set([]);
+    this.filter.set([]);
     this.resolved.set(false);
     this.showDetached.set(false);
     this.failure.set(null);
@@ -129,7 +141,7 @@ export class CommentsStore {
   select(id: string): void {
     this.tab.set('comentarios');
     this.resolved.set(false);
-    this.label.set([]);
+    this.filter.set([]);
     this.work.selectComment(id);
   }
 

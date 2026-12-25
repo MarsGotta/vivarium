@@ -29,7 +29,7 @@ use crate::sync::{
 };
 
 mod deciding;
-mod landing;
+pub(super) mod landing;
 mod mac;
 mod matching;
 mod passages;
@@ -175,6 +175,7 @@ impl Engine {
             Call::Took { id, base } => self.tell_what_was_taken(context, &id, &base),
             Call::NoteDigests => self.serve_note_digests(),
             Call::Notes { part } => self.serve_notes(context, part),
+            Call::Trash { folder } => self.trash_for_phone(&folder),
         }
     }
 

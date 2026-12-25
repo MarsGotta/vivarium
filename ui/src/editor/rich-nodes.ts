@@ -9,7 +9,11 @@ import Link from '@tiptap/extension-link';
 import { BulletList, ListItem, ListKeymap, OrderedList, TaskItem, TaskList } from '@tiptap/extension-list';
 import Strike from '@tiptap/extension-strike';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
+import { es, fill } from '../copy/es';
 import { BLOCK_ID } from '../rules/blocks';
+import { Details, DetailsContent, DetailsSummary } from './details-node';
+import { DrawnBlock, type DrawnBlockOptions } from './drawn-node';
+import { TableBlock, tablePlugin } from './table-tools';
 
 const ID = { default: null, rendered: false };
 
@@ -37,9 +41,15 @@ const IdentifiedTaskList = TaskList.extend({
   },
 });
 
+/** A quote, or a notice when the file says of which kind it is. */
 const IdentifiedQuote = Blockquote.extend({
   addAttributes() {
-    return { ...this.parent?.(), [BLOCK_ID]: ID };
+    const notice = {
+      default: null,
+      parseHTML: (element: HTMLElement) => element.getAttribute('data-notice'),
+      renderHTML: (attrs: Record<string, unknown>) => (attrs['notice'] ? { 'data-notice': attrs['notice'] } : {}),
+    };
+    return { ...this.parent?.(), [BLOCK_ID]: ID, notice };
   },
 });
 
@@ -54,6 +64,12 @@ const IdentifiedTable = Table.extend({
   addAttributes() {
     return { ...this.parent?.(), [BLOCK_ID]: ID, align: { default: [], rendered: false } };
   },
+  addNodeView() {
+    return ({ node, editor, getPos }) => new TableBlock(node, editor, getPos);
+  },
+  addProseMirrorPlugins() {
+    return [...(this.parent?.() ?? []), tablePlugin()];
+  },
 });
 
 /** Code may carry bold, italic or a link, as a file can hold `**`code`**`. */
@@ -62,16 +78,20 @@ const InlineCode = Code.extend({ excludes: '' });
 const QuietLink = Link.configure({ openOnClick: false, autolink: false, linkOnPaste: false, HTMLAttributes: { class: 'vv-link', rel: null, target: null } });
 
 /** Every extension for the blocks and marks beyond a paragraph. */
-export function richExtensions(): AnyExtension[] {
+export function richExtensions(drawers: DrawnBlockOptions['drawers'] = {}): AnyExtension[] {
   return [
     IdentifiedHeading,
     IdentifiedBulletList,
     IdentifiedOrderedList,
     IdentifiedTaskList,
     ListItem,
-    TaskItem.configure({ nested: true }),
+    TaskItem.configure({ nested: true, a11y: { checkboxLabel: ({ textContent }) => (textContent ? fill(es.formatting.task, { text: textContent }) : es.formatting.emptyTask) } }),
     ListKeymap,
     IdentifiedQuote,
+    Details,
+    DetailsSummary,
+    DetailsContent,
+    DrawnBlock.configure({ drawers }),
     IdentifiedCodeBlock,
     IdentifiedTable.configure({ resizable: false }),
     TableRow,

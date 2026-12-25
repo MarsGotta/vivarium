@@ -10,7 +10,7 @@
   </g>
   <g fill="none" stroke-linecap="round">
     @for (placed of drawing().edges; track placed.id) {
-      <path class="hit" role="button" tabindex="0" [attr.data-hit]="placed.id" [attr.aria-label]="edgeName(placed)" [attr.d]="placed.d"
+      <path class="hit" role="button" tabindex="0" [attr.data-hit]="placed.id" [attr.aria-label]="edgeName(placed)" [attr.d]="placed.d" [vvTip]="edgeTip(placed)"
         (click)="edgeChosen.emit(placed)" (keydown.enter)="edgeChosen.emit(placed)" (keydown.space)="edgeChosen.emit(placed)" />
     }
   </g>
@@ -19,7 +19,7 @@
   @if (edgeLabel(placed.edge); as label) {
     <button type="button" class="vv-edge-label" [class.draft]="placed.edge.kind === 'draft'" [class.accent]="placed.id === accent()"
       [class.suggested]="placed.edge.kind === 'suggested'" [class.chosen]="key(placed) === chosenEdge()"
-      [attr.data-edge]="placed.id" [attr.aria-label]="edgeName(placed) + ': ' + label"
+      [attr.data-edge]="placed.id" [attr.aria-label]="edgeName(placed) + ': ' + label" [vvTip]="edgeTip(placed)"
       [style.left.px]="placed.x" [style.top.px]="placed.y" (click)="edgeChosen.emit(placed)">{{ label }}</button>
   }
 }
@@ -28,10 +28,10 @@
   <div class="vv-node" [class.grouped]="known.length" [attr.data-cluster]="root.cluster" [style.left.px]="root.x"
     [style.top.px]="root.y">
     <button type="button" [attr.id]="nodeId(root.node.root.id)" [attr.data-root]="root.node.root.id" [class]="root.type?.mapStyle ?? ''" [class.person]="root.person" [class.centre]="root.centre" [attr.data-ini]="root.person ? ini(root.node.root.name) : null" [class.selected]="selected() === root"
-      [attr.title]="root.node.root.name"
+      [vvTip]="tipOf()(root)" [attr.aria-pressed]="selected() === root"
       (contextmenu)="openMenu($event, root.node.root.id)"
       (pointerdown)="startDrag($event, root)"
-      (focus)="selectedRoot.emit(root.node.root.id)" (pointerenter)="selectedRoot.emit(root.node.root.id)" (click)="open(root.node.root.id)">
+      (click)="choose(root.node.root.id)" (opens)="openRoot.emit(root.node.root.id)">
       <vv-media-image class="node-picture" bare [thumb]="64" [owner]="root.node.root.id" [path]="root.node.root.picture" aria-hidden="true">
         @if (!root.person) {
           <ki-icon [name]="root.type?.icon ?? 'file-text'" aria-hidden="true" />

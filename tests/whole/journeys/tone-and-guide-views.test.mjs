@@ -132,7 +132,7 @@ test('tone-view-3 · «Proponer un ejemplo» shows the exact text the AI propose
 
 test('guide-view-1 · the guide shows what is practised with its examples and trace, the reader\'s words, the list and what is settled', () => inSpace(async ({ browser }) => {
   const guide = await openGuide(browser);
-  assert.ok(guide.bar.endsWith('· para todas tus obras Vivarium te lo recuerda al preparar una parte y lo mira al comprobar'), guide.bar);
+  assert.ok(guide.bar.endsWith('· para todas tus obras Vivarium te lo recuerda al preparar una parte y lo mira al revisar'), guide.bar);
   assert.equal(guide.title, 'Guía de práctica');
   assert.equal(guide.eyebrow, 'Ahora practicas · desde el 24 nov');
   assert.equal(guide.practised, 'Subtexto en el diálogo');

@@ -47,13 +47,31 @@ pub(crate) fn read_knowledge(
                 .any(|fact| fact.summary.id == root_id && fact.declares_knowledge()),
             knows: Vec::new(),
             unaware: Vec::new(),
+            suspects: Vec::new(),
         };
         for fact in &declared.roots {
             sort(&declared, fact, &fact.known_by(&scope), root_id, &mut row);
+            suspicions(
+                &declared,
+                fact,
+                &fact.suspected_by(&scope),
+                root_id,
+                &mut row,
+            );
         }
         rows.push(row);
     }
     Ok(rows)
+}
+
+fn named(declared: &Declared, id: &str, state: Knowledge) -> Option<KnowledgeFact> {
+    let other = declared.roots.iter().find(|root| root.summary.id == id)?;
+    Some(KnowledgeFact {
+        root_id: other.summary.id.clone(),
+        name: other.summary.name.clone(),
+        type_id: other.summary.type_id.clone(),
+        draft: state == Knowledge::Draft,
+    })
 }
 
 fn sort(
@@ -64,14 +82,8 @@ fn sort(
     row: &mut RootKnowledge,
 ) {
     let about = |id: &str, state: Knowledge, row: &mut RootKnowledge| {
-        let Some(other) = declared.roots.iter().find(|root| root.summary.id == id) else {
+        let Some(item) = named(declared, id, state) else {
             return;
-        };
-        let item = KnowledgeFact {
-            root_id: other.summary.id.clone(),
-            name: other.summary.name.clone(),
-            type_id: other.summary.type_id.clone(),
-            draft: state == Knowledge::Draft,
         };
         if state == Knowledge::Unknown {
             row.unaware.push(item);
@@ -85,5 +97,25 @@ fn sort(
         }
     } else if let Some(state) = states.get(root_id) {
         about(&fact.summary.id, *state, row);
+    }
+}
+
+/// Who suspects the root, or what the root suspects.
+fn suspicions(
+    declared: &Declared,
+    fact: &Root,
+    states: &BTreeMap<&str, Knowledge>,
+    root_id: &str,
+    row: &mut RootKnowledge,
+) {
+    if fact.summary.id == root_id {
+        row.suspects.extend(
+            states
+                .iter()
+                .filter_map(|(who, state)| named(declared, who, *state)),
+        );
+    } else if let Some(state) = states.get(root_id) {
+        row.suspects
+            .extend(named(declared, &fact.summary.id, *state));
     }
 }

@@ -1,6 +1,4 @@
-<aside class="vv-pop detail" [attr.aria-label]="copy.threadDetail">
-  <p class="vv-eyebrow">{{ copy.thread }}</p>
-  <span class="detail-title">{{ thread().root.name }}</span>
+<vv-side class="detail" [heading]="thread().root.name" [over]="copy.thread" [label]="copy.threadDetail" (closed)="closed.emit()" (went)="openRoot.emit(thread().root.id)">
   <div class="details">
     <span>{{ state() }}</span>
     @if (thread().plantedIn) { <span class="vv-meta">{{ planted() }}</span> }
@@ -10,5 +8,5 @@
       <span class="story-gap" role="note"><strong>{{ storyCopy.spanGap }}</strong> {{ found.text }}@if (found.quote) { <span class="vv-meta">{{ found.quote }}</span> }</span>
     }
   </div>
-  <div><ki-button variant="secondary" size="sm" (click)="openRoot.emit(thread().root.id)">{{ copy.openRoot }}</ki-button></div>
-</aside>
+  <div class="actions"><ki-button variant="secondary" size="sm" (click)="openRoot.emit(thread().root.id)">{{ copy.openRoot }}</ki-button></div>
+</vv-side>

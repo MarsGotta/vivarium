@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use vivarium_core::{Document, practice_now, split};
 
-use super::{Engine, State, document_blocks_of, edit, lock, reading_minutes};
+use super::{Engine, State, blocks_of, edit, lock, reading_minutes};
 use crate::error::EngineError;
 use crate::kit::{PreparationConfig, preparation};
 use crate::payload::{Block, BlockEdit, SaveReceipt};
@@ -123,7 +123,7 @@ impl Engine {
                     || Arc::new(Document::parse(source)),
                     |open| open.parsed.clone(),
                 );
-            opened.blocks = document_blocks_of(&parsed);
+            opened.blocks = blocks_of(&parsed);
             OpenSpaceDocument {
                 document,
                 parsed,
@@ -148,7 +148,7 @@ impl Engine {
         let config = config(&self.kit)?;
         let mut seen = view(&space, &config, document)?;
         if let Some(source) = read(&space, &path(&config, document))? {
-            seen.blocks = document_blocks_of(&Document::parse(source));
+            seen.blocks = blocks_of(&Document::parse(source));
         }
         Ok(seen)
     }
@@ -191,6 +191,7 @@ impl Engine {
         Ok(SaveReceipt {
             revision,
             reading_minutes: minutes,
+            status: None,
         })
     }
 

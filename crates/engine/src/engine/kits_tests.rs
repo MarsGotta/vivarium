@@ -97,10 +97,10 @@ fn root_labels(data: &crate::kit::KitData) -> Vec<&str> {
         .collect()
 }
 
-fn lens_labels(data: &crate::kit::KitData) -> Vec<&str> {
+fn lens_ids(data: &crate::kit::KitData) -> Vec<&str> {
     data.review_lenses
         .iter()
-        .map(|criterion| criterion.lens.label.as_str())
+        .map(|criterion| criterion.lens.id.as_str())
         .collect()
 }
 
@@ -148,14 +148,8 @@ fn the_poemario_keeps_the_roots_and_the_lenses_of_a_poem() -> Test {
         "the roots a poem keeps, and the decisions of every work"
     );
     assert_eq!(
-        lens_labels(data),
-        [
-            "Ritmo y métrica",
-            "Imagen",
-            "Voz",
-            "Pulir mi voz",
-            "Corrección"
-        ]
+        lens_ids(data),
+        ["rhythm", "image", "voice", "polish", "norm"]
     );
     assert_eq!(data.voice.id, "poetry");
     Ok(())
@@ -204,8 +198,8 @@ fn the_texto_breve_keeps_the_roots_and_the_lenses_of_a_short_text() -> Test {
     assert!(data.root_types.iter().any(|kind| kind.relation));
     assert!(data.root_types.iter().any(|kind| kind.relation_member));
     assert_eq!(
-        lens_labels(data),
-        ["Oficio", "Voz", "Pulir mi voz", "Continuidad", "Corrección"]
+        lens_ids(data),
+        ["craft", "voice", "polish", "continuity", "norm"]
     );
     assert!(
         data.review_lenses
@@ -319,10 +313,10 @@ fn assert_created_and_opened(
         roots.len(),
         "{kit}: the roots the author accepted are kept"
     );
-    assert!(!view.review_lenses.is_empty(), "{kit}");
+    assert!(!view.readings.is_empty(), "{kit}");
     assert_eq!(view.story_time, story, "{kit}: only a story has a timeline");
     assert_eq!(
-        view.review_lenses.iter().any(|lens| lens.consistency),
+        view.readings.iter().any(|reading| reading.id == "story"),
         kit != "poetry",
         "{kit}: a poem has no facts to keep consistent"
     );
@@ -638,7 +632,13 @@ fn fixing_one_norm_slip_leaves_the_others_as_the_author_wrote_them() -> Test {
     let (dir, engine, id, file) = two_slips()?;
     let report = engine.check_norm(&id, &file, "2026-12-12")?;
     assert_eq!(report.slips.len(), 2, "{:?}", report.slips);
-    engine.fix_norm(&id, &file, &report.revision, None, Some(&report.slips[1]))?;
+    engine.fix_norm(
+        &id,
+        &file,
+        &report.revision,
+        None,
+        Some(&report.slips[1..=1]),
+    )?;
     let written = fs::read_to_string(dir.path().join(&id).join(&file))?;
     let expected = SLIP_BODY.replace("\"nunca\"", "«nunca»");
     assert_eq!(written, format!("{SLIP_HEAD}{expected}"));
@@ -671,7 +671,13 @@ fn after_a_rule_changed() -> Result<Changed, Box<dyn Error>> {
 fn a_slip_is_found_by_what_it_is_when_a_rule_changed_since_the_check() -> Test {
     let (dir, engine, id, file, report) = after_a_rule_changed()?;
     // Its place in the list moved from 1 to 0; the quotes are still the slip fixed, and nothing else.
-    engine.fix_norm(&id, &file, &report.revision, None, Some(&report.slips[1]))?;
+    engine.fix_norm(
+        &id,
+        &file,
+        &report.revision,
+        None,
+        Some(&report.slips[1..=1]),
+    )?;
     let written = fs::read_to_string(dir.path().join(&id).join(&file))?;
     assert_eq!(
         written,
@@ -686,7 +692,13 @@ fn a_slip_is_found_by_what_it_is_when_a_rule_changed_since_the_check() -> Test {
 #[test]
 fn a_slip_that_is_no_longer_there_is_refused_and_no_other_is_fixed_in_its_place() -> Test {
     let (dir, engine, id, file, report) = after_a_rule_changed()?;
-    let refused = engine.fix_norm(&id, &file, &report.revision, None, Some(&report.slips[0]));
+    let refused = engine.fix_norm(
+        &id,
+        &file,
+        &report.revision,
+        None,
+        Some(&report.slips[0..=0]),
+    );
     assert!(matches!(
         refused,
         Err(crate::EngineError::ExternalEditConflict)
@@ -700,7 +712,7 @@ fn a_slip_that_is_no_longer_there_is_refused_and_no_other_is_fixed_in_its_place(
 fn the_slip_left_is_still_fixed_by_the_fix_of_them_all() -> Test {
     let (dir, engine, id, file) = two_slips()?;
     let first = engine.check_norm(&id, &file, "2026-12-12")?;
-    engine.fix_norm(&id, &file, &first.revision, None, Some(&first.slips[1]))?;
+    engine.fix_norm(&id, &file, &first.revision, None, Some(&first.slips[1..=1]))?;
     let again = engine.check_norm(&id, &file, "2026-12-12")?;
     assert_eq!(again.slips.len(), 1);
     engine.fix_norm(&id, &file, &again.revision, None, None)?;

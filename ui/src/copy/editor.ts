@@ -1,27 +1,13 @@
-// The editor's formatting: the «/» menu and the controls of a table.
+// The words of the editor's own blocks: the tasks, the controls of a table and what is kept as it is.
 // Re-exported by `es.ts`: every string is read as `es.formatting.<key>`.
 
 export const editorCopy = {
   formatting: {
-    slashLabel: 'Insertar o dar formato',
-    slashEmpty: 'Nada con ese nombre',
-    text: 'Texto',
-    heading1: 'Título 1',
-    heading2: 'Título 2',
-    heading3: 'Título 3',
-    bulletList: 'Lista',
-    orderedList: 'Lista numerada',
-    taskList: 'Lista de tareas',
-    quote: 'Cita',
-    table: 'Tabla',
-    codeBlock: 'Bloque de código',
-    separator: 'Separador',
-    sceneChange: 'Cambio de escena',
-    // The «/» menu of a part (PropEstados «El menú «/» junto al cursor»): a comment on the line and a draft where it is.
-    comment: 'Comentario',
-    draftHere: 'Pedir un borrador aquí',
-    draftNeedsAi: 'Para pedir un borrador, conecta Claude o Codex en Ajustes › Conexiones.',
+    task: 'Tarea: {text}',
+    emptyTask: 'Tarea sin texto',
     tableTools: 'Tabla',
+    row: 'Fila',
+    column: 'Columna',
     addRow: 'Añadir fila debajo',
     removeRow: 'Quitar fila',
     addColumn: 'Añadir columna a la derecha',

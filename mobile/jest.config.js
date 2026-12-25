@@ -1,6 +1,7 @@
 const app = {
   displayName: 'app',
   preset: '@react-native/jest-preset',
+  setupFilesAfterEnv: ['<rootDir>/jest/unmount.js'],
   testPathIgnorePatterns: ['/node_modules/', '/ios/', '/native/', '/__tests__/editor/'],
   // The desktop's plain rules and copy (`ui/src/rules`, `ui/src/copy`), shared as they are.
   moduleNameMapper: { '^@ui/(.*)$': '<rootDir>/../ui/src/$1' },

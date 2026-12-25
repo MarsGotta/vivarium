@@ -5,14 +5,11 @@ use ts_rs::TS;
 
 use super::{Engine, lock};
 use crate::error::EngineError;
+use crate::knowers;
 use crate::notebook::{self, NotebookEdit, NotebookEntry};
 use crate::roots;
 use crate::store::{self, Directory, Moment, Outcome};
 use crate::tree;
-
-/// The word a list of who knows a thing gives for «from the start»: it names no part, so it is left out and
-/// the interface says it in its own words.
-const FROM_THE_START: &str = "always";
 
 /// Who knows a thing from a part on, as a root declares it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -305,26 +302,23 @@ fn ledger(engine: &Engine, work: &Directory, nodes: &[tree::Node]) -> Vec<Ledger
         return Vec::new();
     };
     let kinds = knowledge_kinds(work, &config.knowledge);
-    let columns = &config.knowledge_columns;
     let mut rows: Vec<LedgerRow> = roots::root_sources(work)
         .into_iter()
         .filter_map(|root| {
             let source = vivarium_core::split(&root.source);
             let header = vivarium_core::RootHeader::read(source.front)?;
-            let knows: Vec<LedgerKnows> = header
-                .records(&config.knowledge, columns)
+            // A suspicion is not knowing.
+            let knows: Vec<LedgerKnows> = knowers::entries(&header, &config.knowledge)
                 .into_iter()
-                .filter_map(|cells| {
-                    let who = cells.first().copied().flatten()?;
-                    let since = cells
-                        .get(1)
-                        .copied()
-                        .flatten()
-                        .filter(|since| !since.trim().is_empty() && *since != FROM_THE_START);
-                    Some(LedgerKnows {
-                        name: named(work, &root.id, who, nodes).0,
+                .filter(|line| !line.suspects)
+                .map(|line| {
+                    let since = line
+                        .since
+                        .filter(|since| !since.trim().is_empty() && *since != knowers::ALWAYS);
+                    LedgerKnows {
+                        name: named(work, &root.id, line.who, nodes).0,
                         since: since.map(|since| named(work, &root.id, since, nodes).0),
-                    })
+                    }
                 })
                 .collect();
             let unaware: Vec<String> = header

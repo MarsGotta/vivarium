@@ -99,13 +99,13 @@ fn entry_exists(path: &Path) -> io::Result<bool> {
     }
 }
 
-fn staging(parent: &Path) -> io::Result<tempfile::TempDir> {
+pub(super) fn staging(parent: &Path) -> io::Result<tempfile::TempDir> {
     tempfile::Builder::new()
         .prefix(".vivarium-new-")
         .tempdir_in(parent)
 }
 
-fn publish(parent: &Directory, from: &Path, to: &Path) -> io::Result<()> {
+pub(super) fn publish(parent: &Directory, from: &Path, to: &Path) -> io::Result<()> {
     let relative = from.strip_prefix(parent.path()).map_err(io::Error::other)?;
     if !parent.is_current() {
         return Err(io::Error::other("the author space moved during creation"));

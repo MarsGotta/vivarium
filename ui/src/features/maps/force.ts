@@ -36,10 +36,14 @@ export interface Tie {
   readonly a: string;
   readonly b: string;
   readonly drawn: boolean;
+  /** How wide the words on its line are, when it has any: its two ends leave them that room. */
+  readonly label?: number;
 }
 
 /** The air kept between two boxes. */
 const GAP = 12;
+/** The height of the words on a line. */
+const LABEL_HEIGHT = 16;
 const STEPS = 260;
 const SWAP_ROUNDS = 6;
 const STARTS = 24;
@@ -65,8 +69,16 @@ export interface Room {
 /** How many tidy rounds the overlap pass may take before it gives the bodies up as they are. */
 const UNCROWD_ROUNDS = 160;
 
-function overlap(a: Body, b: Body): Point {
-  return { x: (a.w + b.w + GAP) / 2 - Math.abs(a.x - b.x), y: (a.h + b.h + GAP) / 2 - Math.abs(a.y - b.y) };
+/** How far into each other two boxes reach, counting the air between them and the words of the line that joins them, if it has any. */
+function overlap(a: Body, b: Body, label = 0): Point {
+  const [wide, high] = label ? [label + GAP, LABEL_HEIGHT + GAP] : [GAP / 2, GAP / 2];
+  return { x: (a.w + b.w) / 2 + wide - Math.abs(a.x - b.x), y: (a.h + b.h) / 2 + high - Math.abs(a.y - b.y) };
+}
+
+/** How wide the words between two bodies are: 0 when no line with words joins them. */
+function labelsOf(ties: readonly Tie[]): (a: Body, b: Body) => number {
+  const wide = new Map(ties.flatMap((tie) => (tie.drawn && tie.label ? [[`${tie.a}|${tie.b}`, tie.label] as const] : [])));
+  return (a, b) => wide.get(`${a.id}|${b.id}`) ?? wide.get(`${b.id}|${a.id}`) ?? 0;
 }
 
 /** What each body is tied to, by id, in the same order whatever order the ties come in. */
@@ -155,12 +167,13 @@ function push(bodies: readonly Body[], ties: readonly Tie[], k: number, heat: nu
 }
 
 /** Pushes overlapping boxes apart, along the side that has the least to move, until none touches another. */
-function uncrowd(bodies: readonly Body[]): void {
+function uncrowd(bodies: readonly Body[], ties: readonly Tie[]): void {
+  const label = labelsOf(ties);
   for (let round = 0; round < UNCROWD_ROUNDS; round += 1) {
     let moved = false;
     bodies.forEach((p, at) => {
       for (const q of bodies.slice(at + 1)) {
-        const room = overlap(p, q);
+        const room = overlap(p, q, label(p, q));
         if (room.x <= 0 || room.y <= 0) continue;
         moved = true;
         // The wider the room a side has, the cheaper it is to push apart along the other; the side with the least overlap moves.
@@ -235,6 +248,11 @@ function routed(bodies: readonly Body[], ties: readonly Tie[]): number {
 
 /** Moves each body a little, in the eight directions, wherever that leaves fewer crossings and no box over another. */
 function refine(bodies: readonly Body[], ties: readonly Tie[]): void {
+  const label = labelsOf(ties);
+  const touches = (p: Body, q: Body): boolean => {
+    const room = overlap(p, q, label(p, q));
+    return room.x > 0 && room.y > 0;
+  };
   let best = crossings(bodies, ties);
   for (let round = 0; round < NUDGE_ROUNDS && best > 0; round += 1) {
     let better = false;
@@ -242,7 +260,7 @@ function refine(bodies: readonly Body[], ties: readonly Tie[]): void {
       for (const [dx, dy] of NUDGES) {
         const [x, y] = [body.x, body.y];
         [body.x, body.y] = [x + dx, y + dy];
-        const now = bodies.some((other) => other !== body && overlap(body, other).x > 0 && overlap(body, other).y > 0) ? Infinity : crossings(bodies, ties);
+        const now = bodies.some((other) => other !== body && touches(body, other)) ? Infinity : crossings(bodies, ties);
         if (now < best) {
           best = now;
           better = true;
@@ -303,9 +321,9 @@ function settleOnce(bodies: readonly Body[], ties: readonly Tie[], { aspect, loo
     spiral(startOrder(sorted, ties), room, start);
     const k = Math.sqrt((room.width * room.height) / Math.max(1, sorted.length)) * 0.8;
     for (let step = 0; step < STEPS; step += 1) push(sorted, ties, k, (room.width / 8) * (1 - step / STEPS) + 1);
-    uncrowd(sorted);
+    uncrowd(sorted, ties);
     tidy(sorted, ties);
-    uncrowd(sorted);
+    uncrowd(sorted, ties);
     refine(sorted, ties);
     const cost = routed(sorted, ties);
     // A long line counts too (about one crossing for each LENGTH_WEIGHT pixels), so the tied roots end close and a line need not go round.
@@ -335,7 +353,7 @@ function levelOut(bodies: readonly Body[], ties: readonly Tie[], cost: number, l
   const turn = -0.5 * Math.atan2(2 * sum.xy, sum.xx - sum.yy);
   if (Math.abs(turn) < 0.05) return;
   for (const body of bodies) [body.x, body.y] = [Math.round(body.x * Math.cos(turn) - body.y * Math.sin(turn)), Math.round(body.x * Math.sin(turn) + body.y * Math.cos(turn))];
-  uncrowd(bodies);
+  uncrowd(bodies, ties);
   const turned = bounds(bodies);
   if (routed(bodies, ties) > cost || turned.right - turned.left > limit) bodies.forEach((body, at) => [body.x, body.y] = was[at]);
 }

@@ -1,162 +1,171 @@
-// Métricas (P13): what the engine counted in the text, as shapes: bars of mentions, the roots that have not appeared for a while, and the
-// rhythm of a part's sentences. Counted by code on the phone, never scored and never asked of a model.
+// Métricas (P13): «La historia», who appears and when, and «La escritura», how a part sounds. The engine counts it in the text with
+// code; nothing is scored and nothing is asked of a model. What she sets aside is kept in the work's own file, which travels.
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
+import { es, fill } from '@ui/copy/es';
+import { firstOf, oneOf, type PartWords, type Picked } from '@ui/rules/metrics-board';
+import type { AsideChange, BoardPart, WorkMetrics } from '@engine/bindings';
 
+import { ask } from '../lib/board';
+import { usePartNotes } from '../lib/use-part-notes';
 import { useRead } from '../lib/use-read';
 import { useWork } from '../lib/use-work';
-import { craftRows, dormantRows, latestRhythm, mentionBars, type Rhythm } from '../model/metrics';
-import { metricsCopy, notebook } from '../model/notebook-copy';
+import { notebook } from '../model/notebook-copy';
+import { partWords } from '../model/metrics';
+import { useSide } from '../shell/side';
 import { usePalette } from '../theme/palette';
-import { Foot, Group, Row, Sec } from '../ui/kit';
+import { NoticeBar, useNotice, useWide } from '../ui/board';
+import { Icon } from '../ui/Icon';
+import { Btn } from '../ui/kit';
+import { MetricsGaps } from '../ui/skeletons';
 import { Page, Quiet, Seg } from '../ui/page';
-import { fill } from '@ui/copy/es';
-import type { WorkMetrics } from '@engine/bindings';
+import { goPart, StoryDetail, type StoryPorts } from './metrics-detail';
+import { HowTo, Story } from './metrics-story';
+import { columnOf, Parts, partsTitle, Writing, type Chosen, type WritingPorts } from './metrics-writing';
 
 type Tab = 'roots' | 'craft';
 
-/** The icons a root of the engine may carry that the phone draws; any other is the box of a thing. */
-const ROOT_ICONS: readonly string[] = ['user', 'map-pin', 'spool', 'package'];
-const iconOf = (name: string): string => (ROOT_ICONS.includes(name) ? name : 'package');
-
-/** `.vm-bars`: a bar for each root, as long as its share of the most named one. */
-function Bars({ report }: { report: WorkMetrics }) {
+/** The head of the iPad's list of parts. */
+function PartsHead({ words }: { words: PartWords }) {
   const p = usePalette();
-  const bars = mentionBars(report.roots);
-  return (
-    <View testID="mention-bars" style={{ gap: 10, paddingVertical: 14, paddingHorizontal: 16 }}>
-      {bars.map((bar) => (
-        <View key={bar.id} accessibilityLabel={`${bar.name}, ${bar.count}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Text numberOfLines={1} style={{ width: 90, fontSize: 14, color: p.ink }}>
-            {bar.name}
-          </Text>
-          <View style={{ flex: 1 }}>
-            <View style={{ width: `${bar.width}%`, height: 10, borderRadius: 5, backgroundColor: p.moss3 }} />
-          </View>
-          <Text style={{ width: 34, textAlign: 'right', fontSize: 14, color: p.ink3, fontVariant: ['tabular-nums'] }}>{bar.count}</Text>
-        </View>
-      ))}
-    </View>
-  );
+  return <Text accessibilityRole="header" style={{ marginBottom: 6, fontSize: 12, fontWeight: '600', color: p.ink3 }}>{partsTitle(words)}</Text>;
 }
 
-/** `.vm-ritmo`: one bar for each paragraph; the stretch the engine found flat takes the quieter thread. */
-function RhythmBars({ rhythm }: { rhythm: Rhythm }) {
+/** The parts that could not be read, said above the rest, which stays in sight. */
+function Unread({ parts, words, onRetry }: { parts: readonly BoardPart[]; words: PartWords; onRetry: () => void }) {
   const p = usePalette();
-  return (
-    <View accessibilityRole="image" accessibilityLabel={metricsCopy.rhythmLabel} style={{ height: 60, flexDirection: 'row', alignItems: 'flex-end', gap: 3, paddingTop: 12, paddingHorizontal: 16, paddingBottom: 4 }}>
-      {rhythm.bars.map((bar, at) => (
-        <View key={at} style={{ flex: 1, height: `${bar.height}%`, borderRadius: 2, backgroundColor: bar.flat ? p.hilo[1] : p.hilo[2] }} />
-      ))}
-    </View>
-  );
-}
-
-function RhythmCard({ rhythm }: { rhythm: Rhythm }) {
-  return (
-    <Group>
-      <RhythmBars rhythm={rhythm} />
-      {rhythm.note ? <Foot style={{ marginTop: 4, marginHorizontal: 16, marginBottom: 12 }}>{rhythm.note}</Foot> : <View style={{ height: 8 }} />}
-    </Group>
-  );
-}
-
-function RootsTab({ report }: { report: WorkMetrics }) {
-  const dormant = dormantRows(report);
-  const rhythm = latestRhythm(report);
+  const one = oneOf(words).replace(/^./u, (first) => first.toLocaleUpperCase('es'));
   return (
     <>
-      <Sec first>{metricsCopy.mentions}</Sec>
-      <Group>
-        <Bars report={report} />
-      </Group>
-      <Sec>{metricsCopy.dormant}</Sec>
-      {dormant.length > 0 ? (
-        <Group>
-          {dormant.map((row) => (
-            <Row key={row.id} icon={iconOf(row.icon)} title={row.name} meta={row.meta} testID={`dormant-${row.id}`} />
-          ))}
-        </Group>
-      ) : (
-        <Foot>{metricsCopy.noDormant}</Foot>
-      )}
-      {rhythm ? (
-        <>
-          <Sec>{fill(metricsCopy.rhythm, { part: rhythm.part })}</Sec>
-          <RhythmCard rhythm={rhythm} />
-        </>
-      ) : null}
+      {parts.map((part) => (
+        <View key={part.id} testID={`unread-${part.id}`} style={{ marginBottom: 12, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: p.line, backgroundColor: p.raised }}>
+          <Text style={{ fontSize: 14, fontWeight: '600', color: p.ink }}>{fill(es.board.unread, { place: part.place || fill(es.board.unreadIn, { one, holder: part.name }) })}</Text>
+          <Text style={{ marginBottom: 8, fontSize: 14, color: p.ink2 }}>{es.board.rest}</Text>
+          <Btn small variant="secondary" label={es.board.again} onPress={onRetry} style={{ alignSelf: 'flex-start' }} />
+        </View>
+      ))}
     </>
   );
 }
 
-function CraftTab({ report }: { report: WorkMetrics }) {
-  const rows = craftRows(report);
-  const flat = rows.filter((row) => row.note);
+/** Why there is nothing to draw, in the middle, with the way to begin when there is one. */
+function Nothing({ title, detail, children }: { title: string; detail: string; children?: ReactNode }) {
+  const p = usePalette();
   return (
-    <>
-      <Sec first>{metricsCopy.parts}</Sec>
-      {rows.map((row) => (
-        <View key={row.part} style={{ marginBottom: 12 }}>
-          <Sec>{row.part}</Sec>
-          <RhythmCard rhythm={row} />
-          <Foot>{[fill(metricsCopy.dialogue, { n: String(row.dialogue) }), row.repeats].filter(Boolean).join(' · ')}</Foot>
-        </View>
-      ))}
-      <Sec>{metricsCopy.flatStretches}</Sec>
-      {flat.length > 0 ? (
-        <Group>
-          {flat.map((row) => (
-            <Row key={row.part} title={row.part} detail={row.note ?? undefined} />
-          ))}
-        </Group>
-      ) : (
-        <Foot>{metricsCopy.flatNone}</Foot>
-      )}
-      <Sec>{metricsCopy.crutch}</Sec>
-      {report.crutchWords.length > 0 ? (
-        <Group>
-          {report.crutchWords.map((word) => (
-            <Row key={word} title={word} />
-          ))}
-        </Group>
-      ) : (
-        <Foot>{metricsCopy.crutchNone}</Foot>
-      )}
-    </>
+    <View testID="metrics-empty" style={{ alignItems: 'center', gap: 10, paddingTop: 56, paddingHorizontal: 24 }}>
+      <Icon name="chart-column" size={28} color={p.ink3} />
+      <Text accessibilityRole="header" style={{ textAlign: 'center', fontSize: 19, fontWeight: '600', color: p.ink }}>{title}</Text>
+      <Text style={{ textAlign: 'center', fontSize: 15, lineHeight: 22, color: p.ink2 }}>{detail}</Text>
+      {children}
+    </View>
+  );
+}
+
+/** With no text yet there is nothing to draw, and nothing to fill in either. */
+function NoParts({ first, words, work }: { first: BoardPart | undefined; words: PartWords; work: string }) {
+  return (
+    <Nothing title={es.board.emptyTitle} detail={fill(es.board.emptyDetail, { first: firstOf(words) })}>
+      {first ? <Btn small variant="secondary" label={fill(es.board.writeFirst, { first: firstOf(words) })} onPress={() => goPart(work, first.id, first.name)} testID="write-first" /> : null}
+    </Nothing>
   );
 }
 
 export function Metrics() {
-  const { space, work } = useWork();
-  const { tab: asked } = useLocalSearchParams<{ tab?: string }>();
-  const [tab, setTab] = useState<Tab>(asked === 'craft' ? 'craft' : 'roots');
+  const { space, work, view } = useWork();
+  const wide = useWide();
+  // A link may name the tab, and the root whose way is open.
+  const asked = useLocalSearchParams<{ tab?: string; root?: string }>();
+  const [tab, setTab] = useState<Tab>(asked.tab === 'craft' ? 'craft' : 'roots');
+  const [picked, setPicked] = useState<Picked | null>(asked.root ? { kind: 'route', root: asked.root } : null);
+  const [chosen, setChosen] = useState<Chosen>({ part: null, word: null, bar: null });
+  const [every, setEvery] = useState(false);
+  const { notice, say, hush } = useNotice();
+  const sidebar = useSide().shown;
+  const notes = usePartNotes();
   const read = useRead<WorkMetrics>(space && work ? () => JSON.parse(space.workMetrics(work.id)) as WorkMetrics : null, [space, work?.id]);
   const report = read.value;
-  const empty = report !== null && report.roots.every((root) => root.count === 0) && report.parts.every((part) => part.craft.rhythm.length === 0);
-  return (
-    <Page testID="metrics" title={notebook.metrics} back={{ label: notebook.back, onPress: () => router.navigate('/cuaderno') }} max={680}>
+  const words = partWords(view?.types ?? []);
+  const board = report?.board;
+
+  const setAside = (change: AsideChange): boolean => {
+    if (!space || !work) return false;
+    const kept = ask<null>(() => space.setMetricsAside(work.id, JSON.stringify(change))).ok;
+    if (kept) read.reload();
+    return kept;
+  };
+  const note = (title: string, about: string | null): boolean => !!space && !!work && ask(() => space.createNote(work.id, 'decision', title, about ?? undefined)).ok;
+
+  const seg = (
+    <View style={wide ? { width: 250 } : undefined}>
       <Seg
         options={[
-          { value: 'roots', label: metricsCopy.roots },
-          { value: 'craft', label: metricsCopy.craft },
+          { value: 'roots', label: es.board.story },
+          { value: 'craft', label: es.board.writing },
         ]}
         value={tab}
-        onChange={setTab}
-        label={notebook.metrics}
+        onChange={(next: Tab) => {
+          setTab(next);
+          setPicked(null);
+        }}
+        label={es.board.tabs}
       />
-      {report ? (
-        empty ? (
-          <Quiet>{metricsCopy.empty}</Quiet>
-        ) : tab === 'roots' ? (
-          <RootsTab report={report} />
-        ) : (
-          <CraftTab report={report} />
-        )
-      ) : read.failed ? (
-        <Quiet>{notebook.failed}</Quiet>
-      ) : null}
+    </View>
+  );
+  const unread = board ? <Unread parts={board.unread} words={words} onRetry={read.reload} /> : null;
+  const written = !!board && board.columns.length > 0;
+  // The parts name no root: there is nobody to draw, and a grid with no rows says nothing.
+  const nobody = written && !board.rows.length && !board.sharedNames.length;
+  const story: StoryPorts | null = board ? { board, words, notes, pick: setPicked, setAside, note, say } : null;
+  const writing: WritingPorts | null = board && work ? { work: work.id, board, words, notes, setAside } : null;
+
+  let body: ReactNode;
+  if (!report || !story || !writing) {
+    body = read.failed ? (
+      <View style={{ alignItems: 'center', gap: 10, marginTop: 24 }}>
+        <Quiet>{es.metrics.unavailable}</Quiet>
+        <Btn small variant="secondary" label={es.board.again} onPress={read.reload} />
+      </View>
+    ) : (
+      <MetricsGaps />
+    );
+  } else if (!written) {
+    body = <>{unread}<NoParts first={story.board.unwritten[0]} words={words} work={work?.id ?? ''} /></>;
+  } else if (tab === 'craft') {
+    body = <Writing ports={writing} chosen={chosen} onChosen={setChosen} tabs={seg} unread={unread} />;
+  } else if (nobody) {
+    body = <>{seg}{unread}<Nothing title={es.board.noRootsTitle} detail={es.board.noRootsDetail} /></>;
+  } else {
+    body = <Story ports={story} types={report.types} picked={picked} tabs={<>{seg}{unread}</>} />;
+  }
+
+  const detail = story && written && tab === 'roots' && picked ? <StoryDetail ports={story} picked={picked} /> : null;
+  const column = wide && writing && written && tab === 'craft' ? columnOf(writing.board, chosen.part) : null;
+  return (
+    <Page
+      testID="metrics"
+      title={notebook.metrics}
+      back={{ label: notebook.back, onPress: () => router.navigate('/cuaderno') }}
+      max={wide && sidebar ? 720 : 860}
+      panel={wide ? (detail ?? (story && written && !nobody && tab === 'roots' ? <HowTo ports={story} /> : null)) : undefined}
+      over={
+        <>
+          {wide ? null : detail}
+          <NoticeBar notice={notice} onDone={hush} />
+        </>
+      }
+    >
+      {column && writing ? (
+        <View style={{ flexDirection: 'row', gap: 24 }}>
+          <View testID="parts-list" style={{ width: 200, paddingTop: 8 }}>
+            <PartsHead words={words} />
+            <Parts board={writing.board} words={words} chosen={column.part.id} every={every} onEvery={() => setEvery(true)} onChoose={(part) => setChosen({ part, word: null, bar: null })} />
+          </View>
+          <View style={{ flex: 1 }}>{body}</View>
+        </View>
+      ) : (
+        body
+      )}
     </Page>
   );
 }

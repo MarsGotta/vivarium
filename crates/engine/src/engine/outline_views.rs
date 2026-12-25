@@ -81,7 +81,7 @@ impl Engine {
         let words = kit::view_words(&kit);
         let catalogue = crate::roots::catalogue(&work, self.root_types_for(&work))?;
         let names = super::document_views::names_of(&catalogue);
-        let document = outline_document(&work);
+        let document = outline_document(&work, |id, now| self.good_text(work_id, id, now));
         let input = input(&work, &kit, &config, &words, &names, &catalogue, None);
         outline_view::move_check(&document, &input, branch_id, placed).ok_or_else(not_there)
     }
@@ -152,16 +152,15 @@ fn config_of(work: &Path, kit: &Kit) -> Option<OutlineConfig> {
     kit::outline(kit, kit::work_form(work).as_deref())
 }
 
-/// The work's outline as it is on disk, or an empty one.
-fn outline_document(work: &Path) -> Arc<Document> {
+/// The work's outline as it is on disk, or as it last could be read, or an empty one.
+fn outline_document(work: &Path, good: impl Fn(&str, &[u8]) -> Option<Vec<u8>>) -> Arc<Document> {
     let source = tree::documents(work)
         .into_iter()
         .find(|document| document.kind == crate::payload::DocumentKind::Outline)
         .and_then(|document| {
-            Directory::open(work)
-                .ok()?
-                .read(Path::new(&document.id))
-                .ok()
+            let id = document.id;
+            let bytes = Directory::open(work).ok()?.read(Path::new(&id)).ok()?;
+            Some(good(&id, &bytes).unwrap_or(bytes))
         })
         .and_then(|bytes| String::from_utf8(bytes).ok())
         .unwrap_or_default();

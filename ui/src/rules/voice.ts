@@ -32,6 +32,10 @@ export function voiceExample(text: string, cut: string | null): { before: string
 export function logText(kind: string, text: string): string {
   const copy = es.voice;
   switch (kind) {
+    case 'added': return fill(copy.added, { text });
+    case 'changed': return fill(copy.changedEntry, { text });
+    case 'accepted': return fill(copy.accepted, { text });
+    case 'restored': return fill(copy.restored, { text });
     case 'removed': return fill(copy.removed, { text });
     case 'declared': return fill(copy.declared, { text });
     case 'passage': return fill(copy.passage, { text });
@@ -53,4 +57,23 @@ export function gapFrequency(frequency: GapFrequency): string {
   if (!since) return `${times} ${where}`;
   const trend = frequency.count < since.count ? copy.down : frequency.count > since.count ? copy.up : copy.same;
   return `${times} ${where} · ${trend} ${fill(copy.since, { number: String(since.number) })}`;
+}
+
+/** «4 rasgos», «1 rasgo»: a count with its words. */
+export function counted(n: number, one: string, many: string): string {
+  return n === 1 ? one : fill(many, { n: String(n) });
+}
+
+/** A passage split around the words that were searched, ignoring case and accents, so they can be drawn bold. */
+export function matched(text: string, query: string): { before: string; match: string; after: string } {
+  const plain = (value: string): string => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const chars = [...text];
+  const folded = chars.map(plain);
+  const at = folded.join('').indexOf(plain(query.trim()));
+  if (at < 0 || !query.trim()) return { before: text, match: '', after: '' };
+  const ends: number[] = [];
+  folded.reduce((length, piece) => (ends.push(length + piece.length), length + piece.length), 0);
+  const from = ends.findIndex((end) => end > at);
+  const to = ends.findIndex((end) => end >= at + plain(query.trim()).length);
+  return { before: chars.slice(0, from).join(''), match: chars.slice(from, to + 1).join(''), after: chars.slice(to + 1).join('') };
 }

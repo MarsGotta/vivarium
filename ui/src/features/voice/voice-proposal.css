@@ -1,0 +1,21 @@
+article { max-width: 720px; margin: 0 auto; padding: 40px 32px 48px; display: flex; flex-direction: column; gap: 24px; }
+header p { display: flex; align-items: center; gap: 6px; margin: 0; }
+header ki-icon { width: 14px; height: 14px; color: var(--vv-moss); }
+h1 { margin: 6px 0 0; font-family: var(--vv-font-prose); font-size: 28px; line-height: 36px; font-weight: 500; }
+.sub { font-size: 14px; color: var(--vv-ink-2); margin-top: 4px !important; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.vv-card { display: flex; flex-direction: column; gap: 6px; padding: 14px; font-size: 13px; line-height: 20px; }
+.vv-card p { margin: 0; }
+.would { border: 1px solid var(--vv-moss-line); background: var(--vv-moss-wash); }
+input, textarea { box-sizing: border-box; width: 100%; padding: 6px 10px; border: 1px solid var(--vv-line-2); border-radius: 8px; background: var(--vv-raised); color: var(--vv-ink); font: inherit; }
+section { display: flex; flex-direction: column; gap: 8px; }
+section p { margin: 0; }
+.quote { display: flex; flex-direction: column; align-items: flex-start; padding-top: 12px; border-top: 1px solid var(--vv-line); }
+.quote p { font-family: var(--vv-font-prose); font-size: 16px; line-height: 26px; }
+.why-not { display: flex; flex-direction: column; gap: 16px; }
+.why-not > div { display: flex; gap: 8px; }
+footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.note { margin-left: auto; }
+ki-radio { display: flex; margin-top: 4px; }
+ki-radio span { display: block; }
+.cards .vz-lab { font-weight: 400; color: var(--vv-ink-3); }

@@ -13,6 +13,7 @@ mod pdf;
 use crate::blocks::fixed_is_prose;
 use crate::inline::publishing_runs;
 use crate::rich::{Item, ListKind, Node};
+use crate::work_blocks::WorkBlock;
 use crate::{BlockKind, Document, Run};
 
 pub use cover::{CoverImage, held_as_is_by_pdf};
@@ -106,8 +107,8 @@ fn heading_text(text: &str) -> &str {
 }
 
 impl Document {
-    /// The pieces of this part's outputs, in order: the prose with no title, no scene marker and no
-    /// note.
+    /// The pieces of this part's outputs, in order: the prose with no title, no scene marker, no
+    /// note, and none of the blocks only Vivarium draws: a picture, a chart, a view of the roots.
     #[must_use]
     pub fn output_blocks(&self) -> Vec<OutputBlock> {
         let clean = Document::parse(without_comments(self.body()));
@@ -115,6 +116,7 @@ impl Document {
             .blocks()
             .iter()
             .enumerate()
+            .filter(|(_, block)| !clean.work_block(block).is_some_and(WorkBlock::is_drawn))
             .filter_map(|(at, block)| {
                 let source = clean.text_of(block);
                 match clean.rich_of(block) {
@@ -149,6 +151,13 @@ fn from_node(node: &Node) -> OutputBlock {
             items: list.items.iter().map(item_blocks).collect(),
         },
         Node::Quote { content, .. } => OutputBlock::Quote(content.iter().map(from_node).collect()),
+        Node::Details {
+            summary, content, ..
+        } => OutputBlock::Quote(
+            std::iter::once(OutputBlock::Paragraph(bold(&summary.runs)))
+                .chain(content.iter().map(from_node))
+                .collect(),
+        ),
         Node::Table(table) => OutputBlock::Table {
             header: table.header.iter().map(|cell| cell.runs.clone()).collect(),
             rows: table
@@ -159,6 +168,14 @@ fn from_node(node: &Node) -> OutputBlock {
         },
         Node::Code { text, .. } => OutputBlock::Code(text.trim_end_matches('\n').to_owned()),
     }
+}
+
+/// The line of a block that folds, which opens what it held.
+fn bold(runs: &[Run]) -> Vec<Run> {
+    runs.iter()
+        .cloned()
+        .map(|run| Run { bold: true, ..run })
+        .collect()
 }
 
 /// The blocks of a list item; a task item opens with its box.

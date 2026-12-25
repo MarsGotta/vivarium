@@ -1,6 +1,8 @@
 // What the Mac answers late, about the part she has left, changes nothing of the screen; and it writes only after her words are saved.
 import renderer, { act } from 'react-test-renderer';
 
+import { ai as words } from '../src/model/copy';
+
 const mockCalls: string[] = [];
 let mockAnswer: (value: unknown) => void = () => undefined;
 const mockClient = {
@@ -58,4 +60,34 @@ it('still brings here what the Mac wrote for a chat proposal when she has moved 
   await act(async () => mockAnswer({ kind: 'reply', reply: { type: 'conversation', conversation } }));
   expect(mockCalls).toEqual(['conversation after a sync']);
   expect(chat.current).toBeNull();
+});
+
+it('tells the button that asked why the Mac did not do it, and leaves the place as it was', async () => {
+  act(() => void renderer.create(<Probe part="a.md" />));
+  let ended: unknown;
+  await act(async () => void draft.accept('d1').then((outcome) => (ended = outcome)));
+  expect(draft.busy).toBe(true);
+  await act(async () => mockAnswer({ kind: 'away' }));
+  expect(ended).toEqual({ failed: words.decisionNeedsMac });
+  expect([draft.busy, draft.trouble]).toEqual([false, null]);
+
+  act(() => void renderer.create(<ChatProbe part="a.md" />));
+  act(() => chat.pick({ id: 'c1', turns: [] } as never));
+  await act(async () => void chat.decide({ id: 'p1', proposal: { id: 'p1', target: 'w/a.md' } } as never, 'apply').then((outcome) => (ended = outcome)));
+  expect(chat.deciding).toBe('p1');
+  await act(async () => mockAnswer({ kind: 'reply', reply: { type: 'refused', reason: 'stale' } }));
+  expect(ended).toEqual({ failed: words.refusals.stale });
+  expect([chat.deciding, chat.trouble]).toEqual([null, null]);
+});
+
+it('knows whether there is a conversation only once the Mac has said it, or could not be asked', async () => {
+  let tree!: renderer.ReactTestRenderer;
+  act(() => void (tree = renderer.create(<ChatProbe part="a.md" />)));
+  expect(chat.asking).toBe(true);
+  await act(async () => void chat.load());
+  expect(chat.asking).toBe(true);
+  await act(async () => mockAnswer({ kind: 'away' }));
+  expect([chat.asking, chat.lost]).toEqual([false, true]);
+  act(() => tree.update(<ChatProbe part="b.md" />));
+  expect(chat.asking).toBe(true);
 });

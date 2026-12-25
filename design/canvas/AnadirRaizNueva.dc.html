@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Añadir a una raíz: crear una nueva</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <dc-import name="PropBarra" crumb="4 · La carta perdida / 8 · Nora / Parte (III)" acciones="parte" hint-size="100%,52px"></dc-import>
+  <div style="display: flex; flex-wrap: wrap; flex: 1 1 auto; border-top: 1px solid var(--vv-line);">
+    <div style="flex: 1 1 248px; min-width: 0; height: 820px; border-right: 1px solid var(--vv-line); overflow: hidden;">
+      <dc-import name="PropLateral" modo="ramas" activo="parte3" hint-size="100%,820px"></dc-import>
+    </div>
+    <main style="flex: 999 1 560px; min-width: 0; height: 820px; overflow: hidden; background: var(--vv-paper); position: relative;">
+        <div style="position: relative; max-width: 640px; margin: 0 auto; padding: 36px 32px 0; box-sizing: content-box;">
+          <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 32px; line-height: 40px; font-weight: 500; letter-spacing: -0.01em;">Parte (III)</h1>
+          <p style="margin: 8px 0 0; display: flex; align-items: center; gap: 14px; font-size: 12px; color: var(--vv-ink-3);"><ki-badge size="sm">Borrador</ki-badge><span>10 min de lectura</span></p>
+          <div class="vv-prose" style="margin-top: 24px;">
+            <p>—Ahora no.</p>
+            <p style="position: relative;">Se quedaron mirando la linterna del faro, que giraba sobre el agua como si buscara a alguien y no acabara de encontrarlo. <span class="vv-mention">Nora</span> pensó en <span class="vv-select">el abrigo</span>, en el fajo del bolsillo y en cuanto prefería callar esa noche.</p>
+            <p>—Mañana lo verás —dijo al fin—. Casi todo.</p>
+            <p><span class="vv-mention">Iris</span> bajó el farol. La marea subía sin ruido por la rampa y a nadie le apeteció levantarse a cerrar la verja.</p>
+          </div>
+          <div style="position:absolute;left:220px;top:241px;z-index:5"><div class="vv-ar" role="dialog" aria-label="Añadir a una raíz" style="width:372px;"><div class="vv-ar-h"><ki-icon-button variant="quaternary" size="xs" label="Volver a elegir raíz" style="margin-left:-8px"><ki-icon name="chevron-left"></ki-icon></ki-icon-button>Raíz nueva<ki-icon-button variant="quaternary" size="xs" label="Cerrar" style="margin-left:auto"><ki-icon name="x"></ki-icon></ki-icon-button></div><div class="vv-ar-b"><div><span class="vv-ar-lab">Nombre</span><div class="vv-ar-inp"><span>El abrigo de Nora<span aria-hidden="true" style="display:inline-block;width:2px;height:1.1em;background:var(--vv-moss);vertical-align:-0.18em"></span></span></div></div><div><span class="vv-ar-lab">Qué es</span><div style="display:flex;flex-wrap:wrap;gap:6px"><button type="button" class="vv-chip" aria-pressed="false" style="min-height:28px"><ki-icon name="map-pin"></ki-icon>Lugar</button><button type="button" class="vv-chip" aria-pressed="false" style="min-height:28px"><ki-icon name="user"></ki-icon>Personaje</button><button type="button" class="vv-chip" aria-pressed="false" style="min-height:28px"><ki-icon name="lock"></ki-icon>Secreto</button><button type="button" class="vv-chip" aria-pressed="false" style="min-height:28px"><ki-icon name="link-2"></ki-icon>Relación</button><button type="button" class="vv-chip" aria-pressed="true" style="min-height:28px"><ki-icon name="bookmark"></ki-icon>Objeto</button><button type="button" class="vv-chip" aria-pressed="false" style="min-height:28px"><ki-icon name="calendar"></ki-icon>Evento</button><button type="button" class="vv-chip" aria-pressed="false" style="min-height:28px"><ki-icon name="book-open"></ki-icon>Referencia</button></div></div><div style="display:flex;gap:10px;align-items:flex-start"><ki-checkbox checked></ki-checkbox><div>Reconocer también «el abrigo»<small style="display:block;font-size:12px;line-height:17px;color:var(--vv-ink-3)">Sale 6 veces en la obra. Quedará como alias.</small></div></div><div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--vv-ink-2)"><span class="vv-st" data-st="bor"></span>Nace en borrador, con 8 (III) como fuente.</div></div><div class=vv-ar-f><ki-button variant="primary" size="sm">Crear raíz</ki-button><ki-button variant="quaternary" size="sm">Crear y abrir</ki-button></div></div></div>
+        </div>
+        
+    </main>
+  </div>
+  <dc-import name="PropEstado" ia="listo" salud="ok" faltas="" hint-size="100%,28px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

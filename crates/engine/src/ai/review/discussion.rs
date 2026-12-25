@@ -2,11 +2,12 @@ use std::sync::Mutex;
 
 use serde::Deserialize;
 
-use crate::comments::Comment;
+use crate::comments::{Comment, Reply};
 use crate::engine::lock;
 use crate::error::EngineError;
+use crate::settings::Model;
 
-type SaveAnswer = Box<dyn FnOnce(&Comment, Answer) -> Result<(), EngineError> + Send>;
+type SaveAnswer = Box<dyn FnOnce(&Comment, Reply) -> Result<(), EngineError> + Send>;
 
 pub(crate) struct Discussion {
     pub(in crate::ai) comment: Comment,
@@ -70,13 +71,20 @@ impl Discussion {
         true
     }
 
-    pub(super) fn finish(&self) -> bool {
+    pub(super) fn finish(&self, model: Option<Model>) -> bool {
         let (answer, save) = {
             let mut exchange = lock(&self.exchange);
             (exchange.answer.take(), exchange.save.take())
         };
         answer
             .zip(save)
-            .is_some_and(|(answer, save)| save(&self.comment, answer).is_ok())
+            .is_some_and(|(Answer { text, proposal }, save)| {
+                let reply = Reply {
+                    text,
+                    proposal,
+                    model,
+                };
+                save(&self.comment, reply).is_ok()
+            })
     }
 }

@@ -4,11 +4,12 @@ import { es } from '../../copy/es';
 import type { RootReference, RootValue } from '../../engine/bindings';
 import { RootStore, type RootRecordTarget } from '../../state/root.store';
 import { WorkStore } from '../../state/work.store';
+import { Waits } from '../../shared/waits';
 
 @Component({
   selector: 'vv-root-record-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton],
+  imports: [KiButton, Waits],
   templateUrl: './root-record-editor.html',
   styleUrl: './root-fields.css',
 })

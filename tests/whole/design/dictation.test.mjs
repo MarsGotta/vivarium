@@ -101,8 +101,12 @@ function measureSettings() {
 // Corrected for the owner decision of 2026-12-11 (S1, S2: dictation-settings-1 and dictation-settings-4): «Cambiar» and the
 // «Idioma» row now work, so they are compared with the drawing like the rest. The drawn «Español» is plain text and ours is
 // the select of the languages the model understands (24 px tall), so that row's value and height are not compared: its label is.
+// The window of Ajustes sets its small text a size larger than the cell does, and its heading as large as
+// Ajustes.dc.html draws it (settings-and-usage-limit), so of the heading and the note only the words are held.
 const settingsLines = (measured) => ({
   ...measured,
+  heading: measured.heading.slice(0, 1),
+  note: measured.note.map(([words]) => words),
   lines: measured.lines.map((line) => {
     const language = line.leaves.some((leaf) => leaf.text === 'Idioma');
     return { height: language ? null : line.height, border: line.border, texts: language ? ['Idioma'] : line.leaves.map((leaf) => leaf.text) };
@@ -136,7 +140,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       await drawing.evaluate(() => {
         const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
         for (let node = texts.nextNode(); node; node = texts.nextNode()) {
-          node.data = node.data.replace('380 de 610 MB', '1 de 3 MB').replace(/610 MB/g, '3 MB');
+          node.data = node.data.replace('380 de 610 MB', '1 de 3 MB').replace(/610 MB/g, '3 MB').replace('Dictando en la parte (III)', 'Dictando en la parte (II)');
         }
       });
       return drawing.evaluate(inDrawing(fn, args));
@@ -144,7 +148,12 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
     const offered = await named('ConexionesVacia', measureCard, 'Dictado local');
     const progress = await named('Bienvenida', measureCard, 'Dictado local');
     const interrupted = await named('EstadosConexiones', measureCard, 'Dictado local');
-    const bar = await named('Main', measureBar);
+    // The bar is the piece every screen of the redesign imports, drawn on its own board, BarraEstado. That board has no
+    // dark twin, and the bars of the dark screens draw no button: in the dark its colours are left to the contrast checks.
+    const { page: barDrawing } = await renderer.render('BarraEstado', { height: 2200 });
+    const bar = await barDrawing.evaluate(inDrawing(measureBar, []));
+    const colourless = (measured) => (appearance === 'light' ? measured
+      : { ...measured, group: measured.group.map(({ style, ...leaf }) => leaf) });
     const pill = await named('MenusEscribir', measurePill, 'Dictando en');
     const missing = await named('EstadosEditor', measureMissing);
     const settings = settingsLines(await named('AjustesSecciones', measureSettings));
@@ -185,7 +194,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
 
     // The bottom bar's button and the notice while dictating.
     await openPart(browser);
-    same('the bottom bar', await browser.execute(inPage(measureBar)), bar);
+    same('the bottom bar', colourless(await browser.execute(inPage(measureBar))), colourless(bar));
     await page(browser, 'caret', -1, 'end');
     await page(browser, 'click', BUTTON, 'statusBar');
     await eventually(() => page(browser, 'find', PILL), (hits) => hits.length > 0);

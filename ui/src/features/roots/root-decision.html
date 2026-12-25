@@ -16,7 +16,9 @@
     @if (places().length) {
       <vv-decision-places [places]="places()" [named]="named()" (opened)="open($event)" />
     }
-    @if (status(); as text) {
+    @if (running()) {
+      <vv-thinking line [says]="status() ?? ''" [agent]="models.namesFor('close').model" />
+    } @else if (status(); as text) {
       <p class="vv-meta" role="status">{{ text }}</p>
     }
     @if (listed().length) {

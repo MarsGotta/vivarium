@@ -3,13 +3,13 @@ import { KiButton } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { Engine } from '../../engine/engine.service';
 import { ProseEditor, type ProseEditorOptions } from '../../editor/prose-editor';
-import type { SpellingTarget } from '../../editor/spelling-marks';
-import { SpellingMenu } from '../../shared/spelling-menu';
 import { PracticeStore } from '../../state/practice.store';
 import { SpaceStore } from '../../state/space.store';
 import { SpellingStore } from '../../state/spelling.store';
+import { InsertMenuStore } from '../../state/insert-menu.store';
+import { DrawnViews } from '../drawn';
 import { WorkStore } from '../../state/work.store';
-import { DocumentFrame, ViewToggle } from '../documents';
+import { DocumentFrame, type DocumentLook, ViewToggle } from '../documents';
 import { type DocumentMode, DocumentViewsStore, modeKey } from '../../state/document-views.store';
 import { openInEditor, type ParagraphHost } from '../../state/paragraph-host';
 
@@ -21,7 +21,7 @@ import { openInEditor, type ParagraphHost } from '../../state/paragraph-host';
 @Component({
   selector: 'vv-practice',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, SpellingMenu, DocumentFrame, ViewToggle],
+  imports: [KiButton, DocumentFrame, ViewToggle],
   templateUrl: './practice.html',
   styleUrl: './practice.css',
   host: { '[class.vv-window]': '!framed()', '[class.framed]': 'framed()', '(keydown.escape)': 'practice.hide()' },
@@ -31,12 +31,13 @@ export class PracticeScreen {
   readonly framed = input(false);
   protected readonly practice = inject(PracticeStore);
   private readonly engine = inject(Engine);
+  private readonly inserts = inject(InsertMenuStore);
+  private readonly drawn = inject(DrawnViews);
   private readonly space = inject(SpaceStore);
   private readonly spelling = inject(SpellingStore);
   private readonly work = inject(WorkStore);
   protected readonly copy = es.practice;
   private readonly host = viewChild<ElementRef<HTMLElement>>('host');
-  private readonly menu = viewChild(SpellingMenu);
   /** Raised each time the text changes, so that the spelling is read again after a pause. */
   private readonly revision = signal(0);
   private prose: ProseEditor | null = null;
@@ -54,10 +55,10 @@ export class PracticeScreen {
   protected readonly mode = computed<DocumentMode | null>(() => (this.isLog() ? null : this.views.mode(modeKey(null, 'practiceGuide'))));
   protected readonly vista = computed(() => this.mode() === 'view' && this.practice.view()?.exists === true);
 
-  protected chooseMode(mode: DocumentMode): void {
+  protected chooseMode(look: DocumentLook): void {
     // What was typed in Texto is saved before the Vista reads the guide.
-    if (mode === 'view') void this.practice.flush();
-    this.views.choose(modeKey(null, 'practiceGuide'), mode);
+    if (look === 'view') void this.practice.flush();
+    this.views.choose(modeKey(null, 'practiceGuide'), look === 'text' ? 'text' : 'view');
   }
 
   /** The guide's paragraphs edited in place in its Vista go through its own editor, saved as its typing is. */
@@ -85,14 +86,6 @@ export class PracticeScreen {
     });
   }
 
-  protected focusProse(): void {
-    this.prose?.focusCaret();
-  }
-
-  protected replaceSpelled(target: SpellingTarget, text: string): void {
-    this.prose?.replaceSpelled(target, text);
-  }
-
   private show(element: HTMLElement | null): void {
     const view = this.practice.view();
     if (!element || !view?.exists) {
@@ -107,15 +100,15 @@ export class PracticeScreen {
         placeholder: '',
         notes: true,
         media: this.mediaOptions(),
+        drawn: this.drawn.editor,
+        insert: this.inserts.options({ document: () => this.practice.view()?.path ?? null, media: () => true }),
         onEdit: () => this.practice.edited(),
         onSelection: () => undefined,
         onComment: () => undefined,
         spelling: {
-          open: (target) => void this.menu()?.open(target),
           edited: (loaded) => {
             if (loaded) this.spelling.reset();
             else this.spelling.invalidate();
-            this.menu()?.dismiss();
             this.revision.update((value) => value + 1);
           },
         },
@@ -138,6 +131,10 @@ export class PracticeScreen {
       add: (name, bytes) => {
         const document = owner();
         return document ? this.engine.importMedia(null, document, name, bytes) : Promise.reject(new Error('no document is open'));
+      },
+      attach: (name, bytes) => {
+        const document = owner();
+        return document ? this.engine.importAttachment(null, document, name, bytes) : Promise.reject(new Error('no document is open'));
       },
     };
   }

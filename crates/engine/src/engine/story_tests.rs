@@ -215,6 +215,7 @@ fn passage() -> Passage {
         work: "Tidewater".to_owned(),
         place: "Ep. 3 · Cap. 5".to_owned(),
         date: "2026-12-01".to_owned(),
+        ..Default::default()
     }
 }
 
@@ -415,19 +416,16 @@ fn the_polish_lens_is_offered_only_while_the_author_has_polish_on() -> Test {
         Ok(run
             .engine
             .open_work(WORK)?
-            .review_lenses
+            .readings
             .into_iter()
-            .map(|lens| lens.id)
+            .flat_map(|reading| reading.lenses)
             .collect())
     };
     assert!(!lenses(&run)?.contains(&"polish".to_owned()));
     let work = run.engine.work(WORK)?;
     let chosen = |run: &Run| {
         run.engine
-            .select_review_lenses(
-                &crate::store::Directory::open(&work)?,
-                &["polish".to_owned()],
-            )
+            .select_review_lenses(&work, &["polish".to_owned()])
             .map(|found| found.len())
     };
     assert!(chosen(&run).is_err(), "a lens that is off cannot be chosen");

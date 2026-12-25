@@ -18,7 +18,7 @@ const MEASURE_MENU = `(function (menu) {
   return { menu: { ...box(menu), padding: m.padding, radius: m.borderRadius, bg: m.backgroundColor, shadow: m.boxShadow, size: m.fontSize }, entries };
 })`;
 
-const PLAIN = ['Abrir', 'Nueva parte después', 'Renombrar…', 'Marcar como publicada…', 'Mostrar en el Finder', 'Archivar…', 'Eliminar…'];
+const PLAIN = ['Abrir', 'Nueva parte después', 'Renombrar…', 'Marcar como publicada…', 'Mostrar en el Finder', 'Archivar…'];
 
 for (const [appearance, board] of [['Light', 'MenusEscribir'], ['Dark', 'OscuroMenusEscribir']]) {
   test(`branch-menu-6 · in the ${appearance.toLowerCase()} appearance the menu of a branch matches ${board}.dc.html in size, spacing, type and colors`, async () => {
@@ -34,12 +34,15 @@ for (const [appearance, board] of [['Light', 'MenusEscribir'], ['Dark', 'OscuroM
     try {
       await openBranchMenu(opened.browser, PART_2_ID);
       const made = await opened.browser.execute(`return (${MEASURE_MENU})(document.querySelector('.branch-menu'))`);
-      // Corrected for outputs-7 (the branch menu offers «Preparar HTML y PDF…» for a part, which the canvas does not draw): the
-      // drawing is compared without that one entry, and the menu is one entry taller by its height.
-      const offered = made.entries.find((entry) => entry.text === 'Preparar HTML y PDF…');
-      assert.ok(offered, 'the menu offers the outputs');
-      made.entries = made.entries.filter((entry) => entry !== offered);
-      made.menu.h -= offered.h;
+      // The board of 24 December draws neither «Tipo…» (the types of branches), «Preparar HTML y PDF…» (outputs-7) nor «Eliminar…», which
+      // the app keeps: the three are left out, each with its height, and «Eliminar…» is still the one action in red.
+      assert.ok(made.entries.find((entry) => entry.text === 'Eliminar…')?.danger, '«Eliminar…» is offered, in red');
+      for (const text of ['Tipo…', 'Preparar HTML y PDF…', 'Eliminar…']) {
+        const offered = made.entries.find((entry) => entry.text === text);
+        assert.ok(offered, `the menu offers «${text}»`);
+        made.entries = made.entries.filter((entry) => entry !== offered);
+        made.menu.h -= offered.h;
+      }
       assert.deepEqual(made.menu, drawn.menu, `the menu itself: ${JSON.stringify({ made: made.menu, drawn: drawn.menu })}`);
       assert.deepEqual(made.entries.map((entry) => entry.kind), drawn.entries.map((entry) => entry.kind), 'the entries and the lines between them');
       for (const text of PLAIN) {

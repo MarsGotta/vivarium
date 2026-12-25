@@ -160,6 +160,10 @@ fn planned(
     if locked(&target) {
         return Err(EngineError::Locked);
     }
+    let texts: Vec<String> = texts
+        .iter()
+        .map(|text| crate::roots::text_carried(text, from, to))
+        .collect();
     let grown = Document::parse(target).with_blocks_appended(&texts);
     Ok(MovedBlocks {
         work: work_id.to_owned(),

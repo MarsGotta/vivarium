@@ -1,11 +1,11 @@
 <div class="wrap">
   <nav class="vv-window nav" [attr.aria-label]="copy.label" [attr.data-mode]="mode()">
+    <vv-navigator-tree (opened)="opened.emit()" />
     <vv-navigator-modes [mode]="mode()" (chosen)="mode.set($event)" />
 
     @switch (mode()) {
       @case ('ramas') {
         <div class="scroll" aria-label="Ramas">
-          <vv-navigator-outline (opened)="opened.emit()" />
           <div class="tree" role="tree" [attr.aria-label]="copy.treeLabel">
             <div class="vv-side-h tree-head">
               <span>{{ heading() }}</span>

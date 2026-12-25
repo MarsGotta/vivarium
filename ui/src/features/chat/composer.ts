@@ -1,24 +1,40 @@
-import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, ElementRef, inject, viewChild } from '@angular/core';
+import { afterRenderEffect, booleanAttribute, ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, viewChild } from '@angular/core';
 import { KiButton, KiIcon, KiIconButton, KiPromptInput } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import { clockOf } from '../../rules/time';
 import { DictateButton } from '../dictation';
+import { ChatSpot } from '../../state/chat-spot';
 import { ChatStore } from '../../state/chat.store';
+import { WorkStore } from '../../state/work.store';
+import { ChatModelMenu } from './model-menu';
 
 @Component({
   selector: 'vv-chat-composer',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DictateButton, KiButton, KiIcon, KiIconButton, KiPromptInput],
+  imports: [ChatModelMenu, DictateButton, KiButton, KiIcon, KiIconButton, KiPromptInput],
   templateUrl: './composer.html',
   styleUrl: './composer.css',
+  host: {
+    '[class.brief]': 'brief()', '[class.wide]': 'wide()',
+    '(keyup)': 'noteCaret()', '(pointerup)': 'noteCaret()', '(focusout)': 'noteCaret()', '(input)': 'noteCaret()',
+  },
 })
 export class ChatComposer {
   protected readonly chat = inject(ChatStore);
+  private readonly work = inject(WorkStore);
+  private readonly spot = inject(ChatSpot);
   protected readonly copy = es.chat;
+  /** The one line of the card of focus mode, which says elsewhere what the question is about. */
+  readonly brief = input(false, { transform: booleanAttribute });
+  /** The whole window: two lines, with the model that answers in the row of the buttons. */
+  readonly wide = input(false, { transform: booleanAttribute });
+  readonly hint = input<string>();
   protected readonly thinking = computed(() => this.chat.turn()?.stage === 'thinking');
+  /** The part the question is about; the window, with no tree beside it, names it with where it is: «8 · Nora (III)». */
   protected readonly branchLabel = computed(() => {
     const branch = this.chat.branch();
-    return branch ? fill(this.copy.at, { branch: branch.label }) : '';
+    const short = this.wide() ? this.work.work()?.nodes.find((node) => node.id === branch?.id)?.short : undefined;
+    return branch ? fill(this.copy.at, { branch: short ?? branch.label }) : '';
   });
   protected readonly waiting = computed(() => this.thinking() && !this.chat.turn()?.answer);
   protected readonly usageLimit = computed(() => this.chat.turn()?.stage === 'usageLimit');
@@ -27,11 +43,17 @@ export class ChatComposer {
     const model = es.settings.modelNames[this.chat.model()];
     return reset ? fill(this.copy.returns, { model, time: clockOf(reset).time }) : fill(this.copy.limit, { model });
   });
-  private readonly input = viewChild<ElementRef<HTMLElement>>('input');
+  private readonly input = viewChild<string, ElementRef<HTMLElement>>('input', { read: ElementRef });
 
   constructor() {
     afterRenderEffect(() => {
-      if (this.chat.draft().selection) this.focus();
+      if (!this.brief() && (this.chat.draft().selection || this.chat.composing() > 0)) this.focus();
+    });
+    let before = this.chat.resumed();
+    afterRenderEffect(() => {
+      const now = this.chat.resumed();
+      if (now !== before) void this.resume();
+      before = now;
     });
   }
 
@@ -47,7 +69,31 @@ export class ChatComposer {
     this.chat.dropQuote();
   }
 
+  protected dropPart(): void {
+    this.chat.dropPart();
+    this.focus();
+  }
+
   focus(): void {
-    this.input()?.nativeElement.shadowRoot?.querySelector('textarea')?.focus();
+    this.field()?.focus();
+  }
+
+  /** The field takes the keys with the caret where she had it, in the place that showed the conversation before this one. */
+  async resume(): Promise<void> {
+    const input = this.input()?.nativeElement as (HTMLElement & { componentOnReady?: () => Promise<unknown> }) | undefined;
+    await input?.componentOnReady?.();
+    const field = this.field();
+    field?.focus();
+    const at = this.spot.caret;
+    if (field && at?.text === field.value) field.setSelectionRange(at.start, at.end);
+  }
+
+  protected noteCaret(): void {
+    const field = this.field();
+    if (field) this.spot.caret = { text: field.value, start: field.selectionStart, end: field.selectionEnd };
+  }
+
+  private field(): HTMLTextAreaElement | null {
+    return this.input()?.nativeElement.shadowRoot?.querySelector('textarea') ?? null;
   }
 }

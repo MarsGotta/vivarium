@@ -96,8 +96,8 @@ export function badgeWord(status: BranchStatus | null, level: TypeInfo): string 
 }
 
 /** The title of the question about a branch that changed outside: "La parte (II) cambió fuera de Vivarium". */
-export function outsideTitle(label: string, level: TypeInfo): string {
-  return fill(es.outside.title, { Article: agree(es.outside.article, level.gender), label: lowerFirst(label) });
+export function outsideTitle(label: string): string {
+  return fill(es.outside.title, { label });
 }
 
 export function publishWords(branch: BranchView, template: string): string {
@@ -111,6 +111,18 @@ export function publishWords(branch: BranchView, template: string): string {
   });
 }
 
+/** What the notice of a copy says when some blocks stayed out of it: «Texto copiado, sin 1 lista de tareas»; null when none did. */
+export function copiedWithout({ left }: CopyReceipt): string | null {
+  return left.length > 0 ? fill(es.insert.copiedWithout, { blocks: leftWords(left) }) : null;
+}
+
+/** What the copy left out: «1 lista de tareas y 2 tablas». */
+function leftWords(left: CopyReceipt['left']): string {
+  const words = left.map(({ kind, count }) => `${count} ${es.insert.left[kind][count === 1 ? 0 : 1]}`);
+  const last = words.at(-1) ?? '';
+  return words.length > 1 ? `${words.slice(0, -1).join(', ')}${es.insert.and}${last}` : last;
+}
+
 export function copyNotice(branch: BranchView, result: CopyReceipt | 'outside' | 'failed'): string {
   const { level, label } = branch;
   const copy = es.cycle;
@@ -118,7 +130,8 @@ export function copyNotice(branch: BranchView, result: CopyReceipt | 'outside' |
   if (result === 'outside') {
     return fill(copy.outside, { article: lowerFirst(agree(es.outside.article, level.gender)), noun: level.noun });
   }
-  return fill(result.recorded ? copy.success : copy.unrecorded, {
+  const without = result.recorded ? copiedWithout(result) : null;
+  return without ?? fill(result.recorded ? copy.success : copy.unrecorded, {
     label,
     copied: agree(copy.copied, level.gender),
     minutes: String(result.minutes),
@@ -129,14 +142,14 @@ export function copyNotice(branch: BranchView, result: CopyReceipt | 'outside' |
 export function outsideBody(level: TypeInfo, modifiedAt: number, kept = false): string {
   const { time, hour } = clockOf(modifiedAt);
   const at = fill(hour === 1 ? es.outside.atOne : es.outside.atMany, { time });
-  return fill(kept ? es.outside.bodyKept : es.outside.body, { it: agree(es.outside.edited, level.gender), at });
+  return fill(kept ? es.outside.bodyKept : es.outside.body, { It: agree(es.outside.edited, level.gender), at });
 }
 
 /** The most days back that a day is named by how long ago it was, or by its weekday. */
 const NAMED_DAYS = 6;
 
 /** "el 2 de diciembre", with the year when it is not this one. */
-function dateWords(then: number, now: number): string {
+export function dateWords(then: number, now: number): string {
   const { year, month, day } = calendarOf(then);
   const values = { day: String(day), month: es.when.months[month] ?? '', year: String(year) };
   return fill(year === calendarOf(now).year ? es.when.date : es.when.dateOfYear, values);

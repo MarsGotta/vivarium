@@ -7,14 +7,18 @@ import { es } from '@ui/copy/es';
 import type { CommentReason, RootCatalogue } from '@engine/bindings';
 
 import { Pov } from '../docs/chrome';
+import { underHeadings } from '../model/second-reading';
 import { commentList, exactLine, type CommentRow } from '../model/review';
 import { ai as aiWords, review as words } from '../model/copy';
+import type { Outcome } from '../model/waits';
 import { usePalette } from '../theme/palette';
 import { Group, prose } from '../ui/kit';
 import { Icon } from '../ui/Icon';
+import { CardsGaps } from '../ui/skeletons';
+import { WaitButton } from '../ui/waits';
 import { useRing } from './frame';
 import type { Quoted } from './use-chat';
-import type { CommentsController } from './use-review';
+import { outcomeOf, type CommentsController } from './use-review';
 import { useHeldText } from '../lib/held-text';
 
 /** What the comments hand the chat: the words to send, whether she completes them first, and the selection they are about. */
@@ -55,13 +59,14 @@ function Card({ row, first, ctl, rootName, onGo, onAsk }: { row: CommentRow; fir
   const active = ctl.active === row.id;
   const busy = ctl.busy !== null;
   const trouble = ctl.trouble && ctl.trouble.id === row.id ? words.troubles[ctl.trouble.kind] : null;
-  const decide = async (kind: 'accept' | 'resolve' | 'delete') => {
+  const decide = async (kind: 'accept' | 'resolve' | 'delete'): Promise<Outcome> => {
     const action = kind === 'accept' ? { kind: 'accept' as const, id: row.id, ranges: [...row.ranges], quote: row.quote, proposal: row.proposal ?? '' } : { kind, id: row.id };
-    await ctl.perform(action);
+    return outcomeOf(await ctl.perform(action));
   };
-  const reject = async (reason: CommentReason | null) => {
-    setRejecting(false);
-    await ctl.perform({ kind: 'reject', id: row.id, proposal: row.proposal, reason });
+  const reject = async (reason: CommentReason | null): Promise<Outcome> => {
+    const ended = await ctl.perform({ kind: 'reject', id: row.id, proposal: row.proposal, reason });
+    if (ended === 'done') setRejecting(false);
+    return outcomeOf(ended);
   };
   const open = row.state === 'open';
   return (
@@ -84,9 +89,9 @@ function Card({ row, first, ctl, rootName, onGo, onAsk }: { row: CommentRow; fir
         <>
           <Text style={{ marginTop: 8, fontSize: 15, lineHeight: 21, fontWeight: '600', color: p.ink }}>{es.comments.rejectTitle}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
-            <Pill label={es.comments.errorReason} variant="secondary" onPress={() => void reject('error')} testID="reject-error" />
-            <Pill label={es.comments.styleReason} variant="secondary" onPress={() => void reject('estilo')} testID="reject-style" />
-            <Pill label={es.comments.noReason} variant="quiet" onPress={() => void reject(null)} testID="reject-none" />
+            <WaitButton small label={es.comments.errorReason} doing={words.reject} variant="secondary" disabled={busy} work={() => reject('error')} testID="reject-error" />
+            <WaitButton small label={es.comments.styleReason} doing={words.reject} variant="secondary" disabled={busy} work={() => reject('estilo')} testID="reject-style" />
+            <WaitButton small label={es.comments.noReason} doing={words.reject} variant="quiet" disabled={busy} work={() => reject(null)} testID="reject-none" />
             <Pill label={es.comments.cancel} variant="quiet" onPress={() => setRejecting(false)} />
           </View>
         </>
@@ -119,12 +124,12 @@ function Card({ row, first, ctl, rootName, onGo, onAsk }: { row: CommentRow; fir
           ) : null}
           {open ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
-              {row.acceptable ? <Pill label={words.accept} variant="primary" disabled={busy} onPress={() => void decide('accept')} testID={`accept-${row.id}`} /> : null}
+              {row.acceptable ? <WaitButton small label={words.accept} doing={words.accept} disabled={busy} work={() => decide('accept')} testID={`accept-${row.id}`} /> : null}
               {row.rejectable ? <Pill label={words.reject} variant="secondary" disabled={busy} onPress={() => setRejecting(true)} testID={`reject-${row.id}`} /> : null}
-              {!row.acceptable ? <Pill label={words.resolve} variant="secondary" disabled={busy} onPress={() => void decide('resolve')} testID={`resolve-${row.id}`} /> : null}
+              {!row.acceptable ? <WaitButton small label={words.resolve} doing={words.resolve} variant="secondary" disabled={busy} work={() => decide('resolve')} testID={`resolve-${row.id}`} /> : null}
               {row.askable === 'reply' ? <Pill label={words.reply} variant="quiet" onPress={() => onAsk(aiWords.entry.reply(row.quote, ''), 'edit', { quote: row.quote, ranges: [...row.ranges] })} testID={`reply-${row.id}`} /> : null}
               {row.askable === 'send' ? <Pill label={words.note.ask} variant="quiet" onPress={() => onAsk(aiWords.entry.send(row.quote, row.rationale), 'send', { quote: row.quote, ranges: [...row.ranges] })} testID={`send-${row.id}`} /> : null}
-              {row.own ? <Pill label={words.delete} variant="quiet" disabled={busy} onPress={() => void decide('delete')} testID={`delete-${row.id}`} /> : null}
+              {row.own ? <WaitButton small label={words.delete} doing={words.delete} variant="quiet" disabled={busy} work={() => decide('delete')} testID={`delete-${row.id}`} /> : null}
             </View>
           ) : null}
         </>
@@ -161,15 +166,16 @@ function Draft({ ctl, onAsk, hold }: { ctl: CommentsController; onAsk: AskTheMac
         style={{ minHeight: 64, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, backgroundColor: p.raised, fontSize: 16, lineHeight: 22, color: p.ink, textAlignVertical: 'top' }}
       />
       <View style={{ flexDirection: 'row', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
-        <Pill
+        <WaitButton
+          small
           label={words.note.keep}
-          variant="primary"
+          doing={es.waits.saving}
           disabled={!text.trim() || ctl.busy !== null}
-          onPress={() =>
-            void ctl.keep(text).then((kept) => {
-              if (kept) setText('');
-            })
-          }
+          work={async () => {
+            const kept = await ctl.keep(text);
+            if (kept === 'done') setText('');
+            return outcomeOf(kept);
+          }}
           testID="comment-keep"
         />
         <Pill
@@ -196,13 +202,25 @@ function Draft({ ctl, onAsk, hold }: { ctl: CommentsController; onAsk: AskTheMac
   );
 }
 
+/** Before the comments are read, or when they could not be. */
+function NoCards({ ctl }: { ctl: CommentsController }) {
+  const p = usePalette();
+  if (!ctl.unread) return <CardsGaps />;
+  return (
+    <View style={{ marginTop: 24, gap: 12, alignItems: 'center' }}>
+      <Text style={{ textAlign: 'center', fontSize: 15, color: p.ink3 }}>{es.comments.unavailable}</Text>
+      <WaitButton small variant="secondary" label={es.waits.retry} doing={es.waits.retry} work={ctl.load} testID="comments-retry" />
+    </View>
+  );
+}
+
 /** The sheet's list: open comments (or the resolved ones), the loose ones, and a word when there is nothing yet. */
 export function CommentsBody({ ctl, catalogue, onRoot, onAsk, hold = '' }: { ctl: CommentsController; catalogue: RootCatalogue | null; onRoot: (rootId: string) => void; onAsk: AskTheMac; hold?: string }) {
   const p = usePalette();
   const ring = useRing();
   const [resolved, setResolved] = useState(false);
   const [showLoose, setShowLoose] = useState(false);
-  const list = useMemo(() => commentList(ctl.cards, { resolved }), [ctl.cards, resolved]);
+  const list = useMemo(() => commentList(ctl.cards, { resolved, readings: ctl.readings }), [ctl.cards, resolved, ctl.readings]);
   const nameOf = (path: string | null): string | null => {
     if (!path || !catalogue) return null;
     const root = catalogue.roots.find((item) => item.id === path);
@@ -218,7 +236,7 @@ export function CommentsBody({ ctl, catalogue, onRoot, onAsk, hold = '' }: { ctl
         </View>
       ) : null}
       {ctl.cards === null ? (
-        <Text style={{ marginTop: 24, textAlign: 'center', fontSize: 15, color: p.ink3 }}>{es.comments.unavailable}</Text>
+        <NoCards ctl={ctl} />
       ) : list.nothing && !ctl.draft ? (
         <View testID="comments-nothing" style={{ alignItems: 'center', paddingTop: 28, paddingHorizontal: 12 }}>
           <Icon name="message-square-text" size={28} color={p.ink3} />
@@ -227,13 +245,16 @@ export function CommentsBody({ ctl, catalogue, onRoot, onAsk, hold = '' }: { ctl
         </View>
       ) : (
         <>
-          {list.rows.length > 0 ? (
-            <Group ring={ring}>
-              {list.rows.map((row, index) => (
-                <Card key={row.id} row={row} first={index === 0} ctl={ctl} rootName={nameOf(row.root)} onGo={row.root ? () => onRoot(row.root as string) : null} onAsk={onAsk} />
-              ))}
-            </Group>
-          ) : null}
+          {underHeadings(list.rows, resolved ? [] : ctl.cards, Math.floor(Date.now() / 1000)).map((group) => (
+            <View key={group.heading ?? ''}>
+              {group.heading ? <Text accessibilityRole="header" style={{ marginTop: 4, marginBottom: 6, fontSize: 13, color: p.ink3 }}>{group.heading}</Text> : null}
+              <Group ring={ring}>
+                {group.rows.map((row, index) => (
+                  <Card key={row.id} row={row} first={index === 0} ctl={ctl} rootName={nameOf(row.root)} onGo={row.root ? () => onRoot(row.root as string) : null} onAsk={onAsk} />
+                ))}
+              </Group>
+            </View>
+          ))}
           {list.detached.length > 0 ? (
             <>
               <Pressable

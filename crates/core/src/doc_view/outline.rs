@@ -28,8 +28,43 @@ pub struct OutlineText {
     pub kept: Vec<KeptLine>,
     /// The turning points the reading rules name, in the order of the text.
     pub turns: Vec<TurningLine>,
+    /// What each station's section says first about it, before any line: the paragraph with no name in bold.
+    pub summaries: Vec<OutlineSummary>,
+    /// The «Cuándo.» paragraph of each station's section.
+    pub whens: Vec<OutlineSummary>,
+    /// The threads the author placed herself, listed under their heading.
+    pub threads: Vec<ThreadEntry>,
     /// The blocks that are none of these, by index, in order.
     pub notes: Vec<usize>,
+}
+
+/// A paragraph of a station's section.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutlineSummary {
+    /// The station, by its place in `nodes`.
+    pub target: usize,
+    /// The paragraph.
+    pub index: usize,
+}
+
+/// A thread the author placed: «- **La campana.** Episodio 2: asoma · Episodio 4: momento clave.»
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ThreadEntry {
+    /// The list it is in.
+    pub index: usize,
+    /// Its name in bold, without the point.
+    pub name: String,
+    /// Where it is, and how much.
+    pub marks: Vec<ThreadMark>,
+}
+
+/// One station of a thread.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ThreadMark {
+    /// The station, by its place in `nodes`.
+    pub target: usize,
+    /// 1 it shows, 2 it weighs, 3 a key moment.
+    pub strength: u8,
 }
 
 /// The work in one sentence.
@@ -130,6 +165,8 @@ pub fn outline_text(
     let premise = premise(blocks).inspect(|premise| {
         used.insert(premise.index);
     });
+    let threads = threads_of(document, blocks, words, nodes, &mut used);
+    let (summaries, whens) = station_paragraphs(document, blocks, &section_of, &mut used);
     let mut lines = Vec::new();
     let mut kept = Vec::new();
     for (index, block) in blocks.iter().enumerate() {
@@ -153,8 +190,157 @@ pub fn outline_text(
         lines,
         kept,
         turns,
-        notes: super::notes_of(blocks, &used),
+        summaries,
+        whens,
+        threads,
+        notes: notes_of(blocks, &used, nodes),
     }
+}
+
+/// What the views leave as notes. A heading with nothing under it that names a branch is not one: the views show that
+/// branch.
+fn notes_of(blocks: &[ViewBlock], used: &BTreeSet<usize>, nodes: &[OutlineNode]) -> Vec<usize> {
+    let bare_branch = |index: usize| {
+        blocks.iter().any(|block| {
+            block.index == index
+                && matches!(block.shape, Shape::Heading(_))
+                && named_by_heading(&block.text, nodes).is_some()
+        }) && !blocks.iter().any(|block| block.section == Some(index))
+    };
+    let mut notes = super::notes_of(blocks, used);
+    notes.retain(|&index| !bare_branch(index));
+    notes
+}
+
+/// The paragraphs of a station's section that say something about the station: its «Cuándo.», and the first paragraph
+/// with no name in bold before any other thing.
+fn station_paragraphs(
+    document: &Document,
+    blocks: &[ViewBlock],
+    section_of: &[Option<usize>],
+    used: &mut BTreeSet<usize>,
+) -> (Vec<OutlineSummary>, Vec<OutlineSummary>) {
+    let mut summaries = Vec::new();
+    let mut whens = Vec::new();
+    let mut open: Option<usize> = None;
+    for (at, block) in blocks.iter().enumerate() {
+        if matches!(block.shape, Shape::Heading(_)) {
+            open = section_of[at];
+            continue;
+        }
+        let Some(target) = open.filter(|target| section_of[at] == Some(*target)) else {
+            continue;
+        };
+        let source = document
+            .blocks()
+            .get(block.index)
+            .map_or("", |found| document.text_of(found));
+        if block.shape == Shape::Paragraph && crate::when_day::when_line(source).is_some() {
+            used.insert(block.index);
+            whens.push(OutlineSummary {
+                target,
+                index: block.index,
+            });
+        } else if block.shape == Shape::Paragraph && block.lead.is_none() && block.mark.is_none() {
+            used.insert(block.index);
+            summaries.push(OutlineSummary {
+                target,
+                index: block.index,
+            });
+            open = None;
+        } else {
+            open = None;
+        }
+    }
+    (summaries, whens)
+}
+
+/// The threads listed under the heading that opens with one of the kit's words.
+fn threads_of(
+    document: &Document,
+    blocks: &[ViewBlock],
+    words: &ViewWords,
+    nodes: &[OutlineNode],
+    used: &mut BTreeSet<usize>,
+) -> Vec<ThreadEntry> {
+    let Some((heading, level)) = thread_heading(blocks, words) else {
+        return Vec::new();
+    };
+    used.insert(heading);
+    let mut entries = Vec::new();
+    for block in &blocks[heading + 1..] {
+        if matches!(block.shape, Shape::Heading(next) if next <= level) {
+            break;
+        }
+        let found: Vec<ThreadEntry> = pieces(document, block, words)
+            .into_iter()
+            .filter_map(|piece| thread_of(&piece, words, nodes))
+            .collect();
+        if !found.is_empty() {
+            used.insert(block.index);
+        }
+        entries.extend(found);
+    }
+    entries
+}
+
+/// The heading the threads are listed under, with its level.
+pub(super) fn thread_heading(blocks: &[ViewBlock], words: &ViewWords) -> Option<(usize, u8)> {
+    blocks.iter().find_map(|block| match block.shape {
+        Shape::Heading(level)
+            if words
+                .outline
+                .threads
+                .iter()
+                .any(|word| !word.is_empty() && fold(&block.text) == fold(word)) =>
+        {
+            Some((block.index, level))
+        }
+        _ => None,
+    })
+}
+
+fn thread_of(piece: &Piece, words: &ViewWords, nodes: &[OutlineNode]) -> Option<ThreadEntry> {
+    let name = piece.lead.as_deref()?.trim_end_matches(['.', ':']).trim();
+    let body: String = piece.body.iter().map(|run| run.text.as_str()).collect();
+    let marks = body
+        .split('·')
+        .filter_map(|said| thread_mark(said, words, nodes))
+        .collect();
+    (!name.is_empty()).then(|| ThreadEntry {
+        index: piece.index,
+        name: name.to_owned(),
+        marks,
+    })
+}
+
+/// «Episodio 2: asoma».
+fn thread_mark(said: &str, words: &ViewWords, nodes: &[OutlineNode]) -> Option<ThreadMark> {
+    let (place, how) = said.rsplit_once(':')?;
+    let how = fold(how.trim().trim_end_matches('.'));
+    let strength = words
+        .outline
+        .marks
+        .iter()
+        .position(|word| fold(word) == how)?;
+    let target = outline_links(place, nodes).first()?.target;
+    Some(ThreadMark {
+        target,
+        strength: u8::try_from(strength + 1).ok()?,
+    })
+}
+
+/// Who a line's lead says tells it: «**8 (I) (Nora).**» and «**Víspera (Marta).**». The brackets that hold a part's
+/// number («7 (II)», «10 (I y II)») say nobody.
+#[must_use]
+pub fn lead_narrator(lead: &str) -> Option<&str> {
+    let text = lead.trim().trim_end_matches(['.', ':']).trim_end();
+    let inside = text.strip_suffix(')')?;
+    let (before, name) = inside.rsplit_once('(')?;
+    let numeral = name
+        .split_whitespace()
+        .all(|word| word == "y" || word.chars().all(|c| "IVXLC0123456789".contains(c)));
+    (!numeral && !before.trim().is_empty() && before.ends_with(' ')).then(|| name.trim())
 }
 
 /// The branch each block's section stands for, for the outline's text alone: what the Cronología and the plan's items

@@ -14,7 +14,7 @@ nav {
   flex-direction: column;
   gap: 1px;
 }
-.new { margin-bottom: var(--vv-r-sm); }
+.head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--vv-r-sm); }
 .vv-row {
   flex-direction: column;
   align-items: flex-start;
@@ -47,52 +47,6 @@ nav {
   min-height: 100%;
   gap: var(--vv-chat-gap);
 }
-/* The turns are a Kimen conversation: the user's bubble is drawn by the message, through its tokens and parts. */
-.turns {
-  display: block;
-  flex: none;
-  --ki-conversation-gap: var(--vv-chat-gap);
-  --ki-conversation-max-width: none;
-  --ki-message-user-bg: var(--vv-sunk);
-  --ki-message-radius: var(--vv-r-lg);
-  --ki-layout-conversation-bubble-end-radius: var(--vv-r-lg);
-  --ki-layout-conversation-user-max-width: var(--vv-chat-bubble);
-  --ki-message-padding: var(--vv-chat-inset) var(--vv-s3);
-  --ki-typography-size-body-2: var(--vv-text-ui);
-  --ki-typography-line-height-body-2: var(--vv-s5);
-  font-size: var(--vv-text-ui);
-  line-height: var(--vv-s5);
-}
-.turns ki-message::part(avatar) { display: none; }
-ki-message[message-role="user"] { white-space: pre-wrap; overflow-wrap: anywhere; }
-ki-message[message-role="user"] .quote { display: -webkit-box; margin-block-end: var(--vv-r-sm); }
-.quote {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  border-inline-start: 2px solid var(--vv-line-2);
-  padding-inline-start: var(--vv-chat-inset);
-  font-family: var(--vv-font-prose);
-  color: var(--vv-ink-2);
-  overflow-wrap: anywhere;
-}
-.reply { display: flex; flex-direction: column; gap: var(--vv-s2); }
-.context { display: flex; align-items: center; gap: var(--vv-r-sm); }
-.context ki-progress {
-  --ki-progress-circular-size: var(--vv-chat-gap);
-  --ki-progress-circular-track-width: 2px;
-  flex: none;
-}
-.context ki-icon { width: var(--vv-chat-gap); height: var(--vv-chat-gap); flex: none; }
-.reply:has(.thinking) { gap: var(--vv-r-sm); }
-.reply:has(.thinking) .context { gap: var(--vv-s2); }
-.thinking { font-size: inherit; }
-ki-markdown {
-  --ki-typography-size-body-2: var(--vv-text-ui);
-  --ki-typography-line-height-body-2: var(--vv-s5);
-  overflow-wrap: anywhere;
-}
 .empty {
   flex: 1 1 auto;
   display: flex;
@@ -114,8 +68,8 @@ ki-markdown {
   border-radius: var(--vv-r-sm);
   font-size: var(--vv-text-sm);
 }
-.empty strong { font-size: var(--vv-text-md); color: var(--vv-ink); }
-/* A narrow panel (Main draws it 340 wide) trades the list for the conversation menu. */
+.empty strong { font-size: var(--vv-text-md); font-weight: 600; color: var(--vv-ink); }
+/* A narrow panel (Main draws it 340 wide), a list she folded and one with nothing in it leave the conversation menu alone. */
 :host(.narrow) nav { display: none; }
 @media (max-width: 1080px) {
   nav { flex-basis: min(var(--vv-chat-list), 31%); }

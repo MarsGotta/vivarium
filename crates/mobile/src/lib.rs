@@ -12,7 +12,9 @@ use vivarium_engine::{
     SpaceStatus,
 };
 
+mod additions;
 mod ai;
+mod board;
 mod bring_in;
 mod clock;
 mod link;
@@ -30,6 +32,7 @@ pub use sync::sync_progress;
 uniffi::setup_scaffolding!();
 
 mod docs;
+mod library;
 mod new_tree;
 mod notebook;
 mod review;
@@ -165,6 +168,8 @@ pub struct PartView {
     pub status: String,
     /// Whether its text is locked until the author unlocks it.
     pub locked: bool,
+    /// An approved part that was changed since: it is a draft again until she says.
+    pub reopened: bool,
     /// The blocks the editor is shown (`Block[]`), as JSON.
     pub blocks_json: String,
     /// The words of its prose.
@@ -453,6 +458,7 @@ impl Space {
             parent,
             status: status_word(view.status).to_owned(),
             locked: view.locked,
+            reopened: view.reopened,
             blocks_json: json(&view.blocks)?,
             words,
             reading_minutes: view.reading_minutes,

@@ -5,7 +5,7 @@
       <h2 [id]="'notebook-' + item.kind">{{ name() }}</h2>
       <ki-badge size="xs" tone="neutral">{{ count() }}</ki-badge>
       <span class="spacer"></span>
-      <ki-button variant="secondary" size="sm" [disabled]="store.busy()" (click)="store.startEntry(item.kind)">
+      <ki-button variant="secondary" size="sm" [waits]="store.busy()" (click)="store.startEntry(item.kind)">
         <ki-icon slot="start" name="plus" />{{ copy.newEntry }}
       </ki-button>
     </div>
@@ -16,17 +16,14 @@
   @if (store.creating() === item.kind) {
     <vv-notebook-new-entry [kind]="item.kind" [parts]="parts()" />
   }
-  @if (entries().length) {
+  @if (item.entries.length) {
     <ul class="entries" [attr.aria-label]="listLabel()">
-      @for (entry of entries(); track entry.id) {
+      @for (entry of item.entries; track entry.id) {
         <li class="entry" [attr.data-standing]="item.kind === 'decision' ? store.standing(entry) : null">
           <vv-notebook-entry [entry]="entry" [parts]="parts()" />
         </li>
       }
     </ul>
-  }
-  @if (noneInFilter()) {
-    <p class="vv-meta empty" role="status">{{ copy.filter.none }}</p>
   }
   @if (showEmpty()) {
     <p class="vv-meta empty">{{ empty() }}</p>

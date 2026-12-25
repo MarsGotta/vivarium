@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Revisar la parte</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.pc-sec{padding:14px 16px;border-bottom:1px solid var(--vv-line)}
+.pc-h{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:13px;font-weight:600}
+.pc-row{display:flex;align-items:center;gap:8px;min-height:30px;font-size:13px}
+.pc-row .pc-n{margin-left:auto;font-size:12px;color:var(--vv-ink-3);font-variant-numeric:tabular-nums}
+.pc-bars{display:flex;align-items:flex-end;gap:2px;height:28px}
+.pc-bars span{flex:1;background:var(--vv-moss-3);border-radius:1px}
+.pc-op{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--vv-line);font-size:12px;line-height:17px;color:var(--vv-ink-3)}
+.pc-op:first-child{border-top:0}
+.pc-op b{display:block;font-size:13px;line-height:18px;font-weight:600;color:var(--vv-ink)}
+.pc-op input{margin:2px 0 0;width:15px;height:15px;accent-color:var(--vv-moss);flex:none}
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <dc-import name="PropBarra" crumb="4 · La carta perdida / 8 · Nora / Parte (III)" acciones="parte" inspector="{{ true }}" revisando="{{ true }}" hint-size="100%,52px"></dc-import>
+  <div style="display: flex; flex-wrap: wrap; flex: 1 1 auto; border-top: 1px solid var(--vv-line);">
+    <div style="flex: 1 1 248px; min-width: 0; height: 820px; border-right: 1px solid var(--vv-line); overflow: hidden;">
+      <dc-import name="PropLateral" modo="ramas" activo="parte3" hint-size="100%,820px"></dc-import>
+    </div>
+    <main style="flex: 999 1 560px; min-width: 0; height: 820px; overflow: hidden; background: var(--vv-paper);">
+      <div style="width: 100%; max-width: 640px; margin: 0 auto; padding: 36px 32px 0; box-sizing: content-box;">
+        <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 32px; line-height: 40px; font-weight: 500;">Parte (III)</h1>
+        <p style="margin: 8px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 12px; color: var(--vv-ink-3);"><ki-badge size="sm">Borrador</ki-badge><span>10 min de lectura</span><span>Prevista dom 13 dic</span></p>
+        <div class="vv-prose" style="margin-top: 28px;">
+          <p><span class="vv-mention">Iris</span> se paró delante de la <span class="vv-mention">casa de los Vance</span> y dejó el farol encendido. Abajo aún sonaba la campana de la lonja, con su toque largo de las noches malas.</p>
+          <p><span class="vv-leaf vv-leaf-on">-¿Vas a subir?</span> —preguntó <span class="vv-mention">Nora</span>.</p>
+          <p><span class="vv-leaf">-Ahora no.</span></p>
+          <p>Se quedaron mirando la linterna del faro, que giraba sobre el agua como si buscara a alguien y no acabara de encontrarlo. <span class="vv-mention">Nora</span> pensó en el abrigo, en el fajo del bolsillo y en cuanto prefería callar esa <span class="vv-spell">noxe</span>.</p>
+          <p>—Mañana te lo cuento —dijo al fin—. Casi <span class="vv-leaf">"todo"</span>.</p>
+        </div>
+      </div>
+    </main>
+
+    <aside aria-label="Revisar la parte (III)" style="flex: 0 0 340px; height: 820px; box-sizing: border-box; border-left: 1px solid var(--vv-line); background: var(--vv-window); display: flex; flex-direction: column; overflow: hidden;">
+      <div style="display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 16px; border-bottom: 1px solid var(--vv-line);">
+        <ki-icon name="list-checks" style="width: 16px; height: 16px; color: var(--vv-moss);"></ki-icon>
+        <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Revisar la parte (III)</h2>
+        <ki-icon-button variant="quaternary" size="xs" label="Cerrar y volver al chat" style="margin-left: auto;"><ki-icon name="x"></ki-icon></ki-icon-button>
+      </div>
+
+      <section class="pc-sec" aria-labelledby="pc1">
+        <h3 id="pc1" class="pc-h">Al momento<span class="vv-meta" style="font-weight: 400;">sin IA</span></h3>
+        <div class="pc-row"><ki-icon name="spell-check" style="width: 14px; height: 14px; color: var(--vv-ink-3); flex: none;"></ki-icon>Ortografía<span class="pc-n">1 falta</span></div>
+        <div class="pc-row"><ki-icon name="quote" style="width: 14px; height: 14px; color: var(--vv-ink-3); flex: none;"></ki-icon>Rayas y comillas<span class="pc-n">3 avisos</span></div>
+        <div class="pc-row"><ki-icon name="user" style="width: 14px; height: 14px; color: var(--vv-ink-3); flex: none;"></ki-icon>Nombres y alias<span class="pc-n">en orden</span></div>
+        <div style="display: flex; gap: 6px; margin: 8px 0 0;"><ki-button variant="secondary" size="sm">Arreglar los 4</ki-button><ki-button variant="quaternary" size="sm">Uno a uno</ki-button></div>
+        <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--vv-line);">
+          <div class="pc-bars" role="img" aria-label="Ritmo de frases por párrafo"><span style="height: 40%;"></span><span style="height: 62%;"></span><span style="height: 30%;"></span><span style="height: 85%;"></span><span style="height: 55%;"></span><span style="height: 25%;"></span><span style="height: 70%;"></span><span style="height: 48%;"></span><span style="height: 92%;"></span><span style="height: 35%;"></span><span style="height: 60%;"></span><span style="height: 44%;"></span></div>
+          <p class="vv-meta" style="margin: 8px 0 0;">Ritmo variado · diálogo 38 % · lo que más repites: «mirar» ×6, «todavía» ×4</p>
+        </div>
+      </section>
+
+      <section class="pc-sec" aria-labelledby="pc2" style="border-bottom: 0;">
+        <h3 id="pc2" class="pc-h" style="margin-bottom: 6px;">Que la lea la IA</h3>
+        <div role="group" aria-label="Qué mira">
+          <label class="pc-op"><input type="checkbox" checked><span><b>Historia</b>Si contradice lo publicado, las raíces o lo que sabe cada personaje</span></label>
+          <label class="pc-op"><input type="checkbox" checked><span><b>Escritura</b>Oficio, voz y tono</span></label>
+          <label class="pc-op"><input type="checkbox"><span><b>Corrección</b>Puntuación fina y estilo</span></label>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px; margin-top: 12px;"><ki-button variant="secondary" size="sm" style="flex: none; white-space: nowrap;"><ki-icon slot="start" name="sparkles"></ki-icon>Leer la parte</ki-button><span class="vv-meta">Lo que encuentre llega como comentarios</span></div>
+      </section>
+
+      <p class="vv-meta" style="margin: auto 16px 16px; line-height: 18px;">Última lectura: ayer, 22:10. Desde entonces has cambiado 2 párrafos. Nada bloquea: publicas cuando quieras.</p>
+    </aside>
+  </div>
+  <dc-import name="PropEstado" ia="listo" salud="ok" faltas="1 falta" hint-size="100%,28px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

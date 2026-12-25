@@ -26,6 +26,13 @@ pub(crate) const REVISION: &str = "revision";
 
 const REVISION_TYPE: &str = "Revision";
 
+/// The keys of a revision Vivarium noted: the passage as it read and as it reads.
+pub(crate) const BEFORE: &str = "x-vivarium-before";
+/// See [`BEFORE`].
+pub(crate) const AFTER: &str = "x-vivarium-after";
+/// The key of a decision that lists the places the author said are already right.
+pub(crate) const KEPT: &str = "x-vivarium-kept";
+
 /// One kind of entry and where its files are.
 #[derive(Debug, Clone)]
 pub(crate) struct KindDef {
@@ -112,8 +119,14 @@ pub struct NotebookEntry {
     pub decision: Option<String>,
     /// What it replaced.
     pub replaces: Option<String>,
-    /// How the replaced version was told: the phrases Comprobar looks for.
+    /// How the replaced version was told: the phrases Revisar looks for.
     pub phrases: Vec<String>,
+    /// The places the author said already tell it right, as `file#phrase`.
+    pub kept: Vec<String>,
+    /// The passage as it read, when Vivarium noted a revision.
+    pub before: Option<String>,
+    /// The passage as it reads now, when Vivarium noted a revision.
+    pub after: Option<String>,
     /// The state the author gave it, as written.
     pub state: Option<String>,
     /// Whether it is retired: it is no longer watched.
@@ -429,6 +442,9 @@ pub(crate) fn entry_of(
             .map(|phrase| phrase.trim().to_owned())
             .filter(|phrase| !phrase.is_empty())
             .collect(),
+        kept: header.values(KEPT),
+        before: text_of(&header, BEFORE),
+        after: text_of(&header, AFTER),
         state: text_of(&header, &config.state),
         retired: config.retired_states.contains(&state),
         origin: text_of(&header, &keys.notebook.origin),
@@ -596,6 +612,35 @@ pub(crate) fn create(
             Err(error) => return Err(error.into()),
         }
     }
+}
+
+/// Writes a new entry with `lines` as its front matter and no text, at the first free name.
+pub(crate) fn create_with(
+    store: &mut Store,
+    work: &Directory,
+    keys: &DecisionsConfig,
+    kind: &str,
+    title: &str,
+    lines: &[(&str, &str)],
+) -> Result<PathBuf, EngineError> {
+    let kind = keys
+        .kind(kind)
+        .ok_or_else(|| EngineError::Invalid("unknown notebook kind".to_owned()))?;
+    let text = root_file(&RootSpec {
+        kind: &kind.type_id,
+        title,
+        draft: false,
+        lines: lines
+            .iter()
+            .map(|(key, value)| quoted(key, value))
+            .collect(),
+        sources: Vec::new(),
+        body: "",
+    });
+    let folder = Path::new(FOLDER).join(&kind.folder);
+    let path = first_free(work, &folder, title);
+    store.create_inside(work, &path, text.as_bytes(), true)?;
+    Ok(path)
 }
 
 fn set(front: &str, key: &str, value: &str) -> Result<String, EngineError> {

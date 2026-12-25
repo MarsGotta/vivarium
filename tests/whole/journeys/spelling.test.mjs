@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { holdSaveOf } from '../support/hold-rename.mjs';
 import { watchListenNetwork } from '../support/listen-network.mjs';
 import { INDEX } from '../support/mentions.mjs';
-import { pressComprobar, pressInPanel, waitForResult } from '../support/norm.mjs';
+import { pressReview, pressInPanel, waitForResult } from '../support/norm.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { editInput } from '../support/roots.mjs';
 import { bytes, git, snapshot, snapshotDiff } from '../support/space.mjs';
@@ -106,8 +106,9 @@ test('spelling-3 · the norm panel keeps spelling marks and their menu available
   const { browser } = await spellingApp(t, space);
   await openSpellingPart(browser);
   await waitForMarks(browser, [WORD]);
-  await pressComprobar(browser);
-  assert.match((await waitForResult(browser)).line, /comillas/);
+  await pressReview(browser);
+  // Since 24 December 2026 the dashes and quotes are one counted row of «Revisar».
+  assert.equal((await waitForResult(browser)).slips, 1);
   // design/canvas/Comprobar.dc.html:36 draws the misspelling underlined beside the open panel.
   await waitForMarks(browser, [WORD]);
   await browser.execute(() => document.querySelector('[data-spelling]').dispatchEvent(new MouseEvent('contextmenu', {
@@ -116,7 +117,7 @@ test('spelling-3 · the norm panel keeps spelling marks and their menu available
   await eventually(() => page(browser, 'find', 'Añadir al diccionario propio'), (hits) => hits.length > 0);
   await page(browser, 'selectBetween', 'Una', 0, 'Una', 0);
   await browser.execute(() => document.execCommand('insertText', false, '🪶 '));
-  await pressInPanel(browser, 'Cerrar');
+  await pressInPanel(browser, 'Cerrar y volver al chat');
   await waitForMarks(browser, [WORD]);
 });
 

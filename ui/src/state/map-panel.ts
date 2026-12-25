@@ -7,4 +7,12 @@ import { Injectable, type TemplateRef, signal } from '@angular/core';
 @Injectable()
 export class MapPanel {
   readonly detail = signal<TemplateRef<unknown> | null>(null);
+  /** Whether the panel is on screen, which the shell says. */
+  readonly shown = signal(true);
+  /** How many times the map asked for the panel, because the author chose something with it folded. */
+  readonly asked = signal(0);
+
+  ask(): void {
+    this.asked.update((times) => times + 1);
+  }
 }

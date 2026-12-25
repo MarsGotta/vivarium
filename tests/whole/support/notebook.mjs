@@ -43,14 +43,43 @@ export async function openNotebook(browser, section = 'Decisiones') {
   await page(browser, 'click', section, 'navigator');
   await eventually(() => pageTitle(browser), (title) => title === section, { message: `the page ${section}` });
   // The page is read once the notebook has loaded: its section is drawn, with its intro.
-  await eventually(() => browser.execute(() => Boolean(document.querySelector('main vv-notebook-section'))), Boolean, { message: `the entries of ${section}` });
+  await eventually(() => browser.execute(() => Boolean(document.querySelector('main vv-decisions-page, main vv-revisions-page, main vv-notebook-section'))), Boolean, { message: `the entries of ${section}` });
   return mainText(browser);
 }
 
-/** Opens one entry by its title. */
+/** The rows of Decisiones or Revisiones, each as the page says it (P16). */
+export const rows = (browser) => browser.execute(() => [...document.querySelectorAll('main .rows > .row')].map((row) => row.innerText.replace(/\s+/g, ' ').trim()));
+
+/** Opens a row where it is, without its form. */
+export function openRow(browser, title) {
+  return eventually(() => browser.execute((title) => {
+    const head = [...document.querySelectorAll('main .row .head')].find((item) => item.querySelector('b').textContent.trim() === title);
+    if (head && head.getAttribute('aria-expanded') !== 'true') head.click();
+    return head?.getAttribute('aria-expanded') === 'true';
+  }, title), Boolean, { message: `the row ${title} open` });
+}
+
+/** Opens the form of one entry by its title: the row, then its «Editar». The form stays where it was when it is already open. */
 export async function openEntry(browser, title) {
-  await page(browser, 'click', title, 'editor');
-  return eventually(() => page(browser, 'find', 'Título', 'editor'), (hits) => hits.length > 0, { message: `the entry ${title}` });
+  const form = () => browser.execute((title) => [...document.querySelectorAll('vv-notebook-entry .entry-title-field')].some((field) => field.value === title), title);
+  await eventually(async () => {
+    if (await form()) return true;
+    await openRow(browser, title);
+    await browser.execute(() => [...document.querySelectorAll('main .row[data-open] ki-button')].find((button) => button.textContent.trim() === 'Editar')?.click());
+    return form();
+  }, Boolean, { message: `the entry ${title}` });
+}
+
+/** Writes a decision in the box at the top of Decisiones; `save` presses «Guardar». */
+export async function writeDecision(browser, words, save = true) {
+  await browser.execute(() => document.querySelector('vv-decision-new .closed')?.click());
+  await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-decision-new textarea'))), Boolean, { message: 'the box of a new decision' });
+  await browser.execute((words) => {
+    const box = document.querySelector('vv-decision-new textarea');
+    box.value = words;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  }, words);
+  if (save) await pressWhenReady(browser, 'Guardar');
 }
 
 /** Sets a Kimen select by its label, as choosing from its list does. */
@@ -70,6 +99,11 @@ export function startEntry(browser) {
 
 /** Presses a button once the page has enabled it, as the author does after typing. */
 export async function pressWhenReady(browser, label) {
-  await eventually(() => page(browser, 'isDisabled', label, 'editor'), (disabled) => disabled === false, { message: `${label} to be enabled` });
+  // The form of an entry can be taller than the window: the author scrolls to its buttons.
+  const scroll = () => browser.execute((label) => [...document.querySelectorAll('main ki-button')].find((button) => button.textContent.trim() === label)?.scrollIntoView({ block: 'center' }), label);
+  await eventually(async () => {
+    await scroll();
+    return page(browser, 'isDisabled', label, 'editor');
+  }, (disabled) => disabled === false, { message: `${label} to be enabled` });
   await page(browser, 'click', label, 'editor');
 }

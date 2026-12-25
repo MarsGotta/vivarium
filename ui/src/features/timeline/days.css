@@ -182,6 +182,10 @@ h2 {
 .now-pill.start { transform: translateX(-12px); }
 .now-pill.end { transform: translateX(calc(-100% + 12px)); }
 
+.part:hover, .event:hover { outline: 2px solid var(--vv-moss-2); outline-offset: 2px; }
+.part.chosen, .event.chosen { outline: 2px solid var(--vv-moss); outline-offset: 3px; }
+.hilo.chosen { box-shadow: 0 0 0 2px var(--vv-moss); }
+
 .part.now {
   box-shadow: inset 0 0 0 1.5px var(--vv-moss), 0 0 0 3px var(--vv-moss-tint);
 }

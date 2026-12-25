@@ -1,0 +1,36 @@
+@if (approval.card(); as card) {
+  <section #box class="card" role="status" tabindex="-1" [attr.aria-label]="copy.region" [attr.data-kind]="card.kind">
+    <div class="line">
+      @if (card.kind === 'reading') {
+        <vv-copa class="mark" [size]="20" />
+      }
+      <div class="words">
+        <b>{{ card.title }}</b>
+        <p>{{ card.body }}</p>
+        @if (card.phases.length) {
+          <ol class="phases">
+            @for (phase of card.phases; track phase.label) {
+              <li [attr.data-state]="phase.state" [attr.aria-current]="phase.state === 'now' ? 'step' : null"><i aria-hidden="true"></i>{{ phase.label }}</li>
+            }
+          </ol>
+        }
+      </div>
+    </div>
+    @if (approval.changes(); as changes) {
+      @if (changes === 'none') {
+        <p class="none">{{ copy.noVersion }}</p>
+      } @else {
+        <vv-outside-passages [passages]="changes" />
+      }
+    }
+    <div class="actions" [class.beside]="card.kind === 'reading'">
+      @for (action of card.actions; track action.act) {
+        <ki-button [variant]="action.main ? 'secondary' : 'quaternary'" [size]="card.kind === 'reading' ? 'xs' : 'sm'"
+          [waits]="approval.busy()" (click)="approval.act(action.act)">{{ action.label }}</ki-button>
+      }
+      @if (card.kind === 'reading') {
+        <span class="vv-meta aside">{{ copy.goOnWriting }}</span>
+      }
+    </div>
+  </section>
+}

@@ -17,6 +17,7 @@
   border-radius: 50%;
   background: transparent;
   color: inherit;
+  font: inherit;
   cursor: pointer;
 }
 

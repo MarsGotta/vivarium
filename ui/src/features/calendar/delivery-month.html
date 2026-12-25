@@ -1,0 +1,32 @@
+<div class="weekdays" aria-hidden="true">
+  @for (head of copy.weekdays; track head) { <span>{{ head }}</span> }
+</div>
+<div class="weeks" role="grid" [attr.aria-label]="month().label" [attr.data-month]="month().key" tabindex="-1" (keydown)="walk($event)">
+  @for (week of month().weeks; track $index) {
+    <div class="week" role="row">
+      @for (day of week; track day.date) {
+        @if (day.outside) {
+          <div class="day" data-off role="gridcell"><span class="number">{{ day.day }}</span></div>
+        } @else {
+          <div class="day" role="gridcell" [attr.data-date]="day.date" [attr.data-today]="day.date === today() ? '' : null"
+            [attr.data-chosen]="chosenDay() === day.date ? '' : null" [attr.data-moving]="moving() && day.date >= today() ? '' : null"
+            (dragover)="over($event, day.date)" (drop)="drop($event, day.date)">
+            <button type="button" class="vv-plain number" [attr.aria-label]="dayLabel(day)" (click)="dayPicked.emit(day.date)">
+              <span>{{ day.day }}</span>
+              @if (day.date >= today()) { <ki-icon name="plus" aria-hidden="true" /> }
+            </button>
+            @for (entry of shown(day); track entry.branchId) {
+              <button type="button" class="vv-plain entry" [attr.data-fill]="fillOf(entry)" [attr.data-part]="entry.branchId"
+                [attr.data-chosen]="chosenPart() === entry.branchId ? '' : null" [attr.draggable]="entry.status !== 'published'"
+                [vvTip]="tip(entry)" (dragstart)="grab($event, entry)" (click)="picked.emit(entry)" (dblclick)="went.emit(entry.branchId)"
+                (keydown.meta.enter)="went.emit(entry.branchId)">{{ entry.short }}</button>
+            }
+            @if (rest(day); as count) {
+              <button type="button" class="vv-plain more" (click)="dayPicked.emit(day.date)">{{ moreLabel(count) }}</button>
+            }
+          </div>
+        }
+      }
+    </div>
+  }
+</div>

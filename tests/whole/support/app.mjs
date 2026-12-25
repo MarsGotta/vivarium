@@ -21,7 +21,7 @@
 // from one launch to the next only in the author space.
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -103,6 +103,7 @@ export async function launchApp(folder, { appearance, env: extra = {}, sandbox }
   // Test launches have no login-shell Claude unless the test installs its own fake.
   const shell = path.join(home, 'login-shell');
   writeFileSync(shell, '#!/bin/sh\nprintf "\\000%s\\000" "${0%/*}"\n', { mode: 0o700 });
+  mkdirSync(path.join(home, 'trash'));
   const output = [];
   const env = {
     ...process.env,
@@ -111,6 +112,8 @@ export async function launchApp(folder, { appearance, env: extra = {}, sandbox }
     TAURI_WEBDRIVER_PORT: String(port),
     WDIO_EMBEDDED_SERVER: 'true',
     VIVARIUM_DEBUG_WINDOW: 'offscreen',
+    // What a test eliminates goes to a folder of its own, never to the Trash of whoever runs it.
+    VIVARIUM_DEBUG_TRASH: path.join(home, 'trash'),
   };
   delete env.VIVARIUM_DEBUG_APPEARANCE;
   if (appearance) env.VIVARIUM_DEBUG_APPEARANCE = appearance;

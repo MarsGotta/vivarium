@@ -108,15 +108,6 @@ export class RootConnections {
     void this.work.openMentionRoot(id);
   }
 
-  /** A secret's words but the last: the last one goes with «· desde …», so that never starts a line alone. */
-  protected lead(text: string): string {
-    return text.trim().split(/\s+/).slice(0, -1).join(' ');
-  }
-
-  protected lastWord(text: string): string {
-    return text.trim().split(/\s+/).at(-1) ?? text;
-  }
-
   protected since(since: string | null): string {
     return since ? fill(this.copy.since, { where: since }) : this.copy.always;
   }

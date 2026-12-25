@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, inject, input } from '@angular/core';
-import { KiButton, KiIcon, KiMenu, KiMenuItem } from '@kimen/angular';
+import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, inject, input, output } from '@angular/core';
+import { KiIcon } from '@kimen/angular';
 import { es, fill } from '../../../copy/es';
 import type { OutlineStation, OutlineView } from '../../../engine/bindings';
-import { type Shape, reached, shapeOf, stateWord, stopDay, visibleLines } from '../../../rules/outline-views';
+import { stationTip } from '../../../rules/outline-edit';
+import { type Shape, capitalized, reached, shapeOf, stateWord, stopDay, visibleLines } from '../../../rules/outline-views';
+import { Tip } from '../../../shared/tip';
 import { OutlineViewsStore } from '../../../state/outline-views.store';
 import { gridColumns, selectedStation } from './outline-shared';
 
@@ -10,15 +12,15 @@ import { gridColumns, selectedStation } from './outline-shared';
 const SHAPES: readonly Shape[] = ['pub', 'bor', 'no'];
 
 /**
- * The top of the Recorrido's card (DocEscaleta): «Recorrido» with the legend of the states (by shape) and of the points of
- * view, «Hilos que se ven» where the author picks the lines drawn, the stations left to right with «Estás aquí» (a click opens
- * a station's units below).
+ * The top of the Recorrido's card (DocEscaleta): «Recorrido» with the legend of the states (by shape), the threads' chips,
+ * which hide and show each line, and the stations left to right with «Estás aquí». Pointing at a stop says what happens
+ * there; pressing it opens its units below.
  */
 @Component({
   selector: 'vv-outline-route',
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
-  imports: [KiButton, KiIcon, KiMenu, KiMenuItem],
+  imports: [KiIcon, Tip],
   template: `
     <div class="de-card-head">
       <h2 class="vv-doc-h2">{{ copy.recorrido }}</h2>
@@ -26,47 +28,42 @@ const SHAPES: readonly Shape[] = ['pub', 'bor', 'no'];
         @for (shape of shapes; track shape) {
           <span><span class="vv-st" [attr.data-st]="shape"></span>{{ word(shape) }}</span>
         }
-        @if (outline().narrators.length) {
-          <span class="de-povs">
-            @for (narrator of outline().narrators; track narrator.root) {
-              <span class="vv-pov" [attr.data-h]="narrator.tone">{{ narrator.name }}</span>
+        @if (outline().lines.length || outline().threadType) {
+          <span class="de-chips" role="group" [attr.aria-label]="copy.threadsLabel">
+            {{ copy.threads }}
+            @for (line of outline().lines; track line.root; let at = $index) {
+              <button type="button" class="vv-chip de-chip" [attr.aria-pressed]="visible().includes(at)" (click)="toggle(line.root)">{{ line.name }}</button>
+            }
+            @if (outline().threadType) {
+              <button type="button" class="vv-chip de-chip de-new-thread" [attr.aria-label]="copy.addThread" [attr.title]="copy.addThread" (click)="thread.emit()"><ki-icon name="plus" aria-hidden="true" /></button>
             }
           </span>
         }
-        @if (outline().lines.length) {
-          <ki-button id="outline-lines" class="de-lines-button" variant="quaternary" size="xs" aria-haspopup="menu"><ki-icon slot="start" name="sliders-horizontal" />{{ linesShown() }}</ki-button>
-          <ki-menu anchor="outline-lines" [label]="copy.linesMenu">
-            @for (line of outline().lines; track line.root; let at = $index) {
-              <ki-menu-item type="checkbox" [value]="line.root" [checked]="visible().includes(at)" (click)="toggle(line.root)">{{ line.name }}</ki-menu-item>
-            }
-          </ki-menu>
-        }
       </div>
     </div>
-    @if (outline().stations.length) {
-      <div class="de-grid de-stops" [style.grid-template-columns]="columns()">
-        <div class="de-lbl"><b>{{ capital(outline().stationType.plural) }}</b>{{ outline().axisHint }}</div>
-        @for (station of outline().stations; track station.id; let at = $index; let last = $last) {
-          <button type="button" class="de-stop" [class.de-first]="at === 0" [class.de-last]="last" [class.de-sel]="selected()?.id === station.id"
-            [attr.data-l]="at > 0 && at <= reached() ? 'on' : 'off'" [attr.data-r]="at < reached() ? 'on' : 'off'"
-            [attr.data-station]="station.id" [attr.aria-label]="label(station)" [attr.aria-pressed]="selected()?.id === station.id" (click)="open(station)">
-            @if (outline().here === at) {
-              <span class="de-here">{{ copy.here }}</span>
-            }
-            <span class="de-dot" [attr.data-st]="shape(station)">{{ station.number ?? at + 1 }}</span>
-            <span class="de-ename">{{ station.name }}</span>
-            <span class="de-edate">{{ day(station) }}</span>
-          </button>
-        }
-      </div>
-    } @else {
-      <p class="vv-meta de-empty" role="status">{{ empty() }}</p>
-    }
+    <div class="de-grid de-stops" [style.grid-template-columns]="columns()">
+      <div class="de-lbl"><b>{{ plural() }}</b>{{ outline().axisHint }}</div>
+      @for (station of outline().stations; track station.id; let at = $index; let last = $last) {
+        <button type="button" class="de-stop" [class.de-first]="at === 0" [class.de-last]="last" [class.de-sel]="selected()?.id === station.id"
+          [attr.data-l]="at > 0 && at <= reached() ? 'on' : 'off'" [attr.data-r]="at < reached() ? 'on' : 'off'"
+          [attr.data-station]="station.id" [attr.aria-label]="label(station)" [attr.aria-pressed]="selected()?.id === station.id"
+          [vvTip]="tips()[at] ?? null" (click)="open(station)">
+          @if (outline().here === at) {
+            <span class="de-here">{{ copy.here }}</span>
+          }
+          <span class="de-dot" [attr.data-st]="shape(station)">{{ station.number ?? at + 1 }}</span>
+          <span class="de-ename">{{ station.name }}</span>
+          <span class="de-edate">{{ day(station) }}</span>
+        </button>
+      }
+    </div>
   `,
 })
 export class OutlineRoute {
   readonly workId = input.required<string>();
   readonly outline = input.required<OutlineView>();
+  /** «Añadir el hilo». */
+  readonly thread = output<void>();
   protected readonly copy = es.outlineViews;
   protected readonly shapes = SHAPES;
   private readonly views = inject(OutlineViewsStore);
@@ -74,15 +71,8 @@ export class OutlineRoute {
   protected readonly reached = computed(() => reached(this.outline()));
   protected readonly selected = computed(() => selectedStation(this.outline(), this.views.station(this.workId())));
   protected readonly visible = computed(() => visibleLines(this.outline().lines, this.views.chosenLines(this.workId())));
-  protected readonly linesShown = computed(() => fill(this.copy.linesShown, { n: String(this.visible().length) }));
-  protected readonly empty = computed(() => {
-    const stations = this.outline().stationType;
-    return fill(stations.gender === 'feminine' ? this.copy.emptyFeminine : this.copy.empty, { stations: stations.plural });
-  });
-
-  protected capital(word: string): string {
-    return word ? `${word[0]?.toLocaleUpperCase('es') ?? ''}${word.slice(1)}` : word;
-  }
+  protected readonly plural = computed(() => capitalized(this.outline().stationType.plural));
+  protected readonly tips = computed(() => this.outline().stations.map((station, at) => stationTip(station, at, this.outline())));
 
   protected word(shape: Shape): string {
     return stateWord(shape === 'pub' ? 'published' : shape === 'bor' ? 'draft' : 'toWrite', this.outline().states);

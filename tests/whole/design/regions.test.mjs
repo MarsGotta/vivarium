@@ -3,7 +3,8 @@
 // gdd:writing-20 — The workspace matches the design canvas exactly: the regions and the text measure
 // as drawn in dark appearance.
 //
-// Each test first measures the artboard (design/canvas/SinIA.dc.html, or OscuroSinIA.dc.html) rendered
+// Each test first measures the artboard (design/canvas/Main.dc.html, or OscuroMain.dc.html: the writing screen, whose column starts
+// 36 below the top and whose title is 32 points; SinIA of 24 December draws 56 and 30, and the full writing screen wins) rendered
 // in WebKit at 1440×900, and checks that the drawing agrees with the scenario's numbers, so that a
 // contradiction between the scenario and the drawing is reported as such. Then it opens part 2 in the
 // app with a 1440×900 web view, in the light or dark appearance asked through the debug build's
@@ -41,7 +42,8 @@ async function drawing(name) {
 
 async function measureAppearance({ artboard, appearance, colors, id }) {
   const drawn = await drawing(artboard);
-  checkSizesAndType(drawn, SIZES, drawn, { what: `the artboard ${artboard} rendered at 1440×900 disagrees with ${id}'s sizes`, fontsMustLoad: false });
+  // The board has part (III) open.
+  checkSizesAndType(drawn, { ...SIZES, title: { ...SIZES.title, text: 'Parte (III)' } }, drawn, { what: `the artboard ${artboard} rendered at 1440×900 disagrees with ${id}'s sizes`, fontsMustLoad: false });
   checkColors(drawn, colors, { what: `the artboard ${artboard} disagrees with ${id}'s colors` });
 
   const opened = await openPart2(appearance);
@@ -59,10 +61,10 @@ async function measureAppearance({ artboard, appearance, colors, id }) {
   }
 }
 
-test('writing-19 · in the light appearance at 1440×900, part 2 measures as drawn: regions 52/820/28, widths of SinIA, a 640-point column 36 below the top, Literata 32/40/500 and 18/1.7, and the light colors', async () => {
-  await measureAppearance({ artboard: 'SinIA', appearance: 'Light', colors: LIGHT, id: 'writing-19' });
+test('writing-19 · in the light appearance at 1440×900, part 2 measures as drawn: regions 52/820/28, widths of Main, a 640-point column 36 below the top, Literata 32/40/500 and 18/1.7, and the light colors', async () => {
+  await measureAppearance({ artboard: 'Main', appearance: 'Light', colors: LIGHT, id: 'writing-19' });
 });
 
-test('writing-20 · in the dark appearance at 1440×900, part 2 keeps every light size and font and takes the dark colors of OscuroSinIA', async () => {
-  await measureAppearance({ artboard: 'OscuroSinIA', appearance: 'Dark', colors: DARK, id: 'writing-20' });
+test('writing-20 · in the dark appearance at 1440×900, part 2 keeps every light size and font and takes the dark colors of OscuroMain', async () => {
+  await measureAppearance({ artboard: 'OscuroMain', appearance: 'Dark', colors: DARK, id: 'writing-20' });
 });

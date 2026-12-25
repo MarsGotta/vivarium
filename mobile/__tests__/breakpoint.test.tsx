@@ -12,6 +12,7 @@ import { sidebarMode } from '../src/model/shell';
 let mockWidth = 402;
 let mockRoute = 'escribir';
 const mockMounts = { tabs: 0, unmounts: 0 };
+jest.mock('../src/review/arrivals', () => ({ ArrivalNotice: () => null }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: () => ({ width: mockWidth, height: mockWidth > 700 ? 402 : 874, scale: 3, fontScale: 1 }),

@@ -1,6 +1,9 @@
 // Plain TypeScript, no framework: what the library lists of its works.
-import { agree, es, fill } from '../copy/es';
-import type { Followed, TreeTurn, WorkSummary } from '../engine/bindings';
+import { es, fill } from '../copy/es';
+import type { FolderHolds, LibraryOrder, TreeState, TreeTurn, WorkSummary } from '../engine/bindings';
+import { shortDay as shortWeekday } from './dates';
+import { shortDay } from './planned';
+import { calendarOf, daysBefore } from './time';
 
 /** The name of the folder a path ends in: «lia-montero» for `/Users/lia/Documentos/lia-montero`. */
 export function folderName(path: string): string {
@@ -53,24 +56,105 @@ export function cardState(text: string): string {
   return `${flat.slice(0, cut).replace(/[\s,;:.]+$/, '')}…`;
 }
 
-/** «Sigues en 8 · Aida (III)», or «Sigues en «Un largo invierno»» for a branch known by its own title. */
-export function followingLine(followed: Followed): string {
-  const copy = es.library;
-  return followed.title && !followed.numbered
-    ? fill(copy.followingTitled, { title: followed.title })
-    : fill(copy.following, { where: followed.short });
+/** The states a tree can be at, as the menu lists them. */
+export const TREE_STATES: readonly TreeState[] = ['idea', 'writing', 'reviewing', 'paused', 'finished'];
+
+/** The order of the groups when the library is ordered by state. */
+const GROUPED: readonly TreeState[] = ['writing', 'reviewing', 'idea', 'paused', 'finished'];
+
+/** What a tree is at. One that says nothing is an idea. */
+export function stateOf(work: Pick<WorkSummary, 'state'>): TreeState {
+  return work.state ?? 'idea';
 }
 
-/**
- * The way back in: «Seguir en la parte (III)» for a branch its type numbers, «Seguir en «Un largo invierno»» for
- * one known by its title. Its title keeps the author's capitals, always between guillemets.
- */
-export function resumeLabel(followed: Followed | null): string {
-  const copy = es.library;
-  if (!followed) return copy.resumeBare;
-  if (followed.numbered) {
-    const where = followed.title ? `${followed.numbered} «${followed.title}»` : followed.numbered;
-    return fill(agree(copy.resumeAt, followed.gender), { where });
-  }
-  return followed.title ? fill(copy.resumeTitled, { title: followed.title }) : fill(copy.resumeIn, { where: followed.short });
+/** When a tree was last used: opened here, or written wherever it was. */
+function usedAt(work: WorkSummary): number {
+  return Math.max(work.openedAt ?? 0, work.followed?.at ?? 0);
+}
+
+const byName = (a: WorkSummary, b: WorkSummary): number => a.title.localeCompare(b.title, 'es', { numeric: true });
+
+/** The trees in the order the author chose. Trees used at the same time keep the order of their names. */
+export function inOrder(works: readonly WorkSummary[], order: LibraryOrder): WorkSummary[] {
+  return [...works].sort((a, b) => (order === 'name' ? 0 : usedAt(b) - usedAt(a)) || byName(a, b));
+}
+
+export interface StateGroup {
+  readonly state: TreeState;
+  readonly works: readonly WorkSummary[];
+}
+
+/** The trees by what they are at. A state with no trees has no group, and neither has a tree whose folder is lost. */
+export function byState(works: readonly WorkSummary[]): StateGroup[] {
+  const found = inOrder(works.filter((work) => !work.missing), 'recent');
+  return GROUPED.map((state) => ({ state, works: found.filter((work) => stateOf(work) === state) })).filter((group) => group.works.length > 0);
+}
+
+/** «Narrativa larga · Serie · 9 episodios»; without its form in a small card: «Texto breve · 4 textos», «Narrativa larga · Sin capítulos todavía». */
+export function treeLine(work: WorkSummary, withForm: boolean): string {
+  const branches = work.outline ?? (work.branches ? fill(es.library.noBranches, { branches: work.branches }) : null);
+  return [work.kitName, withForm ? work.formName : null, branches].filter(Boolean).join(' · ');
+}
+
+/** «Sigues en 8 · Nora (III)», or in its Zeed when it has no branches yet. */
+export function followingLine(work: Pick<WorkSummary, 'followed' | 'outline'>): string | null {
+  if (work.followed) return fill(es.library.following, { where: work.followed.short });
+  return work.outline ? null : es.library.followingZeed;
+}
+
+/** The way back in: «Seguir en 8 (III)», with the number of what is around the branch and without its name, or «Seguir en Gaviota». */
+export function resumeLabel(followed: WorkSummary['followed']): string {
+  if (!followed) return es.library.resumeBare;
+  const where = followed.numbered ? followed.short.replace(/ · .*(?= \([^()]*\)$)/u, '') : followed.short;
+  return fill(es.library.resumeIn, { where });
+}
+
+/** How long ago a day still says its weekday. */
+const A_FORTNIGHT = 14;
+
+/** «Abierto hoy», «Abierto sáb 12 dic», «Abierto 21 nov»; nothing for a tree nobody has opened here. */
+export function openedLine(at: number | null, now: number): string | null {
+  if (at === null) return null;
+  const ago = daysBefore(at, now);
+  const { year, month, day } = calendarOf(at);
+  const iso = `${String(year)}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  const said = ago === 0 ? es.library.today : ago < A_FORTNIGHT ? shortWeekday(iso) : shortDay(iso);
+  return fill(es.library.opened, { day: said });
+}
+
+/** «Archivado el 2 dic»; nothing when the file does not say the day. */
+export function archivedLine(work: Pick<WorkSummary, 'archivedOn'>): string {
+  return work.archivedOn ? fill(es.library.archivedOn, { day: shortDay(work.archivedOn) }) : '';
+}
+
+/** What goes to the Trash with a tree: «9 episodios», «su Semilla». */
+export function treeHolds(work: Pick<WorkSummary, 'outline'>): string {
+  return work.outline ?? es.library.removal.zeed;
+}
+
+function counted(copy: { readonly one: string; readonly many: string }, n: number): string {
+  return n === 1 ? copy.one : fill(copy.many, { n: String(n) });
+}
+
+function capital(text: string): string {
+  return text.charAt(0).toLocaleUpperCase('es') + text.slice(1);
+}
+
+/** «Semilla, 4 raíces y 2 partes». */
+function listed(items: readonly string[]): string {
+  return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')}${es.library.add.and}${items.at(-1) ?? ''}`;
+}
+
+/** What a folder holds, in one line: «Biblia, manuscrito y tono · 23 archivos», «Semilla, 4 raíces y 2 partes», «6 archivos sueltos». */
+export function folderLine(holds: FolderHolds): string {
+  const copy = es.library.add;
+  const parts = [holds.bible ? copy.bible : '', holds.manuscript ? copy.manuscript : '', holds.tone ? copy.tone : ''].filter(Boolean);
+  if (parts.length > 0) return `${capital(listed(parts))} · ${counted(copy.files, holds.files)}`;
+  const tree = [holds.zeed ? copy.zeed : '', holds.roots > 0 ? counted(copy.roots, holds.roots) : '', holds.texts ?? ''].filter(Boolean);
+  return tree.length > 0 ? listed(tree) : counted(copy.loose, holds.files);
+}
+
+/** «En tu espacio de autoría hay 3 carpetas que no están en la Biblioteca.» */
+export function foundLine(n: number): string {
+  return counted(es.library.add.found, n);
 }

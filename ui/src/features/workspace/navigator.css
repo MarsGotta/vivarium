@@ -24,11 +24,6 @@
   overflow: hidden;
 }
 
-.modes {
-  flex: none;
-  padding: 12px 10px 10px;
-}
-
 /* While the list is scrolled a line separates it from the modes (PropEstados); in Raíces the line is under the search. */
 .nav[data-scrolled]:not([data-mode='raices']) > vv-navigator-modes {
   position: relative;

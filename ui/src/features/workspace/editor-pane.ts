@@ -21,25 +21,31 @@ import { OutlineStructureView } from '../outline';
 import { BlockMoveStore } from '../../state/block-move.store';
 import { DocumentPlace, viewDrawsHead } from '../documents';
 import { OutlineViewsStore } from '../../state/outline-views.store';
-import { type DocumentMode, DocumentViewsStore, modeKey } from '../../state/document-views.store';
+import { DocumentViewsStore, modeKey } from '../../state/document-views.store';
 import type { BranchStatus, Preparation } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
+import { VoiceMarked } from '../voice';
+import { VoiceStore } from '../../state/voice.store';
 import { es, fill } from '../../copy/es';
 import { repeatsTitle, sameTitle } from '../../rules/titles';
 import { shortDay } from '../../rules/dates';
 import { ProseEditor, type ProseEditorOptions } from '../../editor/prose-editor';
 import { badgeWord, emptyTreeBody } from '../../rules/phrases';
+import { AddToRoot } from '../../state/add-to-root.store';
 import { ChatStore } from '../../state/chat.store';
 import { PreparationStore } from '../../state/preparation.store';
 import { CommentsStore } from '../../state/comments.store';
 import { DraftStore } from '../../state/draft.store';
 import { EditorBridge } from '../../state/editor-bridge';
+import { InsertMenuStore } from '../../state/insert-menu.store';
+import { DrawnViews } from '../drawn';
 import { ListenStore } from '../../state/listen.store';
 import { NormStore } from '../../state/norm.store';
 import { ShellActions } from '../../state/shell-actions';
 import { SceneStore } from '../../state/scenes.store';
 import { PracticeStore } from '../../state/practice.store';
 import { SpellingStore } from '../../state/spelling.store';
+import { TextMenuStore } from '../../state/text-menu.store';
 import { type Reading, WorkStore } from '../../state/work.store';
 import { CommentBox } from './comment-box';
 import { DraftCard } from './draft-card';
@@ -47,7 +53,7 @@ import { DraftLimit } from './draft-limit';
 import { AppliedNotice } from './applied-notice';
 import { DraftNotice } from './draft-notice';
 import { Drafting, EmptyBranch, EmptyTree } from './editor-states';
-import { SelectionBar } from './selection-bar';
+import { SelectionBar, type SelectionBarState } from './selection-bar';
 import { ListenPlayer } from './listen-player';
 import { MentionController } from './mention-controller';
 import { OutlineHint } from './outline-hint';
@@ -61,11 +67,10 @@ import { PartMeta } from './part-meta';
 import { EditorTop } from './editor-top';
 import { PrepareBar } from './prepare-bar';
 import { LockNotice } from './lock-notice';
+import { SecondReadingCard } from './second-reading-card';
 import { ScenePopover } from './scene-popover';
 import { EditableTitle } from '../../shared/editable-title';
 import { ResumeSection } from './resume-section';
-import type { SpellingTarget } from '../../editor/spelling-marks';
-import { SpellingMenu } from '../../shared/spelling-menu';
 import { Toast } from './toast';
 import { VersionReader } from './version-reader';
 
@@ -83,12 +88,12 @@ function finished(status: BranchStatus | null | undefined): boolean {
   selector: 'vv-editor-pane',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [MentionController, OutlineLinks],
-  imports: [EditableTitle, DocumentEyebrow, CommentBox, DraftLimit, AppliedNotice, DraftNotice, EditorActions, EditorTop, Drafting, EmptyBranch, EmptyTree, SelectionBar, ListenPlayer, MentionOverlay, LockNotice, PartMeta, PrepareBar, ScenePopover, ResumeSection, SpellingMenu, Toast, VersionReader, OutlineStructureView, OutlineHint, CoverDrop, PartCover, DocumentPlace],
+  imports: [VoiceMarked, EditableTitle, DocumentEyebrow, CommentBox, DraftLimit, AppliedNotice, DraftNotice, EditorActions, EditorTop, Drafting, EmptyBranch, EmptyTree, SelectionBar, ListenPlayer, MentionOverlay, LockNotice, SecondReadingCard, PartMeta, PrepareBar, ScenePopover, ResumeSection, Toast, VersionReader, OutlineStructureView, OutlineHint, CoverDrop, PartCover, DocumentPlace],
   templateUrl: './editor-pane.html',
   styleUrl: './editor-pane.css',
   host: {
     '(document:keydown)': 'listenShortcut($event)',
-    '(document:keydown.escape)': 'mentions.escape()',
+    '(document:keydown.escape)': 'mentions.close()',
     '(document:pointerdown)': 'closeMentionOutside($event)',
   },
 })
@@ -96,6 +101,7 @@ export class EditorPane {
   readonly focusedMode = input(false);
   readonly focusRequested = output();
   private readonly engine = inject(Engine);
+  private readonly addToRoot = inject(AddToRoot);
   private readonly preparation = signal<{ branchId: string; context: Preparation } | null>(null);
   /** A document of the work opens without the Preparar card (P5): it is no part to prepare. */
   private readonly preparable = computed(() => this.documentKind() === null && !this.listening() && !this.resuming());
@@ -111,7 +117,7 @@ export class EditorPane {
   private readonly norm = inject(NormStore);
   private readonly spelling = inject(SpellingStore);
   private readonly practice = inject(PracticeStore);
-  private readonly spellingMenu = viewChild(SpellingMenu);
+  private readonly textMenu = inject(TextMenuStore);
   protected readonly drafts = inject(DraftStore);
   protected readonly scenes = inject(SceneStore);
   private readonly moves = inject(BlockMoveStore);
@@ -126,6 +132,8 @@ export class EditorPane {
   private readonly renderer = inject(Renderer2);
   private readonly destroy = inject(DestroyRef);
   private readonly shell = inject(ShellActions);
+  private readonly inserts = inject(InsertMenuStore);
+  private readonly drawn = inject(DrawnViews);
   private readonly host = viewChild.required<ElementRef<HTMLElement>>('host');
   private readonly pane = viewChild.required<ElementRef<HTMLElement>>('pane');
   private readonly scroller = viewChild.required<ElementRef<HTMLElement>>('scroller');
@@ -138,12 +146,13 @@ export class EditorPane {
   protected readonly draftsCopy = es.drafts;
   protected readonly navigatorCopy = es.navigator;
   protected readonly voiceCopy = es.voice;
+  private readonly voice = inject(VoiceStore);
   protected readonly voiceNotice = signal<string | null>(null);
   /** The word the notice offers, when it can be taken back: «Deshacer» after blocks went to another part. */
   protected readonly noticeAction = signal<string | null>(null);
   private noticeTimer: ReturnType<typeof setTimeout> | undefined;
   protected readonly chat = inject(ChatStore);
-  private readonly selection = signal<{ top: number; left: number; comment: boolean; listen: boolean } | null>(null);
+  private readonly selection = signal<Omit<SelectionBarState, 'ask'> | null>(null);
   private prose: ProseEditor | null = null;
   private readonly editorReady = signal(false);
   private readonly mentionSerial = signal(0);
@@ -209,7 +218,7 @@ export class EditorPane {
     return work && id && this.documentKind() !== null ? modeKey(work.id, id) : null;
   });
   /** Vista or Texto for the open document of the work (P19): Vista until the author chooses Texto, kept while the app runs. */
-  protected readonly documentMode = computed(() => {
+  private readonly documentMode = computed(() => {
     const key = this.documentKey();
     return key ? this.documentViews.mode(key) : null;
   });
@@ -227,17 +236,6 @@ export class EditorPane {
     const kind = this.vista();
     return kind !== null && viewDrawsHead(kind);
   });
-  /** «Vista · Texto» stands at the top right of the document while it is not read aloud or in a version. */
-  protected readonly toggleShown = computed(() => this.documentMode() !== null && !this.reading() && !this.listening() && !this.focusedMode());
-
-  protected chooseMode(mode: DocumentMode): void {
-    const key = this.documentKey();
-    if (!key) return;
-    // What was typed in Texto is saved before the Vista reads the text.
-    if (mode === 'view') void this.store.flushPending();
-    this.documentViews.choose(key, mode);
-  }
-
   /** The caption above the part while it is read aloud, which draws no actions. */
   protected readonly listeningTop = computed(() => this.showTop() && this.listening());
   /** The two actions of the page, at the far side of the title: not while it is read aloud. */
@@ -269,10 +267,13 @@ export class EditorPane {
   protected readonly generatingHere = computed(() => this.drafts.generating() === this.view()?.id);
   protected readonly visibleSelection = computed(() => {
     const point = this.selection();
-    if (!point || this.reading() || this.focusedMode() || this.vista() !== null) return null;
+    // The card that keeps the words stands where the bar did.
+    if (!point || this.reading() || this.focusedMode() || this.vista() !== null || this.addToRoot.request()) return null;
+    if (this.textMenu.open() || point.away) return null;
     const listen = point.listen && this.canListen();
     const ask = point.comment && this.chat.connection.connected();
-    return point.comment || listen ? { ...point, listen, ask } : null;
+    // Any selection can be kept in a root, so the bar always has something to offer.
+    return { ...point, listen, ask };
   });
   protected readonly canStart = computed(() => {
     this.store.editSerial();
@@ -286,6 +287,12 @@ export class EditorPane {
     fill(this.listenCopy.readingTime, { minutes: String(this.store.readingMinutes() ?? 1) }),
   );
   protected readonly copy = es.versions;
+  /** Whether the part has any text, with what she is typing. */
+  protected readonly written = computed(() => {
+    this.store.editSerial();
+    this.store.loaded();
+    return this.editorReady() && Boolean(this.prose?.hasListenText());
+  });
   protected readonly badge = computed(() => {
     const view = this.view();
     return view && !this.store.isNote() ? badgeWord(view.status, view.level) : null;
@@ -487,7 +494,7 @@ export class EditorPane {
   }
 
   /** What the editor asks of the scenes: open one, take a break away, start one and undo or redo one. */
-  private sceneHooks(): Pick<ProseEditorOptions, 'scene' | 'removeScene' | 'newScene' | 'hasScenes' | 'sceneHistory'> {
+  private sceneHooks(): Pick<ProseEditorOptions, 'scene' | 'removeScene' | 'hasScenes' | 'sceneHistory'> {
     return {
       scene: (blockId, anchor) => {
         if (!this.focusedMode() && !this.listening()) this.scenes.openFor(blockId, anchor.getBoundingClientRect());
@@ -495,7 +502,6 @@ export class EditorPane {
       removeScene: (blockId) => {
         if (!this.store.editorBusy()) void this.scenes.removeBreak(blockId);
       },
-      newScene: () => this.newScene(),
       hasScenes: () => this.store.loaded()?.view.level.hasScenes === true,
       sceneHistory: (redo, depth) => {
         if (this.store.editorBusy() || !this.scenes.hasHistory(redo, depth)) return false;
@@ -511,6 +517,7 @@ export class EditorPane {
       lockedWhy: () => (this.store.locked() ? es.blocks.protectedLine : null),
       // Esc leaves focus mode or closes the mention card: it selects no block then.
       escapeBusy: () => this.focusedMode() || this.mentions.target() !== null,
+      addToRoot: (selection) => void this.addToRoot.open(selection),
       // A block dragged onto another part or document of the navigator: the engine writes both files in one step or none.
       across: {
         accepts: (to) => to !== this.view()?.id && !this.store.locked() && !this.listening() && !this.focusedMode(),
@@ -543,23 +550,17 @@ export class EditorPane {
       placeholder: es.editor.placeholder,
       onEdit: () => this.store.edited(),
       mentionsChanged: () => this.mentionSerial.update((serial) => serial + 1),
-      onSelection: () => {
-        this.positionSelection();
-        if (this.prose) this.outline.caret(this.prose, this.pane().nativeElement);
-      },
+      onSelection: () => this.selectionMoved(),
       spelling: {
-        open: (target) => {
-          if (this.focusedMode()) return;
-          this.mentions.close();
-          void this.spellingMenu()?.open(target);
-        },
         edited: (loaded) => {
           if (loaded) this.spelling.reset();
           else this.spelling.invalidate();
-          this.spellingMenu()?.dismiss();
           this.proseRevision.update((revision) => revision + 1);
         },
       },
+      // With only the text on screen, the menu of the right button keeps to what every text has.
+      plain: () => this.focusedMode(),
+      rootsAt: (mark) => this.mentions.choices(mark),
       listen: {
         reset: () => this.listen.stop(),
         edited: () => this.listen.edited(),
@@ -570,8 +571,11 @@ export class EditorPane {
         }),
       },
       ...this.sceneHooks(),
-      slash: this.slashHooks(),
+      insert: this.insertOptions(),
+      part: () => this.isPart(),
+      dash: () => this.isPart() && this.inserts.dash(),
       media: this.mediaOptions(),
+      drawn: this.drawn.editor,
       blocks: this.blockHooks(),
       onComment: (id) => {
         if (this.focusedMode() || this.listening()) return;
@@ -580,6 +584,7 @@ export class EditorPane {
       },
     });
     this.listenForMentions();
+    this.followWidth();
     this.bridge.editor = this.prose;
     const loaded = this.store.loaded();
     if (loaded) this.prose.load(loaded.view.blocks, loaded.view.level.verse);
@@ -587,7 +592,23 @@ export class EditorPane {
     this.editorReady.set(true);
   }
 
+  private selectionMoved(): void {
+    this.positionSelection();
+    this.bridge.selected.set(Boolean(this.prose?.reviewSelection()));
+    if (this.prose) this.outline.caret(this.prose, this.pane().nativeElement);
+  }
+
+  /** The columns beside the text widen and narrow it, and its lines move under the bar. */
+  private followWidth(): void {
+    const observer = new ResizeObserver(() => this.moved());
+    observer.observe(this.pane().nativeElement);
+    this.destroy.onDestroy(() => observer.disconnect());
+  }
+
   private listenForMentions(): void {
+    effect(() => {
+      if (this.mentions.failed()) untracked(() => this.notify(es.mentions.dismissFailed));
+    }, { injector: this.injector });
     const host = this.host().nativeElement;
     const listen = (event: string, handler: (event: Event) => void): void => {
       this.destroy.onDestroy(this.renderer.listen(host, event, (detail: Event) => {
@@ -608,10 +629,8 @@ export class EditorPane {
       if (this.listening() || (this.outlineOpen() && event instanceof MouseEvent && this.outline.open(event))) return;
       this.mentions.open(event);
     });
-    listen('contextmenu', (event) => this.mentions.show(event, true));
     listen('keydown', (event) => {
       if (event instanceof KeyboardEvent && event.metaKey && event.key === 'Enter' && this.prose && this.outline.openAtCaret(this.prose)) event.preventDefault();
-      if (event instanceof KeyboardEvent) this.mentions.onKey(event);
     });
   }
 
@@ -637,21 +656,25 @@ export class EditorPane {
     event.preventDefault();
   }
 
-  /**
-   * The «/» menu of what is open: a part's prose offers its own blocks, «Comentario» and «Pedir un borrador aquí» (off, with how
-   * to connect, while no AI is); a document of the work offers every block and «Comentario» (13 December, PropEstados).
-   */
-  private slashHooks(): NonNullable<ProseEditorOptions['slash']> {
-    return {
-      prose: () => this.documentKind() === null,
+  /** Whether the text in the editor is a branch of the tree and not a document of the work. */
+  private isPart(): boolean {
+    return untracked(() => this.documentKind() === null);
+  }
+
+  /** The menu that inserts a block (P20), with what only this screen can do: a scene, a comment and a draft where the caret is. */
+  private insertOptions(): NonNullable<ProseEditorOptions['insert']> {
+    return this.inserts.options({
+      document: () => this.view()?.id ?? null,
+      part: () => this.isPart(),
+      media: () => true,
+      scene: { run: () => this.newScene(), can: () => this.canScene() && this.view()?.level.hasScenes === true },
       comment: () => this.comment(),
-      draft: { run: () => this.drafts.openRequest(), can: () => this.chat.connection.connected() && this.drafts.canRequest() },
-    };
+      draft: { run: () => this.drafts.openRequest(), can: () => this.isPart() && this.drafts.canRequest() },
+    });
   }
 
   /**
-   * What the text needs for pictures, sounds and films: a document of the work or a note takes them, a part of the novel does
-   * not (it says why when a file is dropped on it), and a file is copied in beside the document that is open.
+   * What the text needs for pictures, sounds and films: a file is copied in beside the document that is open.
    */
   private mediaOptions(): NonNullable<ProseEditorOptions['media']> {
     // Read when a block is drawn, which can happen inside an effect that loads the editor: never a dependency of it.
@@ -659,12 +682,18 @@ export class EditorPane {
     return {
       workId: () => untracked(() => this.store.work()?.id ?? null),
       owner,
-      allowed: () => untracked(() => this.view()?.level.id === 'document'),
+      allowed: () => owner() !== null,
       add: (name, bytes) => {
         const document = owner();
         const work = this.store.work()?.id;
         if (!document || !work) return Promise.reject(new Error('no document is open'));
         return this.engine.importMedia(work, document, name, bytes);
+      },
+      attach: (name, bytes) => {
+        const document = owner();
+        const work = this.store.work()?.id;
+        if (!document || !work) return Promise.reject(new Error('no document is open'));
+        return this.engine.importAttachment(work, document, name, bytes);
       },
     };
   }
@@ -687,19 +716,28 @@ export class EditorPane {
     this.selection.set(null);
   }
 
+  /** «Añadir a una raíz» of the selection bar: nothing in the text changes, so a protected part takes it too. */
+  protected keepInRoot(): void {
+    const selection = this.prose?.rootSelection();
+    if (!selection) return;
+    this.listen.stop();
+    this.selection.set(null);
+    void this.addToRoot.open(selection);
+  }
+
   protected async markVoice(): Promise<void> {
     const selection = this.prose?.commentSelection();
     const work = this.store.work();
     const view = this.view();
     if (!selection || !work || !view) return;
     this.selection.set(null);
-    let message: string = this.voiceCopy.added;
     try {
       await this.engine.markVoice(work.id, view.id, selection.quote);
+      await this.voice.markedNow(selection);
+      return;
     } catch {
-      message = this.voiceCopy.markFailed;
+      this.voiceNotice.set(this.voiceCopy.markFailed);
     }
-    this.voiceNotice.set(message);
     this.noticeAction.set(null);
     clearTimeout(this.noticeTimer);
     this.noticeTimer = setTimeout(() => this.voiceNotice.set(null), 5000);
@@ -740,6 +778,14 @@ export class EditorPane {
     void this.listen.begin(prose, selectionOnly).then(() => {
       if (seen !== undefined) afterNextRender(() => this.keepSelectionInView(prose, seen), { injector: this.injector });
     });
+  }
+
+  /** A card grew or shrank over the text: while she writes in it, the line she is on stays where it was on the screen. */
+  protected keepLine(by: number): void {
+    afterNextRender(() => this.moved(), { injector: this.injector });
+    // Where the engine of the page holds what is on screen by itself, moving it again would be the jump.
+    if (CSS.supports('overflow-anchor', 'auto')) return;
+    if (this.host().nativeElement.contains(document.activeElement)) this.pane().nativeElement.scrollTop += by;
   }
 
   /** Scrolls the player's text so the selection the reading started on is as far down the screen as it was. */
@@ -789,6 +835,11 @@ export class EditorPane {
     if (event.target instanceof Element && event.target.closest('.vv-prose')) this.store.endResume();
   }
 
+  /** The text moved under the bar: by its scroll, or by the width its column has now. */
+  protected moved(): void {
+    if (this.selection()) this.positionSelection();
+  }
+
   protected positionSelection(): void {
     const prose = this.prose;
     const selected = prose?.selectionPoint();
@@ -796,11 +847,12 @@ export class EditorPane {
       this.selection.set(null);
       return;
     }
-    const pane = (this.listening() ? this.scroller() : this.pane()).nativeElement;
-    const rect = pane.getBoundingClientRect();
+    const area = (this.listening() ? this.scroller() : this.pane()).nativeElement.getBoundingClientRect();
     this.selection.set({
-      top: Math.max(0, selected.top - rect.top + pane.scrollTop - 38),
-      left: Math.max(0, Math.min(selected.left - rect.left, rect.width - (this.canListen() ? 298 : 202) - 96 - 140)),
+      ...selected,
+      floor: area.top,
+      // The words are out of sight: the bar waits for them to come back.
+      away: selected.bottom < area.top || selected.top > area.bottom,
       comment: Boolean(prose.commentSelection()),
       listen: Boolean(prose.listenSentences(prose.listenSelection()).length),
     });
@@ -815,14 +867,6 @@ export class EditorPane {
       if (this.practice.open() || !this.editorReady() || !this.prose || !work || !this.view() || this.reading()) return;
       onCleanup(this.spelling.refresh(this.prose, work.id, rules));
     });
-  }
-
-  protected replaceSpelled(target: SpellingTarget, text: string): void {
-    this.prose?.replaceSpelled(target, text);
-  }
-
-  protected focusProse(): void {
-    this.prose?.focusCaret();
   }
 
   private stop(): void {

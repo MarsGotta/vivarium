@@ -10,7 +10,6 @@ export type ShellAction =
   | 'newRoot'
   | 'review'
   | 'draft'
-  | 'check'
   | 'publish'
   | 'state'
   | 'outputs'
@@ -24,6 +23,7 @@ export type ShellAction =
   | 'navigator'
   | 'panel'
   | 'map'
+  | 'chat'
   | 'metrics';
 
 interface Entry {

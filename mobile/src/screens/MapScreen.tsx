@@ -13,7 +13,7 @@ import { useEngine } from '../lib/use-fresh';
 import { useReads } from '../lib/use-roots';
 import { useSpace } from '../lib/space-context';
 import { roots as copy } from '../model/copy';
-import { PANEL, panelPlacement, shellFor } from '../model/layout';
+import { PANEL, shellFor } from '../model/layout';
 import {
   centres,
   clampScale,
@@ -30,12 +30,15 @@ import {
   type PhoneMap,
 } from '../model/map';
 import { attempt, readEdge, readMap, readTogether, type RootsReads } from '../model/roots-reads';
+import { WideBar } from '../shell/bar';
 import { NavBar, PhoneScreen } from '../shell/phone';
+import { usePanelPlacement } from '../shell/side';
+import { LowSheet } from '../shell/touch-detail';
 import { Detail } from '../shell/wide';
 import { usePalette, withAlpha, type Palette } from '../theme/palette';
 import { Icon } from '../ui/Icon';
 import { Btn, Group, IconButton, Row, Sec } from '../ui/kit';
-import { BarTitle, DetailBar, Ini, Seg, tone } from '../ui/roots-kit';
+import { BarTitle, Ini, Seg, tone } from '../ui/roots-kit';
 import { openRoot } from './Roots';
 import { AppModal } from '../ui/modal';
 import { useInsets } from '../ui/insets';
@@ -350,27 +353,11 @@ function DetailBody({ detail, wide, onPickRoot }: { detail: DetailModel; wide: b
 }
 
 /** `.vm-sheet`: the detail of what was touched, rising from the bottom over the map, with no scrim. */
-function Sheet({ detail, onPickRoot }: { detail: DetailModel; onPickRoot: (id: string) => void }) {
-  const p = usePalette();
+function Sheet({ detail, onPickRoot, onClose }: { detail: DetailModel; onPickRoot: (id: string) => void; onClose: () => void }) {
   return (
-    <View
-      testID="map-sheet"
-      style={{
-        position: 'absolute',
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: p.raised,
-        borderTopLeftRadius: 14,
-        borderTopRightRadius: 14,
-        boxShadow: `0 -4px 20px -6px ${withAlpha(p.shadowRgb, 0.25)}`,
-      }}
-    >
-      <View style={{ width: 36, height: 5, borderRadius: 3, marginTop: 6, alignSelf: 'center', backgroundColor: p.line2 }} />
-      <View style={{ paddingTop: 12, paddingHorizontal: 16, paddingBottom: 34 }}>
-        <DetailBody detail={detail} wide={false} onPickRoot={onPickRoot} />
-      </View>
-    </View>
+    <LowSheet testID="map-sheet" onClose={onClose}>
+      <DetailBody detail={detail} wide={false} onPickRoot={onPickRoot} />
+    </LowSheet>
   );
 }
 
@@ -427,7 +414,7 @@ export function MapScreen() {
   const insets = useInsets();
   const wide = shellFor(width) === 'sidebar';
   /** The detail goes in the sheet over the map, not in the column beside it. */
-  const under = wide && panelPlacement(width) === 'over';
+  const under = usePanelPlacement() === 'over' && wide;
   const p = usePalette();
   const params = useLocalSearchParams<{ work?: string; centre?: string; mode?: string; edge?: string; group?: string }>();
   const reads = useReads();
@@ -501,13 +488,11 @@ export function MapScreen() {
   const resetKey = `${work}|${mode}|${around}|${group}|${room.width}x${room.height}|${[...filters].join()}|${suggestions}`;
   const canvas = (
     <View style={{ flex: 1 }} onLayout={onLayout}>
-      {drawing && drawing.nodes.length ? (
-        <Canvas drawing={drawing} selection={selection} onSelect={setSelection} room={room} mode={mode} resetKey={resetKey} />
-      ) : (
-        <Text style={{ padding: 28, textAlign: 'center', color: p.ink3 }}>{copy.map.nothing}</Text>
-      )}
+      {drawing && drawing.nodes.length ? <Canvas drawing={drawing} selection={selection} onSelect={setSelection} room={room} mode={mode} resetKey={resetKey} /> : null}
+      {/* Read and not measured yet is not «nothing»: the map is drawn in the next frame. */}
+      {!view || drawing?.nodes.length === 0 ? <Text style={{ padding: 28, textAlign: 'center', color: p.ink3 }}>{copy.map.nothing}</Text> : null}
       {/* The iPhone's sheet over the map, and an upright iPad's too: a column there would hide two thirds of the map. */}
-      {(!wide || under) && detail ? <Sheet detail={detail} onPickRoot={chooseAround} /> : null}
+      {(!wide || under) && detail ? <Sheet detail={detail} onPickRoot={chooseAround} onClose={() => setSelection(null)} /> : null}
     </View>
   );
   const filter = (
@@ -526,10 +511,12 @@ export function MapScreen() {
     return (
       <View style={{ flex: 1, flexDirection: 'row' }}>
         <Detail tone="paper" testID="mapa">
-          <DetailBar title={copy.mapTitle}>
-            <View style={{ width: 300 }}>{seg}</View>
+          <WideBar title={copy.mapTitle} panel={detail !== null && !under}>
+            {under ? null : <View style={{ width: 290 }}>{seg}</View>}
             <IconButton name="sliders-horizontal" label={copy.map.filter} onPress={() => setFilterOpen(true)} testID="map-filter-open" />
-          </DetailBar>
+          </WideBar>
+          {/* The bar of an upright iPad has no room for the switch beside the page's name: it goes under it, as on the iPhone. */}
+          {under ? <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>{seg}</View> : null}
           {canvas}
           {filter}
         </Detail>

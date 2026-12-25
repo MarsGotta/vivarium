@@ -1,0 +1,8 @@
+:host { display: flex; flex-direction: column; gap: 8px; padding-top: 16px; border-top: 1px solid var(--vv-line); }
+p, .vv-ar-lab { margin: 0; }
+.when { display: flex; align-items: center; gap: 8px; }
+.when b { flex: 1; font-weight: 600; }
+.field { width: 100%; min-height: 30px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--vv-line-2); border-radius: 8px; background: var(--vv-raised); font: inherit; color: inherit; }
+.field:focus-visible { outline: 2px solid var(--vv-moss); outline-offset: 1px; }
+.suggested { display: flex; flex-direction: column; padding: 4px; }
+.suggested:empty { display: none; }

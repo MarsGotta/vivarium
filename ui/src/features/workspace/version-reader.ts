@@ -3,19 +3,20 @@ import { KiButton, KiIcon } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { Reading } from '../../state/work.store';
 import { VersionProse } from './version-prose';
+import { Waits } from '../../shared/waits';
 
 /** A version of the branch read in place of the editor, as Versiones draws it: a bar with what it is, and its prose below. */
 @Component({
   selector: 'vv-version-reader',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, VersionProse],
+  imports: [KiButton, KiIcon, VersionProse, Waits],
   template: `
     <div class="version-bar" role="status">
       <ki-icon class="version-icon" name="history" aria-hidden="true" />
       <span class="version-text"><strong>{{ version().name }}</strong>{{ ' ' }}<span class="version-dim">· {{ copy.readOnly }}</span></span>
       <div class="grow"></div>
-      <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="back.emit()">{{ copy.back }}</ki-button>
-      <ki-button variant="primary" size="sm" [disabled]="version().issue === 'unreadable' || busy()" (click)="restore.emit()">{{ copy.restore }}</ki-button>
+      <ki-button variant="quaternary" size="sm" [waits]="busy()" (click)="back.emit()">{{ copy.back }}</ki-button>
+      <ki-button variant="primary" size="sm" [disabled]="version().issue === 'unreadable'" [waits]="busy()" (click)="restore.emit()">{{ copy.restore }}</ki-button>
     </div>
     <div class="version-body">
       <div class="version-column">

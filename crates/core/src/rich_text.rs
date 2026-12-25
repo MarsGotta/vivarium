@@ -23,6 +23,12 @@ fn collect<'a>(node: &'a Node, out: &mut Vec<&'a Text>) {
             }
         }
         Node::Quote { content, .. } => content.iter().for_each(|child| collect(child, out)),
+        Node::Details {
+            summary, content, ..
+        } => {
+            out.push(summary);
+            content.iter().for_each(|child| collect(child, out));
+        }
         Node::Table(Table { header, rows, .. }) => {
             out.extend(header);
             out.extend(rows.iter().flatten());
@@ -49,6 +55,12 @@ fn collect_mut<'a>(node: &'a mut Node, out: &mut Vec<&'a mut Text>) {
             }
         }
         Node::Quote { content, .. } => content.iter_mut().for_each(|child| collect_mut(child, out)),
+        Node::Details {
+            summary, content, ..
+        } => {
+            out.push(summary);
+            content.iter_mut().for_each(|child| collect_mut(child, out));
+        }
         Node::Table(Table { header, rows, .. }) => {
             out.extend(header.iter_mut());
             out.extend(rows.iter_mut().flatten());

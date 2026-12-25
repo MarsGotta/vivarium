@@ -5,13 +5,15 @@ use crate::shell;
 use tauri::State;
 use vivarium_engine::{
     ArchivedReceipt, Engine, LinkAt, MapEdgeDetail, MapPin, MapView, NewRelation, RootCatalogue,
-    RootContext, RootEdits, RootFill, RootKnowledge, RootMediaEdit, RootProposals, RootView,
-    Timeline,
+    RootContext, RootEdits, RootFieldEdit, RootFill, RootKnowledge, RootMediaEdit, RootProposals,
+    RootView, Timeline,
 };
 
 area! {
     list_roots,
     open_root,
+    peek_root,
+    set_root_fields,
     preview_root,
     create_root,
     save_root,
@@ -62,6 +64,25 @@ async fn list_roots(engine: State<'_, Engine>, work_id: String) -> Reply<RootCat
 #[tauri::command]
 async fn open_root(engine: State<'_, Engine>, work_id: String, root_id: String) -> Reply<RootView> {
     blocking(&engine, move |engine| engine.open_root(&work_id, &root_id)).await
+}
+
+#[tauri::command]
+async fn peek_root(engine: State<'_, Engine>, work_id: String, root_id: String) -> Reply<RootView> {
+    blocking(&engine, move |engine| engine.peek_root(&work_id, &root_id)).await
+}
+
+#[tauri::command]
+async fn set_root_fields(
+    engine: State<'_, Engine>,
+    work_id: String,
+    root_id: String,
+    base: String,
+    fields: Vec<RootFieldEdit>,
+) -> Reply<RootView> {
+    blocking(&engine, move |engine| {
+        engine.set_root_fields(&work_id, &root_id, &base, fields)
+    })
+    .await
 }
 
 #[tauri::command]

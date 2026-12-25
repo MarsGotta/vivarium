@@ -56,6 +56,6 @@ mod tests {
         let slot = Slot::new(Arc::new(Scope::for_test("branches/a.md", "a")));
         let other = slot.clone();
         other.set(Arc::new(Scope::for_test("branches/b.md", "b")));
-        assert_eq!(slot.get().branch.id, "branches/b.md");
+        assert_eq!(slot.get().part(), Some("branches/b.md"));
     }
 }

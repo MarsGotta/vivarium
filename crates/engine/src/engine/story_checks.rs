@@ -1,4 +1,4 @@
-//! What Comprobar and the scene popover ask about the scenes: the warnings about the story's time and
+//! What Revisar and the scene popover ask about the scenes: the warnings about the story's time and
 //! about who knows what, and the names a scene suggests for its data. Nothing here writes.
 
 use super::Engine;

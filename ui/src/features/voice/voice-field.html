@@ -1,0 +1,16 @@
+<div #editor class="vv-voice-text"></div>
+@if (notice(); as text) { <p class="vv-meta" role="status">{{ text }}</p> }
+@if (bar(); as at) {
+  <div class="vv-pop vv-voice-tools" role="toolbar" [style.top.px]="at.top" [style.left.px]="at.left">
+    @if (linking()) {
+      <form (submit)="link($event)">
+        <input type="url" [attr.aria-label]="copy.linkLabel" [placeholder]="copy.linkLabel" />
+      </form>
+    } @else {
+      <button type="button" [attr.aria-label]="copy.bold" (mousedown)="$event.preventDefault()" (click)="mark('bold')"><ki-icon name="bold" /></button>
+      <button type="button" [attr.aria-label]="copy.italic" (mousedown)="$event.preventDefault()" (click)="mark('italic')"><ki-icon name="italic" /></button>
+      <button type="button" [attr.aria-label]="copy.list" (mousedown)="$event.preventDefault()" (click)="list()"><ki-icon name="list" /></button>
+      <button type="button" [attr.aria-label]="copy.link" (mousedown)="$event.preventDefault()" (click)="linking.set(true)"><ki-icon name="link-2" /></button>
+    }
+  </div>
+}

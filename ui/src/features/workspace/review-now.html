@@ -1,0 +1,34 @@
+<section [attr.aria-label]="copy.heading">
+  @if (norm.at() !== null) {
+    <vv-review-steps />
+  } @else if (clear()) {
+    <div class="vv-review-line first">
+      <ki-icon name="check" class="done" aria-hidden="true" />
+      <span class="grow"><strong>{{ copy.heading }}</strong>&ngsp;<span class="vv-meta">{{ copy.clear }}</span></span>
+    </div>
+  } @else {
+    <h3 class="vv-review-h">{{ copy.heading }}<span class="vv-meta">{{ copy.withoutAi }}</span></h3>
+    <div class="row"><ki-icon name="spell-check" aria-hidden="true" />{{ copy.spelling }}<span class="n">{{ spelling() }}</span></div>
+    <div class="row"><ki-icon name="quote" aria-hidden="true" />{{ copy.marks }}<span class="n">{{ marks() }}</span></div>
+    <div class="row"><ki-icon name="user" aria-hidden="true" />{{ copy.names }}<span class="n">{{ namesLine() }}</span></div>
+    @if (norm.steps().length && norm.canFix()) {
+      <div class="actions">
+        @if (norm.plain().length) {
+          <ki-button variant="secondary" size="sm" [waits]="norm.fixing()" (click)="norm.fixAll()">{{ fixText() }}</ki-button>
+        }
+        <ki-button variant="quaternary" size="sm" [waits]="norm.fixing()" (click)="norm.oneByOne()">{{ copy.oneByOne }}</ki-button>
+      </div>
+    }
+  }
+  @if (norm.failed()) {
+    <p class="vv-meta unrecorded" role="status">{{ failed }}</p>
+  }
+  <vv-unknown-name-cards />
+  <vv-retired-cards />
+  <vv-story-warning-cards />
+  <vv-story-warnings />
+  @if (norm.unrecorded()) {
+    <p class="vv-meta unrecorded" role="status">{{ copy.unrecorded }}</p>
+  }
+  <vv-craft-card [craft]="norm.craft()" />
+</section>

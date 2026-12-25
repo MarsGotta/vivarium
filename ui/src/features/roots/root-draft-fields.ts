@@ -23,6 +23,13 @@ import { RootStore } from '../../state/root.store';
       display: contents;
     }
 
+    /* RaizNueva: the rows of the template are roomier, and what each field is for stands in the grey of a hint. */
+    dt, dd {
+      padding: 11px 0;
+      border-color: rgba(var(--vv-ink-rgb), 0.09);
+      color: var(--vv-ink-3);
+    }
+
     textarea {
       display: block;
       field-sizing: content;

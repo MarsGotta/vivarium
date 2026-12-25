@@ -397,7 +397,7 @@ fn mark(mark: &Mark) -> ViewMark {
 
 /// The notes of a view: the blocks at `indices`, as the editor shows them.
 fn notes(document: &Document, indices: &[usize]) -> Vec<Block> {
-    let shown = crate::engine::document_blocks_of(document);
+    let shown = crate::engine::blocks_of(document);
     indices
         .iter()
         .filter_map(|&index| shown.get(index).cloned())

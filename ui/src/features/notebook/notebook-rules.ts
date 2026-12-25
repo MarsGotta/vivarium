@@ -31,7 +31,7 @@ export function isDecision(entry: Pick<NotebookEntry, 'kind'>): boolean {
   return entry.kind === 'decision';
 }
 
-/** Whether Comprobar watches something for this entry, so that its page can say where it is still told. */
+/** Whether Revisar watches something for this entry, so that its page can say where it is still told. */
 export function isWatched(entry: Pick<NotebookEntry, 'kind' | 'phrases'>): boolean {
   return isDecision(entry) || entry.phrases.length > 0;
 }

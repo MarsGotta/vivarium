@@ -1,8 +1,10 @@
 <aside class="panel" [attr.aria-label]="norm.open() ? normHeading : copy.label">
   @if (mapDetail(); as detail) {
     <div class="map-detail"><ng-container *ngTemplateOutlet="detail" /></div>
+  } @else if (outside.shown() === 'list') {
+    <vv-outside-list (openText)="openText.emit($event)" />
   } @else if (norm.open()) {
-    <vv-check-panel />
+    <vv-review-panel />
   } @else {
     @if (tab() !== 'versiones') {
       <div class="tabs">

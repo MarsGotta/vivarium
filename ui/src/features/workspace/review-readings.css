@@ -1,0 +1,81 @@
+.option {
+  display: block;
+  padding: 8px 0;
+  border-top: 1px solid var(--vv-line);
+  --ki-checkbox-control-size: 15px;
+  --ki-checkbox-min-target: 18px;
+  --ki-checkbox-gap: 10px;
+  --ki-checkbox-radius: 4px;
+  --ki-checkbox-label-font-size: 13px;
+  --ki-checkbox-label-line-height: 18px;
+  --ki-checkbox-label-font-weight: 600;
+  --ki-checkbox-checked-rest-bg: var(--vv-moss);
+  --ki-checkbox-checked-hover-bg: var(--vv-moss);
+  --ki-checkbox-checked-active-bg: var(--vv-moss);
+}
+
+.option:first-child {
+  border-top: 0;
+}
+
+.option::part(help) {
+  margin: 0;
+  font-weight: 400;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--vv-ink-3);
+}
+
+.ask {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.ask ki-button,
+.last ki-button {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* What was found stays on one line; the names of the readings are the ones that wrap. */
+.grow ~ .vv-meta {
+  flex: none;
+  white-space: nowrap;
+}
+
+.needs {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--vv-ink-2);
+}
+
+.turning {
+  flex: none;
+  --ki-progress-circular-size: 14px;
+  --ki-progress-circular-track-width: 2px;
+}
+
+.next {
+  flex: none;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--vv-ink-4);
+  border-radius: 7px;
+}
+
+.found {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.found:hover {
+  color: var(--vv-moss);
+  text-decoration: underline;
+}

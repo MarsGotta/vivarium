@@ -1,7 +1,7 @@
 import { Extension } from '@tiptap/core';
 import type { Node as ProseNode } from '@tiptap/pm/model';
 import { type EditorState, Plugin, PluginKey, type Transaction } from '@tiptap/pm/state';
-import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
+import { Decoration, DecorationSet, type EditorProps, type EditorView } from '@tiptap/pm/view';
 import type { SpellingParagraph, SpellingRange } from '../engine/bindings';
 import { textPosition } from '../engine/offsets';
 import { BLOCK_ID, PARAGRAPH } from '../rules/blocks';
@@ -37,7 +37,8 @@ export interface SpellingTarget {
 }
 
 export const SpellingMarks = Extension.create<{
-  open: (target: SpellingTarget) => void;
+  /** Opens the phone's menu of a marked word; none on the Mac, where the menu of the text takes the word itself. */
+  open: ((target: SpellingTarget) => void) | null;
   /** A touch screen has no right click: pressing a marked word opens the menu as well. The desktop leaves it off. */
   tap?: boolean;
 }>({
@@ -53,16 +54,23 @@ export const SpellingMarks = Extension.create<{
         },
         props: {
           decorations: (state) => SPELLING_KEY.getState(state)?.decorations,
-          handleDOMEvents: {
-            contextmenu: (view, event) => openFromMark(view, event, open),
-            ...(tap ? { click: (view: EditorView, event: MouseEvent) => openFromMark(view, event, open) } : {}),
-          },
-          handleKeyDown: (view, event) => openAtCaret(view, event, open),
+          ...(open ? opening(open, tap ?? false) : {}),
         },
       }),
     ];
   },
 });
+
+/** What opens the phone's menu of a marked word: a press on it, or the keyboard with the caret in it. */
+function opening(open: (target: SpellingTarget) => void, tap: boolean): EditorProps {
+  return {
+    handleDOMEvents: {
+      contextmenu: (view, event) => openFromMark(view, event, open),
+      ...(tap ? { click: (view: EditorView, event: MouseEvent) => openFromMark(view, event, open) } : {}),
+    },
+    handleKeyDown: (view, event) => openAtCaret(view, event, open),
+  };
+}
 
 function openFromMark(view: EditorView, event: MouseEvent, open: (target: SpellingTarget) => void): boolean {
   const mark = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-spelling]') : null;

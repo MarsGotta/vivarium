@@ -46,6 +46,8 @@
 }
 
 .root-menu {
+  /* It hangs from the group's heading, whose weight and case are not its own (MenusRaices). */
+  font-weight: 400;
   position: fixed;
   width: 246px;
   z-index: 4;

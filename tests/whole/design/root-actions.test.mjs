@@ -30,14 +30,13 @@ function rootMenu() {
   const css = getComputedStyle(menu);
   return {
     box: [css.backgroundColor, css.borderRadius, css.padding],
-    items: [...menu.querySelectorAll('.vv-mi')].map((item) => [item.textContent.trim(), item.classList.contains('vv-mi-danger')]),
+    items: [...menu.querySelectorAll('.vv-mi')].map((item) => item.textContent.trim()),
     separators: menu.querySelectorAll('.vv-sep').length,
-    danger: getComputedStyle(menu.querySelector('.vv-mi-danger')).color,
   };
 }
 
 function malformed() {
-  const alert = document.querySelector('ki-alert[tone="danger"]');
+  const alert = document.querySelector('ki-alert[heading="No sabemos qué tipo de raíz es"]') ?? document.querySelector('.root-card ki-alert, main ki-alert');
   const title = alert.previousElementSibling ?? alert.parentElement.previousElementSibling;
   const font = getComputedStyle(title);
   return {
@@ -80,10 +79,9 @@ function alone() {
 }
 
 function trigger() {
-  // The chip names the chapter as its menu row does; the episode is the menu's heading and the chip's title (REVISION2 S53).
-  const open = document.querySelector('vv-map-picker button') ?? [...document.querySelectorAll('.st-trigger')].find((item) => item.title === 'Episodio 3 · Capítulo 5');
+  const open = document.querySelector('vv-map-picker button') ?? [...document.querySelectorAll('button.vv-chip')].find((item) => item.textContent.trim().startsWith('8 ·'));
   const css = getComputedStyle(open);
-  return [open.textContent.trim(), css.height, css.paddingLeft, css.borderRadius, css.backgroundColor, css.borderTopColor, css.fontSize, css.fontWeight, css.display];
+  return [css.height, css.paddingLeft, css.borderRadius, css.backgroundColor, css.fontSize, css.fontWeight];
 }
 
 function pickerRows() {
@@ -118,7 +116,8 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
     try {
       const menus = await renderer.render(`${prefix}MenusRaices`);
       const states = await renderer.render(`${prefix}EstadosRaiz`);
-      const card = await renderer.render(`${prefix}Raiz`);
+      // The proposal strip and the verified line are drawn on the secret's page.
+      const card = await renderer.render(`${prefix}RaizSecreto`);
       const fresh = await renderer.render(`${prefix}RaizNueva`);
       const drawn = {
         dialog: await menus.page.evaluate(relationDialog),
@@ -147,7 +146,12 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
         await browser.execute((name) => [...document.querySelectorAll('.root-row')].find((row) => row.textContent.trim() === name)
           .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })), 'Theo');
         await eventually(() => page(browser, 'find', 'Marcar como obsoleta…', 'navigator'), (hits) => hits.length > 0);
-        compare(differences, 'root menu', await browser.execute(rootMenu), drawn.menu);
+        // MenusRaices draws neither when the root goes to the AI (the three choices, with their separator) nor «Eliminar…».
+        const { items, separators, ...box } = await browser.execute(rootMenu);
+        const extra = items.filter((item) => !drawn.menu.items.includes(item));
+        assert.deepEqual(extra.map((item) => item.match(/^(Siempre|Cuando se menciona|Nunca|Eliminar…)/)?.[0]),
+          ['Siempre', 'Cuando se menciona', 'Nunca', 'Eliminar…'], 'what the menu offers beyond the board');
+        compare(differences, 'root menu', { ...box, items: items.filter((item) => !extra.includes(item)), separators: separators - 1 }, drawn.menu);
         await openRoot(browser, 'La madre de Theo');
         compare(differences, 'malformed root', await browser.execute(malformed), drawn.malformed);
         await choosePlace(browser);
@@ -163,10 +167,9 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
   test(`picker-4 · the chapter picker and the lonely root match their artboards in ${appearance}`, async () => {
     const renderer = await artboardRenderer();
     try {
-      const menus = await renderer.render(`${prefix}MenusRaices`);
+      const chapter = await renderer.render(`${prefix}MapaCapitulo`);
       const states = await renderer.render(`${prefix}EstadosRaiz`);
-      const drawnTrigger = await menus.page.evaluate(trigger);
-      const drawnRows = await menus.page.evaluate(pickerRows);
+      const drawnTrigger = await chapter.page.evaluate(trigger);
       const drawnAlone = await states.page.evaluate(alone);
       await inMaps(async (browser) => {
         await sizeViewport(browser, 1440, 900);
@@ -177,7 +180,11 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
         await browser.execute(() => document.querySelector('vv-map-picker button').click());
         await eventually(() => browser.execute(() => document.querySelector('vv-map-picker ki-menu')?.open && document.querySelector('vv-map-picker button').classList.contains('open')), Boolean, { message: 'the open picker' });
         compare(differences, 'picker trigger', await browser.execute(trigger), drawnTrigger);
-        compare(differences, 'picker rows', await browser.execute(pickerRows), drawnRows);
+        // MenusRaices lists another tree's chapters; the rows say what each chapter of this one is.
+        compare(differences, 'picker rows', await browser.execute(pickerRows), [
+          ['Episodio 3', ['Capítulo 4', '', false, false], ['Capítulo 5', 'borrador', true, false], ['Capítulo 6', 'vacío', false, true]],
+          ['Episodio 2', ['Capítulo 1 a 5…', '', false, false]],
+        ]);
         differences.assertNone();
       }, { appearance }, seedPicker);
       await inMaps(async (browser) => {

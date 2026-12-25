@@ -19,7 +19,7 @@ use crate::store::{self, Change, Directory, Store};
 const ARCHIVE: &str = "archive";
 /// Roots the author archived on purpose (a replaced profile) are not offered back.
 const ARCHIVED_ROOTS: &str = "archive/roots";
-const DISMISSED: &str = ".vivarium/archived-roots-dismissed.json";
+pub(crate) const DISMISSED: &str = ".vivarium/archived-roots-dismissed.json";
 /// A note longer than this is not read for its type: it is a document, not a note.
 const LONGEST: usize = 1 << 20;
 /// How much of a note's header the proposal shows as raw text.
@@ -133,6 +133,9 @@ fn walk(work: &Directory, folder: &Path, files: &mut Vec<PathBuf>) {
             continue;
         };
         let path = folder.join(name);
+        if name.ends_with(".assets") {
+            continue; // The files a note keeps beside it: whatever they say, they are no notes of the archive.
+        }
         if is_folder {
             walk(work, &path, files);
         } else if Path::new(name).extension().is_some_and(|ext| ext == "md") {

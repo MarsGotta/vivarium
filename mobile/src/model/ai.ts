@@ -4,8 +4,9 @@
 // Jest runs it without the phone.
 import { es, fill } from '@ui/copy/es';
 import { citationsOf, firstWords } from '@ui/rules/chat-places';
-import type { CanonDocumentView, ChatProposal, ChatStage, ChatTurn, Conversation, CycleClose, DraftState, Effort, ReviewStage, SpellingSettings, Task, TaskRoute } from '@engine/bindings';
+import type { CanonDocumentView, ChatProposal, ChatStage, ChatTurn, Conversation, CycleClose, DraftState, Effort, ReviewStage, SecondReadingRun, SecondReadingState, SpellingSettings, Task, TaskRoute, VoicePending } from '@engine/bindings';
 
+import type { ReadingNews } from './check';
 import { ai, sync } from './copy';
 import type { LinkState, MacFacts } from './link';
 
@@ -16,9 +17,11 @@ export type AiReply =
   | { readonly type: 'conversations'; readonly items: readonly Conversation[] }
   | { readonly type: 'conversation'; readonly conversation: Conversation }
   | { readonly type: 'stopped' }
+  | ({ readonly type: 'reading' } & ReadingNews)
   | { readonly type: 'draft'; readonly state: DraftState }
-  | { readonly type: 'polish'; readonly polish: boolean }
+  | { readonly type: 'polish'; readonly polish: boolean; readonly pending?: readonly VoicePending[] }
   | { readonly type: 'attribution'; readonly version: number; readonly running: boolean; readonly stage: ReviewStage | null; readonly view: CanonDocumentView }
+  | { readonly type: 'secondReading'; readonly enabled: boolean; readonly offer: SecondReadingState | null; readonly run: SecondReadingRun | null }
   | { readonly type: 'models'; readonly routes: readonly TaskRoute[] }
   | { readonly type: 'spelling'; readonly settings: SpellingSettings }
   | { readonly type: 'close'; readonly running: boolean; readonly stage: ReviewStage | null; readonly close: CycleClose }
@@ -152,6 +155,8 @@ export interface TurnView {
   readonly quote: string | null;
   /** «Leyendo: …» while it reads, «Leyó: …» after. */
   readonly reading: string | null;
+  /** «Ha leído: …»: the same once it ended, as the chat at the whole screen says it (`iPadChatPantalla`). */
+  readonly hasRead: string | null;
   readonly answer: string;
   readonly thinking: boolean;
   /** What a stage that did not end well says. */
@@ -191,6 +196,7 @@ export function turnView(turn: ChatTurn): TurnView {
     question: turn.question,
     quote: turn.quote,
     reading: context ? fill(thinking ? es.chat.reading : es.chat.read, { context }) : null,
+    hasRead: context && !thinking ? fill(es.chat.whole.read, { context }) : null,
     answer: turn.answer,
     thinking,
     note: stageNote(turn.stage),

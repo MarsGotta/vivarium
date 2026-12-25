@@ -1,0 +1,15 @@
+:host { display: flex; flex: 1 1 auto; min-height: 0; min-width: 0; }
+nav { flex: none; width: 320px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 20px 14px; background: var(--vv-window); border-right: 1px solid var(--vv-line); overflow-y: auto; }
+@media (max-width: 900px) { nav { width: 220px; } }
+ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+li.over { box-shadow: 0 -2px 0 var(--vv-moss); }
+.vz-li { position: relative; display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 9px 10px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 13px; line-height: 19px; color: var(--vv-ink); text-align: left; cursor: pointer; }
+.vz-li[aria-current] { background: var(--vv-moss-tint); color: var(--vv-moss-ink); font-weight: 600; }
+.vz-li span { min-width: 0; }
+.vz-li small { display: block; font-size: 12px; line-height: 17px; font-weight: 400; color: var(--vv-ink-3); }
+.vz-li > ki-icon { width: 14px; height: 14px; margin-top: 3px; color: var(--vv-ink-3); flex: none; }
+.add { align-self: flex-start; }
+.kept { font-size: 13px; line-height: 20px; color: var(--vv-ink-2); }
+.kept p { margin: 0 0 6px; }
+.hint { margin: auto 4px 0; }
+.open { flex: 1 1 auto; min-width: 0; overflow-y: auto; background: var(--vv-paper); }

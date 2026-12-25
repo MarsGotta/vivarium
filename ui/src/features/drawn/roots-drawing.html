@@ -1,0 +1,37 @@
+@if (unresolved()) {
+  <pre class="words"><code>{{ text() }}</code></pre>
+} @else {
+  <div class="view">
+    <div class="body">
+      @if (type(); as type) {
+        <header>
+          <ki-icon name="database" aria-hidden="true" />
+          <span class="of">{{ type.plural }}</span>
+          @if (!locked()) {
+            <button type="button" class="vv-chip form" [id]="formId">{{ words.forms[fence()!.form] }}<ki-icon name="chevron-down" aria-hidden="true" /></button>
+            <ki-menu [anchor]="formId" [label]="words.whichForm" (ki-select)="chose($event)">
+              @for (form of forms; track form) { <ki-menu-item type="radio" [value]="form" [checked]="form === fence()!.form">{{ words.forms[form] }}</ki-menu-item> }
+            </ki-menu>
+          }
+        </header>
+      }
+      @if (waiting()) {
+        <vv-wait shape="entries" [label]="words.blocks.view.label" [failed]="failed()" (retry)="again()" />
+      } @else {
+        @switch (fence()!.form) {
+          @case ('tabla') { <vv-roots-table [lines]="lines()" [label]="type()!.plural" [locked]="locked()" (chosen)="choose($event)" (opened)="go($event)" (revised)="revise($event)" /> }
+          @case ('tablero') { <vv-roots-board [columns]="columns()" [label]="type()!.plural" (chosen)="choose($event)" (opened)="go($event)" (moved)="moved($event)" /> }
+          @case ('galeria') { <vv-roots-gallery [lines]="lines()" (chosen)="choose($event)" (opened)="go($event)" /> }
+          @case ('calendario') { <vv-roots-calendar [lines]="lines()" (chosen)="choose($event)" /> }
+        }
+      }
+    </div>
+    @if (selected(); as line) {
+      <vv-side [heading]="line.name" [over]="type()!.label" (closed)="choose(null)" (went)="go(line.id)">
+        <p [hidden]="!line.value"><span class="vv-meta">{{ line.label }}</span><br />{{ line.value }}</p>
+        <p class="vv-meta">{{ line.state }}</p>
+        <ki-button variant="secondary" size="sm" (click)="go(line.id)">{{ openWords }}</ki-button>
+      </vv-side>
+    }
+  </div>
+}

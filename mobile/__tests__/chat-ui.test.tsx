@@ -60,6 +60,7 @@ function draw(chat: ChatController): renderer.ReactTestRenderer {
   return tree;
 }
 const byId = (tree: renderer.ReactTestRenderer, id: string) => tree.root.findAll((node) => node.props.testID === id && typeof node.type !== 'string');
+const press = (tree: renderer.ReactTestRenderer, id: string) => act(() => tree.root.findAll((node) => node.props.testID === id && typeof node.props.onPress === 'function')[0]!.props.onPress());
 const texts = (tree: renderer.ReactTestRenderer) => tree.root.findAll((node) => String(node.type) === 'Text').map((node) => node.children.join(''));
 
 describe('the chat sheet', () => {
@@ -77,11 +78,11 @@ describe('the chat sheet', () => {
   it('applies by asking the Mac with the proposal, and sets aside with the reason she wrote', () => {
     const chat = controller();
     const tree = draw(chat);
-    act(() => byId(tree, 'proposal-apply-p1')[0].props.onPress());
+    press(tree, 'proposal-apply-p1');
     expect(chat.decide).toHaveBeenCalledWith(expect.objectContaining({ id: 'p1', replacement: proposal.replacement }), 'apply');
-    act(() => byId(tree, 'proposal-aside-p1')[0].props.onPress());
+    press(tree, 'proposal-aside-p1');
     act(() => byId(tree, 'proposal-reason-p1')[0].props.onChangeText('Prefiero otra cosa'));
-    act(() => byId(tree, 'proposal-confirm-p1')[0].props.onPress());
+    press(tree, 'proposal-confirm-p1');
     expect(chat.decide).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'p1' }), { reject: 'Prefiero otra cosa' });
   });
   it('says what a decided proposal did and offers nothing more', () => {
@@ -97,14 +98,14 @@ describe('the chat sheet', () => {
     expect(texts(tree)).toContain('Pregunta mientras no estás');
     expect(texts(tree)).toContain('Esperando a tu Mac');
     act(() => byId(tree, 'chat-input')[0].props.onChangeText('Otra cosa'));
-    act(() => byId(tree, 'chat-send')[0].props.onPress());
+    press(tree, 'chat-send');
     expect(chat.send).toHaveBeenCalledWith('Otra cosa', null);
   });
   it('shows the run while the Mac writes it, with a way to stop it', () => {
     const chat = controller({ current: conversation('thinking'), running: true });
     const tree = draw(chat);
     expect(texts(tree).some((line) => line.startsWith('Leyendo:'))).toBe(true);
-    act(() => byId(tree, 'chat-stop')[0].props.onPress());
+    press(tree, 'chat-stop');
     expect(chat.stop).toHaveBeenCalled();
   });
 });

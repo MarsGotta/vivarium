@@ -3,17 +3,23 @@ import { KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { TimelineScene } from '../../engine/bindings';
 import type { PlacedScene, TimelineLayout } from '../../rules/timeline';
+import type { TimelineTips } from '../../rules/timeline-tips';
+import { Opens } from '../../shared/opens';
+import { Tip } from '../../shared/tip';
+import type { Selection } from './selection';
 
-/** The scenes of each part, in a lane under it: when and where each happens, and a calm mark when Comprobar has something to ask. */
+/** The scenes of each part, in a lane under it: when and where each happens, and a calm mark when Revisar has something to ask. */
 @Component({
   selector: 'vv-timeline-scenes',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon],
+  imports: [KiIcon, Opens, Tip],
   templateUrl: './scenes.html',
   styleUrl: './scenes.css',
 })
 export class TimelineScenes {
   readonly layout = input.required<TimelineLayout>();
+  readonly tips = input.required<TimelineTips>();
+  readonly picked = output<Selection>();
   readonly openPart = output<string>();
   protected readonly copy = es.storyChecks.timeline;
 
@@ -24,11 +30,5 @@ export class TimelineScenes {
   protected label(placed: PlacedScene): string {
     const base = fill(this.copy.sceneLabel, { n: String(placed.scene.index + 1), part: placed.partLabel, when: this.when(placed.scene) });
     return placed.scene.warned ? `${base}. ${this.copy.warned}` : base;
-  }
-
-  protected title(placed: PlacedScene): string {
-    const scene = placed.scene;
-    const parts = [this.when(scene), scene.place, scene.present.join(', ')].filter((text) => text);
-    return parts.join(' · ');
   }
 }

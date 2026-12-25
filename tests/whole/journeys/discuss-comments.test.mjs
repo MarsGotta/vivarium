@@ -1,10 +1,12 @@
+// On 24 December 2026 «Revisar» and «Comprobar» became one (documento.md, P8): the comments are grouped by reading
+// («Historia», «Escritura», «Corrección») and the readings replaced the lenses of the old dialog.
 // gdd:discuss-1, discuss-2, discuss-3, discuss-4, discuss-5, discuss-6
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
-import { fakeClaude, goToReview, QUOTE, waitForText } from '../support/claude-review.mjs';
+import { fakeClaude, goToReview, pressRead, QUOTE, waitForRead, waitForText } from '../support/claude-review.mjs';
 import { SETTINGS_FILE } from '../support/appearance.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { DECISIONS, LEAVES, makeReviewSpace, openComments, reviewComment, seedComments } from '../support/review-comments.mjs';
@@ -210,57 +212,58 @@ test('discuss-3 · label and status filters intersect', () => visit('success', a
     reviewComment(body, QUOTE, { status: 'accepted' }),
   ]);
   const browser = await open();
-  await waitForText(browser, 'Norma', 'panel');
-  await click(browser, 'Norma');
+  // A comment labelled «norma» is of the reading «Corrección».
+  const group = (name) => browser.execute((wanted) => [...document.querySelectorAll('vv-comment-panel .vv-chip')]
+    .find((chip) => chip.textContent.trim().startsWith(wanted)).click(), name);
+  await waitForText(browser, 'Corrección · ', 'panel');
+  await group('Corrección');
   const cards = () => browser.execute(() => [...document.querySelectorAll('vv-comment-card')].map((card) =>
     [card.querySelector('ki-badge').textContent.trim(), card.querySelector('.review-byline').textContent.trim()]));
   assert.equal((await cards()).length, 1);
   await waitForText(browser, 'Norma abierta', 'panel');
   await click(browser, '1 comentario suelto: su fragmento ya no está');
   await waitForText(browser, 'Norma suelta', 'panel');
-  await click(browser, 'Norma');
+  await group('Corrección');
   await click(browser, 'Resueltos');
   await click(browser, 'Resueltos');
-  assert.deepEqual(await cards(), [['Norma', 'Rechazado']]);
+  assert.deepEqual(await cards(), [['Corrección', 'Rechazado']]);
   assert.equal(await browser.execute(() => document.querySelector('.review-loose')), null);
-  assert.deepEqual(await browser.execute(() => [...document.querySelectorAll('vv-comment-panel ki-button[toggle]')]
-    .filter((button) => button.selected).map((button) => button.textContent.trim())), ['Norma', 'Resueltos']);
-  await click(browser, 'Todas');
+  // EstadosRevision.dc.html: the state is chosen with chips, like the labels.
+  assert.deepEqual(await browser.execute(() => [...document.querySelectorAll('vv-comment-panel .vv-chip[aria-pressed="true"]')]
+    .map((chip) => chip.textContent.trim().split(' · ')[0])), ['Corrección', 'Resueltos']);
+  await click(browser, 'Todos');
   assert.equal((await cards()).length, 2);
   await click(browser, 'Abiertos');
   await waitForText(browser, 'Voz abierta', 'panel');
   await waitForText(browser, 'Norma abierta', 'panel');
 }));
 
-test('discuss-4 · four lenses start checked, the norm lens is left to the check, and only checked lenses reach Claude', () => visit('success', async ({ fake, open }) => {
+/** Unmarks «Historia», which leaves the writing reading alone, and asks for it. */
+async function readWriting(browser) {
+  await goToReview(browser);
+  await browser.execute(() => document.querySelector('vv-review-readings ki-checkbox').shadowRoot.querySelector('input').click());
+  await pressRead(browser);
+}
+
+test('discuss-4 · «Corrección» starts unmarked, and only the marked readings reach Claude', () => visit('success', async ({ fake, open }) => {
   const browser = await open();
   await goToReview(browser);
-  assert.deepEqual(await browser.execute(() => [...document.querySelectorAll('ki-dialog[open] ki-checkbox')].map((lens) =>
-    [lens.textContent.trim(), lens.checked])), // Owner decision of 2026-12-11: the dialog follows the canvas (EstadosRevision): «Norma · se hace al comprobar» starts unchecked.
-    [['Oficio', true], ['Voz', true], ['Tono', true], ['Continuidad', true], ['Norma · se hace al comprobar', false]]);
-  await browser.execute(() => {
-    const tone = [...document.querySelectorAll('ki-dialog[open] ki-checkbox')].find((item) => item.textContent.trim() === 'Tono');
-    tone.shadowRoot.querySelector('input').click();
-  });
-  await page(browser, 'click', 'Revisar', 'dialog');
-  await waitForText(browser, 'Revisión terminada');
-  assert.deepEqual(JSON.parse(fake.read('lenses')), ['craft', 'voice', 'continuity']);
+  assert.deepEqual(await browser.execute(() => [...document.querySelectorAll('vv-review-readings ki-checkbox')].map((box) =>
+    [box.textContent.trim(), box.checked])), [['Historia', true], ['Escritura', true], ['Corrección', false]]);
+  await readWriting(browser);
+  await waitForRead(browser);
+  const lenses = JSON.parse(fake.read('lenses'));
+  assert.ok(lenses.includes('craft') && !lenses.includes('continuity') && !lenses.includes('norm'), lenses.join());
 }));
 
-test('discuss-4 · a voice-only review cannot save a norm comment', () => visit('unchecked-lens', async ({ space, fake, open }) => {
+test('discuss-4 · a writing reading cannot save a norm comment', () => visit('unchecked-lens', async ({ space, fake, open }) => {
   const browser = await open();
-  await goToReview(browser);
-  await browser.execute(() => {
-    for (const lens of document.querySelectorAll('ki-dialog[open] ki-checkbox')) {
-      if (lens.textContent.trim() !== 'Voz' && lens.checked) lens.shadowRoot.querySelector('input').click();
-    }
-  });
-  await page(browser, 'click', 'Revisar', 'dialog');
-  // The comment is refused with its reason and the review goes on: one refusal does not spoil the rest.
-  await waitForText(browser, 'Revisión terminada');
+  await readWriting(browser);
+  // The comment is refused with its reason and the reading goes on: one refusal does not spoil the rest.
+  await waitForRead(browser);
   assert.equal(JSON.parse(fake.read('unchecked-lens')), true);
   assert.deepEqual(JSON.parse(fake.read('criteria')), { voice: true, norm: false });
-  assert.deepEqual(leaves(space).map(({ label }) => label), ['voz']);
+  assert.deepEqual(leaves(space).map(({ label }) => label), ['oficio']);
 }));
 
 for (const outcome of ['discuss-invalid', 'discuss-stdout', 'discuss-interrupted']) {
@@ -274,7 +277,7 @@ for (const outcome of ['discuss-invalid', 'discuss-stdout', 'discuss-interrupted
     const before = bytes(space, PART_2);
     const browser = await open();
     await reply(browser, REPLY);
-    await waitForText(browser, 'Reintentar', 'panel');
+    await waitForText(browser, 'Volver a intentarlo', 'panel');
     const [saved, ...unrelated] = leaves(space);
     if (other) assert.deepEqual(JSON.parse(fake.read('isolation')), { reply: true, proposal: true });
     assert.deepEqual(unrelated, other ? [other] : []);
@@ -283,7 +286,7 @@ for (const outcome of ['discuss-invalid', 'discuss-stdout', 'discuss-interrupted
     assert.deepEqual(bytes(space, PART_2), before);
 
     fake.set('connected', 'discuss');
-    await click(browser, 'Reintentar');
+    await click(browser, 'Volver a intentarlo');
     await proposal(browser);
     assert.deepEqual(leaves(space)[0].thread.map(({ text }) => text), [REPLY, ANSWER]);
     assert.deepEqual(leaves(space).slice(1), other ? [other] : []);

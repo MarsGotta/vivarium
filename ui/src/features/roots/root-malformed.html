@@ -1,6 +1,6 @@
-<ki-alert tone="danger" [heading]="copy.malformed">{{ fault() === 'unreadable' ? copy.unreadableDetail : copy.malformedDetail }}
+<ki-alert tone="warning" [heading]="copy.malformed">{{ fault() === 'unreadable' ? copy.unreadableDetail : copy.malformedDetail }}
   @if (fault() === 'missingType') {
-    <ki-button slot="actions" id="root-type-trigger" variant="primary" size="sm" [disabled]="roots.busy()">{{ copy.chooseType }}</ki-button>
+    <ki-button slot="actions" id="root-type-trigger" variant="primary" size="sm" [waits]="roots.busy()">{{ copy.chooseType }}</ki-button>
   }
   <ki-button slot="actions" variant="quaternary" size="sm" (click)="openFile()">{{ copy.openFile }}</ki-button>
 </ki-alert>

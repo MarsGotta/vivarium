@@ -5,15 +5,15 @@
     <span class="crumb-separator">/</span>
     <span class="crumb-here">{{ title() }}</span>
     <div class="grow" data-tauri-drag-region></div>
+    @if (mode(); as current) {
+      @if (practice.view()?.exists) {
+        <vv-view-toggle [look]="current" (changed)="chooseMode($event)" />
+      }
+    }
   </header>
 }
 <main [class.framed]="framed()">
   <div class="content" [class.vista]="vista()">
-    @if (mode(); as current) {
-      @if (practice.view()?.exists) {
-        <vv-view-toggle class="doc-toggle" [mode]="current" (changed)="chooseMode($event)" />
-      }
-    }
     <!-- The guide's Vista draws its own head (DocGuia); its text and the log keep the page's line. -->
     <p class="vv-doc-eyebrow eyebrow" [class.aside]="vista()">{{ author() }} · {{ title() }}</p>
     @if (practice.failed()) {
@@ -55,4 +55,3 @@
     }
   </div>
 </main>
-<vv-spelling-menu (restoreFocus)="focusProse()" (replace)="replaceSpelled($event.target, $event.text)" />

@@ -527,6 +527,15 @@ impl<'a> RootHeader<'a> {
         self.check(key, &yaml, |header| header.text(key) == Some(word))
     }
 
+    /// Turns a draft root firm, keeping the quotes and the comment of its status. `None` when it is
+    /// not a draft.
+    #[must_use]
+    pub fn firmed(&self) -> Option<String> {
+        (self.status() == "draft")
+            .then(|| self.with_word("status", "stable"))
+            .flatten()
+    }
+
     /// Turns the root obsolete, remembering the status it had and, when given, what replaces it.
     #[must_use]
     pub fn deprecated(&self, replacement: Option<&str>) -> Option<String> {

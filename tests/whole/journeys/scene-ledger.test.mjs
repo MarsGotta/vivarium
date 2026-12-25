@@ -2,8 +2,9 @@
 // (@assumed, owner decision of 2026-12-12)
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { withConsistency, openPart2, waitForCheck } from '../support/consistency.mjs';
-import { pressComprobar, waitForResult } from '../support/norm.mjs';
+import { readHistory, waitForRead } from '../support/claude-review.mjs';
+import { withConsistency, openPart2 } from '../support/consistency.mjs';
+import { pressReview, waitForResult } from '../support/norm.mjs';
 import { byKind, checked, SCENES, storyApp, storySpace } from '../support/scene-story.mjs';
 import { eventually, page } from '../support/ui.mjs';
 
@@ -35,7 +36,7 @@ test('scene-ledger-6 · a line whose speaker the text does not name raises nothi
   const body = '<!-- scene: sc1 -->\n\n—¿Dónde están las cartas?\n\n—Ven, Ris —dijo, mirando a Theo.\n\n—Dame el fajo —le dijo a Iris.\n\nMara dijo que Ris no volvería.\n';
   const space = storySpace(t, { body });
   const { browser } = await storyApp(t, space, undefined, 'Dónde están las cartas');
-  await pressComprobar(browser);
+  await pressReview(browser);
   await waitForResult(browser);
   await new Promise((resolve) => setTimeout(resolve, 600));
   assert.deepEqual(await browser.execute(() => document.querySelectorAll('vv-story-warning-card').length), 0);
@@ -55,8 +56,10 @@ test('scene-ledger-3 · the nickname field is in the character form with a row f
 test('scene-ledger-7 · the consistency check reads the warnings and the ledger at a scene through the tools', () =>
   withConsistency({ kind: 'knowledge', codex: 'signedOut' }, async (browser, fake) => {
     await openPart2(browser);
-    await pressComprobar(browser);
-    await waitForCheck(browser, 'contradice una raíz');
+    // On 24 December 2026 «Revisar» and «Comprobar» became one (documento.md, P8): the consistency check is «Historia»,
+    // asked for with «Leer la parte»; only it is marked here.
+    await readHistory(browser);
+    await waitForRead(browser);
     const story = JSON.parse(fake.read('claude-story'));
     assert.ok(Array.isArray(story.sceneChecks.warnings), 'read_scene_checks answered');
     assert.ok(Array.isArray(story.sceneChecks.storyOrder));

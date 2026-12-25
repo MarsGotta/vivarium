@@ -4,13 +4,17 @@ use super::{Reply, blocking};
 use crate::{author_folder, shell};
 use tauri::{AppHandle, State};
 use vivarium_engine::{
-    Calendar, Engine, EngineError, OutputsReceipt, PublicationChange, StateReceipt, UnlockReceipt,
+    Calendar, Deliveries, DeliveryMove, Engine, EngineError, OutputsReceipt, PublicationChange,
+    StateReceipt, Undoable, UnlockReceipt,
 };
 
 area! {
     set_branch_state,
     unlock_branch,
     work_calendar,
+    deliveries,
+    change_deliveries,
+    take_back,
     outputs_folder,
     choose_outputs_folder,
     write_outputs,
@@ -48,6 +52,31 @@ async fn unlock_branch(
 #[tauri::command]
 async fn work_calendar(engine: State<'_, Engine>, work_id: String) -> Reply<Calendar> {
     blocking(&engine, move |engine| engine.work_calendar(&work_id)).await
+}
+
+/// The publishable parts of a work as Entregas shows them.
+#[tauri::command]
+async fn deliveries(engine: State<'_, Engine>, work_id: String) -> Reply<Deliveries> {
+    blocking(&engine, move |engine| engine.deliveries(&work_id)).await
+}
+
+/// Gives, moves or takes away days, approves or marks as published.
+#[tauri::command]
+async fn change_deliveries(
+    engine: State<'_, Engine>,
+    work_id: String,
+    moves: Vec<DeliveryMove>,
+) -> Reply<Undoable> {
+    blocking(&engine, move |engine| {
+        engine.change_deliveries(&work_id, &moves)
+    })
+    .await
+}
+
+/// Puts back the bytes there were before a change.
+#[tauri::command]
+async fn take_back(engine: State<'_, Engine>, work_id: String, token: String) -> Reply<()> {
+    blocking(&engine, move |engine| engine.take_back(&work_id, &token)).await
 }
 
 /// The folder the author chose for the work's outputs, when she chose one.

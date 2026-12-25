@@ -1,0 +1,62 @@
+@if (item(); as item) {
+  <article>
+    <header>
+      <p class="vv-meta"><ki-icon name="sparkles" />{{ from(item) }}</p>
+      <h1>{{ heading(item) }}</h1>
+      @if (item.towardDeclared) { <p class="sub">{{ copy.toward }}</p> }
+    </header>
+    <div class="cards">
+      @if (item.replaces) {
+        <div class="vv-card">
+          <p class="vz-lab">{{ copy.says }}</p>
+          <b>{{ item.replaces }}</b>
+          <p>{{ line(item.replacedHow) }}</p>
+        </div>
+      }
+      <div class="vv-card would">
+        <p class="vz-lab">{{ item.toward === 'current' ? copy.wouldSay : copy.toGap }}</p>
+        @if (editing()) {
+          <input #name type="text" [value]="item.text" [attr.aria-label]="copy.nameLabel" (input)="edited.set({ name: name.value, how: edited()?.how ?? item.how ?? '' })" />
+          @if (item.toward === 'current') { <textarea #how rows="4" [value]="item.how ?? ''" [attr.aria-label]="copy.howLabel" (input)="edited.set({ name: edited()?.name ?? item.text, how: how.value })"></textarea> }
+          <ki-button variant="primary" size="sm" [waits]="voice.busy()" (click)="accept(item)">{{ copy.accept }}</ki-button>
+        } @else {
+          <b>{{ item.text }}</b>
+          @if (item.how) { <p>{{ line(item.how) }}</p> }
+        }
+      </div>
+    </div>
+    <section>
+      <p class="vz-lab">{{ copy.why }}</p>
+      @if (why(item); as why) { <p>{{ why }}</p> }
+      @for (quote of item.quotes; track $index) {
+        @let split = parts(quote);
+        <div class="quote">
+          <p>{{ split.before }}<span class="vv-del">{{ split.cut }}</span>{{ split.after }}</p>
+          <button type="button" class="vz-link vv-meta" [attr.aria-label]="goTo + ': ' + item.place" (click)="open(item, quote)">{{ item.place }}</button>
+        </div>
+      }
+    </section>
+    @if (rejecting()) {
+      <div class="why-not" role="group" [attr.aria-label]="copy.whyNot">
+        <ki-radio-group [label]="copy.whyNot" [value]="reason()" (ki-change)="chose($event)">
+          <ki-radio value="notMe">{{ copy.notMe }} <span class="vv-meta">{{ copy.notMeHint }}</span></ki-radio>
+          <ki-radio value="onlyHere">{{ onlyHere(item) }} <span class="vv-meta">{{ copy.onlyHereHint }}</span></ki-radio>
+          <ki-radio value="none">{{ copy.noReason }}</ki-radio>
+        </ki-radio-group>
+        <div>
+          <ki-button variant="secondary" size="sm" [waits]="voice.busy()" (click)="reject(item)">{{ copy.reject }}</ki-button>
+          <ki-button variant="quaternary" size="sm" (click)="rejecting.set(false)">{{ copy.back }}</ki-button>
+        </div>
+      </div>
+    } @else {
+      <footer>
+        @if (!editing()) {
+          <ki-button variant="primary" size="sm" [waits]="voice.busy()" (click)="accept(item)">{{ copy.accept }}</ki-button>
+          <ki-button variant="secondary" size="sm" (click)="editing.set(true)">{{ copy.edit }}</ki-button>
+        }
+        <ki-button variant="quaternary" size="sm" (click)="rejecting.set(true)">{{ copy.reject }}</ki-button>
+        <span class="vv-meta note">{{ copy.note }}</span>
+      </footer>
+    }
+  </article>
+}

@@ -1,7 +1,6 @@
 import type { SpellingCheck, SpellingParagraph, SpellingResult, SpellingSettings } from '@engine/bindings';
 
-import { summaryLine } from '../src/model/check';
-import { SPELLING_BATCH, SpellingDriver, misspeltRows, spellingLine, type SpellingEnginePort, type SpellingPagePort, type SpellingState } from '../src/model/spelling';
+import { SPELLING_BATCH, SpellingDriver, spellingLine, type SpellingEnginePort, type SpellingPagePort, type SpellingState } from '../src/model/spelling';
 import { outcomeOf } from '../src/lib/review-bridge';
 import checkJson from './payloads/spelling/check.json';
 
@@ -11,7 +10,7 @@ const recorded = JSON.parse(JSON.stringify(checkJson)) as SpellingCheck;
 const on: SpellingSettings = { enabled: true, words: [], normDisabled: [] };
 
 /** An engine that marks every word «mal…» and reports the context the test says. */
-function engine(options: { settings?: SpellingSettings | null; contexts?: string[]; enabled?: boolean } = {}) {
+function engine(options: { settings?: SpellingSettings | null; contexts?: string[]; enabled?: boolean; underlined?: boolean } = {}) {
   const calls: SpellingParagraph[][] = [];
   const contexts = options.contexts ?? ['one'];
   const port: SpellingEnginePort = {
@@ -23,7 +22,7 @@ function engine(options: { settings?: SpellingSettings | null; contexts?: string
         return { id, ranges: at < 0 ? [] : [{ start: at, end: at + 4, word: text.slice(at, at + 4) }] };
       });
       const context = contexts[Math.min(calls.length - 1, contexts.length - 1)] as string;
-      return { context, enabled: options.enabled ?? true, results };
+      return { context, enabled: options.enabled ?? true, underlined: options.underlined ?? true, results };
     },
   };
   return { port, calls };
@@ -32,14 +31,14 @@ function engine(options: { settings?: SpellingSettings | null; contexts?: string
 /** A page whose text is the paragraphs given; it records what it was asked and what it drew. */
 function page(texts: Record<string, string>, drawn = true) {
   const asked: boolean[] = [];
-  const shown: { token: number; whole: boolean; results: SpellingResult[] }[] = [];
+  const shown: { token: number; whole: boolean; results: SpellingResult[]; underlined: boolean }[] = [];
   const port: SpellingPagePort = {
     paragraphs: (whole) => {
       asked.push(whole);
       return Promise.resolve({ token: asked.length, whole, paragraphs: Object.entries(texts).map(([id, text]) => ({ id, text })) });
     },
-    show: (token, whole, results) => {
-      shown.push({ token, whole, results });
+    show: (token, whole, results, underlined) => {
+      shown.push({ token, whole, results, underlined });
       const words = results.flatMap((result) => result.ranges.map((range) => range.word));
       return Promise.resolve({ drawn, count: words.length, words });
     },
@@ -62,6 +61,15 @@ describe('the spelling check, in the order the desktop does it', () => {
     expect(calls.flat().map((paragraph) => paragraph.id)).toEqual(['a', 'b']);
     expect(shown).toHaveLength(1);
     expect(shown[0]?.whole).toBe(true);
+    expect(states).toEqual([{ count: 1, words: ['mala'] }]);
+  });
+
+  it('counts the words without underlining them in a tree that goes without underlines', async () => {
+    const states: SpellingState[] = [];
+    const { port: e } = engine({ underlined: false });
+    const { port: p, shown } = page({ a: 'una cosa mala' });
+    await run(new SpellingDriver(e, p, (state) => states.push(state)));
+    expect(shown.map(({ underlined }) => underlined)).toEqual([false]);
     expect(states).toEqual([{ count: 1, words: ['mala'] }]);
   });
 
@@ -118,7 +126,7 @@ describe('the spelling check, in the order the desktop does it', () => {
     await run(toggled);
     switching.enabled = false;
     await run(toggled);
-    expect(shown.at(-1)).toEqual({ token: expect.any(Number), whole: true, results: [] });
+    expect(shown.at(-1)).toEqual({ token: expect.any(Number), whole: true, results: [], underlined: false });
     expect(states.at(-1)).toEqual({ count: 'off', words: [] });
   });
 
@@ -160,23 +168,6 @@ describe('what the screen says of the misspellings', () => {
     expect(spellingLine('off')).toBeNull();
     expect(spellingLine('unavailable')).toBeNull();
     expect(spellingLine(null)).toBeNull();
-  });
-
-  it('opens the first sentence of Comprobar with the faltas, as the board writes it', () => {
-    const slips = [{ kind: 'dash' }, { kind: 'dash' }] as unknown as Parameters<typeof summaryLine>[0]["slips"];
-    const names = [{ word: 'Ris', count: 2, block: 0, rootId: null, rootName: null }];
-    expect(summaryLine({ spelling: 3, slips, names })).toBe('3 faltas, 2 avisos de norma (raya de diálogo) y un nombre que parece de raíz: «Ris».');
-    expect(summaryLine({ spelling: 1, slips: [], names: [] })).toBe('1 falta.');
-    expect(summaryLine({ spelling: null, slips: [], names: [] })).toBe('Todo en orden.');
-  });
-
-  it('lists each marked word once, with how many times, and the mark «Ir a la falta» goes to', () => {
-    expect(misspeltRows(['tristesa', 'queria', 'Tristesa', 'tormneta'])).toEqual([
-      { word: 'tristesa', times: 2, index: 0 },
-      { word: 'queria', times: 1, index: 1 },
-      { word: 'tormneta', times: 1, index: 3 },
-    ]);
-    expect(misspeltRows([])).toEqual([]);
   });
 });
 

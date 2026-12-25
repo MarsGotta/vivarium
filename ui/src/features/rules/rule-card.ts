@@ -4,12 +4,13 @@ import { es, fill } from '../../copy/es';
 import type { PreferenceCard } from '../../engine/bindings';
 import { shortDayYear } from '../../rules/dates';
 import { RulesStore } from '../../state/rules.store';
+import { Waits } from '../../shared/waits';
 
 /** One of the author's rules: what it says, its before and after, and where it comes from. */
 @Component({
   selector: 'vv-rule-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton],
+  imports: [KiButton, Waits],
   template: `
     <div class="rule">
       <span class="rule-title">{{ item().rule }}</span>
@@ -25,7 +26,7 @@ import { RulesStore } from '../../state/rules.store';
       <span class="vv-meta">{{ since() }}</span>
       <div class="form-actions">
         <ki-button variant="quaternary" size="xs" (click)="begin.emit(item())">{{ common.edit }}</ki-button>
-        <ki-button variant="quaternary" size="xs" [disabled]="rules.busy()" (click)="rules.remove(item().id)">{{ common.remove }}</ki-button>
+        <ki-button variant="quaternary" size="xs" [waits]="rules.busy()" (click)="rules.remove(item().id)">{{ common.remove }}</ki-button>
       </div>
     </div>
   `,

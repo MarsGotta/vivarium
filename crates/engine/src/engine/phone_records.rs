@@ -16,6 +16,7 @@ use crate::error::EngineError;
 use crate::hub::Session;
 use crate::language::IgnoreEdit;
 use crate::mac_ai::{AiCall, AiContext, AiReply};
+use crate::second_reading::{SecondReadingSkip, SecondReadingTrigger};
 use crate::store::{self, Action, Decision, Directory};
 use crate::sync::{moved_path, relative};
 
@@ -73,6 +74,17 @@ pub enum PhoneRecord {
         /// What she did.
         edit: IgnoreEdit,
     },
+    /// She went on without the second reading of a part.
+    Unread {
+        /// The part's file in the space.
+        path: String,
+        /// The day.
+        date: String,
+        /// Why there was none.
+        reason: SecondReadingSkip,
+        /// What made the app offer it.
+        trigger: SecondReadingTrigger,
+    },
     /// An alias kept where it is in Salud.
     KeepAlias {
         /// The work.
@@ -86,7 +98,10 @@ impl PhoneRecord {
     /// The record says the place its part, or its work, has now.
     fn goes_by(&mut self, from: &str, to: &str) -> bool {
         let at = match self {
-            Self::Card { path, .. } | Self::Deleted { path, .. } | Self::Check { path, .. } => path,
+            Self::Card { path, .. }
+            | Self::Deleted { path, .. }
+            | Self::Check { path, .. }
+            | Self::Unread { path, .. } => path,
             Self::Ignore { work_id, .. } | Self::KeepAlias { work_id, .. } => work_id,
         };
         moved_path(at, from, to).is_some_and(|now| {
@@ -98,9 +113,10 @@ impl PhoneRecord {
     /// The part's file the record is about, for the ones that are about a part.
     fn path(&self) -> Option<&str> {
         match self {
-            Self::Card { path, .. } | Self::Deleted { path, .. } | Self::Check { path, .. } => {
-                Some(path)
-            }
+            Self::Card { path, .. }
+            | Self::Deleted { path, .. }
+            | Self::Check { path, .. }
+            | Self::Unread { path, .. } => Some(path),
             Self::Ignore { .. } | Self::KeepAlias { .. } => None,
         }
     }
@@ -253,7 +269,7 @@ fn sound(record: &PhoneRecord) -> bool {
         PhoneRecord::Deleted {
             date, id, quote, ..
         } => day(date) && id.len() <= 64 && short(quote),
-        PhoneRecord::Check { date, .. } => day(date),
+        PhoneRecord::Check { date, .. } | PhoneRecord::Unread { date, .. } => day(date),
         PhoneRecord::Ignore { work_id, .. } | PhoneRecord::KeepAlias { work_id, .. } => {
             !work_id.is_empty() && !work_id.contains('/')
         }
@@ -427,6 +443,17 @@ impl Engine {
             }
             PhoneRecord::KeepAlias { work_id, alias } => {
                 self.keep_alias(&work_id, &alias)?;
+                Ok(true)
+            }
+            PhoneRecord::Unread {
+                path,
+                reason,
+                trigger,
+                ..
+            } => {
+                let (work, branch) =
+                    part_of(&path).ok_or_else(|| EngineError::Invalid(path.clone()))?;
+                self.record_unread(work, branch, (reason, trigger))?;
                 Ok(true)
             }
             in_part => self.write_part_record(in_part),

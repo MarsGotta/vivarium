@@ -13,11 +13,11 @@ use crate::payload::{BranchMove, DocumentKind};
 
 const TODAY: &str = "2026-12-19";
 
-const OUTLINE: &str = "---\ntype: Outline\n---\n\n# Escaleta\n\n*Mareas* cuenta cómo Nora recupera Las cartas mientras el pueblo prepara La subasta. Va del 3 al 11 de octubre.\n\n## Cómo leerla\n\n- **El centro son Nora e Iris.** Se guarda para el final que Iris lea Las cartas.\n- **La subasta marca el reloj.** Cada episodio la acerca un día.\n\n## Episodio 1 · Primera marea\n\n**Víspera (Marta).** Marta barre el muelle y ve llegar a Nora.\n\n**1 (I).** Nora vuelve al puerto sin Las cartas.\n\n**2 (I).** Iris la ve llegar desde el faro.\n\n## Episodio 2 · El pregón\n\n**3 (I).** Nora oye el pregón de La subasta.\n\nUna nota que la vista no reconoce.\n";
+pub(super) const OUTLINE: &str = "---\ntype: Outline\n---\n\n# Escaleta\n\n*Mareas* cuenta cómo Nora recupera Las cartas mientras el pueblo prepara La subasta. Va del 3 al 11 de octubre.\n\n## Cómo leerla\n\n- **El centro son Nora e Iris.** Se guarda para el final que Iris lea Las cartas.\n- **La subasta marca el reloj.** Cada episodio la acerca un día.\n\n## Episodio 1 · Primera marea\n\n**Víspera (Marta).** Marta barre el muelle y ve llegar a Nora.\n\n**1 (I).** Nora vuelve al puerto sin Las cartas.\n\n**2 (I).** Iris la ve llegar desde el faro.\n\n## Episodio 2 · El pregón\n\n**3 (I).** Nora oye el pregón de La subasta.\n\nUna nota que la vista no reconoce.\n";
 
-const EP1: &str = "branches/ep1-primera-marea";
-const EP2: &str = "branches/ep2-el-pregon";
-const EP3: &str = "branches/ep3-la-fiesta";
+pub(super) const EP1: &str = "branches/ep1-primera-marea";
+pub(super) const EP2: &str = "branches/ep2-el-pregon";
+pub(super) const EP3: &str = "branches/ep3-la-fiesta";
 
 /// The roots of the serial: file, type, name.
 const ROOTS: [(&str, &str, &str); 5] = [
@@ -133,7 +133,7 @@ const BRANCHES: [(&str, &str, u32, &str, &str, &str); 13] = [
     ),
 ];
 
-type Fallible<T> = Result<T, Box<dyn std::error::Error>>;
+pub(super) type Fallible<T> = Result<T, Box<dyn std::error::Error>>;
 
 fn write(run: &Run, file: &str, text: &str) -> Fallible<()> {
     let path = run.space.path().join(WORK).join(file);
@@ -154,7 +154,7 @@ fn root(kind: &str, name: &str) -> String {
 }
 
 /// A work of the space with nothing in it but its index.
-fn bare(index: &str) -> Fallible<Run> {
+pub(super) fn bare(index: &str) -> Fallible<Run> {
     let run = opened()?;
     fs::remove_dir_all(run.space.path().join(WORK).join("branches"))?;
     write(&run, "index.md", index)?;
@@ -162,7 +162,7 @@ fn bare(index: &str) -> Fallible<Run> {
 }
 
 /// A serial of three episodes: the first published, the second under way, the third still to write.
-fn serial() -> Fallible<Run> {
+pub(super) fn serial() -> Fallible<Run> {
     let run = bare(
         "---\nokf_version: \"0.3\"\ntitle: Tidewater\nx-vivarium-kit: long-form-narrative\nx-vivarium-form: serial\n---\n",
     )?;
@@ -177,7 +177,7 @@ fn serial() -> Fallible<Run> {
     Ok(run)
 }
 
-fn outline_of(run: &Run) -> Fallible<(OutlineView, Vec<String>)> {
+pub(super) fn outline_of(run: &Run) -> Fallible<(OutlineView, Vec<String>)> {
     match run.engine.document_view(WORK, "outline.md", TODAY)?.view {
         DocumentView::Outline {
             view,

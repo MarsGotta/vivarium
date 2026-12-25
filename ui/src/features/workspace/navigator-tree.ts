@@ -1,0 +1,92 @@
+import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, output, resource } from '@angular/core';
+import { KiIcon, KiIconButton, KiTooltip } from '@kimen/angular';
+import { es } from '../../copy/es';
+import type { WorkDocument } from '../../engine/bindings';
+import { Engine } from '../../engine/engine.service';
+import { documentName } from '../../rules/outline-views';
+import { dayWords } from '../../rules/phrases';
+import { MetricsStore } from '../../state/metrics.store';
+import { WorkStore } from '../../state/work.store';
+import { WorkspaceViews } from '../../state/workspace-views';
+import { DOCUMENT_ICONS, documentOf, isDocumentCurrent, TREE_PAGES } from './navigator-places';
+
+/**
+ * «Árbol», the whole work, at the top of the lateral (PropLateral): its pages (Semilla, Tono, the outline and Dónde estamos)
+ * stay at hand whatever tab is chosen under them. A page the work has no file for has no row, and with none there is no block.
+ */
+@Component({
+  selector: 'vv-navigator-tree',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [KiIcon, KiIconButton, KiTooltip],
+  template: `
+    @if (pages().length) {
+      <div class="tree-pages" role="group" [attr.aria-label]="copy.tree">
+        <div class="vv-side-h head">
+          {{ copy.tree }}
+          <ki-tooltip [label]="copy.treeTip" placement="bottom">
+            <ki-icon-button variant="quaternary" size="xs" [label]="copy.treeHelp"><ki-icon name="circle-help" /></ki-icon-button>
+          </ki-tooltip>
+        </div>
+        @for (page of pages(); track page.kind) {
+          <button type="button" class="vv-row vv-row-link" [attr.data-document]="page.kind" [attr.aria-current]="isCurrent(page) ? 'page' : null" (click)="open(page)">
+            <ki-icon [name]="icons[page.kind]" aria-hidden="true" /><span>{{ name(page) }}</span>
+            @if (page.kind === 'whereWeAre' && written(); as when) {
+              <span class="vv-row-meta">{{ when }}</span>
+            }
+          </button>
+        }
+      </div>
+    }
+  `,
+  styleUrl: './navigator-mode.css',
+  styles: `
+    .tree-pages { flex: none; display: flex; flex-direction: column; gap: 1px; padding: 10px 10px 8px; border-bottom: 1px solid var(--vv-line); }
+    .head { position: static; margin-top: 0; }
+  `,
+})
+export class NavigatorTree {
+  private readonly store = inject(WorkStore);
+  private readonly views = inject(WorkspaceViews);
+  private readonly metrics = inject(MetricsStore);
+  private readonly engine = inject(Engine);
+  protected readonly copy = es.navigator;
+  protected readonly icons = DOCUMENT_ICONS;
+  /** A place the lateral opened, so that any view standing in the centre gives way to it. */
+  readonly opened = output<void>();
+  protected readonly pages = computed(() => TREE_PAGES.map((kind) => documentOf(this.store, kind)).filter((page) => page !== null));
+
+  /** When «Dónde estamos» was written: read again as the author goes from place to place, since a close rewrites it. */
+  private readonly facts = resource({
+    params: () => {
+      const work = this.store.work();
+      return work && documentOf(this.store, 'whereWeAre') ? { work: work.id, place: this.store.current()?.id ?? null } : undefined;
+    },
+    loader: async ({ params }) => {
+      const [resume, now] = await Promise.all([this.engine.resume(params.work), this.engine.clockNow()]);
+      return { work: params.work, written: resume.whereWeAre ? dayWords(resume.whereWeAre.at, now) : null };
+    },
+  });
+  /** What was last read, kept while it is read again so that the row does not blink. */
+  private readonly lastFacts = linkedSignal<{ work: string; written: string | null } | null, { work: string; written: string | null } | null>({
+    source: () => (this.facts.hasValue() ? this.facts.value() : null),
+    computation: (read, before) => read ?? before?.value ?? null,
+  });
+  /** «hoy», «ayer», «hace 3 días» or the date, beside «Dónde estamos». */
+  protected readonly written = computed(() => {
+    const read = this.lastFacts();
+    return read && read.work === this.store.work()?.id ? read.written : null;
+  });
+
+  /** The page's name: the outline's is its kit's word, or the author's (P19). */
+  protected name(page: WorkDocument): string {
+    return page.kind === 'outline' ? documentName(this.store.work()?.documents, 'outline') : es.documents[page.kind];
+  }
+
+  protected isCurrent(page: WorkDocument): boolean {
+    return isDocumentCurrent(this.store, this.views, this.metrics, page);
+  }
+
+  protected open(page: WorkDocument): void {
+    void this.store.openBranch(page.id).then(() => this.opened.emit());
+  }
+}

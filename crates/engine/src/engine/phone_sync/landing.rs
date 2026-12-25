@@ -240,7 +240,7 @@ impl Engine {
         Ok(())
     }
 
-    fn tell_the_editor(&self, state: &mut State, path: &Path, bytes: &[u8]) {
+    pub(in crate::engine) fn tell_the_editor(&self, state: &mut State, path: &Path, bytes: &[u8]) {
         if let Some(change) = state.written_by_the_sync(path, hash(bytes)) {
             let _ = self.events.send(EngineEvent::BranchChangedOutside(change));
         }
@@ -326,15 +326,7 @@ impl Engine {
         from: &str,
         to: &str,
     ) -> Vec<(String, String)> {
-        let mut state = lock(&self.state);
-        let store = &mut state.store;
-        // With another part at the old place, the notes there may be its own.
-        let mut hidden = match spelling(space, from) {
-            Spelling::Exact => Vec::new(),
-            _ => join_notes(store, space, from, to).unwrap_or_default(),
-        };
-        hidden.extend(carry_notes(store, space, from, to).unwrap_or_default());
-        hidden
+        bring_notes_of(&mut lock(&self.state).store, space, from, to)
     }
 
     /// Finishes or undoes what a save or a move of files was doing when the app stopped, in every work, so that no file is missing
@@ -356,6 +348,29 @@ impl Engine {
         }
         store::drop_space_second_names(space.path());
     }
+}
+
+fn bring_notes_of(
+    store: &mut store::Store,
+    space: &Directory,
+    from: &str,
+    to: &str,
+) -> Vec<(String, String)> {
+    // With another part at the old place, the notes there may be its own.
+    let mut hidden = match spelling(space, from) {
+        Spelling::Exact => Vec::new(),
+        _ => join_notes(store, space, from, to).unwrap_or_default(),
+    };
+    hidden.extend(carry_notes(store, space, from, to).unwrap_or_default());
+    hidden
+}
+
+/// Has everything that named a part by the place another program took it from find it at the one it has now: its notes, the
+/// references to it, and the editor that has it open.
+pub(in crate::engine) fn follow_part(state: &mut State, space: &Directory, from: &str, to: &str) {
+    let _ = bring_notes_of(&mut state.store, space, from, to);
+    let _ = carry_references(&mut state.store, space, from, to);
+    state.go_with_the_open_part(space, from, to);
 }
 
 /// Removes the folders a part left empty inside its work's branches.

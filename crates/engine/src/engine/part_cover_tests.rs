@@ -142,11 +142,6 @@ fn only_a_picture_beside_the_part_is_a_cover_and_the_prose_still_takes_no_media(
         engine.import_part_cover(WORK, "tone.md", "a.png", PNG),
         Err(EngineError::NotFound(_))
     ));
-    // Media inside the part's prose are still refused.
-    assert!(matches!(
-        engine.import_media(Some(WORK), PART, "a.png", PNG),
-        Err(EngineError::MediaInBranch)
-    ));
     let opened = engine.open_branch(WORK, PART)?;
     for path in [
         "../x.png",

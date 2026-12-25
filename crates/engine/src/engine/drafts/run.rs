@@ -317,6 +317,7 @@ mod tests {
                 work: "Tidewater".to_owned(),
                 place: "Ep. 1".to_owned(),
                 date: "2026-12-01".to_owned(),
+                ..Default::default()
             },
         )?;
         assert_eq!(ideal_examples(space.path(), &mut store, &kind), "");

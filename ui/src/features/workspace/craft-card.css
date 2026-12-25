@@ -1,31 +1,13 @@
+/* The craft at the foot of «Al momento» (Revisar.dc.html): a line above, the rhythm across the whole panel in 28 points, and one
+   line with what it says. */
 :host {
   display: block;
 }
 
-/* «Oficio de esta parte» as PropComprobar draws it: the heading, the rhythm across the whole panel in 28 points, and one
-   line with the dialogue and what repeats. */
 .craft {
-  display: flex;
-  flex-direction: column;
-}
-
-.craft-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 0 0 10px;
-}
-
-.craft-title {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.craft-more {
-  font-size: 12px;
-  text-decoration: none;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--vv-line);
 }
 
 .rhythm {
@@ -43,4 +25,9 @@
 
 .line {
   margin: 8px 0 0;
+}
+
+.more {
+  white-space: nowrap;
+  text-decoration: none;
 }

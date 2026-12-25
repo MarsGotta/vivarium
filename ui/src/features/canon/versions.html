@@ -24,8 +24,8 @@
           <ki-icon class="version-icon" name="history" aria-hidden="true" />
           <span class="version-text"><strong>{{ name() }}</strong>{{ ' ' }}<span class="version-dim">· {{ copy.readOnly }}</span></span>
           <div class="grow"></div>
-          <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="chosen.set('now')">{{ copy.back }}</ki-button>
-          <ki-button variant="primary" size="sm" [disabled]="!text.hasValue() || busy()" (click)="restore()">{{ copy.restore }}</ki-button>
+          <ki-button variant="quaternary" size="sm" [waits]="busy()" (click)="chosen.set('now')">{{ copy.back }}</ki-button>
+          <ki-button variant="primary" size="sm" [disabled]="!text.hasValue()" [waits]="busy()" (click)="restore()">{{ copy.restore }}</ki-button>
         </div>
         @if (text.hasValue()) {
           <pre class="exact" [attr.aria-label]="canon.exact">{{ text.value() }}</pre>

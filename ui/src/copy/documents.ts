@@ -2,7 +2,8 @@
 // paragraph edited in place, «Notas», and the Semilla's own words.
 export const documentsCopy = {
   docViews: {
-    toggle: 'Vista o texto del documento',
+    toggle: 'Cómo ver el documento',
+    outlineToggle: 'Cómo ver la escaleta',
     view: 'Vista',
     text: 'Texto',
     loading: 'Leyendo el documento…',

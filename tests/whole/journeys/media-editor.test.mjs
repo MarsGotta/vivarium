@@ -182,7 +182,7 @@ test('media-7 media-8 media-11 · files dropped or pasted arrive as one block ea
   }
 });
 
-test('media-9 · «/» «Imagen o archivo» in a document opens the file picker and puts what is chosen where the caret is', async () => {
+test('media-9 · «/» «Imagen» in a document waits for its picture, «Elegir archivo» opens the file picker and puts what is chosen where the caret is', async () => {
   const space = spaceWith(['tone.md']);
   const app = await launchApp(space);
   try {
@@ -205,8 +205,11 @@ test('media-9 · «/» «Imagen o archivo» in a document opens the file picker 
     await browser.keys(['Enter']);
     await type(browser, '/Imagen');
     const items = await eventually(() => browser.execute(() => [...document.querySelectorAll('.slash-menu [role=option]')].map((row) => row.textContent.trim())), (rows) => rows.length > 0, { message: 'the «/» menu' });
-    assert.deepEqual(items, ['Imagen o archivo']);
+    assert.deepEqual(items, ['Imagen']);
     await browser.keys(['Enter']);
+    // InsertarBloques «Imagen: vacía y puesta»: the place waits for its picture, and says how to bring it.
+    await eventually(() => browser.execute(() => document.querySelector('.vv-media-waiting')?.innerText.replace(/\s+/g, ' ')), (words) => words?.includes('Arrastra una imagen'), { message: 'the place of the picture' });
+    await browser.execute(() => document.querySelector('.vv-media-waiting ki-button').click());
     await eventually(() => browser.execute(() => Boolean(window.__picker)), Boolean, { message: 'the file picker opening' });
     assert.equal(await browser.execute(() => window.__picker.multiple), true);
     await browser.execute((png) => {
@@ -226,9 +229,8 @@ test('media-9 · «/» «Imagen o archivo» in a document opens the file picker 
   }
 });
 
-test('media-12 · a part of the novel takes no media: it says why, the «/» menu does not offer it, and nothing is written', async () => {
+test('media-12 · a part takes media since 24 December (P20): it stands in a card that says it is not published, and the file holds it', async () => {
   const space = makeSpace();
-  const before = snapshot(space);
   const app = await launchApp(space);
   try {
     const { browser } = app;
@@ -236,18 +238,11 @@ test('media-12 · a part of the novel takes no media: it says why, the «/» men
     await openWork(browser);
     await openBranch(browser, 'Parte (II)');
     await bring(browser, 'drop', [['a.png', 'image/png', PNG]], 0);
-    const said = await eventually(() => note(browser), Boolean, { message: 'the line that says why' });
-    assert.equal(said, 'Las partes del texto son solo prosa. Puedes añadir imágenes y archivos en tus documentos y en las raíces.');
-    await page(browser, 'caret', -1, 'end');
-    await browser.keys(['Enter']);
-    await type(browser, '/Imagen');
-    const rows = await browser.execute(() => [...document.querySelectorAll('.slash-menu [role=option]')].map((row) => row.textContent.trim()));
-    assert.deepEqual(rows, []);
-    assert.equal((await mediaBlocks(browser)).length, 0);
-    assert.ok(!existsSync(path.join(space, 'tidewater/branches/ep3-harvest-festival/ch-05-iris/part-2.assets')));
-    assert.equal(text(space, PART_2).includes('assets'), false);
-    assert.equal(Object.keys(snapshot(space)).some((name) => name.endsWith('.assets') || name.includes('.assets/')), false);
-    assert.ok(before);
+    await eventually(() => mediaBlocks(browser), (blocks) => blocks.length === 1, { message: 'the picture in the part' });
+    assert.equal(await browser.execute(() => document.querySelector('.vv-prose .vv-work[data-of="mediaBlock"]')?.dataset.work), 'No sale al publicar');
+    const saved = await eventually(() => text(space, PART_2), (now) => now.includes('part-2.assets'), { timeout: 10_000, message: 'the part saved with its picture' });
+    assert.match(saved, /\n\n!\[\]\(part-2\.assets\/a\.png\)\n\n/);
+    assert.ok(existsSync(path.join(space, 'tidewater/branches/ep3-harvest-festival/ch-05-iris/part-2.assets/a.png')));
   } finally {
     await app.close();
     removeSpace(space);

@@ -5,6 +5,8 @@
 
 use vivarium_engine::VoicePart;
 
+use crate::docs::parsed;
+
 use super::clock::offset_at;
 use super::{MobileError, Space, json};
 
@@ -100,6 +102,28 @@ impl Space {
             VoicePart::Current
         };
         Ok(self.engine.edit_voice(part, &text, Some(&kind))?)
+    }
+
+    /// One change to the voice of a kind of writing (`VoiceAction` as JSON), by the desktop's own `change_voice`; answers with the
+    /// voice as it is then (`VoiceView`).
+    pub fn change_voice(&self, kind: String, action_json: String) -> Result<String, MobileError> {
+        let action = parsed(&action_json)?;
+        json(&self.engine.change_voice(&kind, action)?)
+    }
+
+    /// The versions of a trait (`VoiceVersion[]`), newest first.
+    pub fn voice_history(&self, kind: String, name: String) -> Result<String, MobileError> {
+        json(&self.engine.voice_history(&kind, &name)?)
+    }
+
+    /// The sentences of her parts that hold what she looks for (`VoiceSentence[]`).
+    pub fn voice_sentences(&self, query: String) -> Result<String, MobileError> {
+        json(&self.engine.voice_sentences(&query)?)
+    }
+
+    /// Remembers that a proposal is not her, so that it is not made again.
+    pub fn decline_voice(&self, text: String) -> Result<(), MobileError> {
+        Ok(self.engine.decline_voice(&text)?)
     }
 
     /// Keeps an alias in one root and takes it out of the others that declare it (the fix of «Elegir de quién es»).

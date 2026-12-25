@@ -25,7 +25,7 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
 .st-map{background-color:var(--vv-paper);background-image:radial-gradient(rgba(var(--vv-ink-rgb), 0.10) 1px,transparent 1px);background-size:24px 24px}
 </style>
 </helmet>
-<div class="vv-window" style="width: 1440px; min-height: 2060px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+<div class="vv-window" style="width: 1440px; min-height: 1700px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
   <div style="display: flex; flex-direction: column; gap: 6px;">
     <p class="vv-eyebrow">Estados · P6 y P12</p>
     <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Raíces, menciones y mapa</h1>
@@ -48,7 +48,7 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
     <div class="st-cell">
       <p class="vv-eyebrow">Raíz sin menciones</p>
       <div class="st-frame">
-        <div style="display: flex; align-items: center; gap: 8px;"><ki-icon name="key-round" style="width: 14px; height: 14px; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon><p class="vv-eyebrow">Secreto</p><ki-badge size="xs">Borrador</ki-badge></div>
+        <div style="display: flex; align-items: center; gap: 8px;"><ki-icon name="lock" style="width: 14px; height: 14px; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon><p class="vv-eyebrow">Secreto</p><ki-badge size="xs">Borrador</ki-badge></div>
         <span style="font-family: var(--vv-font-prose); font-size: 24px; line-height: 32px; font-weight: 500;">El trato</span>
         <div style="display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--vv-line);">
           <span style="font-weight: 600;">Menciones</span>
@@ -62,7 +62,7 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
       <p class="vv-eyebrow">Raíz mal formada</p>
       <div class="st-frame">
         <span style="font-family: var(--vv-font-prose); font-size: 24px; line-height: 32px; font-weight: 500;">La madre de Theo</span>
-        <ki-alert tone="danger" heading="No sabemos qué tipo de raíz es">Falta el campo type en la cabecera del archivo. Hasta arreglarlo no entra en el mapa ni en las métricas.
+        <ki-alert tone="warning" heading="No sabemos qué tipo de raíz es">Falta el campo type en la cabecera del archivo. Hasta arreglarlo no entra en el mapa ni en las métricas.
           <ki-button slot="actions" variant="primary" size="sm">Elegir el tipo</ki-button>
           <ki-button slot="actions" variant="quaternary" size="sm">Abrir el archivo</ki-button>
         </ki-alert>
@@ -121,27 +121,10 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
         <span style="color: var(--vv-ink-2); max-width: 340px;">Las métricas cuentan menciones de raíces en las ramas. Aparecen cuando haya ambas.</span>
       </div>
     </div>
-    <div class="st-cell">
-      <p class="vv-eyebrow">Nombre que se cambia en su sitio</p>
-      <div class="st-frame">
-        <div style="display: flex; align-items: center; gap: 8px;"><ki-icon name="user" style="width: 14px; height: 14px; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon><p class="vv-eyebrow">Personaje</p><ki-badge size="xs" tone="success">Firme</ki-badge></div>
-        <span role="textbox" aria-label="Título" style="font-family: var(--vv-font-prose); font-size: 32px; line-height: 40px; font-weight: 500; letter-spacing: -0.01em; outline: 1px solid var(--vv-moss); outline-offset: 3px; border-radius: 6px; flex: 1 1 14ch; min-width: 0; flex: none; align-self: flex-start; min-width: 14ch;">Nora Vance<span aria-hidden="true" style="display: inline-block; width: 2px; height: 1.0em; background: var(--vv-moss); vertical-align: -0.12em;"></span></span>
-        <span style="color: var(--vv-ink-2);">Intro o salir del nombre lo guarda; Esc lo deja como estaba. El árbol y la ruta cambian a la vez.</span>
-      </div>
-    </div>
-
-    <div class="st-cell">
-      <p class="vv-eyebrow">Nombre vacío · se rechaza con calma</p>
-      <div class="st-frame">
-        <div style="display: flex; align-items: center; gap: 8px;"><ki-icon name="user" style="width: 14px; height: 14px; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon><p class="vv-eyebrow">Personaje</p><ki-badge size="xs" tone="success">Firme</ki-badge></div>
-        <span role="textbox" aria-label="Título" style="font-family: var(--vv-font-prose); font-size: 32px; line-height: 40px; font-weight: 500; letter-spacing: -0.01em; outline: 1px solid var(--vv-moss); outline-offset: 3px; border-radius: 6px; flex: 1 1 14ch; min-width: 0; flex: none; align-self: flex-start; min-width: 14ch; color: var(--vv-ink-3);"><span aria-hidden="true" style="display: inline-block; width: 2px; height: 1.0em; background: var(--vv-moss); vertical-align: -0.12em;"></span>Nora Vance</span>
-        <span class="vv-meta">El título no puede quedarse vacío. Escribe uno o pulsa Esc para dejarlo como estaba.</span>
-      </div>
-    </div>
   </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2060}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1700}}'>
 class Component extends DCLogic {
   renderVals() {
     return {};

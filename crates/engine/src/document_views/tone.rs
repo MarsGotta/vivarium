@@ -1,5 +1,5 @@
 //! The Tono as its view draws it (DocTono): the four dials with the author's sentence under each, a card per head that
-//! tells the work with its example, and the lists of what the text does and never does, with what Comprobar finds of
+//! tells the work with its example, and the lists of what the text does and never does, with what Revisar finds of
 //! each «nunca» rule that names a check.
 
 use serde::Serialize;
@@ -57,7 +57,7 @@ pub struct ToneHeadView {
 pub struct ToneRuleView {
     /// Its words.
     pub text: String,
-    /// How many findings Comprobar reports for it across the work's parts, when the rule names a check it makes.
+    /// How many findings Revisar reports for it across the work's parts, when the rule names a check it makes.
     pub count: Option<u32>,
 }
 
@@ -85,7 +85,7 @@ pub struct ToneView {
     pub heads: Vec<ToneHeadView>,
     /// What the text does.
     pub yes: Option<ToneListView>,
-    /// What it never does, each with what Comprobar finds of it.
+    /// What it never does, each with what Revisar finds of it.
     pub never: Option<ToneListView>,
     /// What the view does not recognise, as the author wrote it.
     pub notes: Vec<Block>,
@@ -101,11 +101,11 @@ pub(super) fn declarations(config: &ts_rs::Config) -> [String; 5] {
     ]
 }
 
-/// What the Tono's view needs beyond its text: the whole names of the roots, and what Comprobar finds of a rule.
+/// What the Tono's view needs beyond its text: the whole names of the roots, and what Revisar finds of a rule.
 pub(crate) struct ToneFacts<'a> {
     /// The roots' ids and whole names.
     pub(crate) names: &'a [(String, String)],
-    /// How many findings Comprobar reports for a rule across the work, when it makes that check.
+    /// How many findings Revisar reports for a rule across the work, when it makes that check.
     pub(crate) found: &'a dyn Fn(&NeverRule) -> Option<u32>,
 }
 

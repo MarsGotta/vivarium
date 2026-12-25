@@ -33,7 +33,7 @@
     @if (failed()) {
       <span class="vv-meta" role="status">{{ copy.noteRemoveFailed }}</span>
     }
-    <ki-button slot="footer" variant="quaternary" size="sm" [disabled]="busy()" (click)="cancel()">{{ copy.noteRemoveCancel }}</ki-button>
-    <ki-button slot="footer" variant="primary" size="sm" [disabled]="busy()" (click)="remove()">{{ copy.noteRemoveConfirm }}</ki-button>
+    <ki-button slot="footer" variant="quaternary" size="sm" [waits]="busy()" (click)="cancel()">{{ copy.noteRemoveCancel }}</ki-button>
+    <ki-button slot="footer" variant="primary" size="sm" [waits]="busy()" (click)="remove()">{{ copy.noteRemoveConfirm }}</ki-button>
   </ki-dialog>
 }

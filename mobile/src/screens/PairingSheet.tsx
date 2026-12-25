@@ -3,6 +3,7 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
+import { es } from '@ui/copy/es';
 
 import { useHub } from '../lib/hub-context';
 import { hub as words } from '../model/copy';
@@ -10,6 +11,7 @@ import type { PairProblem } from '../model/link';
 import { usePalette, withAlpha } from '../theme/palette';
 import { Btn } from '../ui/kit';
 import { AppModal } from '../ui/modal';
+import { AnswerWait } from '../ui/waits';
 import { useInsets } from '../ui/insets';
 
 type Step = { readonly kind: 'scan' } | { readonly kind: 'working'; readonly code?: string } | { readonly kind: 'failed'; readonly problem: PairProblem };
@@ -19,7 +21,8 @@ export function Waiting({ code }: { code?: string }) {
   const p = usePalette();
   return (
     <View testID="pairing-working" style={{ marginTop: 10, marginBottom: 12, alignItems: 'center', gap: 8 }}>
-      <Text style={{ fontSize: 15, lineHeight: 21, textAlign: 'center', color: p.ink2 }}>{code ? words.confirmOnMac : words.working}</Text>
+      {/* «Cancelar» is always under it: that is how it is stopped. */}
+      <AnswerWait centred who={es.waits.mac} title={code ? words.confirmOnMac : words.working} beat={code} testID="pairing-wait" />
       {code ? (
         <>
           <Text testID="pairing-code" style={{ fontSize: 40, lineHeight: 48, letterSpacing: 6, color: p.ink }}>

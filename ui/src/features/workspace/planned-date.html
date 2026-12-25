@@ -13,9 +13,9 @@
     </label>
     <span class="vv-meta">{{ copy.note }}</span>
     <div class="actions">
-      <ki-button type="button" variant="primary" size="sm" [disabled]="!valid() || busy()" (click)="save()">{{ copy.save }}</ki-button>
+      <ki-button type="button" variant="primary" size="sm" [disabled]="!valid()" [waits]="busy()" (click)="save()">{{ copy.save }}</ki-button>
       @if (planned() !== null) {
-        <ki-button type="button" variant="quaternary" size="sm" [disabled]="busy()" (click)="clear()">{{ copy.clear }}</ki-button>
+        <ki-button type="button" variant="quaternary" size="sm" [waits]="busy()" (click)="clear()">{{ copy.clear }}</ki-button>
       }
     </div>
     @if (failed()) {

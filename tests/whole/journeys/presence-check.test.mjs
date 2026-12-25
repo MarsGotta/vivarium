@@ -91,7 +91,9 @@ test('presence-3 · a dismissed proposal does not come back for the same text', 
   assert.ok(existsSync(path.join(space, 'tidewater/.vivarium/presence.json')));
 }, { prepare, claude: { review: 'presence' } }));
 
-test('presence-4 · Comprobar checks the scenes of the part in the editor and an accepted name reaches the editor\'s text', () => inRootActions(async (context) => {
+// On 24 December 2026 «Revisar» and «Comprobar» became one (documento.md, P8): the presence check is in that panel,
+// and opening it starts no AI task.
+test('presence-4 · «Revisar» checks the scenes of the part in the editor and an accepted name reaches the editor\'s text', () => inRootActions(async (context) => {
   const { browser, space } = context;
   withProposals(context);
   await openRoot(browser, 'Nora e Iris');
@@ -99,20 +101,13 @@ test('presence-4 · Comprobar checks the scenes of the part in the editor and an
   await showAllScenes(browser);
   await browser.execute(() => [...document.querySelectorAll('vv-root-together .together-scene ki-button')].at(-1).click());
   await eventually(() => page(browser, 'shownText', 'editor'), (text) => text.includes('se miraron'), { message: 'the part in the editor' });
-  await page(browser, 'click', 'Comprobar', 'titleBar');
-  const panel = 'vv-check-panel vv-presence-check';
+  await page(browser, 'click', 'Revisar', 'titleBar');
+  const panel = 'vv-review-panel vv-presence-check';
   await eventually(() => within(browser, panel), (text) => text.includes('Comprobar quién está'), { message: 'the check in the panel' });
   await press(browser, 'Comprobar quién está', panel);
   await eventually(() => within(browser, panel), (text) => text.includes('Leerá 3 escenas de 1 parte.'), { message: 'what it will read' });
   await press(browser, 'Comprobar', panel);
-  // Opening Comprobar starts the consistency pass, and only one AI task runs at a time: while it does, the panel asks her to try later.
-  await eventually(async () => {
-    if ((await within(browser, panel)).includes('Hay otra tarea de la IA en marcha')) {
-      await press(browser, 'Comprobar quién está', panel);
-      await press(browser, 'Comprobar', panel);
-    }
-    return cards(browser, panel);
-  }, (shown) => shown.length === 1, { message: 'the proposal in the panel', timeout: 30_000 });
+  await eventually(() => cards(browser, panel), (shown) => shown.length === 1, { message: 'the proposal in the panel', timeout: 30_000 });
   await press(browser, 'Aceptar', panel);
   await eventually(() => part2(space), (text) => text.includes('present-ai: Iris Calloway'), { message: 'the accepted name in the file', timeout: 30_000 });
   // The editor opened the part again from what was saved: it still shows the prose and nothing is lost.

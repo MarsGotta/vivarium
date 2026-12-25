@@ -33,8 +33,7 @@
   <section class="root-mentions mention-empty mention-pending" [attr.aria-busy]="loading()">
     <h2>{{ copy.title }}</h2>
     @if (loading()) {
-      <div class="mention-skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
-      <span class="vv-meta" role="status">{{ copy.loading }}</span>
+      <vv-wait [label]="copy.loading" />
     } @else {
       <span class="vv-meta" role="status">{{ copy.unavailable }}</span>
     }

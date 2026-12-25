@@ -11,7 +11,7 @@ use vivarium_core::{
 
 use crate::comments::CommentLabel;
 use crate::error::EngineError;
-use crate::payload::{ReviewLens, RootType};
+use crate::payload::{ReviewLens, ReviewReading, RootType};
 
 /// The kits Vivarium ships, as data: the first is the one a work without a kit is read as.
 const KIT_SOURCES: [&str; 3] = [
@@ -47,8 +47,6 @@ pub(crate) struct PreparationConfig {
     #[serde(default)]
     pub(crate) knowledge: String,
     #[serde(default)]
-    pub(crate) knowledge_columns: Vec<String>,
-    #[serde(default)]
     pub(crate) unaware: String,
 }
 
@@ -60,6 +58,29 @@ pub(crate) struct PublishFacts {
     pub(crate) known_by: String,
     /// A root that names the part as its source; `{name}` is the root's name.
     pub(crate) sourced: String,
+    /// Someone who suspects a root since the part; `{who}` and `{what}` as in `known_by`.
+    #[serde(default)]
+    pub(crate) suspects: String,
+}
+
+/// How the kit keeps what the author adds to a root from the text, and what «Quién sabe qué» is read from.
+#[derive(Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub(crate) struct AdditionsConfig {
+    /// The word after a footnote of something that comes from a part that is not published.
+    pub(crate) draft_note: String,
+    /// The words after a footnote of something the AI proposed and the author accepted.
+    pub(crate) ai_note: String,
+    /// The heading the quotations are kept under.
+    pub(crate) quotes_heading: String,
+    /// What the offer to note that someone learns a thing is called, for a type that keeps who knows it.
+    pub(crate) learns_label: String,
+    /// What the offer to note a scene of the two is called, for a type that relates two roots.
+    pub(crate) together_label: String,
+    /// The types whose roots can know things: the columns of who knows what.
+    pub(crate) knower_types: Vec<String>,
+    /// The fields that hold one value: keeping another asks which one stays.
+    pub(crate) single_fields: Vec<String>,
 }
 
 /// How the kit tells the story's own time and what it leaves open: the types of the events and of the
@@ -258,6 +279,9 @@ struct ViewsFile {
 #[serde(default)]
 struct OutlineViewFile {
     turning: Vec<String>,
+    threads: Vec<String>,
+    marks: Vec<String>,
+    weekdays: Vec<String>,
 }
 
 /// The Tono's words: its dials, its examples, its two lists and the checks a «nunca» rule may name.
@@ -279,7 +303,7 @@ struct DialFile {
     high: String,
 }
 
-/// The words that name each deterministic check of Comprobar, by the check.
+/// The words that name each deterministic check of Revisar, by the check.
 #[derive(Clone, Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 struct ChecksFile {
@@ -362,6 +386,9 @@ pub(crate) fn view_words(kit: &Kit) -> vivarium_core::ViewWords {
         },
         outline: vivarium_core::OutlineWords {
             turning: views.outline.turning,
+            threads: views.outline.threads,
+            marks: views.outline.marks,
+            weekdays: views.outline.weekdays,
         },
         tone: tone_words(views.tone),
         guide: guide_words(views.guide),
@@ -564,6 +591,12 @@ pub(crate) fn functions(kit: &Kit) -> FunctionsConfig {
 }
 
 /// How the kit words the facts a part establishes, when it keeps any.
+pub(crate) fn additions(kit: &Kit) -> AdditionsConfig {
+    file_of(kit)
+        .map(|file| file.additions.clone())
+        .unwrap_or_default()
+}
+
 pub(crate) fn publish_facts(kit: &Kit) -> Option<PublishFacts> {
     file_of(kit)?.publish_facts.clone()
 }
@@ -580,6 +613,11 @@ pub(crate) fn plan_label(kind: &NodeType) -> String {
 /// What «Dónde estamos» calls the run of the work's plans, when the kit names it: «La temporada».
 pub(crate) fn whole_name(kit: &Kit) -> Option<String> {
     file_of(kit)?.whole.clone()
+}
+
+/// What the menu that inserts a block says in a branch, when the kit says it.
+pub(crate) fn insert_words(kit: &Kit) -> Option<crate::payload::InsertWords> {
+    file_of(kit)?.insert.clone()
 }
 
 pub(crate) fn preparation(kit: &Kit) -> Option<PreparationConfig> {
@@ -600,6 +638,8 @@ struct KitFile {
     root_types: Vec<RootType>,
     preparation: PreparationConfig,
     #[serde(default)]
+    additions: AdditionsConfig,
+    #[serde(default)]
     publish_facts: Option<PublishFacts>,
     #[serde(default)]
     story: Option<StoryConfig>,
@@ -614,7 +654,13 @@ struct KitFile {
     /// What «Dónde estamos» calls the run of the work's plans, «La temporada»; a kit without one says the work's title.
     #[serde(default)]
     whole: Option<String>,
+    /// What the menu that inserts a block says and does in a branch.
+    #[serde(default)]
+    insert: Option<crate::payload::InsertWords>,
     review_lenses: Vec<ReviewCriterion>,
+    /// The lenses in the groups the author chooses from.
+    #[serde(default)]
+    readings: Vec<ReviewReading>,
     voice: VoiceKind,
     #[serde(default)]
     bring_in: BringInFile,
@@ -816,6 +862,7 @@ pub(crate) struct KitData {
     pub(crate) kit: Kit,
     pub(crate) root_types: Vec<RootType>,
     pub(crate) review_lenses: Vec<ReviewCriterion>,
+    pub(crate) readings: Vec<ReviewReading>,
     pub(crate) voice: VoiceKind,
 }
 
@@ -1144,6 +1191,7 @@ fn data(file: &KitFile) -> KitData {
         kit,
         root_types: file.root_types.clone(),
         review_lenses: file.review_lenses.clone(),
+        readings: file.readings.clone(),
         voice: file.voice.clone(),
     }
 }

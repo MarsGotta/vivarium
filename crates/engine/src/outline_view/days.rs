@@ -68,8 +68,13 @@ pub(super) fn own_days(
     months: &[String],
     before: Option<&str>,
 ) -> Option<StorySpan> {
-    let when = tree.bodies[unit].as_deref().and_then(when_line)?;
-    StorySpan::of(&story_days(when, months, before))
+    match tree.bodies[unit].as_deref().and_then(when_line) {
+        Some(when) => StorySpan::of(&story_days(when, months, before)),
+        None => {
+            let day = tree.starts[unit].clone()?;
+            StorySpan::of(&[day])
+        }
+    }
 }
 
 /// Where a moved unit lands, in the tree's terms: the branch it goes into (none at the top) and its place among

@@ -11,13 +11,13 @@ import { launchApp } from '../support/app.mjs';
 import { makeChatSpace } from '../support/chat.mjs';
 import { answer, askToClose, CLOSE_ANYWAY, KEEP_WRITING, NOT_SAVED, pressCommand, questionShown, stillOpen, waitForQuestion, waitForWords, wordsIn, writeIn } from '../support/forms.mjs';
 import { languageApp, languageSpace } from '../support/language.mjs';
-import { DECISION, inNotebook, openEntry, openNotebook, pageTitle, pressWhenReady, startEntry } from '../support/notebook.mjs';
+import { DECISION, inNotebook, openEntry, openNotebook, pageTitle, pressWhenReady, writeDecision } from '../support/notebook.mjs';
 import { LEAVES } from '../support/review-comments.mjs';
 import { launchAt } from '../support/resume.mjs';
 import { openSection } from '../support/settings.mjs';
 import { removeSpace, text } from '../support/space.mjs';
 import { chooseFromSpaceMenu, closeWork, eventually, openBranch, openWork, page, waitForLibrary } from '../support/ui.mjs';
-import { IDEAL, launchVoice, makeVoiceSpace, openVoice, press } from '../support/voice.mjs';
+import { escapeVoice, fieldWords, IDEAL, launchVoice, makeVoiceSpace, openVoice, pressIn, writeInField } from '../support/voice.mjs';
 import { branchDialog, chooseFromBranchMenu, openBranchMenu, PART_1_ID, typeInDialog } from '../support/workspace-shell.mjs';
 
 const ENTRY = 'Nora ya no cuenta barcas';
@@ -111,11 +111,11 @@ test('the Cuaderno read again after another entry leaves the fields she is writi
   await writeIn(browser, ENTRY_TEXT, WORDS);
   // Another program changes a field she has not touched, and a new entry has the whole notebook read again.
   writeFileSync(path.join(space, DECISION), text(space, DECISION).replace('Nora mira el mar.', 'Nora mira el faro.'));
-  await startEntry(browser);
-  await eventually(() => page(browser, 'find', 'Título de la entrada', 'editor'), (hits) => hits.length > 0, { message: 'the new entry form' });
-  await writeIn(browser, 'vv-notebook-new-entry input', 'El faro guarda la llave');
-  await pressWhenReady(browser, 'Crear');
-  await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-notebook-entry input')].map((field) => field.value)), (values) => values.includes('El faro guarda la llave'), { message: 'the new entry' });
+  await browser.execute(() => document.querySelector('vv-decision-new .closed').click());
+  await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-decision-new textarea'))), Boolean, { message: 'the box of a new decision' });
+  await writeIn(browser, 'vv-decision-new textarea', 'El faro guarda la llave');
+  await browser.execute(() => document.querySelector('vv-decision-new form').requestSubmit());
+  await eventually(() => browser.execute(() => [...document.querySelectorAll('main .row .head b')].map((title) => title.textContent.trim())), (values) => values.includes('El faro guarda la llave'), { message: 'the new entry' });
   await openEntry(browser, ENTRY);
   await waitForWords(browser, ENTRY_TEXT, WORDS);
   assert.equal(await wordsIn(browser, ENTRY_NOW), 'Nora mira el faro.', 'a field she did not touch follows the file');
@@ -126,13 +126,11 @@ test('the Cuaderno read again after another entry leaves the fields she is writi
 
 test('a new entry half written is there when she comes back to it', () => inNotebook(async ({ browser }) => {
   await openNotebook(browser);
-  await startEntry(browser);
-  await eventually(() => page(browser, 'find', 'Título de la entrada', 'editor'), (hits) => hits.length > 0, { message: 'the new entry form' });
-  await writeIn(browser, 'vv-notebook-new-entry input', 'El faro guarda la llave');
+  await writeDecision(browser, 'El faro guarda la llave', false);
   await pressCommand(browser, '[');
   await eventually(() => pageTitle(browser), (title) => title !== 'Decisiones', { message: 'the place before' });
   await pressCommand(browser, ']');
-  await waitForWords(browser, 'vv-notebook-new-entry input', 'El faro guarda la llave');
+  await waitForWords(browser, 'vv-decision-new textarea', 'El faro guarda la llave');
 }));
 
 test('closing the app with a half-written entry keeps it open on the entry and asks; it closes when she says so', () => inNotebook(async ({ app, browser, space }) => {
@@ -158,54 +156,23 @@ test('closing the app with a half-written entry keeps it open on the entry and a
   assert.equal(text(space, DECISION), before, 'and nothing was saved for her');
 }));
 
-test('what she writes about her voice is there when she comes back to Tu voz', async () => {
+// P14: each voice is written like any document and saves by itself, so there is no half-written box to keep any more. That it is
+// not written over what the file came to say is in author-voice.test.mjs.
+test('what she writes about her voice is saved by itself and is there when she comes back to Tu voz', async () => {
   const space = makeVoiceSpace();
   const app = await launchVoice(space);
   try {
     const { browser } = app;
-    const before = text(space, IDEAL);
+    const label = 'Lo que declaras para tu voz ideal';
     await openVoice(browser);
-    await press(browser, 'Editar', 1);
-    await eventually(() => wordsIn(browser, 'vv-voice-ideal textarea'), (value) => value !== null, { message: 'the box of the ideal voice' });
-    await writeIn(browser, 'vv-voice-ideal textarea', WORDS);
-    await browser.execute(() => document.querySelector('vv-voice').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    await pressIn(browser, 'Editar la voz ideal');
+    await writeInField(browser, label, WORDS);
+    await escapeVoice(browser);
+    await escapeVoice(browser);
+    await eventually(() => text(space, IDEAL), (file) => file.includes(WORDS), { message: 'saved on leaving' });
     await openVoice(browser);
-    await waitForWords(browser, 'vv-voice-ideal textarea', WORDS);
-    await openVoiceInWork(browser);
-    await waitForWords(browser, 'vv-voice-ideal textarea', WORDS);
-    assert.equal(text(space, IDEAL), before);
-  } finally {
-    await app.close();
-    removeSpace(space);
-  }
-});
-
-/** Leaves Tu voz for a work and opens it there, in the centre, from the menu of the space. */
-async function openVoiceInWork(browser) {
-  await browser.execute(() => document.querySelector('vv-voice').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
-  await openWork(browser);
-  await chooseFromSpaceMenu(browser, 'Tu voz');
-}
-
-test('what she writes about her voice is not saved over what the file has come to say, until she has read it', async () => {
-  const space = makeVoiceSpace();
-  const app = await launchVoice(space);
-  try {
-    const { browser } = app;
-    await openVoice(browser);
-    await press(browser, 'Editar', 1);
-    await eventually(() => wordsIn(browser, 'vv-voice-ideal textarea'), (value) => value !== null, { message: 'the box of the ideal voice' });
-    await writeIn(browser, 'vv-voice-ideal textarea', WORDS);
-    await browser.execute(() => document.querySelector('vv-voice').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
-    writeFileSync(path.join(space, IDEAL), text(space, IDEAL).replace('Quiero que los objetos digan', 'Quiero que los silencios digan'));
-    await openVoice(browser);
-    await waitForWords(browser, 'vv-voice-ideal textarea', WORDS);
-    await press(browser, 'Guardar');
-    await eventually(() => browser.execute(() => document.querySelector('vv-voice-ideal')?.innerText ?? ''), (shown) => shown.includes('Quiero que los silencios digan'), { message: 'what the file says now, before anything is written over it' });
-    assert.ok(text(space, IDEAL).includes('Quiero que los silencios digan'), 'the first «Guardar» wrote nothing');
-    await waitForWords(browser, 'vv-voice-ideal textarea', WORDS);
-    await press(browser, 'Guardar');
-    await eventually(() => text(space, IDEAL), (file) => file.includes(WORDS), { message: 'her words, once she has seen the others' });
+    await pressIn(browser, 'Editar la voz ideal');
+    await eventually(() => fieldWords(browser, label), (shown) => shown === WORDS, { message: 'her words' });
   } finally {
     await app.close();
     removeSpace(space);

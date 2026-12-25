@@ -102,9 +102,56 @@ The author connects the AI and chooses a work only once; from then on everything
 
 Step 5 ends outside Vivarium: the author publishes on Wattpad and comes back to mark the part as published, which opens the cycle close. Chat, roots, maps, metrics, voice and health open at any step without leaving the work.
 
+## Navigation
+
+Every thing has a fixed place. The lateral never goes away, with the Tree fixed at its top and three tabs below it, and the bar at the top carries Map, Metrics and the actions of what is open. The first version was decided on 13 December 2026, and this one on the 24th, after using the app.
+
+- **Bar:** back and forward, where you are (tree, section and item), Map and Metrics always in view, and the actions of what is open, all with text. Review, Draft and Mark as published only come out with a draft part open. There is no "More views" menu.
+- **Lateral:** at the top, the Tree, always fixed: Zeed, Tone, Outline and Where we are. Below it, three tabs. When it scrolls, the Tree, the tabs and the header of the current group stay at the top.
+  - **Branches,** to write: the episodes, chapters and parts.
+  - **Roots,** the world of the work: the views Timeline, Who knows what and Canon, and below them the roots by type, with a search box.
+  - **Notebook,** the memory of the work: Decisions, Revisions and Deliveries.
+- **Centre:** what is opened from the lateral or the bar, be it a part, a root, a view or a page of the Notebook.
+- **Panel:** Chat and Comments. Review, Versions and the detail of the map take it for a while, and then it returns.
+- **Status bar:** saving, AI and dictation. It only shows notices that ask for something.
+- **The author space:** at the foot of the lateral, a menu with Library, Your voice, Practice guide and Settings, which belong to the author space and not to the work.
+
+## Interaction and waits
+
+Every visual view (maps, calendars, charts and documents in View) is used with the same gestures, and everything that takes time behaves the same way.
+
+### Six gestures
+
+- **Hover, to understand:** after 200 ms a card comes out with the name, the summary and the fact in words. It does not cover what is being looked at. With the keyboard it comes out on arriving with the arrows.
+- **One click, to see more:** the detail opens on the right and the view stays as it was. A click never leads to another screen. In the Outline the detail is the parts of the episode, and it opens below.
+- **"Open", to go:** only what says "Open" or "Go to", a double click and ⌘↵ navigate. ⌘[ returns to the view with the same thing selected.
+- **Drag, to move:** only where the order or the date means something. Always with Undo, and with another way of doing the same without dragging.
+- **Write in place:** press the text and write there. ↵ ends and Esc leaves it as it was. What is calculated from the text is not edited, and the panel says so.
+- **How it is read:** each view explains it the first time, in a line or in the panel. Where it is a line, "Got it" puts it away and the "?" brings it back.
+
+The iPhone and the iPad have no hover: a tap opens the same explanation in a sheet (iPhone) or in the panel (iPad).
+
+### Waits
+
+| If it takes | What is seen |
+| --- | --- |
+| Less than 200 ms | Nothing |
+| Up to 1 second | The button goes off and spins |
+| From 1 to 10 seconds | A gap with the shape of what is coming |
+| More than 10 seconds | What it is doing, how long it has been and how to stop it |
+
+- **A button that waits** is disabled when pressed, spins without changing its width, says it has finished ("Copied") and goes back to rest after two seconds. It cannot be pressed twice.
+- **If it fails,** the reason comes out beside the button, and the same button becomes "Try again".
+- **Gaps while loading:** only the content waits; the lateral and the bar are already there. The gap breathes slowly (2.4 seconds), with no shine running across it. When the content arrives nothing jumps, and if only one fact changes, only that fact waits.
+- **The AI:** Vivarium's mark breathes and a line says what it is reading. The answer replaces the gap line by line. It can always be stopped.
+- **A long wait** shows a real count ("12 of 41 parts"), never an invented percentage. If the author changes view, it goes on in the status bar.
+- **Saving:** "Saving…" comes out in the status bar only after a second.
+- **No answer:** after 30 seconds it says so and offers to go on waiting or to stop. Nothing spins for ever.
+- **Reduce motion:** with that setting of the system, the gaps stay still.
+
 ## Screen by screen
 
-v1 has fifteen screens or panels, and the workspace of a work (P5) is where almost all the time is spent. Each entry says what it is for, what is seen, what can be done and which states need to be designed. The identifiers (P1, P2…) are the ones the scenarios use.
+v1 has twenty-three screens or panels, and the workspace of a work (P5) is where almost all the time is spent. Each entry says what it is for, what is seen, what can be done and which states need to be designed. The identifiers (P1, P2…) are the ones the scenarios use.
 
 ### P1 · Welcome and connections
 
@@ -119,10 +166,14 @@ v1 has fifteen screens or panels, and the workspace of a work (P5) is where almo
 ### P2 · Library
 
 - **Purpose:** choose which work to work on.
-- **What is seen:** the name of the author space (the author's pen name) and one card per tree with its title, its Kit, the first line of "Where we are" and the next planned delivery, if there is one.
-- **Actions:** Open tree, New tree, Bring in an existing tree, Your voice, Practice guide and Settings.
+- **What is seen:** the name of the author space (the author's pen name) and one card per tree with its title, its state, its Kit, the first line of "Where we are" and the next planned delivery, if there is one.
+- **Actions:** Open tree, New tree, Import tree, Your voice, Practice guide and Settings.
+- **State of a tree:** Idea (loose notes), In progress, In revision (the text is whole and is being polished), On hold (left on purpose) or Finished. It is changed from the card itself and can be undone. The author always sets it: a new tree is born as an Idea and, when its first part is written, a line proposes moving it to In progress. The states are told apart by the shape of their symbol, not by its colour.
+- **Sorting:** by last use, by state or by name. By state the trees come out in groups: In progress, In revision, Idea, On hold and Finished; the empty groups do not come out. It remembers the last choice.
+- **Archive:** takes the tree out of view without asking, with Undo. The folder does not move and the tree keeps its state. The view Archived has Recover and Delete.
+- **Delete:** an alert says what goes with it (texts, roots and conversations) and that the folder goes to the Mac's Trash. It offers Archive as a way out, and the focus starts on Cancel. The whole folder goes to the Trash or none of it does.
 - **First time:** it asks where the works live. The author picks a folder that already exists or creates a new one. If the folder does not keep versions yet, Vivarium asks permission to start.
-- **States:** empty library ("No trees yet", inviting them to start one by conversing), work that is no longer in its folder, work with changes made outside Vivarium.
+- **States:** empty library ("No trees yet", inviting them to start one by conversing), work that is no longer in its folder, work with changes made outside Vivarium, no archived tree, and a tree that could not be deleted.
 
 ### P3 · New tree
 
@@ -132,9 +183,10 @@ v1 has fifteen screens or panels, and the workspace of a work (P5) is where almo
 - **Exit:** Create the tree, once there is a Zeed. Vivarium creates the folder, the first accepted roots and the first save.
 - **States:** no AI connected (created with a blank Zeed), abandoned conversation (can be resumed).
 
-### P4 · Bring in an existing tree
+### P4 · Import a tree
 
 - **Purpose:** move *Tidewater* to Vivarium's format without losing anything. In v1 it knows the author's current folder format (bible, manuscript, tone and skills); an importer for any folder is left for later.
+- **Where it opens:** Import tree, beside New tree, opens the window Add tree with the folders of the author space that are not in the Library. Each one says what it holds and what can be done with it: import it (it goes on with the plan), add it as it is because it already is a tree, or nothing, if Vivarium cannot import it yet. "Choose another folder…" is always there; if the folder is outside the author space, it asks whether to copy it or move it.
 - **Step 1, inventory without AI:** the author picks the folder and Vivarium lists what it finds: bible, manuscript, tone, skills, and documents it does not recognize.
 - **Step 2, plan:** a table of what becomes what. For example, `bible/04-nora-vance.md` becomes the Character root "Nora Vance", and each pair under Relationships becomes its own Relationship root.
 - **Step 3, AI proposal:** by groups (characters, relationships, secrets, branches), with what it extracts from each file. The author accepts, corrects or discards each group.
@@ -145,18 +197,21 @@ v1 has fifteen screens or panels, and the workspace of a work (P5) is where almo
 ### P5 · Workspace of the work
 
 - **Purpose:** write. It is the main screen.
-- **Left column, navigator:** at the top, the work's documents (Zeed, Tone, Outline, Where we are). Below, two tabs. Branches: the episode, chapter and part tree, each part with its status (draft or published). Roots: grouped by type, with a search box.
-- **Adding and reordering:** each tab has a "+". In Branches it adds an episode, a chapter or a part; in Roots, a root of any type or a group within a type (for example "High school" in Characters). Hovering over an episode, a chapter or a group reveals its own "+". Everything is reordered by dragging the handle, or with ⌥↑ and ⌥↓. A published part does not move, and dragging a root to another group does not change its type.
-- **Center, the editor:** the branch title, its status, its reading time, its planned date and the text. A minimal bar appears on selection (bold, italic, Comment, Ask the AI, Listen, Mark as "this is it").
-- **Right column, panel:** tabs Chat, Comments and Versions. It collapses. Versions lists the branch's versions, automatic and named; each one can be read without editing, and Restore creates a new version with that text without deleting any.
-- **Top bar:** the name of the work, Map, Metrics and the cycle actions: Review, Draft, Check before publishing, Mark as published and Close cycle.
-- **Bottom bar:** save status, spelling, project health, AI status and the dictation button.
-- **Focus mode:** hides the columns and leaves only the text.
+- **Left column, the lateral:** the fixed Tree and the three tabs (see Navigation). In Branches, the episodes, chapters and parts; only the parts show their status (draft or published). When it scrolls, the current episode stays fixed at the top.
+- **Adding and reordering:** Branches and Roots have a "+". In Branches it adds an episode, a chapter or a part; in Roots, a root of any type or a group within a type (for example "High school" in Characters). Hovering over an episode, a chapter or a group reveals its own "+". Everything is reordered by dragging the handle, or with ⌥↑ and ⌥↓. A published part does not move, and dragging a root to another group does not change its type.
+- **Centre, the editor:** the branch title, its status, its reading time, its planned date, the action Approve (P23) and the text. A minimal bar appears on selection (bold, italic, Comment, Add to a root, Ask the AI, Listen, Mark as "this is it"). With "/" or with the "+" of the margin a block is inserted (P20).
+- **Right column, panel:** tabs Chat and Comments, 340 px wide, which folds by itself only below a window of 1200 px. Review, Versions (from ⋯) and the detail of the map take it for a while, and then it returns to the chat. Versions lists the branch's versions, automatic and named; each one can be read without editing, and Restore creates a new version with that text without deleting any.
+- **Top bar:** back and forward, where you are, Map and Metrics, and the actions of what is open, always with text. In a draft part: Review, Draft and Mark as published; Close cycle is in ⋯. In a root: Ask the AI, and Map opens around it. Timeline, Who knows what and Canon are opened from Roots.
+- **Status bar:** saving, the misspellings of the open part, the state of the AI and dictation. Vivarium's mark says how the AI is: still when it is ready, moving when it works, and with its word in outline when writing without AI. Health only appears when something asks to be put right; there are no fixed counters.
+- **Focus mode:** hides the columns and leaves only the text. On the right stays Vivarium's mark, which almost goes out while writing and returns when the pointer moves. A click, or ⌥⌘J, opens beside it a card with the same conversation of the panel, without moving the text. If a sentence is selected, the question is about it. A proposed change only enters the text with Apply, and ⌘Z undoes it. With the card closed, the mark moves while the AI thinks and a dot says that there is an answer. In a narrow window the card goes to the foot. Without AI the mark comes out in outline and offers Connect.
+- **Right click on the text:** Cut (⌘X), Copy (⌘C), Paste (⌘V), Look up (⌃⌘D) and Turn off spelling (⌥⌘;), always the five and in that order; those that cannot be used are dimmed. Over a misspelling the suggestions come first, and over a root, its actions. In a published part Cut and Paste are dimmed. Look up opens the macOS dictionary with the selected word or the one under the pointer. Turn off spelling takes the underlines away in that tree; Review still finds the misspellings.
+- **Changes made outside Vivarium:** what is new loads by itself, with a version saved from before, and a notice at the bottom left lists the files with "See what changed". It waits until the author stops writing and never moves the caret. It is closed with the ×, and a line stays ("3 changes from outside") until it is looked at. It only asks when there are two versions of the same part: go on with the one from outside, keep theirs or see the differences.
 - **Listen:** the headphones button in the header (⌥⌘L) reads the part with the macOS voices and highlights the sentence being read. A floating player moves from sentence to sentence and picks voice and speed. Editing can continue: reading resumes from whichever sentence is clicked. It uses no AI and no network.
-- **Planned date:** set from the part's header ("Planned: Fri 12 Dec"). It is only shown on the branch and in the library: it does not notify, does not count days and does not change color if it passes.
-- **States:** empty work (invites creating the first branch), empty branch (offers to write or to request a draft), AI working (discreet indicator in the bottom bar, never blocks the editor), external changes detected.
-- **Prepare:** when an unfinished branch is opened, a collapsible card above the text shows the episode plan, who appears according to that plan and the mentions in the text (with their relationships and what each one knows), and what to practice according to the practice guide.
-- **Practice guide and practice log:** they are author-space documents and open in the editor, like any other document.
+- **Planned date:** set from the part's header ("Planned: Fri 12 Dec"). It is shown on the branch, in the library and in Deliveries, where it is changed too: it does not notify, does not count days and does not change color if it passes.
+- **The work's documents:** Zeed, Tone, Outline and Where we are (in the Tree) and the Practice guide open in View: without reading time, without "Point of view" and without the card Prepare. The panel opens closed. What each one is like is in P19.
+- **States:** empty work (invites creating the first branch), empty branch (offers to write or to request a draft), AI working (discreet indicator in the status bar, never blocks the editor), external changes detected, no AI (a neutral state, "You write without AI", never in red), and published part (a line with a padlock and "Edit anyway").
+- **Prepare:** when an unfinished branch is opened, a collapsible card above the text shows the episode plan, who appears according to that plan and the mentions in the text (with their relationships and what each one knows), and what to practice according to the practice guide. It is folded to one line and has no tab in the panel.
+- **Practice guide and practice log:** they are author-space documents and open in the editor, like any other document, never as Markdown in a text box. They are reached from the menu of the author space.
 
 ### P6 · A root
 
@@ -175,14 +230,18 @@ v1 has fifteen screens or panels, and the workspace of a work (P5) is where almo
 - **The prose:** from the chat, the AI does not change a branch's text. If the author asks "fix it", the answer arrives as a proposal on that branch.
 - **Context:** the conversation knows which branch the author is on. Ask the AI from a selection opens the chat with that fragment quoted.
 - **At the top:** which model answers (Claude or Codex), changeable per conversation.
-- **States:** thinking, usage limit reached, AI disconnected, error with retry.
+- **In the whole window:** a button in the header of the panel, or ⇧⌘J, enlarges the chat to the whole window, with the conversation in the middle and the list of conversations on the left, which folds and remembers how it was left. "Back to the panel", ⇧⌘J or Esc return to the part that was open. It is the same conversation: neither the reading point nor what was being written is lost.
+- **Conversations:** they are grouped by date, searched by name and by content, and can be renamed, pinned to the top or deleted, with an alert. What was accepted from a deleted conversation stays in the roots and in the text. The label "In: 8 (III)" says which part is being talked about; without it, the question is about the whole work.
+- **States:** thinking, usage limit reached, AI disconnected (it can still be read and searched), error with retry, new conversation, search with no results, and narrow window (below 900 px the list starts folded and opens on top).
 
-### P8 · Comments and review
+### P8 · Review and comments
 
-- **Purpose:** review a branch with the AI and discuss each proposal.
-- **Review:** launched on the branch or on a selection. By default it runs all the lenses (craft, voice, tone, continuity and norm); they can be unchecked.
+- **Purpose:** go over a part in one place, with AI or without it, and discuss each proposal.
+- **Review:** one button, which opens the panel with the part in view. It has two blocks. It replaces the earlier Review and Check before publishing.
+- **Right away, without AI:** misspellings, norm warnings (dialogue dash, quotation marks, opening marks, ellipses and spacing), names that look like roots but are not, and possible aliases. They are fixed all at once or one by one. Below, the craft of the part: sentence rhythm, dialogue ratio and what repeats most, with a link to Metrics. It always works, whether or not an AI is connected.
+- **Have the AI read it:** three readings that are checked and unchecked, over the part or a selection; Vivarium remembers the last choice. Story compares it with what has been published, the graph and "Who knows what". Writing looks at the craft, the voice and the tone. Correction, at the fine punctuation and the style the fixed rules do not see. It says when the last reading was and how much has changed since.
 - **In the text:** each comment highlights its fragment. In the panel, its card.
-- **The card:** label (norm, craft, voice, continuity or taste), the quote, the proposal if there is one, the rationale and, for continuity, the root the text contradicts, linked.
+- **The card:** label (Story, Writing, Correction or Yours), the quote, the proposal if there is one, the rationale and, in Story, the root the text contradicts, linked.
 - **Actions:** Accept (applies the proposal), Reject (with an optional reason: error or style), Reply (opens a thread with the AI) and Go to root. The author also comments on their own fragments, for themselves or sending them to the AI.
 - **Filters:** by label and by status (open, resolved).
 - **Detached comments:** if the commented fragment disappears, the comment moves to a separate section and never points somewhere else.
@@ -195,14 +254,12 @@ v1 has fifteen screens or panels, and the workspace of a work (P5) is where almo
 - **Actions:** Accept (it becomes normal text), edit it directly, Ask for another version or Discard. Every version is saved and can be restored.
 - **States:** generating, usage limit reached, draft discarded.
 
-### P10 · Check before publishing
+### P10 · Mark as published
 
-- **Purpose:** the consistency pass and the copy-editing pass.
-- **First, what needs no AI:** pending spelling errors, names that look like roots but are not, possible aliases, and norm warnings (dialogue dash, quotation marks, opening marks, ellipses and spacing), which are fixed all at once or one by one. Below, the "Craft of this part" card: sentence rhythm, dialogue ratio and what repeats most, with a link to Metrics.
-- **Then, consistency:** the AI reads the part against what has been published, the graph and "Who knows what". Its findings arrive as continuity comments, each one with the root it contradicts.
-- **Finally, copy-editing:** an AI pass on fine punctuation and style, as norm comments; the fixed rules already came out in the first phase.
-- **Summary:** how many comments remain open per label. Nothing blocks: the author decides when the part is ready.
-- **Publishing:** Mark as published opens a dialog with Copy text for publishing, which copies italics, bold and dialogue dashes ready to paste into Wattpad, together with the reading time. A notice confirms the copy: "Part (II) copied · about 7 min read".
+- **Purpose:** take a part as published knowing what is still open.
+- **Where it opens:** from the bar, in a dialog over the part. Reviewing is no longer a step that has to come first.
+- **Still open:** the misspellings and the unresolved comments, per label, and whether the text has changed since the last reading, with a button that leads to Review. Nothing blocks: the author decides when it is ready.
+- **Publishing:** Mark as published opens a dialog with Copy text for publishing, which copies italics, bold and dialogue dashes ready to paste into Wattpad, together with the reading time. A notice confirms the copy: "Part (II) copied · about 7 min read". The working blocks and the images are not copied, and the notice says which were left out; the images are placed by hand in Wattpad.
 
 ### P11 · Cycle close
 
@@ -213,28 +270,151 @@ v1 has fifteen screens or panels, and the workspace of a work (P5) is where almo
 
 ### P12 · Maps
 
-- **General map:** the roots as nodes, with shape or color by type, and the relationships as lines with their label. Filters by type. One click opens the root.
-- **Chapter map:** only the roots that appear in that chapter, their relationships and what each one knows at that moment.
+- **Three views:** Around, which is where it starts: a root in the middle, its relationships around it and, further out, its places and secrets. A chapter: the roots of that chapter and what each one knows at that moment. Everything: all the roots, to look for gaps. The types are filtered with chips in the bar of the map, and "Suggestions from the scenes" is a switch.
+- **Detail:** a click on a root or on a line opens its detail in the right panel (label, scenes together, open the root, change one end), never something floating over the drawing.
 - **Interaction:** zoom in, zoom out and pan the view. Layout is automatic.
-- **States:** work with no roots, root with no relationships.
+- **States:** work with no roots, root with no relationships, chapter with no mentions. A chapter opens by default on the one of the current part.
 
 ### P13 · Metrics
 
-- **Purpose:** help with consistency and with reviewing craft. It does not measure productivity.
-- **What is seen:** per root, how many times it appears, in which chapters and when it last appeared. For the work: who has gone several chapters without appearing, which objects were planted and have not come back, and who shares scenes with whom.
-- **Always honest:** they are presented as "mentions by name and alias", not as absolute truth.
-- **Two views:** Roots, with the above, and Craft: one row per part with reading time, sentence rhythm paragraph by paragraph, dialogue ratio and what repeats most. Below, the flat stretches, the crutch words the author chooses to track, and the upcoming planned deliveries. No score, no goals and no comparison with anyone.
+- **Purpose:** see whether anyone has been lost along the way and what each part sounds like. It does not measure productivity.
+- **Where it is:** in the bar, always, with the lateral in view.
+- **Two tabs:** The story (who appears and when) and The writing (what a part sounds like). Each fact has beside it what it means and what can be done with it.
+- **Questions, in The story:** whole sentences, not loose figures. Who has gone several parts without appearing ("June has not appeared since 5 (II). That is 8 parts now."), which object came up once and has not come back, and who have not shared a scene. They start from the fifth part. Each one has See it and "It is fine like this", which sets it aside; it only returns if the fact changes.
+- **Who appears and when:** one row per root and one column per written part, grouped by episode. Darker, appears more; in outline, the part is a draft. It is filtered by type of root. Hovering over a part shows its name, its summary and who appears. Pressing a square opens how many times it appears, with "Read the sentences". Pressing a name opens its journey: first and last time, longest gap and "Decide where it returns", which leaves a note in the chosen part.
+- **Does it always go at the same pace?, in The writing:** one bar per paragraph with the words each sentence has on average. High, the scene lingers; low, it runs. If six paragraphs in a row or more differ by three words or less, the stretch is marked in another colour with a sentence: if calm is what was wanted, leave it; if not, cut or join a sentence. "It is on purpose" turns it off in that part.
+- **How much talk is there?:** the paragraphs with dialogue, in order, their ratio and the longest stretch in which nobody speaks.
+- **What do you repeat without noticing?:** the repeated words and the crutch words the author chooses, never the names of the roots. Pressing one marks in the bars where it falls. It can be seen in the text, or no longer counted.
+- **List of parts:** only the ones with text, from the last to the first, with their reading time and a small drawing of their rhythm.
+- **Always honest:** they are presented as "mentions by name and alias", not as absolute truth. No score, no goals and no comparison with anyone.
+- **States:** no parts, few parts (it says so and draws no conclusions), a name that may be of two roots (it asks whose it is), counting again after writing, and a part that could not be read.
 
 ### P14 · Your voice
 
 - **Purpose:** view and polish the author's voice, shared across all their works.
-- **What is seen:** Current voice, with one section per kind of writing. Ideal voice, with what they declare and the passages marked as "this is it". The distance between the two, with examples. And the dated change log.
-- **Actions:** edit by hand, accept or reject the proposals from the cycle close, turn "Polish my voice" on or off.
+- **What is seen:** the current voice and the ideal voice, by kind of writing; the distance between the two, with examples, and the dated change log. The current voice is a list of traits, not a running text.
+- **Editing:** each voice is edited in its own view, never in a text box or in a window. On the left, the traits; on the right, the one that is open. It is written like any document, with no Markdown symbols, it saves by itself and ⌘Z undoes.
+- **A trait has** a name, "What it is like", "When not" (optional) and "It sounds like this", with the author's own passages linked to their part. It is marked "I like it like this" or "I want to change it"; the second takes it to The distance. The traits are sorted by dragging: the ones at the top weigh more when the AI writes or reviews.
+- **Ideal voice:** what the author declares, in their words, and the passages marked "This is it", each with an optional note. They are marked from the text of a part and saved when pressed.
+- **Proposals from the cycle close:** seen with what it says now, what it would say and the passages that explain it. They are accepted, edited first or rejected, with an optional reason (That is not me, It was only in this chapter). Nothing changes until the author decides.
+- **Log:** going back to an earlier version creates another entry; it deletes none.
+- **Polish my voice:** the switch is only in Settings › Voice.
+- **States:** no voice yet (have the AI read what is published, write the first trait or bring in a document), no ideal voice, distance without data, new trait, passage whose sentence has changed in the part, no AI, and Polish my voice off. Deleting a trait is the only thing that asks for confirmation.
 
 ### P15 · Project health and settings
 
-- **Health:** a discreet dot in the bottom bar. When opened, the list of checks with their fix: missing files, malformed roots, broken links, aliases repeated across roots, dropped connections and dictation model not downloaded.
-- **Settings:** connections, which model does each task (chat, draft, review, consistency, close and migration), voice polishing, dictation (keyboard shortcut), spelling (custom dictionary and norm rules, which can be turned off), appearance (Light, Dark or System, which is the default; font, width and size of the text) and the author-space folder.
+- **Health:** a dot in the status bar that only appears when something asks to be put right. It opens upwards, inside the window, with each notice in plain language, with no file paths, and its fix: missing files, malformed roots, broken links, aliases repeated across roots, dropped connections and dictation model not downloaded. It does not check the social and brand folders, which stay outside Vivarium.
+- **Settings:** connections (Claude and Codex, as in the welcome), which model does each task (chat, draft, Story, Writing and Correction, close and migration), second reading before approving (on when two models are connected), polishing the voice, dictation (keyboard shortcut), spelling (custom dictionary and norm rules, which can be turned off), appearance (Light, Dark or System, which is the default; font, width and size of the text) and the author-space folder.
+
+### P16 · Notebook
+
+- **Purpose:** the working memory of the work: what was decided, what was revised and when each part comes out.
+- **What is seen:** in the lateral, Decisions, Revisions and Deliveries. Where we are is in the Tree, and Metrics in the bar.
+- **Decisions:** each with its title, its state (Up to date, Still to be taken to the text, or Withdrawn), the date and the parts it affects, with a filter by state. Vivarium looks in the whole work for the sentences a decision withdrew and, if any remain, marks it "Still to be taken to the text" with a link to the sentence. Each one opens in place, with Go to the sentence, It is already in the text, Edit and It no longer holds, and can be undone. A new one is written at the top; when it is saved, Vivarium looks for the parts where it shows.
+- **Revisions:** what was reworked in each part and why. When a passage is reworked, Vivarium writes down the change with its date and its before and now; the author writes the reason whenever they want. They are grouped by part and filtered by published parts and without a reason. Each one opens in place, where the reason is written too, links the two versions and the sentence, and can become a decision. A revision tells what was reworked; a decision, what holds from now on.
+- **Deliveries:** a calendar by month, or a list, with what is published, approved and planned. Hovering over a delivery says what it is about. A click opens its detail on the right, without leaving the calendar: summary, date, where it stands (Draft, Approved, Published) and the actions Take it as approved, Copy for publishing, Open the part and Remove the date.
+- **Moving a delivery to another day:** by dragging it, with "Change" and a click on the new day, or by writing "Friday" or "22". It can always be undone. The published ones do not move. If the change alters the order of publication, it asks whether to move only that one or the ones behind it too. Pressing a free day lets a part without a date be placed there.
+- **If a date passes:** nothing happens, with no notices, red or countdowns. Pressing the delivery offers to move it to today, to remove the date or to say it is already published.
+- **States:** empty notebook, decision with no parts affected, filter with no results, month with no deliveries, day with more than three deliveries, approved part touched afterwards (it returns to draft and says why), and change of date that was not saved (the delivery returns to its day).
+
+### P17 · Timeline
+
+- **Purpose:** see when each part happens inside the story and which threads are open.
+- **What is seen:** an axis with the days of the story; the episodes as bands; the parts, full if published and in outline if they are drafts; and the threads from where they are planted to where they are fulfilled. It switches between "In the story" and "In the telling".
+- **Where the dates come from:** from the field "When" of each part and from the events the author places, never from the AI. The parts without a date are placed by order.
+- **States:** no dates yet (it explains how to fill them in), thread left open.
+
+### P18 · Canon
+
+- **Purpose:** have the source of a series at hand, its transcripts, to check the text against it.
+- **What is seen:** the episodes on the left, with how much is attributed; the transcript with who speaks in each line; and a single search box with chips (Speaks, To, Says, Where).
+- **Actions:** import a transcript and attribute a line by hand or with the AI. Once attributed, its scene counts in "Together through the story" of the relationship.
+- **Where it stays:** the canon stays on the device; it is not published or copied into the work.
+
+### P19 · The work's documents
+
+- **Purpose:** see the work and its rules at a glance, not only read them. It holds for the Outline, the Zeed, the Tone, Where we are and the Practice guide.
+- **View and Text:** the document is still text. Vivarium draws the view from what is already written: a bold at the start of a paragraph, "(decidido)" or "(propuesta)", roots, parts and dates. What it does not recognise stays in "Notes", at the end of the view. In Text there is a normal editor, with no Markdown symbols. Pressing a text of the view writes right there. "Prepare for the view" proposes the marks an old document lacks, and they are accepted one by one.
+- **Outline:** two views. *Journey*: the episodes as stops from left to right, with "You are here"; below, lined up with each episode, the chapters with the colour of their point of view, who narrates the day before, the threads and the parts (full published, half draft, empty still to be written); at the foot, the chosen episode part by part. Hovering over an episode, a chapter, a thread or a part says what happens there; pressing an episode opens its parts below; pressing a summary lets it be changed; the "+" between two parts adds another, and each thread can be hidden. *Board*: one column per episode, to move things. What is not published is dragged and can be undone; if it breaks the chronology, it asks whether to change the date too or to leave it as a jump back. Pressing a card lets its summary and its narrator be changed. "Hide published" leaves only what is missing.
+- **Threads of the Outline:** a small dot, the thread shows; a large one, it weighs; a key, a key moment. When a thread is created, the episodes where it stands are pressed: one click shows, two weighs, three is a key moment and four removes it.
+- **States of the Outline:** new work (first episode, or paste an outline), episode with no parts, change that arrived from the Text or from the AI (it is marked for a moment and goes out by itself), and the explanation of the first time.
+- **The Outline in each Kit:** the Kit decides the name, the levels, the axis of the journey (date of the story, reading order or pages) and which lines go below (plots, concepts or motifs). It can be renamed in the settings of the work.
+- **Zeed:** the work in one sentence, the question of the season, the main characters with what they want and what they fear, and the decisions as cards: decided, proposed by the AI (Decide or Discard) and "Kept for the end", which the AI does not give away.
+- **Tone:** the three layers (this work, your voice and the craft; the top one rules), four dials (distance, the said and the unsaid, rhythm and humour), a card per head with a sample sentence, and the list of yes and never with the warnings Review finds.
+- **Where we are:** what today asks for, with "Go on writing", the season, the publication calendar, what was published and decided in the last days, what is pending and the note the last session closed with. What was decided at one time is grouped under a single title with its date, and each line starts with what it decides; a decision that touches several parts comes out only once.
+- **Practice guide:** what is being practised now, with an example of not like this and like this and in how many of the last parts it was worked on; the list of before publishing, which comes out in Review; and what is already settled. It opens from the menu of the author space.
+- **Colour:** four thread tones for the point of view and the threads. A status never goes by colour, only by shape.
+
+### P20 · Insert a block
+
+- **Purpose:** put more than paragraphs in the text without leaving the keyboard.
+- **How it opens:** with "/" at the start of a line or after a space, or with the "+" that comes out in the margin when the pointer passes. The menu goes under the line being written, and upwards if it does not fit. On the iPhone it is the Insert button of the bar, which raises a sheet.
+- **What is seen:** the blocks by group, with their icon and their shortcut, and beside them a preview of the chosen one. In a part "For the story" goes first; in the documents and the roots, what was last used and "Text".
+- **Search:** by writing after "/", with accents ignored and also by similar words ("dibujo" finds Image; "base de datos", View of roots). If there is no such block, it offers to create a root with that name or to leave it as text.
+- **The handle of a block:** beside the "+", to drag it and, with a click: Turn into, Add to a root, Comment, Duplicate, Move up, Move down and Delete. Turn into only offers forms that lose nothing.
+- **Shortcuts:** the ones of Markdown, with one exception: in a part, the hyphen at the start of a paragraph writes the dialogue dash, not a list. In the documents it does make a list. ⌘Z gives back what was typed.
+- **In a part:** every block can be used. The working ones carry the mark "Not in what is published", and Copy for publishing leaves them out and says so. Listen, the reading time and the craft metrics pass them by.
+- **View of roots:** shows roots that already exist, of one type or with a filter, as a table, a board, a gallery or a calendar. A change made there changes the root.
+- **Card to fill in:** the author fills it in. It does not collect answers from other people.
+- **States:** no AI (only Request a draft and Ask the AI go off, with a button to connect), no results, empty image waiting for a file.
+
+| Block | Shortcut | How it is kept | When publishing |
+| --- | --- | --- | --- |
+| Scene break | `***` | A line with `***` | Copied |
+| Mention a root | `@` | The name as it is; the index holds the link | Copied |
+| Create a root | | A new file in `roots/` | Stays |
+| Link to a part | `[[` | Markdown link to the part | Stays |
+| Comment for me | ⇧⌘M | Outside the text, with the comments | Stays |
+| Text, headings 1 to 4, list, numbered list, quote | `#` to `####`, `*`, `1.`, `>` | Markdown | Copied |
+| Task list | `[]` | `- [ ] task` | Stays |
+| Toggle | | `<details>`, HTML inside Markdown | Stays |
+| Highlighted note | `!` | `> [!NOTE]`, as on GitHub | Stays |
+| Table | vertical bar | Markdown table | Stays |
+| Divider | `---` | `---` | Copied |
+| Image, gallery, video, audio, file | | Markdown image or link, with the file beside the text | Stays |
+| Link with preview | | Markdown link | Stays |
+| Code | three backticks | Code block | Stays |
+| View of roots | | Block `vista` | Stays |
+| Bar, horizontal, line and ring charts, and Figure | | Block `grafica`, with its data as text | Stays |
+| Diagram | | Mermaid block | Stays |
+| Card to fill in | | List "field: value" | Stays |
+| Date | | The date, written | Copied |
+| Request a draft here | ⌥⌘B | Normal text once accepted | Copied |
+| Ask the AI | | Nothing: it opens the chat | Stays |
+| Dictate | ⌥ Space | Normal text | Copied |
+
+### P21 · Add to a root
+
+- **Purpose:** keep in a root what has just been written, without losing the place.
+- **From where:** from a selection, from the handle of a block, from the chat and the Canon, or with ⇧⌘A.
+- **Where it comes out:** in a card beside the selection, not in a window in the middle, so that the sentence is still seen. On the iPhone it rises as a sheet.
+- **Step 1, choose the root:** a search box, the roots mentioned near the sentence and the last ones used. If it does not exist, the same search box creates it (⌘↵).
+- **Step 2, how to keep it:** Fact of the card (in the chosen field), Quote (the sentence as it is, linked to the part) or Alias. With one to three words Alias is proposed; with a sentence, Fact of the card. It is a fixed rule, without AI. What is kept can be summarised before adding it.
+- **By type:** in a Secret, "Someone learns it here" is proposed, with who and whether they know it or suspect it, and that changes Who knows what. In a Relationship, "Scene together".
+- **New root:** name, type and whether the selected word is recognised as an alias too. It is born as a draft, with the part as its source.
+- **When it ends:** a notice with Open and Undo, and a discreet mark in the margin of the sentence. The text of the part never changes.
+- **Firm or draft:** what comes from a draft part enters as a draft and becomes firm when the part is published. From a published part it enters as firm.
+- **States:** the name does not exist yet; the card says something else (leave the card and add a comment, change it or keep both, never overwriting a fact without asking); the sentence was already kept; a whole block, which the root shows without duplicating the file.
+
+### P22 · Who knows what
+
+- **Purpose:** see at a glance what each character knows at a moment of the story.
+- **Where it is:** in Roots, among the views.
+- **What is seen:** a table with the secrets in rows and the characters in columns, at the end of the chosen part. Each crossing says whether they know it (full circle), suspect it (half) or do not (empty), and since which part. Drafts can be counted or not. On the iPhone it is read by secret or by character.
+- **Detail:** when a crossing is chosen, the panel shows the sentence it comes from and what is still to happen according to the Outline.
+- **Changing it:** it can be done right there, and what changes is the Secret. The view keeps nothing of its own.
+- **States:** no secrets yet, secret nobody knows, fact that comes from a draft.
+
+### P23 · Approve a part
+
+- **Purpose:** say "I leave it like this" before publishing. A part goes from Draft to Approved, and from there to Published.
+- **Where it is asked for:** in the header of the part, in its menu and in Deliveries, with "Take it as approved".
+- **Second reading:** if it is on in Settings, another model reads the part before it is approved, without knowing who wrote what. It only leaves comments; it does not change the text. The model that did not write the draft reads it; with only one connected, that one reads it in a new conversation.
+- **While it reads:** a card under the header says who is reading and where it is (Story, Writing and Correction), with Stop and "Approve without waiting". The author can go on writing; if they change something, they are reminded at the end.
+- **When it ends:** without comments, the part is approved and that can be undone. With comments, it stays a draft until the author chooses Approve or Keep it as a draft. The comments come out in their tab, grouped as "Second reading", and are kept even if the part is approved.
+- **If it fails:** it says why and offers Try again, having the other model read it or "Approve without a reading". The part stays a draft.
+- **It never blocks:** without AI, or with the setting off, the part is approved when the button is pressed.
+- **Afterwards:** if an approved part is changed, it returns to draft and says so, with "See what changed" and "Leave it approved". Correcting a misspelling does not return it. The same reading is also made on an AI draft that has just been accepted, without approving anything.
 
 ## Design
 
@@ -341,7 +521,7 @@ author-space/                     author space
 
 ```text
 tidewater/
-├── index.md                      okf_version "0.3", title, kit and form
+├── index.md                      okf_version "0.3", title, kit and form; the state of the tree and the day it was archived
 ├── zeed.md                       type: Zeed
 ├── tone.md                       type: Tone
 ├── outline.md                    type: Outline
@@ -364,6 +544,8 @@ tidewater/
     ├── index.sqlite              regenerable, outside git
     ├── leaves/                   comments, one file per branch
     ├── conversations/            the work's chats
+    ├── metrics-set-aside.json    the questions of the metrics the author has set aside
+    ├── spelling-ignored.json     whether spelling is off in this tree
     └── decisions.jsonl           decision log
 ```
 
@@ -575,7 +757,9 @@ The v1 interface ships in Spanish. This table maps the Spanish labels that appea
 | Conectar / Conectada | Connect / Connected |
 | Continuar / Seguir sin IA | Continue / Continue without AI |
 | Biblioteca | Library |
-| Abrir árbol / Nuevo árbol / Traer un árbol existente | Open tree / New tree / Bring in an existing tree |
+| Abrir árbol / Nuevo árbol / Importar árbol / Añadir árbol | Open tree / New tree / Import tree / Add tree |
+| Idea / En curso / En revisión / En pausa / Terminado | Idea / In progress / In revision / On hold / Finished (states of a tree) |
+| Archivar / Archivados / Recuperar / Eliminar | Archive / Archived / Recover / Delete |
 | Crear el árbol | Create the tree |
 | Aún no hay árboles | No trees yet |
 | más adelante | later |
@@ -590,7 +774,9 @@ The v1 interface ships in Spanish. This table maps the Spanish labels that appea
 | Dónde estamos | Where we are |
 | Plan del episodio | Episode plan |
 | Quién sabe qué | Who knows what |
-| Ramas / Raíces | Branches / Roots (navigator tabs) |
+| Árbol / Ramas / Raíces / Cuaderno | Tree / Branches / Roots / Notebook (the lateral) |
+| Decisiones / Revisiones / Entregas | Decisions / Revisions / Deliveries |
+| Cronología / Canon | Timeline / Canon |
 | Personajes / Instituto | Characters / High school (example root group) |
 | Comentar / Preguntar a la IA / Escuchar | Comment / Ask the AI / Listen |
 | Marcar como «esto es» | Mark as "this is it" |
@@ -601,7 +787,10 @@ The v1 interface ships in Spanish. This table maps the Spanish labels that appea
 | Recuperar | Restore |
 | Mapa / Métricas | Map / Metrics |
 | Revisar / Borrador | Review / Draft |
-| Comprobar antes de publicar | Check before publishing |
+| Al momento, sin IA / Que la lea la IA | Right away, without AI / Have the AI read it |
+| Historia / Escritura / Corrección / Tuyo | Story / Writing / Correction / Yours (readings and comment labels) |
+| Aprobar / Dar por aprobada / Segunda lectura | Approve / Take it as approved / Second reading |
+| Aprobar sin esperar / Aprobar sin lectura | Approve without waiting / Approve without a reading |
 | Marcar como publicada | Mark as published |
 | Cerrar ciclo / Terminar | Close cycle / Finish |
 | Ciclo cerrado: capítulo 5, parte II | Cycle closed: chapter 5, part II |
@@ -610,7 +799,7 @@ The v1 interface ships in Spanish. This table maps the Spanish labels that appea
 | Aceptar / Rechazar / Editar / Responder | Accept / Reject / Edit / Reply |
 | Ir a la raíz | Go to root |
 | Pedir otra versión / Descartar | Ask for another version / Discard |
-| norma, oficio, voz, tono, continuidad, gusto | norm, craft, voice, tone, continuity, taste (comment labels and review lenses) |
+| norma, oficio, voz, tono, continuidad, gusto | norm, craft, voice, tone, continuity, taste (comment labels before 24 December 2026; older comments keep them) |
 | error / estilo | error / style (reasons for rejecting a comment) |
 | abiertos / resueltos / sueltos | open / resolved / detached (comment filters and section) |
 | Oficio de esta parte | Craft of this part |
@@ -618,7 +807,12 @@ The v1 interface ships in Spanish. This table maps the Spanish labels that appea
 | Copiar el texto para publicar | Copy text for publishing |
 | Parte (II) copiada · unos 7 min de lectura | Part (II) copied · about 7 min read |
 | Propuesta aplicada | Proposal applied |
-| Plantados que no han vuelto | Planted and not returned |
-| Raíces / Oficio (Metrics views) | Roots / Craft |
+| La historia / La escritura (Metrics tabs) | The story / The writing |
+| Verlo / Está bien así | See it / It is fine like this |
+| Recorrido / Tablero / Vista / Texto | Journey / Board / View / Text (the Outline and the documents) |
+| Me gusta así / Quiero cambiarlo / La distancia | I like it like this / I want to change it / The distance |
+| Consultar / Desactivar la ortografía | Look up / Turn off spelling |
+| Añadir a una raíz / Dato de la ficha / Cita | Add to a root / Fact of the card / Quote |
+| No sale al publicar | Not in what is published |
 | menciones por nombre y alias | mentions by name and alias |
 | Claro / Oscuro / Como el sistema | Light / Dark / System |

@@ -1,9 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { booleanAttribute, ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { KiAlert, KiButton, KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import { ChatStore } from '../../state/chat.store';
+import { Waits } from '../../shared/waits';
 
 const ISSUE = {
+  change: es.chat.changeError,
   send: es.chat.sendError,
   decision: es.chat.decisionError,
   changed: es.chat.changed,
@@ -17,7 +19,7 @@ const ISSUE = {
 @Component({
   selector: 'vv-chat-notice',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiAlert, KiButton, KiIcon],
+  imports: [KiAlert, KiButton, KiIcon, Waits],
   templateUrl: './notice.html',
   styleUrl: './notice.css',
 })
@@ -25,6 +27,9 @@ export class ChatNotice {
   protected readonly chat = inject(ChatStore);
   protected readonly copy = es.chat;
   readonly limit = input.required<string>();
+  /** The whole window says that she writes without an AI where the field was, not with a notice here. */
+  readonly wide = input(false, { transform: booleanAttribute });
+  protected readonly offline = computed(() => this.chat.disconnected() && !(this.wide() && this.chat.turn()?.stage !== 'disconnected'));
   protected readonly heading = computed(() => fill(this.copy.limit, { model: es.settings.modelNames[this.chat.model()] }));
   protected readonly error = computed(() => {
     const issue = this.chat.issue();

@@ -18,12 +18,12 @@
     }
     @default {
       <div class="vv-prop-actions">
-        <ki-button variant="secondary" size="xs" [disabled]="busy()" (click)="choose(active?.kind === 'reject' ? 'reject' : 'accept')">{{ active?.kind === 'reject' ? copy.reject : copy.accept }}</ki-button>
+        <ki-button variant="secondary" size="xs" [waits]="busy()" (click)="choose(active?.kind === 'reject' ? 'reject' : 'accept')">{{ active?.kind === 'reject' ? copy.reject : copy.accept }}</ki-button>
         @if (active) {
           <ki-button variant="quaternary" size="xs" (click)="form.drop()">{{ copy.cancel }}</ki-button>
         } @else {
-          <ki-button variant="quaternary" size="xs" [disabled]="busy()" (click)="edit()">{{ copy.edit }}</ki-button>
-          <ki-button variant="quaternary" size="xs" [disabled]="busy()" (click)="choose('reject')">{{ copy.reject }}</ki-button>
+          <ki-button variant="quaternary" size="xs" [waits]="busy()" (click)="edit()">{{ copy.edit }}</ki-button>
+          <ki-button variant="quaternary" size="xs" [waits]="busy()" (click)="choose('reject')">{{ copy.reject }}</ki-button>
         }
       </div>
     }

@@ -13,6 +13,8 @@ import { fill } from '../model/sync';
 import { usePalette, withAlpha } from '../theme/palette';
 import { Btn } from '../ui/kit';
 import { AppModal } from '../ui/modal';
+import { Lines } from '../ui/skeletons';
+import { Skeleton } from '../ui/waits';
 import { useInsets } from '../ui/insets';
 import { useNames } from './ConflictSheet';
 
@@ -51,7 +53,7 @@ export function StartOverSheet({ visible, onClose, device }: { visible: boolean;
   const p = usePalette();
   const insets = useInsets();
   const names = useNames();
-  const { leaving, start } = useStartOver(visible);
+  const { leaving, unread, start } = useStartOver(visible);
   const afterwards = useAfterwards();
   // She says yes to what the sheet shows: when that changes, it asks again.
   const [sure, setSure] = useState<string | null>(null);
@@ -84,7 +86,13 @@ export function StartOverSheet({ visible, onClose, device }: { visible: boolean;
           </Text>
           <ScrollView style={{ flexGrow: 0 }}>
             {asking ? null : <Text style={{ marginTop: 10, fontSize: 15, lineHeight: 21, color: p.ink2 }}>{fill(words.lead, { device })}</Text>}
-            {leaving ? <Lost lines={lines} /> : <Text style={{ marginTop: 14, fontSize: 15, lineHeight: 21, color: p.ink2 }}>{words.unread}</Text>}
+            {leaving ? <Lost lines={lines} /> : unread ? <Text style={{ marginTop: 14, fontSize: 15, lineHeight: 21, color: p.ink2 }}>{words.unread}</Text> : null}
+            {/* Read once no sync runs: until then what would be lost is still changing. */}
+            {!leaving && !unread ? (
+              <Skeleton style={{ marginTop: 14 }}>
+                <Lines widths={['92%', '64%']} />
+              </Skeleton>
+            ) : null}
             {afterwards && !asking ? (
               <Text testID="start-over-after" style={{ marginTop: 14, fontSize: 15, lineHeight: 21, color: p.ink2 }}>
                 {afterwards}

@@ -92,14 +92,15 @@ for (const [appearance, artboard] of [['light', 'Escuchar'], ['dark', 'OscuroEsc
     await startListening(browser);
     await waitForHighlight(browser, FIFTH);
     const shown = await browser.execute(measure, PLAYER);
-    for (const key of ['player', 'editor', 'header', 'trail', 'title', 'badge', 'readingTime', 'status', 'navigator', 'progress']) {
+    // Where the breadcrumb, the title and its state stand follows the words of the part and of its branch, which the board
+    // draws of another part (redrawn on 24 December 2026): what is held here is the frame and the player.
+    for (const key of ['player', 'editor', 'header', 'status', 'navigator', 'progress']) {
       assert.ok(shown[key], `${key} is visible during playback`);
       for (const edge of ['x', 'y', 'width', 'height']) {
         assert.ok(Math.abs(shown[key][edge] - drawn[key][edge]) <= 1, `${key}.${edge}: expected ${drawn[key][edge]}, got ${shown[key][edge]}`);
       }
     }
-    for (const key of ['playerStyle', 'markStyle', 'pastStyle', 'controls', 'panel', 'progressLabel',
-      'trailText', 'titleText', 'badgeText', 'readingTimeText', 'playbackHeadphones']) {
+    for (const key of ['playerStyle', 'markStyle', 'pastStyle', 'controls', 'panel', 'progressLabel', 'playbackHeadphones']) {
       assert.deepEqual(shown[key], drawn[key], key);
     }
     assert.ok((await page(browser, 'shownText', 'statusBar')).includes('Leyendo en voz alta · sin IA'));

@@ -203,7 +203,8 @@ test('tools-1 to tools-5 and tools-7 · the open work serves its prose and shows
     assert.equal(kept.author, 'ai');
     assert.ok(prose.includes(kept.prefix + kept.quote + kept.suffix));
     const card = await visibleComment(browser);
-    for (const words of ['Continuidad', QUOTE, PROPOSAL, RATIONALE]) assert.ok(card.includes(words));
+    // Since 24 December 2026 a continuity comment is named after its reading, «Historia».
+    for (const words of ['Historia', QUOTE, PROPOSAL, RATIONALE]) assert.ok(card.includes(words));
 
     await closeWork(browser);
     // The server stops as the work closes; the library can be on screen a moment before the port is released.

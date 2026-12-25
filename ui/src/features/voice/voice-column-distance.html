@@ -1,0 +1,44 @@
+@let kind = this.kind();
+<section [attr.aria-label]="copy.distance">
+  <div class="vz-h"><h2>{{ copy.distance }}</h2></div>
+  @if (!kind.gaps.length && !wanted().length) {
+    <div class="empty">
+      <ki-icon name="ruler" />
+      <strong>{{ copy.empty.distanceTitle }}</strong>
+      <p>{{ copy.empty.distanceBody }}</p>
+    </div>
+  } @else {
+    <p class="vv-meta">{{ copy.distanceHint }}</p>
+    @for (item of wanted(); track item.name) {
+      <div class="gap">
+        <b>{{ item.name }}</b>
+        @if (item.examples[0]; as first) { <p>{{ line(first.text) }}</p> } @else if (item.how) { <p>{{ line(item.how) }}</p> }
+        <span class="vv-meta">{{ copy.wantsChange }}</span>
+      </div>
+    }
+    @for (gap of kind.gaps; track $index) {
+      <div class="gap">
+        <b>{{ gap.title }}</b>
+        @let parts = example(gap.text, gap.cut);
+        <p>{{ parts.before }}<span class="vv-del">{{ parts.cut }}</span>{{ parts.after }}</p>
+        <span class="vv-meta">@if (gap.frequency; as seen) { {{ frequency(seen) }} } @else { {{ gap.place }} }</span>
+      </div>
+    }
+  }
+  @if (voice.view()?.log?.length) {
+    <div class="vz-h log-h"><h2>{{ copy.log }}</h2></div>
+    <div class="log">
+      @for (entry of log(); track $index) {
+        <div class="log-row">
+          <span>{{ day(entry) }}</span>
+          <span>{{ said(entry) }}
+            @if (entry.restore; as id) { <button type="button" class="vz-link" (click)="restore(id)">{{ copy.backTo }}</button> }
+          </span>
+        </div>
+      }
+    </div>
+    @if (more()) {
+      <button type="button" class="vz-link" [attr.aria-expanded]="allLog()" (click)="allLog.set(!allLog())">{{ allLog() ? copy.logLess : copy.logMore }}</button>
+    }
+  }
+</section>

@@ -1,0 +1,32 @@
+@if (summary()) {
+  <vv-markdown class="summary" [text]="summary()" />
+}
+@if (past()) {
+  <vv-delivery-past [line]="pastLine()" [today]="words().toToday" [out]="words().alreadyOut" [busy]="busy()"
+    (moved)="acted.emit({ kind: 'day', day: today() })" (dropped)="acted.emit({ kind: 'day', day: null })" (already)="publishing.set(true)" />
+}
+<vv-delivery-when [part]="part()" [today]="today()" [moving]="moving()" [hint]="words().moving" [taken]="taken()"
+  (moved)="acted.emit({ kind: 'day', day: $event })" (toggled)="acted.emit({ kind: 'moving', on: $event })" />
+<vv-delivery-steps [part]="part()" [gender]="gender()" />
+@if (publishing()) {
+  <vv-delivery-published [gender]="gender()" [today]="today()" [busy]="busy()" (cancelled)="publishing.set(false)" (published)="publish($event)" />
+}
+<div class="actions">
+  @if (standing() === 'draft') {
+    @if (part().reopened) {
+      <!-- A part she touched after approving it: what changed comes first (EntregasEstados). -->
+      <ki-button variant="secondary" size="xs" (click)="acted.emit({ kind: 'changes' })">{{ copy.seeChanges }}</ki-button>
+    }
+    <ki-button [variant]="part().reopened ? 'quaternary' : 'secondary'" [size]="part().reopened ? 'xs' : 'sm'" [loading]="busy()" [loadingLabel]="copy.approving" (click)="acted.emit({ kind: 'approve' })">{{ approveWords() }}</ki-button>
+  }
+  @if (approved()) {
+    <vv-action-button [run]="run" [label]="copy.copy" [done]="copy.copied" icon="copy" />
+    @if (offerOut()) {
+      <ki-button variant="quaternary" size="sm" (click)="publishing.set(true)">{{ words().alreadyOut }}</ki-button>
+    }
+  }
+  <ki-button variant="quaternary" size="sm" (click)="acted.emit({ kind: 'open' })">{{ openLabel() }}</ki-button>
+  @if (droppable()) {
+    <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="acted.emit({ kind: 'day', day: null })">{{ copy.drop }}</ki-button>
+  }
+</div>

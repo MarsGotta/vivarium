@@ -148,7 +148,10 @@ pub(crate) fn conversation_hits(
                         title: conversation.title.clone(),
                         turn: turn.id.clone(),
                         number: index + 1,
-                        branch: turn.branch.label.clone(),
+                        branch: turn
+                            .branch
+                            .as_ref()
+                            .map_or_else(String::new, |part| part.label.clone()),
                         role,
                         text,
                         truncated,

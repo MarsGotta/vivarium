@@ -1,17 +1,37 @@
 @if (featured(); as current) {
   <p class="vv-meta section">{{ copy.continueHeading }}</p>
-  <vv-tree-card [work]="current" [path]="path()" [featured]="true" (opened)="opened.emit(current.id)" />
+  <vv-tree-card class="current" [work]="current" [path]="path()" [featured]="true" (opened)="opened.emit(current.id)" />
 }
-<div class="trees">
-  <p class="vv-meta section">{{ copy.trees }}</p>
-  <ki-tooltip [label]="help.tree" placement="top">
-    <ki-icon-button variant="quaternary" size="xs" [label]="help.treeLabel"><ki-icon name="circle-help" /></ki-icon-button>
-  </ki-tooltip>
-</div>
-<div class="grid">
-  @for (work of others(); track work.id) {
-    <vv-tree-card [work]="work" [path]="path()" [locateError]="locationError() === work.id"
-      (opened)="opened.emit(work.id)" (forgotten)="forgotten.emit(work.id)" (located)="located.emit(work.id)" />
+<div class="bar">
+  <div class="vv-seg" role="group" [attr.aria-label]="copy.which">
+    <button type="button" [attr.aria-pressed]="!trees.archived()" (click)="trees.archived.set(false)">{{ copy.trees }}</button>
+    <button type="button" [attr.aria-pressed]="trees.archived()" (click)="trees.archived.set(true)">{{ archivedTab() }}</button>
+  </div>
+  <span class="grow"></span>
+  @if (!trees.archived()) {
+    <button type="button" id="library-order" class="order" aria-haspopup="menu"><ki-icon name="arrow-up-down" aria-hidden="true" />{{ orderedBy() }}</button>
+    <ki-menu anchor="library-order" placement="bottom-end" [label]="copy.order" (ki-select)="arranged($event)">
+      @for (order of orders; track order) {
+        <ki-menu-item type="radio" [value]="order" [checked]="order === trees.order()">{{ copy.orders[order] }}</ki-menu-item>
+      }
+    </ki-menu>
   }
-  <button type="button" class="vv-work bring-in" (click)="migration.start()"><ki-icon name="plus" aria-hidden="true" />{{ copy.bringIn }}</button>
 </div>
+@if (trees.archived()) {
+  <vv-archived-trees [works]="away()" />
+} @else {
+  @if (trees.order() === 'state') {
+    @for (group of groups(); track group.state) {
+      <section class="group" [attr.aria-label]="copy.states[group.state].name">
+        <h3><span class="vv-es" [attr.data-e]="group.state"></span>{{ copy.states[group.state].name }}<span class="count">{{ group.works.length }}</span></h3>
+        @for (work of group.works; track work.id) { <vv-tree-row [work]="work" (opened)="opened.emit(work.id)" /> }
+      </section>
+    }
+  }
+  <div class="grid">
+    @for (work of cards(); track work.id) {
+      <vv-tree-card [work]="work" [path]="path()" [locateError]="locationError() === work.id"
+        (opened)="opened.emit(work.id)" (forgotten)="forgotten.emit(work.id)" (located)="located.emit(work.id)" />
+    }
+  </div>
+}

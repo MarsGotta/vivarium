@@ -46,7 +46,7 @@ test('bring-1 · the inventory lists the folder without any AI and writes nothin
   const before = authorFiles(space);
   await openTheFolder(browser);
   const shown = await screenText(browser);
-  assert.match(shown, /Traer un árbol existente/);
+  assert.match(shown, /Importar árbol/);
   assert.match(shown, /Inventario .*Plan .*Propuesta de la IA .*Aplicar/);
   assert.match(shown, /Esto es lo que hay Biblia 5 archivos Manuscrito 3 archivos Tono y skills 2 archivos Sin reconocer 2 archivos/);
   assert.ok(!claude.saw('endpoint') && !claude.saw('pid'), 'the agent was started');

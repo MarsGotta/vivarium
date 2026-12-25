@@ -52,7 +52,8 @@ journey('comments-1 · open cards and highlights follow the prose order', async 
   seedComments(space, [norm, reviewComment(prose(space), VOICE)]);
   await visit(space, async (browser) => {
     const words = await card(browser, norm.rationale);
-    assert.ok(words.includes('Voz') && words.includes('Norma') && words.includes('pena'));
+    // Since 24 December 2026 the badge names the reading; what the comment is finely about follows it («voz»).
+    assert.ok(words.includes('Escritura') && words.includes('voz') && words.includes('Corrección') && words.includes('pena'), words);
     assert.ok(words.indexOf(RATIONALE) < words.indexOf(norm.rationale));
     assert.deepEqual(await commentHighlights(browser), [VOICE, NORM]);
   });
@@ -191,8 +192,8 @@ journey('comments-8 · review shows its working controls and keeps disconnected 
     for (const action of ['Aceptar', 'Rechazar']) {
       assert.ok((await page(browser, 'find', action, 'panel')).length > 0, action);
     }
-    // review-8 places a disabled Review action in the toolbar when disconnected.
-    assert.equal(await browser.execute(() => document.querySelector('vv-cycle-actions ki-button').disabled), true);
+    // Since 24 December 2026 «Revisar» also checks without AI, so it stays available when disconnected (review-8 had it disabled).
+    assert.equal(await browser.execute(() => document.querySelector('vv-cycle-actions ki-button').disabled), false);
     for (const action of ['Responder', 'Ir a la raíz', 'Enviar a la IA']) {
       assert.deepEqual(await page(browser, 'find', action, null), [], action);
     }

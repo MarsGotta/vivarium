@@ -48,7 +48,8 @@ export interface NewTreeController {
   readonly editZeed: (key: ZeedField, value: string) => void;
   readonly decide: (index: number, decision: RootDecision) => void;
   /** Creates the tree; says the work's id when it was made. */
-  readonly create: () => Promise<boolean>;
+  /** Creates the tree; when it could not, why, unless there was nothing to create yet. */
+  readonly create: () => Promise<{ readonly created: boolean; readonly reason: string | null }>;
   /** Leaves the screen: an empty conversation is kept nowhere, any other is kept to take up again. */
   readonly keep: () => void;
   readonly discardWaiting: (id: string) => void;
@@ -178,7 +179,7 @@ export function useNewTree(resumeId: string | null): NewTreeController {
 
   const create = useCallback(async () => {
     const now = current.current;
-    if (!tree || !now || saving || !named(now.details.name)) return false;
+    if (!tree || !now || saving || !named(now.details.name)) return { created: false, reason: null };
     setSaving(true);
     setError(null);
     try {
@@ -187,10 +188,9 @@ export function useNewTree(resumeId: string | null): NewTreeController {
       reload();
       // A new work is worth passing as a save is: it goes to the Mac with the sync that follows.
       notifySaved();
-      return true;
+      return { created: true, reason: null };
     } catch (failure) {
-      setError(createError(failure));
-      return false;
+      return { created: false, reason: createError(failure) };
     } finally {
       setSaving(false);
     }

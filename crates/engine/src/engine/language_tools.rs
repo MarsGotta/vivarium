@@ -56,7 +56,7 @@ impl Engine {
         language::ignored(&self.work(work_id)?)
     }
 
-    /// Leaves a word alone in one work, or marks it again. Saved through the store as a work sidecar
+    /// Leaves a word alone in one work, marks it again, or takes the underlines of the work away. Saved through the store as a work sidecar
     /// so it survives re-indexing; every window checks again.
     ///
     /// # Errors
@@ -66,9 +66,10 @@ impl Engine {
         work_id: &str,
         edit: IgnoreEdit,
     ) -> Result<IgnoredWords, EngineError> {
+        let space = self.spelling_settings(None)?.enabled;
         let mut state = lock(&self.state);
         let work = state.work(work_id)?;
-        let list = language::ignore(&work, &mut state.store, edit.clone())?;
+        let list = language::ignore(&work, &mut state.store, edit.clone(), space)?;
         drop(state);
         let _ = self.events.send(EngineEvent::SpellingSettingsChanged);
         self.keep_record(super::PhoneRecord::Ignore {

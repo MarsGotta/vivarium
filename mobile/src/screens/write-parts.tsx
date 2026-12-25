@@ -1,16 +1,19 @@
 // The pieces of the writing screen that the boards `iPhoneEscribir` and `iPadEscribir` draw around the text: the meta line, the
 // folded Preparar line, the toolbar under the text and the notice of a file that changed on disk. Sizes and colours are the boards'.
-import { KiButton } from '@kimen/react-native/ki-button';
-import { KiIcon } from '@kimen/react-native/ki-icon';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Dimensions, Easing, Keyboard, Platform, Pressable, Text, View } from 'react-native';
 
+import { es } from '@ui/copy/es';
+
+import { useLate } from '../lib/use-wait';
 import { write } from '../model/copy';
 import { saveStateWord, type PartStatus, type SaveState } from '../model/part';
 import type { ToolId, ToolState } from '../model/toolbar';
+import { SAVING_AFTER } from '../model/waits';
+import { BarButton, WideBar } from '../shell/bar';
 import { usePalette } from '../theme/palette';
 import { Icon } from '../ui/Icon';
-import { prose } from '../ui/kit';
+import { IconButton, prose } from '../ui/kit';
 import { useInsets } from '../ui/insets';
 
 /** The keyboard's height over the bottom of the window, animated as the keyboard moves, and whether it is up. */
@@ -61,9 +64,10 @@ export function PartTitle({ children }: { children: string }) {
   );
 }
 
-/** `.vm-meta`: the state, the words and how long it reads, and «Guardado» at the far end. */
-export function MetaLine({ status, line, save }: { status: PartStatus; line: string; save: SaveState }) {
+/** `.vm-meta`: the state, the words and how long it reads, and «Guardado» at the far end; «Guardando…» only when a save takes over a second. */
+export function MetaLine({ status, line, save, saving }: { status: PartStatus; line: string; save: SaveState; saving: boolean }) {
   const p = usePalette();
+  const slow = useLate(saving, SAVING_AFTER);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2, marginBottom: 14 }}>
       <StateDot status={status} />
@@ -71,7 +75,7 @@ export function MetaLine({ status, line, save }: { status: PartStatus; line: str
         {line}
       </Text>
       <Text testID="write-state" accessibilityLiveRegion="polite" style={{ marginLeft: 'auto', fontSize: 13, color: p.ink3 }}>
-        {saveStateWord(save)}
+        {slow ? es.waits.saving : saveStateWord(save)}
       </Text>
     </View>
   );
@@ -119,11 +123,11 @@ export function PrepareLine({ card }: { card: PrepareCard }) {
 }
 
 const TOOLS: readonly { id: ToolId; icon: string; label: string }[] = [
-  { id: 'mention', icon: 'at-sign', label: write.tools.mention },
+  { id: 'insert', icon: 'plus', label: write.tools.insert },
   { id: 'comment', icon: 'message-square-plus', label: write.tools.comment },
   { id: 'dictate', icon: 'mic', label: write.tools.dictate },
   { id: 'ai', icon: 'sparkles', label: write.tools.ai },
-  { id: 'check', icon: 'list-checks', label: write.tools.check },
+  { id: 'review', icon: 'list-checks', label: write.tools.review },
 ];
 
 /**
@@ -173,26 +177,29 @@ export function Toolbar({ keyboard, states, onTool }: { keyboard: boolean; state
   );
 }
 
-/** `.vt-bar`: the iPad's bar over the text: where the part is, its name and its actions, which wait for their waves. */
-export function WideBar({ crumb, title, checkReady, panelOpen, onCheck, onPanel, onDraft }: { crumb: string | null; title: string; checkReady: boolean; panelOpen: boolean; onCheck: () => void; onPanel: () => void; onDraft: () => void }) {
+interface WriteBarProps {
+  readonly crumb: string | null;
+  readonly title: string;
+  readonly reviewReady: boolean;
+  /** Whether a column is open at the right: the bar then keeps only the icons. */
+  readonly column: boolean;
+  /** Whether that column is the chat and comments, which the button at the end opens and closes. */
+  readonly panelOpen: boolean;
+  readonly onReview: () => void;
+  /** «⋯»: publishing and the close of its cycle. */
+  readonly onMore: () => void;
+  readonly onPanel: () => void;
+  readonly onDraft: () => void;
+}
+
+/** The iPad's bar over the text: where the part is, its name and what can be done with it. */
+export function WriteBar({ crumb, title, reviewReady, column, panelOpen, onReview, onMore, onPanel, onDraft }: WriteBarProps) {
   const p = usePalette();
   return (
-    <View style={{ height: 50, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12 }}>
-      {crumb ? (
-        <Text numberOfLines={1} style={{ paddingLeft: 8, fontSize: 15, color: p.ink3 }}>
-          {`${crumb} /`}
-        </Text>
-      ) : null}
-      <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 17, fontWeight: '600', color: p.ink }}>
-        {title}
-      </Text>
-      <View style={{ flex: 1 }} />
-      <KiButton variant="quaternary" size="sm" disabled={!checkReady} onClick={onCheck} start={<KiIcon name="list-checks" />} testID="bar-check">
-        {write.bar.check}
-      </KiButton>
-      <KiButton variant="quaternary" size="sm" disabled={!checkReady} onClick={onDraft} start={<KiIcon name="sparkles" />} testID="bar-draft">
-        {write.bar.draft}
-      </KiButton>
+    <WideBar crumb={crumb} title={title} panel={column}>
+      <BarButton label={write.bar.review} icon="list-checks" disabled={!reviewReady} onPress={onReview} testID="bar-review" />
+      <BarButton label={write.bar.draft} icon="sparkles" disabled={!reviewReady} onPress={onDraft} testID="bar-draft" />
+      <IconButton name="ellipsis" label={write.more} disabled={!reviewReady} onPress={onMore} testID="bar-more" />
       <Pressable
         testID="bar-panel"
         accessibilityRole="button"
@@ -204,6 +211,6 @@ export function WideBar({ crumb, title, checkReady, panelOpen, onCheck, onPanel,
       >
         <Icon name="panel-right" size={22} color={p.moss} />
       </Pressable>
-    </View>
+    </WideBar>
   );
 }

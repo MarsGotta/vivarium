@@ -9,7 +9,7 @@ import { NORA, inRoots, openRoot } from '../support/roots.mjs';
 import { captionTile, chooseFiles, dialogWords, dragTile, dropFiles, fileOf, inRootsPrepared, pressWords, tiles } from '../support/root-media.mjs';
 import { readFileSync as readFile, writeFileSync } from 'node:fs';
 import { git, snapshot } from '../support/space.mjs';
-import { eventually, page } from '../support/ui.mjs';
+import { eventually, openView, page } from '../support/ui.mjs';
 
 // A 3 by 2 PNG: small, and still a picture a window can load.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAYAAACddGYaAAAAFElEQVR4nGO0qYj6zwAFTDAGiAYAL2oCEWYy1KoAAAAASUVORK5CYII=', 'base64');
@@ -192,7 +192,7 @@ test('roots-media-9 · the lateral and the map show the picture, and a root with
   assert.ok(alreadyThere.length > 0 && alreadyThere.every((name) => /^[0-9a-f]{64}-(64|256)-v2\.png$/.test(name)), `a thumbnail is kept in the space's cache: ${alreadyThere.join(',')}`);
   assert.equal(existsSync(cache), false, 'nothing is cached inside the work');
   assert.deepEqual(files(space), ['retrato.png'], 'nothing is added beside her files');
-  await page(browser, 'click', 'Ver en el mapa');
+  await openView(browser, 'Mapa');
   await eventually(() => browser.execute(() => Boolean(document.querySelector('.vv-node .node-picture.pictured img'))), Boolean, { message: 'the picture inside the node' });
 }));
 

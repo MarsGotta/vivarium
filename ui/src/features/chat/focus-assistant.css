@@ -1,0 +1,103 @@
+/* «Modo foco: el asistente a un lado», of vivarium.css. The mark and the card stand over the paper, level with the middle of the window. */
+:host {
+  position: absolute;
+  inset-inline-end: 24px;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-height: calc(100% - 2 * var(--vv-focus-title-height));
+}
+/* It does not fit beside: it goes to the foot, and the text ends above it. */
+:host(.foot) {
+  position: static;
+  transform: none;
+  flex: none;
+  justify-content: center;
+  max-height: 50%;
+  padding: 0 12px 12px;
+}
+.mark {
+  position: relative;
+  order: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  opacity: 0.6;
+  cursor: pointer;
+}
+:host(.quiet) .mark { opacity: 0.25; }
+.mark:hover, .mark.on { background: var(--vv-moss-tint); opacity: 1; }
+.mark.answered { opacity: 1; }
+.mark.answered::after {
+  content: '';
+  position: absolute;
+  right: 7px;
+  top: 7px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--vv-moss);
+  box-shadow: 0 0 0 2px var(--vv-paper);
+}
+.mark:focus-visible { outline: 2px solid var(--vv-moss); outline-offset: 2px; opacity: 1; }
+/* While she types, the mark of an AI at work or with an answer goes as quiet as the rest: it does not call. */
+:host(.quiet) .mark:is(.on, .answered):not(:hover, :focus-visible) { opacity: 0.25; background: transparent; }
+.tip {
+  order: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--vv-inverse);
+  color: var(--vv-inverse-ink);
+  font: 12px/18px var(--vv-font-ui);
+  white-space: nowrap;
+  visibility: hidden;
+}
+.keys { opacity: 0.7; }
+.mark:is(:hover, :focus-visible) + .tip { visibility: visible; }
+.offer { order: 1; box-sizing: border-box; width: 150px; padding: 12px; font: 12px/18px var(--vv-font-ui); color: var(--vv-ink); }
+.offer ki-button { display: block; margin-block-start: 8px; }
+.card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 344px;
+  height: 440px;
+  max-height: 100%;
+  overflow: hidden;
+  background: var(--vv-raised);
+  border-radius: 16px;
+  box-shadow: var(--vv-shadow-pop);
+  font: 13px/20px var(--vv-font-ui);
+  color: var(--vv-ink);
+}
+:host(.foot) .card { width: 100%; max-width: 640px; height: auto; }
+header { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; }
+.ways { margin-inline-start: auto; display: flex; }
+.thread { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 6px 16px 12px; }
+.thread p { margin: 0 0 10px; }
+.soft { color: var(--vv-ink-2); }
+.quote {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--vv-panel);
+  font: 14px/21px var(--vv-font-prose);
+  color: var(--vv-ink-2);
+  overflow-wrap: anywhere;
+}
+.starters { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.starters .vv-chip { min-height: 28px; white-space: normal; text-align: start; cursor: pointer; }
+@media (prefers-reduced-motion: no-preference) {
+  .mark { transition: opacity 200ms ease-out, background-color 150ms ease-out; }
+}

@@ -3,10 +3,16 @@ import './kimen';
 import { client } from './engine/client';
 import { App } from './app/app';
 import { appConfig } from './app/app.config';
+import { es } from './copy/es';
 import { Settings } from './features/settings';
+import { dropSplash } from './shared/splash';
 
 // The Settings window is the app's own page, told which screen to show by its address.
 const root = new URLSearchParams(window.location.search).has('settings') ? Settings : App;
+// The picture of the start is the main window's: the Settings window never shows it.
+if (root === Settings) dropSplash(document);
+const splashWord = document.querySelector('#vv-splash p');
+if (splashWord) splashWord.textContent = es.starting;
 
 void bootstrapApplication(root, appConfig).catch((error: unknown) => console.error(error));
 

@@ -1,4 +1,4 @@
-// Ramas: the tree of the open work. On the iPhone it is the screen; on the iPad it is the sidebar's list.
+// Ramas: the tree of the open work. On the iPhone it is the screen, with the Árbol first; on the iPad it is the sidebar's list.
 import { router, useGlobalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -14,6 +14,7 @@ import { Card, Eyebrow, Group, Row, Sec, prose } from '../ui/kit';
 import { NavBar, PhoneBody, PhoneScreen } from '../shell/phone';
 import { SideRow, SideSec } from '../shell/wide';
 import { NoTree } from './NoTree';
+import { PhoneTreePages } from './TreePages';
 
 /** What the «Seguir en…» card does: it opens the part she follows, when the engine says which one that is. */
 function followed(follow: FollowCard, write: (row: Pick<BranchRow, 'id' | 'label'>) => void): (() => void) | undefined {
@@ -54,11 +55,7 @@ function useBranches() {
   const write = (row: Pick<BranchRow, 'id' | 'label'>) => {
     if (current) router.push({ pathname: '/escribir', params: { work: current.id, part: row.id, title: row.label } });
   };
-  /** Opens one of the work's documents as a view. */
-  const openDocument = (doc: 'outline' | 'zeed' | 'tone') => {
-    if (current) router.push({ pathname: '/documento', params: { doc, work: current.id } });
-  };
-  return { model, toggle, write, writing, openDocument };
+  return { model, toggle, write, writing };
 }
 
 /** The part she follows, to go on from there. */
@@ -90,7 +87,7 @@ export function BranchesPage() {
 
 export function PhoneBranches() {
   const p = usePalette();
-  const { model, toggle, write, openDocument } = useBranches();
+  const { model, toggle, write } = useBranches();
   return (
     <PhoneScreen testID="branches">
       <NavBar
@@ -112,34 +109,7 @@ export function PhoneBranches() {
       <PhoneBody>
         <NoTree />
         <Followed follow={model?.follow ?? null} write={write} />
-        {model && (model.outline || model.documents.length) ? (
-          <Group style={{ marginTop: 14 }}>
-            {model.outline ? (
-              <Row
-                icon="list-ordered"
-                title={model.outline.name}
-                detail={model.outline.meta}
-                meta={markOf(model.outline)}
-                warn={model.outline.waits}
-                chevron="right"
-                onPress={() => openDocument('outline')}
-                testID="outline"
-              />
-            ) : null}
-            {model.documents.map((document) => (
-              <Row
-                key={document.kind}
-                icon={document.icon}
-                title={document.name}
-                meta={markOf(document)}
-                warn={document.waits}
-                chevron="right"
-                onPress={() => openDocument(document.kind)}
-                testID={`document-${document.kind}`}
-              />
-            ))}
-          </Group>
-        ) : null}
+        <PhoneTreePages />
         {model ? (
           <>
             <Sec>{model.heading}</Sec>
@@ -166,31 +136,12 @@ export function PhoneBranches() {
   );
 }
 
-/** The sidebar's list in Ramas mode: «Escaleta», then the episodes and their parts. */
+/** The sidebar's list in the Ramas tab: the branches of the tree and what they hold. */
 export function SidebarBranches() {
-  const { model, toggle, write, writing, openDocument } = useBranches();
+  const { model, toggle, write, writing } = useBranches();
   if (!model) return null;
   return (
     <View testID="sidebar-branches">
-      {model.outline ? (
-        <SideRow
-          icon="list-ordered"
-          title={model.outline.name}
-          mark={markOf(model.outline)}
-          onPress={() => openDocument('outline')}
-          testID="outline"
-        />
-      ) : null}
-      {model.documents.map((document) => (
-        <SideRow
-          key={document.kind}
-          icon={document.icon}
-          title={document.name}
-          mark={markOf(document)}
-          onPress={() => openDocument(document.kind)}
-          testID={`document-${document.kind}`}
-        />
-      ))}
       <SideSec>{model.heading}</SideSec>
       {model.rows.map((row) =>
         row.depth === 0 ? (

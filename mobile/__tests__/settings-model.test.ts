@@ -5,8 +5,6 @@ import type { OutlineView, SpellingSettings, TaskRoute } from '@engine/bindings'
 import type { Queued } from '../src/model/ai';
 import { isConversation } from '../src/model/entries';
 import {
-  addLabel,
-  addTarget,
   appearanceLabel,
   colorSchemeOf,
   modelChoice,
@@ -35,7 +33,7 @@ const outline = (docOutline as unknown as { view: { outline: OutlineView } }).vi
 describe('«Qué modelo hace cada tarea»', () => {
   it('lists every task with the desktop’s words and what the Mac keeps', () => {
     const rows = taskRows(routes, []);
-    expect(rows.map((row) => row.name)).toEqual(['Chat', 'Borrador', 'Revisión', 'Consistencia', 'Cierre de ciclo', 'Migración', 'Comprobar quién está', 'Tareas de fondo']);
+    expect(rows.map((row) => row.name)).toEqual(['Chat', 'Borrador', 'Revisar · Escritura y Corrección', 'Revisar · Historia', 'Cierre de ciclo', 'Migración', 'Comprobar quién está', 'Tareas de fondo']);
     const close = rows.find((row) => row.task === 'close');
     expect(close?.meta).toBe('Opus · Alto');
     expect(close?.model).toBe('opus');
@@ -125,15 +123,8 @@ describe('Apariencia, Letra y tamaño', () => {
   });
 });
 
-describe('«Añadir parte» and «Hilos que se ven»', () => {
-  it('adds in the column’s last group, of the outline’s unit type, as the desktop’s column does', () => {
-    const at = outline.stations.findIndex((station) => station.groups.length > 1);
-    const station = outline.stations[at];
-    expect(addTarget(outline, at)).toEqual({ parent: station?.groups[station.groups.length - 1]?.id, type: outline.unitType.id });
-    expect(addTarget(outline, 99)).toBeNull();
-    expect(addLabel(outline)).toBe(`Añadir ${outline.unitType.noun}`);
-  });
-
+// Adding a part is the views' own «+» now (boards iPadEscaleta, iPhoneEscaletaTablero): see outline.test.tsx.
+describe('«Hilos que se ven»', () => {
   it('draws a line or stops drawing it, from what is drawn now', () => {
     const drawn = outline.lines.flatMap((line, at) => (line.shown ? [at] : []));
     const first = outline.lines[drawn[0] ?? 0]?.root ?? '';

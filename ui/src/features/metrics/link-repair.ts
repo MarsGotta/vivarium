@@ -3,6 +3,7 @@ import { KiButton, KiOption, KiSelect } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { LinkRepairText } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
+import { Waits } from '../../shared/waits';
 
 /**
  * «Arreglar» on a root whose link leads to a file that is not there: the author picks the root the link should lead to, sees the
@@ -12,7 +13,7 @@ import { Engine } from '../../engine/engine.service';
 @Component({
   selector: 'vv-link-repair',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiOption, KiSelect],
+  imports: [KiButton, KiOption, KiSelect, Waits],
   template: `
     <div class="repair" role="group" [attr.aria-label]="copy.to">
       <ki-select [label]="copy.to" size="sm" [value]="chosen() ?? ''" [disabled]="busy()" (change)="pick($event)">
@@ -28,14 +29,14 @@ import { Engine } from '../../engine/engine.service';
           }
         </ul>
         <div class="actions">
-          <ki-button variant="quaternary" size="xs" [disabled]="busy()" (click)="cancelled.emit()">{{ copy.leave }}</ki-button>
-          <ki-button variant="secondary" size="xs" [disabled]="busy()" (click)="apply()">{{ copy.apply }}</ki-button>
+          <ki-button variant="quaternary" size="xs" [waits]="busy()" (click)="cancelled.emit()">{{ copy.leave }}</ki-button>
+          <ki-button variant="secondary" size="xs" [waits]="busy()" (click)="apply()">{{ copy.apply }}</ki-button>
         </div>
       }
       @if (failed()) {
         <span class="vv-meta" role="status">{{ copy.failed }}</span>
         @if (chosen() && !preview()) {
-          <ki-button variant="quaternary" size="xs" [disabled]="busy()" (click)="load(chosen())">{{ copy.retry }}</ki-button>
+          <ki-button variant="quaternary" size="xs" [waits]="busy()" (click)="load(chosen())">{{ copy.retry }}</ki-button>
         }
       }
     </div>

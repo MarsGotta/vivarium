@@ -7,7 +7,7 @@ import { WorkStore } from '../../state/work.store';
 
 /**
  * What the story's deterministic checks say about its characters and its setups, as the cards of
- * Comprobar and Métricas show them: where, the author's sentence and what to do. Nothing blocks, and
+ * Revisar and Métricas show them: where, the author's sentence and what to do. Nothing blocks, and
  * nothing is drawn while there is nothing to say.
  */
 @Component({

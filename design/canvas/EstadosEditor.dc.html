@@ -22,7 +22,7 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
 .st-toast button{border:0;background:transparent;color:var(--vv-moss-4);font:inherit;font-weight:600;cursor:pointer;padding:4px 6px;border-radius:6px}
 </style>
 </helmet>
-<div class="vv-window" style="width: 1440px; min-height: 2020px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+<div class="vv-window" style="width: 1440px; min-height: 1660px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
   <div style="display: flex; flex-direction: column; gap: 6px;">
     <p class="vv-eyebrow">Estados · P5, P9 y P15</p>
     <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Editor, borrador y salud</h1>
@@ -82,10 +82,10 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
         <div style="flex: 1 1 auto; padding: 28px 32px;">
           <p class="vv-prose" style="margin: 0;">Cuando la campana dio las diez, Iris se volvió por fin. Tenía la cara de quien ha decidido<span aria-hidden="true" style="display: inline-block; width: 2px; height: 1.1em; background: var(--vv-moss); vertical-align: -0.15em; margin-left: 2px;"></span></p>
         </div>
-        <div style="height: 28px; display: flex; align-items: center; gap: 16px; padding: 0 14px; border-top: 1px solid var(--vv-line); background: var(--vv-window); font-size: 12px; color: var(--vv-ink-3);">
-          <span style="display: inline-flex; align-items: center; gap: 5px;"><ki-icon name="check" style="width: 13px; height: 13px;" aria-hidden="true"></ki-icon>Guardado</span>
+        <div style="height: 32px; display: flex; align-items: center; gap: 16px; padding: 0 12px 0 16px; border-top: 1px solid var(--vv-line); background: var(--vv-window); font-size: 12px; color: var(--vv-ink-2);">
+          <span style="display: inline-flex; align-items: center; gap: 6px;"><ki-icon name="check" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Guardado</span>
           <div style="flex: 1 1 auto;"></div>
-          <span style="display: inline-flex; align-items: center; gap: 8px;"><ki-progress shape="circular" indeterminate label="Codex revisando" style="--ki-progress-circular-size: 12px; --ki-progress-circular-track-width: 2px; flex: none;"></ki-progress>Codex revisando la parte (II) · 2 de 5 lentes</span>
+          <span style="display: inline-flex; align-items: center; gap: 8px;"><ki-progress shape="circular" indeterminate label="Codex leyendo" style="--ki-progress-circular-size: 14px; --ki-progress-circular-track-width: 2px; flex: none;"></ki-progress>Codex leyendo la parte (III) · Historia</span>
         </div>
       </div>
     </div>
@@ -94,7 +94,7 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
       <p class="vv-eyebrow">Cambios hechos fuera de Vivarium</p>
       <div class="st-frame" style="background: var(--vv-dim); align-items: center; justify-content: center;">
         <div role="dialog" aria-label="La parte cambió fuera de Vivarium" style="width: 440px; background: var(--vv-raised); border-radius: 14px; box-shadow: 0 0 0 1px rgba(var(--vv-ink-rgb), 0.08), 0 12px 32px -8px rgba(var(--vv-shadow-rgb), 0.22); padding: 20px; display: flex; flex-direction: column; gap: 12px;">
-          <span style="font-size: 15px; font-weight: 600;">La parte (II) cambió fuera de Vivarium</span>
+          <span style="font-size: 15px; font-weight: 600;">La parte (III) cambió fuera de Vivarium</span>
           <span style="font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">Otro programa la editó a las 14:52. Las dos versiones se guardan; elige con cuál sigues.</span>
           <div style="display: flex; flex-wrap: wrap; gap: 6px;"><ki-button variant="primary" size="sm">Seguir con la de fuera</ki-button><ki-button variant="secondary" size="sm">Mantener la mía</ki-button><ki-button variant="quaternary" size="sm">Ver diferencias</ki-button></div>
         </div>
@@ -113,53 +113,23 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
     </div>
 
     <div class="st-cell">
-      <p class="vv-eyebrow">P15 · Salud abierta desde la barra inferior, hacia arriba</p>
+      <p class="vv-eyebrow">P15 · Salud abierta desde la barra inferior</p>
       <div class="st-frame" style="justify-content: flex-end; padding: 0; gap: 0;">
-        <div class="vv-pop" style="align-self: flex-start; margin: 0 0 12px 16px; width: 380px; padding: 12px; display: flex; flex-direction: column; box-sizing: border-box;">
-          <p class="vv-eyebrow" style="margin: 0 0 8px;">Salud del árbol</p>
-          <div style="display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-top: 1px solid var(--vv-line); font-size: 13px;"><span aria-hidden="true" style="width: 7px; height: 7px; margin-top: 6px; border-radius: 50%; background: var(--vv-warn); flex: none;"></span><span style="flex: 1 1 auto; line-height: 19px;">«Nora e Iris» enlaza a un archivo que ya no existe.</span><ki-button variant="secondary" size="xs">Arreglar</ki-button></div>
-          <div style="display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-top: 1px solid var(--vv-line); font-size: 13px;"><span aria-hidden="true" style="width: 7px; height: 7px; margin-top: 6px; border-radius: 50%; background: var(--vv-warn); flex: none;"></span><span style="flex: 1 1 auto; line-height: 19px;">La descarga del modelo de dictado se cortó.</span><ki-button variant="secondary" size="xs">Descargar</ki-button></div>
-          <p class="vv-meta" style="margin: 6px 0 0;">Los enlaces dentro de redes/ y marca/ no se comprueban: quedan fuera de Vivarium.</p>
-        </div>
-        <div style="height: 28px; display: flex; align-items: center; gap: 16px; padding: 0 14px; border-top: 1px solid var(--vv-line); background: var(--vv-window); font-size: 12px; color: var(--vv-ink-3);">
-          <span style="display: inline-flex; align-items: center; gap: 5px;"><ki-icon name="check" style="width: 13px; height: 13px;" aria-hidden="true"></ki-icon>Guardado</span>
-          <span style="display: inline-flex; align-items: center; gap: 6px; color: var(--vv-ink);"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: var(--vv-warn);"></span>Salud: revisar</span>
-        </div>
-      </div>
-    </div>
-    <div class="st-cell">
-      <p class="vv-eyebrow">Dictado · modelo sin descargar</p>
-      <div class="st-frame" style="justify-content: flex-end; align-items: flex-end; padding: 0; gap: 0;">
-        <div class="vv-pop" style="margin: 0 16px 8px 0; width: 380px; padding: 8px; display: flex; flex-direction: column;">
+        <div class="vv-pop" style="align-self: flex-start; margin: 0 0 8px 16px; width: 380px; padding: 8px; display: flex; flex-direction: column;">
+          <div style="display: flex; align-items: center; gap: 10px; padding: 8px; font-size: 13px; line-height: 18px;"><ki-status tone="warning"></ki-status><span style="flex: 1 1 auto;">Un enlace roto en «Nora e Iris»</span><ki-button variant="secondary" size="xs">Arreglar</ki-button></div>
           <div style="display: flex; align-items: center; gap: 10px; padding: 8px; font-size: 13px; line-height: 18px;"><ki-status tone="warning"></ki-status><span style="flex: 1 1 auto;">Modelo de dictado sin descargar</span><ki-button variant="secondary" size="xs">Descargar</ki-button></div>
+          <div style="display: flex; align-items: center; gap: 10px; padding: 8px; font-size: 13px; line-height: 18px; color: var(--vv-ink-2);"><ki-status tone="success"></ki-status><span style="flex: 1 1 auto;">Raíces, alias, conexiones e índice en orden</span></div>
         </div>
-      </div>
-    </div>
-    <div class="st-cell">
-      <p class="vv-eyebrow">Título que se cambia en su sitio</p>
-      <div class="st-frame">
-        <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px;">
-          <span role="textbox" aria-label="Título" style="font-family: var(--vv-font-prose); font-size: 32px; line-height: 40px; font-weight: 500; letter-spacing: -0.01em; outline: 1px solid var(--vv-moss); outline-offset: 3px; border-radius: 6px; flex: 1 1 14ch; min-width: 0;">La marea baja<span aria-hidden="true" style="display: inline-block; width: 2px; height: 1.0em; background: var(--vv-moss); vertical-align: -0.12em;"></span></span>
-          <ki-badge size="sm">Borrador</ki-badge>
-          <span class="vv-meta">7 min de lectura</span>
-        </div>
-        <p class="vv-prose" style="margin: 0; color: var(--vv-ink-3);">Intro o salir del título lo guarda; Esc lo deja como estaba. El árbol, la ruta y las pestañas cambian a la vez.</p>
-      </div>
-    </div>
-
-    <div class="st-cell">
-      <p class="vv-eyebrow">Título vacío · se rechaza con calma</p>
-      <div class="st-frame">
-        <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px;">
-          <span role="textbox" aria-label="Título" style="font-family: var(--vv-font-prose); font-size: 32px; line-height: 40px; font-weight: 500; letter-spacing: -0.01em; outline: 1px solid var(--vv-moss); outline-offset: 3px; border-radius: 6px; flex: 1 1 14ch; min-width: 0; color: var(--vv-ink-3);"><span aria-hidden="true" style="display: inline-block; width: 2px; height: 1.0em; background: var(--vv-moss); vertical-align: -0.12em;"></span>Parte (I)</span>
-          <p class="vv-meta" style="margin: 0; flex-basis: 100%;">El título no puede quedarse vacío. Escribe uno o pulsa Esc para dejarlo como estaba.</p>
+        <div style="height: 32px; display: flex; align-items: center; gap: 16px; padding: 0 16px; border-top: 1px solid var(--vv-line); background: var(--vv-window); font-size: 12px; color: var(--vv-ink-2);">
+          <span style="display: inline-flex; align-items: center; gap: 6px;"><ki-icon name="check" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Guardado</span>
+          <span style="display: inline-flex; align-items: center; gap: 6px; background: var(--vv-sunk); border-radius: 6px; padding: 2px 8px;"><ki-status tone="warning"></ki-status>Salud: 2 avisos</span>
         </div>
       </div>
     </div>
   </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2020}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1660}}'>
 class Component extends DCLogic {
   renderVals() {
     return {};

@@ -16,6 +16,7 @@ const choose = (browser, action) => browser.executeAsync((action, done) => {
 }, action);
 const available = (items) => items.filter(([, on]) => on).map(([label]) => label);
 
+// On 24 December 2026 «Comprobar antes de publicar» left the menu: «Revisar» does what it did.
 test('menu-bar-3 and menu-bar-4 · the menu is unavailable with no work, follows the open part, and runs what its button runs', async () => {
   const space = makeSpace();
   const app = await launchApp(space);
@@ -24,7 +25,7 @@ test('menu-bar-3 and menu-bar-4 · the menu is unavailable with no work, follows
     await waitForLibrary(browser);
     const idle = await eventually(() => state(browser), (items) => Array.isArray(items) && items.length > 10, { message: 'the menu declared' });
     const labels = idle.map(([label]) => label);
-    assert.deepEqual(labels.slice(0, 6), ['Nueva rama', 'Nueva raíz…', 'Revisar', 'Pedir borrador', 'Comprobar antes de publicar', 'Marcar como publicada…']);
+    assert.deepEqual(labels.slice(0, 6), ['Nueva rama', 'Nueva raíz…', 'Revisar', 'Pedir borrador', 'Marcar como publicada…', 'Cerrar ciclo…']);
     assert.ok(labels.includes('Guardar versión con nombre…') && labels.includes('Mostrar en el Finder'));
     assert.deepEqual(available(idle), [], 'with no work open nothing that acts on a work is available');
 
@@ -33,10 +34,10 @@ test('menu-bar-3 and menu-bar-4 · the menu is unavailable with no work, follows
     await openBranch(browser, 'Parte (II)');
     const open = await eventually(() => state(browser), (items) => available(items).includes('Guardar versión con nombre…'), { message: 'the menu following the open part' });
     const on = available(open);
-    for (const label of ['Nueva rama', 'Comprobar antes de publicar', 'Marcar como publicada…', 'Cerrar ciclo…', 'Guardar versión con nombre…', 'Copiar el texto para publicar', 'Modo foco', 'Mostrar en el Finder']) {
+    for (const label of ['Nueva rama', 'Revisar', 'Marcar como publicada…', 'Cerrar ciclo…', 'Guardar versión con nombre…', 'Copiar el texto para publicar', 'Modo foco', 'Mostrar en el Finder']) {
       assert.ok(on.includes(label), `${label} is available with part 2 open: ${on.join(' | ')}`);
     }
-    assert.ok(!on.includes('Pedir borrador') && !on.includes('Revisar'), 'with no AI connected the two that need one are unavailable, as their buttons are');
+    assert.ok(!on.includes('Pedir borrador'), 'with no AI connected the draft is unavailable, as its button is; «Revisar» also checks without one');
 
     await choose(browser, 'newRoot');
     await eventually(() => browser.execute(() => Boolean(document.querySelector('.root-menu'))), Boolean, { message: 'the menu of new roots opened by «Nueva raíz…»' });

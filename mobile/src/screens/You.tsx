@@ -3,10 +3,12 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { useSpace } from '../lib/space-context';
+import { liveTrees } from '../model/library';
 import { treesCount, you } from '../model/copy';
 import { Avatar } from '../shell/wide';
 import { LargeTitle, NavBar, PhoneBody, PhoneScreen } from '../shell/phone';
 import { Foot, Group, Row, Sec } from '../ui/kit';
+import { DatumGap } from '../ui/skeletons';
 import { HealthSheet, useHealth } from './Health';
 
 export function You() {
@@ -16,7 +18,7 @@ export function You() {
   const { health: opened } = useLocalSearchParams<{ health?: string }>();
   const [health, setHealth] = useState(opened === '1');
   const healthRead = useHealth();
-  const { rows, meta } = healthRead;
+  const { rows, meta, failed } = healthRead;
   return (
     <PhoneScreen testID="you">
       <NavBar />
@@ -29,7 +31,7 @@ export function You() {
           <Row
             icon="library"
             title="Biblioteca"
-            meta={reading ? treesCount(reading.works.length) : undefined}
+            meta={reading ? treesCount(liveTrees(reading.works).length) : undefined}
             onPress={() => router.push('/biblioteca')}
             testID="open-library"
           />
@@ -41,7 +43,7 @@ export function You() {
         </Group>
         <Sec>{you.app}</Sec>
         <Group>
-          <Row icon="heart-pulse" title={you.health} meta={meta} warn={(rows?.length ?? 0) > 0} onPress={() => setHealth(true)} testID="open-health" />
+          <Row icon="heart-pulse" title={you.health} meta={meta} trailing={rows || failed ? undefined : <DatumGap />} warn={(rows?.length ?? 0) > 0} onPress={() => setHealth(true)} testID="open-health" />
           <Row icon="settings" title={you.settings} onPress={() => router.push('/ajustes')} testID="open-settings" />
         </Group>
         <Foot>{you.lives}</Foot>

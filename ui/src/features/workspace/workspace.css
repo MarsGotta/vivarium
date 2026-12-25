@@ -60,12 +60,28 @@
   min-height: 0;
 }
 
+/* The same column again, for the notice that stands over it: the text under it takes every click the notice does not. */
+.outside {
+  grid-area: centre;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  pointer-events: none;
+}
+
+.outside[hidden] {
+  display: none;
+}
+
+.outside > * {
+  pointer-events: auto;
+}
+
 .centre[hidden],
 .views[hidden] {
   display: none;
 }
 
-.workspace.hidden,
 .workspace > [hidden],
 .row > vv-navigator[hidden] {
   display: none;
@@ -77,6 +93,28 @@
 
 .focus-mode .row::before {
   display: none;
+}
+
+/* With the card at the foot of a narrow window, the text takes the room of the hint. */
+.focus-mode:has(vv-focus-assistant.foot) .focus-bottom {
+  display: none;
+}
+
+/* While she types they nearly go out, and come back when the mouse moves. */
+.focus-top,
+.focus-bottom {
+  transition: opacity 200ms ease-out;
+}
+
+.focus-mode.quiet :is(.focus-top, .focus-bottom) {
+  opacity: 0.25;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .focus-top,
+  .focus-bottom {
+    transition: none;
+  }
 }
 
 .focus-top {

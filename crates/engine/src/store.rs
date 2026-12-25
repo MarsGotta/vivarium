@@ -22,6 +22,7 @@ mod integrity;
 #[cfg(test)]
 mod join_tests;
 mod library;
+mod outside;
 mod relocate;
 mod reorder;
 mod side;
@@ -31,8 +32,9 @@ mod decisions;
 mod directory;
 pub(crate) mod review;
 mod root_move;
+pub(crate) mod whole_tree;
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::{self, Write};
@@ -59,6 +61,7 @@ pub(crate) use history::{
     last_close, last_saved, removed_under,
 };
 pub(crate) use integrity::ReviewIntegrity;
+pub(crate) use outside::{Own, TextStamp, Texts, text_stamp, texts_in_versions, texts_now};
 pub(crate) use relocate::clear_emptied;
 pub(crate) use reorder::{Change, recover as recover_branch_move};
 #[cfg(test)]
@@ -81,7 +84,8 @@ pub(crate) use versions::phone::{
     record_intake, recover as recover_history, text_known,
 };
 pub(crate) use versions::{
-    CheckedOut, NAMED_PREFIX, Outcome, SavedFile, is_snapshot, record_snapshot, recover,
+    CheckedOut, NAMED_PREFIX, Outcome, SavedFile, is_snapshot, record_snapshot, record_together,
+    recover,
 };
 
 /// The versions that changed `file`, newest first, from the history the space uses.
@@ -192,7 +196,9 @@ pub(crate) struct Store {
     saved_at: Option<Instant>,
     expects_repository: bool,
     review_writes: Weak<ReviewIntegrity>,
-    library_files: library::LibraryFiles,
+    /// The `index.md` files Vivarium wrote since the app started.
+    made: BTreeSet<PathBuf>,
+    own: outside::OwnTexts,
     /// Whether saved text was left out of the versions because its branch could not take it safely.
     left_out: bool,
     /// When the editor last said the author was typing, saved or not.
@@ -324,6 +330,7 @@ impl Store {
             proof.record(Some(&SavedFile::new(&path, bytes.to_vec())));
         }
         self.forget(&path);
+        self.own.wrote(&path, bytes);
         Ok(())
     }
 
@@ -335,6 +342,7 @@ impl Store {
         }
         move_if_absent(CWD, from, to).map_err(io::Error::from)?;
         self.forget(from);
+        self.own.moved(from, to);
         Ok(())
     }
 
@@ -351,6 +359,7 @@ impl Store {
                 }
                 unlinkat(CWD, &aside, AtFlags::empty()).map_err(failed)?;
                 self.forget(path);
+                self.own.gone(path);
                 Ok(())
             }
             Ok(_) => put_back(CWD, path, &aside).and(Err(WriteError::Changed)),
@@ -430,12 +439,20 @@ impl Store {
     }
 
     fn remember(&mut self, file: SavedFile) {
-        self.library_files.wrote(&file);
+        if file.path.ends_with("index.md") {
+            self.made.insert(file.path.clone());
+        }
+        self.own.saved(&file);
         let on = CheckedOut::of(&file.path);
         let file = file.saved_on(on);
         self.pending
             .insert((file.path.clone(), file.checked_out().clone()), file);
         self.saved_at = Some(Instant::now());
+    }
+
+    /// Whether Vivarium itself wrote this work's `index.md` since the app started: made it, brought it in or was sent it.
+    pub(crate) fn made_work(&self, root: &Path, id: &str) -> bool {
+        self.made.contains(&root.join(id).join("index.md"))
     }
 
     /// Drops what waited for a version at `path`, whatever branch it was saved on.

@@ -1,9 +1,11 @@
-import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angular/core';
 import type { MentionGroup } from '../../editor/mention-marks';
-import type { ProseEditor } from '../../editor/prose-editor';
+import type { ProseEditor, RootChoice } from '../../editor/prose-editor';
 import type { MentionMark, PreviewRoot, RootMentions } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import { MentionLedger } from '../../rules/mention-ledger';
+import { ChatStore } from '../../state/chat.store';
+import { TextMenuStore } from '../../state/text-menu.store';
 import { type Loaded, WorkStore } from '../../state/work.store';
 
 export interface MentionTarget {
@@ -12,7 +14,6 @@ export interface MentionTarget {
   readonly top: number;
   readonly bottom: number;
   readonly left: number;
-  readonly menu: boolean;
 }
 
 interface Candidate {
@@ -27,6 +28,8 @@ const LEAVE_AFTER = 160;
 export class MentionController {
   private readonly engine = inject(Engine);
   private readonly store = inject(WorkStore);
+  private readonly chat = inject(ChatStore);
+  private readonly menu = inject(TextMenuStore);
   private readonly destroy = inject(DestroyRef);
   private editor: ProseEditor | null = null;
   private loaded: Loaded | null = null;
@@ -45,6 +48,10 @@ export class MentionController {
   readonly rulesRevision = signal(0);
 
   constructor() {
+    // The menu of the text says what can be done with the name: the preview makes room for it.
+    effect(() => {
+      if (this.menu.open()) untracked(() => this.close());
+    });
     this.destroy.onDestroy(() => {
       this.request++;
       window.clearTimeout(this.refresh);
@@ -95,36 +102,49 @@ export class MentionController {
     }
   }
 
-  show(event: Event, menu = false): void {
+  show(event: Event): void {
     const selected = this.at(event);
     const current = this.target();
-    if (!selected || !this.canShow(selected.group, menu)) return;
-    if (menu) event.preventDefault();
+    if (!selected || this.menu.open() || selected.group.marks.length !== 1) return;
     this.keepOpen();
-    if (current && current.element === selected.element && current.menu === menu) return;
-    this.showTarget(selected, menu);
+    if (current?.element !== selected.element) this.showTarget(selected);
   }
 
-  private canShow(group: MentionGroup, menu: boolean): boolean {
-    return menu || (!this.target()?.menu && group.marks.length === 1);
-  }
-
-  private showTarget(selected: { element: HTMLElement; group: MentionGroup }, menu: boolean): void {
+  private showTarget(selected: { element: HTMLElement; group: MentionGroup }): void {
     this.close();
-    this.failed.set(false);
     this.candidates.set([]);
     this.report.set(null);
     const box = selected.element.getBoundingClientRect();
-    const target = { ...selected, menu, top: box.top, bottom: box.bottom, left: box.left };
+    const target = { ...selected, top: box.top, bottom: box.bottom, left: box.left };
     this.target.set(target);
     this.editor?.focusMention(target.element, target.group.key, true);
     void this.readPreview(target);
   }
 
+  /** The roots a name of the text may be, with what the menu of the text does with each. */
+  async choices(element: HTMLElement): Promise<readonly RootChoice[]> {
+    const group = this.ledger.group(element.dataset['mention'] ?? '');
+    const found = group ? await this.readRoots(group) : [];
+    return found.map(({ mark, root: { name } }) => ({
+      name,
+      open: () => void this.store.openMentionRoot(mark.rootId),
+      ask: this.chat.connection.connected() ? () => this.chat.askAboutRoot(name) : null,
+      dismiss: () => void this.dismiss(mark),
+    }));
+  }
+
   private async readPreview(target: MentionTarget): Promise<void> {
+    const available = await this.readRoots(target.group);
+    if (this.target() !== target) return;
+    this.candidates.set(available);
+    if (!available.length) this.close();
+    if (available[0]) void this.readReport(target, available[0].mark.rootId);
+  }
+
+  private async readRoots(group: MentionGroup): Promise<Candidate[]> {
     const work = this.work;
     const roots = new Map<string, Promise<PreviewRoot>>();
-    const candidates = await Promise.all(target.group.marks.map(async (mark): Promise<Candidate | null> => {
+    const candidates = await Promise.all(group.marks.map(async (mark): Promise<Candidate | null> => {
       try {
         const card = roots.get(mark.rootId) ?? this.engine.mentionPreview(work, mark.rootId);
         roots.set(mark.rootId, card);
@@ -133,11 +153,7 @@ export class MentionController {
         return null;
       }
     }));
-    if (this.target() !== target) return;
-    const available = candidates.filter((candidate) => candidate !== null);
-    this.candidates.set(available);
-    if (!available.length) this.close();
-    if (!target.menu && available[0]) void this.readReport(target, available[0].mark.rootId);
+    return candidates.filter((candidate) => candidate !== null);
   }
 
   private async readReport(target: MentionTarget, rootId: string): Promise<void> {
@@ -158,7 +174,9 @@ export class MentionController {
       const selected = this.at(event);
       if (!selected) return;
       if (selected.group.marks.length > 1) {
-        this.show(event, true);
+        // One name of several roots: which of them is chosen in the menu of the text.
+        this.close();
+        this.menu.asked.set(selected.element);
         return;
       }
       mark = selected.group.marks[0];
@@ -169,28 +187,18 @@ export class MentionController {
     void this.store.openMentionRoot(mark.rootId);
   }
 
-  async dismiss(mark: MentionMark): Promise<void> {
-    const target = this.target();
+  /** «Esta no es…»: the name stops being underlined and counted there. */
+  private async dismiss(mark: MentionMark): Promise<void> {
     const loaded = this.loaded;
-    if (!target || !loaded || !await this.store.flushPending()) return;
-    if (this.loaded !== loaded || this.target() !== target) return;
+    this.failed.set(false);
+    if (!loaded || !await this.store.flushPending() || this.loaded !== loaded) return;
     try {
       await this.engine.dismissMention(this.work, loaded.view.id, loaded.revision, mark);
       this.ledger.forget(mark.blockId);
       if (this.editor && this.loaded === loaded) this.update(this.editor, this.work, loaded);
     } catch {
-      if (this.target() === target) this.failed.set(true);
+      this.failed.set(true);
     }
-  }
-
-  onKey(event: KeyboardEvent): void {
-    if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) this.show(event, true);
-  }
-
-  escape(): void {
-    const target = this.target();
-    this.close();
-    if (target?.menu) target.element.focus();
   }
 
   leave(): void {

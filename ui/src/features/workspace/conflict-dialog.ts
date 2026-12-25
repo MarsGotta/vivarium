@@ -1,8 +1,9 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, input, output, viewChild } from '@angular/core';
 import { KiButton, KiDialog } from '@kimen/angular';
-import { agree, es } from '../../copy/es';
+import { es } from '../../copy/es';
 import { type Shown, differing, shownBlocks } from '../../rules/blocks';
+import { documentPhrase, ofPhrase } from '../../rules/outside-files';
 import { outsideBody, outsideTitle } from '../../rules/phrases';
 import { EditorBridge } from '../../state/editor-bridge';
 import { WorkStore } from '../../state/work.store';
@@ -27,22 +28,22 @@ export class ConflictDialog {
   private readonly store = inject(WorkStore);
   private readonly bridge = inject(EditorBridge);
   private readonly root = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly dialog = viewChild<ElementRef<HTMLKiDialogElement>>('dialog');
+  private readonly dialog = viewChild<string, ElementRef<HTMLKiDialogElement>>('dialog', { read: ElementRef });
   protected readonly copy = es.outside;
   private readonly view = this.store.current;
-  private readonly gender = computed(() => this.view()?.level.gender ?? 'feminine');
   protected readonly title = computed(() => {
     const view = this.view();
-    return view ? outsideTitle(view.label, view.level) : '';
+    if (!view) return '';
+    const work = this.store.work();
+    const document = work?.documents.find((one) => one.id === view.id);
+    const short = work?.nodes.find((node) => node.id === view.id)?.short ?? view.label;
+    return ofPhrase(outsideTitle(document ? documentPhrase(document.name, document.kind) : short));
   });
   protected readonly body = computed(() => {
     const view = this.view();
     const conflict = this.store.conflict();
     return view && conflict ? outsideBody(view.level, conflict.modifiedAt, this.store.keepsVersions()) : '';
   });
-  protected readonly followLabel = computed(() => agree(es.outside.followOutside, this.gender()));
-  protected readonly keepLabel = computed(() => agree(es.outside.keepMine, this.gender()));
-  protected readonly mineLabel = computed(() => agree(es.outside.mineColumn, this.gender()));
 
   /**
    * What differs between the author's text and the other program's version, when the question shows

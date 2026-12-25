@@ -7,6 +7,7 @@ import { EVENT_Y, PART_Y } from '../../rules/timeline';
 const TELLING_TOP = 20;
 /** The telling's caption, as the drawing puts it under the lane of events. */
 const TELLING_CAPTION = 196;
+import type { TimelineTips } from '../../rules/timeline-tips';
 import { TimelineScenes } from './scenes';
 import { TimelineEvents } from './events';
 import { TimelineParts } from './parts';
@@ -27,7 +28,9 @@ export class TimelineCanvas {
   readonly selection = input<Selection | null>(null);
   /** The branch open in the editor, when one is. */
   readonly current = input<string | null>(null);
+  readonly tips = input.required<TimelineTips>();
   readonly picked = output<Selection>();
+  readonly openRoot = output<string>();
   readonly openPart = output<string>();
   readonly arranged = output<Arrangement>();
   protected readonly copy = es.timeline;

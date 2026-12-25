@@ -1,4 +1,4 @@
-// The scenes against the story's time and against who knows what: the warnings of Comprobar, the scene
+// The scenes against the story's time and against who knows what: the warnings of Revisar, the scene
 // lanes of Cronología and the names the scene popover suggests. Re-exported by `es.ts`: every string is
 // still read as `es.storyChecks.<key>`.
 
@@ -34,7 +34,7 @@ export const storyChecksCopy = {
       noWhen: 'Sin cuándo',
       scene: 'Escena {n} de {part}',
       sceneLabel: 'Escena {n} de {part}: {when}',
-      warned: 'Tiene un aviso en Comprobar',
+      warned: 'Tiene un aviso en Revisar',
       unplaced: 'No se puede leer como un momento de la historia',
       legendWarned: 'Escena con aviso',
       legendScene: 'Escena',

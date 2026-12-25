@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
-import { COPY, blocksOf, makeNormSpace, openPart2, pressComprobar, waitForLine } from '../support/norm.mjs';
+import { COPY, blocksOf, makeNormSpace, openPart2, pressReview, waitForSlips } from '../support/norm.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { bytes, removeSpace } from '../support/space.mjs';
 import { pageHelpers } from '../support/ui.mjs';
@@ -29,8 +29,8 @@ test('copy-races · a key typed while "Arreglar los 3" is being written stays in
   await session(async ({ space, browser }) => {
     await openPart2(browser);
     await sleep(2500);
-    await pressComprobar(browser);
-    await waitForLine(browser, COPY.three);
+    await pressReview(browser);
+    await waitForSlips(browser, 3);
     const typed = ' ZQX';
     // One page turn: press the fix, then type at the end of the last paragraph before the engine has answered.
     await browser.execute(

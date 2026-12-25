@@ -4,24 +4,21 @@
   <div class="review-head" [hidden]="store.nothing()">
     <div class="review-summary">
       <strong>{{ openLine() }}</strong>
-      <span class="vv-meta" [hidden]="!review.description()">{{ review.description() }}</span>
-      @if (reading.line(); as line) {
-        <span class="vv-meta second-reading" role="status">{{ line }}</span>
-      }
+      <span class="vv-meta" [hidden]="!readAt()">{{ readAt() }}</span>
     </div>
-    @if (store.labels().length) {
+    @if (store.present().length) {
       <div class="review-actions" role="group" [attr.aria-label]="copy.filter">
-        <ki-button variant="outline" size="xs" toggle [controlled]="true" [selected]="store.label().length === 0" (ki-activate)="store.label.set([])">{{ copy.all }}</ki-button>
-        @for (label of store.labels(); track label) {
-          <ki-button variant="outline" size="xs" toggle [controlled]="true" [selected]="store.label().length === 1 && store.label()[0] === label" (ki-activate)="store.label.set([label])">{{ copy.labels[label] }}</ki-button>
+        <button type="button" class="vv-chip" [attr.aria-pressed]="store.filter().length === 0" (click)="store.show([])">{{ copy.all }}</button>
+        @for (group of store.present(); track group.id) {
+          <button type="button" class="vv-chip" [attr.aria-pressed]="store.filter().length === 1 && store.filter()[0] === group.id" (click)="store.show([group.id])">{{ chip(group) }}</button>
         }
         <ki-button id="comment-labels" variant="quaternary" size="xs" [attr.aria-label]="copy.labelsMenu">
           {{ copy.labelsMenu }}<ki-icon slot="end" name="chevron-down" />
         </ki-button>
-        <ki-menu anchor="comment-labels" placement="bottom-start" [label]="copy.labelsMenu" (ki-select)="pickLabel($event)">
+        <ki-menu anchor="comment-labels" placement="bottom-start" [label]="copy.labelsMenu" (ki-select)="pickGroup($event)">
           <ki-menu-group [label]="copy.labelsMenu">
-            @for (label of store.allLabels; track label) {
-              <ki-menu-item type="checkbox" [value]="label" [checked]="store.includes(label)" [shortcut]="'' + (store.counts().get(label) ?? 0)">{{ copy.labels[label] }}</ki-menu-item>
+            @for (group of store.groups(); track group.id) {
+              <ki-menu-item type="checkbox" [value]="group.id" [checked]="store.includes(group.id)" [shortcut]="'' + (store.counts().get(group.id) ?? 0)">{{ group.plural }}</ki-menu-item>
             }
           </ki-menu-group>
         </ki-menu>
@@ -29,17 +26,14 @@
     }
   </div>
   <div class="review-list">
-    <vv-review-notice />
+    <vv-reading-notice />
     @if (store.hasResolved() || store.resolved()) {
-      <ki-button-group [label]="copy.state" class="review-status">
-        <ki-button variant="outline" size="xs" toggle [controlled]="true" [selected]="!store.resolved()" (ki-activate)="store.resolved.set(false)">{{ copy.open }}</ki-button>
-        <ki-button variant="outline" size="xs" toggle [controlled]="true" [selected]="store.resolved()" (ki-activate)="store.resolved.set(true)">{{ copy.resolved }}</ki-button>
-      </ki-button-group>
+      <div class="review-status" role="group" [attr.aria-label]="copy.state">
+        <button type="button" class="vv-chip" [attr.aria-pressed]="!store.resolved()" (click)="store.resolved.set(false)">{{ copy.open }}</button>
+        <button type="button" class="vv-chip" [attr.aria-pressed]="store.resolved()" (click)="store.resolved.set(true)">{{ copy.resolved }}</button>
+      </div>
     }
-    @for (card of store.visible(); track card.comment.id) {
-      <vv-comment-card [card]="card" />
-    }
-    <vv-comments-nothing />
+    <vv-comment-list />
     @if (store.detached().length) {
       <button type="button" class="review-detached" [attr.aria-expanded]="store.showDetached()"
         (click)="store.showDetached.update(toggle)">

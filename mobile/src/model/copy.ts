@@ -33,17 +33,19 @@ export const welcome = {
 
 export const library = {
   title: 'Biblioteca',
-  more: 'Empezar otro',
-  newTree: { name: 'Nuevo árbol', detail: 'Lo empiezas conversando' },
-  bringTree: { name: 'Traer un árbol', detail: 'Desde una carpeta de Archivos' },
-  startOne: 'Empezar uno',
-  progress: 'Avance',
+  newTree: { name: 'Nuevo árbol' },
   noTrees: { title: 'Aún no hay árboles', line: 'Empieza uno conversando.' },
   /** Her space is there and could not be read: it is not the same as having no trees. */
   unread: 'No se ha podido leer tu espacio. Tus archivos siguen aquí: cierra Vivarium y vuelve a abrirlo.',
   /** From another screen that has nothing to show without one. */
   go: 'Ir a la biblioteca',
   empty: 'Vacía, la biblioteca dice «Aún no hay árboles» e invita a empezar uno conversando.',
+  /** The «…» of a tree and the heading of its states (`iPhoneBiblioteca`, `iPhoneBibliotecaEstado`). */
+  treeActions: 'Estado y más acciones',
+  stateHeading: 'En qué punto está',
+  /** Why the Mac did not take a tree to its Trash. */
+  away: 'Ahora no hay conexión con tu Mac.',
+  otherSpace: 'Tu Mac tiene abierto otro espacio.',
 } as const;
 
 export const you = {
@@ -59,14 +61,38 @@ export const you = {
 
 export const branches = {
   following: 'Sigues con',
-  fallbackOutline: 'Escaleta',
   toWrite: 'por escribir',
   none: 'Aquí aparecerá lo que escribas en esta obra.',
 } as const;
 
+/** The four pages that are always at hand: over the tabs of the iPad's sidebar, and first in the iPhone's Ramas. */
+export const treePages = {
+  title: 'Árbol',
+  today: 'hoy',
+} as const;
+
+/** What the sheet or the panel says of what was touched in a visual view. */
+export const touched = {
+  title: 'Detalle',
+  open: 'Abrir',
+  close: 'Cerrar',
+} as const;
+
+/** The iPhone's notice of what changed outside: its title in one line, as `iPhoneCambiosFuera` draws it. */
+export const arrived = {
+  many: '{count} archivos han cambiado fuera',
+} as const;
+
+/** The two views of the whole work, always in the iPad's bar. */
+export const places = {
+  map: 'Mapa',
+  metrics: 'Métricas',
+} as const;
+
 export const sidebar = {
-  mode: 'Modo',
+  mode: 'Pestañas del lateral',
   hide: 'Ocultar lateral',
+  show: 'Mostrar lateral',
   menu: 'Menú del autor',
 } as const;
 
@@ -79,20 +105,19 @@ export const write = {
   back: 'Ramas',
   chat: 'Chat y comentarios',
   more: 'Más',
-  loading: 'Abriendo la parte…',
   missing: 'No se pudo abrir esta parte.',
   /** `.vm-prep`: the line that prepares the part, folded. */
   prepare: { fold: 'Plegar Preparar', unfold: 'Desplegar Preparar' },
   tools: {
-    mention: 'Mencionar',
+    insert: 'Insertar',
     comment: 'Comentar',
     dictate: 'Dictar',
     ai: 'IA',
-    check: 'Comprobar',
+    review: 'Revisar',
   },
   toolbar: 'Herramientas de escritura',
   /** The iPad's bar, `.vt-bar`: the actions of the part. */
-  bar: { check: 'Comprobar', draft: 'Pedir borrador', panel: 'Panel' },
+  bar: { review: 'Revisar', draft: 'Pedir borrador', panel: 'Panel' },
   /** The part's text, as the editor's label says it. */
   text: 'Texto de la parte',
 } as const;
@@ -122,25 +147,21 @@ export const review = {
   /** A reply or a note for the AI needs the Mac. */
   needsMac: 'Necesita la IA a través del Mac',
   troubles: { stale: 'El texto ha cambiado. Vuelve a abrir la hoja.', failed: 'No se pudo guardar el cambio.' },
-  check: {
-    title: 'Comprobar',
-    step1: 'Sin IA',
-    step2: 'Consistencia',
-    step3: 'Corrección',
-    consistency: 'Lee la parte contra lo publicado y «Quién sabe qué».',
-    copyedit: 'Puntuación fina y estilo, como comentarios de norma.',
-    waits: 'Llega con la IA a través del Mac.',
-    ask: 'Pedir a la IA',
-    checking: 'Comprobando la parte…',
-    again: 'Comprobar de nuevo',
-    craft: 'Oficio de esta parte',
-    nothing: 'Nada bloquea: tú decides cuándo está lista.',
-    warnings: 'Lo que dicen las escenas',
-    unreadable: 'No se pudo comprobar la parte.',
-    unsaved: 'Primero se guarda lo que escribiste. Vuelve a pulsar Comprobar.',
+  /** «Al momento» while it reads the part, and when it cannot. */
+  now: {
+    checking: 'Mirando la parte…',
+    again: 'Volver a intentarlo',
+    unreadable: 'No se pudo mirar la parte.',
+    unsaved: 'Primero se guarda lo que escribiste.',
+    /** Said by a screen reader before a piece of «Uno a uno». */
+    goes: 'Se quita:',
+    comes: 'Se pone:',
   },
   mention: { title: 'Mencionar', empty: 'Esta obra aún no tiene raíces que mencionar.', unread: 'No se pudieron leer las raíces.' },
-  publish: { cancel: 'Cancelar', closeCycle: 'Cerrar el ciclo' },
+  /** «Publicar · Parte (III)», and the menu of «⋯» that leads to it. */
+  publish: { title: 'Publicar', closeCycle: 'Cerrar el ciclo' },
+  /** «Insertar»: the board's words for the field that filters the blocks and for the list of parts to link to. */
+  insert: { title: 'Insertar', search: 'Buscar un bloque' },
   tools: { locked: 'Esta parte está cerrada: no se puede escribir en ella.' },
 } as const;
 
@@ -339,8 +360,9 @@ export const startOver = {
 
 /** Raíces: the list, a root's card, a relation, the map, the chronology and the canon. */
 export const roots = {
+  /** The two ways «Quién sabe qué» is read on a narrow screen. */
+  knows: { bySecret: 'Por secreto', byPerson: 'Por personaje' },
   search: 'Buscar raíces',
-  work: 'La obra',
   views: 'Vistas',
   source: 'Fuente de la verdad',
   add: 'Añadir',
@@ -467,8 +489,6 @@ export const ai = {
   entry: {
     reply: (quote: string, text: string) => `Sobre este comentario mío: «${quote}». ${text}`.trim(),
     send: (quote: string, text: string) => `Mira esta nota mía sobre «${quote}» y dime qué harías: ${text}`.trim(),
-    consistency: 'Lee esta parte contra lo publicado y «Quién sabe qué», y propón las correcciones de continuidad que veas.',
-    copyedit: 'Haz una corrección fina de esta parte: puntuación y estilo, sin cambiar lo que digo.',
   },
   /** The entry points that are not the part's chat: «Pulir mi voz», «Atribuir con la IA» and «Preguntar sobre esta raíz». */
   entries: {

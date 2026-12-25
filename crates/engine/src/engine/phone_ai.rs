@@ -60,6 +60,10 @@ pub(crate) struct PhoneAi {
     pub(super) attributions: super::phone_entries::Attributions,
     /// The proposals for a folder being brought in that the Mac runs for phones.
     pub(super) proposals: super::phone_bring_in::Proposals,
+    /// The readings the Mac makes for phones.
+    pub(super) readings: super::phone_readings::Readings,
+    /// What the phone's syncs brought from outside and she was not told yet.
+    pub(super) arrived: Mutex<super::phone_arrived::Arrivals>,
 }
 
 struct Followed {
@@ -280,6 +284,10 @@ impl Engine {
             AiCall::DraftState { work_id, branch_id } => {
                 self.phone_draft_state(&work_id, &branch_id)
             }
+            reading @ (AiCall::Read { .. }
+            | AiCall::Reading { .. }
+            | AiCall::StopReading { .. }
+            | AiCall::SecondReading { .. }) => self.serve_reading(context, reading),
             entry @ (AiCall::DiscussTree { .. }
             | AiCall::Polish { .. }
             | AiCall::Attribute { .. }
@@ -517,14 +525,14 @@ impl Engine {
     /// The part a chat request is about: the one it names, or the one its conversation was last about.
     fn branch_of(&self, work_id: &str, request: &ChatRequest) -> Result<Option<String>, AiReply> {
         match request {
-            ChatRequest::Send { branch_id, .. } => Ok(Some(branch_id.clone())),
+            ChatRequest::Send { branch_id, .. } => Ok(branch_id.clone()),
             ChatRequest::Retry {
                 conversation_id, ..
             } => Ok(self
                 .saved_conversation(work_id, conversation_id)?
                 .turns
                 .last()
-                .map(|turn| turn.branch.id.clone())),
+                .and_then(|turn| turn.part().map(str::to_owned))),
         }
     }
 
@@ -1003,8 +1011,10 @@ impl Engine {
                 .await?;
         }
         let mut session = self.session(identity, target).await?;
+        let asked = call.clone();
         let reply = session.ai(call).await?;
         self.keep_from_mac(&reply);
+        self.note_hers(&asked, &reply);
         Ok(reply)
     }
 }

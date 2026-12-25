@@ -10,14 +10,14 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::{Component, Path};
 
 use vivarium_core::{
-    MAX_MEDIA_BYTES, MediaRefusal, assets_folder, check_import, is_showable, mime_type,
-    numbered_name, safe_name,
+    MAX_MEDIA_BYTES, MediaRefusal, assets_folder, check_attachment, check_import, is_showable,
+    mime_type, numbered_name, safe_name,
 };
 
 use super::{Engine, lock};
 use crate::error::EngineError;
+use crate::space;
 use crate::store::{self, Directory};
-use crate::{space, tree};
 
 /// The most that one answer carries when the screen asks for a part of a file: a player asks again
 /// for the next part as it plays.
@@ -45,7 +45,7 @@ impl Engine {
     ///
     /// `work_id` names the work the owner is in; none means the owner is a document of the space
     /// itself, such as the practice guide, and its path is relative to the space. The owner is a
-    /// Markdown file that exists and is not a branch: branches are prose only. The name is the
+    /// Markdown file that exists: a branch too, whose pictures stay behind when it is published. The name is the
     /// original one made of lowercase letters, digits and hyphens, with `-2`, `-3` when it is
     /// taken. Nothing is replaced and the owner is not edited: the interface does that with the
     /// text the author saves.
@@ -61,6 +61,62 @@ impl Engine {
         bytes: &[u8],
     ) -> Result<String, EngineError> {
         check_import(file_name, bytes.len()).map_err(refusal)?;
+        self.copy_beside(work_id, owner, file_name, bytes)
+    }
+
+    /// Copies a file of any format in beside the Markdown file that will link to it, as `import_media`
+    /// does, with the same size cap. The file is only kept there: it is never run, opened or shown.
+    ///
+    /// # Errors
+    /// As `import_media`, but any format is taken except Markdown.
+    pub fn import_attachment(
+        &self,
+        work_id: Option<&str>,
+        owner: &str,
+        file_name: &str,
+        bytes: &[u8],
+    ) -> Result<String, EngineError> {
+        check_attachment(file_name, bytes.len()).map_err(refusal)?;
+        self.copy_beside(work_id, owner, file_name, bytes)
+    }
+
+    /// How much an attached file weighs: `link` is the path a document writes to a file of its own
+    /// folder (`semilla.assets/plan.pdf`).
+    ///
+    /// # Errors
+    /// When the link is not to a file of that folder, or there is no such file.
+    pub fn attachment_size(
+        &self,
+        work_id: Option<&str>,
+        owner: &str,
+        link: &str,
+    ) -> Result<u64, EngineError> {
+        let not_found = || EngineError::NotFound(link.to_owned());
+        let state = lock(&self.state);
+        let root = state.root()?.to_path_buf();
+        let base = match work_id {
+            Some(id) => state.work(id)?,
+            None => root.clone(),
+        };
+        let directory = Directory::open(&base)?;
+        let folder = owner_folder(&directory, &root, work_id.is_some(), owner)?;
+        let name = link
+            .strip_prefix(&link_path(&folder, ""))
+            .filter(|name| !name.contains(['/', '\\']) && !name.starts_with('.'))
+            .ok_or_else(not_found)?;
+        let file = directory
+            .open_regular(&Path::new(&folder).join(name))
+            .map_err(|_| not_found())?;
+        Ok(file.metadata()?.len())
+    }
+
+    fn copy_beside(
+        &self,
+        work_id: Option<&str>,
+        owner: &str,
+        file_name: &str,
+        bytes: &[u8],
+    ) -> Result<String, EngineError> {
         let name = safe_name(file_name).ok_or(EngineError::MediaUnsupported)?;
         let mut state = lock(&self.state);
         let root = state.root()?.to_path_buf();
@@ -69,55 +125,9 @@ impl Engine {
             None => root.clone(),
         };
         let directory = Directory::open(&base)?;
-        let folder = self.owner_folder(&directory, &root, work_id.is_some(), owner)?;
+        let folder = owner_folder(&directory, &root, work_id.is_some(), owner)?;
         let _files = store::review::lock_at(&directory)?;
         copy_in(&mut state.store, &directory, &folder, &name, bytes)
-    }
-
-    /// The media folder of an owner file, when it can hold media: a Markdown file that exists below visible
-    /// folders and is no branch, and in a space, no file of a work.
-    fn owner_folder(
-        &self,
-        directory: &Directory,
-        space_root: &Path,
-        in_work: bool,
-        owner: &str,
-    ) -> Result<String, EngineError> {
-        let invalid = || EngineError::Invalid("not a document that holds media".to_owned());
-        let path = Path::new(owner);
-        let plain = path.components().all(|part| {
-            matches!(part, Component::Normal(name) if name.to_str().is_some_and(|name| !name.starts_with('.')))
-        });
-        let folder = assets_folder(owner).filter(|_| plain).ok_or_else(invalid)?;
-        directory
-            .open_regular(path)
-            .map_err(|_| EngineError::NotFound(owner.to_owned()))?;
-        if in_work {
-            self.refuse_branch(directory, owner)?;
-        } else if first_part(owner).is_some_and(|part| space::work_dir(space_root, part).is_some())
-        {
-            return Err(invalid());
-        }
-        Ok(folder)
-    }
-
-    /// Branches keep prose only: a branch file is refused, a note beside the branches is not.
-    fn refuse_branch(&self, directory: &Directory, owner: &str) -> Result<(), EngineError> {
-        if !owner.starts_with("branches/") {
-            return Ok(());
-        }
-        let kit = self.work_kit(directory.path());
-        let is_node = |id: &str| id == owner;
-        let in_tree = tree::scan_open(directory, &kit)
-            .iter()
-            .any(|node| is_node(&node.id))
-            || tree::scan_archived(directory, &kit)
-                .iter()
-                .any(|node| is_node(&node.id));
-        if in_tree || !tree::is_notes(owner) {
-            return Err(EngineError::MediaInBranch);
-        }
-        Ok(())
     }
 
     /// A part of a media file of the open space, for the screen to show: `path` is relative to the
@@ -151,6 +161,30 @@ impl Engine {
             bytes,
         })
     }
+}
+
+/// The media folder of an owner file, when it can hold media: a Markdown file that exists below visible
+/// folders and, in a space, no file of a work.
+fn owner_folder(
+    directory: &Directory,
+    space_root: &Path,
+    in_work: bool,
+    owner: &str,
+) -> Result<String, EngineError> {
+    let invalid = || EngineError::Invalid("not a document that holds media".to_owned());
+    let path = Path::new(owner);
+    let plain = path.components().all(|part| {
+        matches!(part, Component::Normal(name) if name.to_str().is_some_and(|name| !name.starts_with('.')))
+    });
+    let folder = assets_folder(owner).filter(|_| plain).ok_or_else(invalid)?;
+    directory
+        .open_regular(path)
+        .map_err(|_| EngineError::NotFound(owner.to_owned()))?;
+    if !in_work && first_part(owner).is_some_and(|part| space::work_dir(space_root, part).is_some())
+    {
+        return Err(invalid());
+    }
+    Ok(folder)
 }
 
 /// The first and one past the last byte to send, or none when the range is outside the file.

@@ -3,6 +3,7 @@ import { KiButton, KiIcon, KiIconButton, KiMenu, KiMenuGroup, KiMenuItem, KiProg
 import { es, fill } from '../../copy/es';
 import type { SpeechVoice } from '../../engine/bindings';
 import { ListenStore } from '../../state/listen.store';
+import { Waits } from '../../shared/waits';
 
 /** The value of the menu's last item, which is not a voice. */
 const MORE_VOICES = ':more-voices';
@@ -13,7 +14,7 @@ const numbers = new Intl.NumberFormat('es');
 @Component({
   selector: 'vv-listen-player',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, KiIconButton, KiMenu, KiMenuGroup, KiMenuItem, KiProgress],
+  imports: [KiButton, KiIcon, KiIconButton, KiMenu, KiMenuGroup, KiMenuItem, KiProgress, Waits],
   templateUrl: './listen-player.html',
   styleUrl: './listen-player.css',
   host: { '(window:focus)': 'refreshVoices()' },

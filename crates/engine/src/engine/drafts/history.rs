@@ -318,7 +318,7 @@ impl Entry {
     }
 }
 
-fn joined(runs: &[Run]) -> String {
+pub(super) fn joined(runs: &[Run]) -> String {
     runs.iter().map(|run| run.text.as_str()).collect()
 }
 

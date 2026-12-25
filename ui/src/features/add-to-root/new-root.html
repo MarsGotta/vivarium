@@ -1,0 +1,30 @@
+<div class="vv-ar-b">
+  <label>
+    <span class="vv-ar-lab">{{ copy.name }}</span>
+    <input type="text" class="vv-ar-inp" vvFocus [value]="name()" (input)="read($event)" />
+  </label>
+  <div role="group" [attr.aria-label]="copy.kind">
+    <span class="vv-ar-lab">{{ copy.kind }}</span>
+    <div class="kinds">
+      @for (type of kinds(); track type.id) {
+        <button type="button" class="vv-chip" [attr.aria-pressed]="kind() === type.id" (click)="kind.set(type.id)"><ki-icon [name]="type.icon" />{{ type.label }}</button>
+      }
+    </div>
+  </div>
+  @if (offersAlias()) {
+    <div class="alias">
+      <ki-checkbox [checked]="alias()" [attr.aria-label]="recognise()" (change)="tick($event)"></ki-checkbox>
+      <div>{{ recognise() }}@if (options().occurrences) {<small>{{ recogniseHelp() }}</small>}</div>
+    </div>
+  }
+  @if (born()) {
+    <div class="born"><span class="vv-st" [attr.data-st]="options().draft ? 'bor' : 'pub'"></span>{{ born() }}</div>
+  }
+  @if (failed()) {
+    <p class="vv-meta" role="alert">{{ copy.failed }}</p>
+  }
+</div>
+<div class="vv-ar-f">
+  <ki-button variant="primary" size="sm" [waits]="busy()" [disabled]="!name().trim()" (click)="make(false)">{{ copy.create }}</ki-button>
+  <ki-button variant="quaternary" size="sm" [disabled]="!name().trim()" (click)="make(true)">{{ copy.createAndOpen }}</ki-button>
+</div>

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>iPhone · Métricas: la escritura</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<link rel="stylesheet" href="vivarium-movil.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}
+.vm-doc-h{display:flex;align-items:center;gap:6px;margin:0 4px 4px;font-size:13px;color:var(--vv-ink-3)}
+.vm-doc-h ki-icon{width:14px;height:14px;color:var(--vv-moss)}
+.vm-h1{margin:0 4px 8px;font-family:var(--vv-font-prose);font-size:30px;line-height:36px;font-weight:500}
+.vm-stops{position:relative;margin-left:6px}
+.vm-stop{position:relative;display:grid;grid-template-columns:28px 1fr;gap:10px;padding-bottom:14px}
+.vm-stop::before{content:"";position:absolute;left:13px;top:24px;bottom:-2px;width:2px;background:var(--vv-line-2)}
+.vm-stop[data-on]::before{background:var(--vv-moss)}
+.vm-stop:last-child::before{display:none}
+.vm-dotn{position:relative;z-index:1;width:28px;height:28px;border-radius:14px;box-sizing:border-box;border:2px solid var(--vv-line-2);background:var(--vv-paper);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:var(--vv-ink-3)}
+.vm-dotn[data-st="pub"]{background:var(--vv-moss);border-color:var(--vv-moss);color:var(--vv-on-accent)}
+.vm-dotn[data-st="bor"]{background:var(--vv-moss-tint);border-color:var(--vv-moss);color:var(--vv-moss-ink);box-shadow:0 0 0 4px rgba(var(--vv-moss-rgb),.16)}
+.vm-stop h3{margin:3px 0 0;font-size:16px;line-height:21px;font-weight:600;display:flex;align-items:baseline;gap:8px}
+.vm-stop h3 span{font-size:13px;font-weight:400;color:var(--vv-ink-3)}
+.vm-stop .vm-ln{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:5px;font-size:12px;color:var(--vv-ink-3)}
+.vm-cap{display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:4px;font-size:11px;font-weight:500;background:var(--vv-hilo-1-bg);color:var(--vv-hilo-1)}
+.vm-cap[data-h="2"]{background:var(--vv-hilo-2-bg);color:var(--vv-hilo-2)}
+.vm-sqs{display:inline-flex;gap:2px;margin-left:auto}
+.vm-sqs i{width:8px;height:8px;border-radius:2px;box-sizing:border-box;border:1.5px solid var(--vv-ink-4)}
+.vm-sqs i[data-st="pub"]{background:var(--vv-ink-3);border-color:var(--vv-ink-3)}
+.vm-sqs i[data-st="bor"]{border-color:var(--vv-ink-3);background:linear-gradient(90deg,var(--vv-ink-3) 50%,transparent 50%)}
+.vm-hil{display:inline-flex;gap:3px}
+.vm-hil i{width:7px;height:7px;border-radius:4px;background:var(--vv-ink-4)}
+.vm-hil i[data-c]{background:var(--vv-moss)}
+.vm-here{margin-top:8px;border-radius:12px;background:var(--vv-raised);box-shadow:0 0 0 1px var(--vv-moss-line),0 0 0 4px var(--vv-moss-tint);overflow:hidden}
+.vm-here .vm-row{font-size:15px;min-height:40px;padding:8px 12px}
+.vm-here .vm-row+.vm-row::before{left:12px}
+.vm-stat{display:flex;gap:18px;margin:0 4px 14px;font-size:13px;color:var(--vv-ink-3)}
+.vm-stat b{display:block;font-family:var(--vv-font-prose);font-size:22px;line-height:26px;font-weight:500;color:var(--vv-ink)}
+.vm-col{display:flex;gap:10px;overflow:hidden;margin:0 -16px;padding:0 16px}
+.vm-colc{width:300px;flex:none;display:flex;flex-direction:column;gap:8px}
+.vm-colc header{display:flex;align-items:baseline;gap:8px;font-size:15px;font-weight:600;padding:0 2px}
+.vm-colc header span{font-size:13px;font-weight:400;color:var(--vv-ink-3)}
+.vm-tc{display:block;padding:10px 12px;background:var(--vv-raised);border-radius:10px;border-left:3px solid var(--vv-hilo-1);box-shadow:0 0 0 1px var(--vv-line);text-decoration:none;color:inherit}
+.vm-tc[data-h="2"]{border-left-color:var(--vv-hilo-2)}.vm-tc[data-h="3"]{border-left-color:var(--vv-hilo-3)}
+.vm-tc b{display:flex;align-items:center;font-size:14px;font-weight:600}
+.vm-tc b .vv-st{margin-left:auto}
+.vm-tc p{margin:3px 0 0;font-family:var(--vv-font-prose);font-size:14px;line-height:20px;color:var(--vv-ink-2)}
+.vm-tc[data-st="no"]{background:transparent;box-shadow:inset 0 0 0 1.5px var(--vv-line-2)}
+.vm-tc[data-cur]{box-shadow:0 0 0 1px var(--vv-moss-line),0 0 0 4px var(--vv-moss-tint)}
+.vm-pager{display:flex;justify-content:center;gap:6px;margin-top:10px}
+.vm-pager i{width:7px;height:7px;border-radius:4px;background:var(--vv-line-2)}
+.vm-pager i[data-on]{background:var(--vv-ink-2)}
+.vm-hero{border-radius:14px;padding:16px 18px;background:var(--vv-moss-wash);box-shadow:0 0 0 1px rgba(var(--vv-moss-rgb),.14)}
+.vm-hero h2{margin:4px 0 0;font-family:var(--vv-font-prose);font-size:28px;line-height:34px;font-weight:500;font-style:italic}
+.vm-hero p{margin:6px 0 0;font-family:var(--vv-font-prose);font-size:16px;line-height:24px;color:var(--vv-ink-soft)}
+.vm-q{margin-top:12px;padding:12px 14px;border-radius:10px;background:var(--vv-raised)}
+.vm-q b{display:block;font-family:var(--vv-font-prose);font-size:18px;line-height:24px;font-weight:500;margin-top:2px}
+.vm-pj{display:flex;gap:12px;padding:12px 14px;border-radius:12px;background:var(--vv-raised);box-shadow:0 0 0 1px var(--vv-line);border-top:3px solid var(--vv-hilo-2)}
+.vm-pj[data-h="1"]{border-top-color:var(--vv-hilo-1)}
+.vm-pj .vv-ini{background:var(--vv-hilo-2-bg);color:var(--vv-hilo-2);flex:none}
+.vm-pj[data-h="1"] .vv-ini{background:var(--vv-hilo-1-bg);color:var(--vv-hilo-1)}
+.vm-pj b{font-size:15px}.vm-pj b span{font-weight:400;color:var(--vv-ink-3);font-size:13px}
+.vm-pj p{margin:3px 0 0;font-size:14px;line-height:19px;color:var(--vv-ink-2)}
+.vm-ok{display:inline-flex;align-items:center;gap:4px;color:var(--vv-moss);font-weight:500;font-size:12px}
+.vm-ok ki-icon{width:12px;height:12px}
+.vm-dial{padding:12px 16px;position:relative}
+.vm-dial+.vm-dial::before{content:"";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--vv-line)}
+.vm-dial b{font-size:15px;font-weight:600}
+.vm-trk{position:relative;height:6px;margin:12px 0 6px;border-radius:3px;background:var(--vv-sunk)}
+.vm-trk s{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--vv-moss-3)}
+.vm-trk i{position:absolute;top:50%;width:22px;height:22px;border-radius:11px;transform:translate(-50%,-50%);background:var(--vv-raised);box-shadow:0 0 0 2px var(--vv-moss),0 1px 3px rgba(var(--vv-shadow-rgb),.2)}
+.vm-ends{display:flex;justify-content:space-between;font-size:12px;color:var(--vv-ink-3)}
+.vm-heads{display:flex;gap:8px;overflow:hidden;margin:0 -16px;padding:0 16px}
+.vm-head{width:250px;flex:none;padding:12px 14px;border-radius:12px;background:var(--vv-raised);box-shadow:0 0 0 1px var(--vv-line);border-top:3px solid var(--vv-hilo-1)}
+.vm-head[data-h="2"]{border-top-color:var(--vv-hilo-2)}.vm-head[data-h="3"]{border-top-color:var(--vv-hilo-3)}
+.vm-head b{font-size:15px}
+.vm-head p{margin:4px 0 0;font-size:14px;line-height:19px;color:var(--vv-ink-2)}
+.vm-head em{display:block;margin-top:8px;padding:8px 10px;border-radius:6px;background:var(--vv-panel);font-family:var(--vv-font-prose);font-style:normal;font-size:14px;line-height:20px;color:var(--vv-ink-soft)}
+.vm-week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:10px 12px}
+.vm-week span{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;border-radius:8px;font-size:13px;font-weight:500;font-variant-numeric:tabular-nums}
+.vm-week span small{font-size:10px;font-weight:400;color:var(--vv-ink-4)}
+.vm-week span i{width:10px;height:10px;border-radius:5px;box-sizing:border-box;border:1.5px solid var(--vv-ink-4)}
+.vm-week span[data-st="pub"] i{background:var(--vv-moss);border-color:var(--vv-moss)}
+.vm-week span[data-st="skip"] i{border-style:dashed}
+.vm-week span[data-st="hoy"]{background:var(--vv-moss-tint);color:var(--vv-moss-ink)}
+.vm-week span[data-st="hoy"] i{border:2px solid var(--vv-moss)}
+.vm-ex{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.vm-ex div{padding:8px 10px;border-radius:8px;background:var(--vv-raised);font-family:var(--vv-font-prose);font-size:14px;line-height:20px;color:var(--vv-ink-soft)}
+.vm-ex small{display:block;font-family:var(--vv-font-ui);font-size:11px;font-weight:600;color:var(--vv-ink-3);margin-bottom:2px}
+.vm-sq9{display:flex;gap:3px}
+.vm-sq9 i{width:14px;height:14px;border-radius:3px;background:var(--vv-raised);box-shadow:inset 0 0 0 1.5px var(--vv-moss-3)}
+.vm-sq9 i[data-on]{background:var(--vv-moss);box-shadow:none}
+.vm-chk{width:24px;height:24px;flex:none;border-radius:6px;box-sizing:border-box;border:2px solid var(--vv-line-2)}
+.vm-chk[data-on]{background:var(--vv-moss);border-color:var(--vv-moss)}
+
+.vm-body{overflow:auto!important}.t-e .vv-st{align-self:center}
+.t-q{padding:12px 16px 6px;border-top:1px solid var(--vv-line);font-size:16px;line-height:22px}.t-q:first-child{border-top:0}.t-q div{display:flex;gap:18px;margin-top:2px}.t-q button,.t-l{min-height:40px;font-size:15px;color:var(--vv-moss);font-weight:500}
+.t-r{display:grid;grid-template-columns:104px 1fr;gap:8px;align-items:center;width:100%;min-height:46px;padding:0 16px;border-top:1px solid var(--vv-line);font-size:16px;box-sizing:border-box}.t-r:first-child{border-top:0}.t-r>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t-c{display:flex;gap:2px}.t-c i{flex:1;height:16px;border-radius:3px;background:var(--vv-sunk)}.t-c i[data-v="1"]{background:var(--vv-moss-4)}.t-c i[data-v="2"]{background:var(--vv-moss-3)}.t-c i[data-v="3"]{background:var(--vv-moss)}
+.t-b{padding:0 20px 34px;flex:1;min-height:0;overflow:auto;font-size:16px;line-height:23px}.t-p{font-family:var(--vv-font-prose);font-size:18px;line-height:27px;color:var(--vv-ink-2);margin:4px 0 14px}
+.t-d{display:grid;grid-template-columns:96px 1fr;gap:10px;padding:11px 0;border-top:1px solid var(--vv-line)}.t-d span:first-child{color:var(--vv-ink-3)}
+.t-a{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.t-n{margin:0 4px 4px;font-size:14px;line-height:20px;color:var(--vv-ink-2)}
+.t-bar{flex:1;height:120px;display:flex;align-items:flex-end;padding:0 1px!important}.t-bar i{display:block;width:100%;border-radius:3px 3px 1px 1px;background:var(--vv-moss-3)}.t-bar[data-pl] i{background:var(--vv-hilo-2)}.t-bar[data-on] i{background:var(--vv-moss)}
+.t-w{display:grid;grid-template-columns:repeat(7,1fr);row-gap:2px;padding:6px 8px 10px}.t-w>span{text-align:center;font-size:12px;color:var(--vv-ink-3);line-height:24px}
+.t-dd{height:46px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:17px;font-variant-numeric:tabular-nums}.t-dd[data-off]{visibility:hidden}.t-dd[data-hoy]{font-weight:700;color:var(--vv-moss-ink)}.t-dd[data-on]{background:var(--vv-moss-tint)}.t-dd[data-mv]{box-shadow:inset 0 0 0 1px var(--vv-moss-line)}
+.t-dd em{display:flex;gap:2px;height:6px}.t-dd em i{width:6px;height:6px;border-radius:50%;box-sizing:border-box;border:1.5px solid var(--vv-ink-4)}.t-dd em i[data-s="pub"]{background:var(--vv-moss);border-color:var(--vv-moss)}.t-dd em i[data-s="apr"]{background:var(--vv-ink-3);border-color:var(--vv-ink-3)}
+.t-e{display:grid;grid-template-columns:1fr auto;gap:0 10px;width:100%;padding:11px 16px;border-top:1px solid var(--vv-line);font-size:17px;line-height:22px;box-sizing:border-box}.t-e:first-child{border-top:0}.t-e small{grid-column:1/-1;font-size:14px;line-height:20px;color:var(--vv-ink-3)}.t-e>span:last-of-type{font-size:14px;color:var(--vv-ink-3)}
+.vm-stop h3 button{flex:1;min-height:28px}.vm-stop textarea,.t-b textarea{display:block;width:100%;box-sizing:border-box;min-height:88px;border:1px solid var(--vv-moss);border-radius:12px;padding:10px 12px;font-family:var(--vv-font-prose);font-size:18px;line-height:27px;background:var(--vv-paper);color:var(--vv-ink);outline:0;resize:none}
+</style>
+</helmet>
+<div class="vm" data-bg="grupo">
+<div class="vm-status"><span>9:41</span><span><ki-icon name="signal"></ki-icon><ki-icon name="wifi"></ki-icon><ki-icon name="battery-full"></ki-icon></span></div>
+<div class="vm-nav"><a href="#" class="vm-back"><ki-icon name="chevron-left"></ki-icon>Cuaderno</a><span class="vm-nav-t">Métricas</span><div class="vm-nav-a"></div></div>
+<div class="vm-body"><div class="vm-seg" style="margin-bottom:12px"><a href="iPhoneMetricas.dc.html" style="flex:1;text-decoration:none;display:flex"><button type="button" tabindex="-1" style="pointer-events:none" aria-pressed="false">La historia</button></a><a href="iPhoneMetricasOficio.dc.html" style="flex:1;text-decoration:none;display:flex"><button type="button" tabindex="-1" style="pointer-events:none" aria-pressed="true">La escritura</button></a></div><div class="vm-group"><button type="button" class="vv-plain t-e" onClick="{{ otra }}"><b style="font-weight:600">{{ id }}</b><span>Otra parte <ki-icon name="chevrons-up-down" style="width:14px;height:14px;vertical-align:-2px"></ki-icon></span><small>{{ r }}</small></button></div><p class="vm-sec">¿Va siempre al mismo paso?</p><p class="t-n">Barra alta, frases largas: la escena se detiene. Baja, frases cortas: corre. Toca una.</p><div class="vm-group" style="padding:14px 12px 12px"><div style="display:flex;border-bottom:1px solid var(--vv-line-2)"><sc-for list="{{ bar }}" as="b" hint-placeholder-count="20"><button type="button" class="vv-plain t-bar" aria-label="{{ b.lab }}" data-pl="{{ b.pl }}" data-on="{{ b.on }}" onClick="{{ b.pick }}"><i style="height:{{ b.h }}px"></i></button></sc-for></div><p style="margin:12px 4px 0;font-size:15px;line-height:21px;min-height:42px">{{ dice }}</p></div><p class="vm-sec">¿Cuánto se habla?</p><div class="vm-group" style="padding:14px 16px"><div class="t-c"><sc-for list="{{ dia }}" as="d" hint-placeholder-count="20"><i data-v="{{ d }}"></i></sc-for></div><p style="margin:10px 0 0;font-size:15px;line-height:21px"><b style="font-weight:600">{{ pct }} %</b> de los párrafos tienen diálogo.</p></div><p class="vm-sec">¿Qué repites sin darte cuenta?</p><div style="display:flex;gap:8px;flex-wrap:wrap"><sc-for list="{{ pal }}" as="w" hint-placeholder-count="3"><button type="button" class="vv-chip" style="min-height:36px;padding:0 14px;font-size:15px" aria-pressed="{{ w.on }}" onClick="{{ w.pick }}">{{ w.t }}</button></sc-for></div></div>
+
+<span class="vm-home" aria-hidden="true"></span></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":393,"height":852}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const W=[{"id": "8 (III)", "l": [14, 9, 6, 22, 18, 7, 5, 12, 26, 19, 8, 6, 15, 11, 7, 24, 17, 9, 13, 6], "d": "01100110001100100101", "w": [["mirar", 6, [0, 3, 8, 9, 15, 18]], ["todavía", 4, [1, 6, 11, 17]], ["de repente", 1, [13]]]}, {"id": "8 (II)", "l": [12, 18, 7, 9, 25, 20, 8, 6, 14, 22, 16, 7, 10, 19, 12, 8], "d": "0011001100010001", "w": [["de repente", 3, [2, 7, 11]], ["espigón", 5, [0, 1, 4, 9, 12]]]}, {"id": "8 (I)", "l": [8, 10, 6, 7, 12, 9, 6, 8, 11, 7, 6, 9, 8, 10], "d": "10110110110101", "w": [["mirar", 5, [1, 4, 5, 8, 12]]]}, {"id": "7 (II)", "l": [9, 12, 21, 16, 8, 11, 24, 13, 9, 18, 7, 15, 14, 15, 14, 13, 15, 14, 22, 9], "d": "00000100001000000010", "w": [["todavía", 5, [2, 5, 9, 13, 16]], ["voz", 4, [1, 6, 12, 18]]]}, {"id": "7 (I)", "l": [11, 7, 16, 9, 20, 6, 13, 8, 17, 10, 7, 12], "d": "010010010100", "w": []}], T=["Su abuela había encendido tres velas.", "—¿Se ha ido la luz?", "—Sí.", "Nora buscó las cerillas en el cajón y sacó dos más por si acaso.", "Colgó el chaquetón junto a la estufa.", "—Vienes empapada.", "—Hay marejada.", "El caldo humeaba y las dos lo apartaron del borde.", "Fuera golpeaba el agua, muy despacio, y nadie salió a mirar las barcas.", "Dobló los paños puestos a secar en la silla.", "—Iris te manda recuerdos.", "—Qué bien.", "El reloj de la lonja iba cuatro minutos adelantado.", "De repente sonó la campana.", "—No salgas.", "Tocó siete veces y su abuela las contó en voz baja.", "La vieja cortó el pan.", "—¿Quién llama?", "Nora miró la vela apagada.", "—Nadie."], P=[{"id": "Víspera · Theo", "ep": 1, "pov": "Theo", "st": "pub", "r": "Theo llega al puerto sin saber a quién busca.", "min": 4, "d": 0, "k": 0}, {"id": "1 (I)", "ep": 1, "pov": "Iris", "st": "pub", "r": "Iris ve a Nora entrar y decide irse antes de la última barca.", "min": 8, "d": 0, "k": 1}, {"id": "2 (I)", "ep": 1, "pov": "Nora", "st": "pub", "r": "Nora la sigue hasta el muelle y no se atreve a llamarla.", "min": 7, "d": 0, "k": 2}, {"id": "Víspera · Vera", "ep": 2, "pov": "Vera", "st": "pub", "r": "En casa de Vera nadie nombra lo que pasó en el puerto.", "min": 4, "d": 0, "k": 3}, {"id": "3 (I)", "ep": 2, "pov": "Iris", "st": "pub", "r": "Clara le pide ayuda con las redes de la cofradía.", "min": 7, "d": 0, "k": 4}, {"id": "3 (II)", "ep": 2, "pov": "Iris", "st": "pub", "r": "Iris y Nora reparan la red juntas por obligación.", "min": 9, "d": 0, "k": 5}, {"id": "4 (I)", "ep": 2, "pov": "Nora", "st": "pub", "r": "Nora le cuenta a Vera solo la mitad.", "min": 8, "d": 0, "k": 6}, {"id": "Víspera · Ada", "ep": 3, "pov": "Ada", "st": "pub", "r": "Ada cuenta la fiesta del puerto desde la cocina.", "min": 5, "d": 0, "k": 7}, {"id": "5 (I)", "ep": 3, "pov": "Iris", "st": "pub", "r": "Iris llega tarde a la fiesta a propósito.", "min": 6, "d": 0, "k": 8}, {"id": "5 (II)", "ep": 3, "pov": "Iris", "st": "pub", "r": "La sobremesa la deja a solas con Nora.", "min": 9, "d": 9, "k": 9}, {"id": "6 (I)", "ep": 3, "pov": "Nora", "st": "pub", "r": "Nora pide perdón por algo que no es lo que importa.", "min": 8, "d": 10, "k": 10}, {"id": "6 (II)", "ep": 3, "pov": "Nora", "st": "pub", "r": "Clara las ve juntas desde la ventana.", "min": 7, "d": 11, "k": 11}, {"id": "Víspera · Lucía", "ep": 4, "pov": "Lucía", "st": "pub", "r": "Lucía abre el episodio y trae su propio hilo.", "min": 4, "d": 11, "k": 12}, {"id": "7 (I)", "ep": 4, "pov": "Iris", "st": "pub", "r": "Iris vuelve al muelle decidida a no mirar a Nora.", "min": 6, "d": 11, "k": 13}, {"id": "7 (II)", "ep": 4, "pov": "Iris", "st": "pub", "r": "Se queda dormida hablando con Nora por teléfono.", "min": 11, "d": 12, "k": 14}, {"id": "8 (I)", "ep": 4, "pov": "Nora", "st": "pub", "r": "Nora oye lo que el puerto cuenta de Clara.", "min": 8, "d": 13, "k": 15}, {"id": "8 (II)", "ep": 4, "pov": "Nora", "st": "pub", "r": "Theo y Nora, en el espigón del puerto.", "min": 9, "d": 13, "k": 16}, {"id": "8 (III)", "ep": 4, "pov": "Nora", "st": "bor", "r": "La cena en el faro se tuerce antes del postre.", "min": 10, "d": 15, "k": 17}, {"id": "8 (IV)", "ep": 4, "pov": "Nora", "st": "bor", "r": "Parte nueva. Decidida el 12 de diciembre.", "min": 3, "d": 16, "k": 18}, {"id": "Víspera · Simón", "ep": 5, "pov": "Simón", "st": "no", "r": "Simón, desde fuera del puerto.", "min": 0, "d": 17, "k": 19}, {"id": "9 (I)", "ep": 5, "pov": "Iris", "st": "no", "r": "Iris cree a Nora antes de hablar con Simón.", "min": 0, "d": 18, "k": 20}, {"id": "9 (II)", "ep": 5, "pov": "Iris", "st": "no", "r": "La pregunta que Simón se calla.", "min": 0, "d": 19, "k": 21}, {"id": "10 (I)", "ep": 5, "pov": "Nora", "st": "no", "r": "Lo que Theo le confesó sobre Clara, en la barca.", "min": 0, "d": 20, "k": 22}, {"id": "Víspera · Inés", "ep": 6, "pov": "Inés", "st": "no", "r": "Inés mira la regata desde el muelle.", "min": 0, "d": 0, "k": 23}, {"id": "11 (I)", "ep": 6, "pov": "Iris", "st": "no", "r": "La regata de prueba empieza sin Theo.", "min": 0, "d": 0, "k": 24}, {"id": "12 (I)", "ep": 6, "pov": "Nora", "st": "no", "r": "", "min": 0, "d": 0, "k": 25}, {"id": "12 (II)", "ep": 6, "pov": "Nora", "st": "no", "r": "", "min": 0, "d": 0, "k": 26}, {"id": "Víspera", "ep": 7, "pov": "", "st": "no", "r": "", "min": 0, "d": 0, "k": 27}, {"id": "13 (I)", "ep": 7, "pov": "Iris", "st": "no", "r": "", "min": 0, "d": 0, "k": 28}, {"id": "13 (II)", "ep": 7, "pov": "Iris", "st": "no", "r": "", "min": 0, "d": 0, "k": 29}, {"id": "14 (I)", "ep": 7, "pov": "Nora", "st": "no", "r": "", "min": 0, "d": 0, "k": 30}, {"id": "14 (II)", "ep": 7, "pov": "Nora", "st": "no", "r": "", "min": 0, "d": 0, "k": 31}, {"id": "Víspera", "ep": 8, "pov": "", "st": "no", "r": "", "min": 0, "d": 0, "k": 32}, {"id": "15 (I)", "ep": 8, "pov": "Iris", "st": "no", "r": "", "min": 0, "d": 0, "k": 33}, {"id": "16 (I)", "ep": 8, "pov": "Nora", "st": "no", "r": "", "min": 0, "d": 0, "k": 34}, {"id": "16 (II)", "ep": 8, "pov": "Nora", "st": "no", "r": "", "min": 0, "d": 0, "k": 35}, {"id": "Víspera", "ep": 9, "pov": "", "st": "no", "r": "", "min": 0, "d": 0, "k": 36}, {"id": "17 (I)", "ep": 9, "pov": "Iris", "st": "no", "r": "", "min": 0, "d": 0, "k": 37}, {"id": "17 (II)", "ep": 9, "pov": "Iris", "st": "no", "r": "", "min": 0, "d": 0, "k": 38}, {"id": "18 (I)", "ep": 9, "pov": "Nora", "st": "no", "r": "", "min": 0, "d": 0, "k": 39}, {"id": "18 (II)", "ep": 9, "pov": "Nora", "st": "no", "r": "", "min": 0, "d": 0, "k": 40}]; const s=this.state??{}, S=(o)=>this.setState(o), i=s.i??3, p=W[i], n=p.l.length, h=s.h??null, w=s.w??null;
+    let pl=null; for(let a=0;a<n;a++){let b=a;while(b+1<n&&Math.max(...p.l.slice(a,b+2))-Math.min(...p.l.slice(a,b+2))<=3)b++; if(b-a>=5&&(!pl||b-a>pl[1]-pl[0]))pl=[a,b];}
+    const mk=w!=null?p.w[w][2]:[], D=[...p.d].map(Number), c=(v)=>v<10?'Frases cortas':v<17?'Frases medias':'Frases largas';
+    return { id:p.id, r:P.find(q=>q.id===p.id).r, otra:()=>S({i:(i+1)%W.length,h:null,w:null}),
+      bar:p.l.map((v,k)=>({h:Math.round(v/26*112)+4,pl:pl&&k>=pl[0]&&k<=pl[1]?'':undefined,on:h===k||mk.includes(k)?'':undefined,lab:'Párrafo '+(k+1),pick:()=>S({h:k,w:null})})),
+      dice:w!=null?'«'+p.w[w][0]+'» cae en '+mk.length+(mk.length===1?' párrafo.':' párrafos, en verde oscuro.'):h!=null?'Párrafo '+(h+1)+'. '+c(p.l[h])+', de unas '+p.l[h]+' palabras.':pl?'Los párrafos '+(pl[0]+1)+' a '+(pl[1]+1)+' miden casi lo mismo. ¿Buscabas calma?':'Cambia de paso a menudo. Nada suena igual mucho rato.',
+      dia:D.map(x=>x?3:0), pct:Math.round(D.reduce((a,b)=>a+b,0)/n*100), pal:p.w.map((q,k)=>({t:'«'+q[0]+'» · '+q[1],on:String(w===k),pick:()=>S({w:w===k?null:k,h:null})})) };
+  }
+}
+</script>
+</body>
+</html>

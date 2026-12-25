@@ -149,7 +149,7 @@ export function SpaceProvider({ children }: { children: ReactNode }) {
   }, [opened, round]);
   const state = useMemo<SpaceState>(() => {
     const works = loaded.reading?.works ?? [];
-    const current = works.find((work) => work.id === chosen) ?? treeInProgress(works);
+    const current = works.find((work) => work.id === chosen && !work.archived) ?? treeInProgress(works);
     return { ...loaded, current, choose: setChosen, reload, arrivals, freshen, renew };
   }, [loaded, chosen, reload, arrivals, freshen, renew]);
   return (

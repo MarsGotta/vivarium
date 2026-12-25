@@ -168,8 +168,12 @@ class MediaView implements NodeView {
     const key = `${kind}|${path}`;
     if (key === this.shownKey) return;
     this.shownKey = key;
-    const src = this.url(path);
-    this.stage.replaceChildren(src ? mediaPlayer(kind, src, path, () => this.text()) : missingBox(kind, path));
+    // Asked once the text is in place: it is drawn while it loads, before the screen says which document it now holds.
+    queueMicrotask(() => {
+      if (this.shownKey !== key) return;
+      const src = this.url(path);
+      this.stage.replaceChildren(src ? mediaPlayer(kind, src, path, () => this.text()) : missingBox(kind, path));
+    });
   }
 
   /** The description the author edits: left alone while it is being typed in, so the caret stays. */

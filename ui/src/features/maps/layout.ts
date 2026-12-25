@@ -299,15 +299,31 @@ function bodyOf(item: Item, withNote: boolean): Body {
   return { id: item.node.root.id, chip, note, w: Math.max(chip.w, note.w), h: chip.h + (note.h ? 4 + note.h : 0), x: 0, y: 0 };
 }
 
+/** About how wide a letter of the words on a line is. */
+const LABEL_CHAR = 6;
+
+function labelWidth({ label }: MapEdge): number {
+  return label ? label.length * LABEL_CHAR : 0;
+}
+
+interface Shown {
+  readonly ids: ReadonlySet<string>;
+  readonly enabled: (typeId: string) => boolean;
+}
+
+/** Whether a line joins two different roots of the ones shown, and its own type is shown too. */
+function joinsShown(edge: MapEdge, { ids, enabled }: Shown): boolean {
+  return ids.has(edge.from) && ids.has(edge.to) && edge.from !== edge.to && (!edge.typeId || enabled(edge.typeId));
+}
+
 /** The ties between the roots drawn: every line the kit has between two of them, drawn in this view or not (the ones not drawn still pull). */
-function tiesAmong(view: MapView, shown: { ids: ReadonlySet<string>; enabled: (typeId: string) => boolean }, drawn: ReadonlySet<string>): Tie[] {
+function tiesAmong(view: MapView, shown: Shown, drawn: ReadonlySet<string>): Tie[] {
   const pairs = new Map<string, Tie>();
-  for (const edge of view.edges) {
-    if (!shown.ids.has(edge.from) || !shown.ids.has(edge.to) || edge.from === edge.to || (edge.typeId && !shown.enabled(edge.typeId))) continue;
+  for (const edge of view.edges.filter((one) => joinsShown(one, shown))) {
     const [a, b] = edge.from < edge.to ? [edge.from, edge.to] : [edge.to, edge.from];
     const key = `${a}|${b}`;
     const lined = drawn.has(key);
-    if (edge.kind !== 'suggested' || lined) pairs.set(key, { a, b, drawn: lined });
+    if (edge.kind !== 'suggested' || lined) pairs.set(key, { a, b, drawn: lined, label: Math.max(pairs.get(key)?.label ?? 0, labelWidth(edge)) });
   }
   return [...pairs.values()];
 }
@@ -334,10 +350,15 @@ function tiedLayout(items: readonly Item[], view: MapView, how: { chapter: boole
   return [...nodes, ...blockLayout(alone, view.types, { chapter: how.chapter, related: how.related, room: how.room, top })];
 }
 
+/** Whether a type is drawn: as the author's chip says; until she presses it, a chapter draws all it names and the other views leave out the kit's hidden ones. */
+export function typeShown(kind: Pick<RootType, 'id' | 'mapHidden'>, filters: ReadonlyMap<string, boolean>, chapter: boolean): boolean {
+  return filters.get(kind.id) ?? (chapter || !kind.mapHidden);
+}
+
 /** The roots each view draws: in «Alrededor de», the root and those its lines reach; elsewhere, every root of the enabled types. */
 function shownItems(view: MapView, filters: ReadonlyMap<string, boolean>): { items: Item[]; enabled: (typeId: string) => boolean } {
   const types = new Map(view.types.map((kind) => [kind.id, kind]));
-  const enabled = (typeId: string): boolean => view.groupId !== null || (filters.get(typeId) ?? !types.get(typeId)?.mapHidden);
+  const enabled = (typeId: string): boolean => typeShown(types.get(typeId) ?? { id: typeId, mapHidden: false }, filters, view.groupId !== null);
   const items = view.nodes.filter(({ root }) => enabled(root.typeId)).map((node) => ({
     node: { ...node, facts: node.facts.filter((fact) => enabled(fact.typeId)) },
     type: types.get(node.root.typeId),
@@ -453,18 +474,21 @@ export function twoLines(text: string, width: number): string[] {
 
 /** One fact, as a note says it: «sabe: Las cartas». */
 export function factText(fact: MapFact): string {
-  return fill(es.maps[fact.state], { root: fact.name });
+  const said = fact.suspects ? (fact.state === 'draft' ? 'suspectedDraft' : 'suspected') : fact.state;
+  return fill(es.maps[said], { root: fact.name });
 }
 
-/** The order a note says what a root knows: what it knows, what it has seen in a draft, what it does not know. */
-const FACT_ORDER = { known: 0, draft: 1, unknown: 2 } as const;
+/** The order a note says what a root knows: what it knows, what it has seen in a draft, what it suspects, what it does not know. */
+const FACT_ORDER = { known: 0, draft: 1, suspected: 2, unknown: 3 } as const;
+
+const standing = (fact: MapFact): keyof typeof FACT_ORDER => (fact.suspects ? 'suspected' : fact.state);
 
 /**
  * What a root knows at the end of the chapter, in at most two lines that never cut a word, and the rest counted by state:
  * «sabe: …», «y 3 más, 2 que no sabe». A note never counts what a root does not know as more it knows (fix pass T4).
  */
 export function captionOf(facts: readonly MapFact[]): string[] {
-  const ordered = [...facts].sort((a, b) => FACT_ORDER[a.state] - FACT_ORDER[b.state]);
+  const ordered = [...facts].sort((a, b) => FACT_ORDER[standing(a)] - FACT_ORDER[standing(b)]);
   const lines: string[] = [];
   let shown = 0;
   for (const fact of ordered) {
@@ -483,8 +507,8 @@ export function captionOf(facts: readonly MapFact[]): string[] {
 
 /** The facts a note has no room for, counted by state: «y 3 más, 1 en borrador, 2 que no sabe». */
 function restOf(facts: readonly MapFact[]): string {
-  const parts = (['known', 'draft', 'unknown'] as const).flatMap((state) => {
-    const count = facts.filter((fact) => fact.state === state).length;
+  const parts = (['known', 'draft', 'suspected', 'unknown'] as const).flatMap((state) => {
+    const count = facts.filter((fact) => standing(fact) === state).length;
     return count ? [fill(es.maps.factsMore[state], { count: String(count) })] : [];
   });
   return parts.length ? fill(es.maps.knowsMore, { rest: parts.join(', ') }) : '';

@@ -3,11 +3,9 @@ import type { DocumentViewData, WhereWeAreView, WorkView } from '@engine/binding
 import { readZoneFrom } from '@ui/rules/time';
 
 import { dayAt, pinClock } from '../src/model/clock';
-import { dialValueAt, guideModel, noteText, outlineModel, parseView, practiceName, toneModel, whereModel, zeedModel } from '../src/model/docs';
-import { ramasModel } from '../src/model/ramas';
+import { dropAt, endOf, gapBefore, hideLabel, shownUnits, toOpen } from '../src/model/outline';
+import { dialValueAt, guideModel, noteText, parseView, practiceName, toneModel, whereModel, zeedModel } from '../src/model/docs';
 import { unitOf } from '../src/model/library';
-import { documentRoute, rootsList } from '../src/model/roots-list';
-import rootsCatalogue from './payloads/roots/roots.json';
 import guideJson from './payloads/doc-guide.json';
 import outlineJson from './payloads/doc-outline-tidewater.json';
 import toneJson from './payloads/doc-tone-tidewater.json';
@@ -135,42 +133,41 @@ describe('the year of a view', () => {
   });
 });
 
+// The redesigned Escaleta (P19, boards iPhoneEscaleta and iPadEscaleta) reads the engine's view directly: what is tested here is what
+// the phone adds to the desktop's rules.
 describe('the Escaleta', () => {
   const data = read(outlineJson);
   if (data.view.kind !== 'outline' || !data.view.outline) throw new Error('not an Escaleta');
   const outline = data.view.outline;
-  const model = outlineModel(outline);
+  const here = outline.stations[outline.here ?? 0];
+  if (!here) throw new Error('no station in progress');
 
-  it('counts what the work holds and how much is published', () => {
-    expect(model.name).toBe('Escaleta');
-    expect(model.stats.map((stat) => [stat.n, stat.label])).toEqual([
-      ['4', 'episodios'],
-      ['8', 'capítulos'],
-      ['13', 'partes'],
-    ]);
-    expect(model.publishedStat).toEqual({ n: '7/13', label: 'partes publicadas' });
+  it('says how to open a station and how much is published, in the kit’s words', () => {
+    expect(toOpen(outline)).toBe('Toca un episodio para ver sus partes. 7 de 14, publicadas.');
   });
 
-  it('draws a line of stops, full where published and ringed where she is writing', () => {
-    expect(model.stops.map((stop) => [stop.number, stop.shape, stop.here])).toEqual([
-      ['1', 'pub', false],
-      ['2', 'pub', false],
-      ['3', 'bor', false],
-      ['4', 'bor', true],
-    ]);
-    const here = model.stops[3];
-    expect(here?.name).toBe('El temporal');
-    expect(here?.units.map((unit) => unit.code)).toEqual(['7 (I)', '7 (II)', '8 (I)']);
-    expect(here?.units.filter((unit) => unit.current)).toHaveLength(1);
-    expect(model.stops[0]?.eve).toBe('Marta');
-    expect(model.eveLabel).toBe('Víspera');
+  it('puts a «+» only before what is not published, in the group the desktop would', () => {
+    const gaps = here.units.map((_unit, at) => gapBefore(here, at));
+    expect(gaps[0]).toBeNull();
+    expect(gaps[1]).toEqual({ parent: here.groups[0]?.id, before: here.units[1]?.id });
+    expect(endOf(here)).toBe(here.groups.at(-1)?.id);
+    const published = outline.stations[0];
+    expect(published?.units.map((_unit, at) => gapBefore(published, at)).every((gap) => gap === null)).toBe(true);
   });
 
-  it('gives each chapter a chip in the colour of who tells it', () => {
-    expect(model.stops[3]?.caps).toEqual([
-      { text: '7 · I', tone: 1 },
-      { text: '8 · N', tone: 0 },
-    ]);
+  it('hides what is published from the board when asked, and names the choice by the kit’s gender', () => {
+    expect(hideLabel(outline)).toBe('Ocultar publicadas');
+    expect(shownUnits(outline.stations[0] as (typeof outline.stations)[number], true)).toEqual([]);
+  });
+
+  it('lets go of a card before or after the one under the finger, or at the end of a column', () => {
+    const cards = [{ id: 'a', x: 0, y: 0, width: 100, height: 40 }, { id: 'b', x: 0, y: 50, width: 100, height: 40 }];
+    const columns = [{ id: 'chapter', x: 0, y: 0, width: 100, height: 400 }];
+    expect(dropAt(10, 55, 'a', cards, columns)).toEqual({ kind: 'before', target: 'b' });
+    expect(dropAt(10, 85, 'a', cards, columns)).toEqual({ kind: 'after', target: 'b' });
+    expect(dropAt(10, 200, 'a', cards, columns)).toEqual({ kind: 'into', target: 'chapter' });
+    expect(dropAt(10, 10, 'a', cards, columns)).toBeNull();
+    expect(dropAt(500, 10, 'a', cards, columns)).toBeNull();
   });
 });
 
@@ -202,33 +199,5 @@ describe('Dónde estamos', () => {
 
   it('takes the first word of what she practises for the row of the iPhone', () => {
     expect(practiceName('**Subtexto en el diálogo (desde el 5 de octubre).** Que no digan.')).toBe('Subtexto');
-  });
-});
-
-describe('Ramas', () => {
-  const summary = { id: 'tidewater', title: 'Tidewater', outline: 'Escaleta', followed: null, whereWeAre: null } as never;
-
-  it('lists the Semilla and the Tono under the Escaleta when the work has them', () => {
-    const model = ramasModel(tree, summary, null, new Set());
-    expect(model.outline?.name).toBe('Escaleta');
-    expect(model.documents.map((document) => [document.kind, document.name])).toEqual([
-      ['zeed', 'Semilla'],
-      ['tone', 'Tono'],
-    ]);
-  });
-});
-
-describe('the work’s documents from Raíces', () => {
-  it('lists the Semilla and the Tono under «La obra», each knowing which document it is', () => {
-    const list = rootsList(JSON.parse(JSON.stringify(rootsCatalogue)), tree, []);
-    expect(list.docs.map((row) => [row.name, row.kind])).toEqual([
-      ['Semilla', 'zeed'],
-      ['Tono', 'tone'],
-    ]);
-  });
-
-  it('opens each one with Raíces as the way back', () => {
-    expect(documentRoute('tidewater', 'zeed')).toEqual({ pathname: '/documento', params: { doc: 'zeed', work: 'tidewater', from: 'raices' } });
-    expect(documentRoute('tidewater', 'tone').params.from).toBe('raices');
   });
 });

@@ -476,17 +476,18 @@ impl Record {
         branch: &str,
         text: &str,
         quote: &str,
-        change: VoiceChange,
+        mut change: VoiceChange,
     ) -> Result<String, EngineError> {
         if self.prepared() {
             return Err(invalid());
         }
-        let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let text = one_line(text);
+        change.how = change.how.as_deref().map(one_line);
         let source = String::from_utf8(work.read(Path::new(branch))?).map_err(io::Error::other)?;
-        if text.is_empty() || !quotes_exactly(split(&source).body, quote, change.cut.as_deref()) {
-            return Err(EngineError::Invalid(
-                "a voice proposal needs a text and an exact quote of the part".to_owned(),
-            ));
+        if text.is_empty() || !shown_by_the_part(split(&source).body, quote, &change) {
+            return Err(EngineError::Invalid(format!(
+                "a voice proposal needs a text and exact quotes of the part, at most {MORE_PASSAGES} of them in `also`"
+            )));
         }
         let target = voice::target(change.toward, &change.kind)
             .to_string_lossy()
@@ -695,6 +696,23 @@ fn voice_proposal(
         kind: CloseKind::Root,
         note: None,
     }
+}
+
+/// How many passages may explain a voice proposal, besides its quote.
+const MORE_PASSAGES: usize = 5;
+
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Whether every passage a voice proposal shows as the author's is in the part word for word.
+fn shown_by_the_part(body: &str, quote: &str, change: &VoiceChange) -> bool {
+    quotes_exactly(body, quote, change.cut.as_deref())
+        && change.also.len() <= MORE_PASSAGES
+        && change
+            .also
+            .iter()
+            .all(|more| quotes_exactly(body, &more.quote, more.cut.as_deref()))
 }
 
 /// Whether the quote is in the body exactly, and the part to cut, when there is one, is in the quote.
@@ -1189,7 +1207,52 @@ fn remember_outcome(
 
 #[cfg(test)]
 mod tests {
-    use super::{CloseKind, CloseProposal, CloseStatus, Directory, accepted_write, section_target};
+    use super::{
+        CloseKind, CloseProposal, CloseStatus, Directory, MORE_PASSAGES, VoiceChange,
+        accepted_write, section_target, shown_by_the_part,
+    };
+    use crate::payload::{VoiceQuote, VoiceToward};
+
+    #[test]
+    fn every_passage_shown_as_the_authors_is_in_the_part_word_for_word() {
+        let body = "Nora amarró la barca despacio, por no volver aún a casa. No dijo nada.\n";
+        let with = |also: &[(&str, Option<&str>)]| VoiceChange {
+            toward: VoiceToward::Current,
+            kind: "narrative".to_owned(),
+            kind_name: String::new(),
+            cut: None,
+            work: "Tidewater".to_owned(),
+            place: String::new(),
+            how: None,
+            replaces: None,
+            also: also
+                .iter()
+                .map(|(quote, cut)| VoiceQuote {
+                    quote: (*quote).to_owned(),
+                    cut: cut.map(str::to_owned),
+                })
+                .collect(),
+            agent: None,
+        };
+        let quote = "No dijo nada.";
+        let real = (
+            "despacio, por no volver aún a casa",
+            Some(", por no volver aún a casa"),
+        );
+        assert!(shown_by_the_part(body, quote, &with(&[real])));
+        for invented in [
+            ("Nora lloró.", None),
+            ("No dijo nada.", Some("lloró")),
+            ("  ", None),
+        ] {
+            assert!(!shown_by_the_part(body, quote, &with(&[real, invented])));
+        }
+        assert!(!shown_by_the_part(
+            body,
+            quote,
+            &with(&[real; MORE_PASSAGES + 1])
+        ));
+    }
 
     fn proposal(kind: CloseKind, target: &str) -> CloseProposal {
         CloseProposal {

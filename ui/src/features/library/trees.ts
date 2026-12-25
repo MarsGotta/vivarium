@@ -1,20 +1,23 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { KiIcon, KiIconButton, KiTooltip } from '@kimen/angular';
-import { es } from '../../copy/es';
-import type { WorkSummary } from '../../engine/bindings';
-import { treeInProgress } from '../../rules/library';
-import { MigrationStore } from '../../state/migration.store';
+import { KiIcon, KiMenu, KiMenuItem } from '@kimen/angular';
+import { es, fill } from '../../copy/es';
+import type { LibraryOrder, WorkSummary } from '../../engine/bindings';
+import { byState, inOrder, treeInProgress } from '../../rules/library';
+import { TreesStore } from '../../state/trees.store';
 import { WorkStore } from '../../state/work.store';
+import { ArchivedTrees } from './archived-trees';
 import { TreeCard } from './tree-card';
+import { TreeRow } from './tree-row';
 
-/** «Seguir escribiendo» and «Tus árboles»: the tree in progress as one large card, and the others in a grid (PropBiblioteca). */
+const ORDERS: readonly LibraryOrder[] = ['recent', 'state', 'name'];
+
+/** «Seguir escribiendo», then the trees in the order the author chose, or the ones that were put away (Biblioteca, BibliotecaEstado). */
 @Component({
   selector: 'vv-library-trees',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon, KiIconButton, KiTooltip, TreeCard],
+  imports: [ArchivedTrees, KiIcon, KiMenu, KiMenuItem, TreeCard, TreeRow],
   templateUrl: './trees.html',
   styleUrl: './trees.css',
-  host: { class: 'trees-block' },
 })
 export class LibraryTrees {
   readonly works = input.required<readonly WorkSummary[]>();
@@ -23,11 +26,26 @@ export class LibraryTrees {
   readonly opened = output<string>();
   readonly forgotten = output<string>();
   readonly located = output<string>();
-  protected readonly migration = inject(MigrationStore);
+  protected readonly trees = inject(TreesStore);
   private readonly work = inject(WorkStore);
   protected readonly copy = es.library;
-  protected readonly help = es.treeHelp;
-  /** The tree in progress: the one the author was last in. */
-  protected readonly featured = computed(() => treeInProgress(this.works(), this.work.lastOpened()));
-  protected readonly others = computed(() => this.works().filter((work) => work !== this.featured()));
+  protected readonly orders = ORDERS;
+  /** The ones put away last come first. */
+  protected readonly away = computed(() => this.works().filter((work) => work.archived).sort((a, b) => (b.archivedOn ?? '').localeCompare(a.archivedOn ?? '')));
+  private readonly live = computed(() => this.works().filter((work) => !work.archived));
+  /** The tree in progress stands apart only while the last used come first. */
+  protected readonly featured = computed(() => (this.trees.order() === 'recent' && !this.trees.archived() ? treeInProgress(this.live(), this.work.lastOpened()) : null));
+  protected readonly groups = computed(() => byState(this.live()));
+  /** By state the trees are rows of their groups, and only one whose folder is lost keeps its card. */
+  protected readonly cards = computed(() => {
+    const live = this.trees.order() === 'state' ? this.live().filter((work) => work.missing) : this.live().filter((work) => work !== this.featured());
+    return inOrder(live, this.trees.order());
+  });
+  protected readonly archivedTab = computed(() => fill(this.copy.archived, { n: String(this.away().length) }));
+  protected readonly orderedBy = computed(() => fill(this.copy.orderedBy, { order: this.copy.orders[this.trees.order()].toLocaleLowerCase('es') }));
+
+  protected arranged(event: CustomEvent<{ value: string }>): void {
+    const order = ORDERS.find((candidate) => candidate === event.detail.value);
+    if (order) this.trees.arrange(order);
+  }
 }

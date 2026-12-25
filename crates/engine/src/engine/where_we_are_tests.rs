@@ -114,7 +114,7 @@ fn second_episode() -> Vec<(&'static str, String)> {
 
 const WHERE: &str = "---\ntype: State\n---\n\n**Publicado.** Todo el episodio 1.\n\n**12 de diciembre, por la noche.** Una nota más vieja.\n\n**14 de diciembre, por la noche.** Falta decidir si la farera lo sabe.\n\n<!-- una nota escondida -->\n\nUn párrafo sin marca.\n";
 
-const DECISION: &str = "---\ntype: Decision\ntitle: Nora ya no cuenta barcas\nx-vivarium-decided-on: \"2026-12-12\"\nx-vivarium-decided-by: La autora\nx-vivarium-decision: Nora mira el mar.\nx-vivarium-retired-phrases:\n  - contaba las barcas amarradas\nx-vivarium-state: decidida\n---\n\nContar barcas era un tic.\n";
+const DECISION: &str = "---\ntype: Decision\ntitle: Nora ya no cuenta barcas\nx-vivarium-decided-on: \"2026-12-12\"\nx-vivarium-decided-by: La autora\nx-vivarium-decision: Nora mira el mar.\nx-vivarium-retired-phrases:\n  - contaba las barcas amarradas\nx-vivarium-state: decidida\n---\n\nLas barcas ya no salen.\n";
 
 fn extras() -> Vec<(String, String)> {
     [
@@ -402,6 +402,33 @@ fn since_the_weeks_first_day_lists_what_came_out_was_decided_and_closed_newest_f
     Ok(())
 }
 
+#[test]
+fn decisions_of_a_day_that_begin_alike_share_one_line_and_say_what_each_decides() -> Test {
+    let (space, engine) = serial_space()?;
+    let cut = |own: &str, by: &str| {
+        format!(
+            "---\ntype: Decision\ntitle: \"Repaso de la cena del faro, porque la cena…\"\nx-vivarium-decided-on: \"2026-12-14\"\nx-vivarium-decided-by: {by}\nx-vivarium-state: decidida\n---\n\nRepaso de la cena del faro, porque la cena quedaba larga. {own}\n"
+        )
+    };
+    let folder = space.path().join("obra/notebook/decisions");
+    fs::create_dir_all(&folder)?;
+    fs::write(
+        folder.join("repaso-1.md"),
+        cut("Theo no compra el farol.", "Iris"),
+    )?;
+    fs::write(
+        folder.join("repaso-2.md"),
+        cut("Lena no baja al bar.", "Iris"),
+    )?;
+    let since = view(&engine, NOON_15)?.since;
+    assert_eq!(
+        line(&since.items[0]),
+        "14 decided Repaso de la cena del faro by=Iris | Theo no compra el farol. | Lena no baja al bar."
+    );
+    assert_eq!(since.items.len(), 7);
+    Ok(())
+}
+
 fn line(item: &SinceItem) -> String {
     match item {
         SinceItem::Published {
@@ -428,11 +455,19 @@ fn line(item: &SinceItem) -> String {
                 branch.number.as_deref().unwrap_or("-")
             )
         }
-        SinceItem::Decided { day, title, by } => {
+        SinceItem::Decided {
+            day,
+            title,
+            by,
+            each,
+        } => {
             format!(
-                "{} decided {title} by={}",
+                "{} decided {title} by={}{}",
                 day.day,
-                by.as_deref().unwrap_or("-")
+                by.as_deref().unwrap_or("-"),
+                each.iter()
+                    .map(|said| format!(" | {said}"))
+                    .collect::<String>()
             )
         }
     }

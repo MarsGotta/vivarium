@@ -1,0 +1,12 @@
+:host { display: block; }
+article { display: flex; flex-direction: column; gap: 26px; max-width: 680px; margin: 0 auto; padding: 36px 32px 48px; }
+section { display: flex; flex-direction: column; gap: 8px; }
+section .vz-lab { margin-bottom: 0; }
+.head { display: flex; align-items: center; gap: 8px; }
+.name { flex: 1 1 auto; min-width: 0; border: 0; background: transparent; padding: 0; color: var(--vv-ink); font-family: var(--vv-font-prose); font-size: 28px; line-height: 36px; font-weight: 500; }
+.name::placeholder { color: var(--vv-ink-3); }
+.name:focus-visible { outline: 2px solid var(--vv-moss); outline-offset: 4px; border-radius: 4px; }
+.when ::ng-deep .vv-voice-text .vv-prose { font-size: 16px; line-height: 26px; color: var(--vv-ink-2); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+footer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-top: 18px; border-top: 1px solid var(--vv-line); font-size: 13px; }
+footer .vv-seg { width: 270px; }

@@ -47,6 +47,8 @@ export class RootHead {
     const summary = this.roots.draft() ? null : this.roots.view()?.summary;
     return summary ? { id: summary.id, name: summary.name } : null;
   });
+  /** A new root and a renamed one say their type as an eyebrow (RaizNueva, RaizRenombrar), where a root's page says it quietly (Raiz). */
+  protected readonly templated = computed(() => Boolean(this.roots.draft()) || this.renamed());
   protected readonly eyebrow = computed(() => {
     const type = this.roots.type()?.label ?? this.roots.view()?.summary.typeId;
     if (!type) return this.copy.noType;

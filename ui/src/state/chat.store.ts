@@ -1,5 +1,5 @@
 import { computed, effect, inject, Injectable, linkedSignal, resource, signal, untracked } from '@angular/core';
-import type { BranchView, ChatAction, Model, ChatProposal, ChatRequest, ChatScreen, ChatTurn, ChatUpdate, CommentCard, CommentRange, Conversation } from '../engine/bindings';
+import type { BranchView, ChatAction, Model, ChatProposal, ChatRequest, ChatScreen, ChatTurn, ChatUpdate, CommentCard, CommentRange, Conversation, ConversationChange, ReviewSelection } from '../engine/bindings';
 import { es, fill } from '../copy/es';
 import { asksToGo } from '../rules/ask-to-go';
 import { tidyQuote } from '../rules/quote';
@@ -12,7 +12,7 @@ import { ConnectionsStore } from './connections.store';
 import { EditorBridge } from './editor-bridge';
 import { heldForm } from './held-forms';
 import { ModelsStore } from './models.store';
-import { ReviewStore } from './review.store';
+import { ReadingStore } from './reading.store';
 import { WorkStore } from './work.store';
 
 interface Selection {
@@ -31,13 +31,18 @@ export interface ChatProseCard {
 /** Whether the reply ended well and its question asked to be taken there. */
 const askedToGo = (turn: Conversation['turns'][number]): boolean => turn.stage === 'done' && asksToGo(turn.question);
 
+/** The number of a paragraph in a text that is not the open one; 0 when it is not there. */
+function paragraphIn(view: BranchView | null | undefined, block: string | undefined): number {
+  return (view?.blocks.filter(({ kind }) => kind === 'paragraph').findIndex(({ id }) => id === block) ?? -1) + 1;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ChatStore {
   private readonly engine = inject(Engine);
   private readonly work = inject(WorkStore);
   private readonly comments = inject(CommentsStore);
   readonly connection = inject(ConnectionsStore);
-  private readonly review = inject(ReviewStore);
+  private readonly readings = inject(ReadingStore);
   private readonly models = inject(ModelsStore);
   private readonly places = inject(ChatPlacesStore);
   private readonly bridge = inject(EditorBridge);
@@ -79,6 +84,8 @@ export class ChatStore {
     return [...rows.values()].filter((row) => !gone.has(row.id))
       .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt) || left.id.localeCompare(right.id));
   });
+  /** The list as it is read: the ones she keeps on top, then the rest, newest first. */
+  readonly listed = computed(() => [...this.rows()].sort((left, right) => Number(right.pinned ?? false) - Number(left.pinned ?? false)));
   readonly selectedId = computed(() => this.selected() === undefined ? this.rows()[0]?.id ?? null : this.selected() ?? null);
   readonly current = computed(() => this.rows().find((row) => row.id === this.selectedId()) ?? null);
   readonly turn = computed(() => this.current()?.turns.at(-1) ?? null);
@@ -87,8 +94,8 @@ export class ChatStore {
     return new Map();
   });
   private readonly otherBranches = computed(() => [...new Set(
-    (this.current()?.turns ?? []).filter((turn) => turn.branchProposals.length
-      && turn.branch.id !== this.work.loaded()?.view.id).map((turn) => turn.branch.id),
+    (this.current()?.turns ?? []).flatMap(({ branch, branchProposals }) => (
+      branch && branchProposals.length && branch.id !== this.work.loaded()?.view.id ? [branch.id] : [])),
   )], { equal: (left, right) => left.length === right.length && left.every((id, i) => id === right[i]) });
   private readonly otherProse = resource({
     params: () => {
@@ -107,9 +114,16 @@ export class ChatStore {
   });
   readonly running = computed(() => this.rows().some((row) => row.turns.at(-1)?.stage === 'thinking'));
   readonly busy = signal(false);
-  readonly blocked = computed(() => this.busy() || this.running() || this.review.busy() || this.work.editorBusy());
+  readonly blocked = computed(() => this.busy() || this.running() || this.readings.busy() || this.work.editorBusy());
   readonly draft = computed(() => ({ text: this.words(), selection: this.selections().get(this.selectedId() ?? '') ?? null }));
-  readonly branch = computed(() => this.draft().selection?.branch ?? this.work.current());
+  /** The conversation and the part she took the tag off in: the next question there is about the whole work. */
+  private readonly apart = signal<{ conversation: string | null; part: string | undefined } | null>(null);
+  private readonly aboutWork = computed(() => {
+    const apart = this.apart();
+    return apart !== null && apart.conversation === this.selectedId() && apart.part === this.work.current()?.id;
+  });
+  /** What the next question is about: the part that is open, or none when she took its tag off. */
+  readonly branch = computed(() => this.draft().selection?.branch ?? (this.aboutWork() ? null : this.work.current()));
   /** The fragment a comment is being written on, while the text is as it was when it was chosen. */
   private readonly noteRanges = computed(() => {
     const note = this.comments.draft();
@@ -132,8 +146,12 @@ export class ChatStore {
   readonly codexOffered = computed(() => this.models.codexConnected() && this.model() !== 'codex');
   readonly loadFailed = computed(() => this.read.error() !== undefined);
   readonly loading = computed(() => !this.served() || this.read.isLoading());
+  /** The conversations of the work are being read for the first time: there is nothing to show yet. */
+  readonly opening = computed(() => !this.served() || this.read.status() === 'loading');
+  /** The chat takes the whole window. */
+  readonly whole = signal(false);
   readonly available = computed(() => this.modelConnected() || Boolean(this.rows().length));
-  readonly issue = signal<'send' | 'decision' | 'changed' | 'undo' | 'delete' | 'deleteRunning' | 'restore' | 'recorded' | null>(null);
+  readonly issue = signal<'change' | 'send' | 'decision' | 'changed' | 'undo' | 'delete' | 'deleteRunning' | 'restore' | 'recorded' | null>(null);
   /** «Conversación eliminada»: the notice with «Deshacer» that stays a few seconds after a deletion, for its work only. */
   readonly deleted = linkedSignal<{ id: string; title: string; open: boolean } | null>(() => {
     this.served();
@@ -164,7 +182,9 @@ export class ChatStore {
 
   private receive({ workId, conversation }: ChatUpdate): void {
     if (this.served()?.id !== workId) return;
-    this.remember(conversation);
+    // A reply under way carries the name it began with: what she changed since is on disk, and stays.
+    const known = conversation.turns.at(-1)?.stage === 'thinking' ? this.rows().find((row) => row.id === conversation.id) : undefined;
+    this.remember(known ? { ...conversation, title: known.title, pinned: known.pinned } : conversation);
     this.follow(conversation);
   }
 
@@ -222,17 +242,43 @@ export class ChatStore {
   }
 
   ask(quote: string, ranges: CommentRange[]): void {
-    const branch = this.work.loaded()?.view;
-    if (!branch) return;
-    this.quote({ branch, serial: this.work.editSerial(), quote: tidyQuote(quote), ranges });
+    if (!this.about(quote, ranges)) return;
     this.work.backToNow();
     this.work.resume.set(null);
     this.comments.tab.set('chat');
+    this.composing.update((times) => times + 1);
+  }
+
+  /** The next question is about this fragment of the open text, wherever she writes it. */
+  about(quote: string, ranges: CommentRange[]): boolean {
+    const branch = this.work.loaded()?.view;
+    if (!branch) return false;
+    this.quote({ branch, serial: this.work.editSerial(), quote: tidyQuote(quote), ranges });
+    return true;
   }
 
   /** Takes the quoted fragment off the draft: the next question goes without it. */
   dropQuote(): void {
     this.quote(null);
+  }
+
+  /** «×» on the tag of the part: the next question is about the whole work, until she opens another part or another conversation. */
+  dropPart(): void {
+    this.apart.set({ conversation: this.selectedId(), part: this.work.current()?.id });
+  }
+
+  /** Counts each time she asks to write to the AI, for the composer to take the keys. */
+  readonly composing = signal(0);
+
+  /** Counts each time the conversation comes back to the panel, for its composer to take the keys where she had them. */
+  readonly resumed = signal(0);
+
+  /** Opens the chat for her to write in. Nothing is sent. */
+  compose(): void {
+    this.comments.tab.set('chat');
+    this.work.panelShown.set(true);
+    if (this.work.roots.active()) this.work.rootPanel.set(true);
+    this.composing.update((times) => times + 1);
   }
 
   /** Opens the chat with the root named in the composer. Nothing is sent. */
@@ -256,20 +302,27 @@ export class ChatStore {
   async send(): Promise<void> {
     const branch = this.branch();
     const { text, selection } = this.draft();
-    if (!branch || !text.trim() || this.disconnected()) return;
+    if (!text.trim() || this.disconnected()) return;
+    const apart = branch === null;
     await this.submit(async () => {
       if (!await this.work.flushPending()) throw new Error('Pending editor save');
-      const loaded = this.work.loaded();
-      if (loaded?.view.id !== branch.id || (selection &&
-        (loaded.view !== selection.branch || this.work.editSerial() !== selection.serial))) {
-        throw new Error('Selection changed');
-      }
       return {
-        kind: 'send', conversationId: this.selectedId(), branchId: branch.id,
-        text, selection: selection ? { revision: loaded.revision, ranges: selection.ranges } : null,
+        kind: 'send', conversationId: this.selectedId(), branchId: branch?.id ?? null,
+        text, selection: branch && this.captured(branch, selection),
         model: this.moved(), panel: this.openPanel(), screen: this.screen(selection !== null), prepare: null,
       };
     });
+    // The conversation has its id now, and she took the part off it.
+    if (apart && this.issue() === null) this.dropPart();
+  }
+
+  /** The fragment the question quotes, as the open text has it: a text that changed since asks for it again. */
+  private captured(branch: BranchView, selection: Selection | null): ReviewSelection | null {
+    const loaded = this.work.loaded();
+    const same = loaded?.view.id === branch.id
+      && (!selection || (loaded.view === selection.branch && this.work.editSerial() === selection.serial));
+    if (!same) throw new Error('Selection changed');
+    return selection ? { revision: loaded.revision, ranges: selection.ranges } : null;
   }
 
   /** The conversation that prepares the team, once it has started: the row in Memoria reads how its turn ended. */
@@ -277,7 +330,7 @@ export class ChatStore {
 
   /** Starts the conversation that prepares the team: it reads her notes and proposes who the team is and how she works. */
   async prepareTeam(): Promise<boolean> {
-    const branch = this.branch();
+    const branch = this.work.current();
     if (!branch || this.disconnected() || this.blocked()) return false;
     this.preparing.set(null);
     await this.submit(async () => {
@@ -297,7 +350,7 @@ export class ChatStore {
    * part of it) must be open first.
    */
   async prepareTeamForSettings(): Promise<PrepareTeamAnswer> {
-    if (!this.work.work() || !this.branch()) return 'noWork';
+    if (!this.work.work() || !this.work.current()) return 'noWork';
     return (await this.prepareTeam()) ? 'started' : 'blocked';
   }
 
@@ -402,6 +455,22 @@ export class ChatStore {
       return false;
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  /** Gives a conversation another name, or keeps it on top of the list. What was said in it stays as it was. */
+  async change(id: string, change: ConversationChange): Promise<boolean> {
+    const work = this.served();
+    if (!work) return false;
+    this.issue.set(null);
+    try {
+      const changed = await this.engine.changeConversation(work.id, id, change);
+      const known = this.rows().find((row) => row.id === id);
+      if (this.served() === work) this.remember({ ...(known ?? changed), title: changed.title, pinned: changed.pinned });
+      return true;
+    } catch {
+      this.issue.set('change');
+      return false;
     }
   }
 
@@ -523,19 +592,17 @@ export class ChatStore {
   }
 
   proseCards(turn: ChatTurn): ChatProseCard[] {
-    const branch = turn.branch.id;
+    const branch = turn.branch?.id;
+    if (branch === undefined) return [];
     const loaded = this.work.loaded()?.view;
     const active = branch === loaded?.id;
     const view = active ? loaded : this.otherProse.value()?.get(branch);
     const cards = active ? this.work.commentCards() : view?.comments;
-    const paragraphs = view?.blocks.filter((block) => block.kind === 'paragraph') ?? [];
     return turn.branchProposals.flatMap((id) => {
       const card = cards?.find(({ comment }) => comment.id === id);
       if (!card || card.comment.proposal === null) return [];
       const block = card.ranges[0]?.blockId;
-      const paragraph = active && block
-        ? this.work.paragraphNumber(block)
-        : paragraphs.findIndex(({ id }) => id === block) + 1;
+      const paragraph = active && block ? this.work.paragraphNumber(block) : paragraphIn(view, block);
       return [{ id, branch, card, paragraph: paragraph || null }];
     });
   }
@@ -556,7 +623,16 @@ export class ChatStore {
       this.busy.set(false);
     }
   }
-  private async writeProseDecision({ branch, id }: ChatProseCard, quote: string, proposal: string, replacement: string | null) {
+
+  private async writeProseDecision(card: ChatProseCard, quote: string, proposal: string, replacement: string | null) {
+    const open = this.work.loaded()?.view.id;
+    const result = await this.decideIn(card, quote, proposal, replacement);
+    // From the whole window she goes back to the part she had open, not to the one this changed.
+    if (this.whole() && open !== undefined && open !== card.branch) await this.work.openBranch(open);
+    return result;
+  }
+
+  private async decideIn({ branch, id }: ChatProseCard, quote: string, proposal: string, replacement: string | null) {
     if (this.work.loaded()?.view.id !== branch) await this.work.openBranch(branch);
     if (this.work.loaded()?.view.id !== branch) return 'failed';
     const ranges = this.work.commentCards()?.find(({ comment }) => comment.id === id)?.ranges ?? [];
@@ -564,5 +640,4 @@ export class ChatStore {
       ? { kind: 'reject', id, proposal, reason: null }
       : { kind: 'accept', id, ranges, quote, proposal, replacement });
   }
-
 }

@@ -1,4 +1,4 @@
-import { libraryCards, position, publishedLine, treeInProgress, unitOf } from '../src/model/library';
+import { treeInProgress, unitCounts, unitOf } from '../src/model/library';
 import {
   authorOf,
   parseResume,
@@ -42,37 +42,15 @@ describe('the space as the bridge sends it', () => {
   });
 });
 
+// The cards of iPhoneBiblioteca and iPadBiblioteca have no cover, bar or count of published parts (E78): their words are the
+// desktop's (`ui/src/rules/library`), and what is left here is which tree is which.
 describe('Biblioteca', () => {
   const works = worksOf(space);
-  const views = { tidewater: tide, 'cuentos-de-casa': stories };
-  const resumes = { tidewater: tideResume, 'cuentos-de-casa': storiesResume };
 
-  it('draws one card for each tree, with its kit and form, and the cover letter', () => {
-    const cards = libraryCards(works, views, resumes);
-    const card = cards.find((item) => item.id === 'tidewater');
-    expect(card).toMatchObject({ initial: 'T', title: 'Tidewater', kind: 'Narrativa larga · Serie por entregas' });
-  });
-
-  it('counts the published parts of the tree for the line and the bar', () => {
-    const card = libraryCards(works, views, resumes).find((item) => item.id === 'tidewater');
-    const parts = tide.nodes.filter((node) => node.level.id === 'part');
-    const done = parts.filter((node) => node.status === 'published');
-    expect(card?.total).toBe(parts.length);
-    expect(card?.published).toBe(done.length);
-    expect(card?.progress).toBe(`Episodio 4 de 4 · ${done.length} de ${parts.length} partes publicadas`);
-  });
-
-  it('says where she is among the outermost branches, from the branch the engine says she follows', () => {
-    expect(position(tide, tideResume)).toBe('Episodio 4 de 4');
-    expect(position(tide, null)).toBeNull();
-    expect(position(stories, storiesResume)).toBe('Texto 1 de 1');
-  });
-
-  it('agrees the participle with the unit', () => {
-    const part = unitOf(tide);
-    const text = unitOf(stories);
-    expect(part && publishedLine(2, 5, part)).toBe('2 de 5 partes publicadas');
-    expect(text && publishedLine(0, 1, text)).toBe('0 de 1 textos publicados');
+  it('takes the unit a tree publishes from its kit', () => {
+    expect(unitOf(tide)?.id).toBe('part');
+    expect(unitOf(stories)?.id).toBeDefined();
+    expect(unitCounts(tide).total).toBe(tide.nodes.filter((node) => node.level.id === 'part').length);
   });
 
   it('rings the tree where she wrote last, and the last listed when two were saved together', () => {
@@ -82,20 +60,14 @@ describe('Biblioteca', () => {
     const earlier = { ...second, followed: second.followed && { ...second.followed, at: 100 } };
     expect(treeInProgress([later, earlier])?.id).toBe(first.id);
     expect(treeInProgress([first, second])?.id).toBe(second.id);
-    expect(libraryCards(works, views, resumes).filter((item) => item.current)).toHaveLength(1);
     expect(treeInProgress([])).toBeNull();
   });
 
-  it('gives a tree whose tree is not read yet a card without a line or a bar', () => {
-    const card = libraryCards(works, {}, {}).find((item) => item.id === 'tidewater');
-    expect(card).toMatchObject({ progress: '', total: 0 });
-  });
-
-  it('leaves out a work whose folder is gone', () => {
+  it('never takes a tree she put away, or one whose folder is gone, as the one in progress', () => {
     const [first, second] = works;
     if (!first || !second) throw new Error('two works expected');
-    const cards = libraryCards([{ ...first, missing: true }, second], views, resumes);
-    expect(cards.map((card) => card.id)).toEqual([second.id]);
+    expect(treeInProgress([first, { ...second, archived: true }])?.id).toBe(first.id);
+    expect(treeInProgress([{ ...first, missing: true }, second])?.id).toBe(second.id);
   });
 });
 
@@ -127,11 +99,10 @@ describe('Ramas', () => {
     expect(byLabel('Parte (I)')).toMatchObject({ meta: 'borrador', container: false });
   });
 
-  it('shows the follow card, the outline line and the heading from the payloads', () => {
+  it('shows the follow card and the heading from the payloads', () => {
     const model = ramasModel(tide, summary, tideResume, openAtStart(tide.nodes, tideResume));
     expect(model.title).toBe('Tidewater');
     expect(model.follow).toMatchObject({ eyebrow: 'Sigues con', title: 'Capítulo 7 (I)', line: null });
-    expect(model.outline).toMatchObject({ name: 'Escaleta', meta: '4 episodios · 5 de 8 partes publicadas' });
     expect(model.heading).toBe('Episodios y partes');
     expect(headingOf(stories)).toBe('Textos');
   });
@@ -160,12 +131,6 @@ describe('Ramas', () => {
     // A branch whose own text waits says so open too: no row inside it would.
     expect(marked(new Set([episode]), episode)).toEqual([[episode, 'Hay que elegir']]);
     expect(visibleRows(tide.nodes, new Set(), unitOf(tide)).some((row) => row.waits)).toBe(false);
-  });
-
-  it('says the outline waits when both devices changed it', () => {
-    const model = ramasModel(tide, summary, tideResume, new Set(), (id) => id === 'outline.md');
-    expect(model.outline?.waits).toBe(true);
-    expect(model.rows.some((row) => row.waits)).toBe(false);
   });
 
   it('says a branch that holds nothing is still to write', () => {

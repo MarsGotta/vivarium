@@ -118,6 +118,12 @@ pub fn with_point_of_view(source: &str, root: Option<&str>) -> Option<String> {
     crate::planned::with_text(source, POINT_OF_VIEW, root)
 }
 
+/// The branch's front matter with the story day it starts on, under the kit's `key`, or without one when `day` is `None`.
+#[must_use]
+pub fn with_story_start(source: &str, key: &str, day: Option<&str>) -> Option<String> {
+    crate::planned::with_token(source, key, day)
+}
+
 /// The branch's front matter with the name the author gave it, or without one when `name` is `None`.
 #[must_use]
 pub fn with_name(source: &str, name: Option<&str>) -> Option<String> {

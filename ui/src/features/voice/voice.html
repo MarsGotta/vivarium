@@ -1,47 +1,41 @@
-@if (!framed()) {
-  <header class="bar" data-tauri-drag-region>
+<header class="bar" data-tauri-drag-region>
+  @if (!framed()) {
     <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
     <button type="button" class="crumb-home" [attr.aria-label]="copy.back" (click)="voice.hide()">{{ author() }}</button>
     <span class="crumb-separator">/</span>
+  }
+  @if (where(); as here) {
+    <button type="button" class="crumb" (click)="voice.go({ at: 'overview' })">{{ copy.title }}</button>
+    <span class="crumb-separator">/</span>
+    <span class="crumb-here">{{ here }}</span>
+  } @else {
     <span class="crumb-here">{{ copy.title }}</span>
-    <div class="grow" data-tauri-drag-region></div>
-  </header>
-}
-<main>
-  <div class="content">
-    <div class="intro">
-      <h1>{{ copy.title }}</h1>
-      <p>{{ copy.intro }}</p>
-    </div>
-    <p class="vv-meta" role="status" [hidden]="!voice.failed()">{{ copy.failed }}</p>
-    @if (voice.view(); as view) {
-      @if (view.blocked) {
-        <p class="vv-meta" role="status">{{ copy.blocked }}</p>
-      } @else {
-        @for (item of voice.pending(); track item.id) {
-          <ki-alert tone="neutral" [heading]="copy.pending.one">{{ pendingText(item) }}
-            <ki-button slot="actions" variant="primary" size="sm" [disabled]="voice.busy()" (click)="voice.decide(item, 'accept')">{{ copy.pending.accept }}</ki-button>
-            <ki-button slot="actions" variant="quaternary" size="sm" [disabled]="voice.busy()" (click)="voice.decide(item, 'reject')">{{ copy.pending.reject }}</ki-button>
-          </ki-alert>
+  }
+  <div class="grow" data-tauri-drag-region></div>
+  <span class="saved vv-meta" role="status">
+    @if (voice.saving()) { {{ copy.saving }} } @else if (voice.saved()) { <ki-icon name="check" /> {{ copy.saved }} }
+  </span>
+  @if (page().at !== 'overview') { <vv-voice-kind /> }
+</header>
+<main [class.editing]="editing()">
+  <p class="vv-meta failed" role="status" [hidden]="!voice.failed()">{{ copy.failed }}</p>
+  @if (voice.view(); as view) {
+    @if (view.blocked) {
+      <p class="vv-meta failed" role="status">{{ copy.blocked }}</p>
+    } @else {
+      @switch (page().at) {
+        @case ('proposal') { <vv-voice-proposal /> }
+        @case ('overview') {
+          <vv-voice-overview />
+          <!-- What the author keeps about her own writing, whatever the tree: two quiet links at the foot of her voice (S16). -->
+          <nav class="also" [attr.aria-label]="rulesCopy.voiceLinks">
+            <a href="#" (click)="$event.preventDefault(); rules.show('preferences')">{{ rulesCopy.preferencesRow }}</a>
+            <span aria-hidden="true">·</span>
+            <a href="#" (click)="$event.preventDefault(); rules.show('caps')">{{ rulesCopy.capsRow }}</a>
+          </nav>
         }
-        @for (kind of view.kinds; track kind.id) {
-          <div class="kind" role="group" [attr.aria-label]="kind.name">
-            @if (view.kinds.length > 1) { <h2 class="kind-name">{{ kind.name }}</h2> }
-            <div class="columns">
-              <vv-voice-current [kind]="kind" />
-              <vv-voice-ideal [kind]="kind" />
-              <!-- The log belongs to the voice, not to a kind of writing: it shows once, under the first. -->
-              <vv-voice-distance [kind]="kind" [log]="$first ? view.log : []" />
-            </div>
-          </div>
-        }
+        @default { <vv-voice-editor /> }
       }
     }
-    <!-- What the author keeps about her own writing, whatever the tree: two quiet links at the foot of her voice (S16). -->
-    <nav class="also" [attr.aria-label]="rulesCopy.voiceLinks">
-      <a href="#" (click)="$event.preventDefault(); rules.show('preferences')">{{ rulesCopy.preferencesRow }}</a>
-      <span aria-hidden="true">·</span>
-      <a href="#" (click)="$event.preventDefault(); rules.show('caps')">{{ rulesCopy.capsRow }}</a>
-    </nav>
-  </div>
+  }
 </main>

@@ -186,7 +186,10 @@ impl MapSources {
     }
 
     fn record(&mut self, work: &Directory, path: PathBuf) {
-        if let Ok(metadata) = work.open_regular(&path).and_then(|file| file.metadata()) {
+        // Asked several times a second: the state of the file is enough, without opening it.
+        if let Ok(metadata) = std::fs::symlink_metadata(work.path().join(&path))
+            && metadata.is_file()
+        {
             self.0.insert(path, file_stamp(&metadata));
         }
     }

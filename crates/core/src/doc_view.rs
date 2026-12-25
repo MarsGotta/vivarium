@@ -11,6 +11,7 @@ mod edits;
 mod forms;
 mod guide;
 mod outline;
+mod outline_write;
 mod tone;
 mod zeed;
 
@@ -27,8 +28,12 @@ pub use guide::{
     guide_parts, log_entries, practice_trace, settle, table_entries, toggle_task,
 };
 pub use outline::{
-    BranchLine, KeptLine, OutlinePremise, OutlineRule, OutlineRules, OutlineText, TurningLine,
-    outline_sections, outline_text, plan_item,
+    BranchLine, KeptLine, OutlinePremise, OutlineRule, OutlineRules, OutlineSummary, OutlineText,
+    ThreadEntry, ThreadMark, TurningLine, lead_narrator, outline_sections, outline_text, plan_item,
+};
+pub use outline_write::{
+    day_words, insert_block, move_block, remove_block, renumber_references, replace_when,
+    set_line_body, set_line_narrator, set_paragraph, swap_sections, write_thread,
 };
 pub use tone::{
     DIAL_SCALE, NeverRule, ToneDial, ToneHead, ToneList, ToneParts, dial_value, dials_end,
@@ -81,6 +86,12 @@ pub struct OutlineWords {
     /// A reading rule that names a turning point of a line holds one of these («giro», «punto de giro»); the part
     /// it names, with the line, gets a key in the Recorrido.
     pub turning: Vec<String>,
+    /// The heading the author's threads are listed under («Hilos»).
+    pub threads: Vec<String>,
+    /// What a thread does at a station, from the lightest to the key moment («asoma», «pesa», «momento clave»).
+    pub marks: Vec<String>,
+    /// The days of the week, Sunday first, so that a day written with its weekday keeps saying the right one.
+    pub weekdays: Vec<String>,
 }
 
 /// The words of the Tono's own paragraphs (DocTono).

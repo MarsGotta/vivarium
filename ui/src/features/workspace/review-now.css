@@ -1,0 +1,39 @@
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  font-size: 13px;
+}
+
+.row ki-icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--vv-ink-3);
+}
+
+.n {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--vv-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.actions {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0 0;
+}
+
+/* What the review finds in the text comes as cards inside this section: while there is none, they take no room. */
+vv-unknown-name-cards,
+vv-retired-cards,
+vv-story-warning-cards,
+vv-story-warnings {
+  display: contents;
+}
+
+.unrecorded {
+  margin: 8px 0 0;
+}

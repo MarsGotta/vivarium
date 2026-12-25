@@ -6,12 +6,10 @@ export const mediaCopy = {
     heic: 'Esta foto es HEIC y no se puede mostrar. Expórtala como JPEG y añádela otra vez.',
     unsupported: 'Este tipo de archivo no se puede mostrar. Puedes añadir imágenes, audio y vídeo.',
     tooBig: 'Los archivos de más de 50 MB hacen pesadas las versiones de tu carpeta.',
-    inBranch: 'Las partes del texto son solo prosa. Puedes añadir imágenes y archivos en tus documentos y en las raíces.',
     failed: 'No se ha podido añadir el archivo. Puedes volver a intentarlo.',
     coverNotSaved: 'No se ha podido guardar la imagen de cabecera. Puedes volver a intentarlo.',
     leftBehind: 'Has abierto otro texto antes de que terminara. El archivo quedó en la carpeta del anterior, sin enlazar.',
     // The block of a picture, a sound or a film, and what its caption says.
-    slashItem: 'Imagen o archivo',
     captionLabel: 'Descripción',
     imageCaption: 'Añade una descripción',
     soundCaption: 'Añade un título',
@@ -63,8 +61,6 @@ export function mediaRefusal(code: ErrorCode): string | null {
       return mediaCopy.media.unsupported;
     case 'mediaTooBig':
       return mediaCopy.media.tooBig;
-    case 'mediaInBranch':
-      return mediaCopy.media.inBranch;
     default:
       return null;
   }

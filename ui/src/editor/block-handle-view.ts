@@ -1,7 +1,7 @@
 // The handle of a block as the author sees it: «+» and «⋮⋮» at the left of the block under the pointer, shown only when the
 // pointer moves (never while she types), the grip that drags the block to another place with a drop line, and the menu the
 // grip opens. It draws and listens; every change it asks for is a transaction built by block-ops.
-import type { Editor } from '@tiptap/core';
+import { type RootSelection, wholeBlock } from './root-marks';
 import type { EditorView } from '@tiptap/pm/view';
 import { Selection, TextSelection, type Transaction } from '@tiptap/pm/state';
 import { es } from '../copy/es';
@@ -10,15 +10,15 @@ import { type Scope, blockScope, itemScope } from './item-ops';
 import { BLOCK_ID, FIXED } from '../rules/blocks';
 import { isSceneMarker } from '../rules/scenes';
 import { BLOCKS_KEY, patchBlocks, selectedRange } from './block-state';
-import { HandleMenu, KINDS } from './block-handle-menu';
-import { type ConvertAction, convertTo } from './slash-menu';
+import { HandleMenu, formOf } from './block-handle-menu';
+import { type Form, convertBlock } from './block-convert';
 
 /** What the screen that holds the editor says about its blocks. */
 export interface HandleHooks {
   /** Why the blocks cannot be touched now (the text is protected), or null when they can. */
   lockedWhy: () => string | null;
-  /** The kinds a block can be turned into from its menu: a part's prose keeps its own (text, quote), a document or a root every one. */
-  convertKinds: () => ConvertAction[];
+  /** Comments on the words that are selected, where the text takes comments. */
+  comment?: () => void;
   /** Whether the screen that holds the editor has something that uses Esc now (focus mode, a popover of its own). */
   escapeBusy: () => boolean;
   /** Whether the part holds scenes: a scene break is then taken away by joining its scenes, not by deleting a block. */
@@ -26,6 +26,8 @@ export interface HandleHooks {
   /** Takes away the scene break with this id by joining its two scenes. */
   removeBreak: (blockId: string) => void;
   /** A block dragged onto a row of the navigator: whether the part or document `to` takes it, and what is done when it is dropped there. */
+  /** «Añadir a una raíz» with the words of the blocks, or the whole block. */
+  addToRoot?: (selection: RootSelection) => void;
   across?: { accepts: (to: string) => boolean; move: (to: string, blockIds: string[]) => void };
 }
 
@@ -103,7 +105,6 @@ export class HandleView {
   constructor(
     private readonly view: EditorView,
     private readonly hooks: HandleHooks,
-    private readonly editor: Editor,
   ) {
     this.host = view.dom.parentElement ?? view.dom;
     this.scroller = scrollBox(view.dom);
@@ -566,15 +567,29 @@ export class HandleView {
     this.view.focus();
     const state = this.view.state;
     const scope = this.scope();
+    const form = formOf(action);
     const changes: Record<string, () => Transaction | null | undefined> = {
+      comment: () => this.comment(range),
       up: () => scope.move(state, range, range.from - 1),
       down: () => scope.move(state, range, range.to + 2),
       duplicate: () => scope.duplicate(state, range)?.tr,
       remove: () => this.remove(range, scope),
+      root: () => this.keepInRoot(range),
     };
-    const tr = changes[action]?.();
+    const tr = form ? this.convert(range, form) : changes[action]?.();
     if (tr) this.view.dispatch(tr);
-    else if (action in KINDS) this.convert(range, KINDS[action] as ConvertAction);
+  }
+
+  /** The blocks go to «Añadir a una raíz»: one that is no paragraph of text goes whole. */
+  private keepInRoot(range: BlockRange): null {
+    const blocks = placed(this.view.state.doc).slice(range.from, range.to + 1);
+    const [first] = blocks;
+    if (!first) return null;
+    const whole = blocks.length === 1 && !first.node.isTextblock && first.node.type.name !== 'blockquote' ? wholeBlock(first.node, BLOCK_ID) : null;
+    const words = blocks.map((block) => block.node.textContent).join(' ').trim();
+    const box = (this.view.nodeDOM(first.pos) as HTMLElement | null)?.getBoundingClientRect() ?? this.grip.getBoundingClientRect();
+    this.hooks.addToRoot?.({ ...(whole ?? { words, block: null, image: false }), anchor: { top: box.top, left: box.left, bottom: box.bottom } });
+    return null;
   }
 
   /** Taking blocks away: a scene break goes by the editor's own way of joining scenes, any other block is deleted. */
@@ -589,16 +604,24 @@ export class HandleView {
     return removeBlocks(this.view.state, range);
   }
 
-  /** Turns the block into another kind, as the «/» menu does with the block the caret is in. */
-  private convert(range: BlockRange, kind: ConvertAction): void {
-    const target = placed(this.view.state.doc)[range.from];
-    if (!target) return;
-    // The selection runs over the whole block, so that every item of a list or paragraph of a quote is turned, not only the first.
-    const { doc } = this.view.state;
-    const from = Selection.near(doc.resolve(target.pos + 1));
-    const to = Selection.near(doc.resolve(target.pos + target.node.nodeSize - 1), -1);
-    this.view.dispatch(this.view.state.tr.setSelection(TextSelection.between(from.$from, to.$to)));
-    convertTo(this.editor, kind);
+  /** Turns the block into another kind, and leaves the caret in its first line. */
+  private convert(range: BlockRange, form: Form): Transaction | null {
+    const { state } = this.view;
+    const target = placed(state.doc)[range.from];
+    const tr = target ? convertBlock(state, target.pos, form) : null;
+    return tr && target ? tr.setSelection(Selection.near(tr.doc.resolve(target.pos + 1))) : tr;
+  }
+
+  /** A comment on the whole block: its words are selected, and the comment is about them. */
+  private comment(range: BlockRange): undefined {
+    const { state } = this.view;
+    const target = placed(state.doc)[range.from];
+    if (!target) return undefined;
+    const from = Selection.near(state.doc.resolve(target.pos + 1));
+    const to = Selection.near(state.doc.resolve(target.pos + target.node.nodeSize - 1), -1);
+    this.view.dispatch(state.tr.setSelection(TextSelection.between(from.$from, to.$to)));
+    this.hooks.comment?.();
+    return undefined;
   }
 
   destroy(): void {

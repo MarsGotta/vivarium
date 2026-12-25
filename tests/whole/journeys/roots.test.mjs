@@ -7,7 +7,7 @@ import { launchApp } from '../support/app.mjs';
 import { fakeClaude } from '../support/claude-review.mjs';
 import { choosePlace, editInput, inRoots, MALFORMED, NORA, openRoot, openRootView, ROOTS } from '../support/roots.mjs';
 import { bytes, frontMatterFields, makeSpace, removeSpace, splitBranch, text } from '../support/space.mjs';
-import { closeWork, eventually, openWork, page, type } from '../support/ui.mjs';
+import { closeWork, eventually, openView, openWork, page, type } from '../support/ui.mjs';
 
 const rows = (browser) => browser.execute(() => [...document.querySelectorAll('.root-row')].map((row) => row.textContent.trim()));
 const role = 'textarea[aria-label="Papel"]';
@@ -216,10 +216,10 @@ test('roots-7 · the navigator, card and new-root step show the available action
   // mentions-5 now provides the Mentions section. roots-7 still hides the pending root features.
   // Owner decision of 2026-12-11: a drawn part is shown whenever the app already has what it needs. The map and the chat exist,
   // so the root card offers both; Enlaces and Historial appear when the map draws a line or the file has versions.
-  // Shell round: the bar of a root carries both actions, and the card no longer repeats them.
+  // Decided on 24 December 2026: «Mapa» is in the bar of every place, and opens on the root that is open.
   assert.doesNotMatch(card, /Abrir en el mapa|Preguntar a la IA/);
   const bar = await page(browser, 'shownText', 'titleBar');
-  assert.match(bar, /Ver en el mapa/);
+  assert.match(bar, /Mapa/);
   assert.match(bar, /Preguntar a la IA/);
   await choosePlace(browser);
   const step = await page(browser, 'shownText', 'editor');
@@ -243,7 +243,7 @@ test('roots-7 · the root card opens its place on the map and asks the AI with t
     const composer = await eventually(() => browser.execute(() => document.querySelector('vv-chat-composer ki-prompt-input')?.value ?? null),
       (value) => value?.startsWith('Sobre «Nora Vance»'), { message: 'the composer to name the root' });
     assert.equal(composer, 'Sobre «Nora Vance»: ');
-    await page(browser, 'click', 'Ver en el mapa', 'titleBar');
+    await openView(browser, 'Mapa');
     await eventually(() => browser.execute(() => document.querySelector('vv-map .vv-node button.selected')?.textContent.trim() ?? null),
       (name) => name === 'Nora Vance', { message: 'the map to open with Nora Vance selected' });
   } finally {

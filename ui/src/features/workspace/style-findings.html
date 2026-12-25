@@ -1,6 +1,6 @@
 @if (shown().length) {
   <div class="findings">
-    <h3 class="vv-sec-h heading">{{ heading() }}</h3>
+    <h3 class="vv-review-h heading">{{ heading() }}</h3>
     @for (line of shown(); track $index) {
       <div class="finding">
         <span>{{ line.text }}@if (line.place) { <span class="vv-meta"> · {{ line.place }}</span> }</span>

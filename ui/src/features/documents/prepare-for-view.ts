@@ -8,6 +8,8 @@ import { PracticeStore } from '../../state/practice.store';
 import { ViewMarksStore, viewMarksKey } from '../../state/view-marks.store';
 import { WorkStore } from '../../state/work.store';
 import { ParagraphProposalCard } from './paragraph-proposal-card';
+import { Waits } from '../../shared/waits';
+import { Thinking } from '../../shared/thinking';
 
 /**
  * «Preparar para la vista» (P19, DocVistaTexto): the AI proposes the bold names and the status marks («(decidido)»,
@@ -22,7 +24,7 @@ import { ParagraphProposalCard } from './paragraph-proposal-card';
 @Component({
   selector: 'vv-prepare-for-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, ParagraphProposalCard],
+  imports: [KiButton, KiIcon, ParagraphProposalCard, Thinking, Waits],
   templateUrl: './prepare-for-view.html',
   styleUrl: './prepare-for-view.css',
 })

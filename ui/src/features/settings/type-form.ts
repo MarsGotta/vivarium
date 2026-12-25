@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { KiButton, KiCheckbox, KiInput, KiOption, KiSelect, KiSwitch } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { NumberingMode, TypeInfo, WorkType } from '../../engine/bindings';
+import { Waits } from '../../shared/waits';
 
 type Flag = 'publishable' | 'holdsPlan' | 'spansDays' | 'groups' | 'hasScenes';
 
@@ -9,7 +10,7 @@ type Flag = 'publishable' | 'holdsPlan' | 'spansDays' | 'groups' | 'hasScenes';
 @Component({
   selector: 'vv-type-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiCheckbox, KiInput, KiOption, KiSelect, KiSwitch],
+  imports: [KiButton, KiCheckbox, KiInput, KiOption, KiSelect, KiSwitch, Waits],
   templateUrl: './type-form.html',
   styleUrl: './types-settings.css',
 })

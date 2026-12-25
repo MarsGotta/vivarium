@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { KiButton, KiCard } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import { startedWords } from '../../rules/bring-in';
+import { Waits } from '../../shared/waits';
 
 /** "La migración se detuvo": a conversion that was cut off, to resume where it stopped or to go back. */
 @Component({
   selector: 'vv-stopped-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiCard],
+  imports: [KiButton, KiCard, Waits],
   templateUrl: './stopped-card.html',
   styleUrl: './stopped-card.css',
 })

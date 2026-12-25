@@ -224,10 +224,10 @@ fn unlocking_writes_the_entry_first_and_lets_the_words_in_until_the_author_leave
     run.engine
         .save_branch(WORK, PART_2, edits, &approved.revision, false, None)?;
     let source = fs::read_to_string(part(&run))?;
-    assert!(
-        source.contains("status: approved"),
-        "the state stays as it was"
-    );
+    // P16, board EntregasEstados («La cambiaste después de aprobarla»): an approved part that is changed is a draft
+    // again, and says so in its own front matter.
+    assert!(source.contains("status: draft"), "{source}");
+    assert!(source.contains("x-vivarium-reopened:"), "{source}");
     Ok(())
 }
 

@@ -2,15 +2,16 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { es, fill } from '../../copy/es';
 import type { IndexedCraft } from '../../engine/bindings';
 import { repeated } from '../../rules/metrics';
+import { rhythmLine } from '../../rules/norm';
 import { MetricsStore } from '../../state/metrics.store';
 
 const MAX_BARS = 24;
 
-/** «Oficio de esta parte» as PropComprobar draws it: the rhythm of the sentences, the dialogue and what repeats, from the checked text. */
+/** The craft of the part (Revisar): the rhythm of its sentences, how much is dialogue and what repeats most, with the way to Métricas. */
 @Component({
   selector: 'vv-craft-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-    templateUrl: './craft-card.html',
+  templateUrl: './craft-card.html',
   styleUrl: './craft-card.css',
 })
 export class CraftCard {
@@ -26,13 +27,15 @@ export class CraftCard {
     const longest = Math.max(1, ...sampled);
     return sampled.map((length) => Math.max(8, Math.round(length * 100 / longest)));
   });
-  protected readonly barsLabel = computed(() => (this.craft()?.rhythm.flat() ?? []).join(', '));
-  /** «Diálogo 38 % · lo que más repites: «mirar» ×6, «todavía» ×4»: the author's watched words first, then the most repeated. */
+  /** «Ritmo variado · diálogo 38 % · lo que más repites: «mirar» ×6, «todavía» ×4»: her watched words first, then the most repeated. */
   protected readonly line = computed(() => {
     const craft = this.craft();
     const words = repeated(craft?.crutch ?? [], craft?.repeats ?? []).map(({ word, count }) => fill(es.metrics.repetition, { word, count: String(count) }));
-    const dialogue = fill(this.copy.dialogueLine, { n: String(craft?.dialogue ?? 0) });
-    return words.length ? `${dialogue}${es.titleBar.crumbSeparator}${fill(this.copy.repeatsLine, { words: words.join(', ') })}` : dialogue;
+    return [
+      rhythmLine(craft?.rhythm.flat() ?? []),
+      fill(this.copy.dialogueLine, { n: String(craft?.dialogue ?? 0) }),
+      ...(words.length ? [fill(this.copy.repeatsLine, { words: words.join(', ') })] : []),
+    ].join(es.titleBar.crumbSeparator);
   });
 
   protected openCraft(event: Event): void {

@@ -2,6 +2,8 @@
 // tree would start, the iPad's «Lo que va saliendo» and the pill to write in. Everything else is the desktop's (`es.newTree`).
 
 export const newTreeWords = {
+  /** What the button is doing while the tree is made, for a screen reader. */
+  creating: 'Creando el árbol',
   /** `.vm-msg`: the question above the kinds. */
   kindAsk: '¿Qué especie es? Decide cómo se ordena la obra y cómo se revisa.',
   /** `.vm-input`. */

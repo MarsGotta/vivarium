@@ -1,7 +1,7 @@
 // Generated from the Rust payload types by `cargo run -p vivarium-app --example export_bindings`.
 // Do not edit by hand: change the Rust type and generate this file again.
 
-export type ErrorCode = "notASpace" | "notFound" | "externalEditConflict" | "saveFailed" | "staleComment" | "folderTaken" | "locked" | "invalid" | "io" | "mediaHeic" | "mediaUnsupported" | "mediaTooBig" | "mediaInBranch";
+export type ErrorCode = "notASpace" | "notFound" | "externalEditConflict" | "saveFailed" | "staleComment" | "folderTaken" | "locked" | "busy" | "invalid" | "io" | "mediaHeic" | "mediaUnsupported" | "mediaTooBig";
 
 export interface ApiError {
 /**
@@ -129,10 +129,6 @@ whereWeAre: string | null,
  */
 missing: boolean,
 /**
- * Whether Markdown in this work differs from the saved version.
- */
-changedOutside: boolean,
-/**
  * The day of the work's next planned delivery, as `YYYY-MM-DD`, when a branch that is not
  * published has one. A day that has passed is kept: nothing here knows what day it is.
  */
@@ -141,6 +137,26 @@ nextPlanned: string | null,
  * Every planned delivery of the work's branches that are not published, earliest first.
  */
 deliveries: PlannedDelivery[],
+/**
+ * What the author says it is at, when they said it. A tree that says nothing is an idea.
+ */
+state: TreeState | null,
+/**
+ * Whether the author put it away.
+ */
+archived: boolean,
+/**
+ * The day they did, as `YYYY-MM-DD`, when the file says it.
+ */
+archivedOn: string | null,
+/**
+ * Whether one of its branches holds text: said only of a tree whose state nobody said.
+ */
+begun: boolean,
+/**
+ * What its form calls its outermost branches, in the plural: «capítulos».
+ */
+branches: string | null,
 /**
  * How many branches the outermost level holds, with its noun, such as «3 episodios».
  */
@@ -313,13 +329,17 @@ kitName: string | null,
  */
 types: TypeInfo[],
 /**
- * Review choices supplied by this work's kit.
+ * The readings this work's kit offers under «Que la lea la IA».
  */
-reviewLenses: ReviewLens[],
+readings: ReviewReading[],
 /**
  * Whether the kit tells the story's own time: only then has the work a timeline to show.
  */
 storyTime: boolean,
+/**
+ * What the menu that inserts a block says and does in a branch, when the kit says it.
+ */
+insert: InsertWords | null,
 /**
  * Its branches in tree order.
  */
@@ -496,6 +516,134 @@ refused: ArchivedRefused[], }
 
 export interface ArchivedRefused { id: string, title: string, reason: ArchivedRefusal, }
 
+export type TreeState = "idea" | "writing" | "reviewing" | "paused" | "finished";
+
+export type LibraryOrder = "recent" | "state" | "name";
+
+export type FolderUse = "import" | "tree" | "unknown";
+
+export interface FolderHolds { files: number, bible: boolean, manuscript: boolean, tone: boolean, zeed: boolean, roots: number,
+/**
+ * How many texts it holds, in the words of its kit: «2 partes».
+ */
+texts: string | null, }
+
+export interface FolderOffer {
+/**
+ * The folder, relative to the space.
+ */
+folder: string,
+/**
+ * What it is called: its folder's name.
+ */
+name: string, can: FolderUse,
+/**
+ * Whether it goes through the whole proposal, and not only through the plan of the space.
+ */
+whole: boolean, holds: FolderHolds, }
+
+export interface PickedFolder { offer: FolderOffer,
+/**
+ * Whether it is outside the space, so it has to come in first.
+ */
+outside: boolean,
+/**
+ * Whether it is in the library already.
+ */
+known: boolean,
+/**
+ * The name of the folder it is in.
+ */
+place: string,
+/**
+ * Where it is, to bring it in from there.
+ */
+path: string, }
+
+export type ComeIn = "copy" | "move";
+
+export interface Delivery {
+/**
+ * The part's identifier.
+ */
+branchId: string,
+/**
+ * Its label with its chapter.
+ */
+label: string,
+/**
+ * The same place on one short line.
+ */
+short: string,
+/**
+ * Its state.
+ */
+status: BranchStatus,
+/**
+ * The day it is planned for or was published.
+ */
+date: string | null,
+/**
+ * Whether it has any text.
+ */
+written: boolean,
+/**
+ * Its reading time in minutes, when it is written.
+ */
+minutes: number,
+/**
+ * Whether it was approved and its text changed afterwards.
+ */
+reopened: boolean, }
+
+export interface Deliveries {
+/**
+ * The parts.
+ */
+parts: Delivery[], }
+
+export type DeliveryChange = { "kind": "day",
+/**
+ * The day, as `YYYY-MM-DD`.
+ */
+day: string | null, } | { "kind": "approve" } | { "kind": "publish",
+/**
+ * The day it came out.
+ */
+day: string,
+/**
+ * Where, when the author says.
+ */
+link: string | null, };
+
+export interface DeliveryMove {
+/**
+ * The part.
+ */
+branchId: string,
+/**
+ * The change.
+ */
+change: DeliveryChange, }
+
+export interface Undoable {
+/**
+ * What takes it back; none when nothing was written.
+ */
+undo: string | null, }
+
+export type DecisionMark = "settled" | "retired" | "restored";
+
+export interface MarkedEntry {
+/**
+ * The entry.
+ */
+entry: NotebookEntry,
+/**
+ * What takes it back.
+ */
+undo: Undoable, }
+
 export type CommentAuthor = "ai" | "author" | "vivarium";
 
 export type CommentLabel = "norma" | "oficio" | "voz" | "continuidad" | "gusto";
@@ -516,7 +664,11 @@ text: string,
 /**
  * When it was written.
  */
-at: string, }
+at: string,
+/**
+ * The model that answered, for a message of the AI that says so.
+ */
+model?: Model, }
 
 export interface Comment {
 /**
@@ -572,6 +724,14 @@ reason: CommentReason | null,
  * When it was created.
  */
 createdAt: string,
+/**
+ * The model that left it, for a comment of the AI that says so.
+ */
+model?: Model,
+/**
+ * Whether the second reading left it, the one made before a part is approved. Absent when it did not.
+ */
+secondReading?: boolean,
 /**
  * Messages recorded with it.
  */
@@ -751,7 +911,19 @@ start: number,
  */
 items: RichItem[], } | { "type": "quote",
 /**
+ * The kind a notice names, such as `NOTE`; none for a quote.
+ */
+notice: string | null,
+/**
  * What it quotes.
+ */
+content: RichBlock[], } | { "type": "details",
+/**
+ * The line that stays in sight, in plain words.
+ */
+summary: Run[],
+/**
+ * What it folds away.
  */
 content: RichBlock[], } | { "type": "table",
 /**
@@ -813,6 +985,10 @@ publishedOn: string | null,
  * author unlocks it.
  */
 locked: boolean,
+/**
+ * Whether its text changed after it was approved, and she has not said yet what it is now.
+ */
+reopened: boolean,
 /**
  * Whether this branch is the kit’s publishable level.
  */
@@ -955,7 +1131,12 @@ revision: string,
 /**
  * Reading time of the saved prose in minutes.
  */
-readingMinutes: number, }
+readingMinutes: number,
+/**
+ * What this save made of a part she had approved: a draft when it changed its text, approved again when it put it back as it
+ * was; none when its state is the same.
+ */
+status: BranchStatus | null, }
 
 export interface PlannedReceipt {
 /**
@@ -975,7 +1156,33 @@ minutes: number,
 /**
  * Whether the copy was recorded in the work's decision log.
  */
-recorded: boolean, }
+recorded: boolean,
+/**
+ * The blocks that stay in Vivarium and were not copied, by kind.
+ */
+left: LeftBlock[], }
+
+export interface LeftBlock {
+/**
+ * What they are.
+ */
+kind: WorkBlockKind,
+/**
+ * How many there are.
+ */
+count: number, }
+
+export type WorkBlockKind = "tasks" | "fold" | "notice" | "table" | "image" | "gallery" | "video" | "audio" | "file" | "link" | "reference" | "code" | "view" | "chart" | "figure" | "diagram" | "form";
+
+export interface InsertWords {
+/**
+ * The title of the first group, such as «Para la historia».
+ */
+group: string,
+/**
+ * Whether a hyphen that opens a paragraph is a line of dialogue rather than a list.
+ */
+dash: boolean, }
 
 export interface AddParent {
 /**
@@ -1106,6 +1313,74 @@ branchId: string,
  * When the file last changed, in seconds since 1970.
  */
 modifiedAt: number, }
+
+export type OutsideKind = "changed" | "new" | "missing" | "renamed" | "unreadable";
+
+export interface OutsideFile {
+/**
+ * Where it is in the work now, or where it was when it is missing.
+ */
+id: string,
+/**
+ * Where it was before, when it has another place.
+ */
+was: string | null,
+/**
+ * What it is in the work.
+ */
+place: PlaceKind,
+/**
+ * What it is called: its title, or its place in the tree.
+ */
+name: string,
+/**
+ * The type its header says, for its icon.
+ */
+typeId: string | null,
+/**
+ * What became of it.
+ */
+change: OutsideKind, }
+
+export interface OutsideNotice {
+/**
+ * The work.
+ */
+workId: string,
+/**
+ * When the last of them changed, in seconds since 1970.
+ */
+at: number,
+/**
+ * Whether a version holds what they said before.
+ */
+kept: boolean,
+/**
+ * The texts, in the order of their places.
+ */
+files: OutsideFile[], }
+
+export type OutsidePieceKind = "same" | "removed" | "added";
+
+export interface OutsidePiece {
+/**
+ * What became of them.
+ */
+kind: OutsidePieceKind,
+/**
+ * The words.
+ */
+text: string, }
+
+export interface OutsidePassage {
+/**
+ * What the field is called; none for a paragraph.
+ */
+label: string | null,
+/**
+ * Its words, in order.
+ */
+pieces: OutsidePiece[], }
 
 export type NormKind = "dash" | "quotes" | "opening" | "dots" | "space";
 
@@ -1985,7 +2260,47 @@ cut: string | null,
 /**
  * How often the author accepted voice comments of that chapter that touch the same passage.
  */
-evidence: VoiceEvidence | null, }
+evidence: VoiceEvidence | null,
+/**
+ * What the proposal would have the trait say.
+ */
+how: string | null,
+/**
+ * The trait it would change, with what it says now.
+ */
+replaces: string | null,
+/**
+ * «Cómo es» of that trait now.
+ */
+replacedHow: string,
+/**
+ * Every passage that explains it, the quoted one first.
+ */
+quotes: VoiceQuote[],
+/**
+ * Who proposed it.
+ */
+agent: string | null,
+/**
+ * The kit's level of what was closed, the group that holds the part when there is one.
+ */
+level: TypeInfo,
+/**
+ * Its number, when its type numbers.
+ */
+number: number | null,
+/**
+ * Where the quoted part stands.
+ */
+place: string,
+/**
+ * The kind of writing.
+ */
+kind: string,
+/**
+ * Whether the trait it changes is one the author wants to change and there is an ideal voice.
+ */
+towardDeclared: boolean, }
 
 export interface GapFrequency {
 /**
@@ -2041,7 +2356,23 @@ work: string,
 /**
  * Where in the work the quote is.
  */
-place: string, }
+place: string,
+/**
+ * «Cómo es», when the proposal describes a trait.
+ */
+how: string | null,
+/**
+ * The name of the trait it would change; none for a new one.
+ */
+replaces: string | null,
+/**
+ * More passages that explain it, each with the part the author cut, when there is one.
+ */
+also: VoiceQuote[],
+/**
+ * Who proposed it, as the author knows them.
+ */
+agent: string | null, }
 
 export interface VoicePassage {
 /**
@@ -2059,7 +2390,15 @@ place: string,
 /**
  * The day, as `YYYY-MM-DD`.
  */
-date: string, }
+date: string,
+/**
+ * What the author likes about it; empty when they have not said.
+ */
+note: string,
+/**
+ * The part it was taken from, when it can be found.
+ */
+at: VoicePlace | null, }
 
 export interface VoiceGap {
 /**
@@ -2101,13 +2440,25 @@ id: string,
  */
 name: string,
 /**
- * How the author writes today.
+ * How the author writes today, a line for each trait.
  */
 traits: string[],
+/**
+ * The same traits, whole and in order: the first ones weigh most.
+ */
+items: VoiceTrait[],
+/**
+ * What the current voice's file says besides its traits, as it says it.
+ */
+kept: string[],
 /**
  * What the author declares for the ideal voice.
  */
 declared: string,
+/**
+ * The same, as the editor's blocks.
+ */
+declaredBlocks: Block[],
 /**
  * The passages marked as "this is it".
  */
@@ -2129,7 +2480,11 @@ kind: string,
 /**
  * What changed.
  */
-text: string, }
+text: string,
+/**
+ * The version that brings back what this line took away.
+ */
+restore: string | null, }
 
 export interface VoiceView {
 /**
@@ -2162,6 +2517,302 @@ path: string,
  * Every file written: one for each kind of writing that has a voice.
  */
 paths: string[], }
+
+export interface VoiceQuote {
+/**
+ * The exact words of the part.
+ */
+quote: string,
+/**
+ * What of them the author would cut.
+ */
+cut: string | null, }
+
+export interface VoicePlace {
+/**
+ * The work.
+ */
+workId: string,
+/**
+ * The part.
+ */
+branchId: string,
+/**
+ * Where it stands, as the kit's compact labels give it.
+ */
+label: string,
+/**
+ * Whether it is published.
+ */
+published: boolean,
+/**
+ * Set when the part no longer says the passage and the author has not chosen to keep it.
+ */
+moved: VoiceMoved | null, }
+
+export interface VoiceMoved {
+/**
+ * The day the part last changed, as `YYYY-MM-DD`.
+ */
+date: string,
+/**
+ * The sentence of the part that is closest to it, when there is one.
+ */
+sentence: string | null, }
+
+export interface VoiceExample {
+/**
+ * The passage.
+ */
+text: string,
+/**
+ * Where it is from, as the file says it; empty for a pasted text.
+ */
+label: string,
+/**
+ * The part it was taken from, when it can be found.
+ */
+at: VoicePlace | null, }
+
+export interface VoiceTrait {
+/**
+ * What the trait's lines are now, to change them and no others.
+ */
+stamp: string,
+/**
+ * Its name.
+ */
+name: string,
+/**
+ * «Cómo es», as Markdown, for reading.
+ */
+how: string,
+/**
+ * «Cómo es», as the editor's blocks.
+ */
+howBlocks: Block[],
+/**
+ * «Cuándo no», as Markdown, for reading.
+ */
+whenNot: string,
+/**
+ * «Cuándo no», as the editor's blocks.
+ */
+whenBlocks: Block[],
+/**
+ * Whether the author wants to change it.
+ */
+change: boolean,
+/**
+ * «Así suena».
+ */
+examples: VoiceExample[], }
+
+export interface TraitAt {
+/**
+ * Its place, from 0.
+ */
+index: number,
+/**
+ * The stamp the view gave it.
+ */
+stamp: string, }
+
+export interface NewExample {
+/**
+ * The words.
+ */
+text: string,
+/**
+ * The work and part they were found in; neither for a pasted text.
+ */
+workId: string | null,
+/**
+ * The part.
+ */
+branchId: string | null, }
+
+export type VoiceAction = { "type": "addTrait",
+/**
+ * Its name, never empty.
+ */
+name: string,
+/**
+ * «Cómo es».
+ */
+how: BlockEdit[],
+/**
+ * «Cuándo no».
+ */
+whenNot: BlockEdit[], } | { "type": "nameTrait",
+/**
+ * The trait.
+ */
+at: TraitAt,
+/**
+ * Its new name.
+ */
+name: string, } | { "type": "writeTrait",
+/**
+ * The trait.
+ */
+at: TraitAt,
+/**
+ * Which of the two.
+ */
+whenNot: boolean,
+/**
+ * What the field said when the author began: over anything else nothing is written.
+ */
+was: string,
+/**
+ * The editor's blocks.
+ */
+edits: BlockEdit[], } | { "type": "markTrait",
+/**
+ * The trait.
+ */
+at: TraitAt,
+/**
+ * Whether the author wants to change it.
+ */
+change: boolean, } | { "type": "moveTrait",
+/**
+ * The trait.
+ */
+at: TraitAt,
+/**
+ * Its new place, from 0.
+ */
+to: number, } | { "type": "duplicateTrait",
+/**
+ * The trait.
+ */
+at: TraitAt, } | { "type": "removeTrait",
+/**
+ * The trait.
+ */
+at: TraitAt, } | { "type": "addExample",
+/**
+ * The trait.
+ */
+at: TraitAt,
+/**
+ * The passage.
+ */
+example: NewExample, } | { "type": "removeExample",
+/**
+ * The trait.
+ */
+at: TraitAt,
+/**
+ * The passage's place, from 0.
+ */
+example: number, } | { "type": "replaceExample",
+/**
+ * The trait.
+ */
+at: TraitAt,
+/**
+ * The passage's place, from 0.
+ */
+example: number,
+/**
+ * The sentence.
+ */
+text: string, } | { "type": "declare",
+/**
+ * What the field said when the author began: over anything else nothing is written.
+ */
+was: string,
+/**
+ * The editor's blocks.
+ */
+edits: BlockEdit[], } | { "type": "setNote",
+/**
+ * The passage's place, from 0.
+ */
+index: number,
+/**
+ * Its words, to be sure it is that one.
+ */
+text: string,
+/**
+ * The note.
+ */
+note: string, } | { "type": "removePassage",
+/**
+ * The passage's place.
+ */
+index: number,
+/**
+ * Its words.
+ */
+text: string, } | { "type": "replacePassage",
+/**
+ * The passage's place.
+ */
+index: number,
+/**
+ * Its words.
+ */
+text: string,
+/**
+ * The sentence.
+ */
+with: string, } | { "type": "keepPassage",
+/**
+ * Its words.
+ */
+text: string, } | { "type": "restore",
+/**
+ * The version.
+ */
+id: string, };
+
+export interface VoiceVersion {
+/**
+ * Its identifier.
+ */
+id: string,
+/**
+ * The day.
+ */
+date: string,
+/**
+ * What the change was.
+ */
+kind: string,
+/**
+ * The trait's name then.
+ */
+name: string,
+/**
+ * Who proposed it, for a proposal.
+ */
+agent: string | null,
+/**
+ * Whether the trait says this now.
+ */
+current: boolean, }
+
+export interface VoiceSentence {
+/**
+ * The work.
+ */
+workId: string,
+/**
+ * The part.
+ */
+branchId: string,
+/**
+ * Where it stands.
+ */
+label: string,
+/**
+ * The sentence.
+ */
+text: string, }
 
 export interface TogetherReason {
 /**
@@ -2416,26 +3067,29 @@ export type ConsistencyProvider = "codex" | "claude";
 
 export type SameModelReason = "codexOff" | "codexExpired" | "codexFailed" | "chosen";
 
-export interface ReviewLens { id: string, label: string,
+export interface ReviewReading { id: string, label: string,
 /**
- * The lens is the copy-editing pass of the check, so the review dialog leaves it unchecked.
+ * What it looks for, in the kit's words.
  */
-atCheck: boolean,
+about: string,
 /**
- * The lens is the consistency pass of the check: the one that reads the work's facts against the
- * part. A kit with none has no such pass.
+ * Whether it is chosen until the author says otherwise.
  */
-consistency: boolean, }
+chosen: boolean, lenses: string[],
+/**
+ * The labels its comments carry on disk.
+ */
+labels: CommentLabel[], }
 
 export type ReviewStage = "cancelled" | "readingBranch" | "readingContext" | "reviewing" | "done" | "missing" | "outdated" | "signedOut" | "mcpUnavailable" | "unreadable" | "usageLimit" | "integrityError" | "error";
 
 export interface ReviewSelection { revision: string, ranges: CommentRange[], }
 
-export interface ReviewProgress { workId: string, branchId: string, stage: ReviewStage, commentId: string | null, lens: string | null, commentsByLens: number[], consistency: boolean, provider: ConsistencyProvider | null, fallback: boolean,
+export interface ReviewProgress { workId: string, branchId: string, stage: ReviewStage, commentId: string | null, lens: string | null, commentsByLens: number[],
 /**
- * The run is the check's copy-editing pass.
+ * Which of the kit's readings this is, when the author asked for one.
  */
-copyedit: boolean,
+reading: string | null, provider: ConsistencyProvider | null, fallback: boolean,
 /**
  * The run is the independent second reading before a part is approved.
  */
@@ -2478,9 +3132,13 @@ comments: number, reason: SecondReadingSkip | null, date: string, }
 
 export interface SecondReadingState {
 /**
- * «Segunda lectura antes de aprobar» is on.
+ * «Segunda lectura antes de aprobar» is on: what the author chose or, until she does, whether two models are connected.
  */
 enabled: boolean,
+/**
+ * The models connected now.
+ */
+connected: Model[],
 /**
  * The model that would read now; none when no model is connected.
  */
@@ -2490,11 +3148,95 @@ reader: Model | null,
  */
 writer: Model | null, sameModel: boolean,
 /**
- * What the log says of the part's present text; none when no reading was made or skipped since it last changed.
+ * What the log says of the whole of the part's present text; none when no reading was made or skipped since it last changed.
  */
 record: SecondReadingRecord | null, }
 
-export type HealthFinding = { "kind": "missingFile", path: string, } | { "kind": "malformedRoot", path: string, } | { "kind": "brokenLink", rootId: string, rootName: string, target: string, editable: boolean, } | { "kind": "aliasInName", alias: string,
+export interface SecondReadingRequest { trigger: SecondReadingTrigger,
+/**
+ * The model she asks for by name: the one that could not finish, again, or the other one. None for the one that did not
+ * write the draft.
+ */
+model: Model | null, }
+
+export interface SecondReadingRun { trigger: SecondReadingTrigger, reader: Model,
+/**
+ * The model that wrote the part's accepted draft, when an AI did.
+ */
+writer: Model | null,
+/**
+ * The reader was the only model connected.
+ */
+alone: boolean,
+/**
+ * It reads only what the author has just accepted, not the whole part.
+ */
+passage: boolean,
+/**
+ * When it took the text it reads, in ISO 8601.
+ */
+at: string,
+/**
+ * How many paragraphs are not the ones it took.
+ */
+changed: number,
+/**
+ * The kit's readings it is made of, in order; none when the kit has none.
+ */
+readings: string[],
+/**
+ * How many of them have ended.
+ */
+done: number,
+/**
+ * How many comments say what it has found.
+ */
+comments: number,
+/**
+ * How it ended; none while it goes on.
+ */
+ended: ReviewStage | null,
+/**
+ * When the usage limit that stopped it is lifted, in seconds since 1970, when the model said.
+ */
+resetAt: number | null, }
+
+export interface ReadingRequest {
+/**
+ * Which of the kit's readings, in the order they are made.
+ */
+readings: string[],
+/**
+ * The text the author sees, so that nothing else is read.
+ */
+revision: string,
+/**
+ * The passage to read, or none for the whole part.
+ */
+selection: ReviewSelection | null,
+/**
+ * The model to carry on with when another one stopped, from the reading it stopped in; none for the one
+ * Settings gives each task.
+ */
+model: Model | null, }
+
+export interface ReadingDone { id: string, comments: number, }
+
+export interface LastReading {
+/**
+ * When the latest reading ended, in ISO 8601.
+ */
+at: string,
+/**
+ * The readings of that same text, in the order they were made.
+ */
+readings: ReadingDone[],
+/**
+ * How many paragraphs are not the ones that were read.
+ */
+changed: number, }
+
+export type HealthFinding = { "kind": "missingFile", path: string, } | { "kind": "malformedRoot", path: string, } | { "kind": "unreadable", place: PlaceKind, id: string, title: string, } | { "kind": "brokenLink", rootId: string, rootName: string, target: string, editable: boolean, } | { "kind": "aliasInName", alias: string,
 /**
  * The root that declares the alias, by its name and its id.
  */
@@ -2592,9 +3334,149 @@ groupSpan: GroupSpan | null, partLabel: string, types: MetricType[], pairs: Root
 /**
  * The words and phrases the author tracks, as chosen in the space.
  */
-crutchWords: string[], }
+crutchWords: string[],
+/**
+ * Métricas as the page draws it.
+ */
+board: MetricsBoard, }
 
 export interface MetricsDraft { branchId: string, base: string, edits: BlockEdit[], }
+
+export interface MetricsBoard {
+/**
+ * The parts that have text, in reading order.
+ */
+columns: BoardColumn[],
+/**
+ * What the columns sit in, in order, each over as many columns as it holds. Empty when they sit in nothing.
+ */
+groups: ColumnGroup[],
+/**
+ * The roots the text names, the people first, the most named first within each type.
+ */
+rows: BoardRow[], questions: Question[],
+/**
+ * How many questions the author set aside that would still be asked.
+ */
+setAside: number,
+/**
+ * The names two roots share whose mentions are counted for neither until the author says whose they are.
+ */
+sharedNames: SharedName[],
+/**
+ * The parts that could not be read.
+ */
+unread: BoardPart[],
+/**
+ * The parts with no text yet, in reading order.
+ */
+unwritten: BoardPart[], }
+
+export interface BoardPart { id: string,
+/**
+ * The head of its column: «V», «8 III».
+ */
+short: string,
+/**
+ * How a sentence names it: «8 (III)», «Víspera · Theo».
+ */
+place: string,
+/**
+ * Its full name, with whose it is: «7 (II) · Iris».
+ */
+name: string,
+/**
+ * The day it is planned for, when it has one.
+ */
+planned: string | null, }
+
+export interface BoardColumn { part: BoardPart, status: BranchStatus | null, minutes: number, paragraphs: PartParagraph[],
+/**
+ * The stretches of paragraphs that sound the same, as positions from 0 in `paragraphs`.
+ */
+level: LevelStretch[],
+/**
+ * Whether the author said the even pace of this part is on purpose.
+ */
+levelKept: boolean,
+/**
+ * The percentage of paragraphs in which someone speaks.
+ */
+spokenShare: number,
+/**
+ * The most paragraphs in a row in which nobody speaks.
+ */
+silence: number,
+/**
+ * The watched phrases that appear and the most repeated words, without the ones not to count.
+ */
+words: PartWord[], }
+
+export interface LevelStretch { first: number, last: number, }
+
+export interface ColumnGroup { label: string, columns: number, }
+
+export interface BoardRow { id: string, typeId: string, name: string,
+/**
+ * Its name and aliases, to mark them in a sentence.
+ */
+names: string[], icon: string | null,
+/**
+ * Whether it is someone: a type relationships are between.
+ */
+person: boolean,
+/**
+ * How many times it is named in each column.
+ */
+counts: number[], }
+
+export type QuestionKind = "gone" | "once" | "apart";
+
+export interface NamedRoot { id: string, name: string, }
+
+export interface Question { key: string, fact: string, kind: QuestionKind, roots: NamedRoot[],
+/**
+ * The column of the last part it appeared in; none for two who never met.
+ */
+column: number | null,
+/**
+ * How many written parts came after it.
+ */
+missed: number, }
+
+export interface SharedMention { partId: string, place: string,
+/**
+ * Its block, to open it in the text.
+ */
+block: number,
+/**
+ * Its paragraph, counted from 1 among those with text.
+ */
+paragraph: number, sentence: string, }
+
+export interface SharedName {
+/**
+ * The name as a root declares it.
+ */
+name: string,
+/**
+ * The name as it is compared: what is said to be someone's.
+ */
+key: string, roots: NamedRoot[],
+/**
+ * Whether all of them are people.
+ */
+people: boolean, mentions: SharedMention[], }
+
+export interface PartParagraph { block: number,
+/**
+ * The words of its sentences, on average.
+ */
+words: number, spoken: boolean, opening: string, }
+
+export interface PartWord { word: string, count: number, paragraphs: number[], tracked: boolean, }
+
+export type AsideChange = { "kind": "question", key: string, fact: string, } | { "kind": "showQuestion", key: string, } | { "kind": "showQuestions" } | { "kind": "level", part: string, on: boolean, } | { "kind": "word", word: string, on: boolean, } | { "kind": "name", name: string, root: string | null, };
 
 export interface UnknownNameCard {
 /**
@@ -2651,6 +3533,10 @@ replaces: string | null,
  * How the replaced version was told.
  */
 retiredPhrases: string[],
+/**
+ * The places the author said already tell it right, as `file#phrase`.
+ */
+kept: string[],
 /**
  * Whether the decision itself was retired: it is no longer watched.
  */
@@ -2726,9 +3612,21 @@ decision: string | null,
  */
 replaces: string | null,
 /**
- * How the replaced version was told: the phrases Comprobar looks for.
+ * How the replaced version was told: the phrases Revisar looks for.
  */
 phrases: string[],
+/**
+ * The places the author said already tell it right, as `file#phrase`.
+ */
+kept: string[],
+/**
+ * The passage as it read, when Vivarium noted a revision.
+ */
+before: string | null,
+/**
+ * The passage as it reads now, when Vivarium noted a revision.
+ */
+after: string | null,
 /**
  * The state the author gave it, as written.
  */
@@ -3138,9 +4036,37 @@ words: string[],
 /**
  * Capitalised words the check no longer offers as names in this work.
  */
-names: string[], }
+names: string[],
+/**
+ * Whether misspellings are underlined in this work, when its author said otherwise than the space does.
+ */
+underline: boolean | null, }
 
-export type IgnoreEdit = { "kind": "word", word: string, } | { "kind": "name", word: string, } | { "kind": "restore", word: string, };
+export type IgnoreEdit = { "kind": "word", word: string, } | { "kind": "name", word: string, } | { "kind": "restore", word: string, } | { "kind": "underline", on: boolean, };
+
+export interface WordEntry {
+/**
+ * The word the dictionary found, which may be another form of the one asked.
+ */
+word: string,
+/**
+ * Its first sense, without examples.
+ */
+definition: string, }
+
+export type LookUpIn = "dictionary" | "web";
+
+export type EditAction = "cut" | "copy" | "paste";
+
+export interface PasteOffer {
+/**
+ * Words, which every text and field takes.
+ */
+words: boolean,
+/**
+ * A picture or a file, which only a text with blocks takes.
+ */
+files: boolean, }
 
 export interface StyleWork {
 /**
@@ -3560,9 +4486,13 @@ early: number | null, } | { "kind": "completed", day: WhereDay, branch: Opening,
  */
 last: string, } | { "kind": "decided", day: WhereDay, title: string,
 /**
- * Who decided it, when the entry says.
+ * Who decided it, when the entry says; with several, when they all say the same.
  */
-by: string | null, };
+by: string | null,
+/**
+ * What each one decided, when several of that day begin with the same words and share the title.
+ */
+each: string[], };
 
 export interface Since { from: WhereDay, items: SinceItem[], }
 
@@ -4262,7 +5192,11 @@ export interface RootKnowledge { groupId: string, label: string, parentLabel: st
 /**
  * Whether the root is itself what others know, so that the lists say who knows it.
  */
-declares: boolean, knows: KnowledgeFact[], unaware: KnowledgeFact[], }
+declares: boolean, knows: KnowledgeFact[], unaware: KnowledgeFact[],
+/**
+ * Who only suspects it (or what the root only suspects): not knowing.
+ */
+suspects: KnowledgeFact[], }
 
 export interface MapGroup { id: string, label: string, trail: string,
 /**
@@ -4280,7 +5214,11 @@ hasMentions: boolean, }
 
 export type MapKnowledge = "unknown" | "draft" | "known";
 
-export interface MapFact { rootId: string, name: string, typeId: string, state: MapKnowledge, }
+export interface MapFact { rootId: string, name: string, typeId: string, state: MapKnowledge,
+/**
+ * Whether the root only suspects it: `state` then says whether the suspicion is firm or in a draft.
+ */
+suspects: boolean, }
 
 export interface MapNode { root: RootSummary, facts: MapFact[], mentions: number, groups: number,
 /**
@@ -4918,6 +5856,170 @@ export interface StorySetups {
  */
 supported: boolean, items: SetupItem[], }
 
+export interface AdditionRoot { id: string, name: string, typeId: string, aliases: string[], }
+
+export interface AdditionSaved { rootId: string, name: string,
+/**
+ * The field or heading that holds them; empty for an alias.
+ */
+field: string, }
+
+export interface AdditionSource {
+/**
+ * The document of the work they come from; none for a conversation with no part open.
+ */
+document: string | null,
+/**
+ * The words, as they were selected (the caption, for a whole block).
+ */
+words: string,
+/**
+ * The block of the open part that is kept whole (an image, a table, a link).
+ */
+blockId: string | null,
+/**
+ * Whether the AI proposed them and the author accepts them.
+ */
+fromAi: boolean,
+/**
+ * What a source that is no branch is called (a canon document).
+ */
+title: string | null, }
+
+export interface AdditionOptions { roots: AdditionRoot[],
+/**
+ * The roots named near the words, nearest first.
+ */
+near: string[],
+/**
+ * The roots words were last kept in, the newest first.
+ */
+recent: string[],
+/**
+ * What the source is called, «8 (III)».
+ */
+source: string | null,
+/**
+ * Whether the source is a part that is not published.
+ */
+draft: boolean, saved: AdditionSaved | null,
+/**
+ * How many times the words stand in the work.
+ */
+occurrences: number, }
+
+export interface AdditionField {
+/**
+ * The kit's key, or `own:<label>` for one of the author's own fields.
+ */
+key: string, label: string,
+/**
+ * What it says today.
+ */
+value: string | null, }
+
+export interface AdditionTarget { fields: AdditionField[],
+/**
+ * «Alguien se entera aquí», for a type that keeps who knows it.
+ */
+learns: string | null,
+/**
+ * Who can learn it.
+ */
+knowers: AdditionRoot[],
+/**
+ * «Escena juntas», for a type that relates two roots.
+ */
+together: string | null, }
+
+export type AdditionAs = { "kind": "alias" } | { "kind": "field", key: string, } | { "kind": "quote" } | { "kind": "learns", who: string, suspects: boolean, } | { "kind": "together" };
+
+export type Resolution = "replace" | "both";
+
+export interface AdditionRequest { source: AdditionSource, rootId: string, keep: AdditionAs,
+/**
+ * The words to save, which the author may have shortened.
+ */
+text: string, resolution: Resolution | null, }
+
+export interface NewRootRequest { source: AdditionSource, name: string, typeId: string,
+/**
+ * Whether the selected words are another name of it.
+ */
+alias: boolean, }
+
+export type AdditionOutcome = { "kind": "added", id: string, rootId: string, name: string, } | { "kind": "saved", rootId: string, name: string, field: string, } | { "kind": "conflict", field: string, existing: string,
+/**
+ * Where what it says comes from, when its footnote tells.
+ */
+existingFrom: string | null, };
+
+export interface PartAddition { id: string, words: string, rootId: string, name: string, field: string, saved: string, }
+
+export interface RootFact {
+/**
+ * The heading it sits under: a field's name, the quotes or empty.
+ */
+heading: string, text: string,
+/**
+ * The footnote's label: what tells its blocks apart in the root's text.
+ */
+label: string, quoted: boolean,
+/**
+ * What the link to its source says, and the part it goes to when that is one.
+ */
+source: string, document: string | null, draft: boolean, fromAi: boolean, }
+
+export interface KnowsMoment { id: string,
+/**
+ * «8 (III)».
+ */
+label: string,
+/**
+ * The outermost branch it sits in, and its number or name, for the bar.
+ */
+groupId: string, group: string, published: boolean, }
+
+export interface KnowsPerson { id: string, name: string, }
+
+export type KnowsState = "unaware" | "suspects" | "knows";
+
+export interface LaterKnows { label: string, suspects: boolean, }
+
+export interface KnowsCell { who: string, state: KnowsState,
+/**
+ * The part since when, and its name; none from the start.
+ */
+sinceId: string | null, since: string | null,
+/**
+ * Whether it comes from a part that is not published.
+ */
+draft: boolean,
+/**
+ * The sentence it comes from, when the secret keeps it.
+ */
+sentence: string | null, later: LaterKnows | null, }
+
+export interface KnowsSecret { id: string, name: string,
+/**
+ * The first words of its text.
+ */
+summary: string,
+/**
+ * One per person, in the columns' order.
+ */
+cells: KnowsCell[], }
+
+export interface WhoKnows { moments: KnowsMoment[],
+/**
+ * The part it stands at the end of; none in a work with no parts yet.
+ */
+moment: string | null, people: KnowsPerson[], secrets: KnowsSecret[],
+/**
+ * Old notebook entries about it, shown read-only until the author removes them.
+ */
+notes: NotebookEntry[], }
+
 export type RootFault = "missingType" | "unreadable";
 
 export interface NewRelation {
@@ -5411,7 +6513,7 @@ export interface ToneRuleView {
  */
 text: string,
 /**
- * How many findings Comprobar reports for it across the work's parts, when the rule names a check it makes.
+ * How many findings Revisar reports for it across the work's parts, when the rule names a check it makes.
  */
 count: number | null, }
 
@@ -5447,7 +6549,7 @@ heads: ToneHeadView[],
  */
 yes: ToneListView | null,
 /**
- * What it never does, each with what Comprobar finds of it.
+ * What it never does, each with what Revisar finds of it.
  */
 never: ToneListView | null,
 /**
@@ -5795,6 +6897,10 @@ eveNarrator: string | null,
  */
 units: OutlineUnit[],
 /**
+ * What the outline says it tells: the first paragraph of its section.
+ */
+summary: string,
+/**
  * Where each line appears in it.
  */
 marks: OutlineMark[], }
@@ -5846,6 +6952,18 @@ title: string,
 rules: OutlineRuleView[], }
 
 export interface OutlineView {
+/**
+ * Who a unit can be told by.
+ */
+people: OutlineVoice[],
+/**
+ * What the author places at stations when she adds a thread: the kit's first line type, when it has one.
+ */
+threadType: OutlineThreadType | null,
+/**
+ * What a thread does at a station, from the lightest to the key moment.
+ */
+markWords: string[],
 /**
  * What the work calls its outline: the author's name for it, or the kit's («Escaleta», «Índice»).
  */
@@ -5992,6 +7110,138 @@ name: string,
  * The kit's name, which an empty name goes back to.
  */
 kitName: string, }
+
+export interface OutlineVoice {
+/**
+ * The root.
+ */
+root: string,
+/**
+ * Its name.
+ */
+name: string, }
+
+export interface OutlineThreadType {
+/**
+ * The root type.
+ */
+id: string,
+/**
+ * Its name, as the kit writes it.
+ */
+label: string, }
+
+export type OutlineChange = { "kind": "summary",
+/**
+ * The unit.
+ */
+branch: string,
+/**
+ * The sentence.
+ */
+text: string, } | { "kind": "narrator",
+/**
+ * The unit.
+ */
+branch: string,
+/**
+ * Their name.
+ */
+name: string, } | { "kind": "move",
+/**
+ * The branch.
+ */
+branch: string,
+/**
+ * Where to.
+ */
+action: BranchMove, } | { "kind": "day",
+/**
+ * The unit.
+ */
+branch: string,
+/**
+ * The day, as `YYYY-MM-DD`.
+ */
+day: string,
+/**
+ * The move it belongs to.
+ */
+after: string | null, } | { "kind": "addUnit",
+/**
+ * The group or station it goes into.
+ */
+parent: string,
+/**
+ * The unit it goes before.
+ */
+before: string | null, } | { "kind": "addStation" } | { "kind": "station",
+/**
+ * The station.
+ */
+station: string,
+/**
+ * Its name; empty takes it away.
+ */
+name: string | null,
+/**
+ * What it tells; empty takes the paragraph away.
+ */
+summary: string | null,
+/**
+ * The day it starts on, as `YYYY-MM-DD`.
+ */
+day: string | null, } | { "kind": "duplicate",
+/**
+ * The station.
+ */
+station: string, } | { "kind": "remove",
+/**
+ * The station.
+ */
+station: string, } | { "kind": "thread",
+/**
+ * Its name.
+ */
+name: string,
+/**
+ * Where it is.
+ */
+marks: ThreadAt[], } | { "kind": "scheme",
+/**
+ * The stations.
+ */
+stations: SchemeStation[], };
+
+export interface ThreadAt {
+/**
+ * The station.
+ */
+station: string,
+/**
+ * How much.
+ */
+strength: number, }
+
+export interface SchemeStation {
+/**
+ * Its name.
+ */
+name: string,
+/**
+ * What happens in each of its units.
+ */
+units: string[], }
+
+export interface OutlineReceipt {
+/**
+ * The branch the change made or moved.
+ */
+id: string | null,
+/**
+ * What «Deshacer» takes back, when the change can be.
+ */
+undo: string | null, }
 
 export type PresenceScope = { "kind": "relation",
 /**
@@ -6304,7 +7554,11 @@ navigator: number,
 /**
  * The panel on the right: the chat, the comments and the versions.
  */
-panel: number, }
+panel: number,
+/**
+ * Whether the list of conversations stands beside the chat, in the whole window and in a panel wide enough, or she folded it.
+ */
+conversations: boolean, }
 
 export type SkillMode = "always" | "whenNeeded" | "never";
 
@@ -6354,7 +7608,15 @@ export interface SpellingRange { start: number, end: number, word: string, }
 
 export interface SpellingResult { id: string, ranges: SpellingRange[], }
 
-export interface SpellingCheck { context: string, enabled: boolean, results: SpellingResult[], }
+export interface SpellingCheck { context: string,
+/**
+ * Whether the text is checked at all.
+ */
+enabled: boolean,
+/**
+ * Whether what is found is underlined in the text: a work can be checked and stay without underlines.
+ */
+underlined: boolean, results: SpellingResult[], }
 
 export interface ListenSettings { voice: string | null, speed: number, }
 
@@ -6371,6 +7633,8 @@ export type DictationModel = { "kind": "absent", total: number, } | { "kind": "p
 export type DictationFailure = "noModel" | "permissionDenied" | "noMicrophone" | "failed";
 
 export type DictationEvent = { "kind": "listening" } | { "kind": "transcribing" } | { "kind": "level", level: number, } | { "kind": "otherLanguage", language: string, } | { "kind": "text", text: string, } | { "kind": "failed", reason: DictationFailure, };
+
+export type ConversationChange = { "kind": "rename", title: string, } | { "kind": "pin", pinned: boolean, };
 
 export interface ChatBranch { id: string, label: string, }
 
@@ -6432,7 +7696,11 @@ selected: string | null,
  */
 near: string | null, }
 
-export interface ChatTurn { id: string, branch: ChatBranch, quote: string | null, question: string, model: string | null, reading: string[], answer: string, stage: ChatStage, resetAt: number | null, proposals: ChatProposal[], branchProposals: string[],
+export interface ChatTurn { id: string,
+/**
+ * The part the question is about, or none when it is about the whole work.
+ */
+branch: ChatBranch | null, quote: string | null, question: string, model: string | null, reading: string[], answer: string, stage: ChatStage, resetAt: number | null, proposals: ChatProposal[], branchProposals: string[],
 /**
  * What the engine sent with this turn's question: the fixed layer's pieces and «dónde estás».
  */
@@ -6451,9 +7719,17 @@ export interface Conversation { id: string, title: string, updatedAt: string,
 /**
  * The model the author moved this conversation to; without it, the chat task's model answers.
  */
-model: Model | null, turns: ChatTurn[], }
+model: Model | null,
+/**
+ * Whether the author keeps it on top of the list.
+ */
+pinned?: boolean, turns: ChatTurn[], }
 
-export type ChatRequest = { "kind": "send", conversationId: string | null, branchId: string, text: string, selection: ReviewSelection | null,
+export type ChatRequest = { "kind": "send", conversationId: string | null,
+/**
+ * The open part the question is about, or none when it is about the whole work.
+ */
+branchId: string | null, text: string, selection: ReviewSelection | null,
 /**
  * Moves the conversation to this model, from this question on.
  */

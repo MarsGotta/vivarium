@@ -21,6 +21,8 @@
 // Corrected for calendar-1 (the plan of 2026-12-12 brings a «Calendario» view beside Cronología): the title bar shows the working «Calendario»
 // action, so it may follow the crumb.
 //
+// Corrected for the board of 24 December (PropBarra, PropEstados): Revisar replaces Comprobar in the bar and in the panel's words.
+//
 // The drawing is design/canvas/SinIA.dc.html, rendered in WebKit at 1440×900 for the regions' sizes and
 // the place of the window controls. The copy below is the scenario's, which is the drawing's.
 import assert from 'node:assert/strict';
@@ -35,7 +37,8 @@ const EXPECTED = {
   // shown once that change ships, so it may follow the crumb; norm-9's own check requires it and measures it.
   // Publish-3 and publish-12 add the mark action while the part is a draft.
   // Maps-6 and metrics-6 bring both work views from BarraTitulo.dc.html.
-  titleBarMay: ['Revisar', 'Borrador', 'Comprobar', 'Marcar como publicada'],
+  // PropBarra (24 December): the views of the tree, then one «Revisar» where the bar had «Revisar» and «Comprobar».
+  titleBarMay: ['Mapa', 'Métricas', 'Revisar', 'Borrador', 'Marcar como publicada'],
   // Copy-1 opens the publishing menu through the button drawn in BarraTitulo.dc.html.
   // Corrected for docs-6: the title bar draws the buttons that hide and show the navigator and the panel, and they work.
   titleBarRequired: ['Revisar', 'Borrador', 'Más acciones del ciclo', 'Mostrar u ocultar el lateral (⌃⌘S)', 'Ocultar el panel (⌥⌘0)'],
@@ -45,7 +48,7 @@ const EXPECTED = {
   title: 'Parte (II)',
   badge: 'Borrador',
   // The workspace audit (item 8) brings SinIA's "Conectar una IA" under the text, as the drawing has it.
-  panel: ['Chat', 'Comentarios', 'Escribes sin IA', 'El editor, las raíces, el mapa y la fase sin IA de Comprobar funcionan igual. Para idear y revisar, conecta Claude o Codex.', 'Conectar'],
+  panel: ['Chat', 'Comentarios', 'Escribes sin IA', 'El editor, las raíces, el mapa y lo que Revisar mira sin IA funcionan igual. Para idear y revisar, conecta Claude o Codex.', 'Conectar'],
   // Corrected for the 13 December Salud (REVISION2 S14; writing-18 says the screen shows no project health): Tidewater never had
   // documents, so nothing asks to be put right and the status bar shows no «Salud: revisar».
   statusBar: ['Guardado', 'Sin IA'],

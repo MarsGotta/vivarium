@@ -182,9 +182,9 @@ test('types-titles-and-numbers-8 · a type of her own that is published can be p
 
 test('types-titles-and-numbers-9 · the metrics columns follow the type that groups', () => withWork(async ({ browser }) => {
   await openView(browser, 'Métricas');
-  // R82 of the design review: the header names the groups the strip spans, «Capítulos 1 a 14», and «Episodio 3» for one.
-  const header = await eventually(() => browser.execute(() => document.querySelectorAll('vv-metrics-pane [role=columnheader]')[2]?.textContent.trim() ?? ''), Boolean, { message: 'the column header of the metrics' });
-  assert.match(header, /^Episodios? \d/, `the episode is the type that groups, so it names the columns: ${header}`);
+  // E72, Metricas.dc.html: each column is a part, and what groups them is named over them.
+  const header = await eventually(() => browser.execute(() => document.querySelector('vv-metrics-grid .group')?.textContent.trim() ?? ''), Boolean, { message: 'what the columns sit in' });
+  assert.match(header, /Episodio 3|^3 /, `the episode is the type that groups, so it names the columns: ${header}`);
   assert.doesNotMatch(header, /Cap/, header);
 }, {
   additions: [['roots', ROOTS]],

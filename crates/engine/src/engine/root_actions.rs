@@ -355,7 +355,7 @@ impl Engine {
                 found.chat.extend(open.map(|proposal| ChatRootProposal {
                     conversation_id: conversation.id.clone(),
                     proposal: proposal.clone(),
-                    draft: !published(&turn.branch.id),
+                    draft: turn.part().is_some_and(|part| !published(part)),
                 }));
             }
         }

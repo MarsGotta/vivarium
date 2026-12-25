@@ -7,8 +7,8 @@ use tauri::{AppHandle, State};
 use vivarium_engine::{ApiError, ErrorCode};
 use vivarium_engine::{
     Appearance, ClaudeStatus, CodexStatus, DictationModel, DictationSettings, Engine, EngineError,
-    LayoutSettings, ModelSettings, SkillInfo, SkillMode, SpaceStatus, TextSettings, VoicePart,
-    VoiceView,
+    LayoutSettings, ModelSettings, SkillInfo, SkillMode, SpaceStatus, TextSettings, VoiceAction,
+    VoiceSentence, VoiceVersion, VoiceView,
 };
 
 area! {
@@ -16,6 +16,7 @@ area! {
     models,
     text_settings,
     layout_settings,
+    recent_blocks,
     skills,
     set_skill_mode,
     set_skill_hidden,
@@ -25,7 +26,12 @@ area! {
     voice,
     set_voice_polish,
     mark_voice,
-    edit_voice,
+    change_voice,
+    undo_voice,
+    voice_history,
+    voice_sentences,
+    decline_voice,
+    bring_voice,
     dictation_settings,
     dictation_model,
     dictation_download,
@@ -79,6 +85,12 @@ async fn layout_settings(
     next: Option<LayoutSettings>,
 ) -> Reply<LayoutSettings> {
     blocking(&engine, move |engine| engine.layout_settings(next)).await
+}
+
+/// The blocks the author inserted last, the newest first; `used` is the one they have just inserted.
+#[tauri::command]
+async fn recent_blocks(engine: State<'_, Engine>, used: Option<String>) -> Reply<Vec<String>> {
+    blocking(&engine, move |engine| engine.recent_blocks(used)).await
 }
 
 /// The skills in the author space, each with the mode the author gave it.
@@ -146,21 +158,57 @@ async fn mark_voice(
     .await
 }
 
-/// Edits the current voice's traits, or what the ideal voice declares, by hand.
+/// Makes one change to the voice of a kind of writing.
 #[tauri::command]
-async fn edit_voice(
+async fn change_voice(
     engine: State<'_, Engine>,
-    ideal: bool,
-    text: String,
-    kind: Option<String>,
-) -> Reply<()> {
-    let part = if ideal {
-        VoicePart::Ideal
-    } else {
-        VoicePart::Current
+    kind: String,
+    action: VoiceAction,
+) -> Reply<VoiceView> {
+    blocking(&engine, move |engine| engine.change_voice(&kind, action)).await
+}
+
+/// Undoes the last change made to the voice.
+#[tauri::command]
+async fn undo_voice(engine: State<'_, Engine>) -> Reply<VoiceView> {
+    blocking(&engine, move |engine| engine.undo_voice()).await
+}
+
+/// The versions of a trait.
+#[tauri::command]
+async fn voice_history(
+    engine: State<'_, Engine>,
+    kind: String,
+    name: String,
+) -> Reply<Vec<VoiceVersion>> {
+    blocking(&engine, move |engine| engine.voice_history(&kind, &name)).await
+}
+
+/// The sentences of the space's parts that hold what is being looked for.
+#[tauri::command]
+async fn voice_sentences(engine: State<'_, Engine>, query: String) -> Reply<Vec<VoiceSentence>> {
+    blocking(&engine, move |engine| engine.voice_sentences(&query)).await
+}
+
+/// Remembers that a proposal is not the author's.
+#[tauri::command]
+async fn decline_voice(engine: State<'_, Engine>, text: String) -> Reply<()> {
+    blocking(&engine, move |engine| engine.decline_voice(&text)).await
+}
+
+/// Starts the current voice from a document the author chooses; `false` when they choose none.
+#[tauri::command]
+async fn bring_voice(app: AppHandle, engine: State<'_, Engine>, kind: String) -> Reply<bool> {
+    let picked = author_folder::pick_document(&app, "VIVARIUM_DEBUG_PICK_VOICE")
+        .await
+        .map_err(|error| EngineError::Io(error.to_string()).to_api())?;
+    let Some(source) = picked else {
+        return Ok(false);
     };
     blocking(&engine, move |engine| {
-        engine.edit_voice(part, &text, kind.as_deref())
+        engine
+            .bring_voice(&kind, std::path::Path::new(&source))
+            .map(|()| true)
     })
     .await
 }

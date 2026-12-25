@@ -4,10 +4,10 @@
 // engine's unit. The one place that turns such an offset into a position of the document and back.
 import type { Node as ProseNode } from '@tiptap/pm/model';
 import { PARAGRAPH } from '../rules/blocks';
-import { BULLET_LIST, CODE_BLOCK, HEADING, ORDERED_LIST, QUOTE, TABLE, TASK_LIST } from '../rules/rich';
+import { BULLET_LIST, CODE_BLOCK, DETAILS, HEADING, ORDERED_LIST, QUOTE, TABLE, TASK_LIST } from '../rules/rich';
 
 /** The top-level blocks that hold more than one text. */
-const CONTAINERS: ReadonlySet<string> = new Set([BULLET_LIST, ORDERED_LIST, TASK_LIST, QUOTE, TABLE]);
+const CONTAINERS: ReadonlySet<string> = new Set([BULLET_LIST, ORDERED_LIST, TASK_LIST, QUOTE, TABLE, DETAILS]);
 
 /** One text of a block: where it starts in the block's words and in the document, and how long it is. */
 export interface Line {
@@ -23,7 +23,7 @@ export interface BlockWords {
   readonly lines: readonly Line[];
 }
 
-/** Whether a top-level node holds words that are marked: a paragraph, a heading, a list, a quote or a table. Code and read-only blocks do not. */
+/** Whether a top-level node holds words that are marked: a paragraph, a heading, a list, a quote, a table or a folding block. Code and read-only blocks do not. */
 export function hasWords(node: ProseNode): boolean {
   const name = node.type.name;
   return name === PARAGRAPH || name === HEADING || CONTAINERS.has(name);

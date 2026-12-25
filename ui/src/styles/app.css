@@ -158,20 +158,144 @@ vv-root {
 
 .vv-prose ul[data-type='taskList'] { list-style: none; padding-left: 0.2em; }
 
+/* A list of tasks is a tool of the author's, in the interface's own letter (InsertarBloques «Listas y tareas»). */
+.vv-prose ul[data-type='taskList'] {
+  font-family: var(--vv-font-ui);
+  font-size: 14px;
+  line-height: 22px;
+}
+
 .vv-prose ul[data-type='taskList'] li {
   display: flex;
-  gap: 0.5em;
+  gap: 8px;
   align-items: baseline;
 }
+
+.vv-prose ul[data-type='taskList'] li > div > p { margin: 0 0 8px; }
+.vv-prose .vv-work ul[data-type='taskList'] > li:last-child > div > p:last-child { margin-bottom: 0; }
+.vv-prose ul[data-type='taskList'] li[data-checked='true'] > div > p { color: var(--vv-ink-3); }
 
 .vv-prose ul[data-type='taskList'] li > label { flex: none; }
 .vv-prose ul[data-type='taskList'] li > div { flex: 1; }
 
 .vv-prose blockquote {
   margin: 0 0 1em;
-  padding-left: 1em;
-  border-left: 3px solid var(--vv-moss-4);
+  padding-left: 14px;
+  border-left: 3px solid var(--vv-line-2);
   color: var(--vv-ink-2);
+  font-style: italic;
+}
+
+/* Emphasis inside what is already in italics stands upright. */
+.vv-prose blockquote em { font-style: normal; }
+.vv-prose blockquote > :last-child { margin-bottom: 0; }
+
+/* A notice: a line that must not be missed, on moss (InsertarBloques «Desplegable y aviso»). */
+.vv-prose blockquote[data-notice] {
+  position: relative;
+  padding: 12px 14px 12px 40px;
+  border-left: 0;
+  border-radius: 10px;
+  background: var(--vv-moss-wash);
+  color: var(--vv-ink);
+  font-family: var(--vv-font-ui);
+  font-size: 13px;
+  font-style: normal;
+  line-height: 20px;
+}
+
+.vv-prose blockquote[data-notice] em { font-style: italic; }
+
+.vv-prose blockquote[data-notice]::before {
+  content: '';
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  width: 16px;
+  height: 16px;
+  background: var(--vv-moss);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4'/%3E%3Cpath d='M12 8h.01'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* A folding block: its line in sight, and what it folds under it. */
+.vv-prose .vv-fold {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 0 6px;
+  margin: 0 0 1em;
+  font-family: var(--vv-font-ui);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.vv-prose .vv-fold-toggle {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--vv-ink-2);
+  cursor: pointer;
+}
+
+.vv-prose .vv-fold-toggle ki-icon { width: 14px; height: 14px; }
+.vv-prose .vv-fold-line { font-weight: 600; min-height: 22px; }
+.vv-prose .vv-fold-line:empty::before,
+.vv-prose .vv-fold-line:has(> br:only-child)::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--vv-ink-3);
+  pointer-events: none;
+}
+
+.vv-prose .vv-fold-body { padding-top: 4px; color: var(--vv-ink-2); }
+.vv-prose .vv-fold-body > p { margin: 0 0 6px; }
+.vv-prose .vv-fold-body > :last-child { margin-bottom: 0; }
+.vv-prose .vv-fold:not([data-open]) .vv-fold-body { display: none; }
+
+/* What is not published says so in a part: the block stands in a card with its line at the top right (InsertarEstados). */
+.vv-prose .vv-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 4px;
+  margin: 0 0 1em;
+  padding: 12px 14px;
+  border: 1px solid var(--vv-line);
+  border-radius: 10px;
+  background: var(--vv-raised);
+}
+
+.vv-prose .vv-work.vv-work > * {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.vv-prose .vv-work::before {
+  content: '';
+  grid-row: 1;
+  grid-column: 1;
+  align-self: center;
+  justify-self: end;
+  width: 13px;
+  height: 13px;
+  background: var(--vv-ink-3);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49'/%3E%3Cpath d='M14.084 14.158a3 3 0 0 1-4.242-4.242'/%3E%3Cpath d='M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143'/%3E%3Cpath d='m2 2 20 20'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.vv-prose .vv-work::after {
+  content: attr(data-work);
+  grid-row: 1;
+  grid-column: 2;
+  color: var(--vv-ink-3);
+  font-family: var(--vv-font-ui);
+  font-size: 12px;
+  line-height: 16px;
 }
 
 .vv-prose table {
@@ -179,17 +303,21 @@ vv-root {
   margin: 0 0 1em;
   width: 100%;
   table-layout: fixed;
+  font-family: var(--vv-font-ui);
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .vv-prose th,
 .vv-prose td {
-  border: 1px solid var(--vv-line-2);
-  padding: 0.3em 0.6em;
+  padding: 9px 12px 9px 0;
+  border-top: 1px solid var(--vv-line);
   vertical-align: top;
   text-align: left;
 }
 
-.vv-prose th { background: var(--vv-panel); font-weight: 600; }
+.vv-prose tr:first-child > th { padding-block: 8px; border-top: 0; }
+.vv-prose th { color: var(--vv-ink-3); font-size: 12px; font-weight: 600; }
 .vv-prose td > p,
 .vv-prose th > p { margin: 0; }
 .vv-prose .selectedCell { background: var(--vv-moss-wash); }
@@ -216,21 +344,70 @@ vv-root {
 .vv-prose s { color: var(--vv-ink-2); }
 .vv-prose a.vv-link { color: var(--vv-moss-ink); text-decoration: underline; text-underline-offset: 2px; cursor: text; }
 
-.vv-table-tools {
-  position: fixed;
+/* Under a table, what makes it bigger; while the cursor is in it, also what makes it smaller (InsertarBloques «Tabla»). */
+.vv-prose .vv-table { margin: 0 0 1em; }
+.vv-prose .vv-table > table { margin: 0; }
+.vv-table-foot { display: flex; align-items: center; gap: 14px; min-height: 24px; margin-top: 6px; font-family: var(--vv-font-ui); font-size: 12px; line-height: 16px; user-select: none; }
+.vv-table-foot > button { display: inline-flex; align-items: center; gap: 4px; padding: 4px 0; border: 0; border-radius: 4px; background: transparent; color: var(--vv-ink-3); font: inherit; cursor: pointer; }
+.vv-table-foot > button:hover { color: var(--vv-ink); }
+.vv-table-foot > button ki-icon { width: 12px; height: 12px; }
+.vv-table-foot > ki-icon-button { display: none; }
+.vv-table-foot > button + ki-icon-button { margin-left: auto; }
+.vv-table-foot > ki-icon-button + ki-icon-button { margin-left: -12px; }
+.vv-table-active .vv-table-foot > ki-icon-button { display: inline-flex; }
+.vv-prose[contenteditable='false'] .vv-table-foot { display: none; }
+
+/* The menu that inserts a block lives inside the text's scroll area, under the line being typed (Insertar): it scrolls with the
+   text. Its list scrolls inside it, and fades where it goes on. */
+.slash-menu { position: absolute; z-index: 30; display: flex; align-items: flex-start; gap: 8px; }
+.slash-menu .vv-ins-list { overflow-y: auto; scrollbar-width: none; }
+.slash-menu .vv-ins-list[data-more] { mask-image: linear-gradient(#000 86%, transparent); }
+.slash-menu .vv-ins-i { cursor: pointer; }
+.slash-menu .vv-ins-i:hover:not([aria-disabled='true'], [data-active]) { background: var(--vv-panel); }
+.slash-menu .vv-ins-f > :last-child { margin-left: auto; }
+.slash-menu .vv-ins-p[hidden] { display: none; }
+.slash-menu .vv-menu { min-width: 0; }
+.slash-menu .vv-ins-kinds { width: 188px; }
+.slash-menu .vv-ins-forms { width: 160px; }
+.slash-menu .vv-mi ki-icon { width: 15px; height: 15px; }
+.vv-ins-none { padding: 10px 8px 8px; color: var(--vv-ink-2); }
+.vv-ins-ai { display: flex; align-items: center; gap: 8px; padding: 8px; color: var(--vv-ink-2); font-size: 12px; }
+.vv-ins-ai ki-button { margin-left: auto; }
+
+/* What a block does to the text, sketched: two lines, the block and a line. */
+.vv-ins-pv { display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+.vv-ins-line { height: 6px; border-radius: 3px; background: var(--vv-sunk-2); }
+.vv-ins-line:nth-of-type(2) { width: 70%; }
+.vv-ins-stars { color: var(--vv-ink-2); font-family: var(--vv-font-prose); letter-spacing: 0.5em; line-height: 18px; text-align: center; }
+.vv-ins-pv ki-icon { align-self: center; width: 20px; height: 20px; color: var(--vv-ink-2); }
+
+/* What she types to search stands apart from the text while the menu is open. */
+.vv-prose .vv-ins-query { padding: 1px 0 1px 4px; border-radius: 5px; background: var(--vv-sunk); }
+.vv-prose .vv-ins-query.vv-ins-empty { border-radius: 5px 0 0 5px; }
+.vv-prose .vv-ins-hint { padding: 1px 6px 1px 4px; border-radius: 0 5px 5px 0; background: var(--vv-sunk); }
+.vv-prose .vv-ins-hint > span { color: var(--vv-ink-3); font-size: 0.9em; }
+
+/* The picture still to be put in its place, under the line it will take. */
+.vv-media-waiting {
   display: flex;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 8px;
-  background: var(--vv-raised);
-  box-shadow: var(--vv-shadow-pop);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 160px;
+  margin: 0 0 1em;
+  border: 1.5px dashed var(--vv-line-2);
+  border-radius: 10px;
+  color: var(--vv-ink-2);
+  font-family: var(--vv-font-ui);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
 }
 
-/* The «/» menu lives inside the text's scroll area, under the line being typed (PropEstados): it scrolls with the text. */
-.slash-menu { min-width: 240px; position: absolute; z-index: 30; max-height: 320px; overflow-y: auto; }
+.vv-media-waiting ki-icon { width: 20px; height: 20px; color: var(--vv-ink-3); }
 
-.slash-menu[hidden],
-.vv-table-tools[hidden] { display: none; }
+.slash-menu[hidden] { display: none; }
 
 /* The resume shows the part as Retomar draws it: the paragraphs before the last one dimmed, and a cursor at
    the end of the last one until the editor has the focus (the cursor itself, once it has). */
@@ -262,7 +439,7 @@ vv-root {
   color: inherit;
 }
 
-/* The dashed underline of a name that looks like a root's and is not one (Comprobar.dc.html). */
+/* The dashed underline of a name that looks like a root's and is not one (Revisar.dc.html). */
 .vv-unknown-name { text-decoration: underline dashed var(--vv-ink-4) 1px; text-underline-offset: 4px; }
 
 /* A word of the Escaleta that names a branch: a moss link, drawn over the text and never part of it. */
@@ -270,6 +447,11 @@ vv-root {
 .vv-prose a.vv-outline-link:hover { background: var(--vv-moss-wash); border-radius: 2px; text-decoration-color: var(--vv-moss); }
 
 /* The focus layout keeps the editor alive and presents its text without review decorations. */
+/* «Desactivar la ortografía»: the misspellings stay marked for Revisar, and are not underlined in the text. */
+.vv-no-underlines .vv-spell {
+  text-decoration: none;
+}
+
 .focus-mode .tiptap :is(.vv-unknown-name, .vv-mention, .vv-spell, .vv-leaf) {
   color: inherit;
   background: transparent;
@@ -373,15 +555,32 @@ vv-root {
   letter-spacing: -0.005em;
 }
 
-.vv-prose h1 { font-size: 1.35em; line-height: 1.3; }
-.vv-prose h2 { font-size: 1.22em; line-height: 30px; }
-.vv-prose h3 { font-size: 1.05em; }
+/* InsertarBloques «Títulos y texto»: 26, 21, 18 and 16 with the text at its usual 18. */
+.vv-prose h1 { font-size: 1.444em; line-height: 1.31; }
+.vv-prose h2 { font-size: 1.167em; line-height: 1.43; }
+.vv-prose h3 { font-size: 1em; line-height: 1.44; }
+.vv-prose h4,
+.vv-prose h5,
+.vv-prose h6 { color: var(--vv-ink-2); font-size: 0.889em; line-height: 1.5; }
 .vv-prose > :first-child { margin-top: 0; }
 
 /* A document whose text opens with the title its template already shows («# Escaleta», «# Tono de …») says it once: the
    template's eyebrow, title and line stay in that order, and the text starts after its own heading. */
 .prose-host.repeats-title .ProseMirror > h1:first-child {
   display: none;
+}
+
+/* The text of a document of the work, as SemillaTexto draws it: 40 points of air above its eyebrow, its own headings at 22. */
+.part > .heading:has(> vv-document-eyebrow) {
+  gap: 6px;
+  margin-bottom: 32px;
+  padding-top: 4px;
+}
+
+.heading:has(> vv-document-eyebrow) ~ .prose-frame .vv-prose h2,
+vv-practice.framed .vv-prose h2 {
+  font-size: 22px;
+  line-height: 30px;
 }
 
 /* The lock line of an approved, scheduled or published part sits 16 under the line of its state, as PropEstados draws it. */
@@ -518,3 +717,61 @@ nav[aria-label='Navegador del árbol'] [data-stuck]:not(ki-input) {
   border-radius: 4px;
   background: var(--vv-moss-wash);
 }
+
+/* The blocks Vivarium draws inside a text (P20), as InsertarBloques draws them. */
+.vv-prose .vv-drawn { margin: 0 0 1em; white-space: normal; }
+.vv-prose .vv-drawn pre { margin-bottom: 0; white-space: pre-wrap; }
+.vv-prose .vv-drawn p { text-indent: 0; }
+.vv-prose .vv-drawn.ProseMirror-selectednode { outline: 1.5px solid var(--vv-moss); outline-offset: 6px; border-radius: var(--vv-r-lg); }
+
+/* A card stands for its words, which keep their place for the caret to reach them. */
+.vv-prose .vv-carded > :not(.vv-link-card, .vv-file-card) { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
+.vv-prose .vv-shown-together { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; opacity: 0; pointer-events: none; }
+.vv-link-card, .vv-file-card { display: flex; margin: 0; padding: 10px 12px; border: 1px solid var(--vv-line); border-radius: 10px; background: var(--vv-raised); font-family: var(--vv-font-ui); font-size: 13px; line-height: 19px; cursor: text; text-indent: 0; }
+.vv-link-card { gap: 12px; }
+.vv-link-card > div { flex: 1; min-width: 0; }
+.vv-link-card b { display: block; font-weight: 600; color: var(--vv-ink); }
+.vv-link-card .vv-meta { display: block; }
+.vv-link-card ki-icon { flex: none; width: 16px; height: 16px; color: var(--vv-ink-3); }
+.vv-file-card { align-items: center; gap: 10px; }
+.vv-file-card ki-icon { flex: none; width: 18px; height: 18px; color: var(--vv-ink-2); }
+.vv-file-card-name { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--vv-ink); }
+.vv-file-card .vv-meta { flex: none; }
+.vv-gallery { display: block; margin: 0 0 1em; font-family: var(--vv-font-ui); text-indent: 0; }
+.vv-gallery figure { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.vv-gallery img { width: 100%; max-height: 380px; object-fit: contain; border-radius: var(--vv-r-lg); background: var(--vv-panel); }
+
+.vv-ask { display: inline-flex; gap: 8px; align-items: flex-start; vertical-align: middle; font-family: var(--vv-font-ui); font-size: 13px; text-indent: 0; }
+.vv-ask-date ki-date-picker { width: 220px; }
+.vv-ask-link ki-input { width: 220px; }
+
+/* A sound, as InsertarBloques draws it: its button, its bar and its time in one card. */
+.vv-prose .vv-audio { gap: 10px; height: auto; padding: 8px 12px; border: 1px solid var(--vv-line); border-radius: 10px; background: var(--vv-raised); }
+.vv-prose .vv-audio-play { border: 1px solid var(--vv-line-2); border-radius: 8px; color: var(--vv-ink); }
+
+/* The quiet mark in the margin of a sentence kept in a root (P21): it takes no room in the line. */
+.vv-root-mark {
+  float: left;
+  display: inline-flex;
+  width: 14px;
+  height: 1lh;
+  margin: 0 10px 0 -24px;
+  align-items: center;
+  color: var(--vv-moss);
+  opacity: 0.7;
+}
+
+.vv-root-mark ki-icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* What a root's page draws above or beside its text is not drawn again in it. */
+.vv-prose .vv-elsewhere { display: none; }
+
+/* A select that reads as part of the page (AnadirRaizGuardar, QuienSabe): its name is for screen readers only. */
+ki-select.vv-quiet-select { --ki-select-font-weight: 400; --ki-select-label-gap: 0px; --ki-select-sm-height: 32px; --ki-select-sm-indicator-size: 14px; }
+ki-select.vv-quiet-select::part(label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+ki-select.vv-quiet-select::part(trigger) { border: 1px solid var(--vv-line-2); border-radius: 8px; background: var(--vv-raised); font-weight: 400; min-height: 32px; }
+ki-select.vv-quiet-select::part(indicator) { color: var(--vv-ink-3); }
+ki-select.vv-quiet-select.pill::part(trigger) { border-radius: 999px; min-height: 28px; height: 28px; font-weight: 500; font-size: 12px; }

@@ -1,0 +1,33 @@
+@let kind = this.kind();
+<section [attr.aria-label]="copy.current">
+  <div class="vz-h">
+    <h2>{{ copy.current }}</h2>
+    @if (!blank()) {
+      <ki-button variant="secondary" size="xs" [attr.aria-label]="copy.editCurrent" (click)="edit()"><ki-icon slot="start" name="pencil" />{{ copy.edit }}</ki-button>
+    }
+  </div>
+  @if (blank()) {
+    <div class="empty">
+      <ki-icon name="feather" />
+      <strong>{{ copy.empty.voiceTitle }}</strong>
+      <p>{{ copy.empty.voiceBody }}</p>
+      <ki-button variant="secondary" size="sm" (click)="add()"><ki-icon slot="start" name="pencil" />{{ copy.empty.first }}</ki-button>
+      <ki-button variant="quaternary" size="sm" (click)="voice.bring(kind.id)"><ki-icon slot="start" name="file-text" />{{ copy.empty.bring }}</ki-button>
+    </div>
+  } @else {
+    <p class="vv-meta">{{ count() }}</p>
+    <div>
+      @for (item of kind.items; track $index) {
+        <button type="button" class="vz-row" (click)="edit($index)">
+          <span><b>{{ item.name }}</b>{{ line(item.how) }}@if (item.change) { <em class="vz-chip">{{ copy.wantsChange }}</em> }</span>
+          <ki-icon name="chevron-right" />
+        </button>
+      }
+    </div>
+    <ki-button class="add" variant="quaternary" size="xs" (click)="add()"><ki-icon slot="start" name="plus" />{{ copy.addTrait }}</ki-button>
+    @if (kind.kept.length) {
+      <p class="vv-meta">{{ copy.kept }}</p>
+      @for (text of kind.kept; track $index) { <p class="kept">{{ line(text) }}</p> }
+    }
+  }
+</section>

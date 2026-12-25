@@ -267,6 +267,31 @@ impl<'a> CommentProse<'a> {
         (start < end && !self.text[start..end].contains('\0')).then_some(start..end)
     }
 
+    /// The same spans, with their paragraphs named as a fresh reading of the file names them. The open document keeps the
+    /// ids the editor knows while the author writes; whoever reads the file again numbers its blocks from the start, and by
+    /// the old names would find another paragraph or none.
+    #[must_use]
+    pub fn reopened(&self, spans: &[CommentSpan]) -> Option<Vec<CommentSpan>> {
+        let fresh = self.document.reread(self.document.source().to_owned());
+        spans
+            .iter()
+            .map(|span| {
+                let known = |block: &&Block| block.id == span.block_id;
+                let start = self
+                    .document
+                    .start_of(self.document.blocks().iter().find(known)?);
+                let block = fresh
+                    .blocks()
+                    .iter()
+                    .find(|block| fresh.start_of(block) == start)?;
+                Some(CommentSpan {
+                    block_id: block.id.clone(),
+                    ..span.clone()
+                })
+            })
+            .collect()
+    }
+
     /// The exact quote and context at a known range.
     #[must_use]
     pub fn quote(&self, range: Range<usize>) -> Option<Quote> {
@@ -523,6 +548,33 @@ mod tests {
             start,
             end,
         })
+    }
+
+    #[test]
+    fn a_passage_of_a_document_being_written_is_the_same_one_when_the_file_is_read_again() -> Checked
+    {
+        let opened = Document::parse("Nora calla.\n\nIris sube.\n".to_owned());
+        let paragraph = |id: &str, text: &str| crate::Edit::Paragraph {
+            id: id.to_owned(),
+            runs: vec![crate::Run::plain(text)],
+        };
+        let written = opened
+            .compose(&[
+                paragraph("b0", "Nora calla."),
+                paragraph("nuevo", "Theo baja."),
+                paragraph("b1", "Iris sube."),
+            ])
+            .map_err(|error| error.to_string())?;
+        let here = span(&written, 2, 0, 9)?;
+        let again = CommentProse::new(&written)
+            .reopened(std::slice::from_ref(&here))
+            .ok_or("not found")?;
+        let file = Document::parse(written.source().to_owned());
+        let prose = CommentProse::new(&file);
+        let range = prose.range(&again).ok_or("not in the file")?;
+        assert_eq!(prose.quote(range).ok_or("no words")?.quote, "Iris sube");
+        assert_ne!(again[0].block_id, here.block_id);
+        Ok(())
     }
 
     #[test]

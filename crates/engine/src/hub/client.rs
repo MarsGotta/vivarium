@@ -279,7 +279,8 @@ impl Session {
     /// # Errors
     /// When the connection breaks, or the Mac does not know the request.
     pub async fn call(&mut self, call: Call) -> Result<Reply, ClientError> {
-        let patience = if matches!(call, Call::Sync { .. }) {
+        // Sending a tree to the Trash keeps a version of it first, which takes as long as a sync may.
+        let patience = if matches!(call, Call::Sync { .. } | Call::Trash { .. }) {
             SYNC_ANSWER
         } else {
             ANSWER

@@ -7,7 +7,7 @@
       <p class="message" role="status">{{ copy.message }}</p>
       <p class="offer">{{ copy.offer }}</p>
       @if (failed()) { <ki-alert tone="warning">{{ copy.failed }}</ki-alert> }
-      <ki-button variant="primary" [disabled]="busy()" [loading]="busy()" (click)="create()">{{ copy.create }}</ki-button>
+      <ki-button variant="primary" [waits]="busy()" [loading]="busy()" (click)="create()">{{ copy.create }}</ki-button>
     </div>
   </main>
 </div>

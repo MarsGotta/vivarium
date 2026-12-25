@@ -16,8 +16,8 @@
   }
   <div class="actions">
     @if (!one.stale) {
-      <ki-button variant="secondary" size="xs" [disabled]="busy()" (click)="accept.emit()">{{ copy.accept }}</ki-button>
+      <ki-button variant="secondary" size="xs" [waits]="busy()" (click)="accept.emit()">{{ copy.accept }}</ki-button>
     }
-    <ki-button variant="quaternary" size="xs" [disabled]="busy()" (click)="dismiss.emit()">{{ copy.dismiss }}</ki-button>
+    <ki-button variant="quaternary" size="xs" [waits]="busy()" (click)="dismiss.emit()">{{ copy.dismiss }}</ki-button>
   </div>
 </article>

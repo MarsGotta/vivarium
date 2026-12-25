@@ -1,0 +1,21 @@
+<span class="vv-ar-lab">{{ copy.when }}</span>
+<div class="when">
+  <b>{{ dayLabel() }}</b>
+  @if (!out()) {
+    <ki-button variant="secondary" size="xs" [attr.aria-pressed]="moving()" (click)="toggled.emit(!moving())">{{ moveLabel() }}</ki-button>
+  }
+</div>
+@if (moving()) {
+  <p class="vv-meta">{{ hint() }}</p>
+  <form (submit)="chooseFirst($event)">
+    <input class="field" [attr.aria-label]="copy.write" [placeholder]="copy.writeHint" [value]="written()" (input)="write($event)" />
+  </form>
+  <div class="suggested vv-pop">
+    @for (suggestion of suggestions(); track suggestion.day) {
+      <button type="button" class="vv-mi" [attr.data-active]="$first ? '' : null" (click)="moved.emit(suggestion.day)">{{ suggestion.label }}@if (suggestion.free) { <span class="vv-mi-key">{{ copy.free }}</span> }</button>
+    }
+    @if (undating()) {
+      <button type="button" class="vv-mi" (click)="moved.emit(null)">{{ copy.none }}</button>
+    }
+  </div>
+}

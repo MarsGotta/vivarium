@@ -1,3 +1,5 @@
+// On 24 December 2026 «Revisar» and «Comprobar» became one (documento.md, P8): each reading of the panel is a run of
+// its own, «Historia» with the model of Consistencia and «Escritura» with the model of «Revisar».
 // gdd:settings-1, settings-2, settings-3, settings-4, settings-5, settings-6
 import { sendChat } from '../support/chat.mjs';
 import assert from 'node:assert/strict';
@@ -8,7 +10,7 @@ import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
 import { openPart, SETTINGS_FILE } from '../support/appearance.mjs';
 import { bytes } from '../support/space.mjs';
-import { fakeClaude, goToReview, QUOTE, startReview, waitForText } from '../support/claude-review.mjs';
+import { fakeClaude, goToReview, pressRead, QUOTE, startReview, waitForNotice, waitForRead, waitForText } from '../support/claude-review.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { commentHighlights, LEAVES, makeReviewSpace, openComments } from '../support/review-comments.mjs';
 import {
@@ -30,6 +32,9 @@ function seedSettings(space, settings) {
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify(settings));
 }
+
+/** Back from «Revisar» to the tabs beside the part. */
+const closeReview = (browser) => browser.execute(() => document.querySelector('vv-review-panel .close')?.click());
 
 /** An app on a prepared review space with the fake Claude, and the fake Codex installed when the test says so. */
 async function withApp({ codex = false, codexState = 'connected', proposals = [], review = 'success', settings, state }, run) {
@@ -88,7 +93,7 @@ test('settings-2 · with Codex connected consistency goes to it, and a choice is
     assert.deepEqual(tasks.map(({ options }) => options.includes('Codex')), TASKS.map(() => true));
 
     const before = snapshot(space);
-    await chooseModel(browser, 'Modelo de Revisión', 'Codex');
+    await chooseModel(browser, 'Modelo de Revisar · Escritura y Corrección', 'Codex');
     await eventually(() => (existsSync(path.join(space, AGENT_FILE)) ? agentSettings(space) : {}), ({ models }) => models?.review?.model === 'codex', { message: 'the choice saved' });
     assert.deepEqual(agentSettings(space), { models: { review: { model: 'codex' } }, version: 1 });
     const changed = snapshotDiff(before, snapshot(space)).split('\n').filter((line) => !line.endsWith('/'));
@@ -133,9 +138,10 @@ test('settings-3 · a review and a chat run with Claude when it is the model of 
   async ({ browser }, _space, claude) => {
     await openComments(browser);
     await startReview(browser);
-    await waitForText(browser, 'Revisión terminada');
+    await waitForRead(browser);
     assert.ok(claude.saw('pid'), 'the review started Claude Code');
     claude.set('connected', 'chat-reply');
+    await closeReview(browser);
     await page(browser, 'click', 'Chat', 'panel');
     await waitForText(browser, 'Nueva conversación', 'panel');
     await sendChat(browser, '¿Qué vio Theo?');
@@ -151,7 +157,8 @@ test('settings-3 · a review whose model is Codex runs Codex, and a chat saved a
     await eventually(() => codex.prompt(), Boolean, { message: 'the review ran with Codex' });
     assert.match(codex.prompt(), /Review these lenses in order/);
     assert.ok(!claude.saw('pid'), 'no Claude Code started for the review');
-    await waitForText(browser, 'Revisión terminada');
+    await waitForRead(browser);
+    await closeReview(browser);
     await page(browser, 'click', 'Chat', 'panel');
     await waitForText(browser, 'Nueva conversación', 'panel');
     await sendChat(browser, '¿Qué vio Theo?');
@@ -163,17 +170,22 @@ test('settings-3 · a review whose model is Codex runs Codex, and a chat saved a
 
 test('settings-3 · a review saved for Codex goes with Claude when Codex is not connected, as Settings shows, and says so once', async () => {
   for (const { codex, codexState } of [{ codex: false }, { codex: true, codexState: 'signedOut' }]) {
-    await withApp({ codex, codexState, settings: { models: { review: 'codex' } } }, async ({ browser }, _space, claude, fakeCodex) => {
+    await withApp({ codex, codexState, review: 'hold', settings: { models: { review: 'codex' } } }, async ({ browser }, _space, claude, fakeCodex) => {
       await openComments(browser);
-      await startReview(browser);
-      await waitForText(browser, 'Revisión terminada');
+      await goToReview(browser);
+      // «Escritura» alone, the reading of the task saved for Codex.
+      await browser.execute(() => document.querySelector('vv-review-readings ki-checkbox').shadowRoot.querySelector('input').click());
+      await pressRead(browser);
+      const notice = await waitForNotice(browser, 'Esta vez redacta y revisa el mismo modelo');
+      assert.ok(notice.says.startsWith('Codex está desconectado, así que Escritura la lee Claude.'), notice.says);
+      claude.resume();
+      claude.finish();
+      await waitForRead(browser);
       assert.ok(claude.saw('pid'), 'the review started Claude Code');
       assert.equal(fakeCodex?.prompt() ?? null, null, 'Codex was not asked');
-      const note = await browser.execute(() => document.querySelector('vv-comment-panel .vv-meta')?.textContent.trim());
-      assert.match(note, /^Revisión con Claude · \d+ lentes · Codex no está conectado$/);
       await closeWork(browser);
       await openSection(browser, 'Modelos y salud', 'Qué modelo hace cada tarea');
-      const review = (await loadedModels(browser)).find(({ task }) => task === 'Revisión');
+      const review = (await loadedModels(browser)).find(({ task }) => task === 'Revisar · Escritura y Corrección');
       assert.equal(review.value, 'claude', 'Settings shows Claude for the task, as the run did');
     });
   }
@@ -281,7 +293,7 @@ test('settings-6 · a usage limit keeps the comment and says when Claude comes b
     await openComments(browser);
     await startReview(browser);
     await waitForText(browser, 'Claude llegó a su límite de uso.');
-    const notice = await browser.execute(() => document.querySelector('vv-review-notice ki-alert').textContent.replace(/\s+/g, ' ').trim());
+    const notice = await browser.execute(() => document.querySelector('vv-reading-notice ki-alert').textContent.replace(/\s+/g, ' ').trim());
     assert.match(notice, /^Claude llegó a su límite de uso\. El comentario ya creado se queda\. Se renueva a las \d{1,2}:\d{2}\. Más tarde$/);
     await eventually(() => commentHighlights(browser), (marks) => marks.includes(QUOTE), { message: 'the comment is still anchored' });
     assert.equal(JSON.parse(text(space, LEAVES)).comments.length, 1);
@@ -295,34 +307,30 @@ test('settings-6 · with Codex connected the notice offers to continue with it a
     await startReview(browser);
     await waitForText(browser, 'Claude llegó a su límite de uso.');
     await waitForText(browser, 'Seguir con Codex');
-    assert.equal(codex.prompt(), null, 'Codex has not been asked yet');
-    const notice = await browser.execute(() => document.querySelector('vv-review-notice ki-alert').textContent.replace(/\s+/g, ' ').trim());
+    assert.doesNotMatch(codex.prompt() ?? '', /in order: craft/, 'Codex has not been asked to carry on yet');
+    const notice = await browser.execute(() => document.querySelector('vv-reading-notice ki-alert').textContent.replace(/\s+/g, ' ').trim());
     assert.equal(notice, 'Claude llegó a su límite de uso. El comentario ya creado se queda. Seguir con CodexMás tarde');
     const pid = claude.read('pid');
-    await page(browser, 'click', 'Seguir con Codex', 'panel');
-    await eventually(() => codex.prompt(), Boolean, { message: 'Codex was asked to carry on' });
-    assert.match(codex.prompt(), /Review these lenses in order/);
-    await waitForText(browser, 'Revisión terminada');
+    await page(browser, 'click', 'Seguir con Codex', 'sidePanel');
+    await eventually(() => codex.prompt(), (prompt) => /in order: craft/.test(prompt ?? ''), { message: 'Codex was asked to carry on' });
+    await waitForRead(browser);
     assert.equal(claude.read('pid'), pid, 'Codex, not Claude Code, was asked to carry on');
     assert.equal(JSON.parse(text(space, LEAVES)).comments.length, 1);
   },
 ));
 
 test('settings-6 · carrying on with Codex reads the same selection and makes no second comment on a quote already commented', () => withApp(
-  { review: 'limit-reset', codex: true, proposals: [{ quote: QUOTE, label: 'norma', rationale: 'Otra vez la misma cita.' }] },
+  { review: 'limit-reset', codex: true, proposals: [{ quote: QUOTE, label: 'oficio', rationale: 'Otra vez la misma cita.' }] },
   async ({ browser }, space, claude, codex) => {
     await openComments(browser);
     assert.equal(await page(browser, 'selectWord', 0, QUOTE), true);
     await goToReview(browser);
-    await waitForText(browser, 'Revisar la selección', 'dialog');
-    // Owner decision of 2026-12-11: the norm lens starts unchecked (the check does it); this author asks for it here.
-    await browser.execute(() => [...document.querySelectorAll('ki-dialog[open] ki-checkbox')]
-      .find((item) => item.textContent.trim().startsWith('Norma')).shadowRoot.querySelector('input').click());
-    await page(browser, 'click', 'Revisar', 'dialog');
+    await waitForText(browser, 'Leer la selección', 'sidePanel');
+    await pressRead(browser);
     await waitForText(browser, 'Seguir con Codex');
-    await page(browser, 'click', 'Seguir con Codex', 'panel');
-    await eventually(() => codex.prompt(), Boolean, { message: 'Codex was asked to carry on' });
-    await waitForText(browser, 'Revisión terminada');
+    await page(browser, 'click', 'Seguir con Codex', 'sidePanel');
+    await eventually(() => codex.prompt(), (prompt) => /in order: craft/.test(prompt ?? ''), { message: 'Codex was asked to carry on' });
+    await waitForRead(browser);
     assert.match(codex.prompt(), /The author selected from block/);
     assert.equal(JSON.parse(text(space, LEAVES)).comments.length, 1, 'the quote Claude commented is not commented twice');
   },

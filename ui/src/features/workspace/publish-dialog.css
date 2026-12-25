@@ -54,6 +54,33 @@ ki-dialog {
   gap: 12px;
 }
 
+.open-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--vv-panel);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.open-box ki-button {
+  flex: none;
+}
+
+.open-text {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  color: var(--vv-ink-2);
+}
+
+.open-text b {
+  font-weight: 600;
+  color: var(--vv-ink);
+}
+
 .marking-box {
   border-top: 1px solid var(--vv-line);
   padding-top: 14px;

@@ -126,9 +126,7 @@ pub(crate) fn change_state(
         return Err(EngineError::ExternalEditConflict);
     }
     open.read_revision(base)?;
-    let current =
-        vivarium_core::read_branch_header(vivarium_core::split(open.document.source()).front)
-            .and_then(|info| info.status);
+    let current = open.status();
     if current == Some(Status::Stable) {
         return Err(EngineError::Invalid(
             "a published part keeps its state".to_owned(),
@@ -147,7 +145,12 @@ pub(crate) fn change_state(
             with_scheduled(source, day)
         }
     }
+    // Whatever she says it is now is the answer to having changed it since.
+    .and_then(|marked| vivarium_core::with_front_text(&marked, crate::deliveries::REOPENED, None))
     .ok_or_else(|| EngineError::Invalid("the branch front matter cannot be edited".to_owned()))?;
+    if current == Some(Status::Draft) && !matches!(change, PublicationChange::Draft) {
+        open.approved_again();
+    }
     write_front(store, open, marked, base)
 }
 

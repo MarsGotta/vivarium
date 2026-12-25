@@ -7,12 +7,13 @@ import { MemoryLast } from './memory-last';
 import { MemoryList } from './memory-list';
 import { MemoryPieces } from './memory-pieces';
 import { MemoryTeam } from './memory-team';
+import { Wait } from '../../shared/wait';
 
 /** The panel's first view: what the team receives, what the last message sent and the author's memories. */
 @Component({
   selector: 'vv-memory-overview',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiAlert, KiButton, MemoryLast, MemoryList, MemoryPieces, MemoryTeam],
+  imports: [KiAlert, KiButton, MemoryLast, MemoryList, MemoryPieces, MemoryTeam, Wait],
   templateUrl: './memory-overview.html',
   styleUrl: './memory-overview.css',
   host: { '[class.in-settings]': 'space()' },

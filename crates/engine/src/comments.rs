@@ -18,6 +18,7 @@ use crate::{
     payload::Block,
     random,
     roots::{self, FormerNames},
+    settings::Model,
     store::{
         Action, Decision, Directory, Store, hash,
         review::{self, Sidecar},
@@ -85,6 +86,17 @@ pub struct CommentMessage {
     pub text: String,
     /// When it was written.
     pub at: String,
+    /// The model that answered, for a message of the AI that says so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub model: Option<Model>,
+}
+
+/// What the AI answers in a comment's thread.
+pub(crate) struct Reply {
+    pub(crate) text: String,
+    pub(crate) proposal: Option<String>,
+    pub(crate) model: Option<Model>,
 }
 
 /// A version 1 comment as recorded in a leaves file.
@@ -121,6 +133,14 @@ pub struct Comment {
     pub reason: Option<CommentReason>,
     /// When it was created.
     pub created_at: String,
+    /// The model that left it, for a comment of the AI that says so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub model: Option<Model>,
+    /// Whether the second reading left it, the one made before a part is approved. Absent when it did not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub second_reading: Option<bool>,
     /// Messages recorded with it.
     #[serde(default)]
     pub thread: Vec<CommentMessage>,
@@ -287,6 +307,10 @@ pub(crate) struct Proposal<'a> {
     pub(crate) checked_revision: Option<&'a str>,
     pub(crate) rationale: &'a str,
     pub(crate) proposal: Option<&'a str>,
+    /// The model that found it.
+    pub(crate) model: Option<Model>,
+    /// The second reading found it.
+    pub(crate) second_reading: bool,
     pub(crate) at: &'a str,
 }
 
@@ -378,6 +402,8 @@ fn add_proposal(
         status: CommentStatus::Open,
         reason: None,
         created_at: proposal.at.to_owned(),
+        model: proposal.model,
+        second_reading: proposal.second_reading.then_some(true),
         thread: Vec::new(),
     };
     review.initial_anchors.insert(
@@ -899,6 +925,8 @@ impl Review {
             status: CommentStatus::Open,
             reason: None,
             created_at: at.to_owned(),
+            model: None,
+            second_reading: None,
             thread: Vec::new(),
         });
         self.save_leaves(store)
@@ -928,6 +956,7 @@ impl Review {
                     author: CommentAuthor::Author,
                     text,
                     at: at.to_owned(),
+                    model: None,
                 });
                 self.save_discussion(store, comment)
             }
@@ -942,10 +971,14 @@ impl Review {
         store: &mut Store,
         document: &Document,
         sent: &Comment,
-        text: String,
-        proposal: Option<String>,
+        reply: Reply,
         at: &str,
     ) -> Result<Comment, EngineError> {
+        let Reply {
+            text,
+            proposal,
+            model,
+        } = reply;
         let comment = self.open(&sent.id)?;
         if comment != sent {
             return Err(EngineError::StaleComment);
@@ -965,6 +998,7 @@ impl Review {
             author: CommentAuthor::Ai,
             text,
             at: at.to_owned(),
+            model,
         });
         self.save_discussion(store, comment)
     }
@@ -1258,6 +1292,8 @@ fn continuity_card(id: String, root: &str, quote: String, span: CommentSpan) -> 
             status: CommentStatus::Open,
             reason: None,
             created_at: String::new(),
+            model: None,
+            second_reading: None,
             thread: Vec::new(),
         },
         ranges: vec![CommentRange::from(span)],
@@ -1352,18 +1388,33 @@ fn move_through_splice(
     None
 }
 
-/// Whether the branch already has a comment, open or decided, on exactly this quote.
-pub(crate) fn is_commented(work: &Directory, branch: &Path, quote: &str) -> bool {
+/// A comment the branch already has on a quote, open or decided.
+pub(crate) struct Said {
+    pub(crate) id: String,
+    /// The root it says the quote contradicts, when it names one.
+    pub(crate) root: Option<String>,
+    pub(crate) open: bool,
+    /// The second reading left it.
+    pub(crate) second_reading: bool,
+}
+
+/// What the branch already says of a quote: reading the same text again does not say the same thing twice.
+pub(crate) fn said_of(work: &Directory, branch: &Path, quote: &str) -> Vec<Said> {
     review::leaves(work, branch)
         .ok()
         .and_then(|file| file.decode::<serde_json::Value>().ok())
         .flatten()
-        .and_then(|value| {
-            value["comments"]
-                .as_array()
-                .map(|comments| comments.iter().any(|comment| comment["quote"] == quote))
+        .and_then(|value| value["comments"].as_array().cloned())
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|comment| comment["quote"] == quote)
+        .map(|comment| Said {
+            id: comment["id"].as_str().unwrap_or_default().to_owned(),
+            root: comment["root"].as_str().map(str::to_owned),
+            open: comment["status"] == "open",
+            second_reading: comment["secondReading"] == true,
         })
-        .unwrap_or(false)
+        .collect()
 }
 
 /// Publication also understands leaves written by earlier fixtures holding only status.
@@ -1423,6 +1474,8 @@ mod tests {
             checked_revision: None,
             rationale: "Sobra uno.",
             proposal: None,
+            model: None,
+            second_reading: false,
             at: "2026-12-19T10:00:00Z",
         };
         let made = propose_with_id(

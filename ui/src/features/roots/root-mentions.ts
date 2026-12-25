@@ -6,11 +6,12 @@ import type { MentionRow, RootMentions as Report } from '../../engine/bindings';
 import { mentionTally, placesLine } from '../../rules/connections';
 import { CommentsStore } from '../../state/comments.store';
 import { WorkStore } from '../../state/work.store';
+import { Wait } from '../../shared/wait';
 
 @Component({
   selector: 'vv-root-mentions',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, NgTemplateOutlet],
+  imports: [KiButton, KiIcon, NgTemplateOutlet, Wait],
   templateUrl: './root-mentions.html',
   styleUrl: './root-mentions.css',
 })

@@ -1,0 +1,22 @@
+:host { position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; font: 13px/20px var(--vv-font-ui); color: var(--vv-ink); }
+vv-conversation-list { flex: 0 0 264px; }
+.conversation { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; background: var(--vv-paper); }
+.top { flex: none; display: flex; align-items: center; gap: 6px; height: 52px; box-sizing: border-box; padding: 0 14px; }
+.grow { flex: 1 1 0; }
+.back { flex: none; }
+.thread { flex: 1 1 0; min-height: 0; overflow: auto; }
+/* The text and the field are one column of 720, with 32 of air at each side. */
+.history { box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; width: 100%; max-width: 784px; min-height: 100%; margin: 0 auto; padding: 20px 32px 28px; }
+/* It stays in sight above a conversation that is long. */
+.saved { flex: none; box-sizing: border-box; width: 100%; max-width: 784px; margin: 0 auto; padding: 8px 32px 12px; color: var(--vv-ink); }
+.empty { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.empty[hidden] { display: none; }
+.empty strong { margin-bottom: 6px; font-size: 15px; line-height: 22px; font-weight: 600; }
+.foot { position: relative; flex: none; box-sizing: border-box; width: 100%; max-width: 784px; margin: 0 auto; padding: 0 32px 22px; }
+.end { position: absolute; inset-inline-start: 50%; inset-block-end: calc(100% + 10px); translate: -50% 0; }
+.without { display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 14px; border-radius: 14px; background: var(--vv-panel); }
+.without span { flex: 1 1 0; }
+.veil { display: none; }
+/* Below 900 points the list passes over the conversation, and the rest goes dim. */
+:host(.over) vv-conversation-list { position: absolute; inset-block: 0; inset-inline-start: 0; z-index: 2; border-right: 0; box-shadow: var(--vv-shadow-pop); }
+:host(.over) .veil { position: absolute; inset: 0; z-index: 1; display: block; background: rgba(var(--vv-scrim-rgb), 0.16); }

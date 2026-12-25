@@ -8,6 +8,7 @@ import { openPart } from '../support/appearance.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { makeSpace, removeSpace, text } from '../support/space.mjs';
 import { spaceWith } from '../support/work-documents.mjs';
+import { DATA, MEDIA, TEXT, chosen, offered } from '../support/insert.mjs';
 import { eventually, openWork, page } from '../support/ui.mjs';
 import { showText } from '../support/document-views.mjs';
 
@@ -107,11 +108,14 @@ test('editor-blocks-4 · in a document of the work the «/» menu offers every b
   await sleep(100);
   await browser.keys('Enter');
   await typeKeys(browser, '/');
-  const all = await eventually(() => browser.execute(() => [...document.querySelectorAll('.slash-menu [role="option"]')].map((o) => o.textContent)), (items) => items.length > 0);
-  assert.deepEqual(all, ['Texto', 'Título 1', 'Título 2', 'Título 3', 'Lista', 'Lista numerada', 'Lista de tareas', 'Cita', 'Tabla', 'Bloque de código', 'Separador', 'Imagen o archivo', 'Comentario']);
+  const all = await eventually(() => offered(browser), (items) => items.length > 0);
+  // InsertarEstados «En un documento o una raíz»: the text comes first, and the blocks of the story after it.
+  assert.deepEqual(all.slice(0, TEXT.length + 1), [...TEXT, 'Separador']);
+  for (const block of [...MEDIA, ...DATA, 'Mencionar una raíz', 'Comentario para mí', 'Dictar']) assert.ok(all.includes(block), `${block} in ${all.join(' | ')}`);
+  assert.ok(!all.includes('Cambio de escena') && !all.some((block) => block.startsWith('Pedir un borrador')), 'a document has no scenes and no drafts');
   await typeKeys(browser, 'tab');
-  const filtered = await browser.execute(() => [...document.querySelectorAll('.slash-menu [role="option"]')].map((o) => o.textContent));
-  assert.deepEqual(filtered, ['Tabla']);
+  const filtered = await offered(browser);
+  assert.deepEqual(filtered, ['Tabla', 'Vista de raíces'], 'the one with that name first, and then the one found by a similar word');
   await browser.keys('Enter');
   await eventually(() => text(space, ZEED_FILE), (source) => source !== original, { timeout: 12_000, message: 'the Semilla is saved' });
   await sleep(600);
@@ -130,16 +134,14 @@ test('editor-blocks-5 · the «/» menu takes the arrow keys and Escape, and a c
   await sleep(100);
   await browser.keys('Enter');
   await typeKeys(browser, '/');
-  const options = () => browser.execute(() => [...document.querySelectorAll('.slash-menu [role="option"]')].map((o) => [o.textContent, o.hasAttribute('data-active')]));
-  // 13 December (PropEstados «El menú «/» junto al cursor», S6): a part's prose offers its own blocks, a comment and a draft,
-  // which waits, saying how to connect an AI, while none is connected.
+  const options = () => offered(browser);
+  // InsertarEstados «Sin IA conectada»: what needs an AI waits, and the menu says how to connect one.
   const listed = await eventually(options, (items) => items.length > 0);
-  assert.deepEqual(listed.map(([label]) => label), ['Texto', 'Cita', 'Cambio de escena', 'Comentario', 'Pedir un borrador aquí']);
-  const draft = await browser.execute(() => { const row = document.querySelector('.slash-menu [data-action="draft"]'); return [row?.getAttribute('aria-disabled'), row?.title]; });
-  assert.equal(draft[0], 'true');
-  assert.match(draft[1] ?? '', /conecta Claude o Codex en Ajustes/);
+  assert.ok(listed.includes('Pedir un borrador aquí (off)') && listed.includes('Preguntar a la IA (off)') && listed.includes('Dictar'), listed.join(' | '));
+  assert.equal(await browser.execute(() => document.querySelector('.slash-menu .vv-ins-ai').innerText.replace(/\s+/g, ' ').trim()), 'Para los dos primeros hace falta una IA. Conectar');
+  assert.equal(await chosen(browser), 'Cambio de escena');
   await browser.keys('ArrowDown');
-  assert.deepEqual((await options()).find(([, active]) => active), ['Cita', true]);
+  assert.equal(await chosen(browser), 'Mencionar una raíz');
   await browser.keys('Escape');
   assert.equal(await browser.execute(() => document.querySelector('.slash-menu')?.hidden ?? true), true, 'Escape closes the menu');
   await browser.execute(() => document.execCommand('delete'));
@@ -152,7 +154,7 @@ test('editor-blocks-5 · the «/» menu takes the arrow keys and Escape, and a c
   assert.equal(now, `${original.replace(/\n$/, '')}\n\n> Una cita.\n`);
 });
 
-test('editor-blocks-6 · typing "- ", "1. ", "[ ] ", "> " and three backticks makes a list, a numbered list, a task list, a quote and code', async (t) => {
+test('editor-blocks-6 · typing "* ", "1. ", "[ ] ", "> " and three backticks makes a list, a numbered list, a task list, a quote and code', async (t) => {
   const space = makeSpace();
   t.after(() => removeSpace(space));
   const original = text(space, PART_2);
@@ -162,7 +164,8 @@ test('editor-blocks-6 · typing "- ", "1. ", "[ ] ", "> " and three backticks ma
   await openPart(browser);
   await page(browser, 'caret', -1, 'end');
   await browser.keys('Enter');
-  await typeKeys(browser, '- uno');
+  // A hyphen writes a dialogue's dash in a part of this kit (E66): a list starts with an asterisk.
+  await typeKeys(browser, '* uno');
   await browser.keys(['Enter', 'Enter']);
   await typeKeys(browser, '1. dos');
   await browser.keys(['Enter', 'Enter']);
@@ -171,7 +174,8 @@ test('editor-blocks-6 · typing "- ", "1. ", "[ ] ", "> " and three backticks ma
   await typeKeys(browser, '> cuatro');
   await browser.keys(['Enter', 'Enter']);
   const tags = (await blocksOf(browser)).slice(-5).map((b) => b.tag);
-  assert.deepEqual(tags.slice(0, 4), ['ul', 'ol', 'ul', 'blockquote']);
+  // The list of tasks stands in its card: it is not published (E67).
+  assert.deepEqual(tags.slice(0, 4), ['ul', 'ol', 'div', 'blockquote']);
   const now = await saved(space, original);
   assert.ok(now.endsWith('\n\n- uno\n\n1. dos\n\n- [ ] tres\n\n> cuatro\n'), now.slice(-80));
 });
@@ -185,7 +189,7 @@ test('editor-blocks-7 · a document with every kind of block, opened and saved w
   const { browser } = app;
   await openPart(browser);
   const shown = await blocksOf(browser);
-  assert.deepEqual(shown.map((b) => b.tag).slice(0, 7), ['h1', 'p', 'ul', 'ol', 'ul', 'blockquote', 'div']);
+  assert.deepEqual(shown.map((b) => b.tag).slice(0, 7), ['h1', 'p', 'ul', 'ol', 'div', 'blockquote', 'div']);
   await page(browser, 'caretInBlock', shown[1].text, 'end');
   await sleep(100);
   await typeKeys(browser, 'x');

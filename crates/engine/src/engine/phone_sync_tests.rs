@@ -745,7 +745,7 @@ impl SyncHost for Hostile {
             Call::NoteDigests => Reply::NoteDigests {
                 parts: [("../evil.md".to_owned(), store::hash(b"x"))].into(),
             },
-            Call::Notes { .. } | Call::Took { .. } => Reply::refused("bad"),
+            Call::Notes { .. } | Call::Took { .. } | Call::Trash { .. } => Reply::refused("bad"),
         }
     }
 }
@@ -1035,6 +1035,7 @@ mod model;
 mod moves;
 mod rounds;
 mod start_over;
+mod trees;
 mod waiting;
 /// Asks the Mac's team one thing, as the phone's screens do.
 async fn ask_ai(
@@ -1055,6 +1056,8 @@ async fn ask_ai(
         .await
 }
 
+#[path = "phone_arrived_tests.rs"]
+mod arrived;
 #[path = "phone_close_tests.rs"]
 mod close;
 #[path = "phone_desk_tests.rs"]
@@ -1063,5 +1066,7 @@ mod desk;
 mod quit;
 #[path = "phone_room_tests.rs"]
 mod room;
+#[path = "phone_second_tests.rs"]
+mod second;
 #[path = "phone_space_tests.rs"]
 mod space;

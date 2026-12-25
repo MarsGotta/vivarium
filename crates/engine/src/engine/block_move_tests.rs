@@ -172,3 +172,22 @@ fn a_scene_break_a_missing_block_and_a_path_outside_the_work_are_refused() -> Te
     assert_eq!((source(&run, CHAPTER)?, source(&run, PART_2)?), before);
     Ok(())
 }
+
+/// P20: a picture that goes to a part in another folder stays where its file is, and its line still leads to it.
+#[test]
+fn a_picture_that_moves_to_another_folder_still_leads_to_its_file() -> Test {
+    let run = opened()?;
+    let front = "---\ntype: Branch\n---\n\n";
+    let pictures = "![A](part-2.assets/a.png)\n![B](part-2.assets/b.png)";
+    fs::write(path(&run, PART_2), format!("{front}{pictures}\n\nTexto.\n"))?;
+    fs::write(path(&run, "tone.md"), "---\ntype: Tone\n---\n\nSobrio.\n")?;
+    let view = run.engine.open_branch(WORK, PART_2)?;
+    let first = view.blocks[0].id().to_owned();
+    run.engine
+        .move_blocks(WORK, PART_2, "tone.md", &[first], &view.revision)?;
+    let folder = PART_2.rsplit_once('/').ok_or("no folder")?.0;
+    assert!(source(&run, "tone.md")?.ends_with(&format!(
+        "![A]({folder}/part-2.assets/a.png)\n![B]({folder}/part-2.assets/b.png)\n"
+    )));
+    Ok(())
+}

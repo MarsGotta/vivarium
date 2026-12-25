@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use vivarium_core::{Status, read_branch_header, split};
+use vivarium_core::Status;
 
 use super::{Engine, lock};
 use crate::engine::State;
@@ -67,9 +67,7 @@ impl Engine {
             .as_mut()
             .filter(|open| open.work_id == work_id && open.branch_id == branch_id)
             .ok_or_else(|| EngineError::Invalid("the branch is not the open one".to_owned()))?;
-        let status = read_branch_header(split(open.document.source()).front)
-            .and_then(|info| info.status)
-            .filter(|status| status.is_locked());
+        let status = open.status().filter(|status| status.is_locked());
         let Some(status) = status.filter(|_| !open.unlocked) else {
             return Ok(UnlockReceipt { recorded: false });
         };
@@ -89,6 +87,12 @@ impl Engine {
             )
             .map_err(|error| EngineError::SaveFailed(error.to_string()))?;
         open.unlocked = true;
+        let source = Some(open.document.source().to_owned());
+        if status == Status::Stable {
+            open.redone_from = source;
+        } else {
+            open.approved_from = source;
+        }
         Ok(UnlockReceipt { recorded: true })
     }
 

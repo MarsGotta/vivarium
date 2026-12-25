@@ -1,3 +1,7 @@
+mod add_tree;
+mod additions;
+#[cfg(test)]
+mod additions_tests;
 mod agent;
 mod block_move;
 mod canon;
@@ -6,6 +10,9 @@ mod continuity;
 mod cycle;
 mod decisions;
 mod deleted;
+mod deliveries;
+#[cfg(test)]
+mod deliveries_tests;
 mod discussion;
 mod document_views;
 #[cfg(test)]
@@ -13,14 +20,22 @@ mod document_views_tests;
 mod drafts;
 mod finder;
 mod health_fix;
+mod kept_reads;
 mod language_tools;
 mod library;
+mod trees;
+#[cfg(test)]
+mod trees_tests;
+pub use add_tree::{ComeIn, FolderHolds, FolderOffer, FolderUse, PickedFolder};
 pub use drafts::{DraftAction, DraftCursor, DraftState, DraftUpdate, DraftVersion};
 pub use finder::{RevealTarget, SystemPane};
 pub use library::{FolderEntry, FolderEntryKind, FolderPreview, SpaceChoice};
 pub use links::{LinkAt, LinkRepairText};
+pub use notebook_marks::{DecisionMark, MarkedEntry};
+pub use outside_files::{OutsidePassage, OutsidePiece, OutsidePieceKind};
 pub use phone_ai::{Flushed, FlushedOne, Queued, QueuedKind};
 pub use phone_bring_in::{CopiedFolder, LeftFile, LeftWhy};
+pub use readings::{LastReading, ReadingDone, ReadingRequest};
 #[cfg(test)]
 mod archived_roots_tests;
 #[cfg(test)]
@@ -34,6 +49,7 @@ mod map_pins;
 #[cfg(test)]
 mod map_pins_tests;
 mod maps;
+pub(crate) use map_pins::AT as MAP_PINS;
 pub use map_pins::MapPin;
 mod media;
 mod part_cover;
@@ -64,12 +80,16 @@ mod migration_tests;
 mod named_version;
 mod new_tree;
 mod notebook;
+mod notebook_marks;
 mod phone_ai;
+mod phone_arrived;
 mod phone_bring_in;
 #[cfg(test)]
 mod phone_bring_in_tests;
 mod phone_close;
 mod phone_entries;
+mod phone_readings;
+mod phone_second;
 mod phone_settings;
 #[cfg(test)]
 mod phone_settings_tests;
@@ -79,6 +99,7 @@ mod phone_sync;
 mod phone_sync_tests;
 #[cfg(test)]
 mod phone_tests;
+mod phone_trash;
 mod phone_tree;
 mod phone_tree_record;
 #[cfg(test)]
@@ -93,20 +114,28 @@ mod phone_notes;
 mod phone_notes_tests;
 pub use phone_notes::{MergedNotes, Note, NoteConflict, PartNotes};
 mod phone_records;
+mod root_views;
 pub use phone_records::PhoneRecord;
 #[cfg(test)]
 mod space_plan_tests;
 pub(crate) mod thumbnail;
 pub use notebook::{KnowledgeView, LedgerKnows, LedgerRow, Notebook, NotebookSection};
 mod outline;
+mod outline_edit;
+#[cfg(test)]
+mod outline_edit_tests;
 mod outline_views;
 #[cfg(test)]
 mod outline_views_tests;
+mod redone;
 pub use outline::{OutlinePerson, OutlineReference, OutlineRow, OutlineSection, OutlineStructure};
 mod where_we_are;
 pub use where_we_are::WhereWeAreView;
 pub(crate) use where_we_are::declarations as where_we_are_declarations;
 mod outside;
+mod outside_files;
+#[cfg(test)]
+mod outside_files_tests;
 mod preferences;
 mod presence;
 mod propagation;
@@ -116,6 +145,7 @@ mod publication_tests;
 mod queue;
 mod read_only;
 pub use read_only::DocumentListing;
+mod readings;
 #[cfg(test)]
 mod relation_scenes_tests;
 mod root_actions;
@@ -151,7 +181,10 @@ mod view_marks;
 mod view_marks_tests;
 mod voice;
 #[cfg(test)]
+mod voice_tests;
+#[cfg(test)]
 mod where_we_are_tests;
+mod who_knows;
 pub use language_tools::UnknownNameCard;
 pub use mentions::PreviewRoot;
 pub use new_tree::{
@@ -183,14 +216,14 @@ use crate::dictation::{DictationEvent, DictationModel};
 use crate::error::EngineError;
 use crate::index::IndexedCraft;
 use crate::kit::{KitData, ReviewCriterion, VoiceKind, default_kit, for_work};
-use crate::language::{self, SpellingContext, SpellingEdit, SpellingSettings};
+use crate::language::{self, Speller, SpellingContext, SpellingEdit, SpellingSettings};
 use crate::listen::{self, ListenSettings, SpeechEvent};
 use crate::payload::{
     AddOption, AddedBranch, ArchivedBranch, Block, BlockEdit, BranchNode, BranchStatus, BranchView,
-    ClaudeStatus, CodexStatus, CommentCreated, CopyReceipt, Follow, NormKind, NormPiece,
+    ClaudeStatus, CodexStatus, CommentCreated, CopyReceipt, Follow, LeftBlock, NormKind, NormPiece,
     NormReport, NormSlip, OutsideChange, PlannedReceipt, PublishInfo, PublishReceipt, Resume,
     ReviewProgress, RootCatalogue, RootEdits, RootSummary, RootType, RootView, SaveReceipt,
-    SpaceStatus, TypeInfo, VersionInfo, VersionList, VersionText, WorkView,
+    SpaceStatus, TypeInfo, VersionInfo, VersionList, VersionText, WorkBlockKind, WorkView,
 };
 use crate::planned;
 use crate::point_of_view::{self, PointOfView, PointOfViewReceipt, PointOfViewRoot};
@@ -213,6 +246,8 @@ const VERSION_POLL: Duration = Duration::from_secs(1);
 pub enum EngineEvent {
     /// The open branch's file changed on disk in a way Vivarium did not write.
     BranchChangedOutside(OutsideChange),
+    /// Other programs changed texts of the open work, and they have stopped.
+    OutsideFiles(crate::outside_files::OutsideNotice),
     /// An agent left a review comment on a branch.
     CommentCreated(Box<CommentCreated>),
     /// A review has changed stage.
@@ -262,6 +297,10 @@ pub(crate) struct Open {
     pub(crate) publishable: bool,
     /// Whether the author unlocked this branch's approved or published text for this opening.
     pub(crate) unlocked: bool,
+    /// The published branch's source when the author unlocked it: what her changes are told against.
+    pub(crate) redone_from: Option<String>,
+    /// The approved branch's source when the author last unlocked it: while she only puts misspelt words right it stays approved.
+    pub(crate) approved_from: Option<String>,
     /// Whether a phone's request opened it: no editor of the desktop shows it, and another request may open another.
     pub(crate) for_phone: bool,
     comment_undo: BTreeMap<String, Arc<Document>>,
@@ -279,10 +318,18 @@ impl Open {
 
     /// Whether the saved text is locked: approved, scheduled or published, and not unlocked.
     pub(crate) fn locked(&self) -> bool {
-        !self.unlocked
-            && vivarium_core::read_branch_header(split(self.document.source()).front)
-                .and_then(|info| info.status)
-                .is_some_and(vivarium_core::Status::is_locked)
+        !self.unlocked && self.status().is_some_and(vivarium_core::Status::is_locked)
+    }
+
+    /// Approved again after it changed: its text is locked like that of any approved part.
+    pub(crate) fn approved_again(&mut self) {
+        self.unlocked = false;
+    }
+
+    /// The state its file records.
+    pub(crate) fn status(&self) -> Option<vivarium_core::Status> {
+        vivarium_core::read_branch_header(split(self.document.source()).front)
+            .and_then(|info| info.status)
     }
 
     /// Writes a change to the prose: refused while the text is locked, so the author's approved or
@@ -327,16 +374,22 @@ impl Open {
                     .cloned()
                     .map(vivarium_core::CommentSpan::from)
                     .collect::<Vec<_>>();
-                if selection.revision != self.hash
-                    || vivarium_core::CommentProse::new(&self.document)
-                        .range(&spans)
-                        .is_none()
-                {
-                    return Err(EngineError::Invalid(
-                        "the selected passage is no longer available".to_owned(),
-                    ));
-                }
-                Ok(selection.ranges)
+                let prose = vivarium_core::CommentProse::new(&self.document);
+                // The run and the comments it leaves read the saved file, whose paragraphs do not carry the editor's names.
+                (selection.revision == self.hash && prose.range(&spans).is_some())
+                    .then(|| prose.reopened(&spans))
+                    .flatten()
+                    .map(|spans| {
+                        spans
+                            .into_iter()
+                            .map(comments::CommentRange::from)
+                            .collect()
+                    })
+                    .ok_or_else(|| {
+                        EngineError::Invalid(
+                            "the selected passage is no longer available".to_owned(),
+                        )
+                    })
             })
             .transpose()?;
         Ok(ai::review::ReviewTarget {
@@ -347,11 +400,13 @@ impl Open {
             body_revision: comments::prose_revision(self.document.body()),
             consistency: false,
             copyedit: false,
+            reading: None,
             avoid: Vec::new(),
             discussion: None,
             skip_commented: false,
             second_reading: None,
             journal: None,
+            watch: None,
         })
     }
 
@@ -429,17 +484,16 @@ impl Open {
         work: &Path,
         base: &str,
         placements: Option<Vec<CommentPlacement>>,
-        (disabled, only): (&[NormKind], Option<&NormSlip>),
+        (disabled, only): (&[NormKind], Option<&[NormSlip]>),
     ) -> Result<String, EngineError> {
         let mut slips = enabled_slips(&self.document, disabled);
-        if let Some(target) = only {
-            // One slip, found by what it is and not by its place in a list that the rules may have changed since the
-            // check: the others stay as the author wrote them, and a slip that is no longer there is not replaced by another.
-            let found = slips
-                .into_iter()
-                .find(|slip| norm_slip(slip) == *target)
-                .ok_or(EngineError::ExternalEditConflict)?;
-            slips = vec![found];
+        if let Some(chosen) = only {
+            // Each found by what it is and not by its place in a list that the rules may have changed since the check: the
+            // others stay as the author wrote them, and a slip that is no longer there is not replaced by another.
+            slips.retain(|slip| chosen.contains(&norm_slip(slip)));
+            if slips.len() != chosen.len() {
+                return Err(EngineError::ExternalEditConflict);
+            }
         }
         let source = splice_slips(self.document.source(), &slips);
         // Keep the ids the editor holds: a fresh parse would renumber every block and the next save
@@ -657,12 +711,41 @@ struct State {
     /// The document of the space the editor holds open, whose blocks the editor's edits name.
     space_open: Option<space_documents::OpenSpaceDocument>,
     reported: Option<String>,
+    /// The texts of the open work, watched for what other programs do to them. None on the phone, which has no other program there.
+    outside: Option<crate::outside_files::Watched>,
+    /// The last move of the Escaleta, which «Deshacer» takes back.
+    outline_undo: Option<outline_edit::OutlineUndo>,
     store: Store,
+    /// What the notebook's pages changed and can still take back.
+    journal: crate::undo::Journal,
+    /// The second readings made since the app opened, by the part they read.
+    second_readings: crate::second_reading::Held,
+    /// What ⌘Z can put back in the author's voice, from this run of the app.
+    voice_steps: crate::voice::edits::Steps,
     /// What a sync could not move because she has it open, by the phone that moved it: it moves when she closes the work or quits.
     to_move: std::collections::BTreeMap<PathBuf, Vec<(String, String)>>,
 }
 
 impl State {
+    /// The engine as it starts: nothing is open.
+    fn at_start() -> State {
+        State {
+            launch: Launch::None,
+            library: library::Library::default(),
+            open: None,
+            open_root: None,
+            space_open: None,
+            reported: None,
+            outside: None,
+            journal: crate::undo::Journal::default(),
+            outline_undo: None,
+            store: Store::default(),
+            second_readings: crate::second_reading::Held::new(),
+            voice_steps: crate::voice::edits::Steps::default(),
+            to_move: std::collections::BTreeMap::new(),
+        }
+    }
+
     fn root(&self) -> Result<&Path, EngineError> {
         match &self.launch {
             Launch::Space(root) => Ok(root),
@@ -702,6 +785,18 @@ impl State {
         let (files, expected) = self.store.take(moment)?;
         Some((root, files, expected))
     }
+}
+
+/// What a copy left out, as the interface tells it: how many of each kind.
+fn left_out(left: std::collections::BTreeMap<vivarium_core::WorkBlock, usize>) -> Vec<LeftBlock> {
+    left.into_iter()
+        .filter_map(|(kind, count)| {
+            Some(LeftBlock {
+                kind: WorkBlockKind::of(kind)?,
+                count: u32::try_from(count).unwrap_or(u32::MAX),
+            })
+        })
+        .collect()
 }
 
 pub(crate) fn lock<T>(state: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -806,6 +901,10 @@ pub struct Engine {
     /// The kit a work that names none is read as; each work's own is `kit_for`.
     kit: Arc<Kit>,
     voice_kind: Arc<VoiceKind>,
+    /// The Mac's own spelling checker, once the app hands it over.
+    speller: Arc<std::sync::OnceLock<Speller>>,
+    /// The Mac's Trash, once the app hands it over: what a phone's «Eliminar…» is carried out with.
+    trash: Arc<std::sync::OnceLock<phone_trash::Trash>>,
     // Keep the listener outside State so stopping it can wait for writes that need State.
     server: Arc<Mutex<WorkServer>>,
     now: ai::Now,
@@ -865,6 +964,32 @@ impl WorkServer {
     }
 }
 
+/// The text a save writes over, refused when it is not the one the editor was on and she did not choose to keep hers.
+fn held_under(open: &Open, base: &str, keep_mine: bool) -> Result<String, EngineError> {
+    if !keep_mine && open.hash != base {
+        return Err(EngineError::ExternalEditConflict);
+    }
+    Ok(open.document.source().to_owned())
+}
+
+/// What a save answers with, read from the open branch after what followed it.
+fn saved(state: &State) -> Result<SaveReceipt, EngineError> {
+    let open = state
+        .open
+        .as_ref()
+        .ok_or_else(|| EngineError::Invalid("the branch is not the open one".to_owned()))?;
+    Ok(SaveReceipt {
+        revision: open.hash.clone(),
+        reading_minutes: reading_minutes(&open.document),
+        status: None,
+    })
+}
+
+/// The branch at `path` as the author unlocked it: it stays so when it is read again, with the text it is being redone from.
+fn held_unlock<'a>(previous: Option<&'a Open>, path: &Path) -> Option<&'a Open> {
+    previous.filter(|open| open.path == path && open.unlocked)
+}
+
 impl Engine {
     /// Starts the engine with the app's event channel and ISO 8601 clock.
     ///
@@ -875,16 +1000,7 @@ impl Engine {
         now: impl Fn() -> String + Send + Sync + 'static,
     ) -> Result<Engine, EngineError> {
         let KitData { kit, voice, .. } = default_kit()?;
-        let state = Arc::new(Mutex::new(State {
-            launch: Launch::None,
-            library: library::Library::default(),
-            open: None,
-            open_root: None,
-            space_open: None,
-            reported: None,
-            store: Store::default(),
-            to_move: std::collections::BTreeMap::new(),
-        }));
+        let state = Arc::new(Mutex::new(State::at_start()));
         let weak = Arc::downgrade(&state);
         let for_the_pause = Arc::downgrade(&state);
         let recording = Arc::new(Mutex::new(()));
@@ -901,6 +1017,7 @@ impl Engine {
         thread::Builder::new()
             .name("vivarium-versions".to_owned())
             .spawn(move || version_after_pauses(&for_the_pause, &one_at_a_time, &for_versions))?;
+        outside_files::start(&state, &recording, &for_engine, &now)?;
         let engine = Engine {
             state,
             mention_work,
@@ -908,6 +1025,8 @@ impl Engine {
             events: for_engine,
             kit: Arc::new(kit),
             voice_kind: Arc::new(voice),
+            speller: Arc::default(),
+            trash: Arc::default(),
             server: Arc::new(Mutex::new(WorkServer::default())),
             now,
             claude: Arc::default(),
@@ -1041,6 +1160,7 @@ impl Engine {
             return Err(EngineError::NotFound(work_id.to_owned()));
         }
         let directory = store::Directory::open(&work)?;
+        let last_here = space::last_here(&work);
         let _files = store::review::lock_at(&directory)?;
         let State { launch, store, .. } = &mut *state;
         let keeps_versions = store.keeps_versions(launch.space()?);
@@ -1050,6 +1170,7 @@ impl Engine {
         store::drop_space_second_names(&root);
         let view = self.work_view(work_id, &work, &directory, keeps_versions);
         let mentions = mentions::Work::new(work_id, directory.clone(), self.root_types_for(&work));
+        self.watch_texts(&mut state, work_id, &directory, last_here);
         drop(_files);
         drop(state);
         then(&mut server, directory)?;
@@ -1073,19 +1194,15 @@ impl Engine {
         let summary = space::summary(work, &self.kit);
         let kit = self.work_kit(work);
         let nodes = tree::scan(work, &kit);
-        let review_lenses = self
-            .work_review_lenses(directory)
-            .iter()
-            .map(|criterion| criterion.lens.clone())
-            .collect();
         WorkView {
             id: work_id.to_owned(),
             title: summary
                 .as_ref()
                 .map_or_else(|| work_id.to_owned(), |found| found.title.clone()),
             kit_name: summary.as_ref().and_then(|found| found.kit_name.clone()),
-            review_lenses,
+            readings: self.work_readings(work),
             story_time: crate::kit::story(&kit).is_some(),
+            insert: crate::kit::insert_words(&kit),
             types: kit.types.iter().map(TypeInfo::from).collect(),
             nodes: (0..nodes.len())
                 .map(|index| branch_node(&nodes, index, &kit))
@@ -1210,185 +1327,136 @@ impl Engine {
         Ok(())
     }
 
-    /// Starts a review in the background. Progress and comments arrive through the event channel.
-    ///
-    /// # Errors
-    /// When the branch is no longer open, another review is active, the model asked for is not
-    /// connected, or the worker cannot start.
-    pub fn start_review(
-        &self,
-        work_id: String,
-        branch_id: String,
-        lenses: Vec<String>,
-        selection: Option<crate::payload::ReviewSelection>,
-        model: Option<Model>,
-    ) -> Result<(), EngineError> {
-        self.start_agent(
-            work_id,
-            branch_id,
-            AgentRequest {
-                lenses,
-                selection,
-                model,
-                ..AgentRequest::default()
-            },
-        )
-    }
-
-    /// Checks the revision returned by the local norm phase.
-    ///
-    /// # Errors
-    /// When another run is active or the checked revision is no longer open.
-    pub fn start_consistency(
-        &self,
-        work_id: String,
-        branch_id: String,
-        revision: String,
-    ) -> Result<(), EngineError> {
-        let lenses: Vec<String> = crate::kit::of_work(&self.work(&work_id)?)
-            .into_iter()
-            .flat_map(|data| &data.review_lenses)
-            .filter(|criterion| criterion.lens.consistency)
-            .map(|criterion| criterion.lens.id.clone())
-            .collect();
-        self.start_agent(
-            work_id,
-            branch_id,
-            AgentRequest {
-                lenses,
-                revision: Some(revision),
-                ..AgentRequest::default()
-            },
-        )
-    }
-
-    /// Starts the check's copy-editing pass: a review with only the lens the kit gives the check,
-    /// which comments on fine punctuation and style as norm comments and leaves the passages the
-    /// fixed rules already report. It runs with the review task's model.
-    ///
-    /// # Errors
-    /// When another run is active, the checked revision is no longer open, or the kit has no such lens.
-    pub fn start_copyedit(
-        &self,
-        work_id: String,
-        branch_id: String,
-        revision: String,
-    ) -> Result<(), EngineError> {
-        let lenses: Vec<String> = crate::kit::of_work(&self.work(&work_id)?)
-            .into_iter()
-            .flat_map(|data| &data.review_lenses)
-            .filter(|criterion| criterion.lens.at_check)
-            .map(|criterion| criterion.lens.id.clone())
-            .collect();
-        self.start_agent(
-            work_id,
-            branch_id,
-            AgentRequest {
-                lenses,
-                revision: Some(revision),
-                copyedit: true,
-                ..AgentRequest::default()
-            },
-        )
-    }
-
     fn start_agent(
         &self,
         work_id: String,
         branch_id: String,
-        request: AgentRequest,
+        requests: Vec<AgentRequest>,
     ) -> Result<(), EngineError> {
-        let AgentRequest {
-            lenses,
-            selection,
-            revision,
-            model,
-            copyedit,
-            second_reading,
-        } = request;
         let mut server = lock(&self.server);
         // What she starts comes first: a preference run in progress steps aside and waits for it. It steps
         // aside before the state is held, which the run's own writer may be waiting for.
         server.yield_lessons();
         let mut state = lock(&self.state);
-        // A model asked for by name is how a stopped review is carried on with another one.
-        let resumed = matches!((model, &revision, &second_reading), (Some(_), None, None));
-        let model = self.run_model(&state, &server, revision.is_some(), copyedit, model)?;
+        let models = requests
+            .iter()
+            .map(|request| self.run_model(&state, &server, request.kind.task(), request.model))
+            .collect::<Result<Vec<_>, _>>()?;
         let open = state
             .open
             .as_ref()
             .filter(|open| open.work_id == work_id && open.branch_id == branch_id);
         let open = open.ok_or_else(|| EngineError::NotFound(branch_id.clone()))?;
-        self.validate_agent(&server, &work_id, &lenses)
-            .and_then(|()| check_revision(revision.as_deref(), &open.hash))?;
+        self.validate_agent(&server, &work_id, &requests)?;
+        requests
+            .iter()
+            .try_for_each(|request| check_revision(request.revision.as_deref(), &open.hash))?;
         let Some(vivarium) = server.vivarium.clone() else {
-            self.review_unavailable(
-                work_id,
-                branch_id,
-                lenses.first().cloned(),
-                (revision.is_some(), second_reading.as_ref()),
-            );
+            // What follows a second reading that could not start takes the state for itself.
+            drop(state);
+            if let Some(first) = requests.first() {
+                self.review_unavailable(work_id, branch_id, first);
+            }
             return Ok(());
         };
-        let chosen = self.select_review_lenses(vivarium.directory(), &lenses)?;
-        let mut target = open.review_target(work_id, branch_id, chosen, selection)?;
-        shape_target(
-            &mut target,
-            (revision.is_some(), copyedit, resumed),
-            &open.document,
-        );
-        target.second_reading = second_reading;
-        target.journal = Some(self.review_journal(&target, vivarium.directory()));
+        let targets = requests
+            .into_iter()
+            .map(|request| self.run_target(open, &vivarium, request))
+            .collect::<Result<Vec<_>, _>>()?;
         let audit = state.store.review_integrity(vivarium.directory().clone());
         drop(state);
-        let agent = self.agent_for(model, vivarium.directory());
+        let agents = models
+            .into_iter()
+            .map(|model| self.agent_for(model, vivarium.directory()));
+        let runs = agents.zip(targets).collect();
         server.review = Some(ai::review::start(
             vivarium,
-            agent,
             self.events.clone(),
-            target,
+            runs,
             audit,
         )?);
         Ok(())
     }
 
-    /// Tells the window a review cannot reach Vivarium's tools, so that the author can retry.
-    fn review_unavailable(
+    /// What one run reads and how, on the open part as it is now.
+    fn run_target(
         &self,
-        work_id: String,
-        branch_id: String,
-        lens: Option<String>,
-        (consistency, second_reading): (bool, Option<&ai::review::SecondReading>),
-    ) {
-        if let Some(reading) = second_reading {
-            (reading.done)(crate::payload::ReviewStage::McpUnavailable, 0);
-        }
-        let _ = self
-            .events
-            .send(EngineEvent::ReviewProgress(ReviewProgress {
-                work_id,
-                branch_id,
+        open: &Open,
+        vivarium: &ai::Vivarium,
+        request: AgentRequest,
+    ) -> Result<ai::review::ReviewTarget, EngineError> {
+        let resumed = request.resumed;
+        let chosen = self.select_review_lenses(vivarium.directory().path(), &request.lenses)?;
+        let whole = request.selection.is_none();
+        let (work, branch) = (open.work_id.clone(), open.branch_id.clone());
+        let mut target = open.review_target(work, branch, chosen, request.selection)?;
+        shape_target(&mut target, (request.kind, resumed), &open.document);
+        target.reading = request.reading;
+        target.second_reading = request.second_reading;
+        target.watch = request.watch;
+        target.journal = Some(self.run_journal(&target, vivarium, &open.document, whole));
+        Ok(target)
+    }
+
+    /// Tells the window a review cannot reach Vivarium's tools, so that the author can retry.
+    fn review_unavailable(&self, work_id: String, branch_id: String, request: &AgentRequest) {
+        if let Some(reading) = &request.second_reading {
+            (reading.done)(ai::review::ReadingEnd {
                 stage: crate::payload::ReviewStage::McpUnavailable,
-                comment_id: None,
-                lens,
-                comments_by_lens: Vec::new(),
-                consistency,
-                provider: None,
-                fallback: false,
-                copyedit: false,
-                second_reading: second_reading.is_some(),
-                same_model_reason: None,
+                found: Vec::new(),
                 reset_at: None,
-            }));
+            });
+        }
+        let progress = ReviewProgress {
+            work_id,
+            branch_id,
+            stage: crate::payload::ReviewStage::McpUnavailable,
+            comment_id: None,
+            lens: request.lenses.first().cloned(),
+            comments_by_lens: Vec::new(),
+            reading: request.reading.clone(),
+            provider: None,
+            fallback: false,
+            second_reading: request.second_reading.is_some(),
+            same_model_reason: None,
+            reset_at: None,
+        };
+        if let Some(watch) = &request.watch {
+            watch(&progress);
+        }
+        let _ = self.events.send(EngineEvent::ReviewProgress(progress));
+    }
+
+    /// What writes a run's entry in the journal when it ends and, for a reading of a whole part, in the
+    /// part's history.
+    fn run_journal(
+        &self,
+        target: &ai::review::ReviewTarget,
+        vivarium: &ai::Vivarium,
+        document: &Document,
+        whole: bool,
+    ) -> ai::review::RunJournal {
+        let journal = self.review_journal(target, vivarium.directory());
+        match target.reading.clone().filter(|_| whole) {
+            Some(reading) => self.reading_note(
+                (vivarium.directory(), &target.branch_id),
+                reading,
+                readings::marks_of(document),
+                journal,
+            ),
+            None => journal,
+        }
     }
 
     fn validate_agent(
         &self,
         server: &WorkServer,
         work_id: &str,
-        lenses: &[String],
+        requests: &[AgentRequest],
     ) -> Result<(), EngineError> {
-        if self.claude.stopping() || !server.can_start_run(work_id) || lenses.is_empty() {
+        let nothing =
+            requests.is_empty() || requests.iter().any(|request| request.lenses.is_empty());
+        if self.claude.stopping() || !server.can_start_run(work_id) || nothing {
             Err(EngineError::Invalid(
                 "a review cannot start on this branch".to_owned(),
             ))
@@ -1399,11 +1467,11 @@ impl Engine {
 
     /// The lenses the author can choose in this work: those of its kit, and the one that polishes the
     /// voice only while «Pulir mi voz» is on.
-    fn work_review_lenses(&self, work: &store::Directory) -> Vec<ReviewCriterion> {
-        let Some(data) = crate::kit::of_work(work.path()) else {
+    fn work_review_lenses(&self, work: &Path) -> Vec<ReviewCriterion> {
+        let Some(data) = crate::kit::of_work(work) else {
             return Vec::new();
         };
-        let polish = work.path().parent().is_some_and(|space| {
+        let polish = work.parent().is_some_and(|space| {
             crate::voice::polish(space, &mut store::Store::default(), None).unwrap_or(false)
         });
         data.review_lenses
@@ -1415,7 +1483,7 @@ impl Engine {
 
     fn select_review_lenses(
         &self,
-        work: &store::Directory,
+        work: &Path,
         ids: &[String],
     ) -> Result<Vec<ReviewCriterion>, EngineError> {
         let available = self.work_review_lenses(work);
@@ -1473,6 +1541,8 @@ impl Engine {
         state.open_root = None;
         *lock(&self.mention_work) = None;
         state.reported = None;
+        state.outside = None;
+        state.store.watch_texts(None);
         drop(state);
         drop(server);
         self.move_what_waited();
@@ -1502,7 +1572,8 @@ impl Engine {
     pub fn open_root(&self, work_id: &str, id: &str) -> Result<RootView, EngineError> {
         let mut state = lock(&self.state);
         let work = state.work(work_id)?;
-        let root = roots::OpenRoot::read(&work, id)?;
+        let root =
+            roots::OpenRoot::read(&work, id)?.or_good(|id, now| state.good_text(work_id, id, now));
         let view = root.view(self.root_types_for(&work));
         state.open_root = Some(root);
         Ok(view)
@@ -1745,8 +1816,9 @@ impl Engine {
     ) -> Result<BranchView, EngineError> {
         let work = state.work(work_id)?;
         let _files = store::review::lock(&work)?;
+        let good = |now: &[u8]| state.good_text(work_id, branch_id, now);
         let (mut view, mut open) =
-            self.read_branch(&work, work_id, branch_id, state.open.as_ref())?;
+            self.read_branch(&work, (work_id, branch_id), state.open.as_ref(), good)?;
         if let Some(old) = state
             .open
             .as_mut()
@@ -1769,7 +1841,8 @@ impl Engine {
     /// When the work or the branch is not there, or the file is not text.
     pub fn peek_branch(&self, work_id: &str, branch_id: &str) -> Result<BranchView, EngineError> {
         let work = self.work(work_id)?;
-        let (mut view, open) = self.read_branch(&work, work_id, branch_id, None)?;
+        let good = |now: &[u8]| self.good_text(work_id, branch_id, now);
+        let (mut view, open) = self.read_branch(&work, (work_id, branch_id), None, good)?;
         view.comments = Review::read(&work, &open.path, &open.hash)
             .ok()
             .map(|review| review.cards(&open.document));
@@ -1819,8 +1892,7 @@ impl Engine {
     ) -> Result<SaveReceipt, EngineError> {
         let mut state = lock(&self.state);
         let work = state.work(work_id)?;
-        self.refuse_media_in_branch(&work, branch_id, &edits)?;
-        let _files = store::review::lock(&work)?;
+        let files = store::review::lock(&work)?;
         let State {
             open,
             reported,
@@ -1831,16 +1903,18 @@ impl Engine {
             .as_mut()
             .filter(|open| open.work_id == work_id && open.branch_id == branch_id)
             .ok_or_else(|| EngineError::Invalid("the branch is not the open one".to_owned()))?;
-        if !keep_mine && open.hash != base {
-            return Err(EngineError::ExternalEditConflict);
-        }
+        let held = held_under(open, base, keep_mine)?;
         let on_disk = open.read_revision(base)?;
         open.save_edits(store, &work, edits, base, on_disk, review)?;
-        let revision = open.hash.clone();
         *reported = None;
-        Ok(SaveReceipt {
-            revision,
-            reading_minutes: reading_minutes(&open.document),
+        let approved = self.after_redoing(&mut state, &work, &held);
+        let receipt = saved(&state)?;
+        drop(files);
+        drop(state);
+        Ok(if approved {
+            self.settled(receipt, work_id, branch_id)
+        } else {
+            receipt
         })
     }
 
@@ -1868,27 +1942,6 @@ impl Engine {
         Ok(vivarium_core::word_count(
             vivarium_core::split(&markdown).body,
         ))
-    }
-
-    /// A branch keeps prose only: edits that hold a picture, sound or film are refused for a branch of the tree.
-    fn refuse_media_in_branch(
-        &self,
-        work: &Path,
-        branch_id: &str,
-        edits: &[BlockEdit],
-    ) -> Result<(), EngineError> {
-        let media = edits
-            .iter()
-            .any(|edit| matches!(edit, BlockEdit::Media { .. }));
-        let in_tree = || {
-            tree::scan(work, &self.work_kit(work))
-                .iter()
-                .any(|node| node.id == branch_id)
-        };
-        if media && in_tree() {
-            return Err(EngineError::MediaInBranch);
-        }
-        Ok(())
     }
 
     /// Keeps a note or resolves an open review comment on the saved branch.
@@ -2101,6 +2154,39 @@ impl Engine {
         Ok(())
     }
 
+    /// Puts a part's saved text on the clipboard, ready to publish, whether it is open or not, and records it.
+    ///
+    /// # Errors
+    /// When the part is not there or is not text, or the clipboard does not take it.
+    pub fn copy_part(
+        &self,
+        work_id: &str,
+        branch_id: &str,
+        date: &str,
+        write_clipboard: impl FnOnce(&str, &str) -> Result<(), EngineError>,
+    ) -> Result<CopyReceipt, EngineError> {
+        let mut state = lock(&self.state);
+        let work = state.work(work_id)?;
+        let _files = store::review::lock(&work)?;
+        let path = tree::resolve(&work, branch_id)
+            .ok_or_else(|| EngineError::NotFound(branch_id.to_owned()))?;
+        let source = String::from_utf8(fs::read(path)?)
+            .map_err(|_| EngineError::Invalid("the branch is not UTF-8 text".to_owned()))?;
+        let copy = Document::parse(source).publishing_copy();
+        write_clipboard(&copy.plain, &copy.html)?;
+        let decision = Decision {
+            date,
+            branch: branch_id,
+            action: Action::Copy,
+        };
+        let recorded = state.store.append_decision(&work, &decision).is_ok();
+        Ok(CopyReceipt {
+            minutes: u32::try_from(copy.minutes).unwrap_or(u32::MAX),
+            recorded,
+            left: left_out(copy.left),
+        })
+    }
+
     /// Copies the saved, open branch to the clipboard and records the successful copy.
     ///
     /// # Errors
@@ -2148,13 +2234,29 @@ impl Engine {
         Ok(CopyReceipt {
             minutes: u32::try_from(copy.minutes).unwrap_or(u32::MAX),
             recorded,
+            left: left_out(copy.left),
         })
     }
 
-    /// Checks the open branch against the Spanish norm: the slips in the bytes as saved, with no
-    /// model and no network. The branch is not written. The check adds one dated entry to the work's
-    /// decision log with the count of slips it found, a clean result included; no consistency pass
-    /// has run.
+    /// Checks the saved text of the open branch against the typographic norms, with no model and no
+    /// network, and reads its craft. Nothing is written or noted: it is what the panel shows «Al momento»
+    /// and what it keeps up with as the author types.
+    ///
+    /// # Errors
+    /// When the branch is not the open one or its saved text cannot be read.
+    pub fn norm_now(&self, work_id: &str, branch_id: &str) -> Result<NormReport, EngineError> {
+        let (disabled, tracked) = (self.norm_disabled()?, self.crutch_words(None)?);
+        let state = lock(&self.state);
+        let open = state
+            .open
+            .as_ref()
+            .filter(|open| open.work_id == work_id && open.branch_id == branch_id)
+            .ok_or_else(|| EngineError::Invalid("the branch is not the open one".to_owned()))?;
+        saved_norm_report(open, &disabled, &tracked)
+    }
+
+    /// Checks as `norm_now` does and adds one dated entry to the work's decision log with the count of
+    /// slips it found, a clean result included; no AI reading has run.
     ///
     /// # Errors
     /// When the branch is not the open one or its saved text cannot be read.
@@ -2164,22 +2266,11 @@ impl Engine {
         branch_id: &str,
         date: &str,
     ) -> Result<NormReport, EngineError> {
-        let (disabled, tracked) = (self.norm_disabled()?, self.crutch_words(None)?);
+        let mut report = self.norm_now(work_id, branch_id)?;
         let mut state = lock(&self.state);
-        let (work, report) = {
-            let open = state
-                .open
-                .as_ref()
-                .filter(|open| open.work_id == work_id && open.branch_id == branch_id)
-                .ok_or_else(|| EngineError::Invalid("the branch is not the open one".to_owned()))?;
-            (
-                state.work(work_id)?,
-                saved_norm_report(open, &disabled, &tracked)?,
-            )
-        };
+        let work = state.work(work_id)?;
         // The check matters more than its record, as a copy does. A decision log that cannot take the
         // entry leaves the check as it is: the author still sees the slips, and is told it was not noted.
-        let mut report = report;
         report.recorded = store::review::lock(&work).is_ok_and(|_files| {
             state
                 .store
@@ -2208,9 +2299,9 @@ impl Engine {
     }
 
     /// Fixes every norm slip of the open branch in one change, splicing only the slips' bytes, and
-    /// only over the bytes the check read. With `only`, one slip of the check as it was given, it fixes that
-    /// slip alone, found by its block, kind, marked range and replacements; when it is no longer among the
-    /// slips (a rule was turned off since) nothing is written. Nothing is written when the file holds anything else.
+    /// only over the bytes the check read. With `only`, some slips of the check as they were given, it fixes
+    /// those alone, each found by its block, kind, marked range and replacements; when one is no longer among
+    /// the slips (a rule was turned off since) nothing is written. Nothing is written when the file holds anything else.
     ///
     /// # Errors
     /// When the branch is not the open one, or the file changed since the check (nothing is written).
@@ -2220,7 +2311,7 @@ impl Engine {
         branch_id: &str,
         base: &str,
         placements: Option<Vec<CommentPlacement>>,
-        only: Option<&NormSlip>,
+        only: Option<&[NormSlip]>,
     ) -> Result<SaveReceipt, EngineError> {
         let disabled = self.norm_disabled()?;
         let mut state = lock(&self.state);
@@ -2245,6 +2336,7 @@ impl Engine {
         Ok(SaveReceipt {
             revision,
             reading_minutes: reading_minutes(&open.document),
+            status: None,
         })
     }
 
@@ -2341,9 +2433,9 @@ impl Engine {
     fn read_branch(
         &self,
         work: &Path,
-        work_id: &str,
-        branch_id: &str,
+        (work_id, branch_id): (&str, &str),
         previous: Option<&Open>,
+        good: impl Fn(&[u8]) -> Option<Vec<u8>>,
     ) -> Result<(BranchView, Open), EngineError> {
         let kit = self.work_kit(work);
         let nodes = tree::scan(work, &kit);
@@ -2353,7 +2445,8 @@ impl Engine {
         }
         let path = tree::resolve(work, branch_id)
             .ok_or_else(|| EngineError::NotFound(branch_id.to_owned()))?;
-        let source = String::from_utf8(fs::read(&path)?)
+        let bytes = fs::read(&path)?;
+        let source = String::from_utf8(good(&bytes).unwrap_or(bytes))
             .map_err(|_| EngineError::Invalid("the file is not UTF-8 text".to_owned()))?;
         let stamp = Stamp::of(&path)?;
         let revision = store::hash(source.as_bytes());
@@ -2368,12 +2461,15 @@ impl Engine {
                 |open| open.document.clone(),
             );
         let publishable = index.is_some_and(|index| kit.is_publishable(&nodes[index].level.id));
-        let unlocked = previous.is_some_and(|open| open.path == path && open.unlocked);
+        let approved_from = previous
+            .filter(|open| open.path == path)
+            .and_then(|open| open.approved_from.clone());
+        let held = held_unlock(previous, &path);
         let mut view = match index {
             Some(index) => branch_view(&nodes, index, &document, revision, stamp, publishable),
             None => other_view(&nodes, branch_id, &document, revision, stamp),
         };
-        view.locked &= !unlocked;
+        view.locked &= held.is_none();
         let open = Open {
             work_id: work_id.to_owned(),
             branch_id: branch_id.to_owned(),
@@ -2382,7 +2478,9 @@ impl Engine {
             hash: view.revision.clone(),
             stamp,
             publishable,
-            unlocked,
+            unlocked: held.is_some(),
+            redone_from: held.and_then(|open| open.redone_from.clone()),
+            approved_from,
             for_phone: false,
             comment_undo: BTreeMap::new(),
             comment_checkpoint: None,
@@ -2663,7 +2761,6 @@ impl Engine {
     }
 }
 
-/// The task a review run does: the consistency check when it carries the revision it checks.
 /// What starts a run of the review runner: the lenses, and what makes it a consistency check, a
 /// copy-editing pass, a carried-on review or a review of a selection.
 #[derive(Default)]
@@ -2672,19 +2769,44 @@ struct AgentRequest {
     selection: Option<crate::payload::ReviewSelection>,
     revision: Option<String>,
     model: Option<Model>,
-    copyedit: bool,
+    /// It carries on from a run that stopped.
+    resumed: bool,
+    kind: RunKind,
+    reading: Option<String>,
     second_reading: Option<ai::review::SecondReading>,
+    watch: Option<ai::review::RunWatch>,
+}
+
+/// What a run of the review runner is, which decides its prompt and the task whose model does it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum RunKind {
+    #[default]
+    Review,
+    /// The part against the rest of the work.
+    Consistency,
+    /// Fine punctuation and style.
+    Copyedit,
+}
+
+impl RunKind {
+    /// The task it belongs to in Settings: the copy-editing pass is a review.
+    const fn task(self) -> Task {
+        match self {
+            Self::Consistency => Task::Consistency,
+            Self::Review | Self::Copyedit => Task::Review,
+        }
+    }
 }
 
 /// Marks a review target as a consistency check, a copy-editing pass or a carried-on review.
 fn shape_target(
     target: &mut ai::review::ReviewTarget,
-    (revision, copyedit, resumed): (bool, bool, bool),
+    (kind, resumed): (RunKind, bool),
     document: &Document,
 ) {
-    target.consistency = revision && !copyedit;
+    target.consistency = kind == RunKind::Consistency;
     target.skip_commented = resumed;
-    if copyedit {
+    if kind == RunKind::Copyedit {
         target.copyedit = true;
         target.avoid = norm_passages(document);
     }
@@ -2716,15 +2838,6 @@ fn norm_passages(document: &Document) -> Vec<String> {
     }
     seen.truncate(60);
     seen
-}
-
-/// The task a run belongs to: the copy-editing pass is a review, whatever revision it carries.
-const fn run_task(consistency: bool, copyedit: bool) -> Task {
-    if consistency && !copyedit {
-        Task::Consistency
-    } else {
-        Task::Review
-    }
 }
 
 fn check_revision(revision: Option<&str>, open: &str) -> Result<(), EngineError> {
@@ -2823,8 +2936,9 @@ fn document_view(id: &str, document: &Document, revision: String, stamp: Stamp) 
         planned: None,
         published_on: None,
         locked: false,
+        reopened: false,
         publishable: false,
-        blocks: document_blocks_of(document),
+        blocks: blocks_of(document),
         cover: None,
         reading_minutes: reading_minutes(document),
         revision,
@@ -2900,6 +3014,8 @@ fn branch_view(
         planned: node.planned.clone(),
         published_on,
         locked,
+        reopened: status == Some(BranchStatus::Draft)
+            && crate::deliveries::reopened_on(document.source()).is_some(),
         publishable,
         blocks: blocks_of(document),
         cover: vivarium_core::part_cover(document.source()).map(Into::into),
@@ -2925,17 +3041,8 @@ pub(crate) fn reading_minutes(document: &Document) -> u32 {
     u32::try_from(document.publishing_copy().minutes).unwrap_or(u32::MAX)
 }
 
+/// The blocks of a file as the editor shows them: a picture, sound or film on its own line is a media block.
 pub(crate) fn blocks_of(document: &Document) -> Vec<Block> {
-    document
-        .blocks()
-        .iter()
-        .map(|block| block_view(document, block))
-        .collect()
-}
-
-/// The blocks of a document that is not a branch: as a branch's, and a picture, sound or film on its own line
-/// is a media block.
-pub(crate) fn document_blocks_of(document: &Document) -> Vec<Block> {
     document
         .blocks()
         .iter()

@@ -51,7 +51,7 @@ block2 = "=0.6.2"
 objc2 = "=0.6.5"
 objc2-avf-audio = { version = "=0.3.2", default-features = false, features = ["AVAudioApplication", "AVSpeechSynthesis", "block2", "std"] }
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["NSOpenPanel", "NSSavePanel", "NSWindow", "NSPasteboard", "NSPasteboardItem", "NSSpellChecker", "block2", "std"] }
-objc2-foundation = { version = "=0.3.2", default-features = false, features = ["NSArray", "NSData", "NSDictionary", "NSOrthography", "NSString", "NSURL", "NSTextCheckingResult", "std"] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["NSArray", "NSData", "NSDictionary", "NSError", "NSFileManager", "NSOrthography", "NSString", "NSURL", "NSTextCheckingResult", "std"] }
 
 # The media scheme's tests make a space to answer from.
 [dev-dependencies]

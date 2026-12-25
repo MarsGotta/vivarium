@@ -5,8 +5,10 @@ import type { ArchivedRoots, ClaudeStatus, CodexStatus, HealthFinding, LinkFile 
 import { Engine } from '../../engine/engine.service';
 import { ArchivedRootsProposal, LinkRepair } from '../metrics';
 import { type HealthItem, healthItems } from '../../rules/health';
+import { outsideTarget } from '../../rules/outside-files';
 import { DictationStore } from '../../state/dictation.store';
 import { HealthStore } from '../../state/health.store';
+import { OutsideStore } from '../../state/outside.store';
 
 interface Action {
   label: string;
@@ -51,6 +53,7 @@ interface Trees {
 })
 export class HealthSettings {
   private readonly engine = inject(Engine);
+  private readonly outside = inject(OutsideStore);
   private readonly health = inject(HealthStore);
   private readonly dictation = inject(DictationStore);
   protected readonly copy = es.settings;
@@ -148,23 +151,11 @@ export class HealthSettings {
     const { finding } = item;
     const row: Check = { key: `${workId}:${item.key}`, tone: 'warning', title: item.title, detail: item.text };
     if (item.members) return this.groupRow(row, item.members.map((member) => ({ ...this.treeRow(workId, member), member: true })));
+    const choices = this.choicesOf(finding, workId);
+    if (choices) return { ...row, choices, action: { label: this.health_.choose, run: () => this.asking.set(row.key) } };
     switch (finding.kind) {
       case 'brokenLink':
         this.brokenLinkRow(row, workId, item);
-        break;
-      case 'repeatedAlias':
-        row.action = { label: this.health_.choose, run: () => this.asking.set(row.key) };
-        row.choices = finding.rootIds.map((rootId, at) => ({
-          label: fill(this.rows.aliasKeep, { root: finding.roots[at] ?? rootId }),
-          run: () => this.fix(() => this.engine.resolveAlias(workId, finding.alias, rootId)),
-        }));
-        break;
-      case 'aliasInName':
-        row.action = { label: this.health_.choose, run: () => this.asking.set(row.key) };
-        row.choices = [
-          { label: fill(this.rows.aliasKeepHere, { root: finding.root }), run: () => this.fix(() => this.engine.keepAlias(workId, finding.alias)) },
-          { label: fill(this.rows.aliasDrop, { root: finding.root }), run: () => this.fix(() => this.engine.dropAlias(workId, finding.alias)) },
-        ];
         break;
       case 'archivedRoots':
         row.action = { label: this.health_.show, run: () => this.asking.update((key) => (key === row.key ? null : row.key)) };
@@ -186,6 +177,27 @@ export class HealthSettings {
         break;
     }
     return row;
+  }
+
+  /** What she can choose for a problem that has more than one way out; none for the others. */
+  private choicesOf(finding: HealthFinding, workId: string): Check['choices'] | null {
+    if (finding.kind === 'repeatedAlias') {
+      return finding.rootIds.map((rootId, at) => ({
+        label: fill(this.rows.aliasKeep, { root: finding.roots[at] ?? rootId }),
+        run: () => this.fix(() => this.engine.resolveAlias(workId, finding.alias, rootId)),
+      }));
+    }
+    if (finding.kind === 'aliasInName') {
+      return [
+        { label: fill(this.rows.aliasKeepHere, { root: finding.root }), run: () => this.fix(() => this.engine.keepAlias(workId, finding.alias)) },
+        { label: fill(this.rows.aliasDrop, { root: finding.root }), run: () => this.fix(() => this.engine.dropAlias(workId, finding.alias)) },
+      ];
+    }
+    if (finding.kind !== 'unreadable') return null;
+    return [
+      { label: es.outsideFiles.reveal, run: () => this.engine.revealInFinder(outsideTarget(finding, workId)) },
+      { label: es.outsideFiles.useGood, run: () => this.fix(() => this.outside.takeBack({ ...finding, change: 'unreadable' })) },
+    ];
   }
 
   /** A broken link the author can edit asks which root it should lead to; one she cannot opens its root. */
@@ -268,7 +280,7 @@ export class HealthSettings {
   }
 
   /** Runs a fix, and reads the checks again whether it worked or not. A fix that fails changes nothing. */
-  private async fix(run: () => Promise<void>): Promise<void> {
+  private async fix(run: () => Promise<unknown>): Promise<void> {
     this.notice.set(null);
     this.asking.set(null);
     try {

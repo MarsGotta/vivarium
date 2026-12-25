@@ -362,7 +362,10 @@ async function chat(call, prompt) {
   const read = await call('read_branch', { branch: config.BRANCH });
   assert.equal(read.isError, false);
   assert.match(read.content[0].text, /El muelle olía a sal/);
-  const graph = JSON.parse((await call('query_graph', {})).content[0].text);
+  const around = await call('query_graph', {});
+  // A question about the whole work has no passage whose roots the graph could start from.
+  const graph = existsSync(file('whole-work')) ? null : JSON.parse(around.content[0].text);
+  if (graph === null) assert.match(around.content[0].text, /about the whole work/);
   const branches = JSON.parse((await call('list_branches', {})).content[0].text).branches;
   const published = branches.find(({ status }) => status === 'stable');
   assert.ok(published);
@@ -964,13 +967,22 @@ async function reviewTools(call) {
   assert.ok(read.content[0].text.includes(config.QUOTE));
   if (config.review === 'selection') assert.equal(read.content[0].text, config.QUOTE);
   if (config.review === 'hold') await waitFor('resume');
+  // Since 24 December 2026 each reading is a run of its own: «Historia» (the continuity lens) goes first. A mode that is not
+  // about it lets that run look and say nothing, and the one about it says nothing in the runs after.
+  const lenses = asked.match(/Review these lenses in order: ([a-z, ]+)\./)[1].split(', ');
+  const history = lenses[0] === 'continuity';
+  if (config.review === 'continuity' ? !history : history && !['disconnected', 'failed-tool'].includes(config.review)) {
+    if (history) await storyTools(tool, 'review');
+    for (const lens of lenses) assert.equal((await tool('begin_lens', { lens })).isError, false);
+    out({ type: 'result', subtype: 'success', is_error: false });
+    return;
+  }
   // The real model asks for «Dónde estamos» even where the work has none; that is an answer, not an error.
   assert.equal((await tool('read_where_we_are', {})).isError, false);
   assert.ok(asked.includes('--- BEGIN THE WORK\'S MATERIAL ---') && asked.includes('read_story_state') && asked.includes('read_decisions'));
   await storyTools(tool, 'review');
   // It also looks at another part for context: a published one is established fact, and the review gives it.
   assert.equal((await tool('read_branch', { branch: branch.replace('part-2', 'part-1') })).isError, false);
-  const lenses = asked.match(/Review these lenses in order: ([a-z, ]+)\./)[1].split(', ');
   writeFileSync(file('lenses'), JSON.stringify(lenses));
   const active = config.review === 'continuity' ? 'continuity' : lenses[0];
   const index = lenses.indexOf(active);
@@ -988,13 +1000,20 @@ async function reviewTools(call) {
       norm: prompt.includes("Check the work's language norms."),
     }));
   }
+  // The second reading makes the same three readings, and what it finds is of the craft: the copy-editing one says nothing.
+  const second = asked.startsWith('This is an independent second reading');
+  if (second && active !== 'craft' && !lenses.includes('craft')) {
+    for (const lens of lenses.slice(index + 1)) assert.equal((await tool('begin_lens', { lens })).isError, false);
+    out({ type: 'result', subtype: 'success', is_error: false });
+    return;
+  }
   const kept = await tool('propose_comment', {
     branch, quote: config.QUOTE, label: root ? 'continuidad' : active === 'voice' ? 'voz' : 'oficio',
     rationale: config.RATIONALE, proposal: config.PROPOSAL, root,
   });
   assert.equal(kept.isError, false);
   // An independent second reading goes through every lens, in a fresh context, and its findings are comments only.
-  if (asked.startsWith('This is an independent second reading')) writeFileSync(file('second-reading'), asked);
+  if (second) writeFileSync(file('second-reading'), asked);
   if (config.review === 'selection') {
     const receipt = JSON.parse(kept.content[0].text);
     assert.ok(typeof receipt.id === 'string' && receipt.id.length > 0);

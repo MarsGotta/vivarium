@@ -5,6 +5,8 @@ import type { TypeInfo, WorkType, WorkTypes } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import { OutlineNameSetting } from './outline-name-setting';
 import { TypeForm } from './type-form';
+import { Waits } from '../../shared/waits';
+import { Wait } from '../../shared/wait';
 
 /** A type as the form edits it. */
 type Draft = TypeInfo;
@@ -21,7 +23,7 @@ const BLANK: Draft = {
 @Component({
   selector: 'vv-types-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiOption, KiSelect, OutlineNameSetting, TypeForm],
+  imports: [KiButton, KiOption, KiSelect, OutlineNameSetting, TypeForm, Waits, Wait],
   templateUrl: './types-settings.html',
   styleUrl: './types-settings.css',
 })

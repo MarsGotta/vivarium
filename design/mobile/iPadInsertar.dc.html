@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>iPad · P5 Insertar un bloque</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<link rel="stylesheet" href="vivarium-movil.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}
+ki-button{white-space:nowrap;flex:none}
+.vm-leaf{background:var(--vv-leaf);border-radius:2px;box-shadow:0 2px 0 -1px var(--vv-hilo-2)}
+.vm-meta{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--vv-ink-3);margin:2px 0 14px}
+.vm-prep{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;margin:0 0 16px;border-radius:10px;background:var(--vv-moss-wash);font-size:14px;color:var(--vv-ink-2)}
+.vm-prep ki-icon{width:16px;height:16px;color:var(--vv-moss);flex:none}
+.vm-prep b{font-weight:600;color:var(--vv-ink)}
+.vm-tool{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:56px;padding:4px 0;border:0;background:none;font:500 10px var(--vv-font-ui);color:var(--vv-ink-2)}
+.vm-tool ki-icon{width:22px;height:22px}
+.vm-tool[data-on]{color:var(--vv-moss)}
+.vm-ptitle{margin:4px 0 2px;font-family:var(--vv-font-prose);font-size:26px;line-height:32px;font-weight:500}
+.vm-msg{max-width:88%;padding:10px 14px;border-radius:18px;font-size:15px;line-height:21px;margin-bottom:8px}
+.vm-msg[data-me]{margin-left:auto;background:var(--vv-moss);color:var(--vv-on-accent);border-bottom-right-radius:6px}
+.vm-msg:not([data-me]){background:var(--vv-raised);box-shadow:0 0 0 1px var(--vv-line);border-bottom-left-radius:6px}
+.vm-prop{border-radius:12px;background:var(--vv-raised);box-shadow:0 0 0 1px var(--vv-line);padding:12px 14px;margin-bottom:8px}
+.vm-prop h4{margin:0;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;color:var(--vv-ink-3)}
+.vm-prop p{margin:6px 0 0;font-size:15px;line-height:21px}
+.vm-prop del{color:var(--vv-ink-3);text-decoration-color:var(--vv-del-line)}
+.vm-prop ins{text-decoration:none;background:var(--vv-moss-tint);color:var(--vv-moss-ink);border-radius:3px;padding:0 2px}
+.vm-input{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;padding:0 6px 0 16px;border-radius:22px;background:var(--vv-raised);box-shadow:0 0 0 1px var(--vv-line-2);font-size:16px;color:var(--vv-ink-3);box-sizing:border-box}
+.vm-input span{flex:1}
+.vm-com{padding:14px 16px;border-top:1px solid var(--vv-line)}
+.vm-com:first-child{border-top:0}
+.vm-com header{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--vv-ink-3)}
+.vm-com blockquote{margin:8px 0 0;padding-left:10px;border-left:3px solid var(--vv-hilo-2);font-family:var(--vv-font-prose);font-size:15px;line-height:22px;color:var(--vv-ink-2)}
+.vm-com p{margin:6px 0 0;font-size:15px;line-height:21px}
+.vm-com .vm-acts{display:flex;gap:6px;margin-top:10px}
+.vm-draft{border-radius:12px;border:1.5px dashed var(--vv-moss-line);background:var(--vv-moss-wash);padding:12px 14px 4px;margin:0 0 14px}
+.vm-draft-n{font-family:var(--vv-font-ui);font-size:13px;line-height:19px;color:var(--vv-ink-2);margin-bottom:8px}
+.vm-draft-n b{color:var(--vv-moss-ink);font-weight:600}
+.vm-draft .vm-prose p{color:var(--vv-ink-soft)}
+.vm-step{display:flex;gap:12px;padding:12px 16px;border-top:1px solid var(--vv-line)}
+.vm-step:first-child{border-top:0}
+.vm-step>span:first-child{width:26px;height:26px;flex:none;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;background:var(--vv-sunk);color:var(--vv-ink-2)}
+.vm-step[data-st="ok"]>span:first-child{background:var(--vv-moss);color:var(--vv-on-accent)}
+.vm-step[data-st="run"]>span:first-child{background:var(--vv-moss-tint);color:var(--vv-moss-ink)}
+.vm-step b{display:block;font-size:16px;font-weight:600}
+.vm-step small{display:block;font-size:14px;line-height:20px;color:var(--vv-ink-2);margin-top:2px}
+.vm-yn{display:flex;gap:4px;margin-left:auto;flex:none}
+.vm-yn button{width:36px;height:36px;border-radius:18px;border:0;display:flex;align-items:center;justify-content:center;background:var(--vv-sunk);color:var(--vv-ink-2)}
+.vm-yn button[data-ok]{background:var(--vv-moss-tint);color:var(--vv-moss-ink)}
+.vm-yn ki-icon{width:18px;height:18px}
+
+.mi-g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
+.mi-t{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 12px;border:0;border-radius:12px;background:var(--vv-raised);box-shadow:0 0 0 1px var(--vv-line);font:400 14px/18px var(--vv-font-ui);color:var(--vv-ink);text-align:left}
+.mi-t ki-icon{width:20px;height:20px;color:var(--vv-ink-2);flex:none}
+.mi-s{display:flex;align-items:center;gap:8px;flex:none;min-height:40px;margin-bottom:4px;padding:0 12px;border-radius:10px;background:var(--vv-sunk);font-size:16px;color:var(--vv-ink-3)}
+.mi-s ki-icon{width:18px;height:18px}
+.mi-q{margin:0 0 12px;padding:10px 14px;border-radius:10px;background:var(--vv-sunk);font-family:var(--vv-font-prose);font-size:15px;line-height:22px;color:var(--vv-ink-2)}
+.mi-bub{position:absolute;z-index:22;display:flex;align-items:center;height:44px;border-radius:12px;background:var(--vv-inverse);color:var(--vv-inverse-ink);font:500 14px var(--vv-font-ui);white-space:nowrap;box-shadow:var(--vv-shadow-pop)}
+.mi-bub span{padding:0 12px;display:flex;align-items:center;height:100%}
+.mi-bub span+span{border-left:1px solid rgba(var(--vv-paper-rgb),.2)}
+.mi-r{display:flex;align-items:flex-start;gap:12px;padding:12px 16px;border-top:1px solid var(--vv-line);font-size:16px;line-height:21px}
+.mi-r:first-child{border-top:0}
+.mi-r>i{width:22px;height:22px;flex:none;box-sizing:border-box;border-radius:50%;border:2px solid var(--vv-ink-3)}
+.mi-r[data-on]>i{border:7px solid var(--vv-moss)}
+.mi-r small{display:block;font-size:13px;line-height:18px;color:var(--vv-ink-3)}
+.mi-chips{display:flex;flex-wrap:wrap;gap:8px}
+.mi-chips .vv-chip{min-height:36px;padding:0 13px;font-size:14px;background:var(--vv-raised);box-shadow:0 0 0 1px var(--vv-line)}
+.mi-chips .vv-chip[aria-pressed="true"]{background:var(--vv-moss-tint)}
+.mi-txt{padding:12px 16px;font-size:16px;line-height:23px}
+.mi-end{margin-top:auto;padding-top:14px}
+.qm-h{display:flex;align-items:center;gap:8px;padding:12px 16px 10px;font-size:16px;font-weight:600}
+.qm-h ki-icon{width:18px;height:18px;color:var(--vv-ink-3)}
+.qm-r{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 16px;border-top:1px solid var(--vv-line);font-size:15px}
+.qm-r span:last-child{margin-left:auto;font-size:14px;color:var(--vv-ink-3)}
+.rm-i{padding:14px 16px;border-top:1px solid var(--vv-line);font-size:15px;line-height:21px}
+.rm-i:first-child{border-top:0}
+.rm-i b{display:block;font-weight:600;font-size:16px}
+.rm-i small{display:block;font-size:13px;color:var(--vv-ink-3)}
+.rm-i p{margin:6px 0 0;color:var(--vv-ink-2)}
+.rm-i .pr{font-family:var(--vv-font-prose);font-size:16px;line-height:24px}
+.vv-ins.touch{width:320px;font-size:15px}.vv-ins.touch .vv-ins-i{min-height:42px}.vv-ins.touch .vv-ins-h{font-size:12px}
+.vv-ar.touch{font-size:15px;line-height:21px}.vv-ar.touch .vv-ar-i{min-height:46px}.vv-ar.touch .vv-ar-s{min-height:42px}
+</style>
+</helmet>
+<div class="vt"><div class="vt-status"><span>9:41&nbsp;&nbsp;mar 15 dic</span><span><ki-icon name="wifi"></ki-icon>100 %<ki-icon name="battery-full"></ki-icon></span></div><div class="vt-main"><aside class="vt-side"><div class="vt-side-h"><button type="button" class="vm-ib" aria-label="Ocultar lateral"><ki-icon name="panel-left"></ki-icon></button><span style="font-size:15px;font-weight:600">Tidewater</span></div><div style="flex:none;padding:0 10px 8px"><p class="vm-sec" style="margin-top:0">Árbol</p><a href="#" class="vm-row" data-ic><ki-icon name="sprout"></ki-icon><span>Semilla</span></a><a href="#" class="vm-row" data-ic><ki-icon name="audio-lines"></ki-icon><span>Tono</span></a><a href="#" class="vm-row" data-ic><ki-icon name="list-ordered"></ki-icon><span>Escaleta</span></a><a href="#" class="vm-row" data-ic><ki-icon name="map-pin"></ki-icon><span>Dónde estamos</span><span class="vm-r">hoy</span></a></div><div style="flex:none;padding:8px 12px;border-top:1px solid var(--vv-line)"><div class="vm-seg" role="group" aria-label="Pestañas del lateral"><button type="button" aria-pressed="true">Ramas</button><button type="button" aria-pressed="false">Raíces</button><button type="button" aria-pressed="false">Cuaderno</button></div></div><div class="vt-side-b"><p class="vm-sec">Episodios y partes</p><a href="#" class="vm-row" data-ic><ki-icon name="chevron-right"></ki-icon><span>1 · La primera marea</span></a><a href="#" class="vm-row" data-ic><ki-icon name="chevron-right"></ki-icon><span>2 · El faro apagado</span></a><a href="#" class="vm-row" data-ic><ki-icon name="chevron-right"></ki-icon><span>3 · La fiesta del puerto</span></a><a href="#" class="vm-row" data-ic><ki-icon name="chevron-down"></ki-icon><span>4 · La carta perdida</span></a><a href="#" class="vm-row" data-ind="1"><span>Víspera · Lucía</span><span class="vm-r">publicada</span></a><a href="#" class="vm-row" data-ind="1"><span>7 · Iris</span><span class="vm-r"><ki-icon name="chevron-right"></ki-icon></span></a><a href="#" class="vm-row" data-ind="1"><span>8 · Nora</span><span class="vm-r"><ki-icon name="chevron-down"></ki-icon></span></a><a href="#" class="vm-row" data-ind="2"><span>Parte (I)</span><span class="vm-r">publicada</span></a><a href="#" class="vm-row" data-ind="2"><span>Parte (II)</span><span class="vm-r">publicada</span></a><a href="#" class="vm-row" aria-current="page" data-ind="2"><span>Parte (III)</span><span class="vm-r">borrador</span></a><a href="#" class="vm-row" data-ind="2"><span>Parte (IV)</span><span class="vm-r">borrador</span></a><a href="#" class="vm-row" data-ic><ki-icon name="chevron-right"></ki-icon><span>5 · El naufragio</span></a><a href="#" class="vm-row" data-ic><ki-icon name="chevron-right"></ki-icon><span>6 · La segunda red</span></a><a href="#" class="vm-row" data-ic><ki-icon name="chevron-right"></ki-icon><span>7 · Invierno</span></a></div><div class="vt-side-f"><span class="vv-ini">LM</span>Lía Montero<span style="margin-left:auto;color:var(--vv-ink-3)"><ki-icon name="chevrons-up-down" style="width:16px;height:16px"></ki-icon></span></div></aside><section class="vt-detail" data-bg="papel"><div class="vt-bar"><span class="vt-crumb" style="padding-left:8px">8 · Nora /</span><span class="vt-t">Parte (III)</span><span class="vm-sp"></span><ki-button variant="quaternary" size="sm" style="white-space:nowrap;flex:none"><ki-icon slot="start" name="waypoints"></ki-icon>Mapa</ki-button><ki-button variant="quaternary" size="sm" style="white-space:nowrap;flex:none"><ki-icon slot="start" name="chart-column"></ki-icon>Métricas</ki-button><ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="list-checks"></ki-icon>Revisar</ki-button><ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="pen-line"></ki-icon>Borrador</ki-button><button type="button" class="vm-ib" aria-label="Panel"><ki-icon name="panel-right"></ki-icon></button></div><div class="vt-body"><div style="position:relative;max-width:620px;margin:0 auto"><p class="vm-ptitle">Parte (III)</p><div class="vm-meta"><span class="vv-st" data-st="bor"></span>Borrador · 1.240 palabras · unos 6 min<span style="margin-left:auto">Guardado</span></div><div class="vm-prep"><ki-icon name="compass"></ki-icon><span><b>Preparar</b> · la cena en el faro · practicas subtexto</span><span style="margin-left:auto"><ki-icon name="chevron-down"></ki-icon></span></div><div class="vm-prose">
+<p>La madre de <span class="vv-mention">Nora</span> había encendido el farol del porche aunque nadie iba a subir. Nora lo vio desde la cuesta y no dijo nada.</p>
+<p>—¿Sigues saliendo con las barcas? —preguntó su madre mientras servía.</p>
+<p>—Los martes y los sábados.</p>
+<p style="margin:0"><span style="background:var(--vv-sunk);border-radius:5px;padding:1px 6px 1px 4px">/<span aria-hidden="true" style="display:inline-block;width:2px;height:1.1em;background:var(--vv-moss);vertical-align:-0.18em"></span><span style="color:var(--vv-ink-3);font-size:.9em"> Escribe para buscar</span></span></p></div><div style="position:absolute;left:0;top:322px;z-index:5"><div class="vv-ins touch" role="listbox" aria-label="Insertar un bloque" style=""><div class="vv-ins-list" style="max-height:392px;-webkit-mask-image:linear-gradient(#000 86%,transparent);mask-image:linear-gradient(#000 86%,transparent);"><div class="vv-ins-h">Para la historia</div><div class="vv-ins-i" role="option" aria-selected="true" data-active><ki-icon name="asterisk"></ki-icon><span>Cambio de escena</span><span class="vv-ins-k">***</span></div><div class="vv-ins-i" role="option" aria-selected="false"><ki-icon name="at-sign"></ki-icon><span>Mencionar una raíz</span><span class="vv-ins-k">@</span></div><div class="vv-ins-i" role="option" aria-selected="false"><ki-icon name="network"></ki-icon><span>Crear una raíz</span></div><div class="vv-ins-i" role="option" aria-selected="false"><ki-icon name="git-branch"></ki-icon><span>Enlazar a una parte</span><span class="vv-ins-k">[[</span></div><div class="vv-ins-h">Texto</div><div class="vv-ins-i" role="option" aria-selected="false"><ki-icon name="heading-1"></ki-icon><span>Título 1</span><span class="vv-ins-k">#</span></div><div class="vv-ins-i" role="option" aria-selected="false"><ki-icon name="heading-2"></ki-icon><span>Título 2</span><span class="vv-ins-k">##</span></div><div class="vv-ins-i" role="option" aria-selected="false"><ki-icon name="list"></ki-icon><span>Lista</span><span class="vv-ins-k">*</span></div></div></div></div></div></div></section></div><span class="vt-home" aria-hidden="true"></span></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1180,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

@@ -3,10 +3,13 @@ import { KiIcon, KiMenu, KiMenuItem } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { MapEdge, MapFact } from '../../engine/bindings';
 import { initials } from '../../rules/connections';
+import type { TipText } from '../../rules/tip';
 import { MediaImage } from '../../shared/media-image';
+import { Opens } from '../../shared/opens';
+import { Tip } from '../../shared/tip';
 import { edgeKey, factText, isRelation, type MapLayout, type MoreChip, type PlacedEdge, type PlacedNode } from './layout';
 
-/** How far a pointer travels from a node before the press is a drag that draws a line, not a click that opens the root. */
+/** How far a pointer travels from a node before the press is a drag that draws a line, not a click that chooses the root. */
 const DRAG_DISTANCE = 6;
 /** How long the click that ends a drag may take to arrive. */
 const SWALLOW_MS = 120;
@@ -33,7 +36,7 @@ export interface Moved {
 @Component({
   selector: 'vv-map-graph',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon, KiMenu, KiMenuItem, MediaImage],
+  imports: [KiIcon, KiMenu, KiMenuItem, MediaImage, Opens, Tip],
   templateUrl: './graph.html',
   styleUrl: './graph.css',
   host: {
@@ -51,6 +54,9 @@ export class MapGraph {
   readonly movable = input(false);
   /** The line whose panel is open, by its key. */
   readonly chosenEdge = input<string | null>(null);
+  /** What a root says when it is pointed at. */
+  readonly tipOf = input.required<(root: PlacedNode) => TipText>();
+  /** One click on a root: the map shows its detail at the right and stays where it is. */
   readonly selectedRoot = output<string>();
   readonly openRoot = output<string>();
   readonly showOnly = output<string>();
@@ -80,7 +86,7 @@ export class MapGraph {
   /** The line being drawn while a node is dragged, in the map's own coordinates. */
   protected readonly pending = signal<{ readonly from: PlacedNode; readonly x: number; readonly y: number } | null>(null);
   private dragging: Dragging | null = null;
-  /** A drag ends in a click on the node it started from; that click must not open the root. */
+  /** A drag ends in a click on the node it started from; that click must not choose the root. */
   private swallowClick = false;
 
   protected nodeId(root: string): string {
@@ -212,11 +218,18 @@ export class MapGraph {
     this.pending.set(null);
   }
 
-  protected open(root: string): void {
+  protected choose(root: string): void {
     if (this.swallowClick) {
       this.swallowClick = false;
       return;
     }
-    this.openRoot.emit(root);
+    this.selectedRoot.emit(root);
+  }
+
+  /** «Nora Vance y Theo», what the line says and what it is drawn from. */
+  protected edgeTip(placed: PlacedEdge): TipText {
+    const kinds = es.maps.edge.kinds;
+    const kind = placed.edge.kind === 'suggested' ? kinds.suggestion : isRelation(placed.edge) ? kinds.relationship : kinds.text;
+    return { title: this.edgeName(placed), body: this.edgeLabel(placed.edge), foot: kind };
   }
 }

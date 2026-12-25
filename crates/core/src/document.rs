@@ -648,7 +648,7 @@ impl Document {
     /// The media a paragraph block is, when its line is only that.
     #[must_use]
     pub fn media_of(&self, block: &Block) -> Option<MediaLine> {
-        (block.kind == BlockKind::Paragraph && !self.verse)
+        (block.kind == BlockKind::Paragraph)
             .then(|| parse_media_line(self.text_of(block)))
             .flatten()
     }

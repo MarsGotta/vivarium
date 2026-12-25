@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output, signal } f
 import { KiButton, KiInput, KiOption, KiSelect } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { RootSummary, RootType } from '../../engine/bindings';
+import { Waits } from '../../shared/waits';
 
 /** What the author decided about a new line: where it starts, where it goes, its words, and whether it is a relationship. */
 export interface NewLink {
@@ -19,7 +20,7 @@ export interface NewLink {
 @Component({
   selector: 'vv-map-link',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiInput, KiOption, KiSelect],
+  imports: [KiButton, KiInput, KiOption, KiSelect, Waits],
   templateUrl: './link.html',
   styleUrl: './link.css',
 })

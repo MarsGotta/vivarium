@@ -1,0 +1,25 @@
+@let kind = this.kind();
+<section [attr.aria-label]="copy.ideal">
+  <div class="vz-h">
+    <h2>{{ copy.ideal }}</h2>
+    @if (!blank()) {
+      <ki-button variant="secondary" size="xs" [attr.aria-label]="copy.editIdeal" (click)="open()"><ki-icon slot="start" name="pencil" />{{ copy.edit }}</ki-button>
+    }
+  </div>
+  @if (blank()) {
+    <div class="empty">
+      <ki-icon name="bookmark-check" />
+      <strong>{{ copy.empty.idealTitle }}</strong>
+      <p>{{ copy.empty.idealBody }}</p>
+      <ki-button variant="secondary" size="sm" (click)="open()"><ki-icon slot="start" name="pencil" />{{ copy.empty.idealAction }}</ki-button>
+    </div>
+  } @else {
+    <p class="vv-meta">{{ copy.idealHint }}</p>
+    @if (kind.declared) { <p class="declared">{{ line(kind.declared) }}</p> }
+    @if (kind.passages.at(-1); as passage) {
+      <blockquote class="vz-q">{{ line(passage.text) }}</blockquote>
+      <p class="vv-meta">{{ marked(passage) }}</p>
+      <button type="button" class="vz-link" (click)="open('passages')">{{ link() }}</button>
+    }
+  }
+</section>

@@ -4,12 +4,13 @@ import { es } from '../../copy/es';
 import { Engine } from '../../engine/engine.service';
 import { RootStore } from '../../state/root.store';
 import { WorkStore } from '../../state/work.store';
+import { Waits } from '../../shared/waits';
 
 /** The alert of a root whose header cannot be used, with what the author can do about it (EstadosRaiz «Raíz mal formada»). */
 @Component({
   selector: 'vv-root-malformed',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiAlert, KiButton, KiIcon, KiMenu, KiMenuItem],
+  imports: [KiAlert, KiButton, KiIcon, KiMenu, KiMenuItem, Waits],
   templateUrl: './root-malformed.html',
 })
 export class RootMalformed {

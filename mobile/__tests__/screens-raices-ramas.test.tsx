@@ -13,7 +13,8 @@ import { relationSummary } from '../src/model/root-card';
 import { scenesTogether } from '../src/model/roots-list';
 import type { SyncStateView } from '../src/model/sync';
 import { PhoneBranches, SidebarBranches } from '../src/screens/Branches';
-import { PhoneRoots } from '../src/screens/Roots';
+import { PhoneRoots, SidebarRoots } from '../src/screens/Roots';
+import { PhoneTreePages, SideTreePages } from '../src/screens/TreePages';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 import catalogue from './payloads/roots/roots.json';
 import status from './payloads/space-status.json';
@@ -114,11 +115,11 @@ test.each([
 });
 
 test.each([
-  ['iPhone', PhoneBranches],
-  ['iPad', SidebarBranches],
-])('Ramas marks the outline, and neither another work’s text nor a note (%s)', (_, Screen) => {
+  ['iPhone', PhoneTreePages],
+  ['iPad', SideTreePages],
+])('the Árbol marks the outline, and neither another work’s text nor a note (%s)', (_, Screen) => {
   mockSync = waiting('tidewater/outline.md');
-  expect(marked(make(<Screen />))).toEqual(['outline']);
+  expect(marked(make(<Screen />))).toEqual(['tree-outline']);
   mockSync = waiting(`otra/${PART}`);
   expect(marked(make(<Screen />))).toEqual([]);
   mockSync = waiting(`tidewater/${PART}`, { id: 'n1', mine: null, mac: null });

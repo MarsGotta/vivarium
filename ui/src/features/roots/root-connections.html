@@ -18,7 +18,7 @@
       <h3>{{ copy.knows }}</h3>
       <p class="plain">
         @for (item of knows(); track item.secret) {
-          <span class="known"><ki-icon name="key-round" aria-hidden="true" /> {{ lead(item.secret) }} <span class="since">{{ lastWord(item.secret) }} · {{ since(item.since) }}</span></span>
+          <span class="known"><ki-icon name="key-round" aria-hidden="true" /><span>{{ item.secret }}<small>{{ since(item.since) }}</small></span></span>
         }
       </p>
     </section>

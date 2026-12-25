@@ -6,7 +6,7 @@ use crate::shell;
 use tauri::State;
 use vivarium_engine::{
     BranchMove, DocumentViewAction, DocumentViewData, DocumentViewReceipt, Engine, GuideViewAction,
-    OutlineMoveCheck, OutlineNaming,
+    OutlineChange, OutlineMoveCheck, OutlineNaming, OutlineReceipt,
 };
 
 area! {
@@ -17,6 +17,9 @@ area! {
     outline_naming,
     set_outline_name,
     outline_move_check,
+    outline_change,
+    outline_undo,
+    how_tos,
 }
 
 /// What the Vista of one of the work's documents shows. Nothing is written.
@@ -105,6 +108,38 @@ async fn outline_move_check(
 ) -> Reply<OutlineMoveCheck> {
     blocking(&engine, move |engine| {
         engine.outline_move_check(&work_id, &branch_id, &action)
+    })
+    .await
+}
+
+/// Makes one change the Escaleta's views ask for.
+#[tauri::command]
+async fn outline_change(
+    engine: State<'_, Engine>,
+    work_id: String,
+    change: OutlineChange,
+) -> Reply<OutlineReceipt> {
+    blocking(&engine, move |engine| {
+        engine.outline_change(&work_id, &change)
+    })
+    .await
+}
+
+/// «Deshacer» on the last move of the Escaleta.
+#[tauri::command]
+async fn outline_undo(engine: State<'_, Engine>, work_id: String, token: String) -> Reply<()> {
+    blocking(&engine, move |engine| engine.outline_undo(&work_id, &token)).await
+}
+
+/// The views whose explanation the author has already seen; `seen` adds one and `again` takes one back.
+#[tauri::command]
+async fn how_tos(
+    engine: State<'_, Engine>,
+    seen: Option<String>,
+    again: Option<String>,
+) -> Reply<Vec<String>> {
+    blocking(&engine, move |engine| {
+        engine.how_tos(seen.as_deref(), again.as_deref())
     })
     .await
 }

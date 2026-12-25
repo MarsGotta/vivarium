@@ -18,7 +18,7 @@
   /* Tinta */
   --vv-ink: #1E201C;
   --vv-ink-2: #555950;
-  --vv-ink-3: #686C63;
+  --vv-ink-3: #646860;
   --vv-ink-4: #898C83;       /* solo trazos y líneas del mapa, nunca texto */
   --vv-ink-soft: #2A2D27;    /* prosa propuesta por la IA */
   --vv-ink-inverse: #FAFAF7;
@@ -55,6 +55,9 @@
   --vv-scrim-rgb: 30, 32, 28;  /* velo bajo un diálogo */
   --vv-dim: #EAE9E3;         /* fondo atenuado detrás de una hoja o diálogo */
   --vv-light-off: #DCDBD5;   /* semáforo de ventana inactiva */
+  /* Logo (Copa): icono de la app y símbolo. La parte clara es la palabra que se está escribiendo. */
+  --vv-copa-a: #3E6A4F; --vv-copa-b: #6E9A7D; --vv-copa-ia: #A0BEAA;
+  --vv-logo-suelo: #1E201C; --vv-logo-copa: #FAFAF7; --vv-logo-palabra: #A0BEAA; --vv-logo-filo: transparent;
   --vv-warn: #A86A14;        /* aviso que pide atención (salud): solo el punto, nunca un fondo */
   /* Hilos: cuatro tonos para distinguir punto de vista, hilos y bloques en las vistas de la obra.
      Nunca para estados ni para avisos: el estado va con forma (lleno, medio, vacío). */
@@ -520,6 +523,8 @@
   --vv-scrim-rgb: 0, 0, 0;
   --vv-dim: #10110E;
   --vv-light-off: #3A3B36;
+  --vv-copa-a: #74A585; --vv-copa-b: #C4E2CD; --vv-copa-ia: #DCEFE2;
+  --vv-logo-suelo: #161714; --vv-logo-copa: #E6E5DD; --vv-logo-palabra: #88B897; --vv-logo-filo: rgba(232, 231, 224, 0.17);
   --vv-warn: #D9A441;
   --vv-hilo-1: #88B897; --vv-hilo-1-bg: #233129;
   --vv-hilo-2: #D6A851; --vv-hilo-2-bg: #352D1C;
@@ -627,3 +632,123 @@
 .vv-st[data-st="bor"] { background: linear-gradient(90deg, var(--vv-ink-3) 50%, transparent 50%); }
 .vv-doc-h2 { margin: 0; font-size: 13px; line-height: 20px; font-weight: 600; color: var(--vv-ink); display: flex; align-items: center; gap: 8px; }
 .vv-doc-h2 .vv-meta { font-weight: 400; }
+
+/* ── Logo: símbolo pequeño con el estado de la IA ────────────────────────── */
+.vv-copa { display: block; flex: none; }
+.vv-copa rect { fill: var(--vv-copa-a); }
+.vv-copa .p { fill: var(--vv-copa-b); }
+.vv-copa[data-st="sin"] rect { fill: var(--vv-ink-3); }
+.vv-copa[data-st="sin"] .p { fill: none; stroke: var(--vv-ink-3); stroke-width: 6; }
+.vv-copa[data-st="ia"] .r { animation: vv-copa-ia 1.8s linear infinite; }
+.vv-copa[data-st="ia"] .r2 { animation-delay: 0.6s; }
+.vv-copa[data-st="ia"] .r3 { animation-delay: 1.2s; }
+@keyframes vv-copa-ia { 0%, 28% { fill: var(--vv-copa-ia); } 36%, 100% { fill: var(--vv-copa-a); } }
+@media (prefers-reduced-motion: reduce) { .vv-copa[data-st="ia"] .r { animation: none; } .vv-copa[data-st="ia"] .p { fill: var(--vv-copa-ia); } }
+
+/* ── Menú «/»: insertar un bloque ────────────────────────────────────────── */
+.vv-ins { display: flex; flex-direction: column; width: 300px; background: var(--vv-raised); border-radius: 12px; box-shadow: var(--vv-shadow-pop); font-family: var(--vv-font-ui); font-size: 13px; color: var(--vv-ink); overflow: hidden; }
+.vv-ins-list { padding: 6px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.vv-ins-h { padding: 8px 8px 4px; font-size: 11px; font-weight: 600; color: var(--vv-ink-3); }
+.vv-ins-h:not(:first-child) { margin-top: 4px; border-top: 1px solid var(--vv-line); }
+.vv-ins-i { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 0 8px; border-radius: 7px; border: 0; background: transparent; font: inherit; color: inherit; text-align: left; flex: none; }
+.vv-ins-i ki-icon { width: 16px; height: 16px; color: var(--vv-ink-2); flex: none; }
+.vv-ins-i[data-active] { background: var(--vv-moss-tint); color: var(--vv-moss-ink); }
+.vv-ins-i[data-active] ki-icon { color: var(--vv-moss); }
+.vv-ins-i[aria-disabled="true"], .vv-ins-i[aria-disabled="true"] ki-icon { color: var(--vv-ink-3); }
+.vv-ins-i mark { background: transparent; color: inherit; font-weight: 700; }
+.vv-ins-k { margin-left: auto; padding-left: 12px; font-size: 12px; color: var(--vv-ink-3); font-variant-ligatures: none; white-space: nowrap; }
+.vv-ins-f { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-top: 1px solid var(--vv-line); font-size: 11px; color: var(--vv-ink-3); }
+.vv-ins-f .vv-kbd { margin-right: 4px; }
+.vv-ins-p { width: 220px; background: var(--vv-raised); border-radius: 12px; box-shadow: var(--vv-shadow-pop); padding: 10px; font-family: var(--vv-font-ui); font-size: 12px; line-height: 18px; color: var(--vv-ink-2); box-sizing: border-box; }
+.vv-ins-pv { height: 104px; margin-bottom: 10px; border-radius: 8px; background: var(--vv-panel); padding: 12px; box-sizing: border-box; overflow: hidden; }
+
+/* ── Añadir a una raíz: tarjeta junto a la selección ─────────────────────── */
+.vv-ar { width: 372px; background: var(--vv-raised); border-radius: 14px; box-shadow: var(--vv-shadow-pop); font-family: var(--vv-font-ui); font-size: 13px; line-height: 20px; color: var(--vv-ink); overflow: hidden; }
+.vv-ar-h { display: flex; align-items: center; gap: 8px; padding: 10px 8px 8px 16px; font-weight: 600; }
+.vv-ar-q { margin: 0 16px 12px; padding: 8px 12px; border-radius: 8px; background: var(--vv-panel); font-family: var(--vv-font-prose); font-size: 14px; line-height: 21px; color: var(--vv-ink-2); }
+.vv-ar-s { display: flex; align-items: center; gap: 8px; margin: 0 16px 8px; padding: 0 10px; min-height: 34px; border-radius: 8px; background: var(--vv-raised); border: 1px solid var(--vv-moss); box-shadow: 0 0 0 3px rgba(var(--vv-moss-rgb), 0.16); color: var(--vv-ink); }
+.vv-ar-s ki-icon { width: 15px; height: 15px; color: var(--vv-ink-3); flex: none; }
+.vv-ar-l { padding: 0 8px 8px; display: flex; flex-direction: column; }
+.vv-ar-g { padding: 8px 8px 4px; font-size: 11px; font-weight: 600; color: var(--vv-ink-3); }
+.vv-ar-i { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 8px; border-radius: 8px; border: 0; background: transparent; font: inherit; color: inherit; text-align: left; }
+.vv-ar-i ki-icon { width: 16px; height: 16px; color: var(--vv-ink-2); flex: none; }
+.vv-ar-i small { margin-left: auto; font-size: 12px; color: var(--vv-ink-3); }
+.vv-ar-i[data-active] { background: var(--vv-moss-tint); color: var(--vv-moss-ink); }
+.vv-ar-i[data-active] ki-icon { color: var(--vv-moss); }
+.vv-ar-new { border-top: 1px solid var(--vv-line); padding: 8px; }
+.vv-ar-b { padding: 0 16px 14px; display: flex; flex-direction: column; gap: 14px; }
+.vv-ar-f { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--vv-line); background: var(--vv-panel); }
+.vv-ar-lab { display: block; margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--vv-ink-2); }
+.vv-ar-inp { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 10px; border: 1px solid var(--vv-line-2); border-radius: 8px; background: var(--vv-raised); }
+.vv-ar-inp ki-icon { width: 14px; height: 14px; margin-left: auto; color: var(--vv-ink-3); }
+.vv-ar-r { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; }
+.vv-ar-r > i { width: 16px; height: 16px; margin-top: 2px; flex: none; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--vv-ink-3); }
+.vv-ar-r[data-on] > i { border: 5px solid var(--vv-moss); }
+.vv-ar-r small { display: block; font-size: 12px; line-height: 17px; color: var(--vv-ink-3); }
+.vv-ar-pv { padding: 10px 12px; border-radius: 8px; background: var(--vv-moss-wash); }
+.vv-toast { display: inline-flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 8px 0 14px; border-radius: 10px; background: var(--vv-inverse); color: var(--vv-inverse-ink); font-family: var(--vv-font-ui); font-size: 13px; }
+.vv-toast > ki-icon { width: 14px; height: 14px; color: var(--vv-moss-3); }
+.vv-toast button { min-height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; font: inherit; font-weight: 600; color: inherit; }
+/* Quién sabe qué: la forma dice el estado */
+.vv-sabe { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid var(--vv-moss); }
+.vv-sabe[data-s="si"] { background: var(--vv-moss); }
+.vv-sabe[data-s="medio"] { background: linear-gradient(90deg, var(--vv-moss) 50%, transparent 50%); }
+.vv-sabe[data-s="no"] { border-color: var(--vv-line-2); }
+
+/* Dibujo de muestra de una imagen: es una foto, así que no cambia en modo oscuro */
+:root { --vv-foto-cielo: #4E6378; --vv-foto-suelo: #2F5540; --vv-foto-casa: #22241F; --vv-foto-luz: #EED9A0; }
+
+/* ── Modo foco: el asistente a un lado ───────────────────────────────────── */
+.vv-foco-b { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: transparent; opacity: 0.6; }
+.vv-foco-b:hover, .vv-foco-b[data-e="hover"] { background: var(--vv-moss-tint); opacity: 1; }
+.vv-foco-b[data-e="on"] { background: var(--vv-moss-tint); opacity: 1; }
+.vv-foco-b[data-e="lista"] { opacity: 1; }
+.vv-foco-b[data-e="lista"]::after { content: ""; position: absolute; right: 7px; top: 7px; width: 9px; height: 9px; border-radius: 50%; background: var(--vv-moss); box-shadow: 0 0 0 2px var(--vv-paper); }
+.vv-foco-b[data-e="quieto"] { opacity: 0.25; }
+.vv-foco-b:focus-visible { outline: 2px solid var(--vv-moss); outline-offset: 2px; opacity: 1; }
+@media (prefers-reduced-motion: no-preference) { .vv-foco-b { transition: opacity 200ms ease-out, background-color 150ms ease-out; } }
+.vv-foco-c { box-sizing: border-box; display: flex; flex-direction: column; background: var(--vv-raised); border-radius: 16px; box-shadow: var(--vv-shadow-pop); font-family: var(--vv-font-ui); font-size: 13px; line-height: 20px; color: var(--vv-ink); overflow: hidden; }
+.vv-foco-c > header { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; }
+.vv-foco-c > header button { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; font: inherit; font-weight: 600; color: inherit; }
+.vv-foco-m { flex: 1 1 auto; min-height: 0; overflow: hidden; padding: 6px 16px 12px; }
+.vv-foco-m p { margin: 0 0 10px; }
+.vv-foco-yo { width: fit-content; max-width: 86%; margin: 0 0 12px auto; padding: 8px 12px; border-radius: 12px 12px 4px 12px; background: var(--vv-sunk); box-sizing: border-box; }
+.vv-foco-i { display: flex; align-items: center; gap: 4px; margin: 0 10px 10px; padding: 5px 5px 5px 12px; border: 1px solid var(--vv-line-2); border-radius: 12px; }
+.vv-foco-i > span { flex: 1; color: var(--vv-ink-3); }
+.vv-foco-q { margin: 0 0 10px; padding: 8px 12px; border-radius: 8px; background: var(--vv-panel); font-family: var(--vv-font-prose); font-size: 14px; line-height: 21px; color: var(--vv-ink-2); }
+
+/* ── Vistas que se tocan: pista al pasar, selección y detalle ────────────── */
+.vv-tip { position: absolute; z-index: 20; box-sizing: border-box; width: 264px; padding: 12px 14px; border-radius: 12px; background: var(--vv-raised); box-shadow: var(--vv-shadow-pop); font-family: var(--vv-font-ui); font-size: 12px; line-height: 18px; color: var(--vv-ink-2); text-align: left; pointer-events: none; }
+.vv-tip b { display: block; font-size: 13px; line-height: 19px; font-weight: 600; color: var(--vv-ink); }
+.vv-tip p { margin: 4px 0 0; font-family: var(--vv-font-prose); font-size: 14px; line-height: 21px; color: var(--vv-ink-2); }
+.vv-tip footer { display: flex; align-items: center; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--vv-line); font-size: 12px; color: var(--vv-ink-3); }
+.vv-side { flex: 0 0 304px; height: 820px; box-sizing: border-box; border-left: 1px solid var(--vv-line); background: var(--vv-window); padding: 24px 20px; display: flex; flex-direction: column; gap: 18px; font-size: 13px; line-height: 20px; color: var(--vv-ink); overflow: hidden; }
+.vv-side h2 { margin: 0; font-size: 15px; line-height: 21px; font-weight: 600; }
+.vv-side p { margin: 0; }
+.vv-plain { border: 0; padding: 0; margin: 0; background: transparent; font: inherit; color: inherit; text-align: inherit; cursor: pointer; }
+.vv-plain:focus-visible { outline: 2px solid var(--vv-moss); outline-offset: 2px; border-radius: 4px; }
+@media (prefers-reduced-motion: no-preference) { .vv-tip { animation: vv-aparece 160ms ease-out; } }
+@keyframes vv-aparece { from { opacity: 0; } to { opacity: 1; } }
+
+/* ── Esperas: huecos que respiran, sin brillo que corre ──────────────────── */
+.vv-sk { display: block; flex: none; height: 12px; border-radius: 6px; background: var(--vv-sunk); }
+.vv-sk[data-t="serif"] { height: 16px; border-radius: 5px; }
+.vv-sk[data-t="box"] { border-radius: 12px; }
+.vv-sk[data-t="dot"] { border-radius: 50%; }
+.vv-side .vv-sk { background: var(--vv-line); }
+@media (prefers-reduced-motion: no-preference) { .vv-sk { animation: vv-respira 2.4s ease-in-out infinite; } }
+@keyframes vv-respira { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+
+/* ── Estado de un árbol: se distingue por la forma ───────────────────────── */
+.vv-es { display: inline-block; flex: none; box-sizing: border-box; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--vv-ink-3); }
+.vv-es[data-e="idea"] { border-style: dashed; }
+.vv-es[data-e="curso"] { background: linear-gradient(90deg, var(--vv-ink-3) 50%, transparent 50%); }
+.vv-es[data-e="revision"] { background: radial-gradient(circle, var(--vv-ink-3) 0 2.6px, transparent 3.1px); }
+.vv-es[data-e="pausa"] { border: 0; border-radius: 0; background: linear-gradient(90deg, transparent 2px, var(--vv-ink-3) 2px 4.5px, transparent 4.5px 7.5px, var(--vv-ink-3) 7.5px 10px, transparent 10px); }
+.vv-es[data-e="fin"] { background: var(--vv-ink-3); }
+.vv-dlg { position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: rgba(var(--vv-scrim-rgb), 0.28); }
+.vv-dlg > div { box-sizing: border-box; padding: 24px; border-radius: 16px; background: var(--vv-raised); box-shadow: var(--vv-shadow-pop); font-size: 13px; line-height: 20px; color: var(--vv-ink-2); }
+.vv-dlg h2 { margin: 0 0 6px; font-family: var(--vv-font-prose); font-size: 22px; line-height: 30px; font-weight: 500; color: var(--vv-ink); }
+.vv-dlg p { margin: 0; }
+.vv-dlg-f { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.vv-dark .vv-sk { background: var(--vv-line-2); }

@@ -1,5 +1,4 @@
-// gdd:docs-1 — The lateral lists the work's documents that exist in the mode each belongs to (Semilla and Tono in Raíces, Dónde
-// estamos in Cuaderno), and Escaleta heads Ramas when the work has one.
+// gdd:docs-1 — The lateral lists the work's documents that exist at its top, under «Árbol», the same in the three tabs (E59).
 // gdd:docs-2 — A work without any of them shows no group for them and takes no space.
 // gdd:docs-5 — The menu of the author space at the foot of the lateral opens the voice, the guide and the settings.
 // gdd:docs-6 — The title bar's buttons hide and show the lateral and the panel.
@@ -28,23 +27,25 @@ async function inMode(browser, mode) {
   return page(browser, 'shownWords', 'navigator');
 }
 
-test('docs-1 · the lateral lists the documents that exist where they belong: Semilla and Tono in Raíces, Dónde estamos in Cuaderno, and no Escaleta when there is none', async () => {
+test('docs-1 · the lateral lists the documents that exist under «Árbol», over the tabs and the same in the three of them, and no Escaleta when there is none', async () => {
   const space = spaceWith(['zeed.md', 'tone.md', 'where-we-are.md']);
   const app = await launchAt(space, NOW);
   try {
     const { browser } = app;
     await openWork(browser);
     await eventually(() => page(browser, 'shownWords', 'navigator'), (words) => showsPhrase(words, 'Ramas') && showsPhrase(words, 'Raíces') && showsPhrase(words, 'Cuaderno'), { message: 'docs-1: the three modes of the lateral' });
-    const branches = await page(browser, 'shownWords', 'navigator');
-    for (const name of [...NAMES, 'Árbol']) assert.ok(!showsPhrase(branches, name), `docs-1: Ramas shows "${name}" above the tree`);
-    const roots = await inMode(browser, 'Raíces');
-    for (const name of ['La obra', 'Semilla', 'Tono', 'Vistas', 'Mapa', 'Fuente de la verdad']) assert.ok(showsPhrase(roots, name), `docs-1: Raíces does not show "${name}"`);
-    assert.ok(!showsPhrase(roots, 'Dónde estamos'), 'docs-1: Raíces shows "Dónde estamos"');
-    const notebook = await inMode(browser, 'Cuaderno');
-    for (const name of ['Dónde estamos', 'Decisiones', 'Revisiones', 'Entregas', 'Métricas']) assert.ok(showsPhrase(notebook, name), `docs-1: Cuaderno does not show "${name}"`);
-    assert.ok(!showsPhrase(notebook, 'Semilla') && !showsPhrase(notebook, 'Tono'), 'docs-1: Cuaderno shows Semilla or Tono');
+    const own = { Ramas: ['Qué es una rama'], 'Raíces': ['Vistas', 'Fuente de la verdad'], Cuaderno: ['Decisiones', 'Revisiones', 'Entregas'] };
+    for (const [mode, places] of Object.entries(own)) {
+      const words = await inMode(browser, mode);
+      for (const name of ['Árbol', 'Semilla', 'Tono', 'Dónde estamos', ...places]) assert.ok(showsPhrase(words, name), `docs-1: ${mode} does not show "${name}"`);
+      for (const name of ['Escaleta', 'La obra', 'Mapa', 'Métricas']) assert.ok(!showsPhrase(words, name), `docs-1: ${mode} shows "${name}"`);
+      const tree = await browser.execute(() => {
+        const rows = [...document.querySelectorAll('nav vv-navigator-tree [data-document]')];
+        return { rows: rows.map((row) => row.getAttribute('data-document')), over: rows.at(-1).getBoundingClientRect().bottom <= document.querySelector('nav .vv-seg').getBoundingClientRect().top };
+      });
+      assert.deepEqual(tree, { rows: ['zeed', 'tone', 'whereWeAre'], over: true }, `docs-1: the pages of the work over the tabs in ${mode}`);
+    }
     await page(browser, 'click', 'Ramas', 'navigator');
-    assert.ok(!showsPhrase(await page(browser, 'shownWords', 'navigator'), 'Escaleta'), 'docs-1: the lateral shows "Escaleta" although the work has no "outline.md"');
     const view = await waitForOffer(browser, null, { message: 'docs-1: the offer to follow part 2' });
     assert.deepEqual(view.marked.filter((row) => row.label === 'Parte (II)').map((row) => row.label), ['Parte (II)'], 'docs-1: the lateral marks a row of the tree, or not part 2');
   } finally {
@@ -53,7 +54,7 @@ test('docs-1 · the lateral lists the documents that exist where they belong: Se
   }
 });
 
-test('docs-2 · a work without any of the documents shows no group for them: Raíces has no «La obra» and Cuaderno has no «Dónde estamos»', async () => {
+test('docs-2 · a work without any of the documents shows no «Árbol», in any of the three tabs', async () => {
   const space = spaceWith([]);
   const app = await launchAt(space, NOW);
   try {
@@ -61,7 +62,7 @@ test('docs-2 · a work without any of the documents shows no group for them: Ra�
     await openWork(browser);
     await eventually(() => page(browser, 'shownWords', 'navigator'), (words) => showsPhrase(words, 'Cuaderno'), { message: 'docs-2: the lateral' });
     const roots = await inMode(browser, 'Raíces');
-    for (const name of ['La obra', ...NAMES]) assert.ok(!showsPhrase(roots, name), `docs-2: Raíces shows "${name}"`);
+    for (const name of ['Árbol', ...NAMES]) assert.ok(!showsPhrase(roots, name), `docs-2: Raíces shows "${name}"`);
     const notebook = await inMode(browser, 'Cuaderno');
     assert.ok(!showsPhrase(notebook, 'Dónde estamos') && showsPhrase(notebook, 'Decisiones'), 'docs-2: Cuaderno shows a document that does not exist, or no Decisiones');
   } finally {
@@ -71,8 +72,6 @@ test('docs-2 · a work without any of the documents shows no group for them: Ra�
 });
 
 const clickDocument = async (browser, name) => {
-  await page(browser, 'click', name === 'Dónde estamos' ? 'Cuaderno' : 'Raíces', 'navigator');
-  await sleep(200);
   await page(browser, 'click', name, 'navigator');
   // P19: a document of the work opens in its Vista; docs-3 edits its text, which «Texto» shows once the document is the one open.
   // Dónde estamos draws its own head in the Vista (DocDonde), so the document is known by the title bar's trail, not by a heading.
@@ -186,8 +185,6 @@ test('docs-6 · the buttons of the title bar hide and show the lateral and the p
     assert.ok((await width('editor')) > editorWidth + 500, 'docs-6: the editor did not take the room of the navigator and the panel');
     await page(browser, 'click', 'Mostrar u ocultar el lateral (⌃⌘S)', 'titleBar');
     await eventually(() => shownRegion('navigator'), (shown) => shown === true, { message: 'docs-6: the navigator shown again' });
-    await page(browser, 'click', 'Raíces', 'navigator');
-    await sleep(200);
     await page(browser, 'click', 'Tono', 'navigator');
     // The Tono's Vista draws its own head (DocTono, tone-view-1): the document is open once its Vista is on screen.
     await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-doc-tone-view'))), Boolean, { message: 'docs-6: the document Tono open' });

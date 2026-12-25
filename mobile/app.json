@@ -9,6 +9,11 @@
     "ios": {
       "bundleIdentifier": "org.vivarium.mobile",
       "supportsTablet": true,
+      "icon": {
+        "light": "./assets/icon-light.png",
+        "dark": "./assets/icon-dark.png",
+        "tinted": "./assets/icon-tinted.png"
+      },
       "infoPlist": {
         "NSLocalNetworkUsageDescription": "Vivarium busca tu Mac en la red local para conectarse con él. Nada sale de tus dispositivos.",
         "NSBonjourServices": [

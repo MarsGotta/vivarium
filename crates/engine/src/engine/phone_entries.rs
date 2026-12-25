@@ -125,9 +125,20 @@ impl Engine {
             None => self.polish_now(),
         };
         match result {
-            Ok(polish) => AiReply::Polish { polish },
+            Ok(polish) => self.polish_reply(polish),
             Err(error) => refusal(&error),
         }
+    }
+
+    /// The setting with the voice proposals that wait for her, read by the desktop's own `voice`.
+    fn polish_reply(&self, polish: bool) -> AiReply {
+        let pending = match self.voice().and_then(|view| {
+            serde_json::to_value(&view.pending).map_err(|error| EngineError::Io(error.to_string()))
+        }) {
+            Ok(pending) => pending,
+            Err(error) => return refusal(&error),
+        };
+        AiReply::Polish { polish, pending }
     }
 
     /// Starts the desktop's attribution of a canon document on the Mac's copy, and answers at once with the document as it is:
@@ -236,7 +247,7 @@ impl Engine {
     /// Keeps what an answer of the Mac says that no sync carries: how «Pulir mi voz» stands. Only the phone keeps it.
     pub(super) fn keep_from_mac(&self, reply: &AiReply) {
         self.keep_setting_from_mac(reply);
-        if let AiReply::Polish { polish } = reply
+        if let AiReply::Polish { polish, .. } = reply
             && self.phone
         {
             // The answer is kept as a setting of her space; when it cannot be written, Tu voz goes on showing the last one.

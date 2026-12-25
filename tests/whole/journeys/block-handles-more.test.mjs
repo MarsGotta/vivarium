@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
 import { openPart } from '../support/appearance.mjs';
-import { MORE_PART, blocksOf, chooseEntry, childrenOf, dragGripTo, handleState, hoverBlock, hoverChild, marginSelect, menuLabels, openMenu, order, press, savedPart, topOf } from '../support/blocks.mjs';
+import { MORE_PART, blocksOf, ACTIONS, chooseEntry, childrenOf, dragGripTo, handleState, hoverBlock, hoverChild, marginSelect, menuLabels, openMenu, order, press, savedPart, topOf } from '../support/blocks.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { makeSpace, removeSpace, text } from '../support/space.mjs';
 import { eventually } from '../support/ui.mjs';
@@ -50,7 +50,7 @@ test('block-handles-9 · the menu copies and takes away a block the editor canno
   assert.equal(original, written(ALL), 'the fixture is the part the test describes');
   await hoverBlock(browser, 3);
   await openMenu(browser);
-  assert.deepEqual((await menuLabels(browser)).slice(0, 4), ['Mover arriba', 'Mover abajo', 'Duplicar', 'Eliminar'], 'nothing is off for a block the editor cannot model');
+  assert.deepEqual((await menuLabels(browser)).slice(-4), ACTIONS, 'nothing is off for a block the editor cannot model');
   await chooseEntry(browser, 'Duplicar');
   assert.equal((await order(browser)).filter((b) => b === '<!-- nota su').length, 2, 'the note is copied right after itself');
   await savedPart(space, original);
@@ -101,8 +101,8 @@ test('block-handles-10 · a list item and a table row have a handle of their own
   const box = await browser.execute(() => document.querySelector('.vv-prose').children[2].querySelectorAll(':scope > li')[1].getBoundingClientRect().top);
   assert.ok(item.shown && Math.abs(item.top - box) < 16, 'the handle shows level with the second item, not with the list');
   await openMenu(browser);
-  assert.deepEqual(await menuLabels(browser), ['Mover arriba', 'Mover abajo', 'Duplicar', 'Eliminar'], 'an item has no «Convertir en»');
-  await chooseEntry(browser, 'Mover abajo');
+  assert.deepEqual(await menuLabels(browser), ACTIONS, 'an item has no «Convertir en»');
+  await chooseEntry(browser, 'Bajar');
   assert.deepEqual(await childrenOf(browser, 2), ['alfa fuerte', 'gamma', 'beta']);
   await savedPart(space, original);
   assert.equal(text(space, PART_2), written([UNO, TITLE, '*   alfa **fuerte**\n*   gamma\n*   beta', NOTE, DOS, RULE, TRES, FOOT, TABLE]), 'the other items keep their bytes');
@@ -154,7 +154,7 @@ test('block-handles-11 · dragging from the left margin selects several blocks, 
   assert.deepEqual((await order(browser)).slice(0, 5), ['alfa fuerteb', '<!-- nota su', 'Uno', 'Un título', 'Dos'], 'the two selected blocks move together');
   // The menu acts on the selection.
   await openMenu(browser);
-  assert.deepEqual(await menuLabels(browser), ['Mover arriba', 'Mover abajo', 'Duplicar', 'Eliminar'], 'the menu of a selection has no «Convertir en»');
+  assert.deepEqual(await menuLabels(browser), ['Añadir a una raíz…', ...ACTIONS], 'the menu of a selection has no «Convertir en»; P21 adds the roots');
   await chooseEntry(browser, 'Eliminar');
   assert.deepEqual((await order(browser)).slice(0, 3), ['alfa fuerteb', '<!-- nota su', 'Dos'], 'Eliminar takes the two selected blocks away');
   await undo(browser, 4);

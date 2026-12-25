@@ -1,0 +1,34 @@
+@if (adding.offers(); as offers) {
+  @if (offers.length === 0) {
+    <div class="none">
+      <ki-icon name="folder-open" aria-hidden="true" />
+      <h3>{{ copy.nothing }}</h3>
+      <p>{{ copy.nothingNote }}</p>
+      <ki-button variant="secondary" size="sm" (click)="adding.pick()">{{ copy.other }}</ki-button>
+    </div>
+  } @else {
+    <p>{{ found() }}</p>
+    <div class="folders" role="radiogroup" [attr.aria-label]="copy.folders">
+      @for (offer of offers; track offer.folder) {
+        <button type="button" class="folder" role="radio" [attr.aria-checked]="adding.chosen() === offer.folder" [attr.aria-disabled]="offer.can === 'unknown' ? 'true' : null"
+          [attr.tabindex]="stop() === offer.folder ? 0 : -1" (click)="adding.choose(offer)" (keydown)="move($event, offer)">
+          <i aria-hidden="true"></i>
+          <span><b>{{ offer.name }}</b><small>{{ holds(offer) }}</small></span>
+          <em>{{ copy.can[offer.can] }}</em>
+        </button>
+      }
+    </div>
+    <p class="note">{{ note() }}</p>
+    @if (!adding.offer()) {
+      <ki-button class="new" variant="secondary" size="sm" (click)="newTree.emit()"><ki-icon slot="start" name="plus" />{{ startNew }}</ki-button>
+    }
+  }
+} @else {
+  <p role="status">{{ copy.looking }}</p>
+  <div class="looking" aria-hidden="true">
+    @for (row of [110, 80, 130]; track $index) {
+      <div><span class="vv-sk" data-t="dot"></span><span class="bones"><span class="vv-sk" [style.width.px]="row"></span><span class="vv-sk thin" [style.width.px]="row + 100"></span></span></div>
+    }
+  </div>
+}
+@if (adding.notice(); as why) { <p class="note" role="alert">{{ why }}</p> }

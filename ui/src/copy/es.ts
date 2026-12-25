@@ -6,9 +6,11 @@ import type { Gender } from '../engine/bindings';
 import type { ByGender } from './gender';
 import { rootsCopy } from './roots';
 import { workspaceCopy } from './workspace';
+import { outsideCopy } from './outside';
 import { agentsCopy } from './agents';
 import { canonCopy } from './canon';
 import { languageCopy } from './language';
+import { textMenuCopy } from './text-menu';
 import { settingsCopy } from './settings';
 import { libraryCopy } from './library';
 import { scenesCopy } from './scenes';
@@ -25,22 +27,29 @@ import { secondReadingCopy } from './second-reading';
 import { presenceCopy } from './presence';
 import { memoryCopy } from './memory';
 import { trayCopy } from './tray';
+import { viewsCopy } from './views';
+import { waitsCopy } from './waits';
+import { insertCopy } from './insert';
 import { mediaCopy } from './media';
 import { rootMediaCopy } from './root-media';
 import { documentsCopy } from './documents';
 import { whereWeAreCopy } from './where-we-are';
 import { viewMarksCopy } from './view-marks';
+import { metricsCopy } from './metrics';
 import { toneGuideCopy } from './tone-guide';
 import { outlineViewsCopy } from './outline-views';
 
 export type { ByGender } from './gender';
 
 export const es = {
+  ...metricsCopy,
   ...rootsCopy,
   ...workspaceCopy,
+  ...outsideCopy,
   ...agentsCopy,
   ...canonCopy,
   ...languageCopy,
+  ...textMenuCopy,
   ...settingsCopy,
   ...libraryCopy,
   ...scenesCopy,
@@ -57,6 +66,9 @@ export const es = {
   ...presenceCopy,
   ...memoryCopy,
   ...trayCopy,
+  ...viewsCopy,
+  ...waitsCopy,
+  ...insertCopy,
   ...mediaCopy,
   ...rootMediaCopy,
   ...documentsCopy,

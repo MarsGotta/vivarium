@@ -12,7 +12,7 @@
       </ki-icon-button>
       <span class="sentence">{{ count() }}</span>
       <div class="grow"></div>
-      <ki-button id="listen-speed" variant="quaternary" size="xs" [disabled]="listen.saving()">
+      <ki-button id="listen-speed" variant="quaternary" size="xs" [waits]="listen.saving()">
         {{ speedText(listen.settings().speed) }}<ki-icon slot="end" name="chevron-down" />
       </ki-button>
       <ki-menu anchor="listen-speed" placement="top-end" [label]="copy.speed" (ki-select)="chooseSpeed($event)">
@@ -22,7 +22,7 @@
           }
         </ki-menu-group>
       </ki-menu>
-      <ki-button id="listen-voice" variant="quaternary" size="xs" [disabled]="listen.saving()">
+      <ki-button id="listen-voice" variant="quaternary" size="xs" [waits]="listen.saving()">
         {{ listen.voice()?.name }}<ki-icon slot="end" name="chevron-down" />
       </ki-button>
       <ki-menu anchor="listen-voice" placement="top-end" [label]="copy.voice" (ki-select)="chooseVoice($event)">

@@ -23,13 +23,6 @@
   margin-right: 14px;
 }
 
-/* Where the drawing puts the control that shows or hides the lateral, which the cycle's close does not have. */
-.slot {
-  flex: none;
-  width: 32px;
-  height: 32px;
-}
-
 .grow {
   flex: 1 1 auto;
   align-self: stretch;
@@ -41,6 +34,20 @@
   align-items: center;
   gap: 2px;
   white-space: nowrap;
+}
+
+/* Between the views of the work and what the open place offers (PropBarra). */
+.sep {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin: 0 6px;
+  background: var(--vv-line-2);
+}
+
+/* The control of how a document is seen stands 6 before its action (PropBarra). */
+.modes + ki-button {
+  margin-left: 4px;
 }
 
 /* An action that waits for an AI looks unavailable by its ink, the third ink, as the part's «Revisar» and «Borrador» do (E05). */

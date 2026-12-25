@@ -1,0 +1,40 @@
+<div class="vv-ar card" role="dialog" tabindex="-1" [attr.aria-label]="copy.title" [style.left.px]="place().left" [style.top.px]="place().top" [style.bottom.px]="place().bottom">
+  <div class="vv-ar-h">
+    @if (step().name !== 'choose') {
+      <ki-icon-button class="back" variant="quaternary" size="xs" [label]="copy.back" (click)="back()"><ki-icon name="chevron-left" /></ki-icon-button>
+    }
+    @if (root(); as chosen) {
+      <ki-icon class="type" [name]="icon()" />{{ chosen.name }}<span class="vv-meta">{{ typeName() }}</span>
+    } @else {
+      {{ step().name === 'new' ? copy.newTitle : copy.title }}
+    }
+    <ki-icon-button class="close" variant="quaternary" size="xs" [label]="copy.close" (click)="closed.emit()"><ki-icon name="x" /></ki-icon-button>
+  </div>
+  @if (!options.hasValue()) {
+    <div class="vv-ar-b"><vv-wait shape="entries" [label]="copy.results" [failed]="options.error() ? copy.failed : null" (retry)="options.reload()" /></div>
+  } @else if (saved(); as kept) {
+    <p class="vv-ar-q">{{ request().source.words }}</p>
+    <div class="vv-ar-b">
+      <p class="saved">
+        <ki-icon name="check" />
+        <span>{{ copy.savedBefore }}<button type="button" class="link" (click)="openSaved()">{{ kept.name }}</button>{{ savedField() }}</span>
+      </p>
+    </div>
+    <div class="vv-ar-f">
+      <ki-button variant="secondary" size="sm" vvFocus (click)="openSaved()">{{ copy.openRoot }}</ki-button>
+      <ki-button variant="quaternary" size="sm" (click)="elsewhere.set(true)">{{ copy.another }}</ki-button>
+    </div>
+  } @else {
+    @switch (step().name) {
+      @case ('choose') {
+        <vv-choose-step [request]="request()" [options]="options.value()" [types]="types()" (chosen)="choose($event)" (create)="create($event)" />
+      }
+      @case ('keep') {
+        <vv-keep-step [request]="request()" [options]="options.value()" [root]="root()!" [workId]="workId()" (added)="added.emit($event)" (closed)="closed.emit()" />
+      }
+      @case ('new') {
+        <vv-new-step [request]="request()" [options]="options.value()" [types]="types()" [workId]="workId()" [typed]="typedName()" (added)="added.emit($event)" />
+      }
+    }
+  }
+</div>

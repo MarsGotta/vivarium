@@ -2,13 +2,19 @@
 //! and the passages they mark as "this is it" for the ideal voice, the gaps between the two, and the
 //! dated log. Every change splices only the lines it concerns and leaves every other byte alone.
 
+use std::ops::Range;
+
 use crate::split;
+use crate::voice_traits::{eol_of, quoted, read_link, write_link};
+
+/// What opens the note under a marked passage.
+const NOTE: &str = "Nota: ";
 
 /// The heading that opens the marked passages of the ideal voice.
 pub const PASSAGES_HEADING: &str = "## Esto es";
 
 /// A passage the author marked as theirs, with where and when.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Passage {
     /// The exact text.
     pub text: String,
@@ -18,6 +24,10 @@ pub struct Passage {
     pub place: String,
     /// The day, as `YYYY-MM-DD`.
     pub date: String,
+    /// The part it was taken from, as a relative link.
+    pub link: Option<String>,
+    /// What the author likes about it, in one line; empty when they have not said.
+    pub note: String,
 }
 
 /// A place where the current voice does not yet reach the ideal one, with an example.
@@ -91,62 +101,6 @@ fn content(line: &str) -> &str {
     line.trim_end_matches(['\n', '\r'])
 }
 
-fn is_bullet(line: &str) -> bool {
-    content(line).starts_with("- ")
-}
-
-/// The traits of a current voice: its list items, in order.
-#[must_use]
-pub fn traits(source: &str) -> Vec<String> {
-    split(source)
-        .body
-        .lines()
-        .filter_map(|line| line.strip_prefix("- "))
-        .map(|item| item.trim().to_owned())
-        .filter(|item| !item.is_empty())
-        .collect()
-}
-
-/// The file with its list items replaced by `items`: the first item's place takes them all and every
-/// other line stays where it was.
-#[must_use]
-pub fn with_traits(source: &str, items: &[String]) -> String {
-    let front = split(source);
-    let start = source.len() - front.body.len();
-    let mut out = String::from(&source[..start]);
-    let list: String = items.iter().map(|item| format!("- {item}\n")).collect();
-    let mut placed = false;
-    for (_, line) in lines_of(front.body) {
-        if is_bullet(line) {
-            if !placed {
-                out.push_str(&list);
-                placed = true;
-            }
-        } else {
-            out.push_str(line);
-        }
-    }
-    if !placed && !list.is_empty() {
-        if !out.ends_with('\n') {
-            out.push('\n');
-        }
-        out.push('\n');
-        out.push_str(&list);
-    }
-    out
-}
-
-/// The file with one more trait at the end of its list.
-#[must_use]
-pub fn add_trait(source: &str, item: &str) -> String {
-    let mut all = traits(source);
-    if all.iter().any(|existing| existing == item) {
-        return source.to_owned();
-    }
-    all.push(item.to_owned());
-    with_traits(source, &all)
-}
-
 fn heading_line(body: &str) -> Option<(usize, usize)> {
     lines_of(body)
         .into_iter()
@@ -203,89 +157,140 @@ fn meta(work: &str, place: &str, date: &str) -> String {
 }
 
 fn read_meta(line: &str) -> Option<(String, String, String)> {
-    let inner = content(line).trim().strip_prefix('*')?.strip_suffix('*')?;
+    let inner = line.trim().strip_prefix('*')?.strip_suffix('*')?;
     let parts: Vec<&str> = inner.split(" · ").collect();
     let (date, rest) = parts.split_last()?;
     let (work, place) = rest.split_first()?;
     Some(((*work).to_owned(), place.join(" · "), (*date).to_owned()))
 }
 
-fn quote_block(text: &str) -> String {
-    text.lines()
-        .map(|line| {
-            if line.is_empty() {
-                ">\n".to_owned()
-            } else {
-                format!("> {line}\n")
-            }
-        })
-        .collect()
-}
-
-/// A quoted passage, the heading above it when there is one, and the line that says where it is from.
+/// A quoted passage, the heading above it when there is one, the line that says where it is from
+/// and the note under it.
 struct Entry {
     title: Option<String>,
     text: String,
     work: String,
     place: String,
     date: String,
+    note: String,
+    /// From the first line of the quote to the last line of the entry, with its line ending.
+    span: Range<usize>,
+    /// The quote's own lines, without the last line ending.
+    quote: Range<usize>,
+    /// The line of the note, without its line ending.
+    noted: Option<Range<usize>>,
+    /// Where the line that says where it is from ends, without its line ending.
+    meta_end: usize,
 }
 
-fn read_entries(body: &str) -> Vec<Entry> {
-    let mut out = Vec::new();
-    let mut title = None;
-    let mut quote: Vec<&str> = Vec::new();
-    let mut quoting = false;
-    for line in body.lines() {
+#[derive(Default)]
+struct Reading<'a> {
+    out: Vec<Entry>,
+    title: Option<String>,
+    quote: Vec<&'a str>,
+    at: Range<usize>,
+}
+
+impl<'a> Reading<'a> {
+    fn line(&mut self, start: usize, raw: &'a str) {
+        let line = content(raw);
         if let Some(rest) = line.strip_prefix('>') {
-            quote.push(rest.strip_prefix(' ').unwrap_or(rest));
-            quoting = true;
-        } else if quoting && line.trim().is_empty() {
-            continue;
-        } else if quoting {
-            if let Some((work, place, date)) = read_meta(line) {
-                out.push(Entry {
-                    title: title.clone(),
-                    text: quote.join("\n"),
-                    work,
-                    place,
-                    date,
-                });
+            if self.quote.is_empty() {
+                self.at.start = start;
             }
-            quote.clear();
-            quoting = false;
+            self.quote.push(rest.strip_prefix(' ').unwrap_or(rest));
+            self.at.end = start + line.len();
+        } else if !self.quote.is_empty() {
+            if !line.trim().is_empty() {
+                self.close(start, raw);
+            }
         } else if let Some(heading) = line.strip_prefix("### ") {
-            title = Some(heading.trim().to_owned());
+            self.title = Some(heading.trim().to_owned());
         } else if line.starts_with("## ") {
-            title = None;
+            self.title = None;
+        } else if let Some(note) = line.strip_prefix(NOTE) {
+            self.note(start, raw, note);
         }
     }
-    out
+
+    fn close(&mut self, start: usize, raw: &str) {
+        let line = content(raw);
+        if let Some((work, place, date)) = read_meta(line) {
+            self.out.push(Entry {
+                title: self.title.clone(),
+                text: self.quote.join("\n"),
+                work,
+                place,
+                date,
+                note: String::new(),
+                span: self.at.start..start + raw.len(),
+                quote: self.at.clone(),
+                noted: None,
+                meta_end: start + line.len(),
+            });
+        }
+        self.quote.clear();
+    }
+
+    /// A note belongs to the passage right above it: only blank lines between them.
+    fn note(&mut self, start: usize, raw: &str, note: &str) {
+        let Some(last) = self.out.last_mut() else {
+            return;
+        };
+        if last.noted.is_none() {
+            note.trim().clone_into(&mut last.note);
+            last.noted = Some(start..start + content(raw).len());
+            last.span.end = start + raw.len();
+        }
+    }
+}
+
+fn read_entries(source: &str, from: usize) -> Vec<Entry> {
+    let mut reading = Reading::default();
+    let mut at = from;
+    for raw in source[from..].split_inclusive('\n') {
+        reading.line(at, raw);
+        at += raw.len();
+    }
+    reading.out
+}
+
+fn body_start(source: &str) -> usize {
+    source.len() - split(source).body.len()
+}
+
+fn passage_entries(source: &str) -> Vec<Entry> {
+    let body = split(source).body;
+    let from = passages_at(body).unwrap_or(body.len());
+    read_entries(source, body_start(source) + from)
+}
+
+fn passage_of(entry: &Entry) -> Passage {
+    let (place, link) = read_link(&entry.place);
+    Passage {
+        text: entry.text.clone(),
+        work: entry.work.clone(),
+        place,
+        date: entry.date.clone(),
+        link,
+        note: entry.note.clone(),
+    }
 }
 
 /// The passages marked in an ideal voice file, oldest first.
 #[must_use]
 pub fn passages(source: &str) -> Vec<Passage> {
-    let body = split(source).body;
-    let from = passages_at(body).unwrap_or(body.len());
-    read_entries(&body[from..])
-        .into_iter()
-        .map(|entry| Passage {
-            text: entry.text,
-            work: entry.work,
-            place: entry.place,
-            date: entry.date,
-        })
-        .collect()
+    passage_entries(source).iter().map(passage_of).collect()
 }
 
 fn appended(source: &str, block: &str) -> String {
+    let eol = eol_of(source);
     let mut out = source.to_owned();
     if !out.ends_with('\n') {
-        out.push('\n');
+        out.push_str(eol);
     }
-    out.push('\n');
-    out.push_str(block);
+    out.push_str(eol);
+    out.push_str(&block.replace('\n', eol));
     out
 }
 
@@ -302,20 +307,79 @@ pub fn add_passage(source: &str, passage: &Passage) -> String {
     if passages_at(split(source).body).is_none() {
         out = appended(&out, &format!("{PASSAGES_HEADING}\n"));
     }
-    appended(
-        &out,
-        &format!(
-            "{}\n{}\n",
-            quote_block(&passage.text),
-            meta(&passage.work, &passage.place, &passage.date)
-        ),
-    )
+    let place = write_link(&passage.place, passage.link.as_deref());
+    let mut block = format!(
+        "{}\n\n{}\n",
+        quoted(&passage.text),
+        meta(&passage.work, &place, &passage.date)
+    );
+    if !passage.note.trim().is_empty() {
+        block.push_str(&format!("\n{NOTE}{}\n", one_line(&passage.note)));
+    }
+    appended(&out, &block)
+}
+
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The file with the note of the passage at `index` saying `note`; an empty note takes its line away.
+#[must_use]
+pub fn set_passage_note(source: &str, index: usize, note: &str) -> Option<String> {
+    let entry = passage_entries(source).into_iter().nth(index)?;
+    let note = one_line(note);
+    if note == entry.note {
+        return Some(source.to_owned());
+    }
+    let eol = eol_of(source);
+    let mut out = source.to_owned();
+    match (entry.noted, note.is_empty()) {
+        (Some(line), false) => out.replace_range(line, &format!("{NOTE}{note}")),
+        (Some(line), true) => {
+            let after = source[line.end..].len()
+                - source[line.end..].trim_start_matches(['\r', '\n']).len();
+            out.replace_range(
+                entry.meta_end..line.end + after,
+                &format!("{eol}{}", if after > eol.len() { eol } else { "" }),
+            );
+        }
+        (None, true) => {}
+        (None, false) => out.insert_str(entry.meta_end, &format!("{eol}{eol}{NOTE}{note}")),
+    }
+    Some(out)
+}
+
+/// The file without the passage at `index`.
+#[must_use]
+pub fn remove_passage(source: &str, index: usize) -> Option<String> {
+    let entry = passage_entries(source).into_iter().nth(index)?;
+    let rest = source[entry.span.end..].trim_start_matches(['\r', '\n']);
+    let mut out = source[..entry.span.start].to_owned();
+    if rest.is_empty() {
+        out.truncate(out.trim_end_matches(['\r', '\n']).len());
+        out.push_str(eol_of(source));
+    } else {
+        out.push_str(rest);
+    }
+    Some(out)
+}
+
+/// The file with the passage at `index` quoting `text` instead.
+#[must_use]
+pub fn set_passage_text(source: &str, index: usize, text: &str) -> Option<String> {
+    let entry = passage_entries(source).into_iter().nth(index)?;
+    let mut out = source.to_owned();
+    out.replace_range(
+        entry.quote,
+        &quoted(text.trim()).replace('\n', eol_of(source)),
+    );
+    Some(out)
 }
 
 /// The gaps recorded in a distance file, oldest first.
 #[must_use]
 pub fn gaps(source: &str) -> Vec<Gap> {
-    read_entries(split(source).body)
+    read_entries(source, body_start(source))
         .into_iter()
         .filter_map(|entry| {
             let Entry {
@@ -324,6 +388,7 @@ pub fn gaps(source: &str) -> Vec<Gap> {
                 work,
                 place,
                 date,
+                ..
             } = entry;
             let title = title?;
             let (text, cut) = match text.split_once("~~").and_then(|(before, rest)| {
@@ -361,9 +426,9 @@ pub fn add_gap(source: &str, gap: &Gap) -> String {
     appended(
         source,
         &format!(
-            "### {}\n\n{}\n{}\n",
+            "### {}\n\n{}\n\n{}\n",
             gap.title.replace('\n', " "),
-            quote_block(&shown),
+            quoted(&shown),
             meta(&gap.work, &gap.place, &gap.date)
         ),
     )
@@ -463,23 +528,17 @@ mod tests {
             work: "Tidewater".to_owned(),
             place: "Ep. 3 · Cap. 5 · (II)".to_owned(),
             date: "2026-12-09".to_owned(),
+            ..Passage::default()
         }
     }
 
     #[test]
-    fn traits_are_the_list_items_and_replacing_them_keeps_the_other_lines() {
-        let source = new_file("current", "Ficción por entregas");
-        let source = add_trait(&source, "Diálogo con raya.");
-        let source = add_trait(&source, "Objetos que vuelven.");
+    fn declared_text_stands_apart_from_the_title() {
+        let source = with_declared(&new_file("ideal", "Voz"), "Uno.");
         assert_eq!(
-            traits(&source),
-            ["Diálogo con raya.", "Objetos que vuelven."]
+            source,
+            "---\ntype: Voice\nx-vivarium-voice: ideal\n---\n\n# Voz\n\nUno.\n"
         );
-        let noted = source.replace("# Ficción", "Nota mía\n\n# Ficción");
-        let replaced = with_traits(&noted, &["Una sola.".to_owned()]);
-        assert!(replaced.contains("Nota mía"));
-        assert_eq!(traits(&replaced), ["Una sola."]);
-        assert_eq!(add_trait(&source, "Diálogo con raya."), source);
     }
 
     #[test]
@@ -501,6 +560,35 @@ mod tests {
         let cleared = with_declared(&again, "");
         assert_eq!(declared(&cleared), "");
         assert_eq!(passages(&cleared), passages(&again));
+    }
+
+    #[test]
+    fn a_passage_keeps_its_link_and_note_and_only_its_own_lines_change() {
+        let source = new_file("ideal", "Voz").replace('\n', "\r\n");
+        let linked = Passage {
+            link: Some("../../obra/una parte.md".to_owned()),
+            ..passage("Primera.")
+        };
+        let source = add_passage(&add_passage(&source, &linked), &passage("Segunda."));
+        assert_eq!(passages(&source)[0], linked);
+        let noted = set_passage_note(&source, 0, "  El gesto\ncarga. ").unwrap_or_default();
+        assert_eq!(passages(&noted)[0].note, "El gesto carga.");
+        assert_eq!(passages(&noted)[1], passages(&source)[1]);
+        assert_eq!(
+            set_passage_note(&noted, 0, "").as_deref(),
+            Some(source.as_str())
+        );
+        let second = set_passage_note(&source, 1, "Sí.").unwrap_or_default();
+        assert_eq!(
+            set_passage_note(&second, 1, "").as_deref(),
+            Some(source.as_str())
+        );
+        let changed = set_passage_text(&noted, 0, "Otra.").unwrap_or_default();
+        assert_eq!(changed, noted.replace("> Primera.", "> Otra."));
+        let gone = remove_passage(&source, 0).unwrap_or_default();
+        assert_eq!(passages(&gone), [passage("Segunda.")]);
+        let alone = remove_passage(&gone, 0).unwrap_or_default();
+        assert!(passages(&alone).is_empty() && alone.ends_with("## Esto es\r\n"));
     }
 
     #[test]

@@ -64,8 +64,8 @@ export function useTreeLaunch(params: Record<string, string | undefined>, ctl: N
   useEffect(() => {
     if (params.create !== '1' || !draft || ctl.sending !== null || !(ctl.manual || hasZeed(draft))) return;
     if (draft.roots.some((root) => root.decision === 'pending') && params.accept === 'all') return;
-    once(`create:${params.name ?? draft.id}`, () => void ctl.create().then((created) => {
-      note('new-tree.json', { created, error: ctl.error });
+    once(`create:${params.name ?? draft.id}`, () => void ctl.create().then(({ created, reason }) => {
+      note('new-tree.json', { created, error: reason ?? ctl.error });
       if (created) done();
     }));
   }, [params.create, params.accept, draft, ctl, done]);

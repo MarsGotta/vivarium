@@ -1,0 +1,50 @@
+:host {
+  display: contents;
+}
+
+.card {
+  position: fixed;
+  z-index: 30;
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+}
+
+.close {
+  margin-left: auto;
+}
+
+.back {
+  margin-left: -8px;
+}
+
+.type {
+  width: 16px;
+  height: 16px;
+  color: var(--vv-moss);
+}
+
+.vv-ar-h .vv-meta {
+  font-weight: 400;
+}
+
+.saved {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+}
+
+.saved ki-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--vv-moss);
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--vv-moss);
+  text-decoration: underline;
+}

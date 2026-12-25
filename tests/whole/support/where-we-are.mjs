@@ -120,10 +120,9 @@ export async function inWhere(space, run, options = {}) {
 /** The author's files: everything but what the app keeps in `.vivarium/`. */
 export const authorFiles = (space) => Object.fromEntries(Object.entries(snapshot(space)).filter(([name]) => !name.includes('.vivarium/')));
 
-/** Opens the work, then Cuaderno › Dónde estamos, and waits for the view to show its day. */
+/** Opens the work, then «Dónde estamos» at the top of the lateral, and waits for the view to show its day. */
 export async function openWhere(browser) {
   await openWork(browser);
-  await page(browser, 'click', 'Cuaderno', 'navigator');
   await page(browser, 'click', 'Dónde estamos', 'navigator');
   return waitForView(browser);
 }
@@ -153,7 +152,7 @@ export const readView = (browser) => browser.execute(() => {
     days: all('.dw-day').map((day) => `${day.querySelector('.dw-n')?.textContent}:${day.getAttribute('data-st')}`),
     titles: all('.dw-day').map((day) => day.getAttribute('title')),
     since: words(one('vv-where-since h2')),
-    feed: all('.dw-feed li').map((li) => `${words(li.querySelector('.dw-d'))} ${li.querySelector('.dw-b')?.getAttribute('data-k') ?? 'pub'} ${words(li.querySelector('b'))}${li.querySelector('.m') ? ` ${words(li.querySelector('.m'))}` : ''}`),
+    feed: all('.dw-feed > li').map((li) => `${words(li.querySelector('.dw-d'))} ${li.querySelector('.dw-b')?.getAttribute('data-k') ?? 'pub'} ${words(li.querySelector('b'))}${li.querySelector('.m') ? ` ${words(li.querySelector('.m'))}` : ''}`),
     pending: all('.dw-item').map((item) => `${words(item.querySelector('b'))} | ${words(item.querySelector('div span'))} | ${words(item.querySelector('.vv-count')) ?? ''}`),
     note: words(one('.dw-note')),
     // «Notas» is the shared one of every view (vv-doc-notes): its heading's own words, before its hint.

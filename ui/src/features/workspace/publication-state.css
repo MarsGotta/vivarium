@@ -74,19 +74,3 @@
   flex-wrap: wrap;
   gap: 6px;
 }
-
-/* The second reading, a line in the popover of a draft: calm, no color but the ink of the text. */
-.reading {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 8px 10px;
-  border-radius: var(--vv-r-sm);
-  background: var(--vv-sunk, transparent);
-}
-
-.reading-line {
-  font-size: var(--vv-text-sm);
-  color: var(--vv-ink-1, inherit);
-}

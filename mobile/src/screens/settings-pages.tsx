@@ -34,7 +34,10 @@ import { PROSE_FONT } from '../theme/vivarium-theme';
 import { Icon } from '../ui/Icon';
 import { Btn, Foot, Group, Row, Sec, prose } from '../ui/kit';
 import { AppModal } from '../ui/modal';
+import { useSecondReadingSetting } from '../review/use-second-reading';
 import { Switch } from '../ui/page';
+import { Rows } from '../ui/skeletons';
+import { AnswerWait, WaitMark } from '../ui/waits';
 
 export type SettingsPage = 'models' | 'spelling' | 'appearance' | 'text';
 
@@ -73,21 +76,42 @@ function useMacModels() {
   const fresh = useFresh();
   useEffect(reload, [reload, ...fresh]);
   const connected = link.kind === 'connected';
+  const [asking, setAsking] = useState(false);
   // What the Mac keeps is asked when the page opens and the Mac answers; the phone keeps the answer.
   useEffect(() => {
-    if (connected && client) void client.ask(modelsCall(null), false).then(reload);
+    if (!connected || !client) return undefined;
+    let here = true;
+    setAsking(true);
+    const answered = () => {
+      reload();
+      if (here) setAsking(false);
+    };
+    client.ask(modelsCall(null), false).then(answered, answered);
+    return () => {
+      here = false;
+    };
   }, [connected, client, reload]);
   useEffect(() => onSent((sent) => (sent.conversationId === 'models' ? reload() : undefined)), [onSent, reload]);
-  return { routes, reload, connected };
+  return { routes, reload, connected, asking };
 }
 
-function ChoiceGroup({ title, options, value, onChoose, testID }: { title: string; options: readonly Option[]; value: string; onChoose: (value: string) => void; testID: string }) {
+/** Where the choice that the Mac is being told spins until the Mac has it. */
+interface Telling {
+  readonly group: string;
+  readonly value: string;
+}
+
+function ChoiceGroup({ title, options, value, onChoose, telling, testID }: { title: string; options: readonly Option[]; value: string; onChoose: (value: string) => void; telling: Telling | null; testID: string }) {
+  const end = (option: Option) => {
+    if (telling?.group === testID && telling.value === option.value) return <WaitMark waiting doing={option.label} />;
+    return option.value === value ? <Check /> : undefined;
+  };
   return (
     <>
       <Sec>{title}</Sec>
       <Group testID={testID}>
         {options.map((option) => (
-          <Row key={option.value} title={option.label} trailing={option.value === value ? <Check /> : undefined} current={false} onPress={() => onChoose(option.value)} testID={`${testID}-${option.value || 'default'}`} />
+          <Row key={option.value} title={option.label} trailing={end(option)} current={false} onPress={telling ? undefined : () => onChoose(option.value)} testID={`${testID}-${option.value || 'default'}`} />
         ))}
       </Group>
     </>
@@ -95,8 +119,14 @@ function ChoiceGroup({ title, options, value, onChoose, testID }: { title: strin
 }
 
 /** The sheet of one task: the desktop's two selects as two lists, the one it holds now ticked. */
-function TaskSheet({ row, onChoose, onClose }: { row: TaskRow; onChoose: (change: { model: string } | { effort: string }) => void; onClose: () => void }) {
+function TaskSheet({ row, onChoose, onClose }: { row: TaskRow; onChoose: (change: { model: string } | { effort: string }) => Promise<void>; onClose: () => void }) {
   const p = usePalette();
+  const [telling, setTelling] = useState<Telling | null>(null);
+  const tell = (now: Telling, change: { model: string } | { effort: string }) => {
+    setTelling(now);
+    const told = () => setTelling(null);
+    onChoose(change).then(told, told);
+  };
   return (
     <AppModal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View testID="task-sheet" style={{ flex: 1, backgroundColor: p.window }}>
@@ -108,8 +138,8 @@ function TaskSheet({ row, onChoose, onClose }: { row: TaskRow; onChoose: (change
         </View>
         <View style={{ paddingHorizontal: 16 }}>
           <Foot style={{ marginHorizontal: 4 }}>{row.hint}</Foot>
-          <ChoiceGroup title={copy.model} options={row.models} value={row.model} onChoose={(model) => onChoose({ model })} testID="model" />
-          <ChoiceGroup title={copy.effort} options={row.efforts} value={row.effort} onChoose={(effort) => onChoose({ effort })} testID="effort" />
+          <ChoiceGroup title={copy.model} options={row.models} value={row.model} onChoose={(model) => tell({ group: 'model', value: model }, { model })} telling={telling} testID="model" />
+          <ChoiceGroup title={copy.effort} options={row.efforts} value={row.effort} onChoose={(effort) => tell({ group: 'effort', value: effort }, { effort })} telling={telling} testID="effort" />
           {row.note ? <Foot>{row.note}</Foot> : null}
         </View>
       </View>
@@ -119,7 +149,7 @@ function TaskSheet({ row, onChoose, onClose }: { row: TaskRow; onChoose: (change
 
 export function ModelsPage({ launch }: { launch?: PageLaunch }) {
   const { standing, queue, client, refresh } = useAi();
-  const { routes, reload, connected } = useMacModels();
+  const { routes, reload, connected, asking } = useMacModels();
   const [open, setOpen] = useState<Task | null>(null);
   const rows = routes ? taskRows(routes, queue) : [];
   const choose = useCallback(
@@ -136,7 +166,9 @@ export function ModelsPage({ launch }: { launch?: PageLaunch }) {
   );
   useLaunchChoice(launch, rows, choose);
   const shown = rows.find((row) => row.task === open) ?? null;
-  const note = modelsNote(standing, routes !== null, connected);
+  // While the Mac is asked for the first time there is nothing to say of what it keeps.
+  const firstAnswer = asking && routes === null;
+  const note = firstAnswer ? null : modelsNote(standing, routes !== null, connected);
   return (
     <View testID="models-page">
       <Foot style={{ marginTop: 4, marginBottom: 6 }}>{es.settings.perTaskHint}</Foot>
@@ -147,8 +179,28 @@ export function ModelsPage({ launch }: { launch?: PageLaunch }) {
             <Row key={row.task} title={row.name} detail={row.note ?? undefined} meta={row.meta} chevron="right" dimmed={standing === 'none'} onPress={() => setOpen(row.task)} testID={`task-${row.task}`} />
           ))}
         </Group>
+      ) : firstAnswer ? (
+        <AnswerWait who={es.waits.mac} title={es.waits.askingMac} testID="models-asking">
+          <Rows count={8} icon={false} />
+        </AnswerWait>
       ) : null}
-      {shown ? <TaskSheet row={shown} onChoose={(change) => void choose(shown, modelChoice(shown.route, change))} onClose={() => setOpen(null)} /> : null}
+      <SecondReadingRow connected={connected} />
+      {shown ? <TaskSheet row={shown} onChoose={(change) => choose(shown, modelChoice(shown.route, change))} onClose={() => setOpen(null)} /> : null}
+    </View>
+  );
+}
+
+/** «Segunda lectura antes de aprobar», under the tasks: drawn once the Mac has said how it is. */
+function SecondReadingRow({ connected }: { connected: boolean }) {
+  const { on, saving, failed, toggle } = useSecondReadingSetting(connected);
+  if (on === null) return null;
+  const copy = es.secondReading;
+  return (
+    <View style={{ marginTop: 16 }}>
+      <Group testID="second-reading-setting">
+        <Row title={copy.setting} trailing={saving ? <WaitMark waiting doing={copy.setting} /> : <Switch on={on} />} onPress={connected ? toggle : undefined} testID="second-reading-toggle" />
+      </Group>
+      <Foot style={{ marginTop: 6 }}>{failed ? copy.settingFailed : copy.settingHint}</Foot>
     </View>
   );
 }
@@ -242,7 +294,7 @@ export function SpellingSettingsPage({ launch }: { launch?: PageLaunch }) {
     [port, refresh, flush],
   );
   useLaunchEdit(launch, settings !== null, change);
-  if (!settings) return null;
+  if (!settings) return port ? <Foot>{copy.spellingUnread}</Foot> : null;
   const page = spellingPage(settings, queue);
   return (
     <View testID="spelling-page">

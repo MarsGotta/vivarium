@@ -9,6 +9,7 @@ import { BringInProblem } from './problem';
 import { ItemCard } from './item-card';
 import { BringInSteps } from './steps';
 import { WorkTitle } from './work-title';
+import { Waits } from '../../shared/waits';
 
 const ICONS: Record<GroupKind, string> = {
   characters: 'user', relationships: 'link-2', secrets: 'lock', branches: 'git-branch', bible: 'book-open', graph: 'map-pin', documents: 'file-text',
@@ -18,7 +19,7 @@ const ICONS: Record<GroupKind, string> = {
 @Component({
   selector: 'vv-proposal-step',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BringInDecisions, BringInProblem, BringInSteps, ItemCard, KiAlert, KiButton, KiIcon, KiProgress, WorkTitle],
+  imports: [BringInDecisions, BringInProblem, BringInSteps, ItemCard, KiAlert, KiButton, KiIcon, KiProgress, WorkTitle, Waits],
   templateUrl: './proposal-step.html',
   styleUrl: './proposal-step.css',
 })

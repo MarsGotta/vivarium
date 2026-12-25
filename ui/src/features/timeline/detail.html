@@ -1,5 +1,7 @@
 @if (event(); as picked) {
-  <vv-timeline-event-card [event]="picked" [parts]="view().parts" [general]="general()" (openRoot)="openRoot.emit($event)" (openPart)="openPart.emit($event)" />
+  <vv-timeline-event-card [event]="picked" [parts]="view().parts" [general]="general()" (closed)="closed.emit()" (openRoot)="openRoot.emit($event)" (openPart)="openPart.emit($event)" />
 } @else if (thread(); as picked) {
-  <vv-timeline-thread-card [thread]="picked" (openRoot)="openRoot.emit($event)" />
+  <vv-timeline-thread-card [thread]="picked" (closed)="closed.emit()" (openRoot)="openRoot.emit($event)" />
+} @else if (part(); as picked) {
+  <vv-timeline-part-card [partId]="picked" [view]="view()" [tips]="tips()" (closed)="closed.emit()" (openPart)="openPart.emit($event)" />
 }

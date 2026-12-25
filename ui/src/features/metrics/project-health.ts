@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
 import { KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
+import { outsideTarget } from '../../rules/outside-files';
+import { OutsideStore } from '../../state/outside.store';
 import type { HealthFinding, PlaceKind } from '../../engine/bindings';
 import { type HealthItem, healthItems } from '../../rules/health';
 import { ConnectionsStore } from '../../state/connections.store';
@@ -11,11 +13,12 @@ import { WorkStore } from '../../state/work.store';
 import { Engine } from '../../engine/engine.service';
 import { ArchivedRootsProposal } from './archived-roots';
 import { LinkRepair } from './link-repair';
+import { Waits } from '../../shared/waits';
 
 @Component({
   selector: 'vv-project-health',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, LinkRepair, ArchivedRootsProposal],
+  imports: [KiButton, LinkRepair, ArchivedRootsProposal, Waits],
   templateUrl: './project-health.html',
   styleUrl: './project-health.css',
 })
@@ -29,6 +32,7 @@ export class ProjectHealth {
   private readonly connections = inject(ConnectionsStore);
   private readonly dictation = inject(DictationStore);
   private readonly engine = inject(Engine);
+  private readonly outside = inject(OutsideStore);
   protected readonly copy = es.health;
   protected readonly open = signal(false);
   // The work's files first, then what the connections and the dictation model say.
@@ -55,7 +59,7 @@ export class ProjectHealth {
     if (item.members) return this.unfolded() ? copy.hide : copy.show;
     const finding = item.finding;
     const labels: Partial<Record<HealthFinding['kind'], string>> = {
-      brokenLink: copy.repair, repeatedAlias: copy.choose, aliasInName: copy.choose, connectionDown: copy.reconnect,
+      brokenLink: copy.repair, repeatedAlias: copy.choose, unreadable: copy.choose, aliasInName: copy.choose, connectionDown: copy.reconnect,
       dictationModelPartial: copy.download, indexStale: copy.rebuild, linksNowhere: copy.open, missingFile: copy.recover, archivedRoots: copy.show,
     };
     if (finding.kind === 'linksNowhere' && !finding.opens) return copy.reveal;
@@ -66,7 +70,7 @@ export class ProjectHealth {
 
   /** Whether an item's button opens something under it: a group, or the choices of an alias. */
   protected expands(item: HealthItem): boolean {
-    return Boolean(item.members) || item.finding.kind === 'repeatedAlias' || item.finding.kind === 'aliasInName' || item.finding.kind === 'archivedRoots' || this.repairs(item);
+    return Boolean(item.members) || ASKS.includes(item.finding.kind) || this.repairs(item);
   }
 
   /** Whether the item's «Arreglar» asks which root the link should lead to. */
@@ -113,19 +117,25 @@ export class ProjectHealth {
     if (finding.kind === 'repeatedAlias') {
       return finding.roots.map((root, at) => ({ label: this.keep(root), run: () => void this.keepAlias(finding.alias, finding.rootIds[at]) }));
     }
+    if (finding.kind === 'unreadable') {
+      return [
+        { label: es.outsideFiles.reveal, run: () => void this.reveal(finding.place, finding.id) },
+        { label: es.outsideFiles.useGood, run: () => void this.settle(() => this.outside.takeBack({ ...finding, change: 'unreadable' })) },
+      ];
+    }
     if (finding.kind !== 'aliasInName') return [];
     return [
-      { label: fill(rows.aliasKeepHere, { root: finding.root }), run: () => void this.settle(finding.alias, true) },
-      { label: fill(rows.aliasDrop, { root: finding.root }), run: () => void this.settle(finding.alias, false) },
+      { label: fill(rows.aliasKeepHere, { root: finding.root }), run: () => void this.settle((work) => this.engine.keepAlias(work, finding.alias)) },
+      { label: fill(rows.aliasDrop, { root: finding.root }), run: () => void this.settle((work) => this.engine.dropAlias(work, finding.alias)) },
     ];
   }
 
-  /** An alias that is part of other names stays where it is, or leaves its root, through the engine; then health is read again. */
-  private async settle(alias: string, keep: boolean): Promise<void> {
+  /** What she chose is done through the engine (an alias stays or leaves its root, a text is again as it last was); then health is read again. */
+  private async settle(choice: (workId: string) => Promise<unknown>): Promise<void> {
     const workId = this.work.work()?.id;
     if (!workId || this.busy()) return;
     this.busy.set(true);
-    await (keep ? this.engine.keepAlias(workId, alias) : this.engine.dropAlias(workId, alias)).catch(() => undefined);
+    await choice(workId).catch(() => undefined);
     this.busy.set(false);
     this.asking.set(null);
     this.store.health.reload();
@@ -145,11 +155,8 @@ export class ProjectHealth {
       case 'connectionDown':
         details.hidePopover();
         return this.connections.open();
-      case 'repeatedAlias':
-      case 'aliasInName':
-      case 'archivedRoots':
-        return this.asking.set(this.asking() === row.key ? null : row.key);
       default:
+        if (ASKS.includes(finding.kind)) return this.asking.set(this.asking() === row.key ? null : row.key);
         return void this.fix(finding);
     }
   }
@@ -165,8 +172,7 @@ export class ProjectHealth {
   private async reveal(place: PlaceKind, id: string): Promise<void> {
     const workId = this.work.work()?.id;
     if (!workId) return;
-    const target = place === 'branch' ? { kind: 'branch' as const, workId, branchId: id } : { kind: 'work' as const, workId };
-    await this.engine.revealInFinder(target).catch(() => undefined);
+    await this.engine.revealInFinder(outsideTarget({ place, id }, workId)).catch(() => undefined);
   }
 
   /** The fixes made here: the download goes on, a missing document comes back, the tree is read again. */
@@ -205,3 +211,6 @@ export class ProjectHealth {
     this.store.health.reload();
   }
 }
+/** The findings whose button opens what she can choose. */
+const ASKS: readonly HealthFinding['kind'][] = ['repeatedAlias', 'aliasInName', 'archivedRoots', 'unreadable'];
+

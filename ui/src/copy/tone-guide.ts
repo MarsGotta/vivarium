@@ -3,7 +3,7 @@
 export const toneGuideCopy = {
   toneView: {
     eyebrow: 'La obra · Tono',
-    help: 'Tono (Tone) · Cómo suena esta obra. Lo leen la IA al proponer y Comprobar al revisar.',
+    help: 'Tono (Tone) · Cómo suena esta obra. Lo leen la IA al proponer y Vivarium al revisar.',
     helpLabel: 'Qué es el Tono',
     updated: 'Actualizado el {day}',
     title: 'Cómo suena',
@@ -39,7 +39,7 @@ export const toneGuideCopy = {
     noExample: 'La IA no ha propuesto ningún ejemplo.',
     failed: 'No se ha podido. Sigue como estaba.',
     rules: 'Sí y nunca',
-    rulesHint: 'Comprobar avisa cuando el texto se sale',
+    rulesHint: 'Revisar avisa cuando el texto se sale',
     yes: 'Sí',
     never: 'Nunca',
     found: { zero: '0', one: '1 aviso', many: '{n} avisos' },
@@ -47,7 +47,7 @@ export const toneGuideCopy = {
   },
   guideView: {
     space: '{space} · para todas tus obras',
-    reminder: 'Vivarium te lo recuerda al preparar una parte y lo mira al comprobar',
+    reminder: 'Vivarium te lo recuerda al preparar una parte y lo mira al revisar',
     title: 'Guía de práctica',
     now: 'Ahora practicas',
     nowSince: 'Ahora practicas · desde el {day}',

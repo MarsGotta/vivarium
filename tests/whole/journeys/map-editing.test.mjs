@@ -197,8 +197,8 @@ test('map-edit-5 · the panel of a labelled line edits its words, changes an end
 }));
 
 test('map-edit-4 · the map offers «Nueva relación…» with two character pickers and keeps the author on the map', () => withMap(async (browser, space) => {
-  // «Nueva relación…» lives in the panel of the root the author points at (PropMapa draws no such button over the drawing).
-  await browser.execute(() => [...document.querySelectorAll('vv-map .vv-node button')].find((node) => node.textContent.trim() === 'Theo').dispatchEvent(new PointerEvent('pointerenter')));
+  // «Nueva relación…» lives in the panel of the root the author presses (PropMapa draws no such button over the drawing).
+  await browser.execute(() => [...document.querySelectorAll('vv-map .vv-node button')].find((node) => node.textContent.trim() === 'Theo').click());
   await eventually(() => page(browser, 'find', 'Nueva relación…', 'panel'), (hits) => hits.length > 0, { message: 'the panel of the root' });
   await page(browser, 'click', 'Nueva relación…', 'panel');
   await eventually(() => page(browser, 'find', 'Crear relación', 'dialog'), (hits) => hits.length > 0, { message: 'the dialog with its two pickers' });

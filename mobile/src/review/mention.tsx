@@ -7,9 +7,11 @@ import { review as words } from '../model/copy';
 import { mentionGroups, mentionText } from '../model/mention';
 import { usePalette } from '../theme/palette';
 import { Group, Row, Sec } from '../ui/kit';
+import { RowsGaps } from '../ui/skeletons';
 
-export function MentionBody({ catalogue, onPick }: { catalogue: RootCatalogue | null; onPick: (text: string, root: RootSummary) => void }) {
+export function MentionBody({ catalogue, unread, onPick }: { catalogue: RootCatalogue | null; /** It was asked for and could not be read. */ unread: boolean; onPick: (text: string, root: RootSummary) => void }) {
   const p = usePalette();
+  if (!catalogue && !unread) return <RowsGaps count={6} />;
   if (!catalogue) return <Text style={{ marginTop: 24, textAlign: 'center', fontSize: 15, color: p.ink3 }}>{words.mention.unread}</Text>;
   const groups = mentionGroups(catalogue);
   if (groups.length === 0) return <Text style={{ marginTop: 24, textAlign: 'center', fontSize: 15, color: p.ink3 }}>{words.mention.empty}</Text>;

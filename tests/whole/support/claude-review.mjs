@@ -59,23 +59,81 @@ export function fakeClaude({ state = 'connected', review = 'success', useZsh = f
   };
 }
 
+// On 24 December 2026 «Revisar» and «Comprobar» became one (documento.md, P8): the title bar opens a panel beside
+// the part, not a dialog, and nothing is read by the AI until the author presses «Leer la parte» in it.
+
+/** What the button that asks for the readings says now: «Leer la parte», «Leer la selección», or null. */
+const askButton = (browser) => browser.execute(() => {
+  const button = [...document.querySelectorAll('vv-review-readings ki-button')].find((item) => /^Leer /.test(item.textContent.trim()));
+  return button && !button.disabled ? button.textContent.trim() : null;
+});
+
+/** Opens «Revisar» from the title bar, unless its panel is open, and waits until it can be asked to read. */
 export async function goToReview(browser) {
   await eventually(async () => {
     const state = await browser.execute(() => {
-      const asked = document.querySelector('ki-dialog[open]');
-      if (asked?.getAttribute('heading')?.startsWith('Revisar') || asked?.heading?.startsWith('Revisar')) return 'open';
+      if (document.querySelector('vv-review-panel')) return 'open';
       const control = document.querySelector('vv-cycle-actions ki-button');
       const button = control?.shadowRoot?.querySelector('button');
       return control?.disabled === false && button?.disabled === false ? 'ready' : 'waiting';
     });
     if (state === 'ready') await page(browser, 'click', 'Revisar', 'titleBar');
-    return state;
-  }, (state) => state === 'open', { message: 'the review dialog from the enabled toolbar action' });
+    return askButton(browser);
+  }, Boolean, { message: 'the review panel ready to read, from the toolbar action' });
+}
+
+/** Presses the button of the readings, which says whether the whole part or the selection is read. */
+export async function pressRead(browser) {
+  const label = await eventually(() => askButton(browser), Boolean, { message: 'the button that asks for the readings' });
+  await browser.execute((text) => [...document.querySelectorAll('vv-review-readings ki-button')]
+    .find((item) => item.textContent.trim() === text).click(), label);
 }
 
 export async function startReview(browser) {
   await goToReview(browser);
-  await page(browser, 'click', 'Revisar', 'dialog');
+  await pressRead(browser);
+}
+
+/** Waits until the readings have ended well: the panel says the part is read, or shows every line done. */
+export function waitForRead(browser) {
+  return eventually(() => browser.execute(() => {
+    const section = document.querySelector('vv-review-readings');
+    if (!section || section.querySelector('ki-progress, vv-reading-notice ki-alert[tone="warning"]')) return false;
+    const rows = [...section.querySelectorAll('.vv-review-line[data-state]')];
+    return section.textContent.includes('No ha cambiado nada desde entonces.') || (rows.length > 0 && rows.every((row) => row.dataset.state === 'done'));
+  }), Boolean, { message: 'the readings the author asked for, ended' });
+}
+
+/** Opens «Revisar», leaves only «Historia» marked and asks for the reading. */
+export async function readHistory(browser) {
+  await goToReview(browser);
+  await browser.execute(() => {
+    for (const box of document.querySelectorAll('vv-review-readings ki-checkbox')) {
+      if (box.checked && box.textContent.trim() !== 'Historia') box.shadowRoot.querySelector('input').click();
+    }
+  });
+  await pressRead(browser);
+}
+
+/** The notice of a reading: its heading, and what it says with its buttons; null when there is none. */
+export const readingNotice = (browser) => browser.execute(() => {
+  const alert = document.querySelector('vv-reading-notice ki-alert');
+  return alert ? { heading: alert.heading ?? alert.getAttribute('heading'), says: alert.textContent.replace(/\s+/g, ' ').trim() } : null;
+});
+
+export const waitForNotice = (browser, heading) => eventually(() => readingNotice(browser), (notice) => notice?.heading === heading, { message: heading });
+
+/** The lines of the readings under way: «Historia Codex 1 comentario», «Corrección después». */
+export const readingRows = (browser) => browser.execute(() => [...document.querySelectorAll('vv-review-readings .vv-review-line[data-state]')]
+  .map((row) => [...row.querySelectorAll('strong, .vv-meta')].map((part) => part.textContent.trim()).filter(Boolean).join(' ')));
+
+/** Closes «Revisar», if it is open, and shows the comments of the part. */
+export async function showComments(browser) {
+  if (await browser.execute(() => Boolean(document.querySelector('vv-review-panel')))) {
+    await browser.execute(() => document.querySelector('vv-review-panel .close').click());
+  }
+  await eventually(() => browser.execute(() => !document.querySelector('vv-review-panel')), Boolean, { message: 'the review panel closed' });
+  await page(browser, 'click', 'Comentarios', 'panel');
 }
 
 export async function waitForText(browser, words, region) {

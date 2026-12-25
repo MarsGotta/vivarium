@@ -14,7 +14,7 @@ enum Request<'a> {
     Reveal(&'a Path),
     Open(&'a Path),
     Settings(&'static str),
-    Url(&'static str),
+    Url(&'a str),
 }
 
 /// Shows the path in the Finder: a folder opens, a file is selected in its folder.
@@ -27,8 +27,8 @@ pub(crate) fn open(path: &Path) -> Result<(), EngineError> {
     send(&Request::Open(path))
 }
 
-/// Opens a web page in the default browser.
-pub(crate) fn url(address: &'static str) -> Result<(), EngineError> {
+/// Opens an address in the app the Mac assigns to it: a page in the browser, a word in Diccionario.
+pub(crate) fn url(address: &str) -> Result<(), EngineError> {
     send(&Request::Url(address))
 }
 

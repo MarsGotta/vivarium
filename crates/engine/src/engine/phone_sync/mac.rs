@@ -340,6 +340,7 @@ impl Taking<'_> {
 
     /// From here on, what both had in the folder `was` is known by its new name; the history still has it by the old one.
     fn follow_work(&mut self, was: &str, now: &str) {
+        self.engine.tree_is_called(was, now);
         let had = self.base.keys().filter(|path| covers([was], path));
         let places = had.flat_map(|path| [Some(path.clone()), moved_path(path, was, now)]);
         // What the phone does not say both had, the history may have by the old name all the same.

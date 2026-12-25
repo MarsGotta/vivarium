@@ -96,6 +96,59 @@ fn restoring_a_discarded_version_makes_it_a_live_draft_again() -> Test {
     Ok(())
 }
 
+/// The part with the text of `body` and a draft of two paragraphs, «Iris dejó el farol.» and «Nora bajó.», accepted into it.
+fn accepted_in(space: &Path, body: &str) -> Test {
+    let work = space.join(WORK);
+    let head = branch("part", "draft");
+    fs::write(work.join(PART), format!("{head}\n{body}"))?;
+    let mut draft = version("v1", false);
+    draft["paragraphs"] = json!([
+        [{ "text": "Iris dejó ", "bold": false, "italic": false }, { "text": "el farol.", "bold": false, "italic": true }],
+        [{ "text": "Nora bajó.", "bold": false, "italic": false }],
+    ]);
+    seed(
+        space,
+        &json!({ "active": null, "entries": [draft], "pending": null }),
+    )?;
+    fs::write(
+        work.join(".vivarium/decisions.jsonl"),
+        format!(
+            "{}\n",
+            json!({ "date": "2026-12-09", "branch": PART, "kind": "acceptDraft", "decisionId": "d1", "draftId": "v1", "paragraphs": [] })
+        ),
+    )?;
+    Ok(())
+}
+
+#[test]
+fn e83_what_she_accepted_is_found_where_the_part_holds_it() -> Test {
+    let (_engine, space) = started()?;
+    let whole = "El muelle olía a sal.\n\nIris dejó *el farol.*\n\nNora bajó.\n\nLlovía.\n";
+    accepted_in(space.path(), whole)?;
+    let work = store::Directory::open(&space.path().join(WORK))?;
+    let read = || -> Result<vivarium_core::Document, Box<dyn Error>> {
+        let source = fs::read_to_string(space.path().join(WORK).join(PART))?;
+        Ok(vivarium_core::Document::parse_as(source, false))
+    };
+
+    let document = read()?;
+    let found = super::accepted_passage(&work, PART, &document).ok_or("not found")?;
+    let blocks: Vec<_> = document.blocks()[1..3]
+        .iter()
+        .map(|block| block.id.clone())
+        .collect();
+    let read_in: Vec<_> = found.iter().map(|range| range.block_id.clone()).collect();
+    assert_eq!(read_in, blocks);
+    assert_eq!((found[0].start, found[0].end), (0, 19));
+
+    accepted_in(space.path(), "Iris dejó el farol.\n\nNora subió.\n")?;
+    assert!(
+        super::accepted_passage(&work, PART, &read()?).is_none(),
+        "she has changed it since"
+    );
+    Ok(())
+}
+
 fn pending_accept(before: String) -> Value {
     json!({
         "active": "v1",

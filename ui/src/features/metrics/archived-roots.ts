@@ -4,6 +4,7 @@ import { es, fill } from '../../copy/es';
 import type { ArchivedNote, ArchivedRoots } from '../../engine/bindings';
 import { EngineError } from '../../engine/client';
 import { Engine } from '../../engine/engine.service';
+import { Waits } from '../../shared/waits';
 
 /**
  * The notes the bring-in kept in the archive whose type the work's kit has now, offered as roots: their titles, and for each the
@@ -13,7 +14,7 @@ import { Engine } from '../../engine/engine.service';
 @Component({
   selector: 'vv-archived-roots',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton],
+  imports: [KiButton, Waits],
   template: `
     <div class="archived" role="group" [attr.aria-label]="plural()">
       <ul class="notes">
@@ -38,8 +39,8 @@ import { Engine } from '../../engine/engine.service';
           <span class="vv-meta" role="status">{{ why }}</span>
         }
         <div class="actions">
-          <ki-button variant="quaternary" size="xs" [disabled]="busy()" (click)="decline()">{{ copy.later }}</ki-button>
-          <ki-button variant="secondary" size="xs" [disabled]="busy()" (click)="bring()">{{ copy.bring }}</ki-button>
+          <ki-button variant="quaternary" size="xs" [waits]="busy()" (click)="decline()">{{ copy.later }}</ki-button>
+          <ki-button variant="secondary" size="xs" [waits]="busy()" (click)="bring()">{{ copy.bring }}</ki-button>
         </div>
       }
     </div>

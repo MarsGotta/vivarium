@@ -4,7 +4,7 @@ import { Children, cloneElement, isValidElement, type ReactElement, type ReactNo
 import { Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 
 import { PROSE_FONT, PROSE_FONT_ITALIC, PROSE_FONT_MEDIUM, PROSE_FONT_MEDIUM_ITALIC } from '../theme/vivarium-theme';
-import { usePalette, withAlpha } from '../theme/palette';
+import { usePalette, withAlpha, type Palette } from '../theme/palette';
 import { Icon } from './Icon';
 
 export const prose = (medium = true): TextStyle => ({ fontFamily: medium ? PROSE_FONT_MEDIUM : PROSE_FONT });
@@ -132,7 +132,27 @@ export function Row(props: RowProps) {
   );
 }
 
-/** `.vm-btn`: 50 points tall, or 36 when small; ink fill, sunk fill or moss text. */
+export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger';
+
+/** The look of `.vm-btn`: 50 points tall, or 36 when small; ink fill, sunk fill, moss text, or the fill of what cannot be taken back. `ring` is the ink its wait spins in. */
+export function buttonLook(p: Palette, variant: ButtonVariant, small = false) {
+  const ink = { primary: p.paper, secondary: p.ink, quiet: p.moss, danger: p.paper }[variant];
+  const box: ViewStyle = {
+    minHeight: small ? 36 : 50,
+    paddingHorizontal: small ? 14 : 20,
+    borderRadius: small ? 18 : 12,
+    backgroundColor: { primary: p.ink, secondary: p.sunk, quiet: 'transparent', danger: p.del }[variant],
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 6,
+  };
+  const text: TextStyle = { fontSize: small ? 15 : 17, fontWeight: '600', color: ink };
+  const ring = ({ primary: 'paper', secondary: 'ink', quiet: 'moss', danger: 'paper' } as const)[variant];
+  return { box, text, ink, ring };
+}
+
+/** `.vm-btn`: a button whose work ends at once; one that waits is `WaitButton`. */
 export function Btn({
   label,
   variant = 'primary',
@@ -144,7 +164,7 @@ export function Btn({
   style,
 }: {
   label: string;
-  variant?: 'primary' | 'secondary' | 'quiet';
+  variant?: ButtonVariant;
   small?: boolean;
   wide?: boolean;
   onPress?: () => void;
@@ -153,8 +173,7 @@ export function Btn({
   style?: StyleProp<ViewStyle>;
 }) {
   const p = usePalette();
-  const fill = variant === 'primary' ? p.ink : variant === 'secondary' ? p.sunk : 'transparent';
-  const ink = variant === 'primary' ? p.paper : variant === 'secondary' ? p.ink : p.moss;
+  const look = buttonLook(p, variant, small);
   return (
     <Pressable
       testID={testID}
@@ -163,22 +182,9 @@ export function Btn({
       accessibilityState={{ disabled: disabled ?? false }}
       disabled={disabled}
       onPress={onPress}
-      style={[
-        {
-          minHeight: small ? 36 : 50,
-          paddingHorizontal: small ? 14 : 20,
-          borderRadius: small ? 18 : 12,
-          backgroundColor: fill,
-          alignItems: 'center',
-          justifyContent: 'center',
-          flexDirection: 'row',
-          gap: 6,
-          alignSelf: wide ? 'stretch' : 'auto',
-        },
-        style,
-      ]}
+      style={[look.box, { alignSelf: wide ? 'stretch' : 'auto' }, style]}
     >
-      <Text style={{ fontSize: small ? 15 : 17, fontWeight: '600', color: ink }}>{label}</Text>
+      <Text style={look.text}>{label}</Text>
     </Pressable>
   );
 }

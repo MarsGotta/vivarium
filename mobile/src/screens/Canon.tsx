@@ -15,27 +15,29 @@ import { useSpace } from '../lib/space-context';
 import { episodeRows, hitRow, reader, resultsLine, type LineRow } from '../model/canon';
 import { ai as aiWords, roots as copy } from '../model/copy';
 import { proposalsOf, type LineDecision, type ProposalLine } from '../model/entries';
-import { Pill } from '../review/comments';
 import { shellFor } from '../model/layout';
+import type { Outcome } from '../model/waits';
 import { attempt, readCanonDocument, readCanonDocuments, readCanonSearch } from '../model/roots-reads';
+import { BarButton, WideBar } from '../shell/bar';
 import { NavBar, PhoneScreen } from '../shell/phone';
 import { Detail } from '../shell/wide';
 import { usePalette } from '../theme/palette';
 import { Foot, Group, Row, Sec } from '../ui/kit';
-import { BarButton, BarTitle, Chips, DetailBar, TextButton, tone } from '../ui/roots-kit';
+import { BarTitle, Chips, TextButton, tone } from '../ui/roots-kit';
+import { AnswerWait, WaitButton } from '../ui/waits';
 import { SearchField } from './Roots';
 import { useAttribution, type AttributionController } from './use-attribution';
 
 /** What the AI proposed of a line, under it: who it says speaks, why, and her two answers, as the desktop's reader draws them. */
-function Proposed({ id, proposal, busy, onDecide }: { id: string; proposal: ProposalLine; busy: boolean; onDecide: (line: string, action: LineDecision) => void }) {
+function Proposed({ id, proposal, busy, onDecide }: { id: string; proposal: ProposalLine; busy: boolean; onDecide: (line: string, action: LineDecision) => Promise<Outcome> }) {
   const p = usePalette();
   return (
     <View testID={`canon-proposal-${id}`} style={{ marginTop: 6, gap: 2 }}>
       <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: '600', color: p.ink2 }}>{proposal.who}</Text>
       <Text style={{ fontSize: 13, lineHeight: 18, color: p.ink3 }}>{proposal.reason}</Text>
       <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
-        <Pill label={es.canon.confirm} variant="secondary" disabled={busy} onPress={() => onDecide(id, proposal.confirm)} testID={`canon-confirm-${id}`} />
-        <Pill label={es.canon.dismiss} variant="quiet" disabled={busy} onPress={() => onDecide(id, { kind: 'dismiss' })} testID={`canon-dismiss-${id}`} />
+        <WaitButton small label={es.canon.confirm} doing={es.canon.confirm} variant="secondary" disabled={busy} work={() => onDecide(id, proposal.confirm)} testID={`canon-confirm-${id}`} />
+        <WaitButton small label={es.canon.dismiss} doing={es.canon.dismiss} variant="quiet" disabled={busy} work={() => onDecide(id, { kind: 'dismiss' })} testID={`canon-dismiss-${id}`} />
       </View>
     </View>
   );
@@ -62,6 +64,8 @@ function AttributionNote({ ctl }: { ctl: AttributionController }) {
   const p = usePalette();
   const line = ctl.trouble ?? ctl.note;
   if (!line) return null;
+  // Each answer of the Mac says that it is still at it.
+  if (ctl.running && !ctl.trouble) return <AnswerWait who={es.waits.mac} title={line} beat={ctl.answer} testID="canon-attribution" style={{ marginTop: 4, marginBottom: 2 }} />;
   return (
     <View testID="canon-attribution" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4, marginBottom: 2 }}>
       <Text accessibilityLiveRegion="polite" style={{ flexShrink: 1, fontSize: 13, lineHeight: 18, color: ctl.trouble ? p.warn : p.ink3 }}>{line}</Text>
@@ -134,7 +138,7 @@ export function CanonScreen() {
           <View>
             {model.lines.map((row) => {
               const proposal = proposals.get(row.key);
-              return <Line key={row.key} row={row} proposed={proposal ? <Proposed id={row.key} proposal={proposal} busy={ai.deciding !== null} onDecide={(line, action) => void ai.decide(line, action)} /> : null} />;
+              return <Line key={row.key} row={row} proposed={proposal ? <Proposed id={row.key} proposal={proposal} busy={ai.deciding !== null} onDecide={ai.decide} /> : null} />;
             })}
           </View>
         </>
@@ -151,9 +155,9 @@ export function CanonScreen() {
   if (wide) {
     return (
       <Detail tone="paper" testID="canon">
-        <DetailBar title={copy.canonTitle}>
-          <BarButton label={copy.canon.attributeAi} icon="sparkles" disabled={!ai.canAttribute} onPress={() => void ai.attribute()} testID="bar-attribute" />
-        </DetailBar>
+        <WideBar title={copy.canonTitle}>
+          <BarButton label={copy.canon.attributeAi} icon="sparkles" disabled={!ai.canAttribute} busy={ai.sending} onPress={() => void ai.attribute()} testID="bar-attribute" />
+        </WideBar>
         {documents.length ? (
           <ScrollView contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 24 }}>
             <View style={{ flexDirection: columns ? 'row' : 'column', gap: 24 }}>
@@ -176,7 +180,7 @@ export function CanonScreen() {
   }
   return (
     <PhoneScreen testID="canon" paper>
-      <NavBar back={{ label: 'Raíces', onPress: () => router.back() }} title={<BarTitle>{copy.canonTitle}</BarTitle>} actions={<TextButton label={copy.canon.attribute} disabled={!ai.canAttribute} onPress={() => void ai.attribute()} testID="canon-attribute" />} />
+      <NavBar back={{ label: 'Raíces', onPress: () => router.back() }} title={<BarTitle>{copy.canonTitle}</BarTitle>} actions={<TextButton label={copy.canon.attribute} disabled={!ai.canAttribute} busy={ai.sending} onPress={() => void ai.attribute()} testID="canon-attribute" />} />
       {documents.length ? (
         <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16 }}>
           {documents.length > 1 ? (

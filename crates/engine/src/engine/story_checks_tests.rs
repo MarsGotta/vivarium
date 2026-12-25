@@ -1,5 +1,5 @@
 //! The scenes against the story's time and against who knows what, through the engine on a real author
-//! space: the warnings Comprobar shows, what the popover suggests, the reads the agents have, and that
+//! space: the warnings Revisar shows, what the popover suggests, the reads the agents have, and that
 //! nothing the author wrote moves and nothing outside the work is read.
 
 use std::fs;

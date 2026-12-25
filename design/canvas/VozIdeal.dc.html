@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Tu voz: editar la voz ideal</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.vz-row{display:flex;gap:10px;align-items:flex-start;padding:11px 0;border-top:1px solid var(--vv-line);font-size:13px;line-height:20px;color:inherit;text-decoration:none}
+.vz-row b{display:block;font-weight:600;color:var(--vv-ink)}
+.vz-row span{color:var(--vv-ink-2)}
+.vz-row>ki-icon{width:14px;height:14px;margin:3px 0 0 auto;color:var(--vv-ink-3);flex:none}
+.vz-q{margin:0;padding:10px 14px;border-radius:8px;background:var(--vv-moss-wash);font-family:var(--vv-font-prose);font-size:15px;line-height:24px;color:var(--vv-ink)}
+.vz-h{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px}
+.vz-h h2{margin:0;font-size:15px;font-weight:600}
+.vz-li{position:relative;display:flex;align-items:flex-start;gap:8px;padding:9px 10px;border-radius:8px;font-size:13px;line-height:19px;color:var(--vv-ink);text-decoration:none}
+.vz-li small{display:block;font-size:12px;line-height:17px;color:var(--vv-ink-3)}
+.vz-li>ki-icon{width:14px;height:14px;margin-top:3px;color:var(--vv-ink-3);flex:none}
+.vz-li[aria-current="page"]{background:var(--vv-moss-tint);color:var(--vv-moss-ink);font-weight:600}
+.vz-li[aria-current="page"] small{font-weight:400}
+.vz-lab{display:flex;align-items:baseline;gap:8px;margin:0 0 6px;font-size:12px;font-weight:600;color:var(--vv-ink-2)}
+.vz-lab span{font-weight:400;color:var(--vv-ink-3)}
+.vz-txt{font-family:var(--vv-font-prose);font-size:17px;line-height:28px;color:var(--vv-ink)}
+.vz-pas{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:start;padding:10px 6px 10px 14px;border-radius:8px;background:var(--vv-moss-wash)}
+.vz-pas p{margin:0;font-family:var(--vv-font-prose);font-size:15px;line-height:24px}
+.vz-pas small{font-size:12px;color:var(--vv-ink-3)}
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <header style="min-height: 52px; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 18px;">
+    <div class="vv-lights" aria-hidden="true" style="margin-right: 16px;"><span></span><span></span><span></span></div>
+    <ki-icon-button variant="quaternary" size="sm" label="Atrás"><ki-icon name="chevron-left"></ki-icon></ki-icon-button>
+    <span style="font-size: 13px; font-weight: 600;">Lía Montero</span><span style="font-size: 13px; color: var(--vv-ink-3);">/</span><span style="font-size: 13px; color: var(--vv-ink-2);"><a href="Voz.dc.html" style="color:inherit;text-decoration:none">Tu voz</a></span><span style="font-size: 13px; color: var(--vv-ink-3);">/</span><span style="font-size: 13px; color: var(--vv-ink-2);">Voz ideal</span>
+    <div style="margin-left: auto; display: flex; align-items: center; gap: 6px;"><span class="vv-meta" style="display:inline-flex;align-items:center;gap:5px;margin-right:6px"><ki-icon name="check" style="width:13px;height:13px"></ki-icon>Guardado</span><button type="button" class="vv-chip" aria-haspopup="listbox" style="min-height:28px;background:var(--vv-raised);box-shadow:inset 0 0 0 1px var(--vv-line-2)">Ficción por entregas<ki-icon name="chevron-down"></ki-icon></button></div>
+  </header>
+  <div style="height: 848px; overflow: hidden; border-top: 1px solid var(--vv-line); background: var(--vv-paper); box-sizing: border-box; position: relative;">
+    <div style="display: flex;">
+      <nav aria-label="Partes de la voz ideal" style="width:320px;flex:none;box-sizing:border-box;height:848px;padding:20px 14px;border-right:1px solid var(--vv-line);background:var(--vv-window);display:flex;flex-direction:column;gap:2px"><div class="vv-seg" style="margin:0 2px 14px"><a href="VozActual.dc.html">Voz actual</a><a href="VozIdeal.dc.html" aria-current="page">Voz ideal</a></div>
+      <a class="vz-li" href="#" aria-current="page"><ki-icon name="pen-line"></ki-icon><span>Lo que declaras<small>Con tus palabras</small></span></a><a class="vz-li" href="#"><ki-icon name="bookmark-check"></ki-icon><span>Esto es<small>6 pasajes marcados</small></span></a><p class="vv-meta" style="margin:auto 10px 0;line-height:18px">Para marcar un pasaje, selecciónalo en una parte y pulsa «Esto es».</p></nav>
+      <main style="flex: 1; min-width: 0;"><div style="max-width: 680px; margin: 0 auto; padding: 36px 32px 0;">
+        <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 28px; line-height: 36px; font-weight: 500;">Lo que declaras</h1><p style="margin: 4px 0 18px; font-size: 14px; line-height: 22px; color: var(--vv-ink-2);">Cómo te gustaría escribir. No hace falta que ya lo hagas.</p>
+        <div class="vz-txt"><p style="margin: 0 0 14px;">Quiero que los objetos digan lo que los personajes callan, y que el final no se explique.</p><p style="margin: 0;">Que el paisaje diga el ánimo antes que una réplica.<span aria-hidden="true" style="display:inline-block;width:2px;height:1.1em;background:var(--vv-moss);vertical-align:-0.18em"></span></p></div>
+        <div class="vz-h" style="margin-top: 40px;"><h2>Esto es <span class="vv-meta" style="font-weight:400">6 pasajes</span></h2><ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="plus"></ki-icon>Añadir un pasaje</ki-button></div>
+        <div style="margin-top: 8px;"><div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:14px 0;border-top:1px solid var(--vv-line)"><p style="margin:0;font-family:var(--vv-font-prose);font-size:16px;line-height:26px">Tenía la cara de quien ha decidido algo y todavía no sabe qué.</p><ki-icon-button variant="quaternary" size="xs" label="Más: ir a la frase, quitar"><ki-icon name="ellipsis"></ki-icon></ki-icon-button><div style="font-size:13px;line-height:20px;color:var(--vv-ink-2)">El gesto carga con todo lo que se siente.</div><span></span><span class="vv-meta">8 (III) · marcado el 13 dic</span></div><div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:14px 0;border-top:1px solid var(--vv-line)"><p style="margin:0;font-family:var(--vv-font-prose);font-size:16px;line-height:26px">Ninguna estaba hecha para un muelle a oscuras.</p><ki-icon-button variant="quaternary" size="xs" label="Más: ir a la frase, quitar"><ki-icon name="ellipsis"></ki-icon></ki-icon-button><div style="font-size:13px;line-height:20px;color:var(--vv-ink-2)"><span style=color:var(--vv-ink-3)>Añade qué te gusta de ella…</span></div><span></span><span class="vv-meta">8 (III) · marcado el 13 dic</span></div><div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:14px 0;border-top:1px solid var(--vv-line)"><p style="margin:0;font-family:var(--vv-font-prose);font-size:16px;line-height:26px">La campana siguió sonando sola.</p><ki-icon-button variant="quaternary" size="xs" label="Más: ir a la frase, quitar"><ki-icon name="ellipsis"></ki-icon></ki-icon-button><div style="font-size:13px;line-height:20px;color:var(--vv-ink-2)"><span style=color:var(--vv-ink-3)>Añade qué te gusta de ella…</span></div><span></span><span class="vv-meta">6 (I) · marcado el 2 dic</span></div></div>
+      </div></main></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

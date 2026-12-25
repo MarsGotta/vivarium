@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
 import { artboardRenderer } from '../support/artboard.mjs';
 import { openPart2 as openDesignPart2, sizeViewport } from '../support/design-page.mjs';
-import { COPY, makeNormSpace, openPart2, pressComprobar, waitForLine } from '../support/norm.mjs';
+import { makeNormSpace, openPart2, pressReview, waitForLine } from '../support/norm.mjs';
 import { FIXTURES } from '../support/paths.mjs';
 import { NORA, ROOTS } from '../support/roots.mjs';
 import { git, removeSpace } from '../support/space.mjs';
@@ -37,7 +37,8 @@ async function drawn(board, selector) {
   }
 }
 
-const UNRECORDED = 'La comprobación se ve aquí, pero no se ha podido anotar en el registro';
+// The line says «revisión» since «Comprobar» became «Revisar» (24 December 2026); the board still draws it by its old word.
+const UNRECORDED = 'La revisión se ve aquí, pero no se ha podido anotar en el registro';
 
 for (const [appearance, board] of [['Light', 'EstadosAvisosPequenos'], ['Dark', 'OscuroEstadosAvisosPequenos']]) {
   test(`in the ${appearance.toLowerCase()} appearance the check's «not noted» line matches ${board}.dc.html`, async () => {
@@ -52,10 +53,13 @@ for (const [appearance, board] of [['Light', 'EstadosAvisosPequenos'], ['Dark', 
     try {
       await sizeViewport(app.browser, 1440, 900);
       await openPart2(app.browser);
-      await pressComprobar(app.browser);
-      await waitForLine(app.browser, COPY.three);
+      await pressReview(app.browser);
+      await waitForLine(app.browser, UNRECORDED);
       const made = await eventually(() => app.browser.execute(`return (${MEASURE})('.unrecorded')`), Boolean, { message: UNRECORDED });
-      assert.deepEqual(made, expected, `the line: ${JSON.stringify({ made, expected })}`);
+      // Where the line stands belonged to the check panel the board draws; «Revisar» sets it under its own rows (Revisar),
+      // so its type, its ink and its height are held and not its margins.
+      const placed = ({ line: { ml, mt, mb, ...line }, button }) => ({ line, button });
+      assert.deepEqual(placed(made), placed(expected), `the line: ${JSON.stringify({ made, expected })}`);
     } finally {
       await app.close();
       removeSpace(space);

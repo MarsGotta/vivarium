@@ -1,11 +1,12 @@
 //! «Desde el miércoles 9»: what came out and what was decided in the week that ends today, newest first. A
 //! part's day is the one its own file says it was published; a decision's is the one its entry says.
 
+use std::collections::BTreeMap;
 use std::ops::RangeInclusive;
 
 use serde::Serialize;
 use ts_rs::TS;
-use vivarium_core::CalendarDay as Day;
+use vivarium_core::{CalendarDay as Day, Told};
 
 use super::{Clock, Read, Since, WhereDay};
 use crate::decisions::PlotDecision;
@@ -54,8 +55,10 @@ pub enum SinceItem {
     Decided {
         day: WhereDay,
         title: String,
-        /// Who decided it, when the entry says.
+        /// Who decided it, when the entry says; with several, when they all say the same.
         by: Option<String>,
+        /// What each one decided, when several of that day begin with the same words and share the title.
+        each: Vec<String>,
     },
 }
 
@@ -87,23 +90,51 @@ pub(super) fn since(read: &Read, decided: &[PlotDecision], clock: &Clock<'_>) ->
     }
 }
 
+/// The decisions of the window, day by day; those of a day that begin with the same words share one line.
 fn decisions(
     decided: &[PlotDecision],
     window: &RangeInclusive<Day>,
     clock: &Clock<'_>,
 ) -> Vec<(Day, u8, SinceItem)> {
-    decided
+    let mut days: BTreeMap<Day, Vec<&PlotDecision>> = BTreeMap::new();
+    for decision in decided {
+        let day = decision.decided_on.as_deref().and_then(Day::from_iso);
+        if let Some(day) = day.filter(|day| window.contains(day)) {
+            days.entry(day).or_default().push(decision);
+        }
+    }
+    days.into_iter()
+        .flat_map(|(day, mut decisions)| {
+            // By their files, which are numbered when several were brought in with one title.
+            decisions.sort_by(|left, right| left.id.cmp(&right.id));
+            told(&decisions, &clock.day(day))
+                .into_iter()
+                .map(move |item| (day, 0, item))
+        })
+        .collect()
+}
+
+fn told(decisions: &[&PlotDecision], day: &WhereDay) -> Vec<SinceItem> {
+    let entries: Vec<Told<'_>> = decisions
         .iter()
-        .filter_map(|decision| {
-            let day = decision.decided_on.as_deref().and_then(Day::from_iso)?;
-            window.contains(&day).then(|| {
-                let item = SinceItem::Decided {
-                    day: clock.day(day),
-                    title: decision.name.clone(),
-                    by: decision.decided_by.clone(),
-                };
-                (day, 0, item)
-            })
+        .map(|decision| Told {
+            title: &decision.name,
+            text: &decision.text,
+        })
+        .collect();
+    vivarium_core::told_together(&entries)
+        .into_iter()
+        .map(|group| {
+            let who = |at: &usize| decisions[*at].decided_by.as_ref();
+            let by = group.entries.first().and_then(who);
+            SinceItem::Decided {
+                day: day.clone(),
+                title: group.title,
+                by: by
+                    .filter(|by| group.entries.iter().all(|at| who(at) == Some(*by)))
+                    .cloned(),
+                each: group.each,
+            }
         })
         .collect()
 }

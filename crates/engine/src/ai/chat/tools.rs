@@ -159,11 +159,16 @@ fn propose_prose(
     let Ok(input) = parse::<ProseArgs>(arguments) else {
         return refused("provide an exact quote, replacement, and rationale");
     };
-    let Ok(source) = documents::source(work, &scope.branch.id) else {
+    let Some(part) = scope.part() else {
+        return refused(
+            "this question is about the whole work: tell the author which part to open, and propose the change there",
+        );
+    };
+    let Ok(source) = documents::source(work, part) else {
         return refused("the branch cannot be read");
     };
     let revision = store::hash(source.as_bytes());
-    let verse = crate::tree::is_verse(work.path(), &scope.branch.id);
+    let verse = crate::tree::is_verse(work.path(), part);
     let document = Document::parse_as(source.clone(), verse);
     let prose = CommentProse::new(&document);
     let range = ChatAnchor::proposal_range(
@@ -180,10 +185,7 @@ fn propose_prose(
         return refused("the quote does not identify a safe change in the branch passage");
     };
     let check = faults::prose(work, &server.kit).added(&source, next.source());
-    let warning = match server
-        .asked()
-        .judge(&scope.branch.id, &input.replacement, &check)
-    {
+    let warning = match server.asked().judge(part, &input.replacement, &check) {
         Ok(warning) => warning,
         Err(why) => return refused(why),
     };

@@ -135,10 +135,13 @@ for (const [appearance, prefix] of MODES) {
     }
   });
 
-  test(`agentmemory-4 · the context group of a root's menu matches MenusRaices in ${appearance}`, async () => {
-    const board = await drawn(prefix, 'MenusRaices');
+  test(`agentmemory-4 · the context group of a root's menu matches EstadosContextoRaiz in ${appearance}`, async () => {
+    // MenusRaices was redrawn on 24 December 2026 without the group; EstadosContextoRaiz draws it.
+    const board = await drawn(prefix, 'EstadosContextoRaiz');
     try {
-      const expected = await board.evaluate(`(${group})([...document.querySelectorAll('.vv-menu[role="menu"]')].find((item) => item.textContent.includes('Renombrar…')))`);
+      // The board draws the checked row with the pointer on it; in the app it is at rest.
+      await board.evaluate(`document.querySelectorAll('[data-active]').forEach((item) => item.removeAttribute('data-active'))`);
+      const expected = await board.evaluate(`(${group})(document.querySelector('.vv-menu[role="menu"]'))`);
       await inRootActions(async ({ browser }) => {
         await sizeViewport(browser, 1440, 900);
         await browser.execute((name) => [...document.querySelectorAll('.root-row')].find((row) => row.textContent.trim() === name)

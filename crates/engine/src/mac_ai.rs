@@ -83,6 +83,47 @@ pub enum AiCall {
         /// What she asks of the draft.
         action: DraftAction,
     },
+    /// «Que la lea la IA» asked from the phone: the Mac makes the readings over its own copy of the part, which the sync brought
+    /// up to date, and what they find comes back with the next sync as comments. `id` is the phone's own id for this request.
+    Read {
+        /// The phone's id for this request.
+        id: String,
+        /// The work.
+        work_id: String,
+        /// The part.
+        branch_id: String,
+        /// The readings, the revision and the passage.
+        request: Box<crate::engine::ReadingRequest>,
+    },
+    /// How the readings of a part go on the Mac, and when it was last read.
+    Reading {
+        /// The work.
+        work_id: String,
+        /// The part.
+        branch_id: String,
+    },
+    /// «Detener»: stops the readings the phone asked for. What they left stays.
+    StopReading {
+        /// The work.
+        work_id: String,
+        /// The part.
+        branch_id: String,
+    },
+    /// The second reading made before a part is approved, and of a draft she accepted: the Mac makes it over its own copy of the
+    /// part, and the comments it leaves reach the phone with its next sync. `claude` and `codex` are what the Mac last told the
+    /// phone is connected there. `id` is the phone's own id for this request.
+    SecondReading {
+        /// The phone's id for this request.
+        id: String,
+        /// The work; empty for the setting alone.
+        work_id: String,
+        /// Claude is connected on the Mac.
+        claude: bool,
+        /// Codex is connected on the Mac.
+        codex: bool,
+        /// What she asks of it.
+        ask: SecondReadingAsk,
+    },
     /// What the part's draft holds now.
     DraftState {
         /// The work.
@@ -186,6 +227,38 @@ pub enum AiCall {
     },
 }
 
+/// What the phone asks of the second reading.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum SecondReadingAsk {
+    /// What the part offers before it is approved, and how its reading goes.
+    Read {
+        /// The part.
+        branch_id: String,
+    },
+    /// Has another model read the part.
+    Start {
+        /// The part.
+        branch_id: String,
+        /// Why, and by which model, as the desktop asks.
+        request: crate::second_reading::SecondReadingRequest,
+    },
+    /// «Parar»: stops the reading of this part. What it left stays.
+    Stop {
+        /// The part.
+        branch_id: String,
+    },
+    /// «Segunda lectura antes de aprobar»: turned on or off, or only read when `enabled` is none.
+    Setting {
+        /// What she chose.
+        enabled: Option<bool>,
+    },
+}
+
 /// What the author asks of the close of a part.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(
@@ -243,6 +316,7 @@ impl AiCall {
             Self::Send { id, .. } | Self::Draft { id, .. } | Self::DiscussTree { id, .. } => {
                 Some(id)
             }
+            Self::Read { id, .. } | Self::SecondReading { id, .. } => Some(id),
             Self::Polish { id, .. } | Self::Attribute { id, .. } => Some(id),
             Self::RecordTree { id, .. } | Self::Record { id, .. } => Some(id),
             Self::Models { id, .. } | Self::Spelling { id, .. } | Self::Close { id, .. } => {
@@ -258,7 +332,8 @@ impl AiCall {
         {
             new.clone_into(id);
         }
-        if let Self::Polish { id, .. }
+        if let Self::Read { id, .. }
+        | Self::Polish { id, .. }
         | Self::Attribute { id, .. }
         | Self::RecordTree { id, .. }
         | Self::Record { id, .. } = self
@@ -266,6 +341,9 @@ impl AiCall {
             new.clone_into(id);
         }
         if let Self::Models { id, .. } | Self::Spelling { id, .. } | Self::Close { id, .. } = self {
+            new.clone_into(id);
+        }
+        if let Self::SecondReading { id, .. } = self {
             new.clone_into(id);
         }
     }
@@ -283,6 +361,10 @@ impl AiCall {
             | Self::Stop { work_id, .. }
             | Self::Draft { work_id, .. }
             | Self::DraftState { work_id, .. } => work_id,
+            Self::SecondReading { work_id, .. } => work_id,
+            Self::Read { work_id, .. }
+            | Self::Reading { work_id, .. }
+            | Self::StopReading { work_id, .. } => work_id,
             Self::Attribute { work_id, .. }
             | Self::Attribution { work_id, .. }
             | Self::DecideLine { work_id, .. }
@@ -334,11 +416,35 @@ pub enum AiReply {
     },
     /// The reply to a stop.
     Stopped,
+    /// The second reading as the Mac has it.
+    #[serde(rename_all = "camelCase")]
+    SecondReading {
+        /// «Segunda lectura antes de aprobar» is on.
+        enabled: bool,
+        /// The `SecondReadingState` of the part; null when only the setting was asked.
+        offer: serde_json::Value,
+        /// The `SecondReadingRun`, or null when this Mac made none since it opened.
+        run: serde_json::Value,
+    },
     /// The `DraftState` of a part.
     #[serde(rename_all = "camelCase")]
     Draft {
         /// The state.
         state: serde_json::Value,
+    },
+    /// How the readings of a part go.
+    #[serde(rename_all = "camelCase")]
+    Reading {
+        /// The Mac is reading the part now.
+        running: bool,
+        /// The ids of the readings asked for, in order; empty when this Mac was not asked since it opened.
+        asked: Vec<String>,
+        /// The latest `ReviewProgress` of each reading that has started.
+        progress: serde_json::Value,
+        /// The `LastReading` of the whole part, or null when it never was read.
+        last: serde_json::Value,
+        /// The models that draft and chat: a reading by one of them is read by who writes.
+        writers: serde_json::Value,
     },
     /// The `TreeReply` to a turn of a new tree's conversation.
     #[serde(rename_all = "camelCase")]
@@ -351,6 +457,10 @@ pub enum AiReply {
     Polish {
         /// Whether it is on.
         polish: bool,
+        /// The `VoicePending[]` the closes left undecided: they wait in the Mac's hidden files, which no sync carries, so the
+        /// answer brings them.
+        #[serde(default)]
+        pending: serde_json::Value,
     },
     /// A canon document as the Mac reads it, with what the AI proposed beside its lines: that waits in the Mac's hidden files,
     /// which no sync carries, so the answer brings it.

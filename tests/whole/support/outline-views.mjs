@@ -61,10 +61,9 @@ export function poemsSpace() {
   return space;
 }
 
-/** Opens the work and its outline from the head of Ramas, which opens in its Vista, and waits for the Recorrido. */
+/** Opens the work and its outline from the top of the lateral, which opens in its Vista, and waits for the Recorrido. */
 export async function openOutline(browser, { work = 'Tidewater', name = 'Escaleta' } = {}) {
   await openWork(browser, work);
-  await page(browser, 'click', 'Ramas', 'navigator');
   await page(browser, 'click', name, 'navigator');
   return eventually(() => inOutline(browser, 'recorrido'), (view) => view !== null && view.stations.length > 0, { timeout: 15_000, message: 'the Recorrido of the outline' });
 }
@@ -97,14 +96,12 @@ export function outlineHelpers() {
       const eves = row(root, '.de-eves');
       const units = row(root, '.de-units');
       return {
-        eyebrow: text(root.querySelector('.de-eyebrow')),
         title: text(root.querySelector('.de-title')),
         premise: text(root.querySelector('.de-sum')),
         mentions: all(root, '.de-sum .vv-mention').map(text),
-        stats: all(root, '.de-stat').map(text),
+        published: text(root.querySelector('.de-pub')),
         legend: text(root.querySelector('.de-legend')),
-        povs: all(root, '.de-legend .vv-pov').map((el) => [text(el), el.getAttribute('data-h')]),
-        linesButton: text(root.querySelector('.de-lines-button')),
+        chips: all(root, '.de-chips .vv-chip[aria-pressed]').map((el) => [text(el), el.getAttribute('aria-pressed')]),
         stopsLabel: text(root.querySelector('.de-stops .de-lbl')),
         stations: all(root, '.de-stop').map((el) => ({
           id: el.getAttribute('data-station'),
@@ -120,13 +117,14 @@ export function outlineHelpers() {
           name: text(line.querySelector('.de-lbl b')),
           marks: [...line.querySelectorAll('.de-lane')].map((lane) => (lane.querySelector('.de-key') ? 'key' : lane.querySelector('.de-mk')?.getAttribute('data-v') ?? '')),
         })),
-        units: units && { label: units.label, cells: units.cells.map((cell) => [...cell.querySelectorAll('.de-sq')].map((sq) => [sq.getAttribute('title'), sq.getAttribute('data-st')])) },
+        units: units && { label: units.label, cells: units.cells.map((cell) => [...cell.querySelectorAll('.de-unit')].map((unit) => [unit.getAttribute('aria-label'), unit.querySelector('.de-sq').getAttribute('data-st')])) },
         open: text(root.querySelector('.de-sec h2')),
         strip: all(root, '.de-part').map((part) => ({
           id: part.getAttribute('data-unit'),
           title: text(part.querySelector('h3')),
           pov: text(part.querySelector('.vv-pov')),
           line: text(part.querySelector('p')),
+          changed: part.hasAttribute('data-changed'),
           foot: text(part.querySelector('footer')),
           state: part.getAttribute('data-st'),
           current: part.hasAttribute('data-cur'),
@@ -143,7 +141,6 @@ export function outlineHelpers() {
       return {
         title: text(root.querySelector('.dt-title')),
         hint: text(root.querySelector('.dt-hint')),
-        colour: all(root, '.dt-colour button').map((b) => [text(b), b.getAttribute('aria-pressed')]),
         hide: text(root.querySelector('.dt-hide')),
         columns: all(root, '.dt-col').map((col) => ({
           id: col.getAttribute('data-station'),
@@ -160,8 +157,9 @@ export function outlineHelpers() {
           })),
           add: text(col.querySelector('.dt-add')),
         })),
-        asking: text([...document.querySelectorAll('ki-dialog.dt-ask')].find((el) => el.isConnected) ?? null),
-        failed: text(root.querySelector('.dt-failed')),
+        asking: ((dialog) => dialog && norm(`${dialog.getAttribute('heading') ?? dialog.heading} ${dialog.textContent}`))([...document.querySelectorAll('ki-dialog.dt-ask')].find((el) => el.isConnected)) ?? null,
+        failed: text(document.querySelector('vv-doc-outline-view .failed')),
+        toast: text([...document.querySelectorAll('ki-toast')].find(shown) ?? null),
       };
     },
     /** Drags the unit `from` over `to` (a unit's card, a group's caption or a station's column) and lets it go there. */
@@ -186,10 +184,10 @@ export function outlineHelpers() {
       el.dispatchEvent(new KeyboardEvent('keydown', { key, altKey: true, bubbles: true, cancelable: true, composed: true }));
       return true;
     },
-    /** Presses a button of the dialog that asks before a move: «Cancelar» or the one that moves anyway. */
+    /** Presses a button of the question a move asks about the date: «Deshacer» or «Listo». */
     answer(which) {
       const dialog = [...document.querySelectorAll('ki-dialog.dt-ask')].find((el) => el.isConnected);
-      const button = dialog?.querySelector(which === 'cancel' ? '.dt-cancel' : '.dt-confirm');
+      const button = dialog?.querySelector(which === 'undo' ? '.dt-undo' : '.dt-confirm');
       if (!button) throw new Error('no question about the chronology');
       button.click();
       return true;
@@ -198,16 +196,17 @@ export function outlineHelpers() {
     press(words) {
       const scope = document.querySelector('vv-doc-outline-view');
       const said = (el) => norm(el.textContent) || norm(el.getAttribute('label'));
-      const found = [...scope.querySelectorAll('button, ki-button, ki-icon-button')].filter(shown).find((el) => said(el) === words || said(el).startsWith(words));
+      const names = (el) => [said(el), norm(el.getAttribute('aria-label'))];
+      const found = [...scope.querySelectorAll('button, ki-button, ki-icon-button')].filter(shown).find((el) => names(el).some((name) => name === words || (name && name.startsWith(words))));
       if (!found) throw new Error(`nothing reads "${words}"`);
       found.click();
       return true;
     },
-    /** Picks or leaves a line in «Hilos que se ven». */
+    /** Hides or shows a thread from its chip. */
     pickLine(name) {
-      const item = [...document.querySelectorAll('ki-menu[anchor="outline-lines"] ki-menu-item')].find((el) => norm(el.textContent) === name);
-      if (!item) throw new Error(`no line "${name}" to pick`);
-      item.click();
+      const chip = [...document.querySelectorAll('.de-chips .vv-chip')].filter(shown).find((el) => norm(el.textContent) === name);
+      if (!chip) throw new Error(`no thread "${name}" to pick`);
+      chip.click();
       return true;
     },
     /** A double click on a unit's card, as the author opens it. */

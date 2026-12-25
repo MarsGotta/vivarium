@@ -12,7 +12,7 @@ import { eventually, page } from '../support/ui.mjs';
 
 const GLUED = [['space-additions/part-2-glued-blocks.md', PART_2]];
 const blocksOf = (browser) => browser.execute(() => [...document.querySelector('.vv-prose').children].map((el) => ({
-  tag: el.localName, text: el.textContent, fixed: el.classList.contains('vv-fixed'), title: el.title, task: el.dataset.type === 'taskList',
+  tag: el.localName, text: el.textContent, fixed: el.classList.contains('vv-fixed'), title: el.title, task: el.matches('[data-type="taskList"], .vv-work:has(> [data-type="taskList"])'),
 })));
 
 test('glued-1 · the paragraph above a task list, the text under a title, a quote and a lone linked item are not locked', async (t) => {

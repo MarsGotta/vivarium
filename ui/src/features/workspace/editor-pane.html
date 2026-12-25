@@ -1,8 +1,8 @@
-<main #pane class="pane" [class.document]="documentKind() !== null" [class.document-view]="vista() !== null" [attr.data-vista]="vista()" [class.outline-recorrido]="outlineLayout() === 'recorrido'" [class.outline-tablero]="outlineLayout() === 'tablero'" [class.focused]="focusedMode()" [class.reading]="reading()" [class.vv-resuming]="resuming()" [class.listening]="listening()" (scroll)="mentions.close()" (mouseleave)="mentions.leave()" (pointerdown)="pressedIn($event)">
+<main #pane class="pane" [class.document]="documentKind() !== null" [class.document-view]="vista() !== null" [attr.data-vista]="vista()" [class.outline-recorrido]="outlineLayout() === 'recorrido'" [class.outline-tablero]="outlineLayout() === 'tablero'" [class.focused]="focusedMode()" [class.reading]="reading()" [class.vv-resuming]="resuming()" [class.listening]="listening()" (scroll)="mentions.close(); moved()" (mouseleave)="mentions.leave()" (pointerdown)="pressedIn($event)">
   @if (reading(); as version) {
     <vv-version-reader [version]="version" [label]="view()?.label ?? ''" [note]="readingNote()" [busy]="editorBusy()" (back)="back()" (restore)="recover()" />
   }
-  <div #scroller class="listen-scroll" (scroll)="mentions.close()">
+  <div #scroller class="listen-scroll" (scroll)="mentions.close(); moved()">
     @if (listeningTop()) {
       <vv-editor-top class="top" [trail]="listenTrail()" [help]="''" [actions]="false" [canListen]="false"
         [busy]="editorBusy()" />
@@ -27,9 +27,10 @@
                   (listenRequested)="startListen(false)" (focusRequested)="focusRequested.emit()" />
               }
             </div>
-            <vv-part-meta class="meta" [document]="documentKind()" [note]="store.isNote()" [modified]="current.modifiedAt" [badge]="documentKind() ? null : badge()" [explained]="!documentKind() && badgeExplained()" [reading]="resuming() || documentKind() ? null : readingTime()" [chipsHidden]="chipsHidden()" [publishHidden]="publishHidden()" [published]="documentKind() ? null : publishedDay()" />
+            <vv-part-meta class="meta" [document]="documentKind()" [note]="store.isNote()" [modified]="current.modifiedAt" [badge]="documentKind() ? null : badge()" [explained]="!documentKind() && badgeExplained()" [reading]="resuming() || documentKind() ? null : readingTime()" [chipsHidden]="chipsHidden()" [publishHidden]="publishHidden()" [written]="written()" [published]="documentKind() ? null : publishedDay()" />
           </div>
           <vv-lock-notice [hidden]="chipsHidden() || focusedMode()" />
+          <vv-second-reading [class.preparing]="prepareContext() !== null" [hidden]="publishHidden()" (grew)="keepLine($event)" />
         }
         @if (prepareContext()) {
           <vv-prepare-bar [hidden]="focusedMode()" />
@@ -38,7 +39,7 @@
         <div class="prose-frame" [hidden]="vista() !== null">
           <div #host class="prose-host" [class.repeats-title]="repeatedTitle()" [hidden]="!view()"></div>
         </div>
-        <vv-document-place [shown]="vista()" [mode]="documentMode() ?? 'view'" [toggle]="toggleShown()" [workId]="store.work()?.id ?? null" [documentId]="view()?.id ?? ''" (changed)="chooseMode($event)" />
+        <vv-document-place [shown]="vista()" [workId]="store.work()?.id ?? null" [documentId]="view()?.id ?? ''" />
         @if (emptyBranch(); as card) {
           <vv-empty-branch [direction]="card.direction" (requested)="drafts.openRequest()" />
         }
@@ -56,12 +57,12 @@
     <vv-scene-popover />
     <vv-comment-box />
     @if (visibleSelection(); as point) {
-      <vv-selection-bar [point]="point" (mark)="mark($event)" (commented)="comment()" (asked)="ask()" (voiced)="markVoice()" (listened)="startListen(true)" />
+      <vv-selection-bar [point]="point" (mark)="mark($event)" (commented)="comment()" (kept)="keepInRoot()" (asked)="ask()" (voiced)="markVoice()" (listened)="startListen(true)" />
     }
   </div>
   <vv-toast [text]="voiceNotice()" icon="bookmark-check" [action]="noticeAction()" (acted)="undoMove()" />
-  <vv-spelling-menu [hidden]="focusedMode()" (restoreFocus)="focusProse()" (replace)="replaceSpelled($event.target, $event.text)" />
   <vv-mention-overlay [hidden]="!showMentionOverlay()" />
   <vv-listen-player #player />
   <p class="vv-pop listen-error" role="status" [hidden]="!listenErrorText()">{{ listenErrorText() }}</p>
 </main>
+<vv-voice-marked />

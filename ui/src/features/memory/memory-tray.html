@@ -1,6 +1,6 @@
 <div class="body">
   @if (!tray.loaded()) {
-    <p class="vv-meta" role="status">{{ copy.loading }}</p>
+    <vv-wait [label]="copy.loading" (retry)="tray.refresh()" />
   } @else if (tray.failed() && !tray.items().length) {
     <p class="vv-meta" role="status">{{ copy.failed }}
       <ki-button variant="secondary" size="xs" (click)="tray.refresh()">{{ copy.retry }}</ki-button>

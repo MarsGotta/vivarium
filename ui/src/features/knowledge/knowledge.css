@@ -14,23 +14,19 @@
 }
 
 .page {
-  max-width: 760px;
   min-width: 0;
-  margin: 0 auto;
-  padding: 32px 40px 48px;
+  padding: 32px 32px 48px;
   display: flex;
   flex-direction: column;
   gap: 20px;
-  container-type: inline-size;
 }
 
 h1 {
   margin: 0;
   font-family: var(--vv-font-prose);
-  font-size: 32px;
-  line-height: 40px;
+  font-size: 30px;
+  line-height: 38px;
   font-weight: 500;
-  letter-spacing: -0.01em;
 }
 
 h2 {
@@ -40,74 +36,138 @@ h2 {
 }
 
 .intro {
-  margin: 6px 0 0;
+  margin: 4px 0 0;
   color: var(--vv-ink-2);
-  font-size: var(--vv-text-ui);
-  line-height: 20px;
+  font-size: 14px;
+  line-height: 22px;
 }
 
-.rows, .note-list {
+.note-list {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-.row {
-  display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
-  gap: 16px;
-  padding: 12px 0;
-  border-top: 1px solid var(--vv-line);
-  font-size: var(--vv-text-ui);
-  line-height: 20px;
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
 }
 
-.row > * {
-  min-width: 0;
+.moment {
+  width: 190px;
 }
 
-.secret {
-  justify-self: start;
-  align-self: start;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+.episodes {
+  display: flex;
+  flex: 1;
+  min-width: 240px;
+  gap: 3px;
+}
+
+.episode {
+  flex: 1;
+  height: 26px;
+  padding: 0 4px;
   border: 0;
-  background: transparent;
-  padding: 0;
+  border-radius: 4px;
+  background: var(--vv-sunk);
   font: inherit;
+  font-size: 11px;
   font-weight: 500;
-  color: var(--vv-moss);
-  text-align: start;
-  cursor: pointer;
+  color: var(--vv-ink-3);
+  white-space: nowrap;
 }
 
-.secret:hover {
+.episode[data-v="2"] {
+  background: var(--vv-moss-4);
   color: var(--vv-moss-ink);
 }
 
-dl {
-  margin: 0;
-  display: grid;
-  grid-template-columns: 110px minmax(0, 1fr);
-  gap: 2px 12px;
+.episode[data-v="1"] {
+  flex: 1.6;
+  background: var(--vv-moss);
+  color: var(--vv-on-accent);
 }
 
-dt {
+.drafts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--vv-ink-2);
+}
+
+.table {
+  margin-top: 8px;
+  overflow-x: auto;
+}
+
+.line {
+  display: grid;
+  border-top: 1px solid var(--vv-line);
+}
+
+.head {
+  border-top: 0;
+  padding-bottom: 10px;
+}
+
+.person {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: center;
+}
+
+.secret {
+  padding: 14px 12px 14px 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+.secret small {
+  display: block;
+  font-size: 12px;
+  line-height: 17px;
+  font-weight: 400;
   color: var(--vv-ink-3);
 }
 
-dd {
-  margin: 0;
-  min-width: 0;
-  overflow-wrap: break-word;
+[role="cell"] {
+  display: flex;
 }
 
-/* A narrow centre (the panel open beside it) stacks each secret over who knows it, so the names wrap by words, never by letters. */
-@container (max-width: 440px) {
-  .row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 6px;
-  }
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  align-items: center;
+  margin: 0;
+}
+
+.legend > span {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.more {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--vv-moss);
 }
 
 .empty {

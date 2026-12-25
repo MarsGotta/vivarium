@@ -7,6 +7,8 @@ use vivarium_engine::{ApiError, Engine, ErrorCode, MAX_MEDIA_BYTES, PartCoverRec
 
 area! {
     import_media,
+    import_attachment,
+    attachment_size,
     import_part_cover,
     set_part_cover,
     describe_part_cover,
@@ -37,10 +39,16 @@ fn invalid(why: &str) -> ApiError {
     }
 }
 
-/// The bytes of the file travel as the raw body of the request; who it is for and what it was called
-/// travel in headers, so that a film does not pass through JSON.
-#[tauri::command]
-async fn import_media(engine: State<'_, Engine>, request: Request<'_>) -> Reply<String> {
+/// A file that arrives as the raw body of a request, with the document it is for and what it was
+/// called in headers, so that a film does not pass through JSON.
+struct Arrived {
+    work: Option<String>,
+    owner: String,
+    name: String,
+    bytes: Vec<u8>,
+}
+
+fn arrived(request: &Request<'_>) -> Result<Arrived, ApiError> {
     let InvokeBody::Raw(bytes) = request.body() else {
         return Err(invalid("the file arrives as bytes"));
     };
@@ -52,12 +60,42 @@ async fn import_media(engine: State<'_, Engine>, request: Request<'_>) -> Reply<
             .and_then(|value| value.to_str().ok())
             .and_then(crate::media::decode)
     };
-    let work = header(WORK_HEADER).filter(|work| !work.is_empty());
-    let owner = header(OWNER_HEADER).ok_or_else(|| invalid("no document"))?;
-    let name = header(NAME_HEADER).ok_or_else(|| invalid("no file name"))?;
-    let bytes = bytes.clone();
+    Ok(Arrived {
+        work: header(WORK_HEADER).filter(|work| !work.is_empty()),
+        owner: header(OWNER_HEADER).ok_or_else(|| invalid("no document"))?,
+        name: header(NAME_HEADER).ok_or_else(|| invalid("no file name"))?,
+        bytes: bytes.clone(),
+    })
+}
+
+#[tauri::command]
+async fn import_media(engine: State<'_, Engine>, request: Request<'_>) -> Reply<String> {
+    let file = arrived(&request)?;
     blocking(&engine, move |engine| {
-        engine.import_media(work.as_deref(), &owner, &name, &bytes)
+        engine.import_media(file.work.as_deref(), &file.owner, &file.name, &file.bytes)
+    })
+    .await
+}
+
+/// A file of any format attached beside a document, sent as `import_media` is.
+#[tauri::command]
+async fn import_attachment(engine: State<'_, Engine>, request: Request<'_>) -> Reply<String> {
+    let file = arrived(&request)?;
+    blocking(&engine, move |engine| {
+        engine.import_attachment(file.work.as_deref(), &file.owner, &file.name, &file.bytes)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn attachment_size(
+    engine: State<'_, Engine>,
+    work_id: Option<String>,
+    owner: String,
+    link: String,
+) -> Reply<u64> {
+    blocking(&engine, move |engine| {
+        engine.attachment_size(work_id.as_deref(), &owner, &link)
     })
     .await
 }

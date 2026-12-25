@@ -3,15 +3,15 @@
 @let words = form();
 <div class="actions">
   @if (words !== null) {
-    <ki-button variant="primary" size="sm" [disabled]="tray.busy() || !words.trim()" (click)="decide({ kind: 'accept', edited: words })">{{ copy.acceptEdited }}</ki-button>
-    <ki-button variant="quaternary" size="sm" [disabled]="tray.busy()" (click)="form.drop()">{{ copy.cancel }}</ki-button>
+    <ki-button variant="primary" size="sm" [disabled]="!words.trim()" [waits]="tray.busy()" (click)="decide({ kind: 'accept', edited: words })">{{ copy.acceptEdited }}</ki-button>
+    <ki-button variant="quaternary" size="sm" [waits]="tray.busy()" (click)="form.drop()">{{ copy.cancel }}</ki-button>
   } @else if (one.stale) {
-    <ki-button variant="quaternary" size="sm" [disabled]="tray.busy()" (click)="decide({ kind: 'reject' })">{{ copy.discard }}</ki-button>
+    <ki-button variant="quaternary" size="sm" [waits]="tray.busy()" (click)="decide({ kind: 'reject' })">{{ copy.discard }}</ki-button>
   } @else {
-    <ki-button variant="primary" size="sm" [disabled]="tray.busy()" (click)="decide({ kind: 'accept', edited: null })">{{ copy.accept }}</ki-button>
+    <ki-button variant="primary" size="sm" [waits]="tray.busy()" (click)="decide({ kind: 'accept', edited: null })">{{ copy.accept }}</ki-button>
     @if (one.operation !== 'invalidate') {
-      <ki-button variant="quaternary" size="sm" [disabled]="tray.busy()" (click)="form.begin(one.text)">{{ copy.editAccept }}</ki-button>
+      <ki-button variant="quaternary" size="sm" [waits]="tray.busy()" (click)="form.begin(one.text)">{{ copy.editAccept }}</ki-button>
     }
-    <ki-button variant="quaternary" size="sm" [disabled]="tray.busy()" (click)="decide({ kind: 'reject' })">{{ copy.reject }}</ki-button>
+    <ki-button variant="quaternary" size="sm" [waits]="tray.busy()" (click)="decide({ kind: 'reject' })">{{ copy.reject }}</ki-button>
   }
 </div>

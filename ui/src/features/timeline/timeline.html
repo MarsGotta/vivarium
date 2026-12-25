@@ -3,8 +3,10 @@
     <vv-timeline-bar [view]="data" [mode]="mode()" [general]="general()" [groupOption]="groupOption()" [meta]="meta()"
       (scope)="showScope($event)" (modeChosen)="mode.set($event)" />
   }
+  <div class="body">
   @if (mode() === 'story' && view(); as data) {
-    <vv-timeline-days [view]="data" [current]="focus()" (openPart)="openPart.emit($event)" (openRoot)="openRoot.emit($event)" />
+    <vv-timeline-days [view]="data" [current]="focus()" [tips]="tips()!" [selection]="selection()" (picked)="selection.set($event)"
+      (openPart)="goPart($event)" (openRoot)="goRoot($event)" />
   } @else if (drawing(); as drawn) {
     @if (empty(); as kind) {
       <vv-timeline-empty [kind]="kind" />
@@ -13,17 +15,20 @@
         <h1>{{ copy.title }}</h1>
         <p class="vv-meta intro">{{ copy.tellingIntro }}</p>
         <vv-timeline-canvas [drawing]="drawn" [general]="general()" [selection]="selection()" [current]="focus()"
-          (picked)="selection.set($event)" (openPart)="openPart.emit($event)" (arranged)="arrange($event)" />
+          [tips]="tips()!" (picked)="selection.set($event)" (openPart)="goPart($event)" (openRoot)="goRoot($event)" (arranged)="arrange($event)" />
         <vv-timeline-cards class="under" [view]="drawn.view" [current]="focus()" />
       </div>
-      <vv-timeline-detail [view]="drawn.view" [general]="general()" [selection]="selection()"
-        (openRoot)="openRoot.emit($event)" (openPart)="openPart.emit($event)" />
     }
   } @else if (timeline.error()) {
     <vv-timeline-empty kind="failed" (retry)="timeline.reload()" />
   } @else {
-    <vv-timeline-empty kind="loading" />
+    <vv-timeline-empty kind="loading" (retry)="timeline.reload()" />
   }
+  @if (view(); as data) {
+    <vv-timeline-detail [view]="data" [general]="general()" [selection]="selection()" [tips]="tips()!" (closed)="selection.set(null)"
+      (openRoot)="goRoot($event)" (openPart)="goPart($event)" />
+  }
+  </div>
   <p class="sr" role="status" aria-live="polite">{{ announcement() }}</p>
   @if (failed()) { <p class="vv-pop notice" role="status">{{ copy.moveFailed }}</p> }
 </main>

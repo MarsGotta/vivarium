@@ -4,13 +4,14 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import ts from 'typescript';
 
-const BUTTONS = ['Pressable', 'Btn', 'IconButton', 'BarButton'];
+const BUTTONS = ['Pressable', 'Btn', 'IconButton', 'BarButton', 'WaitButton', 'WaitIcon'];
 const ROWS = ['Row', 'SideRow', 'Card'];
 
 /** Drawn disabled on purpose, each by a decision or a board. */
 const DRAWN_ON_PURPOSE = [
   'screens/OutlineDocument.tsx: IconButton disabled', // «Episodio»: mobile-plan, «The links»
   'screens/Write.tsx: IconButton disabled', // the writing bar's «Más»
+  'screens/bring-in-parts.tsx: WaitButton disabled', // `iPhoneTraerArbol`: what needs the Mac while it is away
 ];
 
 const src = join(__dirname, '../src');
@@ -25,7 +26,7 @@ function dead(tag: string, attributes: ts.JsxAttributes): string | null {
     attributes.properties.filter(ts.isJsxAttribute).map((attribute) => [attribute.name.getText(), attribute.initializer?.getText() ?? 'true'] as const),
   );
   const spread = attributes.properties.some(ts.isJsxSpreadAttribute);
-  const acts = spread || named.has('onPress');
+  const acts = spread || named.has('onPress') || named.has('work');
   if (BUTTONS.includes(tag)) {
     if (named.get('disabled') === 'true') return `${tag} disabled`;
     return acts || named.get('accessible') === '{false}' ? null : `${tag} with no onPress`;

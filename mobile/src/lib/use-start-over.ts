@@ -9,8 +9,9 @@ import { useSync } from './use-sync';
 export type Ended = 'done' | 'busy' | 'changed' | 'failed';
 
 export interface StartOver {
-  /** What would be lost now; nothing while it could not be read. */
+  /** What would be lost now; nothing until it is read, or when it could not be (`unread`). */
   readonly leaving: Leaving | null;
+  readonly unread: boolean;
   /** Takes off what she was shown and nothing else. When it says `done` the screens are already gone. */
   readonly start: () => Ended;
 }
@@ -20,11 +21,16 @@ export function useStartOver(open: boolean): StartOver {
   const { state, running } = useSync();
   const [leaving, setLeaving] = useState<Leaving | null>(null);
 
+  const [unread, setUnread] = useState(false);
+
   const read = useCallback(() => {
     try {
-      setLeaving(space ? parseLeaving(space.leaving()) : null);
+      const found = space ? parseLeaving(space.leaving()) : null;
+      setLeaving(found);
+      setUnread(found === null);
     } catch {
       setLeaving(null);
+      setUnread(true);
     }
   }, [space]);
 
@@ -45,5 +51,5 @@ export function useStartOver(open: boolean): StartOver {
     }
   }, [space, leaving, renew, read]);
 
-  return { leaving, start };
+  return { leaving, unread, start };
 }

@@ -68,7 +68,16 @@ fn view(node: RichNode) -> RichBlock {
                 })
                 .collect(),
         },
-        RichNode::Quote { content, .. } => RichBlock::Quote {
+        RichNode::Quote {
+            notice, content, ..
+        } => RichBlock::Quote {
+            notice,
+            content: content.into_iter().map(view).collect(),
+        },
+        RichNode::Details {
+            summary, content, ..
+        } => RichBlock::Details {
+            summary: runs(summary),
             content: content.into_iter().map(view).collect(),
         },
         RichNode::Table(table) => RichBlock::Table {
@@ -102,6 +111,26 @@ fn core_align(align: RichAlign) -> Align {
     }
 }
 
+fn core_list(list: RichList, start: u32, items: Vec<RichItem>) -> List {
+    List {
+        kind: match list {
+            RichList::Bullet => ListKind::Bullet,
+            RichList::Ordered => ListKind::Ordered,
+            RichList::Task => ListKind::Task,
+        },
+        start,
+        items: items
+            .into_iter()
+            .map(|item| Item {
+                checked: item.checked,
+                content: item.content.into_iter().map(node).collect(),
+                style: Quiet::default(),
+            })
+            .collect(),
+        style: Quiet::default(),
+    }
+}
+
 /// The core's block for what the editor holds.
 pub(crate) fn node(block: RichBlock) -> RichNode {
     match block {
@@ -111,24 +140,14 @@ pub(crate) fn node(block: RichBlock) -> RichNode {
             text: text(runs),
             style: Quiet::default(),
         },
-        RichBlock::List { list, start, items } => RichNode::List(List {
-            kind: match list {
-                RichList::Bullet => ListKind::Bullet,
-                RichList::Ordered => ListKind::Ordered,
-                RichList::Task => ListKind::Task,
-            },
-            start,
-            items: items
-                .into_iter()
-                .map(|item| Item {
-                    checked: item.checked,
-                    content: item.content.into_iter().map(node).collect(),
-                    style: Quiet::default(),
-                })
-                .collect(),
+        RichBlock::List { list, start, items } => RichNode::List(core_list(list, start, items)),
+        RichBlock::Quote { notice, content } => RichNode::Quote {
+            notice,
+            content: content.into_iter().map(node).collect(),
             style: Quiet::default(),
-        }),
-        RichBlock::Quote { content } => RichNode::Quote {
+        },
+        RichBlock::Details { summary, content } => RichNode::Details {
+            summary: text(summary),
             content: content.into_iter().map(node).collect(),
             style: Quiet::default(),
         },

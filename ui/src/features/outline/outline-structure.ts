@@ -6,6 +6,7 @@ import { Engine } from '../../engine/engine.service';
 import { columnsOf } from '../../rules/outline';
 import { WorkStore } from '../../state/work.store';
 import { OutlineSectionView } from './outline-section';
+import { Wait } from '../../shared/wait';
 
 /**
  * «La obra, rama a rama»: below the Escaleta's own text, the work's tree in reading order, section by section. What a
@@ -14,7 +15,7 @@ import { OutlineSectionView } from './outline-section';
 @Component({
   selector: 'vv-outline-structure',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiAlert, KiButton, OutlineSectionView],
+  imports: [KiAlert, KiButton, OutlineSectionView, Wait],
   templateUrl: './outline-structure.html',
   styleUrl: './outline-structure.css',
   host: { '[hidden]': '!shown()' },

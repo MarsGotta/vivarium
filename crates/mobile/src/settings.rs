@@ -30,6 +30,17 @@ impl Space {
         json(&self.engine.text_settings(next)?)
     }
 
+    /// Whether the list of conversations stands beside the whole-screen chat, or the same after she folded or unfolded it: the
+    /// desktop's layout setting, which each device keeps for itself.
+    pub fn conversations_beside(&self, next: Option<bool>) -> Result<bool, MobileError> {
+        let mut layout = self.engine.layout_settings(None)?;
+        if let Some(beside) = next {
+            layout.conversations = beside;
+            layout = self.engine.layout_settings(Some(layout))?;
+        }
+        Ok(layout.conversations)
+    }
+
     /// The models of the tasks as the Mac last said them (`TaskRoute[]` as JSON), or none when the phone has not heard them yet.
     pub fn mac_models(&self) -> Result<Option<String>, MobileError> {
         self.engine

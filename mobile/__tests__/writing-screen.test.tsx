@@ -24,6 +24,7 @@ let mockLost: () => void = () => undefined;
 let mockReading: object | null = null;
 let mockPorts: { reread: () => void | Promise<void> };
 let mockOnEdit: () => void = () => undefined;
+let mockLoaded: () => void = () => undefined;
 const mockSpace = {
   openPlace: () => mockPlace,
   openPart: (_w: string, id: string) => ({ id, label: id, reference: id, gender: 'feminine', status: 'draft', locked: false, blocksJson: JSON.stringify([mockFiles[id]]), words: 2, readingMinutes: 1, revision: mockFiles[id], modifiedAt: 0 }),
@@ -51,9 +52,10 @@ jest.mock('../src/editor/EditorView', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const React = require('react') as typeof import('react');
   return {
-    EditorView: React.forwardRef((props: { blocks: string[] | null; onEdit: () => void; onLost: () => void }, ref) => {
+    EditorView: React.forwardRef((props: { blocks: string[] | null; onEdit: () => void; onLost: () => void; onLoaded: () => void }, ref) => {
       mockLost = props.onLost;
       mockOnEdit = props.onEdit;
+      mockLoaded = props.onLoaded;
       React.useEffect(() => {
         if (!props.blocks) return;
         mockEditorText = props.blocks[0] ?? '';
@@ -66,19 +68,26 @@ jest.mock('../src/editor/EditorView', () => {
 });
 jest.mock('../src/review/use-draft', () => ({ useDraft: (ports: never) => ((mockPorts = ports), { state: null, load: () => undefined }) }));
 jest.mock('../src/review/use-chat', () => ({ useChat: () => ({}) }));
+jest.mock('../src/review/use-reading', () => ({ useReading: () => ({}) }));
+jest.mock('../src/review/use-second-reading', () => ({ useSecondReading: () => ({ open: false, run: null, line: null, notice: null, hush: () => undefined }) }));
+jest.mock('../src/review/second-reading', () => ({ ReadingLine: () => null, ReadingSheet: () => null }));
+jest.mock('../src/ui/board', () => ({ NoticeBar: () => null }));
 jest.mock('../src/review/use-spelling', () => ({ useSpelling: () => ({ words: [], state: {} }) }));
 jest.mock('../src/review/use-review', () => ({
   useComments: () => ({ load: async () => undefined }),
-  useCheck: () => ({ markStale: () => undefined, clear: () => undefined }),
+  useNow: () => ({ typed: () => undefined, clear: () => undefined, report: null, steps: [] }),
   usePublish: () => ({}),
   useMentions: () => ({ catalogue: null, later: () => undefined, refresh: async () => undefined }),
 }));
 jest.mock('../src/review/panels', () => ({ ReviewPanel: () => null }));
+jest.mock('../src/review/part-menu', () => ({ PartMenu: () => null }));
+jest.mock('../src/review/use-addition', () => ({ useAddition: () => ({}) }));
+jest.mock('../src/review/addition', () => ({ Addition: () => null, AdditionLine: () => null }));
 jest.mock('../src/review/close', () => ({ CycleClose: () => null }));
 jest.mock('../src/review/spelling-menu', () => ({ SpellingMenu: () => null }));
 jest.mock('../src/review/draft', () => ({ DraftAsk: () => null, DraftBlock: () => null }));
 jest.mock('../src/screens/Roots', () => ({ openRoot: () => undefined }));
-jest.mock('../src/screens/write-parts', () => ({ MetaLine: () => null, PartTitle: () => null, PrepareLine: () => null, Toolbar: () => null, WideBar: () => null, useKeyboard: () => ({ shown: false, height: 0 }) }));
+jest.mock('../src/screens/write-parts', () => ({ MetaLine: () => null, PartTitle: () => null, PrepareLine: () => null, Toolbar: () => null, WriteBar: () => null, useKeyboard: () => ({ shown: false, height: 0 }) }));
 jest.mock('../src/shell/phone', () => ({ NavBar: () => null }));
 jest.mock('../src/ui/kit', () => ({ Btn: () => null, Card: () => null, IconButton: () => null }));
 
@@ -113,6 +122,17 @@ async function focus() {
   act(() => void mockFocus());
   await tick();
 }
+
+it('draws the shape of the text until the page has drawn it, and never over a text again', async () => {
+  const gaps = (tree: renderer.ReactTestRenderer) => tree.root.findAll((node) => node.props.testID === 'gaps-text' && typeof node.type === 'string').length;
+  const tree = await draw();
+  expect(gaps(tree)).toBe(1);
+  act(() => mockLoaded());
+  expect(gaps(tree)).toBe(0);
+  act(() => tree.update(<Write work="w" part="b.md" />));
+  await tick();
+  expect(gaps(tree)).toBe(0);
+});
 
 it('saves what waits when she leaves the screen', async () => {
   await draw();

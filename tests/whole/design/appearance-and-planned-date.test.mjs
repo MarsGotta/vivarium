@@ -10,7 +10,7 @@ import { eventually, page, waitForLibrary } from '../support/ui.mjs';
 
 const BRANCH_DATE = 'button[aria-label^="Entrega prevista:"]';
 // PropBiblioteca: the delivery is the last line of the card's quiet footer, a short date with no icon.
-const DELIVERY = '.vv-work-foot span:last-child';
+const DELIVERY = 'vv-tree-card .featured .delivery';
 const THEME = '[role="group"][aria-label="Tema"]';
 
 function styles(selector) {
@@ -135,10 +135,9 @@ for (const appearance of ['light', 'dark']) {
     const prefix = appearance === 'dark' ? 'Oscuro' : '';
     await sizeViewport(browser, 1440, 900);
     await waitForLibrary(browser);
-    const library = (await renderer.render(`${prefix}Biblioteca`)).page;
-    // The artboard's example date is its own: what is compared is how the line is set.
-    const setLike = (found) => found.map(({ text, ...rest }) => ({ ...rest, shown: text.startsWith('Próxima entrega prevista: ') }));
-    assert.deepEqual(setLike(await browser.execute(styles, DELIVERY)), setLike(await library.evaluate(styles, DELIVERY)).slice(0, 1));
+    // No board of 24 December draws the card's next delivery (library-entry checks it reads as the card's other lines): only that it
+    // is there is asked here.
+    await eventually(async () => (await browser.execute(styles, DELIVERY))[0]?.text ?? '', (text) => text.startsWith('Próxima entrega prevista: '), { message: 'the next delivery on the card' });
     await checkContrast(browser, 'the library', ['Biblioteca', 'Tidewater', LIBRARY_DATE]);
 
     await openSettings(browser);
@@ -147,13 +146,18 @@ for (const appearance of ['light', 'dark']) {
     await eventually(() => browser.execute((theme) =>
       document.querySelector('[aria-pressed="true"]')?.textContent.trim() === theme, theme), Boolean);
     const settings = (await renderer.render(`${prefix}AjustesSecciones`, { height: 1500 })).page;
-    assert.deepEqual(await browser.execute(styles, `${THEME}, ${THEME} button`), await settings.evaluate(styles, `${THEME}, ${THEME} button`));
+    // In the dark the chosen choice is a lighter pill on its track than the drawn one, so that it never shows by bold text alone
+    // (the design review of December, kept in panel.css): that one colour is left out.
+    const choices = (found) => found.map((item) => (appearance === 'dark' && item.pressed === 'true' ? { ...item, background: null } : item));
+    assert.deepEqual(choices(await browser.execute(styles, `${THEME}, ${THEME} button`)), choices(await settings.evaluate(styles, `${THEME}, ${THEME} button`)));
     await checkContrast(browser, 'Settings', ['Ajustes', 'Apariencia', 'Tema', 'Claro', 'Oscuro', 'Como el sistema']);
 
     await browser.switchToWindow('main');
     await openPart(browser);
     const main = (await renderer.render(`${prefix}Main`)).page;
-    assert.deepEqual(await browser.execute(styles, BRANCH_DATE), await main.evaluate(styles, BRANCH_DATE));
+    // The board's date is its own example (Main of 24-12 writes «dom 13 dic»): what is compared is how the line is set.
+    const setAs = (found) => found.map(({ text, ...rest }) => ({ ...rest, shown: text.startsWith('Prevista ') }));
+    assert.deepEqual(setAs(await browser.execute(styles, BRANCH_DATE)), setAs(await main.evaluate(styles, BRANCH_DATE)));
     await checkContrast(browser, 'the workspace', [HEADER_DATE, 'Parte (II)', 'El muelle olía a sal']);
 
     await page(browser, 'click', HEADER_DATE, 'editor');

@@ -13,7 +13,7 @@
           @if (asking() === row.item.key) {
             <span class="choices">
               @for (choice of choices(row.item); track $index) {
-                <ki-button variant="quaternary" size="xs" [disabled]="busy()" (click)="choice.run()">{{ choice.label }}</ki-button>
+                <ki-button variant="quaternary" size="xs" [waits]="busy()" (click)="choice.run()">{{ choice.label }}</ki-button>
               }
             </span>
           }

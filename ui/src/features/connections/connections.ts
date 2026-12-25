@@ -4,12 +4,14 @@ import { ClaudeCard } from './claude-card';
 import { CodexCard } from './codex-card';
 import { DictationCard } from './dictation-card';
 import { es } from '../../copy/es';
+import { Copa } from '../../shared/copa';
+import { Wordmark } from './wordmark';
 import { ConnectionsStore } from '../../state/connections.store';
 
 @Component({
   selector: 'vv-connections',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiAlert, KiButton, KiIcon, ClaudeCard, CodexCard, DictationCard],
+  imports: [Copa, Wordmark, KiAlert, KiButton, KiIcon, ClaudeCard, CodexCard, DictationCard],
   templateUrl: './connections.html',
   styleUrl: './connections.css',
   host: { '(window:focus)': 'whenBack()' },

@@ -15,7 +15,15 @@ const MARKS = { published: null, decided: 'dec', closed: 'close' } as const;
       <h2 class="vv-doc-h2">{{ heading() }} <span class="vv-meta">{{ copy.sinceMeta }}</span></h2>
       <ol class="dw-feed">
         @for (line of lines(); track $index) {
-          <li><span class="dw-d">{{ line.date }}</span><span class="dw-b" [attr.data-k]="mark(line)"></span><span><b>{{ line.title }}</b>@if (line.meta) {<span class="m">{{ separator + line.meta }}</span>}</span></li>
+          <li><span class="dw-d">{{ line.date }}</span><span class="dw-b" [attr.data-k]="mark(line)"></span><span><b>{{ line.title }}</b>@if (line.meta) {<span class="m">{{ separator + line.meta }}</span>}
+            @if (line.each.length) {
+              <ul class="each">
+                @for (said of line.each; track $index) {
+                  <li>{{ said }}</li>
+                }
+              </ul>
+            }
+          </span></li>
         }
       </ol>
     </section>

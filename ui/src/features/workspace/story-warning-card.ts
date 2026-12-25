@@ -4,7 +4,7 @@ import { es } from '../../copy/es';
 import type { StoryWarning } from '../../engine/bindings';
 import { isTime, sceneWhere, warningFix, warningText } from '../../rules/story-warnings';
 
-/** One warning of Comprobar about the scenes: the words that show it, where it is and what to do. The author decides. */
+/** One warning of Revisar about the scenes: the words that show it, where it is and what to do. The author decides. */
 @Component({
   selector: 'vv-story-warning-card',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { IGNORED, languageApp, languageSpace, openPart } from '../support/language.mjs';
-import { pressComprobar, waitForResult } from '../support/norm.mjs';
+import { pressReview, waitForResult } from '../support/norm.mjs';
 import { eventually, page } from '../support/ui.mjs';
 
 const IRIS = 'tidewater/roots/characters/iris-calloway.md';
@@ -20,7 +20,7 @@ async function withCard(t) {
   const space = languageSpace(t, BODY);
   const { browser, ...app } = await languageApp(t, space);
   await openPart(browser, 'Ris');
-  await pressComprobar(browser);
+  await pressReview(browser);
   await waitForResult(browser);
   const cards = await eventually(() => cardWords(browser), (list) => list.length > 0, { message: 'the unknown-name card' });
   return { space, browser, app, cards };
@@ -51,8 +51,8 @@ test('unknown-names-3 · «Ignorar» keeps the name away for this work, and a ne
   await page(browser, 'click', 'Ignorar');
   await eventually(() => cardWords(browser), (list) => list.length === 0, { message: 'the card leaving' });
   await eventually(() => JSON.parse(readFileSync(path.join(space, IGNORED), 'utf8')).names, (names) => names.includes('Ris'));
-  await page(browser, 'click', 'Cerrar', null);
-  await pressComprobar(browser);
+  // pressReview closes the panel and opens it again, which checks the part anew.
+  await pressReview(browser);
   await waitForResult(browser);
   assert.deepEqual(await cardWords(browser), []);
 });
@@ -70,7 +70,7 @@ test('unknown-names-5 · a part that names only declared roots shows no card', a
   const space = languageSpace(t, 'Iris dijo que sí. Nora sonrió.\n');
   const { browser } = await languageApp(t, space);
   await openPart(browser, 'Iris dijo');
-  await pressComprobar(browser);
+  await pressReview(browser);
   await waitForResult(browser);
   assert.deepEqual(await cardWords(browser), []);
 });

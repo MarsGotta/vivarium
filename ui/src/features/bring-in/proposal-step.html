@@ -56,6 +56,6 @@
       <span class="vv-meta">{{ count() }}</span>
     }
     <div class="grow"></div>
-    <ki-button [variant]="ready() ? 'primary' : 'secondary'" size="sm" [disabled]="!ready() || store.busy()" (click)="store.apply()">{{ copy.apply }}</ki-button>
+    <ki-button [variant]="ready() ? 'primary' : 'secondary'" size="sm" [disabled]="!ready()" [waits]="store.busy()" (click)="store.apply()">{{ copy.apply }}</ki-button>
   </footer>
 </main>

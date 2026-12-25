@@ -214,20 +214,8 @@ export function spellingPage(settings: SpellingSettings, queue: readonly Queued[
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// «Añadir parte» on the Escaleta's board
+// «Hilos que se ven» on the Escaleta
 // ---------------------------------------------------------------------------------------------------------------------
-
-/** Where the desktop's column «Añadir» puts a new unit: in the column's last group, or in the station; of the outline's unit type. */
-export function addTarget(view: OutlineView, station: number): { readonly parent: string; readonly type: string } | null {
-  const found = view.stations[station];
-  if (!found) return null;
-  return { parent: found.groups[found.groups.length - 1]?.id ?? found.id, type: view.unitType.id };
-}
-
-/** «Añadir parte», with the outline's own noun. */
-export function addLabel(view: OutlineView): string {
-  return fill(es.outlineViews.add, { noun: view.unitType.noun });
-}
 
 /** Draws a line or stops drawing it, starting from what is drawn now, as the desktop's «Hilos que se ven» does. */
 export function toggleLine(view: OutlineView, visible: readonly number[], root: string): string[] {

@@ -1,12 +1,13 @@
 //! The library, the entry into a space and the migration of an existing folder.
 
 use super::{Reply, blocking};
-use crate::author_folder;
+use crate::{author_folder, trash};
 use tauri::{AppHandle, State};
 use vivarium_engine::{
-    BibleKind, ConflictChoice, ConflictTexts, CreatedTree, Engine, EngineError, FileDecision,
-    FolderPreview, GroupDecision, GroupKind, Migration, MigrationOffer, MigrationProblem,
-    NewTreeOptions, ReviewStage, SpaceChoice, SpacePlan, SpaceStatus, TreeDraft, TreeReply,
+    BibleKind, ComeIn, ConflictChoice, ConflictTexts, CreatedTree, Engine, EngineError,
+    FileDecision, FolderOffer, FolderPreview, GroupDecision, GroupKind, LibraryOrder, Migration,
+    MigrationOffer, MigrationProblem, NewTreeOptions, PickedFolder, ReviewStage, SpaceChoice,
+    SpacePlan, SpaceStatus, TreeDraft, TreeReply, TreeState,
 };
 
 area! {
@@ -18,6 +19,16 @@ area! {
     create_space_here,
     forget_missing_work,
     locate_missing_work,
+    library_order,
+    set_tree_state,
+    archive_tree,
+    rename_tree,
+    trash_tree,
+    restore_trashed_tree,
+    folder_offers,
+    look_at_folder,
+    bring_folder,
+    add_tree,
     start_versions,
     decline_versions,
     new_tree_options,
@@ -99,6 +110,89 @@ async fn locate_missing_work(engine: State<'_, Engine>, id: String, folder: Stri
         engine.locate_missing_work(&id, &folder)
     })
     .await
+}
+
+/// How the library is ordered, or what it is changed to.
+#[tauri::command]
+async fn library_order(
+    engine: State<'_, Engine>,
+    next: Option<LibraryOrder>,
+) -> Reply<LibraryOrder> {
+    blocking(&engine, move |engine| engine.library_order(next)).await
+}
+
+/// Writes what the author says a tree is at.
+#[tauri::command]
+async fn set_tree_state(
+    engine: State<'_, Engine>,
+    id: String,
+    state: Option<TreeState>,
+) -> Reply<SpaceStatus> {
+    blocking(&engine, move |engine| engine.set_tree_state(&id, state)).await
+}
+
+/// Puts a tree away, or takes it back to the library.
+#[tauri::command]
+async fn archive_tree(
+    engine: State<'_, Engine>,
+    id: String,
+    archived: bool,
+    on: Option<String>,
+) -> Reply<SpaceStatus> {
+    blocking(&engine, move |engine| {
+        engine.archive_tree(&id, archived, on.as_deref())
+    })
+    .await
+}
+
+#[tauri::command]
+async fn rename_tree(engine: State<'_, Engine>, id: String, name: String) -> Reply<SpaceStatus> {
+    blocking(&engine, move |engine| engine.rename_tree(&id, &name)).await
+}
+
+/// Sends a tree's whole folder to the Mac's Trash, once the author confirmed it.
+#[tauri::command]
+async fn trash_tree(engine: State<'_, Engine>, id: String) -> Reply<SpaceStatus> {
+    blocking(&engine, move |engine| engine.trash_tree(&id, trash::send)).await
+}
+
+/// Brings back the tree sent to the Trash last.
+#[tauri::command]
+async fn restore_trashed_tree(engine: State<'_, Engine>) -> Reply<SpaceStatus> {
+    blocking(&engine, |engine| engine.restore_trashed_tree()).await
+}
+
+/// The folders of the space that are not in the library.
+#[tauri::command]
+async fn folder_offers(engine: State<'_, Engine>) -> Reply<Vec<FolderOffer>> {
+    blocking(&engine, |engine| engine.folder_offers()).await
+}
+
+/// What a folder picked anywhere on the computer is, and what the Finder calls the place it is in.
+#[tauri::command]
+async fn look_at_folder(engine: State<'_, Engine>, folder: String) -> Reply<PickedFolder> {
+    blocking(&engine, move |engine| {
+        let mut picked = engine.look_at_folder(&folder)?;
+        picked.place = trash::called(&picked.place);
+        Ok(picked)
+    })
+    .await
+}
+
+/// Brings a folder from somewhere else on the computer into the space.
+#[tauri::command]
+async fn bring_folder(
+    engine: State<'_, Engine>,
+    folder: String,
+    how: ComeIn,
+) -> Reply<FolderOffer> {
+    blocking(&engine, move |engine| engine.bring_folder(&folder, how)).await
+}
+
+/// Adds to the library a folder of the space that is a tree already.
+#[tauri::command]
+async fn add_tree(engine: State<'_, Engine>, folder: String) -> Reply<SpaceStatus> {
+    blocking(&engine, move |engine| engine.add_tree(&folder)).await
 }
 
 /// Starts keeping versions of the space, after the author pressed «Permitir».

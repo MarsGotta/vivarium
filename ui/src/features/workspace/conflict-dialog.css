@@ -19,12 +19,12 @@ ki-dialog {
   --ki-dialog-heading-line-height: 22px;
   --ki-dialog-heading-font-weight: 600;
   --ki-dialog-heading-padding-block-start: 20px;
-  --ki-dialog-heading-padding-block-end: 12px;
+  --ki-dialog-heading-padding-block-end: 6px;
   --ki-dialog-heading-padding-inline: 20px;
   --ki-dialog-body-padding-block-start: 0;
   --ki-dialog-body-padding-block-end: 0;
   --ki-dialog-body-padding-inline: 20px;
-  --ki-dialog-footer-padding-block-start: 12px;
+  --ki-dialog-footer-padding-block-start: 14px;
   --ki-dialog-footer-padding-block-end: 20px;
   --ki-dialog-footer-padding-inline: 20px;
   --ki-dialog-gap: 6px;
@@ -32,8 +32,19 @@ ki-dialog {
   font-family: var(--vv-font-ui);
 }
 
-ki-dialog::part(heading) {
+ki-dialog::part(heading),
+ki-dialog::part(body) {
   text-align: start;
+}
+
+ki-dialog::part(body) {
+  font-weight: 400;
+}
+
+/* Kimen lines the footer up at its end; here the choices start under the words they answer. */
+ki-dialog > .actions {
+  flex: 1;
+  margin: 0;
 }
 
 ki-dialog .versions {

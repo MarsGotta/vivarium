@@ -4,56 +4,56 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { INDEX } from '../support/mentions.mjs';
-import { authorFiles, BROKEN, metricsFixture, openHealth, openMetrics, TARGET, TONE } from '../support/metrics.mjs';
+import { authorFiles, BROKEN, choosePart, gridNames, metricsFixture, openHealth, openMetrics, TARGET, TONE } from '../support/metrics.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { text } from '../support/space.mjs';
 import { inMaps, write } from '../support/maps.mjs';
 import { eventually, openView, page, typeAtEnd, backToEditor } from '../support/ui.mjs';
 
-async function table(browser, label) {
-  return eventually(() => browser.execute((label) => {
-    const table = document.querySelector(`main [role=table][aria-label="${label}"]`);
-    return table && [...table.querySelectorAll('[role=row]')].map((row) => row.innerText.trim());
-  }, label), (rows) => rows?.length > 1, { message: label });
-}
+/** How many parts the row of a root names it in. */
+const namedIn = (browser, name) => browser.execute((name) => {
+  const head = [...document.querySelectorAll('vv-metrics-grid .name')].find((item) => item.textContent.trim() === name);
+  return head ? head.parentElement.querySelectorAll('.square i:not([data-v="0"])').length : null;
+}, name);
 
-test('metrics-1 · an object with no later mention is listed until it returns', async (t) => {
+// E72, Metricas.dc.html: «La historia» is a grid of written parts; the planted table and its cards give way to it.
+test('metrics-1 · E72 · an object with no later mention is named in one part until it returns', async (t) => {
   const { browser, space } = await metricsFixture(t);
   await openMetrics(browser);
-  const roots = await table(browser, 'Menciones por raíz');
-  assert.match(roots.find((row) => row.includes('La brújula')), /La brújula\s+1\s+Ep\. 3 · Cap\. 4/);
-  const planted = () => browser.execute(() => [...document.querySelectorAll('main section')]
-    .find((section) => section.textContent.includes('Plantados que no han vuelto'))?.innerText);
-  assert.match(await planted(), /La brújula · desde Capítulo 4\s+Objeto con 1 mención/);
-  // Owner decision of 2026-12-11: the drawn cards are shown when the index already has what they need.
-  const cards = await browser.execute(() => [...document.querySelectorAll('vv-metric-cards h2')].map((heading) => heading.textContent.trim()));
-  assert.deepEqual(cards, ['Llevan tiempo sin aparecer', 'Plantados que no han vuelto', 'Quién coincide con quién']);
-  assert.match(await page(browser, 'shownText', 'editor'), /Menciones por nombre y alias/);
+  await eventually(() => namedIn(browser, 'La brújula'), (parts) => parts === 1, { message: 'the object named in one part' });
   const source = text(space, PART_2);
   await backToEditor(browser);
   await typeAtEnd(browser, -1, ' La brújula volvió.', { gap: 0 });
   await openMetrics(browser);
-  await eventually(planted, (value) => value && !value.includes('La brújula'), { message: 'the object to return in the draft' });
+  await eventually(() => namedIn(browser, 'La brújula'), (parts) => parts === 2, { message: 'the object to return in the draft' });
   assert.equal(text(space, PART_2), source, 'the draft is counted before autosave');
   await eventually(() => text(space, PART_2), (saved) => saved.includes('La brújula volvió.'));
   writeFileSync(path.join(space, PART_2), source);
-  await eventually(planted, (value) => value?.includes('La brújula'), { message: 'the external edit to reach the index' });
+  await eventually(() => namedIn(browser, 'La brújula'), (parts) => parts === 1, { message: 'the external edit to reach the index' });
 });
 
-test('metrics-2 and metrics-5 · craft is descriptive and survives a cache rebuild without changing the work', async (t) => {
+const writing = (browser) => eventually(() => browser.execute(() => {
+  const view = document.querySelector('vv-metrics-writing main');
+  return view?.querySelector('.bars') ? view.innerText.replace(/\s+/g, ' ').trim() : null;
+}), Boolean, { message: '«La escritura»' });
+
+// E72, MetricasOficio.dc.html: the craft table gives way to the page of one part.
+test('metrics-2 and metrics-5 · E72 · the writing is descriptive and survives a cache rebuild without changing the work', async (t) => {
   const fixture = await metricsFixture(t, { problems: true });
   const { before } = fixture;
   await openMetrics(fixture.browser, true);
-  const craft = await table(fixture.browser, 'Oficio por parte');
-  const current = craft.find((row) => row.includes('Cap. 5 · Parte (II)'));
-  assert.match(current, /1 min\s+40 %\s+«corre» ×2/);
-  assert.equal(await fixture.browser.execute(() => document.querySelector('main [aria-label="Longitud de las frases"]') !== null), true);
-  assert.ok(!craft.some((row) => /puntuación|objetivo|comparación/i.test(row)));
+  await choosePart(fixture.browser, '(II)');
+  const craft = await writing(fixture.browser);
+  assert.match(craft, /2 párrafos/);
+  assert.match(craft, /50 % de diálogo/);
+  assert.match(craft, /«corre» · 2/);
+  assert.doesNotMatch(craft, /puntuación|objetivo|comparación/i);
   const health = await openHealth(fixture.browser);
   assert.deepEqual(authorFiles(fixture.space), before);
   const browser = await fixture.rebuild(INDEX);
   await openMetrics(browser, true);
-  assert.deepEqual(await table(browser, 'Oficio por parte'), craft);
+  await choosePart(browser, '(II)');
+  assert.equal(await writing(browser), craft);
   assert.equal(await openHealth(browser), health);
   assert.deepEqual(authorFiles(fixture.space), before);
   assert.equal(fixture.fake.saw('pid'), false);
@@ -96,9 +96,8 @@ test('metrics-3 and metrics-4 · the health dot names each issue in plain words,
 // secrets, objects, places. The lateral of Raíces keeps the kit's own order.
 test('metrics-6 · the roots of the page are listed people first, then secrets, objects and places', () => inMaps(async (browser) => {
   await openView(browser, 'Métricas');
-  const roots = await table(browser, 'Menciones por raíz');
-  const names = roots.slice(1).map((row) => row.split('\n')[0].trim());
+  const names = await eventually(() => gridNames(browser), (found) => found.length > 3, { message: 'the rows' });
   const at = (name) => names.indexOf(name);
   assert.ok([at('Nora Vance'), at('Iris'), at('Theo')].every((place) => place >= 0 && place < at('Las cartas')), `people first: ${names.join(' | ')}`);
   assert.ok(at('Las cartas') < at('La campana') && at('La campana') < at('Casa de Nora'), `secret, object, place: ${names.join(' | ')}`);
-}, undefined, (space) => write(space, 'tidewater/branches/ep3-harvest-festival/ch-05-iris/part-3.md', 'type: Branch\nx-vivarium-level: part\nx-vivarium-order: 3\nstatus: stable', 'Nora volvió a Casa de Nora.')));
+}, undefined, (space) => write(space, 'tidewater/branches/ep3-harvest-festival/ch-05-iris/part-3.md', 'type: Branch\nx-vivarium-level: part\nx-vivarium-order: 3\nstatus: stable', 'Nora volvió a Casa de Nora. Theo oyó La campana.')));

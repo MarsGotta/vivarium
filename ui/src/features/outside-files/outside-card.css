@@ -1,0 +1,39 @@
+/* CambiosFuera: the card stands over the foot of the centre, 24 from its edges, and the line it leaves, 20 from the foot. */
+:host {
+  position: absolute;
+  left: 24px;
+  bottom: 24px;
+  z-index: 20;
+  max-width: calc(100% - 48px);
+}
+
+.vv-cf {
+  width: 400px;
+  max-width: 100%;
+}
+
+.said {
+  flex: 1;
+  min-width: 0;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 8px;
+}
+
+.foot vv-outside-actions {
+  display: contents;
+}
+
+.alone {
+  flex-basis: 100%;
+  margin-left: -18px;
+}
+
+.line {
+  position: relative;
+  bottom: -4px;
+}

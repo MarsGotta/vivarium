@@ -3,13 +3,18 @@ import { KiEmptyState } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { Timeline } from '../../engine/bindings';
 import { bandLabel, dayLayout, partMarker } from '../../rules/timeline-days';
+import type { TimelineTips } from '../../rules/timeline-tips';
+import type { TipText } from '../../rules/tip';
+import { Opens } from '../../shared/opens';
+import { Tip } from '../../shared/tip';
 import { TimelineCards } from './cards';
+import type { Selection } from './selection';
 
 /** The chronology as PropCronologia draws it: a day axis with the episodes, the parts and the threads, and the open part marked. */
 @Component({
   selector: 'vv-timeline-days',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiEmptyState, TimelineCards],
+  imports: [KiEmptyState, Opens, TimelineCards, Tip],
   templateUrl: './days.html',
   styleUrl: './days.css',
 })
@@ -17,6 +22,10 @@ export class TimelineDays {
   readonly view = input.required<Timeline>();
   /** The part open in the editor, when one is. */
   readonly current = input<string | null>(null);
+  readonly tips = input.required<TimelineTips>();
+  readonly selection = input<Selection | null>(null);
+  /** One click shows the detail at the right; opening is a double click, or the detail's own button. */
+  readonly picked = output<Selection>();
   readonly openPart = output<string>();
   readonly openRoot = output<string>();
   protected readonly copy = es.timeline;
@@ -35,6 +44,20 @@ export class TimelineDays {
       const element = this.axis()?.nativeElement;
       if (element) watch.observe(element);
     });
+  }
+
+  protected chosen(kind: Selection['kind'], id: string): boolean {
+    return this.selection()?.kind === kind && this.selection()?.id === id;
+  }
+
+  protected eventTip(root: string): TipText | null {
+    const event = this.view().events.find((item) => item.root.id === root);
+    return event ? this.tips().event(event) : null;
+  }
+
+  protected threadTip(root: string): TipText | null {
+    const thread = this.view().threads.find((item) => item.root.id === root);
+    return thread ? this.tips().thread(thread) : null;
   }
 
   /** «2 · Santa Clarisa» when the band holds it, else «2»; the whole name stays in the band's title. */

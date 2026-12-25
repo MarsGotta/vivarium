@@ -1,5 +1,6 @@
 // Raíces: the list of the roots of the open work, as the Mac's navigator groups them, drawn by the iPhone's tab and the iPad's sidebar.
-import type { CanonDocument, RootCatalogue, RootSummary, WorkDocument, WorkView } from '@engine/bindings';
+import { es } from '../../../ui/src/copy/es';
+import type { CanonDocument, RootCatalogue, RootSummary, WorkView } from '@engine/bindings';
 import { openByDefault, rootGroups } from '@ui/rules/roots';
 import { fill } from '@ui/copy/es';
 
@@ -32,22 +33,13 @@ export interface TypeRow {
 }
 
 export interface ViewRow {
-  readonly id: 'map' | 'chronology' | 'canon';
+  readonly id: 'map' | 'chronology' | 'knows' | 'canon';
   readonly label: string;
   readonly icon: string;
   readonly meta: string | null;
 }
 
-export interface WorkDocRow {
-  readonly id: string;
-  /** Which document it is: its page opens from this, with Raíces as the way back. */
-  readonly kind: 'zeed' | 'tone';
-  readonly name: string;
-  readonly icon: string;
-}
-
 export interface RootsListModel {
-  readonly docs: readonly WorkDocRow[];
   readonly views: readonly ViewRow[];
   readonly types: readonly TypeRow[];
 }
@@ -58,17 +50,6 @@ export function canonCount(documents: readonly CanonDocument[]): string | null {
   const coded = documents.every((document) => /^\s*[ts]\d{1,2}\s*[ex]\d{1,3}\s*$/iu.test(document.title));
   const noun = coded ? ['episodio', 'episodios'] : ['documento', 'documentos'];
   return `${documents.length} ${documents.length === 1 ? noun[0] : noun[1]}`;
-}
-
-function docsOf(view: WorkView | undefined): WorkDocRow[] {
-  const own: Readonly<Record<string, { name: string; icon: string }>> = {
-    zeed: { name: 'Semilla', icon: 'sprout' },
-    tone: { name: 'Tono', icon: 'audio-lines' },
-  };
-  return (view?.documents ?? []).flatMap((document: WorkDocument) => {
-    const kind = own[document.kind];
-    return kind ? [{ id: document.id, kind: document.kind as 'zeed' | 'tone', name: document.name ?? kind.name, icon: kind.icon }] : [];
-  });
 }
 
 export function rootsList(catalogue: RootCatalogue, view: WorkView | undefined, canon: readonly CanonDocument[], query = ''): RootsListModel {
@@ -88,12 +69,12 @@ export function rootsList(catalogue: RootCatalogue, view: WorkView | undefined, 
   });
   const searching = query.trim() !== '';
   return {
-    docs: searching ? [] : docsOf(view),
     views: searching
       ? []
       : [
           { id: 'map', label: words.mapTitle, icon: 'waypoints', meta: null },
           ...(view?.storyTime ? [{ id: 'chronology' as const, label: words.chronologyTitle, icon: 'calendar-range', meta: null }] : []),
+          { id: 'knows', label: es.whoKnows.title, icon: 'key-round', meta: null },
           { id: 'canon', label: words.canonTitle, icon: 'tv', meta: canonCount(canon) },
         ],
     types,
@@ -108,9 +89,4 @@ export function typePlural(catalogue: RootCatalogue, root: RootSummary): string 
 /** «1 escena en común» / «14 escenas juntas». */
 export function scenesTogether(count: number): string {
   return fill(count === 1 ? words.card.scenesTogether.one : words.card.scenesTogether.many, { count: String(count) });
-}
-
-/** The route of one of the work's documents opened from Raíces: `from=raices` makes the way back in its bar say «Raíces». */
-export function documentRoute(workId: string, kind: 'zeed' | 'tone'): { pathname: '/documento'; params: { doc: string; work: string; from: 'raices' } } {
-  return { pathname: '/documento', params: { doc: kind, work: workId, from: 'raices' } };
 }

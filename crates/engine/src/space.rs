@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use ts_rs::TS;
-use vivarium_core::{Kit, Status, field, split};
+use vivarium_core::{Kit, Status, TreeArchived, field, split};
 
 use crate::kit::form_name;
 use crate::store::{self, Directory, Store};
@@ -177,6 +177,8 @@ pub(crate) fn summary(folder: &Path, default: &Kit) -> Option<WorkSummary> {
     let next_planned = next_planned(&nodes, &work_kit);
     let (following, followed) = resumed(folder, &nodes, &work_kit).unzip();
     let outline = outline(&nodes);
+    let state = vivarium_core::TreeState::read(front);
+    let archived = vivarium_core::tree_archived(front);
     Some(WorkSummary {
         title: field(front, "title").unwrap_or_else(|| id.clone()),
         id,
@@ -187,9 +189,16 @@ pub(crate) fn summary(folder: &Path, default: &Kit) -> Option<WorkSummary> {
             .and_then(|folder| crate::roots::where_we_are_prose(&folder))
             .and_then(|body| where_we_are_line(&body, &work_kit.bring_in.retired.months)),
         missing: false,
-        changed_outside: false,
         next_planned,
         deliveries: deliveries(&nodes, &work_kit),
+        begun: state.is_none() && holds_text(folder, &nodes),
+        state: state.map(Into::into),
+        archived: archived != TreeArchived::No,
+        archived_on: match archived {
+            TreeArchived::Yes(day) => day,
+            TreeArchived::No => None,
+        },
+        branches: outermost(&work_kit),
         outline,
         following,
         followed,
@@ -200,6 +209,13 @@ pub(crate) fn summary(folder: &Path, default: &Kit) -> Option<WorkSummary> {
 /// When the author was last in the work: the time its index cache was last written, which opening the work or writing
 /// in it does and nothing else. The cache is the space's own and outside the versions; none when it was never made.
 fn last_opened(folder: &Path) -> Option<u32> {
+    last_here(folder)
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .and_then(|elapsed| u32::try_from(elapsed.as_secs()).ok())
+}
+
+/// The same moment as the file system tells it.
+pub(crate) fn last_here(folder: &Path) -> Option<std::time::SystemTime> {
     ["index.sqlite", "index.sqlite-wal"]
         .iter()
         .filter_map(|name| {
@@ -209,8 +225,6 @@ fn last_opened(folder: &Path) -> Option<u32> {
                 .ok()
         })
         .max()
-        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
-        .and_then(|elapsed| u32::try_from(elapsed.as_secs()).ok())
 }
 
 /// What the template of "Dónde estamos" says about the file itself, which is not something the author wrote.
@@ -292,6 +306,32 @@ fn first_written_line(body: &str) -> Option<String> {
         return Some(line.to_owned());
     }
     None
+}
+
+/// Whether one of the branches holds text of the author's.
+fn holds_text(folder: &Path, nodes: &[Node]) -> bool {
+    nodes.iter().filter(|node| node.dir.is_none()).any(|node| {
+        fs::read_to_string(folder.join(&node.id))
+            .is_ok_and(|source| !split(&source).body.trim().is_empty())
+    })
+}
+
+/// What the outermost branches of a tree of this kit and form are called, in the plural.
+fn outermost(kit: &Kit) -> Option<String> {
+    let id = kit.top_types.first()?;
+    kit.node_type(id).map(|kind| kind.plural.clone())
+}
+
+/// How many texts the tree holds, with the noun of the branches that hold them: «2 partes».
+pub(crate) fn texts_line(nodes: &[Node]) -> Option<String> {
+    let leaves: Vec<_> = nodes.iter().filter(|node| node.dir.is_none()).collect();
+    let first = leaves.first()?;
+    let noun = if leaves.len() == 1 {
+        &first.level.noun
+    } else {
+        &first.level.plural
+    };
+    Some(format!("{} {noun}", leaves.len()))
 }
 
 /// The count of branches in the outermost level, with that level's noun.

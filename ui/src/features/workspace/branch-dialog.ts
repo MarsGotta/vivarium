@@ -6,12 +6,13 @@ import { labelInSentence } from '../../rules/phrases';
 import { pieceCount } from '../../rules/tree';
 import { BranchDialogs, type BranchDialogKind } from '../../state/branch-dialogs';
 import { WorkStore } from '../../state/work.store';
+import { Waits } from '../../shared/waits';
 
 /** The three questions a branch asks of the author: its name, whether to archive it, and the name of a version. */
 @Component({
   selector: 'vv-branch-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiInput, KiOption, KiSelect],
+  imports: [KiButton, KiInput, KiOption, KiSelect, Waits],
   templateUrl: './branch-dialog.html',
   styleUrl: './branch-dialog.css',
 })

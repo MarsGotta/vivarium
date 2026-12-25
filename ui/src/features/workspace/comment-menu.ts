@@ -3,6 +3,7 @@ import { KiButton, KiDialog, KiDivider, KiIcon, KiIconButton, KiMenu, KiMenuItem
 import { es } from '../../copy/es';
 import type { CommentCard as Card } from '../../engine/bindings';
 import { CommentsStore } from '../../state/comments.store';
+import { Waits } from '../../shared/waits';
 
 /**
  * A comment's overflow menu, as EstadosRevision draws it: go to the fragment, copy the quote, mark it resolved, and
@@ -11,7 +12,7 @@ import { CommentsStore } from '../../state/comments.store';
 @Component({
   selector: 'vv-comment-menu',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiDialog, KiDivider, KiIcon, KiIconButton, KiMenu, KiMenuItem],
+  imports: [KiButton, KiDialog, KiDivider, KiIcon, KiIconButton, KiMenu, KiMenuItem, Waits],
   templateUrl: './comment-menu.html',
   host: { style: 'display: contents' },
 })

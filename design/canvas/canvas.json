@@ -43,7 +43,11 @@
       "name": "7 · Modo oscuro"
     },
     {
-      "id": "documentos",
+      "id": "prop",
+      "name": "8 · Cuaderno y Métricas"
+    },
+    {
+      "id": "docs",
       "name": "9 · Documentos de la obra"
     }
   ],
@@ -52,8 +56,8 @@
       "x": 0,
       "y": 0,
       "w": 1440,
-      "h": 1840,
-      "title": "Índice de escenarios E01–E50",
+      "h": 2240,
+      "title": "Índice de escenarios E01–E84",
       "page": "fund"
     },
     "Fundamentos.dc.html": {
@@ -131,43 +135,44 @@
       "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "1 · Biblioteca con un árbol",
+      "title": "1 · Biblioteca",
       "page": "biblioteca",
-      "expand": "fill"
+      "expand": "fill",
+      "is_interactive": true
     },
     "NuevaObra.dc.html": {
-      "x": 1520,
-      "y": 0,
-      "w": 1440,
-      "h": 900,
-      "title": "2a · Nuevo árbol, paso 1",
-      "page": "biblioteca",
-      "expand": "fill"
-    },
-    "NuevaObraConversacion.dc.html": {
-      "x": 3040,
-      "y": 0,
-      "w": 1440,
-      "h": 900,
-      "title": "2b · Nuevo árbol, conversación",
-      "page": "biblioteca",
-      "expand": "fill"
-    },
-    "TraerObra.dc.html": {
-      "x": 4560,
-      "y": 0,
-      "w": 1440,
-      "h": 900,
-      "title": "3a · Traer un árbol, plan",
-      "page": "biblioteca",
-      "expand": "fill"
-    },
-    "TraerObraPropuesta.dc.html": {
       "x": 6080,
       "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "3b · Traer un árbol, propuesta por grupos",
+      "title": "5a · Nuevo árbol, paso 1",
+      "page": "biblioteca",
+      "expand": "fill"
+    },
+    "NuevaObraConversacion.dc.html": {
+      "x": 7600,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "5b · Nuevo árbol, conversación",
+      "page": "biblioteca",
+      "expand": "fill"
+    },
+    "TraerObra.dc.html": {
+      "x": 10640,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "6b · Importar un árbol, plan",
+      "page": "biblioteca",
+      "expand": "fill"
+    },
+    "TraerObraPropuesta.dc.html": {
+      "x": 12160,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "6c · Importar un árbol, propuesta por grupos",
       "page": "biblioteca",
       "expand": "fill"
     },
@@ -175,7 +180,7 @@
       "x": 0,
       "y": 1320,
       "w": 1440,
-      "h": 1360,
+      "h": 1120,
       "title": "Estados · biblioteca y nuevo árbol",
       "page": "biblioteca"
     },
@@ -184,7 +189,7 @@
       "y": 1320,
       "w": 1440,
       "h": 1360,
-      "title": "Estados · traer un árbol",
+      "title": "Estados · importar un árbol",
       "page": "biblioteca"
     },
     "Retomar.dc.html": {
@@ -193,15 +198,6 @@
       "w": 1440,
       "h": 900,
       "title": "1 · Retomar el árbol",
-      "page": "escribir",
-      "expand": "fill"
-    },
-    "RetomarLargo.dc.html": {
-      "x": 9120,
-      "y": 1320,
-      "w": 1440,
-      "h": 900,
-      "title": "1 · Retomar el árbol, con un texto largo",
       "page": "escribir",
       "expand": "fill"
     },
@@ -224,38 +220,38 @@
       "expand": "fill"
     },
     "Chat.dc.html": {
-      "x": 4560,
-      "y": 0,
-      "w": 1440,
-      "h": 900,
-      "title": "4 · Chat en el panel de 340",
-      "page": "escribir",
-      "expand": "fill"
-    },
-    "Borrador.dc.html": {
       "x": 6080,
       "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "5 · Borrador de la IA",
+      "title": "5 · Chat, con el panel ensanchado",
+      "page": "escribir",
+      "expand": "fill"
+    },
+    "Borrador.dc.html": {
+      "x": 10640,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "8 · Borrador de la IA",
       "page": "escribir",
       "expand": "fill"
     },
     "Versiones.dc.html": {
-      "x": 7600,
+      "x": 12160,
       "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "6 · Leer una versión",
+      "title": "9 · Leer una versión",
       "page": "escribir",
       "expand": "fill"
     },
     "SinIA.dc.html": {
-      "x": 9120,
+      "x": 13680,
       "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "7 · Escribir sin IA",
+      "title": "10 · Escribir sin IA",
       "page": "escribir",
       "expand": "fill"
     },
@@ -263,7 +259,7 @@
       "x": 0,
       "y": 1320,
       "w": 1440,
-      "h": 2400,
+      "h": 1980,
       "title": "Desplegables · escritura",
       "page": "escribir"
     },
@@ -271,7 +267,7 @@
       "x": 1520,
       "y": 1320,
       "w": 1440,
-      "h": 2020,
+      "h": 1660,
       "title": "Estados · editor, borrador y salud",
       "page": "escribir"
     },
@@ -279,43 +275,34 @@
       "x": 3040,
       "y": 1320,
       "w": 1440,
-      "h": 1800,
+      "h": 1380,
       "title": "Estados · chat",
       "page": "escribir"
     },
     "Revision.dc.html": {
-      "x": 0,
-      "y": 0,
-      "w": 1440,
-      "h": 900,
-      "title": "1 · Revisión y comentarios",
-      "page": "revisar",
-      "expand": "fill"
-    },
-    "Comprobar.dc.html": {
       "x": 1520,
       "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "2 · Comprobar en el panel",
+      "title": "2 · Lo que encontró: comentarios",
       "page": "revisar",
       "expand": "fill"
     },
     "Publicar.dc.html": {
-      "x": 3040,
+      "x": 7600,
       "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "3 · Marcar como publicada",
+      "title": "4 · Marcar como publicada",
       "page": "revisar",
       "expand": "fill"
     },
     "Cierre.dc.html": {
-      "x": 4560,
+      "x": 9120,
       "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "4 · Cierre de ciclo",
+      "title": "5 · Cierre de ciclo",
       "page": "revisar",
       "expand": "fill"
     },
@@ -323,8 +310,8 @@
       "x": 0,
       "y": 1320,
       "w": 1440,
-      "h": 2200,
-      "title": "Estados · revisión, comentarios y comprobación",
+      "h": 3000,
+      "title": "Estados · Revisar y comentarios",
       "page": "revisar"
     },
     "Raiz.dc.html": {
@@ -332,60 +319,61 @@
       "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "1 · Una raíz",
+      "title": "1 · Un personaje",
       "page": "raices",
       "expand": "fill"
     },
     "RaizNueva.dc.html": {
-      "x": 1520,
-      "y": 0,
-      "w": 1440,
-      "h": 900,
-      "title": "2 · Nueva raíz desde plantilla",
-      "page": "raices",
-      "expand": "fill"
-    },
-    "RaizRenombrar.dc.html": {
-      "x": 3040,
-      "y": 0,
-      "w": 1440,
-      "h": 900,
-      "title": "3 · Raíz renombrada",
-      "page": "raices",
-      "expand": "fill"
-    },
-    "Mapa.dc.html": {
       "x": 4560,
       "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "4 · Mapa general",
+      "title": "4 · Nueva raíz desde plantilla",
       "page": "raices",
       "expand": "fill"
     },
-    "MapaCapitulo.dc.html": {
+    "RaizRenombrar.dc.html": {
       "x": 6080,
       "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "5 · Mapa de un capítulo",
+      "title": "5 · Raíz renombrada",
       "page": "raices",
       "expand": "fill"
     },
-    "Metricas.dc.html": {
+    "Mapa.dc.html": {
       "x": 7600,
       "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "6 · Métricas",
+      "title": "6 · Mapa alrededor de una raíz",
       "page": "raices",
       "expand": "fill"
+    },
+    "MapaCapitulo.dc.html": {
+      "x": 9120,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "7 · Mapa de un capítulo",
+      "page": "raices",
+      "expand": "fill"
+    },
+    "Metricas.dc.html": {
+      "x": 4560,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "4 · Métricas: la historia",
+      "page": "prop",
+      "expand": "fill",
+      "is_interactive": true
     },
     "MenusRaices.dc.html": {
       "x": 0,
       "y": 1320,
       "w": 1440,
-      "h": 1700,
+      "h": 1100,
       "title": "Desplegables · raíces y mapa",
       "page": "raices"
     },
@@ -393,7 +381,7 @@
       "x": 1520,
       "y": 1320,
       "w": 1440,
-      "h": 2060,
+      "h": 1700,
       "title": "Estados · raíces, mapa y métricas",
       "page": "raices"
     },
@@ -407,81 +395,48 @@
       "expand": "fill"
     },
     "Ajustes.dc.html": {
-      "x": 1520,
+      "x": 6080,
       "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "2 · Ajustes: modelos y salud",
+      "title": "5 · Ajustes: modelos y salud",
       "page": "autora",
       "expand": "fill"
     },
     "AjustesSecciones.dc.html": {
-      "x": 3040,
-      "y": 0,
+      "x": 1520,
+      "y": 1320,
       "w": 1440,
-      "h": 2400,
-      "title": "3 · Ajustes: el resto de secciones",
+      "h": 1920,
+      "title": "Ajustes: el resto de secciones",
       "page": "autora"
-    },
-    "BarraTitulo.dc.html": {
-      "x": 3040,
-      "y": 0,
-      "w": 1440,
-      "h": 52,
-      "title": "Componente · Barra de título",
-      "page": "fund",
-      "expand": "fill"
-    },
-    "BarraEstado.dc.html": {
-      "x": 3040,
-      "y": 172,
-      "w": 1440,
-      "h": 32,
-      "title": "Componente · Barra de estado",
-      "page": "fund",
-      "expand": "fill"
-    },
-    "Navegador.dc.html": {
-      "x": 3040,
-      "y": 324,
-      "w": 264,
-      "h": 816,
-      "title": "Componente · Navegador",
-      "page": "fund"
     },
     "EstadosNavegador.dc.html": {
       "x": 4560,
       "y": 1320,
       "w": 1440,
       "h": 1340,
-      "title": "Estados · navegador: añadir, agrupar y reordenar",
+      "title": "Estados · lateral: añadir, agrupar y reordenar",
       "page": "escribir"
     },
     "Escuchar.dc.html": {
-      "x": 10640,
+      "x": 15200,
       "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "8 · Escuchar la parte",
+      "title": "11 · Escuchar la parte",
       "page": "escribir",
       "expand": "fill"
     },
     "MetricasOficio.dc.html": {
-      "x": 9120,
+      "x": 6080,
       "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "7 · Métricas: oficio por parte",
-      "page": "raices",
-      "expand": "fill"
-    },
-    "EstadosContinuidad.dc.html": {
-      "x": 12160,
-      "y": 0,
-      "w": 1440,
-      "h": 1180,
-      "title": "Estados · continuidad: exportar la voz",
-      "page": "autora"
+      "title": "5 · Métricas: la escritura",
+      "page": "prop",
+      "expand": "fill",
+      "is_interactive": true
     },
     "EstadosOficio.dc.html": {
       "x": 6080,
@@ -563,86 +518,78 @@
     },
     "OscuroBiblioteca.dc.html": {
       "x": 0,
-      "y": 3560,
+      "y": 3640,
       "w": 1440,
       "h": 900,
-      "title": "1 · Biblioteca con un árbol · oscuro",
+      "title": "1 · Biblioteca · oscuro",
       "page": "oscuro",
-      "expand": "fill"
+      "expand": "fill",
+      "is_interactive": true
     },
     "OscuroNuevaObra.dc.html": {
-      "x": 1520,
-      "y": 3560,
+      "x": 6080,
+      "y": 3640,
       "w": 1440,
       "h": 900,
-      "title": "2a · Nuevo árbol, paso 1 · oscuro",
+      "title": "5a · Nuevo árbol, paso 1 · oscuro",
       "page": "oscuro",
       "expand": "fill"
     },
     "OscuroNuevaObraConversacion.dc.html": {
-      "x": 3040,
-      "y": 3560,
+      "x": 7600,
+      "y": 3640,
       "w": 1440,
       "h": 900,
-      "title": "2b · Nuevo árbol, conversación · oscuro",
+      "title": "5b · Nuevo árbol, conversación · oscuro",
       "page": "oscuro",
       "expand": "fill"
     },
     "OscuroTraerObra.dc.html": {
-      "x": 4560,
-      "y": 3560,
+      "x": 10640,
+      "y": 3640,
       "w": 1440,
       "h": 900,
-      "title": "3a · Traer un árbol, plan · oscuro",
+      "title": "6b · Importar un árbol, plan · oscuro",
       "page": "oscuro",
       "expand": "fill"
     },
     "OscuroTraerObraPropuesta.dc.html": {
-      "x": 6080,
-      "y": 3560,
+      "x": 12160,
+      "y": 3640,
       "w": 1440,
       "h": 900,
-      "title": "3b · Traer un árbol, propuesta por grupos · oscuro",
+      "title": "6c · Importar un árbol, propuesta por grupos · oscuro",
       "page": "oscuro",
       "expand": "fill"
     },
     "OscuroEstadosBiblioteca.dc.html": {
-      "x": 7600,
-      "y": 3560,
+      "x": 13680,
+      "y": 3640,
       "w": 1440,
-      "h": 1360,
+      "h": 1120,
       "title": "Estados · biblioteca y nuevo árbol · oscuro",
       "page": "oscuro"
     },
     "OscuroEstadosMigracion.dc.html": {
-      "x": 9120,
-      "y": 3560,
+      "x": 15200,
+      "y": 3640,
       "w": 1440,
       "h": 1360,
-      "title": "Estados · traer un árbol · oscuro",
+      "title": "Estados · importar un árbol · oscuro",
       "page": "oscuro"
     },
     "OscuroRetomar.dc.html": {
       "x": 0,
-      "y": 5340,
+      "y": 5956,
       "w": 1440,
       "h": 900,
       "title": "1 · Retomar el árbol · oscuro",
       "page": "oscuro",
       "expand": "fill"
     },
-    "OscuroRetomarLargo.dc.html": {
-      "x": 21280,
-      "y": 5340,
-      "w": 1440,
-      "h": 900,
-      "title": "1 · Retomar el árbol, con un texto largo · oscuro",
-      "page": "oscuro",
-      "expand": "fill"
-    },
     "OscuroMain.dc.html": {
       "x": 1520,
-      "y": 5340,
+      "y": 5956,
       "w": 1440,
       "h": 900,
       "title": "2 · Escribir con el chat · oscuro",
@@ -651,7 +598,7 @@
     },
     "OscuroFoco.dc.html": {
       "x": 3040,
-      "y": 5340,
+      "y": 5956,
       "w": 1440,
       "h": 900,
       "title": "3 · Modo foco · oscuro",
@@ -659,224 +606,209 @@
       "expand": "fill"
     },
     "OscuroChat.dc.html": {
-      "x": 4560,
-      "y": 5340,
+      "x": 6080,
+      "y": 5956,
       "w": 1440,
       "h": 900,
-      "title": "4 · Chat ampliado · oscuro",
+      "title": "5 · Chat, con el panel ensanchado · oscuro",
       "page": "oscuro",
       "expand": "fill"
     },
     "OscuroBorrador.dc.html": {
-      "x": 6080,
-      "y": 5340,
+      "x": 10640,
+      "y": 5956,
       "w": 1440,
       "h": 900,
-      "title": "5 · Borrador de la IA · oscuro",
+      "title": "8 · Borrador de la IA · oscuro",
       "page": "oscuro",
       "expand": "fill"
     },
     "OscuroVersiones.dc.html": {
-      "x": 7600,
-      "y": 5340,
+      "x": 12160,
+      "y": 5956,
       "w": 1440,
       "h": 900,
-      "title": "6 · Leer una versión · oscuro",
+      "title": "9 · Leer una versión · oscuro",
       "page": "oscuro",
       "expand": "fill"
     },
     "OscuroSinIA.dc.html": {
-      "x": 9120,
-      "y": 5340,
+      "x": 13680,
+      "y": 5956,
       "w": 1440,
       "h": 900,
-      "title": "7 · Escribir sin IA · oscuro",
+      "title": "10 · Escribir sin IA · oscuro",
       "page": "oscuro",
       "expand": "fill"
     },
     "OscuroEscuchar.dc.html": {
-      "x": 10640,
-      "y": 5340,
+      "x": 15200,
+      "y": 5956,
       "w": 1440,
       "h": 900,
-      "title": "8 · Escuchar la parte · oscuro",
+      "title": "11 · Escuchar la parte · oscuro",
       "page": "oscuro",
       "expand": "fill"
     },
     "OscuroMenusEscribir.dc.html": {
-      "x": 12160,
-      "y": 5340,
+      "x": 21280,
+      "y": 5956,
       "w": 1440,
-      "h": 2400,
+      "h": 1980,
       "title": "Desplegables · escritura · oscuro",
       "page": "oscuro"
     },
     "OscuroEstadosEditor.dc.html": {
-      "x": 13680,
-      "y": 5340,
+      "x": 22800,
+      "y": 5956,
       "w": 1440,
-      "h": 2020,
+      "h": 1660,
       "title": "Estados · editor, borrador y salud · oscuro",
       "page": "oscuro"
     },
     "OscuroEstadosChat.dc.html": {
-      "x": 15200,
-      "y": 5340,
+      "x": 24320,
+      "y": 5956,
       "w": 1440,
-      "h": 1800,
+      "h": 1380,
       "title": "Estados · chat · oscuro",
       "page": "oscuro"
     },
     "OscuroEstadosNavegador.dc.html": {
-      "x": 16720,
-      "y": 5340,
+      "x": 25840,
+      "y": 5956,
       "w": 1440,
       "h": 1340,
-      "title": "Estados · navegador: añadir, agrupar y reordenar · oscuro",
-      "page": "oscuro"
-    },
-    "OscuroEstadosContinuidad.dc.html": {
-      "x": 12160,
-      "y": 12480,
-      "w": 1440,
-      "h": 1180,
-      "title": "Estados · continuidad: exportar la voz · oscuro",
+      "title": "Estados · lateral: añadir, agrupar y reordenar · oscuro",
       "page": "oscuro"
     },
     "OscuroEstadosOficio.dc.html": {
-      "x": 18240,
-      "y": 5340,
+      "x": 27360,
+      "y": 5956,
       "w": 1440,
       "h": 1100,
       "title": "Estados · escuchar, norma, oficio y entregas · oscuro",
       "page": "oscuro"
     },
     "OscuroRevision.dc.html": {
-      "x": 0,
-      "y": 7740,
-      "w": 1440,
-      "h": 900,
-      "title": "1 · Revisión y comentarios · oscuro",
-      "page": "oscuro",
-      "expand": "fill"
-    },
-    "OscuroComprobar.dc.html": {
       "x": 1520,
-      "y": 7740,
+      "y": 8436,
       "w": 1440,
       "h": 900,
-      "title": "2 · Comprobar en el panel · oscuro",
+      "title": "2 · Lo que encontró: comentarios · oscuro",
       "page": "oscuro",
       "expand": "fill"
     },
     "OscuroPublicar.dc.html": {
-      "x": 3040,
-      "y": 7740,
+      "x": 7600,
+      "y": 8436,
       "w": 1440,
       "h": 900,
-      "title": "3 · Marcar como publicada · oscuro",
+      "title": "4 · Marcar como publicada · oscuro",
       "page": "oscuro",
       "expand": "fill"
     },
     "OscuroCierre.dc.html": {
-      "x": 4560,
-      "y": 7740,
+      "x": 9120,
+      "y": 8436,
       "w": 1440,
       "h": 900,
-      "title": "4 · Cierre de ciclo · oscuro",
+      "title": "5 · Cierre de ciclo · oscuro",
       "page": "oscuro",
       "expand": "fill"
     },
     "OscuroEstadosRevision.dc.html": {
-      "x": 6080,
-      "y": 7740,
+      "x": 10640,
+      "y": 8436,
       "w": 1440,
-      "h": 2200,
-      "title": "Estados · revisión, comentarios y comprobación · oscuro",
+      "h": 3000,
+      "title": "Estados · Revisar y comentarios · oscuro",
       "page": "oscuro"
     },
     "OscuroRaiz.dc.html": {
       "x": 0,
-      "y": 10360,
+      "y": 11936,
       "w": 1440,
       "h": 900,
-      "title": "1 · Una raíz · oscuro",
+      "title": "1 · Un personaje · oscuro",
       "page": "oscuro",
       "expand": "fill"
     },
     "OscuroRaizNueva.dc.html": {
-      "x": 1520,
-      "y": 10360,
+      "x": 4560,
+      "y": 11936,
       "w": 1440,
       "h": 900,
-      "title": "2 · Nueva raíz desde plantilla · oscuro",
+      "title": "4 · Nueva raíz desde plantilla · oscuro",
       "page": "oscuro",
       "expand": "fill"
     },
     "OscuroRaizRenombrar.dc.html": {
-      "x": 3040,
-      "y": 10360,
+      "x": 6080,
+      "y": 11936,
       "w": 1440,
       "h": 900,
-      "title": "3 · Raíz renombrada · oscuro",
+      "title": "5 · Raíz renombrada · oscuro",
       "page": "oscuro",
       "expand": "fill"
     },
     "OscuroMapa.dc.html": {
-      "x": 4560,
-      "y": 10360,
+      "x": 7600,
+      "y": 11936,
       "w": 1440,
       "h": 900,
-      "title": "4 · Mapa general · oscuro",
+      "title": "6 · Mapa alrededor de una raíz · oscuro",
       "page": "oscuro",
       "expand": "fill"
     },
     "OscuroMapaCapitulo.dc.html": {
-      "x": 6080,
-      "y": 10360,
+      "x": 9120,
+      "y": 11936,
       "w": 1440,
       "h": 900,
-      "title": "5 · Mapa de un capítulo · oscuro",
+      "title": "7 · Mapa de un capítulo · oscuro",
       "page": "oscuro",
       "expand": "fill"
     },
     "OscuroMetricas.dc.html": {
-      "x": 7600,
-      "y": 10360,
+      "x": 4560,
+      "y": 14136,
       "w": 1440,
       "h": 900,
-      "title": "6 · Métricas · oscuro",
+      "title": "4 · Métricas: la historia · oscuro",
       "page": "oscuro",
-      "expand": "fill"
+      "expand": "fill",
+      "is_interactive": true
     },
     "OscuroMetricasOficio.dc.html": {
-      "x": 9120,
-      "y": 10360,
+      "x": 6080,
+      "y": 14136,
       "w": 1440,
       "h": 900,
-      "title": "7 · Métricas: oficio por parte · oscuro",
+      "title": "5 · Métricas: la escritura · oscuro",
       "page": "oscuro",
-      "expand": "fill"
+      "expand": "fill",
+      "is_interactive": true
     },
     "OscuroMenusRaices.dc.html": {
-      "x": 10640,
-      "y": 10360,
+      "x": 15200,
+      "y": 11936,
       "w": 1440,
-      "h": 1700,
+      "h": 1100,
       "title": "Desplegables · raíces y mapa · oscuro",
       "page": "oscuro"
     },
     "OscuroEstadosRaiz.dc.html": {
-      "x": 12160,
-      "y": 10360,
+      "x": 16720,
+      "y": 11936,
       "w": 1440,
-      "h": 2060,
+      "h": 1700,
       "title": "Estados · raíces, mapa y métricas · oscuro",
       "page": "oscuro"
     },
     "OscuroVoz.dc.html": {
       "x": 0,
-      "y": 12480,
+      "y": 16438,
       "w": 1440,
       "h": 900,
       "title": "1 · Tu voz · oscuro",
@@ -884,368 +816,193 @@
       "expand": "fill"
     },
     "OscuroAjustes.dc.html": {
-      "x": 1520,
-      "y": 12480,
+      "x": 6080,
+      "y": 16438,
       "w": 1440,
       "h": 900,
-      "title": "2 · Ajustes: modelos y salud · oscuro",
+      "title": "5 · Ajustes: modelos y salud · oscuro",
       "page": "oscuro",
       "expand": "fill"
     },
     "OscuroAjustesSecciones.dc.html": {
-      "x": 3040,
-      "y": 12480,
-      "w": 1440,
-      "h": 2400,
-      "title": "3 · Ajustes: el resto de secciones · oscuro",
-      "page": "oscuro"
-    },
-    "Escaleta.dc.html": {
-      "x": 7600,
-      "y": 1320,
-      "w": 1440,
-      "h": 900,
-      "title": "3 · Escaleta, la obra rama a rama",
-      "page": "escribir",
-      "expand": "fill"
-    },
-    "OscuroEscaleta.dc.html": {
-      "x": 19760,
-      "y": 5340,
-      "w": 1440,
-      "h": 900,
-      "title": "3 · Escaleta, la obra rama a rama · oscuro",
-      "page": "oscuro",
-      "expand": "fill"
-    },
-    "Presencia.dc.html": {
-      "x": 7600,
-      "y": 2400,
-      "w": 1440,
-      "h": 900,
-      "title": "3 · Quién está en cada escena",
-      "page": "escribir",
-      "expand": "fill"
-    },
-    "OscuroPresencia.dc.html": {
-      "x": 19760,
-      "y": 6420,
-      "w": 1440,
-      "h": 900,
-      "title": "3 · Quién está en cada escena · oscuro",
-      "page": "oscuro",
-      "expand": "fill"
-    },
-    "TraerEspacio.dc.html": {
-      "x": 7600,
-      "y": 0,
-      "w": 1440,
-      "h": 900,
-      "title": "3c · Traer un árbol, el espacio entero",
-      "page": "biblioteca",
-      "expand": "fill"
-    },
-    "OscuroTraerEspacio.dc.html": {
-      "x": 10640,
-      "y": 3560,
-      "w": 1440,
-      "h": 900,
-      "title": "3c · Traer un árbol, el espacio entero · oscuro",
-      "page": "oscuro",
-      "expand": "fill"
-    },
-    "VozVarias.dc.html": {
-      "x": 4560,
-      "y": 0,
-      "w": 1440,
-      "h": 900,
-      "title": "4 · Tu voz, con varias clases de escritura",
-      "page": "autora",
-      "expand": "fill"
-    },
-    "OscuroVozVarias.dc.html": {
-      "x": 4560,
-      "y": 12480,
-      "w": 1440,
-      "h": 900,
-      "title": "4 · Tu voz, con varias clases de escritura · oscuro",
-      "page": "oscuro",
-      "expand": "fill"
-    },
-    "MemoriaEquipo.dc.html": {
-      "x": 6080,
-      "y": 0,
-      "w": 1440,
-      "h": 2500,
-      "title": "4 · Memoria del equipo",
-      "page": "autora"
-    },
-    "OscuroMemoriaEquipo.dc.html": {
-      "x": 6080,
-      "y": 12480,
-      "w": 1440,
-      "h": 2500,
-      "title": "4 · Memoria del equipo · oscuro",
-      "page": "oscuro"
-    },
-    "PorRevisar.dc.html": {
-      "x": 7600,
-      "y": 0,
-      "w": 1440,
-      "h": 2900,
-      "title": "6 · Por revisar",
-      "page": "autora"
-    },
-    "OfertaPorRevisar.dc.html": {
       "x": 9120,
+      "y": 16438,
+      "w": 1440,
+      "h": 1920,
+      "title": "Ajustes: el resto de secciones · oscuro",
+      "page": "oscuro"
+    },
+    "PropModelo.dc.html": {
+      "x": 3040,
       "y": 0,
       "w": 1440,
-      "h": 1500,
-      "title": "6 · Aviso de «Por revisar» y preparar el equipo",
-      "page": "autora"
+      "h": 1180,
+      "title": "Cómo se navega",
+      "page": "fund"
     },
-    "EstadosContextoRaiz.dc.html": {
-      "x": 10640,
+    "PropEstados.dc.html": {
+      "x": 4560,
+      "y": 0,
+      "w": 1440,
+      "h": 1820,
+      "title": "Reglas que valen en toda la app",
+      "page": "fund"
+    },
+    "PropBarra.dc.html": {
+      "x": 6080,
+      "y": 0,
+      "w": 1440,
+      "h": 52,
+      "title": "Pieza · Barra de la ventana",
+      "page": "fund",
+      "expand": "fill"
+    },
+    "PropEstado.dc.html": {
+      "x": 6080,
+      "y": 172,
+      "w": 1440,
+      "h": 28,
+      "title": "Pieza · Barra de estado",
+      "page": "fund",
+      "expand": "fill"
+    },
+    "PropLateral.dc.html": {
+      "x": 6080,
+      "y": 320,
+      "w": 264,
+      "h": 820,
+      "title": "Pieza · Lateral: Árbol y tres pestañas",
+      "page": "fund"
+    },
+    "DocVistaTexto.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1040,
+      "title": "Cómo funciona: escribes texto, Vivarium lo dibuja",
+      "page": "docs"
+    },
+    "DocEscaletaEspecies.dc.html": {
+      "x": 1520,
       "y": 0,
       "w": 1440,
       "h": 1100,
-      "title": "5 · Contexto del equipo en las raíces",
-      "page": "autora"
+      "title": "La escaleta en cada especie (Temario, Índice…)",
+      "page": "docs"
     },
-    "OscuroPorRevisar.dc.html": {
-      "x": 7600,
-      "y": 12480,
+    "DocEscaleta.dc.html": {
+      "x": 0,
+      "y": 1500,
       "w": 1440,
-      "h": 2900,
-      "title": "6 · Por revisar · oscuro",
-      "page": "oscuro"
+      "h": 900,
+      "title": "Escaleta · Recorrido",
+      "page": "docs",
+      "is_interactive": true
     },
-    "OscuroOfertaPorRevisar.dc.html": {
-      "x": 9120,
-      "y": 12480,
+    "DocEscaletaTablero.dc.html": {
+      "x": 1520,
+      "y": 1500,
       "w": 1440,
-      "h": 1500,
-      "title": "6 · Aviso de «Por revisar» y preparar el equipo · oscuro",
-      "page": "oscuro"
+      "h": 900,
+      "title": "Escaleta · Tablero",
+      "page": "docs",
+      "is_interactive": true
     },
-    "OscuroEstadosContextoRaiz.dc.html": {
-      "x": 10640,
-      "y": 12480,
+    "OscuroDocEscaleta.dc.html": {
+      "x": 3040,
+      "y": 1500,
       "w": 1440,
-      "h": 1100,
-      "title": "5 · Contexto del equipo en las raíces · oscuro",
-      "page": "oscuro"
+      "h": 900,
+      "title": "Escaleta · Recorrido · oscuro",
+      "page": "docs",
+      "is_interactive": true
     },
-    "MapaLinea.dc.html": {
-      "x": 10640,
+    "DocSemilla.dc.html": {
+      "x": 0,
+      "y": 3820,
+      "w": 1440,
+      "h": 900,
+      "title": "Semilla",
+      "page": "docs"
+    },
+    "DocTono.dc.html": {
+      "x": 1520,
+      "y": 3820,
+      "w": 1440,
+      "h": 900,
+      "title": "Tono",
+      "page": "docs"
+    },
+    "DocDonde.dc.html": {
+      "x": 3040,
+      "y": 3820,
+      "w": 1440,
+      "h": 900,
+      "title": "Dónde estamos",
+      "page": "docs"
+    },
+    "DocGuia.dc.html": {
+      "x": 4560,
+      "y": 3820,
+      "w": 1440,
+      "h": 900,
+      "title": "Guía de práctica",
+      "page": "docs"
+    },
+    "OscuroDocSemilla.dc.html": {
+      "x": 0,
+      "y": 5140,
+      "w": 1440,
+      "h": 900,
+      "title": "Semilla · oscuro",
+      "page": "docs"
+    },
+    "OscuroDocDonde.dc.html": {
+      "x": 1520,
+      "y": 5140,
+      "w": 1440,
+      "h": 900,
+      "title": "Dónde estamos · oscuro",
+      "page": "docs"
+    },
+    "Revisar.dc.html": {
+      "x": 0,
       "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "8 · Mapa: una línea elegida",
-      "page": "raices",
-      "expand": "fill"
-    },
-    "EstadosMapaLineas.dc.html": {
-      "x": 3040,
-      "y": 1320,
-      "w": 1440,
-      "h": 1700,
-      "title": "Estados · líneas del mapa: enlaces, sugerencias y relaciones",
-      "page": "raices"
-    },
-    "OscuroMapaLinea.dc.html": {
-      "x": 13680,
-      "y": 10360,
-      "w": 1440,
-      "h": 900,
-      "title": "8 · Mapa: una línea elegida · oscuro",
-      "page": "oscuro",
-      "expand": "fill"
-    },
-    "OscuroEstadosMapaLineas.dc.html": {
-      "x": 15200,
-      "y": 10360,
-      "w": 1440,
-      "h": 1700,
-      "title": "Estados · líneas del mapa · oscuro",
-      "page": "oscuro"
-    },
-    "Modelo.dc.html": {
-      "x": 0,
-      "y": 3800,
-      "w": 1440,
-      "h": 1180,
-      "title": "Cómo se navega · cinco zonas fijas",
-      "page": "escribir"
-    },
-    "EstadosMarco.dc.html": {
-      "x": 1520,
-      "y": 3800,
-      "w": 1440,
-      "h": 1820,
-      "title": "Estados · sin IA, publicada, salud, menú «/», eliminar y lateral",
-      "page": "escribir"
-    },
-    "OscuroModelo.dc.html": {
-      "x": 0,
-      "y": 15400,
-      "w": 1440,
-      "h": 1180,
-      "title": "Cómo se navega · cinco zonas fijas · oscuro",
-      "page": "oscuro"
-    },
-    "OscuroEstadosMarco.dc.html": {
-      "x": 1520,
-      "y": 15400,
-      "w": 1440,
-      "h": 1820,
-      "title": "Estados · sin IA, publicada, salud, menú «/», eliminar y lateral · oscuro",
-      "page": "oscuro"
-    },
-    "Lateral.dc.html": {
-      "x": 3040,
-      "y": 3800,
-      "w": 1440,
-      "h": 1000,
-      "title": "El lateral en sus tres modos",
-      "page": "escribir"
-    },
-    "OscuroLateral.dc.html": {
-      "x": 3040,
-      "y": 15400,
-      "w": 1440,
-      "h": 1000,
-      "title": "El lateral en sus tres modos · oscuro",
-      "page": "oscuro"
-    },
-    "Cuaderno.dc.html": {
-      "x": 4560,
-      "y": 1320,
-      "w": 1440,
-      "h": 900,
-      "title": "8 · Cuaderno: decisiones",
-      "page": "raices",
-      "expand": "fill"
-    },
-    "CuadernoRevisiones.dc.html": {
-      "x": 6080,
-      "y": 1320,
-      "w": 1440,
-      "h": 900,
-      "title": "9 · Cuaderno: revisiones",
-      "page": "raices",
-      "expand": "fill"
-    },
-    "Entregas.dc.html": {
-      "x": 7600,
-      "y": 1320,
-      "w": 1440,
-      "h": 900,
-      "title": "10 · Cuaderno: entregas",
-      "page": "raices",
-      "expand": "fill"
-    },
-    "OscuroCuaderno.dc.html": {
-      "x": 4560,
-      "y": 15400,
-      "w": 1440,
-      "h": 900,
-      "title": "8 · Cuaderno: decisiones · oscuro",
-      "page": "oscuro",
-      "expand": "fill"
-    },
-    "OscuroCuadernoRevisiones.dc.html": {
-      "x": 6080,
-      "y": 15400,
-      "w": 1440,
-      "h": 900,
-      "title": "9 · Cuaderno: revisiones · oscuro",
-      "page": "oscuro",
-      "expand": "fill"
-    },
-    "OscuroEntregas.dc.html": {
-      "x": 7600,
-      "y": 15400,
-      "w": 1440,
-      "h": 900,
-      "title": "10 · Cuaderno: entregas · oscuro",
-      "page": "oscuro",
-      "expand": "fill"
-    },
-    "MapaAlrededor.dc.html": {
-      "x": 12160,
-      "y": 0,
-      "w": 1440,
-      "h": 900,
-      "title": "4b · Mapa alrededor de una raíz",
-      "page": "raices",
-      "expand": "fill"
-    },
-    "OscuroMapaAlrededor.dc.html": {
-      "x": 22800,
-      "y": 10360,
-      "w": 1440,
-      "h": 900,
-      "title": "4b · Mapa alrededor de una raíz · oscuro",
-      "page": "oscuro",
+      "title": "1 · Revisar la parte",
+      "page": "revisar",
       "expand": "fill"
     },
     "Relacion.dc.html": {
-      "x": 13680,
+      "x": 1520,
       "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "6 · Raíz de relación",
+      "title": "2 · Una relación",
       "page": "raices",
       "expand": "fill"
     },
-    "OscuroRelacion.dc.html": {
-      "x": 24320,
-      "y": 10360,
-      "w": 1440,
-      "h": 900,
-      "title": "6 · Raíz de relación · oscuro",
-      "page": "oscuro",
-      "expand": "fill"
-    },
-    "QuienSabe.dc.html": {
-      "x": 15200,
+    "RaizSecreto.dc.html": {
+      "x": 3040,
       "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "7 · Quién sabe qué",
+      "title": "3 · Un secreto",
       "page": "raices",
-      "expand": "fill"
-    },
-    "OscuroQuienSabe.dc.html": {
-      "x": 25840,
-      "y": 10360,
-      "w": 1440,
-      "h": 900,
-      "title": "7 · Quién sabe qué · oscuro",
-      "page": "oscuro",
       "expand": "fill"
     },
     "Cronologia.dc.html": {
-      "x": 16720,
+      "x": 10640,
       "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "9 · Cronología",
+      "title": "8 · Cronología",
       "page": "raices",
       "expand": "fill"
     },
-    "OscuroCronologia.dc.html": {
-      "x": 27360,
-      "y": 10360,
-      "w": 1440,
-      "h": 900,
-      "title": "9 · Cronología · oscuro",
-      "page": "oscuro",
-      "expand": "fill"
-    },
     "Canon.dc.html": {
-      "x": 18240,
+      "x": 13680,
       "y": 0,
       "w": 1440,
       "h": 900,
@@ -1253,387 +1010,796 @@
       "page": "raices",
       "expand": "fill"
     },
+    "Decisiones.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "1 · Decisiones",
+      "page": "prop",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Entregas.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "3 · Entregas",
+      "page": "prop",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "SemillaTexto.dc.html": {
+      "x": 6080,
+      "y": 3820,
+      "w": 1440,
+      "h": 900,
+      "title": "Semilla · Texto",
+      "page": "docs",
+      "expand": "fill"
+    },
+    "OscuroRevisar.dc.html": {
+      "x": 0,
+      "y": 8436,
+      "w": 1440,
+      "h": 900,
+      "title": "1 · Revisar la parte · oscuro",
+      "page": "oscuro",
+      "expand": "fill"
+    },
+    "OscuroRelacion.dc.html": {
+      "x": 1520,
+      "y": 11936,
+      "w": 1440,
+      "h": 900,
+      "title": "2 · Una relación · oscuro",
+      "page": "oscuro",
+      "expand": "fill"
+    },
+    "OscuroRaizSecreto.dc.html": {
+      "x": 3040,
+      "y": 11936,
+      "w": 1440,
+      "h": 900,
+      "title": "3 · Un secreto · oscuro",
+      "page": "oscuro",
+      "expand": "fill"
+    },
+    "OscuroCronologia.dc.html": {
+      "x": 10640,
+      "y": 11936,
+      "w": 1440,
+      "h": 900,
+      "title": "8 · Cronología · oscuro",
+      "page": "oscuro",
+      "expand": "fill"
+    },
     "OscuroCanon.dc.html": {
-      "x": 28880,
-      "y": 10360,
+      "x": 13680,
+      "y": 11936,
       "w": 1440,
       "h": 900,
       "title": "10 · Canon · oscuro",
       "page": "oscuro",
       "expand": "fill"
     },
-    "Documento.dc.html": {
-      "x": 1520,
-      "y": 5800,
+    "OscuroDecisiones.dc.html": {
+      "x": 0,
+      "y": 14136,
       "w": 1440,
       "h": 900,
-      "title": "5 · Un documento de la obra (Semilla)",
-      "page": "escribir",
-      "expand": "fill"
+      "title": "1 · Decisiones · oscuro",
+      "page": "oscuro",
+      "expand": "fill",
+      "is_interactive": true
     },
-    "GuiaPractica.dc.html": {
+    "OscuroEntregas.dc.html": {
       "x": 3040,
-      "y": 5800,
+      "y": 14136,
       "w": 1440,
       "h": 900,
-      "title": "5 · La guía de práctica en el editor",
-      "page": "escribir",
-      "expand": "fill"
-    },
-    "NotasEpisodio.dc.html": {
-      "x": 4560,
-      "y": 5800,
-      "w": 1440,
-      "h": 900,
-      "title": "5 · Notas de un episodio abiertas desde el cuaderno",
-      "page": "escribir",
-      "expand": "fill"
-    },
-    "OscuroDocumento.dc.html": {
-      "x": 1520,
-      "y": 17600,
-      "w": 1440,
-      "h": 900,
-      "title": "5 · Un documento de la obra · oscuro",
+      "title": "3 · Entregas · oscuro",
       "page": "oscuro",
-      "expand": "fill"
+      "expand": "fill",
+      "is_interactive": true
     },
-    "OscuroGuiaPractica.dc.html": {
-      "x": 3040,
-      "y": 17600,
-      "w": 1440,
-      "h": 900,
-      "title": "5 · La guía de práctica en el editor · oscuro",
-      "page": "oscuro",
-      "expand": "fill"
-    },
-    "OscuroNotasEpisodio.dc.html": {
-      "x": 4560,
-      "y": 17600,
-      "w": 1440,
-      "h": 900,
-      "title": "5 · Notas de un episodio abiertas desde el cuaderno · oscuro",
-      "page": "oscuro",
-      "expand": "fill"
-    },
-    "TraerNada.dc.html": {
-      "x": 9120,
+    "Insertar.dc.html": {
+      "x": 16720,
       "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "3d · Traer un árbol, nada por traer",
-      "page": "biblioteca",
+      "title": "12 · Insertar con «/»",
+      "page": "escribir",
       "expand": "fill"
     },
-    "OscuroTraerNada.dc.html": {
-      "x": 12160,
-      "y": 3560,
+    "InsertarEstados.dc.html": {
+      "x": 7600,
+      "y": 1320,
       "w": 1440,
-      "h": 900,
-      "title": "3d · Traer un árbol, nada por traer · oscuro",
-      "page": "oscuro",
-      "expand": "fill"
-    },
-    "EstadosBorrados.dc.html": {
-      "x": 0,
-      "y": 6000,
-      "w": 1440,
-      "h": 1100,
-      "title": "Estados · navegador: borrados",
+      "h": 1740,
+      "title": "Estados · buscar, elegir y cambiar un bloque",
       "page": "escribir"
     },
-    "OscuroEstadosBorrados.dc.html": {
-      "x": 0,
-      "y": 18700,
-      "w": 1440,
-      "h": 1100,
-      "title": "Estados · navegador: borrados · oscuro",
-      "page": "oscuro"
-    },
-    "EstadosEscena.dc.html": {
+    "InsertarBloques.dc.html": {
       "x": 9120,
       "y": 1320,
       "w": 1440,
-      "h": 1180,
-      "title": "Estados · detalle de una escena, quitar una nota y enlace de un campo",
-      "page": "raices"
-    },
-    "OscuroEstadosEscena.dc.html": {
-      "x": 16720,
-      "y": 10360,
-      "w": 1440,
-      "h": 1180,
-      "title": "Estados · detalle de una escena, quitar una nota y enlace de un campo · oscuro",
-      "page": "oscuro"
-    },
-    "Preferencias.dc.html": {
-      "x": 13680,
-      "y": 0,
-      "w": 1440,
-      "h": 900,
-      "title": "7 · Preferencias, en el centro de la obra",
-      "page": "autora",
-      "expand": "fill"
-    },
-    "Topes.dc.html": {
-      "x": 15200,
-      "y": 0,
-      "w": 1440,
-      "h": 900,
-      "title": "7 · Topes y dialecto, en el centro de la obra",
-      "page": "autora",
-      "expand": "fill"
-    },
-    "OscuroPreferencias.dc.html": {
-      "x": 13680,
-      "y": 12480,
-      "w": 1440,
-      "h": 900,
-      "title": "7 · Preferencias, en el centro de la obra · oscuro",
-      "page": "oscuro",
-      "expand": "fill"
-    },
-    "OscuroTopes.dc.html": {
-      "x": 15200,
-      "y": 12480,
-      "w": 1440,
-      "h": 900,
-      "title": "7 · Topes y dialecto, en el centro de la obra · oscuro",
-      "page": "oscuro",
-      "expand": "fill"
-    },
-    "ComprobarUnoAUno.dc.html": {
-      "x": 1520,
-      "y": 1080,
-      "w": 1440,
-      "h": 900,
-      "title": "2b · Comprobar, «Uno a uno»",
-      "page": "revisar",
-      "expand": "fill"
-    },
-    "OscuroComprobarUnoAUno.dc.html": {
-      "x": 1520,
-      "y": 8820,
-      "w": 1440,
-      "h": 900,
-      "title": "2b · Comprobar, «Uno a uno» · oscuro",
-      "page": "oscuro",
-      "expand": "fill"
-    },
-    "EstadosAvisosPequenos.dc.html": {
-      "x": 0,
-      "y": 3700,
-      "w": 1440,
-      "h": 760,
-      "title": "Estados · avisos pequeños",
-      "page": "revisar"
-    },
-    "OscuroEstadosAvisosPequenos.dc.html": {
-      "x": 0,
-      "y": 19900,
-      "w": 1440,
-      "h": 760,
-      "title": "Estados · avisos pequeños · oscuro",
-      "page": "oscuro"
-    },
-    "Bloques.dc.html": {
-      "x": 6080,
-      "y": 2520,
-      "w": 1440,
-      "h": 2020,
-      "title": "Bloques · tirador, arrastre y acciones",
+      "h": 1370,
+      "title": "Cómo queda cada bloque",
       "page": "escribir"
     },
-    "OscuroBloques.dc.html": {
-      "x": 12160,
-      "y": 7900,
+    "InsertarCatalogo.dc.html": {
+      "x": 10640,
+      "y": 1320,
       "w": 1440,
-      "h": 2020,
-      "title": "Bloques · tirador, arrastre y acciones · oscuro",
-      "page": "oscuro"
-    },
-    "RaizImagenes.dc.html": {
-      "x": 0,
-      "y": 3480,
-      "w": 1440,
-      "h": 900,
-      "title": "1 · Una raíz con imagen, portada y galería",
-      "page": "raices",
-      "expand": "fill"
-    },
-    "EstadosImagenesRaiz.dc.html": {
-      "x": 0,
-      "y": 4480,
-      "w": 1440,
-      "h": 560,
-      "title": "Estados · la imagen de una raíz en el lateral, el mapa y la ficha de una mención",
-      "page": "raices"
-    },
-    "OscuroRaizImagenes.dc.html": {
-      "x": 0,
-      "y": 19900,
-      "w": 1440,
-      "h": 900,
-      "title": "1 · Una raíz con imagen, portada y galería · oscuro",
-      "page": "oscuro",
-      "expand": "fill"
-    },
-    "OscuroEstadosImagenesRaiz.dc.html": {
-      "x": 0,
-      "y": 21000,
-      "w": 1440,
-      "h": 560,
-      "title": "Estados · la imagen de una raíz · oscuro",
-      "page": "oscuro"
-    },
-    "EstadosMedia.dc.html": {
-      "x": 0,
-      "y": 7200,
-      "w": 1440,
-      "h": 1180,
-      "title": "Estados · imágenes, audio y vídeo",
+      "h": 1909,
+      "title": "Todos los bloques: atajo, Markdown y componente",
       "page": "escribir"
     },
-    "OscuroEstadosMedia.dc.html": {
+    "AnadirRaiz.dc.html": {
       "x": 0,
-      "y": 21660,
-      "w": 1440,
-      "h": 1180,
-      "title": "Estados · imágenes, audio y vídeo · oscuro",
-      "page": "oscuro"
-    },
-    "RelacionImagenes.dc.html": {
-      "x": 13680,
-      "y": 1000,
+      "y": 3920,
       "w": 1440,
       "h": 900,
-      "title": "6 · Raíz de relación con las imágenes de sus dos personas",
-      "page": "raices",
+      "title": "1 · Seleccionar",
+      "page": "escribir",
       "expand": "fill"
     },
-    "OscuroRelacionImagenes.dc.html": {
-      "x": 24320,
-      "y": 11360,
-      "w": 1440,
-      "h": 900,
-      "title": "6 · Raíz de relación con imágenes · oscuro",
-      "page": "oscuro",
-      "expand": "fill"
-    },
-    "EstadosCabecera.dc.html": {
-      "x": 0,
-      "y": 8480,
-      "w": 1440,
-      "h": 1100,
-      "title": "Estados · imagen de cabecera de una parte",
-      "page": "escribir"
-    },
-    "OscuroEstadosCabecera.dc.html": {
-      "x": 0,
-      "y": 22940,
-      "w": 1440,
-      "h": 1100,
-      "title": "Estados · imagen de cabecera de una parte · oscuro",
-      "page": "oscuro"
-    },
-    "DocVistaTexto.dc.html": {
-      "x": 0,
-      "y": 0,
-      "w": 1440,
-      "h": 1040,
-      "title": "1 · Del texto a la vista",
-      "page": "documentos",
-      "expand": "fill"
-    },
-    "DocSemilla.dc.html": {
+    "AnadirRaizElegir.dc.html": {
       "x": 1520,
-      "y": 0,
+      "y": 3920,
       "w": 1440,
       "h": 900,
-      "title": "2 · Semilla",
-      "page": "documentos",
+      "title": "2 · Elegir la raíz",
+      "page": "escribir",
       "expand": "fill"
     },
-    "DocTono.dc.html": {
+    "AnadirRaizGuardar.dc.html": {
       "x": 3040,
+      "y": 3920,
+      "w": 1440,
+      "h": 900,
+      "title": "3a · En una que existe: cómo guardarlo",
+      "page": "escribir",
+      "expand": "fill"
+    },
+    "AnadirRaizNueva.dc.html": {
+      "x": 4560,
+      "y": 3920,
+      "w": 1440,
+      "h": 900,
+      "title": "3b · En una nueva: crearla",
+      "page": "escribir",
+      "expand": "fill"
+    },
+    "AnadirRaizHecho.dc.html": {
+      "x": 6080,
+      "y": 3920,
+      "w": 1440,
+      "h": 900,
+      "title": "4 · Hecho, sin salir del texto",
+      "page": "escribir",
+      "expand": "fill"
+    },
+    "AnadirRaizFicha.dc.html": {
+      "x": 7600,
+      "y": 3920,
+      "w": 1440,
+      "h": 900,
+      "title": "5 · Cómo queda en la raíz",
+      "page": "escribir",
+      "expand": "fill"
+    },
+    "AnadirRaizEstados.dc.html": {
+      "x": 9120,
+      "y": 3920,
+      "w": 1440,
+      "h": 1780,
+      "title": "Estados · añadir a una raíz, caso por caso",
+      "page": "escribir"
+    },
+    "QuienSabe.dc.html": {
+      "x": 12160,
       "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "3 · Tono",
-      "page": "documentos",
+      "title": "9 · Quién sabe qué",
+      "page": "raices",
       "expand": "fill"
     },
-    "DocEscaleta.dc.html": {
+    "Revisiones.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "2 · Revisiones",
+      "page": "prop",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "OscuroInsertar.dc.html": {
+      "x": 16720,
+      "y": 5956,
+      "w": 1440,
+      "h": 900,
+      "title": "12 · Insertar con «/» · oscuro",
+      "page": "oscuro",
+      "expand": "fill"
+    },
+    "OscuroInsertarEstados.dc.html": {
+      "x": 28880,
+      "y": 5956,
+      "w": 1440,
+      "h": 1740,
+      "title": "Estados · buscar, elegir y cambiar un bloque · oscuro",
+      "page": "oscuro"
+    },
+    "OscuroInsertarBloques.dc.html": {
+      "x": 30400,
+      "y": 5956,
+      "w": 1440,
+      "h": 1370,
+      "title": "Cómo queda cada bloque · oscuro",
+      "page": "oscuro"
+    },
+    "OscuroInsertarCatalogo.dc.html": {
+      "x": 31920,
+      "y": 5956,
+      "w": 1440,
+      "h": 1909,
+      "title": "Todos los bloques: atajo, Markdown y componente · oscuro",
+      "page": "oscuro"
+    },
+    "OscuroAnadirRaiz.dc.html": {
+      "x": 39520,
+      "y": 5956,
+      "w": 1440,
+      "h": 900,
+      "title": "1 · Seleccionar · oscuro",
+      "page": "oscuro",
+      "expand": "fill"
+    },
+    "OscuroAnadirRaizElegir.dc.html": {
+      "x": 41040,
+      "y": 5956,
+      "w": 1440,
+      "h": 900,
+      "title": "2 · Elegir la raíz · oscuro",
+      "page": "oscuro",
+      "expand": "fill"
+    },
+    "OscuroAnadirRaizGuardar.dc.html": {
+      "x": 42560,
+      "y": 5956,
+      "w": 1440,
+      "h": 900,
+      "title": "3a · En una que existe: cómo guardarlo · oscuro",
+      "page": "oscuro",
+      "expand": "fill"
+    },
+    "OscuroAnadirRaizNueva.dc.html": {
+      "x": 44080,
+      "y": 5956,
+      "w": 1440,
+      "h": 900,
+      "title": "3b · En una nueva: crearla · oscuro",
+      "page": "oscuro",
+      "expand": "fill"
+    },
+    "OscuroAnadirRaizHecho.dc.html": {
+      "x": 45600,
+      "y": 5956,
+      "w": 1440,
+      "h": 900,
+      "title": "4 · Hecho, sin salir del texto · oscuro",
+      "page": "oscuro",
+      "expand": "fill"
+    },
+    "OscuroAnadirRaizFicha.dc.html": {
+      "x": 47120,
+      "y": 5956,
+      "w": 1440,
+      "h": 900,
+      "title": "5 · Cómo queda en la raíz · oscuro",
+      "page": "oscuro",
+      "expand": "fill"
+    },
+    "OscuroAnadirRaizEstados.dc.html": {
+      "x": 48640,
+      "y": 5956,
+      "w": 1440,
+      "h": 1780,
+      "title": "Estados · añadir a una raíz, caso por caso · oscuro",
+      "page": "oscuro"
+    },
+    "OscuroQuienSabe.dc.html": {
+      "x": 12160,
+      "y": 11936,
+      "w": 1440,
+      "h": 900,
+      "title": "9 · Quién sabe qué · oscuro",
+      "page": "oscuro",
+      "expand": "fill"
+    },
+    "OscuroRevisiones.dc.html": {
+      "x": 1520,
+      "y": 14136,
+      "w": 1440,
+      "h": 900,
+      "title": "2 · Revisiones · oscuro",
+      "page": "oscuro",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "FocoAsistente.dc.html": {
       "x": 4560,
       "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "4 · Escaleta: recorrido",
-      "page": "documentos",
+      "title": "4 · Modo foco, con el asistente abierto",
+      "page": "escribir",
       "expand": "fill"
     },
-    "DocEscaletaTablero.dc.html": {
-      "x": 6080,
+    "FocoEstados.dc.html": {
+      "x": 12160,
+      "y": 1320,
+      "w": 1440,
+      "h": 1440,
+      "title": "Estados · el asistente en modo foco",
+      "page": "escribir"
+    },
+    "OscuroFocoAsistente.dc.html": {
+      "x": 4560,
+      "y": 5956,
+      "w": 1440,
+      "h": 900,
+      "title": "4 · Modo foco, con el asistente abierto · oscuro",
+      "page": "oscuro",
+      "expand": "fill"
+    },
+    "OscuroFocoEstados.dc.html": {
+      "x": 33440,
+      "y": 5956,
+      "w": 1440,
+      "h": 1440,
+      "title": "Estados · el asistente en modo foco · oscuro",
+      "page": "oscuro"
+    },
+    "VozActual.dc.html": {
+      "x": 1520,
       "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "5 · Escaleta: tablero",
-      "page": "documentos",
+      "title": "2 · Editar la voz actual",
+      "page": "autora",
       "expand": "fill"
     },
-    "DocEscaletaEspecies.dc.html": {
+    "VozIdeal.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "3 · Editar la voz ideal",
+      "page": "autora",
+      "expand": "fill"
+    },
+    "VozPropuesta.dc.html": {
+      "x": 4560,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "4 · Revisar una propuesta",
+      "page": "autora",
+      "expand": "fill"
+    },
+    "VozEstados.dc.html": {
+      "x": 0,
+      "y": 1320,
+      "w": 1440,
+      "h": 1960,
+      "title": "Estados · tu voz",
+      "page": "autora"
+    },
+    "OscuroVozActual.dc.html": {
+      "x": 1520,
+      "y": 16438,
+      "w": 1440,
+      "h": 900,
+      "title": "2 · Editar la voz actual · oscuro",
+      "page": "oscuro",
+      "expand": "fill"
+    },
+    "OscuroVozIdeal.dc.html": {
+      "x": 3040,
+      "y": 16438,
+      "w": 1440,
+      "h": 900,
+      "title": "3 · Editar la voz ideal · oscuro",
+      "page": "oscuro",
+      "expand": "fill"
+    },
+    "OscuroVozPropuesta.dc.html": {
+      "x": 4560,
+      "y": 16438,
+      "w": 1440,
+      "h": 900,
+      "title": "4 · Revisar una propuesta · oscuro",
+      "page": "oscuro",
+      "expand": "fill"
+    },
+    "OscuroVozEstados.dc.html": {
+      "x": 7600,
+      "y": 16438,
+      "w": 1440,
+      "h": 1960,
+      "title": "Estados · tu voz · oscuro",
+      "page": "oscuro"
+    },
+    "MetricasEstados.dc.html": {
+      "x": 0,
+      "y": 1320,
+      "w": 1440,
+      "h": 1802,
+      "title": "Estados · métricas",
+      "page": "prop"
+    },
+    "EntregasEstados.dc.html": {
+      "x": 1520,
+      "y": 1320,
+      "w": 1440,
+      "h": 1762,
+      "title": "Estados · entregas",
+      "page": "prop"
+    },
+    "ComoSeUsa.dc.html": {
       "x": 7600,
       "y": 0,
       "w": 1440,
-      "h": 1100,
-      "title": "6 · La escaleta en cada especie",
-      "page": "documentos",
-      "expand": "fill"
+      "h": 1650,
+      "title": "Cómo se usa lo visual",
+      "page": "fund"
     },
-    "DocDonde.dc.html": {
+    "EstadosCarga.dc.html": {
+      "x": 9120,
+      "y": 0,
+      "w": 1440,
+      "h": 1490,
+      "title": "Las esperas: botones, huecos y avisos",
+      "page": "fund",
+      "is_interactive": true
+    },
+    "CargaPantallas.dc.html": {
+      "x": 10640,
+      "y": 0,
+      "w": 1440,
+      "h": 1522,
+      "title": "Qué se ve mientras carga cada pantalla",
+      "page": "fund"
+    },
+    "EscaletaEstados.dc.html": {
+      "x": 5040,
+      "y": 1500,
+      "w": 1440,
+      "h": 1802,
+      "title": "Estados · Escaleta",
+      "page": "docs"
+    },
+    "OscuroMetricasEstados.dc.html": {
+      "x": 7600,
+      "y": 14136,
+      "w": 1440,
+      "h": 1802,
+      "title": "Estados · métricas · oscuro",
+      "page": "oscuro"
+    },
+    "OscuroEntregasEstados.dc.html": {
+      "x": 9120,
+      "y": 14136,
+      "w": 1440,
+      "h": 1762,
+      "title": "Estados · entregas · oscuro",
+      "page": "oscuro"
+    },
+    "ChatVentana.dc.html": {
+      "x": 7600,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "6 · Chat a toda la ventana",
+      "page": "escribir",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "ChatVentanaPlegado.dc.html": {
       "x": 9120,
       "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "7 · Dónde estamos",
-      "page": "documentos",
-      "expand": "fill"
+      "title": "7 · Chat a toda la ventana, con la lista plegada",
+      "page": "escribir",
+      "expand": "fill",
+      "is_interactive": true
     },
-    "DocGuia.dc.html": {
-      "x": 10640,
+    "ClicDerecho.dc.html": {
+      "x": 18240,
       "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "8 · Guía de práctica",
-      "page": "documentos",
-      "expand": "fill"
+      "title": "13 · Clic derecho sobre el texto",
+      "page": "escribir",
+      "expand": "fill",
+      "is_interactive": true
     },
-    "OscuroDocSemilla.dc.html": {
-      "x": 0,
-      "y": 1320,
+    "CambiosFuera.dc.html": {
+      "x": 19760,
+      "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "2 · Semilla · oscuro",
-      "page": "documentos",
-      "expand": "fill"
+      "title": "14 · Cambios hechos fuera de Vivarium",
+      "page": "escribir",
+      "expand": "fill",
+      "is_interactive": true
     },
-    "OscuroDocEscaleta.dc.html": {
+    "BibliotecaEstado.dc.html": {
       "x": 1520,
-      "y": 1320,
+      "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "4 · Escaleta: recorrido · oscuro",
-      "page": "documentos",
-      "expand": "fill"
+      "title": "2 · Ordenada por estado",
+      "page": "biblioteca",
+      "expand": "fill",
+      "is_interactive": true
     },
-    "OscuroDocDonde.dc.html": {
+    "BibliotecaArchivados.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "3 · Archivados",
+      "page": "biblioteca",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "BibliotecaBorrar.dc.html": {
+      "x": 4560,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "4 · Eliminar un árbol",
+      "page": "biblioteca",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "AnadirArbol.dc.html": {
+      "x": 9120,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "6a · Añadir árbol: carpetas detectadas",
+      "page": "biblioteca",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "EstadosArbol.dc.html": {
       "x": 3040,
       "y": 1320,
       "w": 1440,
+      "h": 1816,
+      "title": "Estados · los árboles de la Biblioteca",
+      "page": "biblioteca"
+    },
+    "ChatVentanaEstados.dc.html": {
+      "x": 13680,
+      "y": 1320,
+      "w": 1440,
+      "h": 1736,
+      "title": "Estados · chat a toda la ventana",
+      "page": "escribir"
+    },
+    "ClicDerechoEstados.dc.html": {
+      "x": 15200,
+      "y": 1320,
+      "w": 1440,
+      "h": 1504,
+      "title": "Desplegables · clic derecho sobre el texto",
+      "page": "escribir"
+    },
+    "CambiosFueraEstados.dc.html": {
+      "x": 16720,
+      "y": 1320,
+      "w": 1440,
+      "h": 1246,
+      "title": "Estados · cambios hechos fuera",
+      "page": "escribir"
+    },
+    "SegundaLectura.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
       "h": 900,
-      "title": "7 · Dónde estamos · oscuro",
-      "page": "documentos",
-      "expand": "fill"
+      "title": "3a · Aprobar: la segunda lectura, en marcha",
+      "page": "revisar",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "SegundaLecturaFin.dc.html": {
+      "x": 4560,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "3b · Aprobar: ha terminado",
+      "page": "revisar",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "SegundaLecturaFallo.dc.html": {
+      "x": 6080,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "3c · Aprobar: no ha podido leerla",
+      "page": "revisar",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "AprobarEstados.dc.html": {
+      "x": 1520,
+      "y": 1320,
+      "w": 1440,
+      "h": 1560,
+      "title": "Estados · aprobar una parte",
+      "page": "revisar"
+    },
+    "OscuroBibliotecaEstado.dc.html": {
+      "x": 1520,
+      "y": 3640,
+      "w": 1440,
+      "h": 900,
+      "title": "2 · Ordenada por estado · oscuro",
+      "page": "oscuro",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "OscuroBibliotecaArchivados.dc.html": {
+      "x": 3040,
+      "y": 3640,
+      "w": 1440,
+      "h": 900,
+      "title": "3 · Archivados · oscuro",
+      "page": "oscuro",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "OscuroBibliotecaBorrar.dc.html": {
+      "x": 4560,
+      "y": 3640,
+      "w": 1440,
+      "h": 900,
+      "title": "4 · Eliminar un árbol · oscuro",
+      "page": "oscuro",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "OscuroAnadirArbol.dc.html": {
+      "x": 9120,
+      "y": 3640,
+      "w": 1440,
+      "h": 900,
+      "title": "6a · Añadir árbol: carpetas detectadas · oscuro",
+      "page": "oscuro",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "OscuroEstadosArbol.dc.html": {
+      "x": 16720,
+      "y": 3640,
+      "w": 1440,
+      "h": 1816,
+      "title": "Estados · los árboles de la Biblioteca · oscuro",
+      "page": "oscuro"
+    },
+    "OscuroChatVentana.dc.html": {
+      "x": 7600,
+      "y": 5956,
+      "w": 1440,
+      "h": 900,
+      "title": "6 · Chat a toda la ventana · oscuro",
+      "page": "oscuro",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "OscuroChatVentanaPlegado.dc.html": {
+      "x": 9120,
+      "y": 5956,
+      "w": 1440,
+      "h": 900,
+      "title": "7 · Chat a toda la ventana, con la lista plegada · oscuro",
+      "page": "oscuro",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "OscuroClicDerecho.dc.html": {
+      "x": 18240,
+      "y": 5956,
+      "w": 1440,
+      "h": 900,
+      "title": "13 · Clic derecho sobre el texto · oscuro",
+      "page": "oscuro",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "OscuroCambiosFuera.dc.html": {
+      "x": 19760,
+      "y": 5956,
+      "w": 1440,
+      "h": 900,
+      "title": "14 · Cambios hechos fuera de Vivarium · oscuro",
+      "page": "oscuro",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "OscuroChatVentanaEstados.dc.html": {
+      "x": 34960,
+      "y": 5956,
+      "w": 1440,
+      "h": 1736,
+      "title": "Estados · chat a toda la ventana · oscuro",
+      "page": "oscuro"
+    },
+    "OscuroClicDerechoEstados.dc.html": {
+      "x": 36480,
+      "y": 5956,
+      "w": 1440,
+      "h": 1504,
+      "title": "Desplegables · clic derecho sobre el texto · oscuro",
+      "page": "oscuro"
+    },
+    "OscuroCambiosFueraEstados.dc.html": {
+      "x": 38000,
+      "y": 5956,
+      "w": 1440,
+      "h": 1246,
+      "title": "Estados · cambios hechos fuera · oscuro",
+      "page": "oscuro"
+    },
+    "OscuroSegundaLectura.dc.html": {
+      "x": 3040,
+      "y": 8436,
+      "w": 1440,
+      "h": 900,
+      "title": "3a · Aprobar: la segunda lectura, en marcha · oscuro",
+      "page": "oscuro",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "OscuroSegundaLecturaFin.dc.html": {
+      "x": 4560,
+      "y": 8436,
+      "w": 1440,
+      "h": 900,
+      "title": "3b · Aprobar: ha terminado · oscuro",
+      "page": "oscuro",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "OscuroSegundaLecturaFallo.dc.html": {
+      "x": 6080,
+      "y": 8436,
+      "w": 1440,
+      "h": 900,
+      "title": "3c · Aprobar: no ha podido leerla · oscuro",
+      "page": "oscuro",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "OscuroAprobarEstados.dc.html": {
+      "x": 12160,
+      "y": 8436,
+      "w": 1440,
+      "h": 1560,
+      "title": "Estados · aprobar una parte · oscuro",
+      "page": "oscuro"
     }
   },
   "order": [
@@ -1652,12 +1818,9 @@
     "NuevaObraConversacion.dc.html",
     "TraerObra.dc.html",
     "TraerObraPropuesta.dc.html",
-    "TraerEspacio.dc.html",
-    "TraerNada.dc.html",
     "EstadosBiblioteca.dc.html",
     "EstadosMigracion.dc.html",
     "Retomar.dc.html",
-    "RetomarLargo.dc.html",
     "Foco.dc.html",
     "Chat.dc.html",
     "Borrador.dc.html",
@@ -1667,7 +1830,6 @@
     "EstadosEditor.dc.html",
     "EstadosChat.dc.html",
     "Revision.dc.html",
-    "Comprobar.dc.html",
     "Publicar.dc.html",
     "Cierre.dc.html",
     "EstadosRevision.dc.html",
@@ -1676,30 +1838,16 @@
     "RaizRenombrar.dc.html",
     "Mapa.dc.html",
     "MapaCapitulo.dc.html",
-    "MapaLinea.dc.html",
     "Metricas.dc.html",
     "MenusRaices.dc.html",
     "EstadosRaiz.dc.html",
-    "EstadosEscena.dc.html",
-    "EstadosMapaLineas.dc.html",
     "Voz.dc.html",
     "Ajustes.dc.html",
     "AjustesSecciones.dc.html",
-    "MemoriaEquipo.dc.html",
-    "PorRevisar.dc.html",
-    "OfertaPorRevisar.dc.html",
-    "EstadosContextoRaiz.dc.html",
-    "VozVarias.dc.html",
-    "BarraTitulo.dc.html",
-    "BarraEstado.dc.html",
-    "Navegador.dc.html",
     "EstadosNavegador.dc.html",
     "Escuchar.dc.html",
     "MetricasOficio.dc.html",
     "EstadosOficio.dc.html",
-    "EstadosContinuidad.dc.html",
-    "Escaleta.dc.html",
-    "Presencia.dc.html",
     "OscuroTokens.dc.html",
     "OscuroInicio.dc.html",
     "OscuroConexionesVacia.dc.html",
@@ -1713,12 +1861,9 @@
     "OscuroNuevaObraConversacion.dc.html",
     "OscuroTraerObra.dc.html",
     "OscuroTraerObraPropuesta.dc.html",
-    "OscuroTraerEspacio.dc.html",
-    "OscuroTraerNada.dc.html",
     "OscuroEstadosBiblioteca.dc.html",
     "OscuroEstadosMigracion.dc.html",
     "OscuroRetomar.dc.html",
-    "OscuroRetomarLargo.dc.html",
     "OscuroMain.dc.html",
     "OscuroFoco.dc.html",
     "OscuroChat.dc.html",
@@ -1731,11 +1876,7 @@
     "OscuroEstadosChat.dc.html",
     "OscuroEstadosNavegador.dc.html",
     "OscuroEstadosOficio.dc.html",
-    "OscuroEstadosContinuidad.dc.html",
-    "OscuroEscaleta.dc.html",
-    "OscuroPresencia.dc.html",
     "OscuroRevision.dc.html",
-    "OscuroComprobar.dc.html",
     "OscuroPublicar.dc.html",
     "OscuroCierre.dc.html",
     "OscuroEstadosRevision.dc.html",
@@ -1744,78 +1885,122 @@
     "OscuroRaizRenombrar.dc.html",
     "OscuroMapa.dc.html",
     "OscuroMapaCapitulo.dc.html",
-    "OscuroMapaLinea.dc.html",
     "OscuroMetricas.dc.html",
     "OscuroMetricasOficio.dc.html",
     "OscuroMenusRaices.dc.html",
     "OscuroEstadosRaiz.dc.html",
-    "OscuroEstadosEscena.dc.html",
-    "OscuroEstadosMapaLineas.dc.html",
     "OscuroVoz.dc.html",
     "OscuroAjustes.dc.html",
     "OscuroAjustesSecciones.dc.html",
-    "OscuroMemoriaEquipo.dc.html",
-    "OscuroVozVarias.dc.html",
-    "OscuroPorRevisar.dc.html",
-    "OscuroOfertaPorRevisar.dc.html",
-    "OscuroEstadosContextoRaiz.dc.html",
-    "Modelo.dc.html",
-    "EstadosMarco.dc.html",
-    "OscuroModelo.dc.html",
-    "OscuroEstadosMarco.dc.html",
-    "Lateral.dc.html",
-    "OscuroLateral.dc.html",
-    "Cuaderno.dc.html",
-    "CuadernoRevisiones.dc.html",
-    "Entregas.dc.html",
-    "OscuroCuaderno.dc.html",
-    "OscuroCuadernoRevisiones.dc.html",
-    "OscuroEntregas.dc.html",
-    "MapaAlrededor.dc.html",
-    "OscuroMapaAlrededor.dc.html",
-    "Relacion.dc.html",
-    "OscuroRelacion.dc.html",
-    "QuienSabe.dc.html",
-    "OscuroQuienSabe.dc.html",
-    "Cronologia.dc.html",
-    "OscuroCronologia.dc.html",
-    "Canon.dc.html",
-    "OscuroCanon.dc.html",
-    "Documento.dc.html",
-    "GuiaPractica.dc.html",
-    "NotasEpisodio.dc.html",
-    "OscuroDocumento.dc.html",
-    "OscuroGuiaPractica.dc.html",
-    "OscuroNotasEpisodio.dc.html",
-    "Preferencias.dc.html",
-    "Topes.dc.html",
-    "OscuroPreferencias.dc.html",
-    "OscuroTopes.dc.html",
-    "ComprobarUnoAUno.dc.html",
-    "OscuroComprobarUnoAUno.dc.html",
-    "EstadosBorrados.dc.html",
-    "OscuroEstadosBorrados.dc.html",
-    "EstadosAvisosPequenos.dc.html",
-    "OscuroEstadosAvisosPequenos.dc.html",
-    "Bloques.dc.html",
-    "OscuroBloques.dc.html",
-    "RaizImagenes.dc.html",
-    "EstadosImagenesRaiz.dc.html",
-    "OscuroRaizImagenes.dc.html",
-    "OscuroEstadosImagenesRaiz.dc.html",
-    "EstadosMedia.dc.html",
-    "OscuroEstadosMedia.dc.html",
+    "PropModelo.dc.html",
+    "PropEstados.dc.html",
+    "PropBarra.dc.html",
+    "PropEstado.dc.html",
+    "PropLateral.dc.html",
     "DocVistaTexto.dc.html",
-    "DocSemilla.dc.html",
-    "DocTono.dc.html",
+    "DocEscaletaEspecies.dc.html",
     "DocEscaleta.dc.html",
     "DocEscaletaTablero.dc.html",
-    "DocEscaletaEspecies.dc.html",
+    "OscuroDocEscaleta.dc.html",
+    "DocSemilla.dc.html",
+    "DocTono.dc.html",
     "DocDonde.dc.html",
     "DocGuia.dc.html",
     "OscuroDocSemilla.dc.html",
-    "OscuroDocEscaleta.dc.html",
-    "OscuroDocDonde.dc.html"
+    "OscuroDocDonde.dc.html",
+    "Revisar.dc.html",
+    "Relacion.dc.html",
+    "RaizSecreto.dc.html",
+    "Cronologia.dc.html",
+    "Canon.dc.html",
+    "Decisiones.dc.html",
+    "Entregas.dc.html",
+    "SemillaTexto.dc.html",
+    "OscuroRevisar.dc.html",
+    "OscuroRelacion.dc.html",
+    "OscuroRaizSecreto.dc.html",
+    "OscuroCronologia.dc.html",
+    "OscuroCanon.dc.html",
+    "OscuroDecisiones.dc.html",
+    "OscuroEntregas.dc.html",
+    "Insertar.dc.html",
+    "InsertarEstados.dc.html",
+    "InsertarBloques.dc.html",
+    "InsertarCatalogo.dc.html",
+    "AnadirRaiz.dc.html",
+    "AnadirRaizElegir.dc.html",
+    "AnadirRaizGuardar.dc.html",
+    "AnadirRaizNueva.dc.html",
+    "AnadirRaizHecho.dc.html",
+    "AnadirRaizFicha.dc.html",
+    "AnadirRaizEstados.dc.html",
+    "QuienSabe.dc.html",
+    "Revisiones.dc.html",
+    "OscuroInsertar.dc.html",
+    "OscuroInsertarEstados.dc.html",
+    "OscuroInsertarBloques.dc.html",
+    "OscuroInsertarCatalogo.dc.html",
+    "OscuroAnadirRaiz.dc.html",
+    "OscuroAnadirRaizElegir.dc.html",
+    "OscuroAnadirRaizGuardar.dc.html",
+    "OscuroAnadirRaizNueva.dc.html",
+    "OscuroAnadirRaizHecho.dc.html",
+    "OscuroAnadirRaizFicha.dc.html",
+    "OscuroAnadirRaizEstados.dc.html",
+    "OscuroQuienSabe.dc.html",
+    "OscuroRevisiones.dc.html",
+    "FocoAsistente.dc.html",
+    "FocoEstados.dc.html",
+    "OscuroFocoAsistente.dc.html",
+    "OscuroFocoEstados.dc.html",
+    "VozActual.dc.html",
+    "VozIdeal.dc.html",
+    "VozPropuesta.dc.html",
+    "VozEstados.dc.html",
+    "OscuroVozActual.dc.html",
+    "OscuroVozIdeal.dc.html",
+    "OscuroVozPropuesta.dc.html",
+    "OscuroVozEstados.dc.html",
+    "MetricasEstados.dc.html",
+    "EntregasEstados.dc.html",
+    "ComoSeUsa.dc.html",
+    "EstadosCarga.dc.html",
+    "CargaPantallas.dc.html",
+    "EscaletaEstados.dc.html",
+    "OscuroMetricasEstados.dc.html",
+    "OscuroEntregasEstados.dc.html",
+    "ChatVentana.dc.html",
+    "ChatVentanaPlegado.dc.html",
+    "ClicDerecho.dc.html",
+    "CambiosFuera.dc.html",
+    "BibliotecaEstado.dc.html",
+    "BibliotecaArchivados.dc.html",
+    "BibliotecaBorrar.dc.html",
+    "AnadirArbol.dc.html",
+    "EstadosArbol.dc.html",
+    "ChatVentanaEstados.dc.html",
+    "ClicDerechoEstados.dc.html",
+    "CambiosFueraEstados.dc.html",
+    "SegundaLectura.dc.html",
+    "SegundaLecturaFin.dc.html",
+    "SegundaLecturaFallo.dc.html",
+    "AprobarEstados.dc.html",
+    "OscuroBibliotecaEstado.dc.html",
+    "OscuroBibliotecaArchivados.dc.html",
+    "OscuroBibliotecaBorrar.dc.html",
+    "OscuroAnadirArbol.dc.html",
+    "OscuroEstadosArbol.dc.html",
+    "OscuroChatVentana.dc.html",
+    "OscuroChatVentanaPlegado.dc.html",
+    "OscuroClicDerecho.dc.html",
+    "OscuroCambiosFuera.dc.html",
+    "OscuroChatVentanaEstados.dc.html",
+    "OscuroClicDerechoEstados.dc.html",
+    "OscuroCambiosFueraEstados.dc.html",
+    "OscuroSegundaLectura.dc.html",
+    "OscuroSegundaLecturaFin.dc.html",
+    "OscuroSegundaLecturaFallo.dc.html",
+    "OscuroAprobarEstados.dc.html"
   ],
   "notes": {
     "t-fund-0": {
@@ -1823,7 +2008,7 @@
       "y": -300,
       "text": "Índice y fundamentos",
       "kind": "title1",
-      "maxW": 4480,
+      "maxW": 12000,
       "page": "fund"
     },
     "t-arranque-0": {
@@ -1847,7 +2032,7 @@
       "y": -300,
       "text": "Biblioteca y árboles, en orden",
       "kind": "title1",
-      "maxW": 7520,
+      "maxW": 12000,
       "page": "biblioteca"
     },
     "t-biblioteca-1": {
@@ -1871,15 +2056,15 @@
       "y": 1020,
       "text": "Desplegables y estados",
       "kind": "title1",
-      "maxW": 7440,
+      "maxW": 13600,
       "page": "escribir"
     },
     "t-revisar-0": {
       "x": 0,
       "y": -300,
-      "text": "Revisar, comprobar, publicar y cerrar",
+      "text": "Revisar, publicar y cerrar",
       "kind": "title1",
-      "maxW": 6000,
+      "maxW": 9000,
       "page": "revisar"
     },
     "t-revisar-1": {
@@ -1895,7 +2080,7 @@
       "y": -300,
       "text": "Raíces y mapa, en orden",
       "kind": "title1",
-      "maxW": 12080,
+      "maxW": 10480,
       "page": "raices"
     },
     "t-raices-1": {
@@ -1903,7 +2088,7 @@
       "y": 1020,
       "text": "Desplegables y estados",
       "kind": "title1",
-      "maxW": 4440,
+      "maxW": 2960,
       "page": "raices"
     },
     "t-autora-0": {
@@ -1911,12 +2096,12 @@
       "y": -300,
       "text": "Voz y ajustes",
       "kind": "title1",
-      "maxW": 4480,
+      "maxW": 7440,
       "page": "autora"
     },
     "n-dir": {
-      "x": 3400,
-      "y": 324,
+      "x": 6480,
+      "y": 320,
       "w": 380,
       "text": "Dirección: musgo y papel. Un solo acento (musgo) para selección, enlaces, foco y menciones. La tinta llena la acción principal. Prosa en Literata a 18 px; la interfaz en la fuente del sistema de macOS. Kimen aporta los componentes; vivarium.css re-asigna sus tokens.",
       "fill": "green",
@@ -1935,81 +2120,209 @@
       "x": 1520,
       "y": 0,
       "w": 400,
-      "text": "Cada artboard de esta página importa la pantalla en claro y la envuelve en la raíz oscura (.vv-dark + data-ki-color-scheme=\"dark\"). Si cambias una pantalla en claro, su versión oscura cambia sola. Orden: el mismo flujo que las páginas 1 a 6.",
+      "text": "Cada artboard de esta página importa la pantalla en claro y la envuelve en la raíz oscura (.vv-dark + data-ki-color-scheme=\"dark\"). Si cambias una pantalla en claro, su versión oscura cambia sola. Orden: el mismo flujo que las páginas 1 a 6 y la 8.",
       "fill": "gray",
       "size": "m",
       "page": "oscuro"
+    },
+    "t-docs-0": {
+      "x": 0,
+      "y": -300,
+      "text": "Cómo se hace visual",
+      "kind": "title1",
+      "maxW": 2960,
+      "page": "docs"
+    },
+    "n-docs-0": {
+      "x": 3040,
+      "y": 0,
+      "w": 380,
+      "text": "La regla de toda la página: el documento sigue siendo texto. La vista se dibuja a partir de lo que ya escribes (negritas al empezar un párrafo, «(decidido)», raíces, partes y fechas). Arriba, Vista o Texto. Lo que no se reconoce queda en Notas, al final de la vista. Así se puede construir sin migrar nada.",
+      "fill": "green",
+      "size": "m",
+      "page": "docs"
+    },
+    "t-docs-1": {
+      "x": 0,
+      "y": 1200,
+      "text": "Escaleta: toda la obra de un vistazo",
+      "kind": "title1",
+      "maxW": 6400,
+      "page": "docs"
+    },
+    "n-docs-1": {
+      "x": 4560,
+      "y": 1500,
+      "w": 380,
+      "text": "Recorrido, para entender y retocar: pasa por un episodio, un capítulo o un hilo y verás qué ocurre; pulsa un episodio y se abren sus partes debajo; pulsa un resumen y lo cambias. Tablero, para mover: arrastra lo que no has publicado o pulsa una tarjeta para editarla. Estado por forma (lleno, medio, vacío); el color es de quien narra. Las dos vistas se pueden tocar aquí mismo.",
+      "fill": "green",
+      "size": "m",
+      "page": "docs"
+    },
+    "t-docs-2": {
+      "x": 0,
+      "y": 3520,
+      "text": "La obra, el cuaderno y tu práctica",
+      "kind": "title1",
+      "maxW": 6000,
+      "page": "docs"
+    },
+    "n-docs-2": {
+      "x": 7600,
+      "y": 3820,
+      "w": 380,
+      "text": "Semilla: la obra en una frase, la pregunta de la temporada, las dos protagonistas y las decisiones como tarjetas (decidido, propuesta, se guarda para el final). Tono: tres capas, cuatro diales, una tarjeta por cabeza con un ejemplo inventado y la lista de sí y nunca que usa Revisar. Dónde estamos: lo que toca hoy, el calendario hasta el 27, lo publicado y lo pendiente. Guía de práctica: lo que practicas con ejemplo y constancia, la lista antes de publicar y lo que ya se asentó.",
+      "fill": "green",
+      "size": "m",
+      "page": "docs"
+    },
+    "t-docs-3": {
+      "x": 0,
+      "y": 4840,
+      "text": "Modo oscuro",
+      "kind": "title1",
+      "maxW": 2960,
+      "page": "docs"
     },
     "t-oscuro-1": {
       "x": 0,
       "y": 1940,
       "text": "Primer arranque, en oscuro",
       "kind": "title1",
-      "maxW": 10560,
+      "maxW": 12000,
       "page": "oscuro"
     },
     "t-oscuro-2": {
       "x": 0,
-      "y": 3260,
+      "y": 3340,
       "text": "Biblioteca y árboles, en oscuro",
       "kind": "title1",
-      "maxW": 10560,
+      "maxW": 12000,
       "page": "oscuro"
     },
     "t-oscuro-3": {
       "x": 0,
-      "y": 5040,
+      "y": 5656,
       "text": "Escribir, en oscuro",
       "kind": "title1",
-      "maxW": 19680,
+      "maxW": 12000,
       "page": "oscuro"
     },
     "t-oscuro-4": {
       "x": 0,
-      "y": 7440,
+      "y": 8136,
       "text": "Revisar y publicar, en oscuro",
       "kind": "title1",
-      "maxW": 7520,
+      "maxW": 12000,
       "page": "oscuro"
     },
     "t-oscuro-5": {
       "x": 0,
-      "y": 10060,
+      "y": 11636,
       "text": "Raíces y mapa, en oscuro",
       "kind": "title1",
-      "maxW": 16640,
+      "maxW": 12000,
       "page": "oscuro"
     },
     "t-oscuro-6": {
       "x": 0,
-      "y": 12180,
-      "text": "Voz y ajustes, en oscuro",
+      "y": 13836,
+      "text": "Cuaderno y Métricas, en oscuro",
       "kind": "title1",
-      "maxW": 4480,
+      "maxW": 12000,
       "page": "oscuro"
     },
-    "t-escribir-docs": {
-      "x": 1520,
-      "y": 5500,
-      "text": "Documentos de la obra y de tu espacio",
+    "t-oscuro-7": {
+      "x": 0,
+      "y": 16138,
+      "text": "Voz y ajustes, en oscuro",
       "kind": "title1",
-      "maxW": 6000,
+      "maxW": 12000,
+      "page": "oscuro"
+    },
+    "t-prop-0": {
+      "x": 0,
+      "y": -300,
+      "text": "Cuaderno y Métricas",
+      "kind": "title1",
+      "maxW": 5000,
+      "page": "prop"
+    },
+    "n-prop-0": {
+      "x": 7600,
+      "y": 0,
+      "w": 380,
+      "text": "Todo esto se puede tocar aquí mismo. Pasar por encima dice qué es; un clic abre el detalle a la derecha y nunca te saca de la vista; se va a otra pantalla solo con «Abrir». Métricas parte de preguntas: quién lleva tiempo sin salir y cómo suena una parte. Entregas se edita arrastrando o con «Cambiar». Para ver el hueco de carga, activa «Cargando» en los ajustes de cada pantalla.",
+      "fill": "green",
+      "size": "m",
+      "page": "prop"
+    },
+    "n-revisar-0": {
+      "x": 10640,
+      "y": 0,
+      "w": 380,
+      "text": "Revisar y Comprobar son ahora un solo botón. Al momento, sin IA: faltas, rayas, nombres y ritmo. Que la lea la IA: Historia, Escritura y Corrección, a elegir; recuerda lo último. Lo que encuentra llega como comentarios con esas mismas tres etiquetas. Marcar como publicada dice qué queda abierto y nunca bloquea.",
+      "fill": "green",
+      "size": "m",
+      "page": "revisar"
+    },
+    "t-escribir-2": {
+      "x": 0,
+      "y": 3620,
+      "text": "Del texto a una raíz",
+      "kind": "title1",
+      "maxW": 12000,
       "page": "escribir"
     },
-    "n-escribir-docs": {
-      "x": 1520,
-      "y": 5600,
-      "text": "Semilla, Tono, Escaleta y Dónde estamos no son ramas: sin tiempo de lectura, sin «Punto de vista», sin Preparar y con el panel plegado. La guía de práctica se escribe en el editor de siempre, con el lateral y la barra, sin cuadro de Markdown. Comprobar ocupa el panel de 340 (sin IA primero); la frase de norma y las cifras del pie son las de los escenarios, y «Oficio» lleva su cuadrícula de tres.",
-      "kind": "note",
-      "maxW": 1440,
+    "n-escribir-2": {
+      "x": 10640,
+      "y": 3920,
+      "w": 380,
+      "text": "Es una tarjeta junto a la frase y no una ventana en el centro: así sigues viendo lo que seleccionaste. Primero eliges la raíz; después, cómo se guarda. Si no existe, el mismo buscador la crea. Se abre desde la selección, desde el asa de un bloque y con ⇧⌘A. En el iPhone sube como una hoja.",
+      "fill": "green",
+      "size": "m",
       "page": "escribir"
+    },
+    "t-autora-1": {
+      "x": 0,
+      "y": 1020,
+      "text": "Estados y secciones",
+      "kind": "title1",
+      "maxW": 3000,
+      "page": "autora"
+    },
+    "n-autora-0": {
+      "x": 7600,
+      "y": 0,
+      "w": 380,
+      "text": "Tu voz se edita en su propia vista, no en un cuadro de texto ni en una ventana: a la izquierda los rasgos y a la derecha el que está abierto. Cada rasgo tiene nombre, cómo es, cuándo no y pasajes tuyos. Todo se guarda solo.",
+      "fill": "green",
+      "size": "m",
+      "page": "autora"
+    },
+    "t-prop-1": {
+      "x": 0,
+      "y": 1020,
+      "text": "Estados",
+      "kind": "title1",
+      "maxW": 3000,
+      "page": "prop"
+    },
+    "n-biblioteca-0": {
+      "x": 13680,
+      "y": 0,
+      "w": 380,
+      "text": "El estado de un árbol lo pone la autora, desde la propia tarjeta, y se distingue por la forma. Archivar no borra nada y se deshace. Eliminar lleva la carpeta a la Papelera del Mac y es lo único que pregunta. «Importar árbol» abre la ventana Añadir árbol con las carpetas que Vivarium ha encontrado. Las cinco pantallas de la Biblioteca se pueden tocar aquí mismo.",
+      "fill": "green",
+      "size": "m",
+      "page": "biblioteca"
     }
   },
   "designSystems": [
     {
       "title": "Kimen",
       "namespace": "kimen",
-      "artifact": "not included: a private snapshot of the Kimen design system; use @kimen/elements and @kimen/tokens 0.10.0",
+      "artifact": "https://claude.ai/code/artifact/169d3c3e-927a-4e67-b3ec-6c20fd86899e",
       "version": "1796737763-a9c7",
       "copiedAt": "2026-12-08T13:54:50Z"
     }

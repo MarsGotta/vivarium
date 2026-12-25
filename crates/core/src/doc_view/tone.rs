@@ -22,7 +22,7 @@ use crate::rich::Node;
 /// The top of a dial's scale: a dial reads from 0 to this.
 pub const DIAL_SCALE: u8 = 10;
 
-/// A deterministic check of Comprobar that a «nunca» rule names.
+/// A deterministic check of Revisar that a «nunca» rule names.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NeverRule {
     /// A dialogue line opened with a hyphen instead of an em dash.
@@ -423,7 +423,7 @@ fn line_items(source: &str) -> Option<Vec<(String, Option<bool>)>> {
     (!items.is_empty()).then_some(items)
 }
 
-/// The check of Comprobar a «nunca» rule names: one the kit's words for the checks name, or else the word in «» it
+/// The check of Revisar a «nunca» rule names: one the kit's words for the checks name, or else the word in «» it
 /// quotes. None when it names no check.
 #[must_use]
 pub fn never_rule(rule: &str, words: &ViewWords) -> Option<NeverRule> {

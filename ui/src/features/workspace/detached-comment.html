@@ -4,7 +4,7 @@
 @if (item.thread.length) {
   <div class="review-thread" [class.review-thread-updated]="item.proposalUpdated">
     @for (message of item.thread; track $index) {
-      <span><strong>{{ message.author === 'author' ? copy.you : copy.claude }}</strong>&ngsp;{{ message.text }}</span>
+      <span><strong>{{ speaker(message) }}</strong>&ngsp;{{ message.text }}</span>
     }
   </div>
   @if (item.proposal !== null) {

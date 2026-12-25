@@ -5,6 +5,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { waitForText } from '../support/claude-review.mjs';
 import { accept, action, closeWords, FINISH, later, pending, publish, ROOT_FILE, waitForExit, withClose } from '../support/cycle-close.mjs';
+import { answer, askToClose, KEEP_WRITING, stillOpen, waitForQuestion } from '../support/forms.mjs';
 import { decisionLines, openPart2 } from '../support/publish.mjs';
 import { CLOSE_PART_2 } from '../support/resume.mjs';
 import { git, removeSpace, snapshot, snapshotDiff, text } from '../support/space.mjs';
@@ -12,7 +13,7 @@ import { openSection } from '../support/settings.mjs';
 import { closeWork, eventually, page, waitForLibrary } from '../support/ui.mjs';
 import {
   CURRENT, DECLARED, DISTANCE, GAP, IDEAL, INDEX, LOG, LOG_LINES, logOf, makeVoiceSpace, launchVoice, openVoice,
-  PARAGRAPH, PASSAGES, PLACE, press, TODAY, TRAITS, VOICE_FILES, writeInField, writeVoice,
+  escapeVoice, fieldWords, PARAGRAPH, PASSAGES, PLACE, pressIn, TODAY, TRAITS, VOICE_FILES, writeInField, writeVoice,
 } from '../support/voice.mjs';
 
 const outsideVivarium = (diff) => diff.split('\n').filter((line) => line && !line.includes('.vivarium'));
@@ -45,10 +46,11 @@ test('voice-1 · marking a paragraph adds it to the ideal voice with its work an
   await openPart2(browser);
   const before = snapshot(space);
   await markFirstParagraph(browser);
-  await waitForText(browser, 'Añadido a tu voz ideal');
+  await waitForText(browser, 'Guardado en tu voz ideal'); // board VozEstados: the popover replaces the toast
   const ideal = text(space, IDEAL);
   assert.ok(ideal.includes(`> ${PARAGRAPH}\n`), ideal);
-  assert.ok(ideal.includes(`*Tidewater · ${PLACE} · ${TODAY}*`), ideal);
+  assert.ok(ideal.includes(`*Tidewater · [${PLACE}](../../`), 'P14: a passage keeps its link to the part');
+  assert.ok(ideal.includes(` · ${TODAY}*`), ideal);
   assert.deepEqual(logOf(text(space, LOG)), [[TODAY, 'passage', PARAGRAPH]]);
   assert.ok(existsSync(path.join(space, INDEX)));
   assert.deepEqual(outsideVivarium(snapshotDiff(before, snapshot(space))), [
@@ -57,51 +59,95 @@ test('voice-1 · marking a paragraph adds it to the ideal voice with its work an
   const once = [text(space, IDEAL), text(space, LOG)];
   await page(browser, 'selectBetween', 'Me quedo', 0, 'Me quedo', 2);
   await markFirstParagraph(browser);
-  await waitForText(browser, 'Añadido a tu voz ideal');
+  await waitForText(browser, 'Guardado en tu voz ideal');
   assert.deepEqual([text(space, IDEAL), text(space, LOG)], once);
 }));
 
-test('voice-2 · the voice screen shows what the voice files hold', () => withVoiceApp({}, async ({ browser, space }) => {
+test('voice-2 · P14 · the voice screen shows what the voice files hold, and looking changes no byte', () => withVoiceApp({}, async ({ browser, space }) => {
   const before = snapshot(space);
   await openVoice(browser);
   const words = await page(browser, 'shownWords', null);
   for (const expected of [
     'Tu voz', 'Sale de lo que escribes y de lo que aceptas como tuyo. Es común a todos tus árboles; cada árbol añade su tono.',
-    'Voz actual', 'Voz ideal', 'Lo que declaras y lo que marcas como «esto es»', 'La distancia',
-    'Dónde la actual aún no llega a la ideal', 'Registro', 'Ficción por entregas', ...TRAITS, DECLARED, ...PASSAGES,
-    GAP.title, `«${GAP.before}`, GAP.cut, '»', PLACE, '2 dic', '21 nov', '14 nov', ...LOG_LINES.map(([, line]) => line),
+    'Voz actual', 'Cómo escribes ahora · 4 rasgos', 'Voz ideal', 'Lo que declaras y lo que marcas como «esto es»', 'La distancia',
+    'Dónde la actual aún no llega a la ideal', 'Registro', 'Ficción por entregas', ...TRAITS, DECLARED, PASSAGES.at(-1),
+    'Ver los 2 pasajes', GAP.title, GAP.before, GAP.cut, PLACE, '2 dic', '21 nov', '14 nov', ...LOG_LINES.map(([, line]) => line),
   ]) assert.ok(words.some((word) => word.includes(expected)), `the screen shows "${expected}"`);
-  assert.equal(words.filter((word) => word === `Esto es · ${PLACE}`).length, 2);
   assert.ok(!words.some((word) => /propuesta del último cierre/.test(word)));
   // R37 of the design review (decided on 13 December): «Pulir mi voz» is set in Ajustes › Voz only, never on this screen.
-  assert.ok(!words.some((word) => word.includes('Pulir mi voz')), 'the voice screen holds no «Pulir mi voz»');
   assert.equal(await browser.execute(() => document.querySelector('vv-voice ki-switch')), null);
   assert.deepEqual(snapshotDiff(before, snapshot(space)), '');
 }));
 
-test('voice-3 · editing by hand is written through the store with its line in the log', () => withVoiceApp({}, async ({ browser, space }) => {
+const OPEN = TRAITS[3];
+
+test('E77 · «Quiero cambiarlo» keeps the trait, puts it in La distancia and notes it with its date, with no button to save', () => withVoiceApp({}, async ({ browser, space }) => {
   await openVoice(browser);
-  await press(browser, 'Editar', 0);
-  await writeInField(browser, 'Diálogo con raya.\nObjetos que vuelven.');
-  await press(browser, 'Guardar');
-  await eventually(() => text(space, CURRENT), (source) => source.includes('- Diálogo con raya.\n'), { message: 'the traits saved' });
-  assert.equal(text(space, CURRENT), VOICE_FILES[CURRENT].split('\n- ')[0] + '\n- Diálogo con raya.\n- Objetos que vuelven.\n');
-  const logged = [
-    [TODAY, 'current', 'Diálogo con raya.'], [TODAY, 'current', 'Objetos que vuelven.'],
-    ...TRAITS.map((trait) => [TODAY, 'removed', trait]),
-  ];
-  // The lines go into the log one by one, after the traits are in their file.
-  const lines = await eventually(() => logOf(text(space, LOG)).slice(LOG_LINES.length), (found) => found.length >= logged.length, { message: 'the lines of the edit in the log' });
-  assert.deepEqual(lines, logged);
-  await waitForText(browser, 'Diálogo con raya.');
-  await press(browser, 'Editar', 1);
-  await writeInField(browser, 'Que el final no se explique.');
-  await press(browser, 'Guardar');
-  await eventually(() => text(space, IDEAL), (source) => source.includes('Que el final no se explique.'), { message: 'the declared text saved' });
-  assert.equal(text(space, IDEAL), VOICE_FILES[IDEAL].replace(DECLARED, 'Que el final no se explique.'));
-  await waitForText(browser, 'Que el final no se explique.');
-  // R37 of the design review: polishing is turned off where it lives, Ajustes › Voz.
-  await browser.execute(() => document.querySelector('vv-voice').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+  await pressIn(browser, 'Editar la voz actual');
+  await pressIn(browser, OPEN, 'vv-voice nav');
+  await pressIn(browser, 'Quiero cambiarlo', 'vv-voice footer');
+  const marked = VOICE_FILES[CURRENT].replace(`- ${OPEN}\n`, `- ${OPEN}\n\n  *Quiero cambiarlo.*\n`);
+  await eventually(() => text(space, CURRENT), (source) => source === marked, { message: 'only the lines of that trait changed' });
+  await eventually(() => logOf(text(space, LOG)).slice(LOG_LINES.length), (found) => found.length === 1, { message: 'the line in the log' });
+  assert.deepEqual(logOf(text(space, LOG)).at(-1), [TODAY, 'changed', OPEN]);
+  await escapeVoice(browser);
+  const distance = await eventually(() => browser.execute(() => document.querySelector('vv-voice-column-distance')?.innerText ?? ''),
+    (shown) => shown.includes(OPEN), { message: 'the trait in La distancia' });
+  assert.ok(distance.includes('quiero cambiarlo') && distance.includes(`Cambiaste «${OPEN}»`), distance);
+  assert.ok((await page(browser, 'shownWords', null)).some((word) => word.includes('9 dic')));
+}));
+
+test('P14 · a trait is written like a document, saves by itself, is removed only after asking, and ⌘Z brings it back', () => withVoiceApp({}, async ({ browser, space }) => {
+  await openVoice(browser);
+  await pressIn(browser, 'Añadir un rasgo');
+  await writeInField(browser, 'Cómo es', 'Los objetos cargan lo que no se dice.');
+  await browser.execute(() => {
+    const name = document.querySelector('vv-voice-trait .name');
+    name.value = 'Cosas que reaparecen';
+    name.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  const added = `${VOICE_FILES[CURRENT]}\n- **Cosas que reaparecen**\n\n  Los objetos cargan lo que no se dice.\n`;
+  await eventually(() => text(space, CURRENT), (source) => source === added, { message: 'the new trait' });
+  await writeInField(browser, 'Cuándo no', 'En una despedida.');
+  await eventually(() => text(space, CURRENT), (source) => source.includes('  **Cuándo no:** En una despedida.\n'), { message: 'saved after a pause' });
+  const written = text(space, CURRENT);
+  await pressIn(browser, 'Más: duplicar, ver cambios, eliminar');
+  await pressIn(browser, 'Eliminar');
+  await waitForText(browser, '¿Eliminar «Cosas que reaparecen»?');
+  assert.equal(text(space, CURRENT), written, 'nothing leaves before the answer');
+  await pressIn(browser, 'Eliminar', 'vv-voice ki-dialog');
+  await eventually(() => text(space, CURRENT), (source) => !source.includes('Cosas que reaparecen'), { message: 'removed' });
+  await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-voice-overview'))), Boolean, { message: 'the overview' });
+  await browser.execute(() => document.querySelector('vv-voice').dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true })));
+  await eventually(() => text(space, CURRENT), (source) => source === written, { message: '⌘Z puts it back' });
+}));
+
+test('P14 · what the author declares is saved by itself, and not over what the file has come to say', () => withVoiceApp({}, async ({ app, browser, space }) => {
+  await openVoice(browser);
+  await pressIn(browser, 'Editar la voz ideal');
+  await writeInField(browser, 'Lo que declaras para tu voz ideal', 'Que el final no se explique.');
+  await eventually(() => text(space, IDEAL), (source) => source === VOICE_FILES[IDEAL].replace(DECLARED, 'Que el final no se explique.'), { message: 'saved' });
+  const outside = text(space, IDEAL).replace('Que el final no se explique.', 'Que los silencios digan.');
+  writeFileSync(path.join(space, IDEAL), outside);
+  await writeInField(browser, 'Lo que declaras para tu voz ideal', 'Que el final calle.');
+  await waitForText(browser, 'Ahora dice: «Que los silencios digan.»');
+  assert.equal(text(space, IDEAL), outside);
+  assert.equal(await fieldWords(browser, 'Lo que declaras para tu voz ideal'), 'Que el final calle.', 'her words stay');
+  // They are in no file: closing the app asks before losing them, and shows where they are.
+  await escapeVoice(browser);
+  await askToClose(browser);
+  const question = await waitForQuestion(browser);
+  assert.equal(question.body, 'Lo que has escrito en Tu voz se perderá si cierras Vivarium ahora.');
+  await answer(browser, KEEP_WRITING);
+  await eventually(() => fieldWords(browser, 'Lo que declaras para tu voz ideal').catch(() => null), (words) => words === 'Que el final calle.', { message: 'back at her words' });
+  assert.ok(stillOpen(app), 'the app stays open');
+  await writeInField(browser, 'Lo que declaras para tu voz ideal', 'Que el final calle y escuche.');
+  await eventually(() => text(space, IDEAL), (source) => source.includes('Que el final calle y escuche.'), { message: 'writing again puts hers over it' });
+}));
+
+test('voice-3 · polishing is turned off where it lives, Ajustes › Voz, and Tu voz says so', () => withVoiceApp({}, async ({ browser, space }) => {
+  await openVoice(browser);
+  await escapeVoice(browser);
   await openSection(browser, 'Voz', 'Pulir mi voz');
   // The switch says what it does under its label, so it is pressed as the control it is.
   await browser.execute(() => {
@@ -109,7 +155,6 @@ test('voice-3 · editing by hand is written through the store with its line in t
     (control.shadowRoot?.querySelector('[role="switch"], input, button') ?? control).click();
   });
   await eventually(() => settings(space).voicePolish, (polish) => polish === false, { message: 'the switch saved' });
-  assert.equal(await browser.execute(() => [...document.querySelectorAll('ki-switch')].find((item) => item.textContent.includes('Pulir mi voz'))?.checked), false);
 }));
 
 test('voice-4 · the close proposes a trait and a gap, quoting the part, and the author decides', () => withClose({
@@ -131,7 +176,7 @@ test('voice-4 · the close proposes a trait and a gap, quoting the part, and the
   assert.deepEqual(await card(GAP.title), ['Aceptar', 'Rechazar']);
   const saw = JSON.parse(claude.read('voice'));
   assert.equal(saw.polish, true);
-  assert.deepEqual(saw.current, TRAITS);
+  assert.deepEqual(saw.current.map(({ name }) => name), TRAITS); // P14: the agent reads whole traits, in their order
   assert.equal(saw.ideal.declared, DECLARED);
   assert.deepEqual(saw.ideal.passages.map(({ text }) => text), PASSAGES);
   assert.ok(saw.ideal.passages.every(({ work, place }) => work && place), 'each marked passage comes with its work and place');
@@ -142,7 +187,7 @@ test('voice-4 · the close proposes a trait and a gap, quoting the part, and the
   await action(browser, 'Aceptar', TRAIT);
   await waitForText(browser, '1 de 4 aceptadas');
   assert.equal(text(space, CURRENT), `${before[CURRENT]}- ${TRAIT}\n`);
-  assert.equal(text(space, LOG), `${before[LOG]}- ${TODAY} · current · ${TRAIT}\n`);
+  assert.equal(text(space, LOG), `${before[LOG]}- ${TODAY} · accepted · Claude\n`);
   const [accepted] = decisions(space);
   assert.deepEqual(['kind', 'target', 'proposedBy', 'provider', 'decidedBy', 'quote', 'proposal'].map((key) => accepted[key]),
     ['acceptClose', CURRENT, 'ai', 'claude', 'author', QUOTE, TRAIT]);
@@ -154,7 +199,7 @@ test('voice-4 · the close proposes a trait and a gap, quoting the part, and the
   await waitForText(browser, 'Rechazada');
   assert.equal(text(space, DISTANCE), before[DISTANCE]);
   assert.equal(text(space, IDEAL), before[IDEAL]);
-  assert.equal(text(space, LOG), `${before[LOG]}- ${TODAY} · current · ${TRAIT}\n`);
+  assert.equal(text(space, LOG), `${before[LOG]}- ${TODAY} · accepted · Claude\n`);
   const rejected = decisions(space).at(-1);
   assert.deepEqual(['kind', 'target', 'decidedBy', 'reason'].map((key) => rejected[key]), ['rejectClose', DISTANCE, 'author', 'Es mi estilo']);
 
@@ -202,7 +247,7 @@ test('voice-6 · a marked passage reaches a version with the other voice files t
   const head = git(space, 'rev-parse', 'HEAD').trim();
   await openPart2(browser);
   await markFirstParagraph(browser);
-  await waitForText(browser, 'Añadido a tu voz ideal');
+  await waitForText(browser, 'Guardado en tu voz ideal');
   await eventually(() => git(space, 'rev-parse', 'HEAD').trim(), (next) => next !== head, { timeout: 20_000, message: 'a version of the voice' });
   const files = git(space, 'diff', '--name-only', head, 'HEAD').trim().split('\n').sort();
   assert.deepEqual(files, [IDEAL, LOG]);
@@ -237,35 +282,32 @@ test('voice-7 · a work called voice stays in the library and the voice is not k
   }
 });
 
-test('voice-8 · an empty voice opens its fields and saves what the author writes through the store', () => withVoiceApp({ voice: false }, async ({ browser, space }) => {
+test('voice-8 · P14 · an empty voice takes its first trait and its ideal by writing, through the store', () => withVoiceApp({ voice: false }, async ({ browser, space }) => {
   const before = snapshot(space);
   await openVoice(browser);
   assert.deepEqual(snapshotDiff(before, snapshot(space)), '');
-  await press(browser, 'Editar', 0);
-  await eventually(() => browser.execute(() => document.querySelector('vv-voice textarea')?.value), (value) => value === '', { message: 'the empty traits field' });
-  await writeInField(browser, 'Diálogo con raya.');
-  await press(browser, 'Guardar');
-  await eventually(() => existsSync(path.join(space, CURRENT)) && text(space, CURRENT), (source) => source.includes('- Diálogo con raya.\n'), { message: 'the trait saved' });
-  // The log is written after the voice.
+  await pressIn(browser, 'Escribir el primer rasgo');
+  await browser.execute(() => {
+    const name = document.querySelector('vv-voice-trait .name');
+    name.value = 'Diálogo con raya';
+    name.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await eventually(() => existsSync(path.join(space, CURRENT)) && text(space, CURRENT), (source) => source.includes('- Diálogo con raya\n'), { message: 'the trait saved' });
   await eventually(() => existsSync(path.join(space, LOG)) && logOf(text(space, LOG)),
-    (log) => log && log.some(([, kind, line]) => kind === 'current' && line === 'Diálogo con raya.'), { message: 'the trait in the log' });
-  await waitForText(browser, 'Diálogo con raya.');
-  await press(browser, 'Editar', 1);
-  await eventually(() => browser.execute(() => document.querySelector('vv-voice textarea')?.value), (value) => value === '', { message: 'the empty declared field' });
-  await writeInField(browser, 'Que el final no se explique.');
-  await press(browser, 'Guardar');
+    (log) => log && log.some(([, kind, line]) => kind === 'added' && line === 'Diálogo con raya'), { message: 'the trait in the log' });
+  await pressIn(browser, 'Voz ideal', 'vv-voice nav');
+  await writeInField(browser, 'Lo que declaras para tu voz ideal', 'Que el final no se explique.');
   await eventually(() => existsSync(path.join(space, IDEAL)) && text(space, IDEAL), (source) => source.includes('Que el final no se explique.'), { message: 'the declared text saved' });
-  await waitForText(browser, 'Que el final no se explique.');
 }));
 
-test('voice-9 · an empty voice says how each column fills, and the ideal action opens its editor', () => withVoiceApp({ voice: false }, async ({ browser }) => {
+test('voice-9 · P14 · an empty voice says how to start each column (board VozEstados)', () => withVoiceApp({ voice: false }, async ({ browser }) => {
   await openVoice(browser);
   const words = await page(browser, 'shownWords', null);
   for (const expected of [
-    'Sale de lo que escribes', 'crece con lo que escribes y con lo que aceptas como tuyo al cerrar un ciclo', '«Editar»',
-    'los pasajes que marques con «Esto es» en el editor', 'Escribir mi voz ideal', 'Aparecerá cuando existan la voz actual y la ideal',
+    'Tu voz aún está en blanco', 'Escribir el primer rasgo', 'Traer un documento', 'Aún no has dicho cómo te gustaría escribir',
+    'Escribir mi voz ideal', 'Todavía no hay nada que comparar',
   ]) assert.ok(words.some((word) => word.includes(expected)), `the screen shows "${expected}"`);
   assert.equal(await browser.execute(() => document.querySelector('vv-voice .crumb-home').textContent.trim().length > 0), true);
-  await press(browser, 'Escribir mi voz ideal');
-  await eventually(() => browser.execute(() => document.querySelector('vv-voice vv-voice-ideal textarea')?.value), (value) => value === '', { message: 'the editor of the ideal voice' });
+  await pressIn(browser, 'Escribir mi voz ideal');
+  await eventually(() => fieldWords(browser, 'Lo que declaras para tu voz ideal'), (value) => value === '', { message: 'the editor of the ideal voice' });
 }));

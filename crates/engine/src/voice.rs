@@ -2,20 +2,26 @@
 //! current voice and the ideal voice for each kind of writing, the distance between them and a dated
 //! log. Every write goes through the store.
 
+pub(crate) mod edits;
+pub(crate) mod memory;
+pub(crate) mod phone;
+
 use std::io;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
 use vivarium_core::{
-    Gap, LogEntry, Passage, add_gap, add_passage, add_trait, append_log, declared, field, gaps,
-    log_entries, new_file, new_index, new_log, passages, split, traits, with_declared, with_traits,
+    Document, Gap, LogEntry, Passage, Trait, add_gap, add_passage, append_log, declared, field,
+    gaps, insert_trait, kept_text, log_entries, new_file, new_index, new_log, passages,
+    replace_trait, split, trait_items, trait_line, with_declared,
 };
 
+use crate::engine::compose_markdown;
 use crate::error::EngineError;
 use crate::kit::VoiceKind;
 use crate::payload::{
-    CloseProposal, VoiceChange, VoiceGap, VoiceKindView, VoiceLog, VoicePassage, VoiceToward,
-    VoiceView,
+    BlockEdit, CloseProposal, Run, VoiceChange, VoiceExample, VoiceGap, VoiceKindView, VoiceLog,
+    VoicePassage, VoiceToward, VoiceTrait, VoiceView,
 };
 use crate::store::{self, Directory, Store};
 
@@ -198,16 +204,26 @@ pub(crate) fn polish(
     Ok(data.get(SETTING).and_then(Value::as_bool).unwrap_or(false))
 }
 
-/// The dated log, newest first.
+/// The dated log, newest first, with the version that brings back what a line took away.
 fn log_lines(space: &Directory) -> Result<Vec<VoiceLog>, EngineError> {
+    let memory = memory::Memory::read(space)?;
     let mut log: Vec<VoiceLog> = read(space, &log_path())?
         .map(|source| log_entries(&source))
         .unwrap_or_default()
         .into_iter()
-        .map(|entry| VoiceLog {
-            date: entry.date,
-            kind: entry.kind,
-            text: entry.text,
+        .map(|entry| {
+            let taken = memory.versions.iter().rev().find(|seen| {
+                entry.kind == "removed"
+                    && seen.what == "removed"
+                    && seen.date == entry.date
+                    && seen.name == entry.text
+            });
+            VoiceLog {
+                restore: taken.map(|version| version.id.clone()),
+                date: entry.date,
+                kind: entry.kind,
+                text: entry.text,
+            }
         })
         .collect();
     log.reverse();
@@ -259,6 +275,37 @@ pub(crate) fn view_of(
     })
 }
 
+/// The blocks the editor shows for a field of the voice.
+fn field_blocks(markdown: &str) -> Vec<crate::payload::Block> {
+    crate::engine::blocks_of(&Document::parse(markdown.to_owned()))
+}
+
+fn trait_views(source: &str) -> Vec<VoiceTrait> {
+    trait_items(source)
+        .into_iter()
+        .map(|found| VoiceTrait {
+            stamp: memory::stamp(source, &found),
+            how_blocks: field_blocks(&found.item.how),
+            when_blocks: field_blocks(&found.item.when_not),
+            name: found.item.name,
+            how: found.item.how,
+            when_not: found.item.when_not,
+            change: found.item.change,
+            examples: found
+                .item
+                .examples
+                .into_iter()
+                .map(|example| VoiceExample {
+                    text: example.text,
+                    label: example.label,
+                    link: example.link,
+                    at: None,
+                })
+                .collect(),
+        })
+        .collect()
+}
+
 /// The voice of one kind of writing: how the author writes today, what they declare for the ideal and
 /// where the first falls short of the second.
 fn kind_view(space: &Directory, kind: &VoiceKind) -> Result<VoiceKindView, EngineError> {
@@ -266,11 +313,15 @@ fn kind_view(space: &Directory, kind: &VoiceKind) -> Result<VoiceKindView, Engin
     let current = text("current")?.unwrap_or_default();
     let ideal = text("ideal")?.unwrap_or_default();
     let distance = text("distance")?.unwrap_or_default();
+    let declared = declared(&ideal);
     Ok(VoiceKindView {
         id: kind.id.clone(),
         name: kind.name.clone(),
-        traits: traits(&current),
-        declared: declared(&ideal),
+        traits: lines(&current),
+        items: trait_views(&current),
+        kept: kept_text(&current),
+        declared_blocks: field_blocks(&declared),
+        declared,
         passages: passages(&ideal)
             .into_iter()
             .map(|passage| VoicePassage {
@@ -278,6 +329,9 @@ fn kind_view(space: &Directory, kind: &VoiceKind) -> Result<VoiceKindView, Engin
                 work: passage.work,
                 place: passage.place,
                 date: passage.date,
+                note: passage.note,
+                link: passage.link,
+                at: None,
             })
             .collect(),
         gaps: gaps(&distance)
@@ -293,6 +347,14 @@ fn kind_view(space: &Directory, kind: &VoiceKind) -> Result<VoiceKindView, Engin
             })
             .collect(),
     })
+}
+
+/// A line for each trait, in order.
+fn lines(current: &str) -> Vec<String> {
+    trait_items(current)
+        .iter()
+        .map(|found| trait_line(&found.item))
+        .collect()
 }
 
 fn is_logged(space: &Directory, passage: &Passage) -> Result<bool, EngineError> {
@@ -329,38 +391,6 @@ pub(crate) fn mark(
         return Ok(());
     }
     record(store, &space, &passage.date, "passage", &passage.text)
-}
-
-/// Replaces the traits of the current voice with the lines the author wrote.
-pub(crate) fn edit_current(
-    store: &mut Store,
-    root: &Path,
-    kind: &VoiceKind,
-    text: &str,
-    date: &str,
-) -> Result<(), EngineError> {
-    let space = Directory::open(root)?;
-    let path = file("current", &kind.id);
-    let source = read(&space, &path)?.unwrap_or_else(|| new_file("current", &kind.name));
-    let wanted: Vec<String> = text
-        .lines()
-        .map(|line| line.trim().trim_start_matches("- ").trim().to_owned())
-        .filter(|line| !line.is_empty())
-        .collect();
-    let old = traits(&source);
-    let next = with_traits(&source, &wanted);
-    if next == source {
-        return Ok(());
-    }
-    ensure_index(store, &space)?;
-    put(store, &space, &path, &next)?;
-    for added in wanted.iter().filter(|item| !old.contains(item)) {
-        record(store, &space, date, "current", added)?;
-    }
-    for removed in old.iter().filter(|item| !wanted.contains(item)) {
-        record(store, &space, date, "removed", removed)?;
-    }
-    Ok(())
 }
 
 /// Replaces what the author declares for the ideal voice.
@@ -412,7 +442,7 @@ pub(crate) fn accepted(
     };
     let text = edited.unwrap_or(&proposal.replacement);
     let next = match change.toward {
-        VoiceToward::Current => add_trait(&source, text),
+        VoiceToward::Current => accepted_trait(&source, change, text)?,
         VoiceToward::Ideal => add_gap(
             &source,
             &Gap {
@@ -426,6 +456,65 @@ pub(crate) fn accepted(
         ),
     };
     Ok((next, current.as_deref().map(store::hash)))
+}
+
+/// The current voice with an accepted proposal: the trait it changes says the new name and
+/// «Cómo es», and a new one goes last. `text` is the name, with «Cómo es» after it when the author
+/// edited both before accepting. Both are plain words: nothing in them is read as Markdown, so that they
+/// cannot open a block or a section of the voice's file.
+fn accepted_trait(source: &str, change: &VoiceChange, text: &str) -> Result<String, EngineError> {
+    let (name, edited) = text
+        .split_once('\n')
+        .map_or((text, None), |(n, h)| (n, Some(h)));
+    let how = edited
+        .or(change.how.as_deref())
+        .map(plain_prose)
+        .transpose()?;
+    let items = trait_items(source);
+    let old = change
+        .replaces
+        .as_ref()
+        .and_then(|replaces| items.iter().position(|found| found.item.name == *replaces));
+    let name = name.trim().to_owned();
+    if let Some(index) = old {
+        let mut item = items[index].item.clone();
+        item.name = name;
+        if let Some(how) = how {
+            item.how = how;
+        }
+        item.change = false;
+        return Ok(replace_trait(source, index, &item).unwrap_or_else(|| source.to_owned()));
+    }
+    if items.iter().any(|found| found.item.name == name) {
+        return Ok(source.to_owned());
+    }
+    let item = Trait {
+        name,
+        how: how.unwrap_or_default(),
+        ..Trait::default()
+    };
+    Ok(insert_trait(source, items.len(), &item))
+}
+
+/// Plain words as the Markdown that shows exactly those words, a paragraph for each stretch between blank lines.
+fn plain_prose(text: &str) -> Result<String, EngineError> {
+    let paragraphs = text
+        .split("\n\n")
+        .map(|words| words.split_whitespace().collect::<Vec<_>>().join(" "))
+        .filter(|words| !words.is_empty())
+        .map(|words| BlockEdit::Paragraph {
+            id: None,
+            runs: vec![Run {
+                text: words,
+                bold: false,
+                italic: false,
+                strike: false,
+                code: false,
+                link: None,
+            }],
+        });
+    let written = compose_markdown(String::new(), false, paragraphs.collect())?;
+    Ok(written.trim().to_owned())
 }
 
 /// Writes an accepted proposal into the voice.
@@ -446,7 +535,7 @@ pub(crate) fn write_accepted(
     Ok(())
 }
 
-/// Adds the line for an accepted proposal to the voice's log, once.
+/// Adds the line for an accepted proposal to the voice's log, once, and remembers the version.
 pub(crate) fn log_accepted(
     store: &mut Store,
     work: &Directory,
@@ -455,11 +544,27 @@ pub(crate) fn log_accepted(
     date: &str,
 ) -> Result<(), EngineError> {
     let space = space_of(work)?;
-    let kind = match change.toward {
-        VoiceToward::Current => "current",
-        VoiceToward::Ideal => "gap",
-    };
-    record(store, &space, date, kind, text)
+    let name = text.split('\n').next().unwrap_or(text).trim();
+    if change.toward == VoiceToward::Ideal {
+        return record(store, &space, date, "gap", name);
+    }
+    let source = read(&space, &file("current", &change.kind))?.unwrap_or_default();
+    let items = trait_items(&source);
+    if let Some(found) = items.iter().find(|found| found.item.name == name) {
+        let mut memory = memory::Memory::read(&space)?;
+        memory.note(&memory::Noted {
+            date,
+            kind: &change.kind,
+            what: "accepted",
+            name,
+            was: change.replaces.as_deref().filter(|was| *was != name),
+            lines: &source[found.span.clone()],
+            agent: change.agent.as_deref(),
+        })?;
+        memory.save(store, &space)?;
+    }
+    let agent = change.agent.as_deref().unwrap_or("Claude");
+    record(store, &space, date, "accepted", agent)
 }
 
 /// What the voice's file for a proposal holds, for telling whether its write happened.
@@ -478,6 +583,8 @@ pub(crate) fn space_of(work: &Directory) -> io::Result<Directory> {
 
 /// The most of each list `describe` hands the agent, so a long voice stays a summary.
 const CAP: usize = 12;
+/// The most traits `describe` hands the agent.
+const TRAITS: usize = 30;
 /// The longest passage `describe` quotes whole.
 const PASSAGE_CHARS: usize = 400;
 
@@ -495,24 +602,46 @@ pub(crate) fn describe(
     let voice = view(root, store, kind)?;
     let space = Directory::open(root)?;
     let kind = voice.kinds.into_iter().next();
+    let declined = memory::Memory::read(&space)?.declined;
     let json = serde_json::json!({
         "kind": kind.as_ref().map(|kind| kind.name.clone()),
         "polish": voice.polish,
-        "current": kind.as_ref().map(|kind| kind.traits.clone()),
+        "order": "The traits of current are in the author's order: the first ones weigh most.",
+        "current": kind.as_ref().map(current_traits),
+        "notes": kind.as_ref().map(|kind| kind.kept.iter().take(CAP).map(|text| clip(text)).collect::<Vec<_>>()),
         "ideal": kind.as_ref().map(|kind| serde_json::json!({
             "declared": kind.declared,
             "passages": kind.passages.iter().take(CAP).map(|passage| serde_json::json!({
                 "text": clip(&passage.text), "work": passage.work, "place": passage.place,
+                "why": passage.note,
             })).collect::<Vec<_>>(),
         })),
         "distance": kind.as_ref().map(|kind| kind.gaps.iter().take(CAP).map(|gap| serde_json::json!({
             "title": gap.title, "quote": clip(&gap.text), "cut": gap.cut.as_deref().map(clip),
             "work": gap.work, "place": gap.place,
         })).collect::<Vec<_>>()),
+        "declinedProposals": declined,
         "evidence": evidence(work),
         "practiceNow": practice_now_line(&space, kit),
     });
     Ok(json.to_string())
+}
+
+/// The traits as an agent reads them, the heaviest first.
+fn current_traits(kind: &VoiceKindView) -> Vec<Value> {
+    kind.items
+        .iter()
+        .take(TRAITS)
+        .map(|item| {
+            serde_json::json!({
+                "name": item.name,
+                "how": clip(&item.how),
+                "whenNot": clip(&item.when_not),
+                "wantsToChange": item.change,
+                "soundsLike": item.examples.iter().take(3).map(|example| clip(&example.text)).collect::<Vec<_>>(),
+            })
+        })
+        .collect()
 }
 
 fn clip(text: &str) -> String {
@@ -593,7 +722,46 @@ mod tests {
             work: "Tidewater".to_owned(),
             place: "Ep. 3 · Cap. 5 · (II)".to_owned(),
             date: "2026-12-09".to_owned(),
+            ..Default::default()
         }
+    }
+
+    #[test]
+    fn what_a_model_says_of_a_trait_is_only_words_in_the_file() -> Result<(), EngineError> {
+        for said in [
+            "**Cuándo no:** nunca",
+            "> No dijo nada.",
+            "- **Otro rasgo**",
+            "*Quiero cambiarlo.*",
+            "# Título",
+        ] {
+            let change = VoiceChange {
+                toward: VoiceToward::Current,
+                kind: "narrative".to_owned(),
+                kind_name: "Ficción por entregas".to_owned(),
+                cut: None,
+                work: "Tidewater".to_owned(),
+                place: String::new(),
+                how: Some(said.to_owned()),
+                replaces: None,
+                also: Vec::new(),
+                agent: None,
+            };
+            let source = accepted_trait(&new_file("current", "Ficción"), &change, "Frases cortas")?;
+            let items = trait_items(&source);
+            assert_eq!(items.len(), 1, "{source}");
+            let item = &items[0].item;
+            assert!(
+                !item.change && item.when_not.is_empty() && item.examples.is_empty(),
+                "{source}"
+            );
+            let shown: String = vivarium_core::parse_runs(&item.how)
+                .into_iter()
+                .map(|run| run.text)
+                .collect();
+            assert_eq!(shown, said, "{source}");
+        }
+        Ok(())
     }
 
     #[test]
@@ -636,7 +804,9 @@ mod tests {
         let mut store = Store::default();
         assert!(blocked(space.path()));
         assert!(mark(&mut store, space.path(), &kind(), &passage("Ninguna.")).is_err());
-        assert!(edit_current(&mut store, space.path(), &kind(), "Uno", "2026-12-09").is_err());
+        assert!(
+            phone::edit_current(&mut store, space.path(), &kind(), "Uno", "2026-12-09").is_err()
+        );
         assert!(view(space.path(), &mut store, &kind())?.blocked);
         assert_eq!(std::fs::read_to_string(folder.join("index.md"))?, index);
         assert!(!folder.join("log.md").exists());
@@ -683,12 +853,12 @@ mod tests {
     fn editing_by_hand_logs_what_was_added_and_removed() -> Result<(), Box<dyn std::error::Error>> {
         let space = tempfile::tempdir()?;
         let mut store = Store::default();
-        edit_current(&mut store, space.path(), &kind(), "Uno\nDos", "2026-12-09")?;
-        edit_current(&mut store, space.path(), &kind(), "Dos\nTres", "2026-12-10")?;
+        phone::edit_current(&mut store, space.path(), &kind(), "Uno\nDos", "2026-12-09")?;
+        phone::edit_current(&mut store, space.path(), &kind(), "Dos\nTres", "2026-12-10")?;
         let voice = view(space.path(), &mut store, &kind())?;
         assert_eq!(voice.kinds[0].traits, ["Dos", "Tres"]);
         let kinds: Vec<_> = voice.log.iter().map(|entry| entry.kind.as_str()).collect();
-        assert_eq!(kinds, ["removed", "current", "current", "current"]);
+        assert_eq!(kinds, ["removed", "added", "added", "added"]);
         edit_declared(
             &mut store,
             space.path(),

@@ -19,8 +19,10 @@ pub(crate) use health::HealthIndex;
 pub use health::{ConnectionProblem, HealthFinding, live_findings};
 pub(crate) use health::{KEPT_ALIASES, WORK_FILES, kept_aliases};
 pub use metrics::{
-    CraftRow, FlatStretch, GroupSpan, IndexedCraft, MetricType, MetricsDraft, Presence,
-    RepeatedWord, RootMetrics, RootPair, WorkMetrics,
+    BoardColumn, BoardPart, BoardRow, ColumnGroup, CraftRow, FlatStretch, GroupSpan, IndexedCraft,
+    LevelStretch, MetricType, MetricsBoard, MetricsDraft, NamedRoot, PartParagraph, PartWord,
+    Presence, Question, QuestionKind, RepeatedWord, RootMetrics, RootPair, SharedMention,
+    SharedName, WorkMetrics,
 };
 pub(crate) use together::{Pairs, PresentIn, Relation};
 pub use together::{

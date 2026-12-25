@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { KiButton, KiEmptyState } from '@kimen/angular';
 import { es } from '../../copy/es';
+import { Wait } from '../../shared/wait';
 
 /** What the view says when it has nothing to draw: loading, a failure, or no events to place. */
 @Component({
   selector: 'vv-timeline-empty',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiEmptyState],
+  imports: [KiButton, KiEmptyState, Wait],
   templateUrl: './empty.html',
   styleUrl: './empty.css',
 })

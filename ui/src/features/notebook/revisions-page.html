@@ -1,0 +1,34 @@
+<h1>{{ heading }}</h1>
+<p class="lead">{{ lead }}</p>
+@if (section().entries.length) {
+  <div class="filters" role="group" [attr.aria-label]="heading">
+    @for (item of filters(); track item.filter) {
+      <button type="button" class="vv-chip" [attr.data-filter]="item.filter" [attr.aria-pressed]="filter() === item.filter" (click)="choose(item.filter)">{{ item.label }}</button>
+    }
+  </div>
+}
+<ul class="rows" [attr.aria-label]="listLabel">
+  @for (row of rows(); track row.entry.id) {
+    <li class="row" [attr.data-open]="openId() === row.entry.id ? '' : null">
+      @if (store.selected() === row.entry.id && !row.entry.before) {
+        <vv-notebook-entry [entry]="row.entry" [parts]="parts()" />
+      } @else {
+        <button type="button" class="vv-plain head" [attr.data-entry]="row.entry.id" [attr.aria-expanded]="openId() === row.entry.id" (click)="toggle(row.entry.id)">
+          <b>{{ row.entry.title }}</b><span class="state">{{ row.reason ? '' : copy.noReasonShort }}</span><ki-icon name="chevron-down" aria-hidden="true" />
+          <small>{{ row.meta }}</small>
+        </button>
+        @if (openId() === row.entry.id) {
+          <vv-revision-body class="body" [entry]="row.entry" (acted)="act(row.entry, $event)" />
+        }
+      }
+    </li>
+  }
+</ul>
+@if (!section().entries.length) {
+  <p class="nothing">{{ empty }}</p>
+} @else if (!rows().length) {
+  <p class="nothing" role="status">{{ copy.nothing }}</p>
+}
+@if (rest(); as more) {
+  <ki-button class="older" variant="quaternary" size="xs" (click)="showOlder()">{{ more }}</ki-button>
+}

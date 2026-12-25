@@ -116,6 +116,25 @@ pub fn check_import(file_name: &str, length: usize) -> Result<MediaKind, Refusal
     Ok(kind)
 }
 
+/// Whether a file of any format may be attached to a document. It is only kept beside it, never opened,
+/// played or shown. A Markdown file is refused: inside the author's folder it would read as a document of theirs.
+///
+/// # Errors
+/// The reason, when the file is Markdown, empty or over the cap, or its name has no extension to keep.
+pub fn check_attachment(file_name: &str, length: usize) -> Result<(), Refusal> {
+    // The extension it will be stored with, not the one it arrives with: `notas.m-d` is written `notas.md`.
+    let Some((_, extension)) = safe_name(file_name) else {
+        return Err(Refusal::Nameless);
+    };
+    if matches!(extension.as_str(), "md" | "markdown") || length == 0 {
+        return Err(Refusal::Unsupported);
+    }
+    if length > MAX_MEDIA_BYTES {
+        return Err(Refusal::TooBig);
+    }
+    Ok(())
+}
+
 /// The stem and the extension a copied file is stored under: the original name made of lowercase
 /// ASCII letters, digits and hyphens, with the original extension. Never built from a title.
 #[must_use]
@@ -209,6 +228,16 @@ pub fn parse_media_line(source: &str) -> Option<MediaLine> {
         text: unescape(text),
         path: path.to_owned(),
     })
+}
+
+/// Reads a block's source as a gallery: two pictures or more, each on its line with no blank line between.
+#[must_use]
+pub fn parse_gallery(source: &str) -> Option<Vec<MediaLine>> {
+    let pictures: Vec<MediaLine> = source
+        .lines()
+        .map(|line| parse_media_line(line).filter(|media| media.kind == MediaKind::Image))
+        .collect::<Option<_>>()?;
+    (pictures.len() > 1).then_some(pictures)
 }
 
 /// The text and the target of `[text](target)` standing alone.
@@ -348,6 +377,15 @@ pub fn with_media_paths_rewritten(text: &str, rebase: impl Fn(&str) -> Option<St
     out
 }
 
+/// A text whose links to the files of the folder `old` lead to the folder `new`, every other byte kept: what a part's prose needs when
+/// its folder of files takes another name.
+#[must_use]
+pub fn with_folder_renamed(text: &str, old: &str, new: &str) -> String {
+    ["](", "](<"].iter().fold(text.to_owned(), |text, open| {
+        text.replace(&format!("{open}{old}/"), &format!("{open}{new}/"))
+    })
+}
+
 /// A line with each link to a picture, sound or film inside it (in a list item, a quote, a sentence) standing in as a word between
 /// brackets: a path to a media file never goes where only the words are wanted.
 fn inline_stand_ins(row: &str) -> String {
@@ -422,6 +460,38 @@ mod tests {
     use super::*;
 
     #[test]
+    fn any_file_but_markdown_may_be_attached_within_the_same_limits() {
+        assert_eq!(check_attachment("plano.PDF", 10), Ok(()));
+        assert_eq!(check_attachment("cuentas.numbers", MAX_MEDIA_BYTES), Ok(()));
+        assert_eq!(check_attachment("notas.md", 10), Err(Refusal::Unsupported));
+        assert_eq!(check_attachment("vacio.pdf", 0), Err(Refusal::Unsupported));
+        assert_eq!(
+            check_attachment("grande.zip", MAX_MEDIA_BYTES + 1),
+            Err(Refusal::TooBig)
+        );
+        assert_eq!(
+            check_attachment("sin-extension", 10),
+            Err(Refusal::Nameless)
+        );
+        for disguised in [
+            "notas.md ",
+            "notas.m-d",
+            "notas.md\u{200b}",
+            "notas.Mark-Down",
+        ] {
+            assert_eq!(
+                check_attachment(disguised, 10),
+                Err(Refusal::Unsupported),
+                "{disguised:?}"
+            );
+        }
+        assert_eq!(
+            check_attachment("notas.\u{200b}", 10),
+            Err(Refusal::Nameless)
+        );
+    }
+
+    #[test]
     fn media_lines_follow_their_folder_and_nothing_else_changes() {
         let text = "Texto con a.assets/x.png\r\n![Un retrato](a.assets/x.png)\r\n[Voz](a.assets/v.m4a)\nUna [línea](a.assets/x.png) con más\n";
         let moved =
@@ -429,6 +499,15 @@ mod tests {
         assert_eq!(
             moved,
             "Texto con a.assets/x.png\r\n![Un retrato](b.assets/x.png)\r\n[Voz](b.assets/v.m4a)\nUna [línea](a.assets/x.png) con más\n"
+        );
+    }
+
+    #[test]
+    fn the_links_to_a_folder_follow_its_new_name() {
+        let text = "![A](part-2.assets/a.png)\n![B](<part-2.assets/b c.png>)\n\nMira [el plano](part-2.assets/p.pdf), no part-2.assets/x.\n";
+        assert_eq!(
+            with_folder_renamed(text, "part-2.assets", "part-3.assets"),
+            "![A](part-3.assets/a.png)\n![B](<part-3.assets/b c.png>)\n\nMira [el plano](part-3.assets/p.pdf), no part-2.assets/x.\n"
         );
     }
 

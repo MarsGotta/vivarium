@@ -1,13 +1,13 @@
-// The pieces of «Traer un árbol» (P4) the iPhone and the iPad share: the folder row, the rows of «Lo que he encontrado», a group's
+// The pieces of «Añadir árbol» (P4) the iPhone and the iPad share: the folder row, the rows of «Lo que he encontrado», a group's
 // items with the exact text proposed, the files in question, the plan, the lines under the list and the button. What they draw is
 // the Mac's `Migration` (or, while the Mac is away, the phone's own reading of the folder); each step goes to the Mac.
 import type { GroupKind, Migration, MigrationConflict, MigrationGroup, UnreadableFile } from '@engine/bindings';
-import { KiProgress } from '@kimen/react-native/ki-progress';
 import { es, fill } from '@ui/copy/es';
 import { useState } from 'react';
 import { ActionSheetIOS, Alert, Pressable, ScrollView, Text, View } from 'react-native';
 
 import type { BringIn } from '../lib/use-bring-in';
+import type { Work } from '../lib/use-wait';
 import {
   applyingLine,
   askLine,
@@ -37,6 +37,7 @@ import '../ui/bring-in-icons';
 import { Btn, Foot, Group, Row, Sec } from '../ui/kit';
 import { AppModal } from '../ui/modal';
 import { useInsets } from '../ui/insets';
+import { AnswerWait, WaitButton } from '../ui/waits';
 
 const desk = es.bringIn;
 
@@ -121,13 +122,13 @@ function changeItem(state: BringIn, item: ItemRow): void {
   const options = [...names, ...(item.dated ? [copy.sheet.publishedOn] : []), copy.sheet.correct];
   sheet(item.name, options, (index) => {
     const kind = item.kinds[index];
-    if (kind) return state.step({ type: 'kind', folder, id: item.id, kind });
+    if (kind) return state.change({ type: 'kind', folder, id: item.id, kind });
     if (item.dated && index === names.length) {
-      Alert.prompt(desk.publishedOn, desk.publishedHint, (day) => state.step({ type: 'published', folder, id: item.id, day }), 'plain-text', item.published ?? '');
+      Alert.prompt(desk.publishedOn, desk.publishedHint, (day) => state.change({ type: 'published', folder, id: item.id, day }), 'plain-text', item.published ?? '');
       return undefined;
     }
     Alert.prompt(desk.correct, undefined, (name) => {
-      if (name.trim()) state.step({ type: 'correct', folder, id: item.id, name: name.trim(), label: item.label });
+      if (name.trim()) state.change({ type: 'correct', folder, id: item.id, name: name.trim(), label: item.label });
     }, 'plain-text', item.name);
     return undefined;
   });
@@ -169,7 +170,7 @@ function WideItem({ item, onPress, separator }: { item: ItemRow; onPress?: () =>
 function WorkTitle({ state, view }: { state: BringIn; view: Migration }) {
   const folder = state.folder;
   const rename = () =>
-    Alert.prompt(copy.sheet.title, desk.workNameHint, (title) => folder && state.step({ type: 'title', folder, title: title.trim() }), 'plain-text', view.title);
+    Alert.prompt(copy.sheet.title, desk.workNameHint, (title) => folder && state.change({ type: 'title', folder, title: title.trim() }), 'plain-text', view.title);
   return (
     <Group style={{ marginTop: 12 }}>
       <Row icon="feather" title={view.title} detail={desk.workName} meta={desk.correct} onPress={state.mac && folder ? rename : undefined} testID="bring-work-title" />
@@ -181,7 +182,7 @@ function WorkTitle({ state, view }: { state: BringIn; view: Migration }) {
 export function GroupItems({ state, group, wide }: { state: BringIn; group: MigrationGroup; wide: boolean }) {
   const folder = state.folder;
   const here = state.mac !== null && folder !== null && !state.busy;
-  const decide = (decision: 'accepted' | 'discarded') => folder && state.step({ type: 'group', folder, kind: group.kind, decision });
+  const decide = (decision: 'accepted' | 'discarded') => (folder ? state.step({ type: 'group', folder, kind: group.kind, decision }) : undefined);
   const view = state.view;
   return (
     <>
@@ -199,12 +200,8 @@ export function GroupItems({ state, group, wide }: { state: BringIn; group: Migr
       ))}
       {group.kind === 'branches' && view ? <WorkTitle state={state} view={view} /> : null}
       <View style={{ flexDirection: 'row', justifyContent: wide ? 'flex-end' : 'space-between', gap: 10, marginTop: 16 }}>
-        <View style={{ opacity: here ? 1 : 0.4 }}>
-          <Btn small variant="secondary" label={desk.discard} disabled={!here} onPress={() => decide('discarded')} testID="group-discard" />
-        </View>
-        <View style={{ opacity: here ? 1 : 0.4 }}>
-          <Btn small label={desk.accept} disabled={!here} onPress={() => decide('accepted')} testID="group-accept" />
-        </View>
+        <WaitButton small variant="secondary" label={desk.discard} doing={desk.discard} disabled={!here} work={() => decide('discarded')} testID="group-discard" />
+        <WaitButton small label={desk.accept} doing={desk.accept} disabled={!here} work={() => decide('accepted')} testID="group-accept" />
       </View>
     </>
   );
@@ -216,7 +213,7 @@ function decideFile(state: BringIn, file: UnreadableFile): void {
   const options = fileOptions(file);
   sheet(file.path, options.map((option) => option.label), (index) => {
     const option = options[index];
-    if (option) state.step({ type: 'file', folder, path: file.path, decision: option.decision });
+    if (option) state.change({ type: 'file', folder, path: file.path, decision: option.decision });
   });
 }
 
@@ -227,7 +224,7 @@ function decideConflict(state: BringIn, conflict: MigrationConflict, show: (path
   const choices = [null, 'keep', 'useBible', null] as const;
   sheet(conflictRow(conflict).title, options, (index) => {
     if (index === 0) return show(conflict.path);
-    state.step({ type: 'conflict', folder, path: conflict.path, choice: choices[index] ?? null });
+    state.change({ type: 'conflict', folder, path: conflict.path, choice: choices[index] ?? null });
     return undefined;
   });
 }
@@ -307,79 +304,86 @@ export function PlanRows({ view }: { view: Migration }) {
   );
 }
 
+/** What is under way now: the copy of the folder, the reading of it by the AI or its conversion, each with what is known for real. */
+function UnderWay({ state }: { state: BringIn }) {
+  const { standing, view, copying } = state;
+  const inset = { marginHorizontal: 16 };
+  if (standing === 'copying') {
+    const count = copying && copying.total > 0 ? { value: copying.done, max: copying.total, label: copyingLine(copying) } : undefined;
+    return <AnswerWait who={es.waits.files} title={copyingLine(copying)} count={count} beat={copying?.done} testID="bring-copying" style={inset} />;
+  }
+  // The Mac says how it goes every few seconds: each answer is a sign of life.
+  if (standing === 'asking') return <AnswerWait who={es.waits.mac} title={desk.asking} beat={state.mac} testID="bring-asking" style={inset} />;
+  if (standing !== 'applying' || !view) return null;
+  const line = applyingLine(view);
+  return (
+    <AnswerWait
+      who={es.waits.mac}
+      title={desk.applyingTitle}
+      detail={[view.current, line.count].filter(Boolean).join(' · ')}
+      count={{ value: view.done, max: Math.max(view.total, 1), label: line.count }}
+      beat={state.mac}
+      testID="bring-applying"
+      style={inset}
+    />
+  );
+}
+
 /** The quiet lines under the list: how the copy goes, where the Mac stands, what the AI is doing, how the conversion ends. */
 export function Lines({ state, device }: { state: BringIn; device: Device }) {
   const p = usePalette();
   const view = state.view;
+  const waiting = state.standing === 'waiting';
   const lines: string[] = [];
-  if (state.standing === 'copying') lines.push(copyingLine(state.copying));
-  if (state.standing === 'waiting') lines.push(copy.waiting, fill(copy.waitingLine, { device }));
-  const asking = state.mac ? askLine(state.mac.asking) : null;
-  if (asking) lines.push(asking);
+  if (waiting) lines.push(copy.waiting, fill(copy.waitingLine, { device }));
+  const asked = state.mac && !state.mac.asking.running ? askLine(state.mac.asking) : null;
+  if (asked) lines.push(asked);
   if (view && state.standing === 'interrupted') lines.push(desk.stoppedTitle, stoppedLine(view));
   if (state.notice) lines.push(state.notice);
   return (
     <View testID="bring-lines" style={{ marginTop: 10, gap: 4 }}>
       {lines.map((line, at) => (
-        <Text key={`${at}-${line}`} style={{ marginHorizontal: 16, fontSize: at === 0 && state.standing === 'waiting' ? 15 : 13, lineHeight: 18, color: at === 0 && state.standing === 'waiting' ? p.ink2 : p.ink3 }}>
+        <Text key={`${at}-${line}`} style={{ marginHorizontal: 16, fontSize: at === 0 && waiting ? 15 : 13, lineHeight: 18, color: at === 0 && waiting ? p.ink2 : p.ink3 }}>
           {line}
         </Text>
       ))}
-      {state.standing === 'applying' && view ? <Applying view={view} /> : null}
-    </View>
-  );
-}
-
-function Applying({ view }: { view: Migration }) {
-  const p = usePalette();
-  const line = applyingLine(view);
-  return (
-    <View style={{ marginHorizontal: 16, gap: 6 }} testID="bring-applying">
-      <Text style={{ fontSize: 15, color: p.ink }}>{desk.applyingTitle}</Text>
-      <KiProgress value={line.percent} max={100} label={desk.applyingLabel} />
-      <Text style={{ fontSize: 13, color: p.ink3 }}>{[view.current, line.count].filter(Boolean).join(' · ')}</Text>
-    </View>
-  );
-}
-
-/** A button that is drawn disabled when it cannot act: what needs the Mac while it is away, or a step that is not ready. */
-function Button(props: Parameters<typeof Btn>[0]) {
-  return (
-    <View style={{ alignSelf: 'stretch', opacity: props.disabled ? 0.4 : 1 }}>
-      <Btn {...props} />
+      <UnderWay key={state.standing} state={state} />
     </View>
   );
 }
 
 /** The one button the board draws at the foot, as each stage needs it; what needs the Mac is drawn disabled while it is away. */
 export function Action({ state }: { state: BringIn }) {
-  const view = state.view;
-  const busy = state.busy;
+  const { view, busy } = state;
+  const bring = view ? bringLabel(view) : copy.copying;
   switch (state.standing) {
     case 'pick':
-      return <Button wide label={copy.choose} onPress={state.pick} testID="bring-action" />;
+      return <Btn wide label={copy.choose} onPress={state.pick} testID="bring-action" />;
     case 'copying':
-    case 'applying':
-      return <Button wide label={view ? bringLabel(view) : copy.copying} disabled testID="bring-action" />;
+      return <WaitButton key="copy" wide busy label={bring} doing={copy.copying} work={nothing} testID="bring-action" />;
     case 'waiting':
-      return <Button wide label={view && view.groups.length > 0 ? bringLabel(view) : desk.askProposal} disabled testID="bring-action" />;
+      return <WaitButton key="wait" wide disabled label={view && view.groups.length > 0 ? bring : desk.askProposal} doing={desk.askProposal} work={nothing} testID="bring-action" />;
     case 'ready':
     case 'asking':
-      return <Button wide label={desk.askProposal} disabled={busy || state.standing === 'asking'} onPress={state.propose} testID="bring-action" />;
+      return <WaitButton key="ask" wide label={desk.askProposal} doing={desk.asking} work={state.propose} busy={busy || state.standing === 'asking'} testID="bring-action" />;
     case 'proposal':
-      return <Button wide label={view ? bringLabel(view) : ''} disabled={busy || !view || !canBring(view)} onPress={state.apply} testID="bring-action" />;
+    case 'applying':
+      return <WaitButton key="apply" wide label={bring} doing={desk.applyingTitle} work={state.apply} disabled={!view || !canBring(view)} busy={state.standing === 'applying'} testID="bring-action" />;
     case 'interrupted':
-      return <Pair first={desk.resume} onFirst={state.apply} second={desk.undo} onSecond={state.undo} busy={busy} />;
+      return <Pair key="resume" first={desk.resume} onFirst={state.apply} state={state} />;
     case 'done':
-      return <Pair first={desk.openTree} onFirst={state.openTree} second={desk.undo} onSecond={state.undo} busy={busy} />;
+      return <Pair key="open" first={desk.openTree} onFirst={state.openTree} state={state} />;
   }
 }
 
-function Pair({ first, onFirst, second, onSecond, busy }: { first: string; onFirst: () => void; second: string; onSecond: () => void; busy: boolean }) {
+/** The button of a stage where there is nothing to press: the copy is under way, or the Mac is away. */
+const nothing = () => undefined;
+
+function Pair({ first, onFirst, state }: { first: string; onFirst: Work; state: BringIn }) {
   return (
     <View style={{ alignSelf: 'stretch', gap: 6 }}>
-      <Button wide label={first} disabled={busy} onPress={onFirst} testID="bring-action" />
-      <Button wide variant="quiet" label={second} disabled={busy} onPress={onSecond} testID="bring-undo" />
+      <WaitButton wide label={first} doing={first} work={onFirst} disabled={state.busy} testID="bring-action" />
+      <WaitButton wide variant="quiet" label={desk.undo} doing={desk.undo} work={state.undo} disabled={state.busy} testID="bring-undo" />
     </View>
   );
 }

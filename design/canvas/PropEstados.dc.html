@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Estados · reglas comunes corregidos</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.ps-cell{display:flex;flex-direction:column;gap:10px;min-width:0}
+.ps-cell > h2{margin:0;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--vv-ink-3)}
+.ps-cell > p{margin:0;font-size:13px;line-height:20px;color:var(--vv-ink-2)}
+.ps-frame{position:relative;height:300px;border:1px solid var(--vv-line);border-radius:12px;overflow:hidden;background:var(--vv-paper)}
+.ps-mi{display:flex;align-items:center;gap:8px;min-height:28px;padding:0 8px;border-radius:6px;font-size:13px}
+.ps-mi[data-on]{background:var(--vv-moss-tint);color:var(--vv-moss-ink)}
+.ps-mi ki-icon{width:15px;height:15px;color:var(--vv-ink-3)}
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 1820px; box-sizing: border-box; padding: 56px 64px; background: var(--vv-paper);">
+  <p class="vv-eyebrow">Estados · reglas comunes</p>
+  <h1 style="margin: 6px 0 4px; font-family: var(--vv-font-prose); font-size: 34px; line-height: 42px; font-weight: 500;">Reglas que valen en toda la app</h1>
+  <p style="margin: 0 0 32px; font-size: 14px; color: var(--vv-ink-2);">Nacieron de las capturas del 13 de diciembre. Mandan sobre cualquier otra pantalla.</p>
+
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 48px;">
+
+    <section class="ps-cell">
+      <h2>Sin IA es un modo, no un error</h2>
+      <div class="ps-frame" style="background: var(--vv-window);">
+        <div style="padding: 0 16px;"><nav class="vv-tab-line" aria-label="Panel"><a href="#" aria-current="page">Chat</a><a href="#">Comentarios</a></nav></div>
+        <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 28px 24px;">
+          <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: var(--vv-sunk);"><ki-icon name="message-square" style="width: 16px; height: 16px; color: var(--vv-ink-2);"></ki-icon></span>
+          <h3 style="margin: 0; font-size: 14px; font-weight: 600;">Escribes sin IA</h3>
+          <p style="margin: 0; font-size: 13px; line-height: 20px; color: var(--vv-ink-2); max-width: 300px;">El editor, las raíces, el mapa y el repaso sin IA de Revisar funcionan igual. Para idear y revisar, conecta Claude o Codex.</p>
+          <div style="display: flex; gap: 6px;"><ki-button variant="secondary" size="sm">Conectar</ki-button><ki-button variant="quaternary" size="sm">Ver las 3 conversaciones</ki-button></div>
+        </div>
+      </div>
+      <p>Sin rojo y sin la conversación anterior abierta a medias. La barra de estado dice «Sin IA» y el símbolo deja su palabra en contorno.</p>
+    </section>
+
+    <section class="ps-cell">
+      <h2>Parte publicada, aviso de una línea</h2>
+      <div class="ps-frame">
+        <div style="padding: 28px 40px;">
+          <h3 style="margin: 0; font-family: var(--vv-font-prose); font-size: 28px; font-weight: 500;">Parte (II)</h3>
+          <p style="margin: 10px 0 0; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--vv-ink-3);"><ki-badge size="sm" tone="success">Publicada</ki-badge>dom 13 dic · 14 min de lectura</p>
+          <div style="display: flex; align-items: center; gap: 8px; margin-top: 16px; padding: 8px 12px; border-radius: 8px; background: var(--vv-panel); font-size: 12px; color: var(--vv-ink-2);"><ki-icon name="lock" style="width: 14px; height: 14px;"></ki-icon>El texto publicado está protegido.<a href="#" style="margin-left: auto; text-decoration: none;">Editar igualmente</a></div>
+          <p class="vv-prose" style="margin: 18px 0 0; font-size: 16px;">Cuando Nora bajó al muelle, el faro llevaba un rato encendido…</p>
+        </div>
+      </div>
+      <p>El candado y una frase. El registro de cambios a una parte publicada sigue igual, por debajo.</p>
+    </section>
+
+    <section class="ps-cell">
+      <h2>Salud se abre hacia arriba y en lenguaje llano</h2>
+      <div class="ps-frame" style="background: var(--vv-window);">
+        <div class="vv-pop" style="position: absolute; left: 16px; bottom: 40px; width: 380px; padding: 12px;">
+          <p class="vv-eyebrow" style="margin: 0 0 8px;">Salud del árbol</p>
+          <div style="display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid var(--vv-line);"><span aria-hidden="true" style="width: 7px; height: 7px; margin-top: 6px; border-radius: 50%; background: var(--vv-warn); flex: none;"></span><span style="flex: 1; font-size: 13px; line-height: 19px;">«Nora e Iris» enlaza a un archivo que ya no existe.</span><ki-button variant="secondary" size="xs">Arreglar</ki-button></div>
+          <div style="display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid var(--vv-line);"><span aria-hidden="true" style="width: 7px; height: 7px; margin-top: 6px; border-radius: 50%; background: var(--vv-warn); flex: none;"></span><span style="flex: 1; font-size: 13px; line-height: 19px;">«Vance» es alias de Nora Vance y de Casa de los Vance.</span><ki-button variant="secondary" size="xs">Elegir</ki-button></div>
+          <p class="vv-meta" style="margin: 6px 0 0;">Los enlaces dentro de redes/ y marca/ no se comprueban: quedan fuera de Vivarium.</p>
+        </div>
+        <div style="position: absolute; left: 0; right: 0; bottom: 0; height: 28px; display: flex; align-items: center; gap: 16px; padding: 0 14px; border-top: 1px solid var(--vv-line); font-size: 12px; color: var(--vv-ink-3);"><span>Guardado</span><span style="display: inline-flex; align-items: center; gap: 6px; color: var(--vv-ink);"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: var(--vv-warn);"></span>Salud: revisar</span></div>
+      </div>
+      <p>Sin rutas «../../..», sin contador fijo en la barra. Si todo está bien, no se ve nada.</p>
+    </section>
+
+    <section class="ps-cell">
+      <h2>El menú «/» junto al cursor</h2>
+      <div class="ps-frame">
+        <div class="vv-prose" style="padding: 32px 40px 0; font-size: 17px;">
+          <p>Se quedaron mirando la linterna del faro.</p>
+          <p style="margin: 0;">/<span aria-hidden="true" style="display: inline-block; width: 1.5px; height: 1.1em; vertical-align: text-bottom; background: var(--vv-ink);"></span></p>
+        </div>
+        <div class="vv-pop" role="menu" style="position: absolute; left: 40px; top: 128px; width: 240px; padding: 5px;">
+          <div class="ps-mi" data-on><ki-icon name="asterisk"></ki-icon>Cambio de escena</div>
+          <div class="ps-mi"><ki-icon name="at-sign"></ki-icon>Mencionar una raíz</div>
+          <div class="ps-mi"><ki-icon name="network"></ki-icon>Crear una raíz</div>
+          <div class="ps-mi"><ki-icon name="git-branch"></ki-icon>Enlazar a una parte</div>
+          <div class="ps-mi"><ki-icon name="message-square-plus"></ki-icon>Comentario para mí</div>
+        </div>
+      </div>
+      <p>Se abre bajo la línea donde se escribe y sube si no cabe. La lista completa está en la página 3.</p>
+    </section>
+
+    <section class="ps-cell">
+      <h2>Eliminar sin perder la ventana</h2>
+      <div class="ps-frame" style="background: var(--vv-window);">
+        <div aria-hidden="true" style="position: absolute; inset: 0; display: flex;">
+          <div style="width: 140px; border-right: 1px solid var(--vv-line); padding: 16px 10px; display: flex; flex-direction: column; gap: 8px;"><span style="height: 10px; width: 80%; border-radius: 3px; background: var(--vv-sunk);"></span><span style="height: 10px; width: 60%; border-radius: 3px; background: var(--vv-sunk);"></span><span style="height: 10px; width: 70%; border-radius: 3px; background: var(--vv-moss-tint);"></span><span style="height: 10px; width: 50%; border-radius: 3px; background: var(--vv-sunk);"></span></div>
+          <div style="flex: 1; background: var(--vv-paper); padding: 24px; display: flex; flex-direction: column; gap: 10px;"><span style="height: 18px; width: 40%; border-radius: 4px; background: var(--vv-sunk);"></span><span style="height: 9px; width: 90%; border-radius: 3px; background: var(--vv-sunk);"></span><span style="height: 9px; width: 85%; border-radius: 3px; background: var(--vv-sunk);"></span></div>
+        </div>
+        <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(var(--vv-scrim-rgb), 0.22);"></div>
+        <div class="vv-pop" role="dialog" aria-labelledby="ps-del" style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 320px; padding: 16px;">
+          <h3 id="ps-del" style="margin: 0; font-size: 14px; font-weight: 600;">¿Eliminar la parte (IV)?</h3>
+          <p style="margin: 6px 0 14px; font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">Sale del árbol y de tu carpeta. Queda una copia en Versiones.</p>
+          <div style="display: flex; justify-content: flex-end; gap: 6px;"><ki-button variant="quaternary" size="sm">Cancelar</ki-button><ki-button variant="primary" tone="danger" size="sm">Eliminar</ki-button></div>
+        </div>
+      </div>
+      <p>Velo traslúcido: se sigue viendo qué parte se borra. El rojo solo aparece aquí, en la acción que borra.</p>
+    </section>
+
+    <section class="ps-cell">
+      <h2>El lateral al desplazar</h2>
+      <div class="ps-frame" style="background: var(--vv-window); width: 280px;">
+        <div style="padding: 12px 10px 10px; border-bottom: 1px solid var(--vv-line);"><div class="vv-seg"><a href="#" aria-current="page">Ramas</a><a href="#">Raíces</a><a href="#">Cuaderno</a></div></div>
+        <div style="padding: 0 10px; display: flex; flex-direction: column; gap: 1px;">
+          <div class="vv-side-h" style="box-shadow: 0 6px 6px -6px rgba(var(--vv-shadow-rgb), 0.15);">4 · La carta perdida</div>
+          <a class="vv-row" href="#" style="padding-left: 22px;">8 · Nora</a>
+          <a class="vv-row" href="#" style="padding-left: 40px;">Parte (II)<span class="vv-row-meta">publicada</span></a>
+          <a class="vv-row" href="#" aria-current="page" style="padding-left: 40px;">Parte (III)<span class="vv-row-meta">borrador</span></a>
+          <a class="vv-row" href="#" style="padding-left: 40px;">Parte (IV)<span class="vv-row-meta">borrador</span></a>
+          <div class="vv-side-h">5 · El naufragio</div>
+          <a class="vv-row" href="#" style="padding-left: 22px;">Víspera · Simón<span class="vv-row-meta">borrador</span></a>
+        </div>
+      </div>
+      <p>El Árbol, que va encima, y las pestañas no se van al desplazar, y el episodio en el que estás queda fijo arriba. Ninguna fila se corta bajo otra.</p>
+    </section>
+
+    <section class="ps-cell">
+      <h2>Guía de práctica en el editor</h2>
+      <div class="ps-frame">
+        <div style="padding: 28px 40px;">
+          <p class="vv-meta" style="margin: 0;">Lía Montero · Guía de práctica</p>
+          <h3 style="margin: 4px 0 14px; font-family: var(--vv-font-prose); font-size: 26px; font-weight: 500;">Ahora</h3>
+          <div class="vv-prose" style="font-size: 16px;">
+            <p>Subtexto en el diálogo: que el silencio diga lo que ellas no.</p>
+            <p style="margin: 0; color: var(--vv-ink-3);"><i>Anotado el 26 de noviembre</i></p>
+          </div>
+        </div>
+      </div>
+      <p>Se escribe como cualquier documento, con títulos de verdad. Nada de «# » ni «## » a la vista.</p>
+    </section>
+
+    <section class="ps-cell">
+      <h2>Ajustes › Conexiones, con las dos</h2>
+      <div class="ps-frame" style="background: var(--vv-window);">
+        <div style="padding: 24px;">
+          <h3 style="margin: 0 0 12px; font-size: 15px; font-weight: 600;">Conexiones</h3>
+          <div style="display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--vv-line); font-size: 13px;"><ki-icon name="terminal" style="width: 16px; height: 16px;"></ki-icon><b>Claude</b><span class="vv-meta">con Claude Code</span><span style="margin-left: auto;" class="vv-meta">No instalado</span><ki-button variant="secondary" size="xs">Instalar</ki-button></div>
+          <div style="display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--vv-line); font-size: 13px;"><ki-icon name="code" style="width: 16px; height: 16px;"></ki-icon><b>Codex</b><span class="vv-meta">con tu cuenta de ChatGPT</span><span style="margin-left: auto;" class="vv-meta">No instalado</span><ki-button variant="secondary" size="xs">Instalar</ki-button></div>
+          <div style="display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--vv-line); font-size: 13px;"><ki-icon name="mic" style="width: 16px; height: 16px;"></ki-icon><b>Dictado local</b><span class="vv-meta">671 MB</span><span style="margin-left: auto;" class="vv-meta">Sin descargar</span><ki-button variant="secondary" size="xs">Descargar</ki-button></div>
+        </div>
+      </div>
+      <p>Lo mismo que en la bienvenida. «Pulir mi voz» vive solo en Ajustes › Voz, no también en Modelos.</p>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 1820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

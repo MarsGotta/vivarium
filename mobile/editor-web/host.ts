@@ -1,11 +1,12 @@
 // The desktop's editor, run as it is, in a page the phone's WebView shows. No Angular and no Tauri: `ProseEditor` is plain
 // TypeScript over TipTap. This file is the whole of what the phone adds around it: the messages of `protocol.ts`, and a
 // pause that tells the screen when to save. It holds no Markdown and never parses or writes any.
+import { PHONE_DRAWERS } from './drawn';
 import { ProseEditor } from '../../ui/src/editor/prose-editor';
 import { MentionLedger } from '../../ui/src/rules/mention-ledger';
 import { applyText } from '../../ui/src/rules/text';
 import type { PositionedParagraph } from '../../ui/src/editor/spelling-marks';
-import type { SpellingRange } from '../../ui/src/engine/bindings';
+import type { NormSlip, SpellingRange } from '../../ui/src/engine/bindings';
 import type { Answer, FromEditor, Question, ToEditor } from './protocol';
 
 /** How long the author's typing rests before the blocks are sent. The desktop saves 2 seconds after the last key. */
@@ -18,17 +19,23 @@ export interface EditorHost {
   readonly editor: ProseEditor;
 }
 
+/** The blocks that reach past the editor are the screen's: the page is only asked for the ones it can put in by itself. */
+const nothing = (): void => undefined;
+const NO_HOOKS = { scene: nothing, comment: nothing, draft: nothing, ask: nothing, dictate: nothing, createRoot: nothing, connect: nothing, used: nothing };
+
 export function createEditorHost(element: HTMLElement, post: (message: FromEditor) => void, pause = PAUSE_MS): EditorHost {
   let timer: ReturnType<typeof setTimeout> | null = null;
   /** The paragraphs the last spelling request collected, with where each sits: the answer is drawn against them. */
-  const collected: Collected = { token: 0, version: 0, seen: -1, paragraphs: [] };
+  const collected: Collected = { token: 0, version: 0, seen: -1, paragraphs: [], underlined: true };
   const send = (request: number | null): void => {
     post({ type: 'edits', request, edits: editor.edits(), typed: editor.typedCount(), review: editor.reviewEdits() });
   };
-  const editor = new ProseEditor({
+  let selected = false;
+  const editor: ProseEditor = new ProseEditor({
     element,
     label: 'Texto de la parte',
     placeholder: 'Escribe aquí…',
+    drawers: PHONE_DRAWERS,
     onEdit: () => {
       post({ type: 'edit', typed: editor.typedCount() });
       if (timer !== null) clearTimeout(timer);
@@ -37,7 +44,11 @@ export function createEditorHost(element: HTMLElement, post: (message: FromEdito
         send(null);
       }, pause);
     },
-    onSelection: () => undefined,
+    onSelection: () => {
+      const words = editor.commentSelection() !== null;
+      if (words !== selected) post({ type: 'selected', words });
+      selected = words;
+    },
     // The names of the roots are drawn over the text: the screen asks the engine for them after a pause and sends them in.
     mentionsChanged: () => undefined,
     onComment: (id) => post({ type: 'leaf', id }),
@@ -46,7 +57,7 @@ export function createEditorHost(element: HTMLElement, post: (message: FromEdito
     // The check itself is the screen's (it asks the engine); the page tells when the text moved, and where the menu of a word opens.
     // A finger has no right click, so pressing a marked word opens it.
     spelling: {
-      open: (target) => post({ type: 'spellMenu', target }),
+      open: (target) => collected.underlined && post({ type: 'spellMenu', target }),
       edited: (loaded) => {
         collected.version += 1;
         post({ type: 'spellEdited', whole: loaded === true });
@@ -65,6 +76,10 @@ export function createEditorHost(element: HTMLElement, post: (message: FromEdito
           if (timer !== null) clearTimeout(timer);
           timer = null;
           editor.load(message.blocks, message.verse);
+          post({ type: 'loaded', blocks: message.blocks.length });
+          break;
+        case 'follow':
+          editor.followOutside(message.blocks);
           post({ type: 'loaded', blocks: message.blocks.length });
           break;
         case 'request':
@@ -97,6 +112,12 @@ export function createEditorHost(element: HTMLElement, post: (message: FromEdito
         case 'insert':
           editor.insertDictation(message.text);
           break;
+        case 'block':
+          editor.insertChosen(message.id, NO_HOOKS);
+          break;
+        case 'link':
+          editor.insertLink(message.label, message.href);
+          break;
         case 'typeAtEnd':
           typeAtEnd(editor, message.index, message.text);
           break;
@@ -126,7 +147,7 @@ export function createEditorHost(element: HTMLElement, post: (message: FromEdito
           break;
         case 'applyNorm':
           editor.clearNorm();
-          editor.applyNormFix(message.slips);
+          editor.applyNormFix(message.slips, message.words);
           break;
         case 'unknownNames':
           editor.showUnknownNames(message.words);
@@ -163,6 +184,8 @@ interface Collected {
   /** The version the paragraphs were collected at. */
   seen: number;
   paragraphs: PositionedParagraph[];
+  /** False when this tree goes without underlines: a word with no mark to see opens nothing. */
+  underlined: boolean;
 }
 
 /** What the editor holds that the screen asks for. */
@@ -174,8 +197,10 @@ function answerOf(editor: ProseEditor, question: Question, collected: Collected)
     }
     case 'mentionBlocks':
       return { kind: 'mentionBlocks', blocks: editor.mentionBlocks() };
-    case 'normChange':
-      return { kind: 'normChange', change: editor.normChange(question.slip) };
+    case 'normSteps':
+      return { kind: 'normSteps', ...normSteps(editor, question.slips, question.guesses) };
+    case 'passage':
+      return { kind: 'passage', ranges: editor.reviewSelection() };
     case 'normPlacements':
       return { kind: 'normPlacements', placements: editor.normCommentPlacements(question.slips) };
     case 'review':
@@ -190,6 +215,8 @@ function answerOf(editor: ProseEditor, question: Question, collected: Collected)
     case 'spellShow': {
       // An answer to an older collection describes text that has moved on: it draws nothing.
       if (question.token !== collected.token || collected.seen !== collected.version) return { kind: 'spellShow', drawn: false, count: editor.spellingWords().length, words: editor.spellingWords() };
+      collected.underlined = question.underlined;
+      editor.underlineSpelling(question.underlined);
       const ranges = new Map<string, SpellingRange[]>(question.results.map(({ id, ranges: found }) => [id, found]));
       const count = editor.showSpelling(question.whole, collected.paragraphs, ranges);
       return { kind: 'spellShow', drawn: true, count, words: editor.spellingWords() };
@@ -201,6 +228,22 @@ function answerOf(editor: ProseEditor, question: Question, collected: Collected)
     case 'draftCursor':
       return { kind: 'draftCursor', cursor: editor.draftCursor() };
   }
+}
+
+/** The sentences «Uno a uno» shows: a marked word with no guess is left to its own menu, as on the desktop. */
+function normSteps(editor: ProseEditor, slips: readonly NormSlip[], guesses: Record<string, string>) {
+  const spelled = editor.spellingTargets().flatMap((target) => {
+    const correction = guesses[target.word];
+    const passage = correction === undefined ? null : editor.spelledPassage(target, correction);
+    return passage && correction !== undefined ? [{ target, correction, passage }] : [];
+  });
+  return {
+    spelled,
+    slips: slips.flatMap((slip) => {
+      const passage = editor.normPassage(slip);
+      return passage ? [{ slip, passage }] : [];
+    }),
+  };
 }
 
 /** Types at the end of a top-level block with the editor's own commands: the same transaction a key press makes. */

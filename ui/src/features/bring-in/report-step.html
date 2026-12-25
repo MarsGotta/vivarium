@@ -18,7 +18,7 @@
     }
     <div class="actions">
       <ki-button variant="primary" size="sm" (click)="store.openTree()">{{ copy.openTree }}</ki-button>
-      <ki-button variant="quaternary" size="sm" [disabled]="store.busy()" (click)="store.undo(view.folder)">{{ copy.undo }}</ki-button>
+      <ki-button variant="quaternary" size="sm" [waits]="store.busy()" (click)="store.undo(view.folder)">{{ copy.undo }}</ki-button>
     </div>
   </section>
 }

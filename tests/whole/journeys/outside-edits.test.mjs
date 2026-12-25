@@ -104,25 +104,6 @@ async function questionShowingBoth(browser) {
   });
 }
 
-/**
- * The question as it first asks: it shows both versions, the other program's "La marea subía." and the
- * author's "Theo no dijo nada.", with nothing opened by the author first ("Vivarium asks the author
- * which version to keep, showing both"). Nothing here is clicked.
- */
-async function questionShowingBothAtOnce(browser) {
-  await eventually(() => page(browser, 'regionExists', 'dialog'), Boolean, {
-    timeout: 5000,
-    interval: 50,
-    message: 'Vivarium asking which version of part 2 to keep',
-  });
-  const both = (words) => words.join(' ').includes(MINE) && words.join(' ').includes(OUTSIDE);
-  return eventually(() => page(browser, 'shownWords', null), both, {
-    timeout: 1500,
-    interval: 50,
-    message: `the question showing both versions, "${MINE}" and "${OUTSIDE}", the moment it asks, without the author opening anything`,
-  });
-}
-
 test('writing-11 · an outside edit while "Theo no dijo nada." is unsaved leaves the file as the other program wrote it and asks which version to keep, showing both', async () => {
   const space = makeSpace();
   const app = await launchApp(space);
@@ -130,11 +111,14 @@ test('writing-11 · an outside edit while "Theo no dijo nada." is unsaved leaves
     const { browser } = app;
     const { theirs, lastKey } = await conflict(browser, space);
 
-    await questionShowingBothAtOnce(browser);
-    // The choice as drawn in design/canvas/EstadosEditor.dc.html ("Cambios hechos fuera de Vivarium").
-    for (const choice of ['Mantener la mía', 'Seguir con la de fuera']) {
+    // It asks with its two versions folded, as CambiosFueraEstados draws it: both are kept whichever she picks.
+    const words = (await eventually(() => page(browser, 'shownWords', 'dialog'), (found) => found?.length > 0, { timeout: 6000, message: 'the question' })).join(' ');
+    assert.match(words, /Las dos se guardan: elige con cuál sigues\./);
+    assert.ok(!words.includes(OUTSIDE), `the versions wait behind «Ver diferencias»: ${words}`);
+    for (const choice of ['Mantener la mía', 'Seguir con la de fuera', 'Ver diferencias']) {
       assert.ok((await page(browser, 'find', choice, 'dialog')).length > 0, `the question offers "${choice}"`);
     }
+    await questionShowingBoth(browser);
     const editor = await page(browser, 'editor');
     assert.ok(editor.text.includes(MINE), `the author's unsaved text stays in the editor; it shows: ${editor.text}`);
 
@@ -337,11 +321,9 @@ test('writing-11 · variation: another program replacing part-2.md after Vivariu
   }
 });
 
-// The author may choose the very first moment the question is on screen, before anything else has been
-// read or opened. A choice is a choice between versions the question has put in front of the author: when it
-// has not shown the outside version yet, "Mantener la mía" must not replace it. When it has shown it, the
-// author chooses with it in front of them and the choice writes their text.
-test('writing-12 · variation: choosing "Mantener la mía" the first moment the question is on screen does not replace an outside version the question has not shown', async () => {
+// The author may choose the very first moment the question is on screen, without opening the differences. The question
+// says that both are kept, and it is so: the outside version is never lost, it is in a version of its own (E16).
+test('writing-12 · variation: choosing "Mantener la mía" the first moment the question is on screen keeps the outside version, which the question has not shown, in a version', async () => {
   const space = makeSpace();
   const app = await launchApp(space);
   try {
@@ -352,18 +334,13 @@ test('writing-12 · variation: choosing "Mantener la mía" the first moment the 
       interval: 25,
       message: 'Vivarium asking which version of part 2 to keep',
     });
-    if (first.shown) {
-      assert.ok(await page(browser, 'regionExists', 'dialog'), 'the question that shows the outside version waits for the author\'s choice');
-      await page(browser, 'click', 'Mantener la mía', 'dialog');
-      const mine = appendTo(original, LAST, ` ${MINE}`);
-      await eventually(() => bytes(space, PART_2), (b) => b.equals(mine), {
-        timeout: 4000,
-        message: 'part-2.md holding the author\'s version after the author chose it with the outside version in front of them',
-      });
-      return;
-    }
-    await sleep(3500); // a write after the choice would have landed by now
-    assertSameBytes(bytes(space, PART_2), theirs, `the question had not shown "${OUTSIDE}" when the author chose "Mantener la mía" (${first.clicked ? 'clicked' : 'nothing to click'}), and part-2.md no longer holds it`);
+    assert.ok(!first.shown, 'the question asks with its versions folded');
+    if (!first.clicked) await page(browser, 'click', 'Mantener la mía', 'dialog');
+    const mine = appendTo(original, LAST, ` ${MINE}`);
+    await eventually(() => bytes(space, PART_2), (b) => b.equals(mine), { timeout: 4000, message: 'part-2.md holding the author\'s version once chosen' });
+    const git = (...args) => execFileSync('git', args, { cwd: space, encoding: 'utf8' });
+    const outside = await eventually(() => git('log', '--format=%H', '--grep', 'Cambio hecho fuera de Vivarium').trim().split('\n')[0], Boolean, { message: 'the outside version' });
+    assert.equal(git('show', `${outside}:${PART_2}`), theirs.toString('utf8'), 'the outside version is kept whole');
   } finally {
     await app.close();
     removeSpace(space);

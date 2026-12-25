@@ -29,6 +29,7 @@ pub(super) fn words() -> ViewWords {
         },
         outline: OutlineWords {
             turning: list("giro|punto de giro"),
+            ..Default::default()
         },
         tone: tone_words(),
         guide: GuideWords {

@@ -93,6 +93,7 @@ fn type_x(node: &mut RichNode) -> bool {
             .first_mut()
             .is_some_and(|item| item.content.first_mut().is_some_and(type_x)),
         RichNode::Quote { content, .. } => content.first_mut().is_some_and(type_x),
+        RichNode::Details { summary, .. } => append(summary),
         RichNode::Table(table) => table.header.first_mut().is_some_and(append),
         RichNode::Code { text, .. } => {
             text.push('x');

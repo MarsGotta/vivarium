@@ -29,6 +29,8 @@ setLocale('es');
 export default function Layout() {
   const [loaded] = useFonts({ Literata_400Regular, Literata_500Medium, Literata_400Regular_Italic, Literata_500Medium_Italic });
   const scheme = useScheme();
+  // iOS asks each screen for the colour of its bar, and a screen left to itself follows the system, not the theme she chose.
+  const bar = scheme === 'dark' ? 'light' : 'dark';
   // The groups of every Kimen component the screens use, in Vivarium's colours.
   const groups = useMemo(() => [button, icon, progress, spinner].map(vivariumGroup), []);
   if (!loaded) return null;
@@ -40,8 +42,8 @@ export default function Layout() {
           <SyncProvider>
           <AiProvider>
           <LookProvider>
-          <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: paletteFor(scheme).window }, animation: 'fade' }} />
+          <StatusBar style={bar} />
+          <Stack screenOptions={{ headerShown: false, statusBarStyle: bar, contentStyle: { backgroundColor: paletteFor(scheme).window }, animation: 'fade' }} />
           {process.env.EXPO_PUBLIC_E2E === '1' ? <E2eLaunch /> : null}
           <ConflictSheet />
           </LookProvider>

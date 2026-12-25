@@ -1,0 +1,31 @@
+<vv-side [heading]="heading()" [initials]="initials()" [label]="heading()" (closed)="closed.emit()">
+  <div class="state">
+    <p><span class="vv-sabe" [attr.data-s]="mark()"></span><strong>{{ state() }}</strong></p>
+    @if (cell().draft) {
+      <p class="draft">{{ draftNote() }}</p>
+    }
+  </div>
+  @if (cell().sinceId) {
+    <p class="sentence">
+      @if (cell().sentence; as sentence) { {{ sentence }} }
+      <button type="button" class="go" (click)="go()">{{ goTo() }}</button>
+    </p>
+  }
+  <div>
+    <h3 id="vv-knows-now">{{ copy.now }}</h3>
+    <div class="vv-seg" role="group" aria-labelledby="vv-knows-now">
+      @for (one of states; track one) {
+        <button type="button" [attr.aria-pressed]="cell().state === one" (click)="say(one)">{{ copy[one] }}</button>
+      }
+    </div>
+    <p class="vv-meta">{{ copy.changes }}</p>
+  </div>
+  @if (later()) {
+    <div class="later">
+      <h3>{{ copy.later }}</h3>
+      <p>{{ later() }}</p>
+    </div>
+  }
+  <ki-button class="open" variant="secondary" size="sm" (click)="openSecret()">{{ copy.openSecret }}</ki-button>
+</vv-side>
+<vv-toast [text]="notice()?.text ?? null" [action]="notice()?.id ? copy.undo : null" (acted)="undo()" />

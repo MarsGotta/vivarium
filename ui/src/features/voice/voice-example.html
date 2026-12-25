@@ -1,0 +1,20 @@
+@let at = example().at;
+<div class="vz-pas" (dblclick)="go()">
+  <p>{{ line(example().text) }}</p>
+  <ki-icon-button variant="quaternary" size="xs" [label]="copy.removePassage" (click)="removed.emit()"><ki-icon name="x" /></ki-icon-button>
+  @if (at?.moved; as moved) {
+    <small>{{ changedOn() }}</small>
+  } @else if (at) {
+    <small><button type="button" class="vz-link" [attr.aria-label]="copy.goToSentence + ': ' + where()" (click)="go()">{{ where() }}</button></small>
+  } @else {
+    <small>{{ where() }}</small>
+  }
+</div>
+@if (at?.moved; as moved) {
+  <div class="vz-pas-actions">
+    @if (moved.sentence; as sentence) {
+      <ki-button variant="secondary" size="xs" [title]="sentence" (click)="replaced.emit(sentence)">{{ copy.useNew }}</ki-button>
+    }
+    <ki-button variant="quaternary" size="xs" (click)="kept.emit()">{{ copy.keepOld }}</ki-button>
+  </div>
+}

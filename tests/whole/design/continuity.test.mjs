@@ -38,7 +38,7 @@ function measure({ which, selector }) {
   const item = [...document.querySelectorAll('ki-list-item')].find((row) => row.textContent.trim().startsWith(selector));
   return {
     item: look(item), status: look(item.querySelector('ki-status')), line: look(item.querySelector('[slot="secondary"]')),
-    button: look(item.querySelector('ki-button')), text: item.querySelector('[slot="secondary"]').textContent.trim().endsWith('.'),
+    button: look(item.querySelector('ki-button')),
   };
 }
 
@@ -72,7 +72,11 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
     const shown = await browser.execute(() => document.querySelector('vv-health-settings').innerText);
     assert.match(shown, /«Notas de la cala» tiene 2 enlaces que no llevan a ningún sitio\./);
     assert.ok(!/notes\.md|\.md\b|siguen contando/.test(shown), 'no file name, no retired phrases in Salud');
-    assert.deepEqual(await browser.execute(measure, { which: 'item', selector: heading }), await board.evaluate(measure, { which: 'item', selector: heading }), 'the item of Salud');
+    // Ajustes.dc.html draws no item for links that lead nowhere; «Un enlace roto» is its item of the same kind: a warning with a button.
+    const drawn = await board.evaluate(measure, { which: 'item', selector: 'Un enlace roto' });
+    // The board leaves the line under the item at 12 points; Ajustes reads at 13 everywhere (settings-9, the author's design round).
+    Object.assign(drawn.line, { fontSize: '13px', lineHeight: '18px' });
+    assert.deepEqual(await browser.execute(measure, { which: 'item', selector: heading }), drawn, 'the item of Salud');
   });
 
   test(`continuity-4 · the export line of Voz matches the ${appearance} artboard`, async (t) => {

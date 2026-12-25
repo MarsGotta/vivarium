@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Propuesta · Barra de estado tranquila</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+
+</style>
+</helmet>
+<footer class="vv-window" style="width: 100%; height: 28px; box-sizing: border-box; display: flex; align-items: center; gap: 16px; padding: 0 14px; border-top: 1px solid var(--vv-line); font-size: 12px; color: var(--vv-ink-3);">
+  <span style="display: inline-flex; align-items: center; gap: 5px;"><ki-icon name="check" style="width: 13px; height: 13px;"></ki-icon>Guardado</span>
+  <sc-if value="{{ hayFaltas }}" hint-placeholder-val="{{ false }}">
+    <button type="button" style="display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; font: inherit; color: inherit; padding: 0;"><ki-icon name="spell-check" style="width: 13px; height: 13px;"></ki-icon>{{faltas}}</button>
+  </sc-if>
+  <sc-if value="{{ aviso }}" hint-placeholder-val="{{ false }}">
+    <button type="button" aria-haspopup="dialog" style="display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; font: inherit; color: var(--vv-ink-2); padding: 0;"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: var(--vv-warn);"></span>Salud: revisar</button>
+  </sc-if>
+  <span style="flex: 1 1 auto;"></span>
+  <sc-if value="{{ listo }}" hint-placeholder-val="{{ true }}">
+    <span style="display: inline-flex; align-items: center; gap: 6px;"><svg class="vv-copa" width="15" height="15" viewBox="0 0 100 100" aria-hidden="true"><rect class="r r1" x="30" y="5" width="44" height="14" rx="7"/><rect class="r r2 p" x="6" y="26" width="84" height="14" rx="7"/><rect class="r r3" x="24" y="47" width="64" height="14" rx="7"/><rect x="43" y="47" width="14" height="48" rx="7"/></svg>Claude · listo</span>
+  </sc-if>
+  <sc-if value="{{ trabajando }}" hint-placeholder-val="{{ false }}">
+    <span style="display: inline-flex; align-items: center; gap: 6px;"><svg class="vv-copa" data-st="ia" width="15" height="15" viewBox="0 0 100 100" aria-hidden="true"><rect class="r r1" x="30" y="5" width="44" height="14" rx="7"/><rect class="r r2 p" x="6" y="26" width="84" height="14" rx="7"/><rect class="r r3" x="24" y="47" width="64" height="14" rx="7"/><rect x="43" y="47" width="14" height="48" rx="7"/></svg>Claude leyendo la parte</span>
+  </sc-if>
+  <sc-if value="{{ sin }}" hint-placeholder-val="{{ false }}">
+    <span style="display: inline-flex; align-items: center; gap: 6px;"><svg class="vv-copa" data-st="sin" width="15" height="15" viewBox="0 0 100 100" aria-hidden="true"><rect class="r r1" x="30" y="5" width="44" height="14" rx="7"/><rect class="p" x="9" y="28.5" width="78" height="10" rx="5"/><rect class="r r3" x="24" y="47" width="64" height="14" rx="7"/><rect x="43" y="47" width="14" height="48" rx="7"/></svg>Sin IA</span>
+  </sc-if>
+  <span style="display: inline-flex; align-items: center; gap: 6px;"><ki-icon name="mic" style="width: 13px; height: 13px;"></ki-icon><span class="vv-kbd">⌥ Espacio</span></span>
+</footer>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"ia": {"editor": "enum", "options": ["listo", "trabajando", "sin"], "default": "listo"}, "salud": {"editor": "enum", "options": ["ok", "aviso"], "default": "ok"}, "faltas": {"editor": "text", "default": ""}, "$preview": {"width": 1440, "height": 28}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const ia = this.props.ia ?? 'listo';
+    const faltas = this.props.faltas ?? '';
+    return {
+      listo: ia === 'listo', trabajando: ia === 'trabajando', sin: ia === 'sin',
+      aviso: (this.props.salud ?? 'ok') === 'aviso',
+      hayFaltas: faltas !== '', faltas,
+    };
+  }
+}
+</script>
+</body>
+</html>

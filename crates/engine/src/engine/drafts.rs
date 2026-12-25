@@ -5,10 +5,12 @@ mod run;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+use vivarium_core::Document;
 
 use super::{Engine, Open, State, advance_review, lock, refused};
 use crate::{
     ai::{chat::ChatStage, draft::DraftNote, review::AgentRun},
+    comments::CommentRange,
     error::EngineError,
     payload::Run,
     settings::Model,
@@ -105,11 +107,55 @@ impl RunningDraft {
     }
 }
 
-/// The model that wrote the draft the author last accepted into `branch`, when an AI did.
-///
-/// The decision log names the draft and the draft history names the model that wrote it; a draft kept
+/// The model that wrote the draft the author last accepted into `branch`, when an AI did: a draft kept
 /// before the author could choose a model was Claude's.
 pub(crate) fn accepted_writer(work: &Directory, branch: &str) -> Option<Model> {
+    accepted(work, branch).map(|entry| entry.model.unwrap_or(Model::Claude))
+}
+
+/// The paragraphs of the draft the author last accepted into `branch`, where the part holds them one after another; none when it
+/// does not hold them like that any more.
+pub(crate) fn accepted_passage(
+    work: &Directory,
+    branch: &str,
+    document: &Document,
+) -> Option<Vec<CommentRange>> {
+    let accepted: Vec<String> = accepted(work, branch)?
+        .paragraphs
+        .iter()
+        .filter(|runs| !runs.is_empty())
+        .map(|runs| history::joined(runs))
+        .collect();
+    if accepted.is_empty() {
+        return None;
+    }
+    let texts: Vec<String> = document
+        .blocks()
+        .iter()
+        .map(|block| {
+            let runs = document.runs_of(block);
+            runs.iter().map(|run| run.text.as_str()).collect()
+        })
+        .collect();
+    let at = texts
+        .windows(accepted.len())
+        .position(|run| run == accepted.as_slice())?;
+    let blocks = document.blocks().iter().zip(&texts);
+    blocks
+        .skip(at)
+        .take(accepted.len())
+        .map(|(block, text)| {
+            Some(CommentRange {
+                block_id: block.id.clone(),
+                start: 0,
+                end: u32::try_from(text.encode_utf16().count()).ok()?,
+            })
+        })
+        .collect()
+}
+
+/// The draft the author last accepted into `branch`: the decision log names it and the draft history holds it.
+fn accepted(work: &Directory, branch: &str) -> Option<history::Entry> {
     let log = String::from_utf8(
         work.read(std::path::Path::new(".vivarium/decisions.jsonl"))
             .ok()?,
@@ -123,8 +169,7 @@ pub(crate) fn accepted_writer(work: &Directory, branch: &str) -> Option<Model> {
         .as_str()?
         .to_owned();
     let (_, history) = History::load(work, branch).ok()?;
-    let entry = history.entry(&draft).ok()?;
-    Some(entry.model.unwrap_or(Model::Claude))
+    history.entry(&draft).ok().cloned()
 }
 
 impl Engine {

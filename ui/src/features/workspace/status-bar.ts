@@ -1,25 +1,29 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { KiButton, KiIcon, KiIconButton, KiProgress, KiStatus } from '@kimen/angular';
+import { KiButton, KiIcon, KiIconButton, KiStatus } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { PlaceKind } from '../../engine/bindings';
+import { type CopaState, copaForTone } from '../../rules/copa';
+import { Copa } from '../../shared/copa';
 import { ConnectionsStore } from '../../state/connections.store';
-import { ConsistencyStore } from '../../state/consistency.store';
 import { ChatStore } from '../../state/chat.store';
 import { DictationStore } from '../../state/dictation.store';
 import { ListenStore } from '../../state/listen.store';
 import { DraftStore } from '../../state/draft.store';
 import { ModelsStore } from '../../state/models.store';
+import { ReadingStore } from '../../state/reading.store';
 import { ReviewStore } from '../../state/review.store';
+import { SecondReadingStore } from '../../state/second-reading.store';
 import { SpellingStore } from '../../state/spelling.store';
 import { WorkStore } from '../../state/work.store';
 import { ProjectHealth } from '../metrics';
+import { SaveState } from './save-state';
 
 /** The status bar shows the save state and the current workspace activity. */
 @Component({
   selector: 'vv-status-bar',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, KiIconButton, KiProgress, KiStatus, NgTemplateOutlet, ProjectHealth],
+  imports: [Copa, KiButton, KiIcon, KiIconButton, KiStatus, NgTemplateOutlet, ProjectHealth, SaveState],
   templateUrl: './status-bar.html',
   styleUrl: './status-bar.css',
   host: {
@@ -59,24 +63,38 @@ export class StatusBar {
     this.store.current()?.publishable && !this.store.roots.active() && !this.store.reading() ? this.spelling.status() : null,
   );
   private readonly listen = inject(ListenStore);
-  protected readonly consistency = inject(ConsistencyStore);
-  protected readonly chat = inject(ChatStore);
-  protected readonly chatBusy = computed(() => fill(es.chat.busy, { model: es.settings.modelNames[this.chat.model()] }));
-  protected readonly draftRunning = computed(() => fill(es.drafts.running, { model: es.settings.modelNames[this.drafts.model()] }));
-  protected readonly drafts = inject(DraftStore);
+  private readonly readings = inject(ReadingStore);
+  private readonly second = inject(SecondReadingStore);
+  private readonly chat = inject(ChatStore);
+  private readonly drafts = inject(DraftStore);
   protected readonly draftsCopy = es.drafts;
-  protected readonly review = inject(ReviewStore);
+  /** The AI at work, seen from any view: what it does, and how to stop it where stopping it is one step. */
+  protected readonly atWork = computed<{ text: string; stop?: () => void } | null>(() => {
+    if (this.drafts.busy()) return { text: fill(es.drafts.running, { model: es.settings.modelNames[this.drafts.model()] }), stop: () => void this.drafts.stop() };
+    const reading = this.readings.activity();
+    if (reading) return { text: reading, stop: () => void this.readings.stop() };
+    if (this.chat.running() && !this.closingCycle()) return { text: fill(es.chat.busy, { model: es.settings.modelNames[this.chat.model()] }) };
+    const approving = this.second.activity();
+    if (approving) return { text: approving, stop: () => void this.second.stop() };
+    const answering = this.review.activity();
+    return answering ? { text: answering, stop: () => void this.review.cancel() } : null;
+  });
+  private readonly review = inject(ReviewStore);
   private readonly playing = computed(() => {
     const session = this.listen.session();
     return session !== null && !session.paused;
   });
-  protected readonly reviewCopy = es.review;
   protected readonly copy = es.statusBar;
   protected readonly activity = computed(() => this.playing() ? es.listen.speaking : this.copy.noAi);
-  protected readonly reviewActivity = computed(() => {
-    if (this.playing() && !this.review.busy()) return null;
-    const codex = this.review.connections.codexConnected() ? { text: es.codex.ready, tone: 'success' } as const : null;
-    return this.review.status() ?? codex;
+  protected readonly copaForTone = copaForTone;
+  /** The mark when nothing runs: at rest with a team connected, and as an outline without AI. */
+  protected readonly idle = computed<CopaState>(() => (this.connections.anyConnected() ? 'rest' : 'off'));
+  /** The AI when it does nothing: that a reading stopped, or that it is ready. */
+  protected readonly ready = computed(() => {
+    if (this.playing()) return null;
+    if (this.readings.stopped()) return { text: es.review.stopped, tone: 'warning' } as const;
+    if (this.connections.connected()) return { text: es.review.ready, tone: 'success' } as const;
+    return this.connections.codexConnected() ? { text: es.codex.ready, tone: 'success' } as const : null;
   });
 
   /** The notice offers the dictation card: the model is downloaded from the connections. */

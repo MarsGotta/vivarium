@@ -4,9 +4,10 @@ use super::{Reply, blocking, connections};
 use tauri::State;
 use vivarium_engine::{
     AgentContext, AgentDocument, AgentDocumentView, AgentLayer, ChatAction, ChatRequest,
-    ClaudeStatus, CloseDecision, CodexStatus, Conversation, CycleClose, DiscussionRequest,
-    DraftAction, DraftState, Effort, Engine, EngineError, MemoryView, Model, ReviewSelection,
-    ReviewStage, SecondReadingSkip, SecondReadingState, SecondReadingTrigger, Task, TaskRoute,
+    ClaudeStatus, CloseDecision, CodexStatus, Conversation, ConversationChange, CycleClose,
+    DiscussionRequest, DraftAction, DraftState, Effort, Engine, EngineError, LastReading,
+    MemoryView, Model, OutsidePassage, ReadingRequest, ReviewStage, SecondReadingRequest,
+    SecondReadingRun, SecondReadingSkip, SecondReadingState, SecondReadingTrigger, Task, TaskRoute,
     TrayDecision, TrayItem, UndoScope,
 };
 
@@ -17,19 +18,20 @@ area! {
     claude_setup,
     codex_connection,
     cancel_codex_login,
-    start_consistency,
-    start_copyedit,
+    last_reading,
+    reading_choice,
+    start_readings,
     cycle_close,
     run_cycle_close,
     decide_cycle_close,
     finish_cycle_close,
-    start_review,
     discuss_comment,
     cancel_review,
     conversations,
     start_chat,
     stop_chat,
     close_chat,
+    change_conversation,
     delete_conversation,
     restore_conversation,
     decide_chat,
@@ -40,6 +42,8 @@ area! {
     second_reading_setting,
     second_reading_state,
     start_second_reading,
+    second_reading_run,
+    approved_changes,
     skip_second_reading,
     agent_context,
     agent_document,
@@ -83,27 +87,37 @@ fn cancel_codex_login(engine: State<'_, Engine>) {
 }
 
 #[tauri::command]
-async fn start_consistency(
+async fn start_readings(
     engine: State<'_, Engine>,
     work_id: String,
     branch_id: String,
-    revision: String,
+    request: ReadingRequest,
 ) -> Reply<()> {
+    if request.model == Some(Model::Codex) && !connections(&engine).await.1 {
+        return Err(EngineError::Invalid("Codex is not connected".to_owned()).to_api());
+    }
     blocking(&engine, move |engine| {
-        engine.start_consistency(work_id, branch_id, revision)
+        engine.start_readings(work_id, branch_id, request)
     })
     .await
 }
 
 #[tauri::command]
-async fn start_copyedit(
+async fn reading_choice(
+    engine: State<'_, Engine>,
+    next: Option<Vec<String>>,
+) -> Reply<Option<Vec<String>>> {
+    blocking(&engine, move |engine| engine.reading_choice(next)).await
+}
+
+#[tauri::command]
+async fn last_reading(
     engine: State<'_, Engine>,
     work_id: String,
     branch_id: String,
-    revision: String,
-) -> Reply<()> {
+) -> Reply<Option<LastReading>> {
     blocking(&engine, move |engine| {
-        engine.start_copyedit(work_id, branch_id, revision)
+        engine.last_reading(&work_id, &branch_id)
     })
     .await
 }
@@ -159,24 +173,6 @@ async fn finish_cycle_close(
 }
 
 #[tauri::command]
-async fn start_review(
-    engine: State<'_, Engine>,
-    work_id: String,
-    branch_id: String,
-    lenses: Vec<String>,
-    selection: Option<ReviewSelection>,
-    model: Option<Model>,
-) -> Reply<()> {
-    if model == Some(Model::Codex) && !connections(&engine).await.1 {
-        return Err(EngineError::Invalid("Codex is not connected".to_owned()).to_api());
-    }
-    blocking(&engine, move |engine| {
-        engine.start_review(work_id, branch_id, lenses, selection, model)
-    })
-    .await
-}
-
-#[tauri::command]
 async fn discuss_comment(
     engine: State<'_, Engine>,
     work_id: String,
@@ -221,6 +217,20 @@ async fn stop_chat(
     blocking(&engine, move |engine| {
         engine.stop_chat(&work_id, &conversation_id);
         Ok(())
+    })
+    .await
+}
+
+/// Changes the name of a conversation, or keeps it on top of the list.
+#[tauri::command]
+async fn change_conversation(
+    engine: State<'_, Engine>,
+    work_id: String,
+    conversation_id: String,
+    change: ConversationChange,
+) -> Reply<Conversation> {
+    blocking(&engine, move |engine| {
+        engine.change_conversation(&work_id, &conversation_id, change)
     })
     .await
 }
@@ -331,8 +341,14 @@ async fn draft_action(
 /// Whether the app runs the second reading by itself before a part is approved, or changes it.
 #[tauri::command]
 async fn second_reading_setting(engine: State<'_, Engine>, enabled: Option<bool>) -> Reply<bool> {
+    // Which models are connected only matters while the author has not chosen.
+    let connected = if enabled.is_none() {
+        connections(&engine).await
+    } else {
+        (false, false)
+    };
     blocking(&engine, move |engine| {
-        engine.second_reading_setting(enabled)
+        engine.second_reading_setting(enabled, connected)
     })
     .await
 }
@@ -357,11 +373,37 @@ async fn start_second_reading(
     engine: State<'_, Engine>,
     work_id: String,
     branch_id: String,
-    trigger: SecondReadingTrigger,
+    request: SecondReadingRequest,
 ) -> Reply<SecondReadingState> {
     let connected = connections(&engine).await;
     blocking(&engine, move |engine| {
-        engine.start_second_reading(&work_id, &branch_id, trigger, connected)
+        engine.start_second_reading(&work_id, &branch_id, request, connected)
+    })
+    .await
+}
+
+/// The second reading of a part under way, or the last one since the app opened.
+#[tauri::command]
+async fn second_reading_run(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+) -> Reply<Option<SecondReadingRun>> {
+    blocking(&engine, move |engine| {
+        engine.second_reading_run(&work_id, &branch_id)
+    })
+    .await
+}
+
+/// What changed in the open part since the author approved it.
+#[tauri::command]
+async fn approved_changes(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+) -> Reply<Option<Vec<OutsidePassage>>> {
+    blocking(&engine, move |engine| {
+        engine.approved_changes(&work_id, &branch_id)
     })
     .await
 }

@@ -23,8 +23,8 @@
       <span class="vv-meta" role="status">{{ relation.failed }}</span>
     }
     <div class="actions">
-      <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="close()">{{ relation.cancel }}</ki-button>
-      <ki-button variant="primary" size="sm" [disabled]="busy() || !canCreate()" (click)="createRelation()">{{ relation.create }}</ki-button>
+      <ki-button variant="quaternary" size="sm" [waits]="busy()" (click)="close()">{{ relation.cancel }}</ki-button>
+      <ki-button variant="primary" size="sm" [disabled]="!canCreate()" [waits]="busy()" (click)="createRelation()">{{ relation.create }}</ki-button>
     </div>
   } @else if (dialog().kind === 'delete') {
     <span class="vv-meta">{{ removal.detail }}</span>
@@ -33,8 +33,8 @@
       <span class="vv-meta" role="status">{{ removal.failed }}</span>
     }
     <div class="actions">
-      <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="close()">{{ cancel }}</ki-button>
-      <ki-button variant="primary" size="sm" [disabled]="busy()" (click)="remove()">{{ removal.confirm }}</ki-button>
+      <ki-button variant="quaternary" size="sm" [waits]="busy()" (click)="close()">{{ cancel }}</ki-button>
+      <ki-button variant="primary" size="sm" [waits]="busy()" (click)="remove()">{{ removal.confirm }}</ki-button>
     </div>
   } @else {
     <span class="vv-meta">{{ obsolete.detail }}</span>
@@ -48,8 +48,8 @@
       <span class="vv-meta" role="status">{{ obsolete.failed }}</span>
     }
     <div class="actions">
-      <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="close()">{{ cancel }}</ki-button>
-      <ki-button variant="primary" size="sm" [disabled]="busy()" (click)="retire()">{{ obsolete.confirm }}</ki-button>
+      <ki-button variant="quaternary" size="sm" [waits]="busy()" (click)="close()">{{ cancel }}</ki-button>
+      <ki-button variant="primary" size="sm" [waits]="busy()" (click)="retire()">{{ obsolete.confirm }}</ki-button>
     </div>
   }
 </dialog>

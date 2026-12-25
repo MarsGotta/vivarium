@@ -10,14 +10,18 @@ import { es } from '@ui/copy/es';
 
 import { useNewTree, type NewTreeController } from '../lib/use-new-tree';
 import { useSpace } from '../lib/space-context';
+import type { Work } from '../lib/use-wait';
 import { standingLine } from '../model/ai';
 import { shellFor } from '../model/layout';
 import { changedFields, formChips, hasZeed, liveRoots, sideRows, summary, threadTurns } from '../model/new-tree';
 import { newTreeWords as words } from '../model/new-tree-copy';
+import type { Outcome } from '../model/waits';
 import { usePalette } from '../theme/palette';
 import '../ui/icons';
 import { Btn, Group, Row, Sec } from '../ui/kit';
-import { Bubble, Composer, Kinds, NameField, RootIdea, SeedSheet, StartCard, Turn, Waiting, ZeedFields } from './new-tree-parts';
+import { Lines } from '../ui/skeletons';
+import { AnswerWait, WaitButton } from '../ui/waits';
+import { Bubble, Composer, Kinds, KindsGaps, NameField, RootIdea, SeedSheet, StartCard, Turn, Waiting, ZeedFields } from './new-tree-parts';
 import { PairingSheet } from './PairingSheet';
 import { useInsets } from '../ui/insets';
 import { holdText } from '../lib/held-text';
@@ -39,7 +43,7 @@ function Opening({ ctl }: { ctl: NewTreeController }) {
   return (
     <>
       <Bubble>{words.kindAsk}</Bubble>
-      <Kinds chips={formChips(ctl.options?.kits ?? [], chosen, ctl.locked)} onChoose={ctl.chooseForm} />
+      {ctl.options || ctl.error ? <Kinds chips={formChips(ctl.options?.kits ?? [], chosen, ctl.locked)} onChoose={ctl.chooseForm} /> : <KindsGaps />}
       <NameField value={ctl.name} onChange={ctl.setName} />
       {ctl.kit ? <Bubble testID="tree-opening">{ctl.kit.openingQuestion}</Bubble> : null}
     </>
@@ -76,7 +80,9 @@ function Thread({ ctl, onConnect }: { ctl: NewTreeController; onConnect: () => v
       {ctl.sending ? (
         <>
           <Bubble mine>{ctl.sending}</Bubble>
-          <Text testID="tree-thinking" style={{ marginBottom: 8, fontSize: 14, color: p.ink3 }}>{es.newTree.thinking}</Text>
+          <AnswerWait who={es.waits.mac} title={es.newTree.thinking} testID="tree-thinking" style={{ marginBottom: 8 }}>
+            <Lines widths={['100%', '82%']} />
+          </AnswerWait>
         </>
       ) : null}
       {ctl.error ? <Text testID="tree-error" accessibilityLiveRegion="polite" style={{ marginBottom: 8, fontSize: 14, color: p.warn }}>{ctl.error}</Text> : null}
@@ -86,7 +92,7 @@ function Thread({ ctl, onConnect }: { ctl: NewTreeController; onConnect: () => v
 }
 
 /** «Seguir sin IA»: the Semilla written by hand, as the desktop draws it when no AI is connected. */
-function ManualSeed({ ctl, onCreate }: { ctl: NewTreeController; onCreate: () => void }) {
+function ManualSeed({ ctl, onCreate }: { ctl: NewTreeController; onCreate: Work }) {
   const p = usePalette();
   if (!ctl.draft) return null;
   return (
@@ -96,7 +102,7 @@ function ManualSeed({ ctl, onCreate }: { ctl: NewTreeController; onCreate: () =>
       <ZeedFields zeed={ctl.draft.zeed} fields={['premise', 'centralProblem']} changed={[]} onEdit={ctl.editZeed} />
       {ctl.error ? <Text testID="tree-error" style={{ marginBottom: 8, fontSize: 14, color: p.warn }}>{ctl.error}</Text> : null}
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Btn small label={es.newTree.create} onPress={onCreate} disabled={!ctl.ready || ctl.saving} testID="tree-create" style={{ opacity: ctl.ready ? 1 : 0.4 }} />
+        <WaitButton small label={es.newTree.create} doing={words.creating} work={onCreate} disabled={!ctl.ready} busy={ctl.saving} testID="tree-create" />
         <Btn small variant="secondary" label={es.newTree.next} onPress={() => ctl.setManual(false)} testID="tree-to-conversation" />
       </View>
     </View>
@@ -129,10 +135,12 @@ function useScreen() {
   const [sheet, setSheet] = useState(false);
   const [pairing, setPairing] = useState(false);
   const focus: Focus = useRef(null);
-  const create = async () => {
-    if (!(await ctl.create())) return;
+  const create = async (): Promise<Outcome> => {
+    const { created, reason } = await ctl.create();
+    if (!created) return reason === null ? undefined : { failed: reason };
     holdText(TREE_REPLY, '');
     leave();
+    return undefined;
   };
   const cancel = () => {
     // What she had not sent yet goes with the screen, as it did when the field alone held it.
@@ -188,9 +196,9 @@ function PhoneNewTree({ screen }: { screen: Screen }) {
       </View>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16 }} keyboardShouldPersistTaps="handled">
-          {ctl.manual ? <ManualSeed ctl={ctl} onCreate={() => void screen.create()} /> : <Thread ctl={ctl} onConnect={() => screen.setPairing(true)} />}
+          {ctl.manual ? <ManualSeed ctl={ctl} onCreate={screen.create} /> : <Thread ctl={ctl} onConnect={() => screen.setPairing(true)} />}
           {!ctl.manual && start && ctl.draft && hasZeed(ctl.draft) ? (
-            <StartCard title={start.title} line={start.line} canCreate={ctl.ready} saving={ctl.saving} onCreate={() => void screen.create()} onTalk={() => screen.focus.current?.focus()} onOpen={() => screen.setSheet(true)} />
+            <StartCard title={start.title} line={start.line} canCreate={ctl.ready} saving={ctl.saving} onCreate={screen.create} onTalk={() => screen.focus.current?.focus()} onOpen={() => screen.setSheet(true)} />
           ) : null}
         </ScrollView>
         {ctl.manual ? null : (
@@ -211,7 +219,7 @@ function Side({ screen }: { screen: Screen }) {
   const { ctl } = screen;
   if (!ctl.draft) return null;
   const rows = sideRows(ctl.draft, ctl.kit, ctl.kit?.rootTypes ?? []);
-  const canCreate = ctl.ready && (ctl.manual || hasZeed(ctl.draft)) && !ctl.saving;
+  const canCreate = ctl.ready && (ctl.manual || hasZeed(ctl.draft));
   return (
     <View testID="tree-side" style={{ width: 300 }}>
       <Sec first>{words.side}</Sec>
@@ -227,7 +235,9 @@ function Side({ screen }: { screen: Screen }) {
           />
         ))}
       </Group>
-      <Btn wide label={es.newTree.create} onPress={() => void screen.create()} disabled={!canCreate} testID="tree-create-side" style={{ marginTop: 16, opacity: canCreate ? 1 : 0.4 }} />
+      <View style={{ marginTop: 16 }}>
+        <WaitButton wide label={es.newTree.create} doing={words.creating} work={screen.create} disabled={!canCreate} busy={ctl.saving} testID="tree-create-side" />
+      </View>
     </View>
   );
 }
@@ -254,7 +264,7 @@ function WideNewTree({ screen }: { screen: Screen }) {
           <View style={{ flex: 1, minWidth: 0 }}>
             <View style={{ flex: 1, maxWidth: 600 }}>
               <ScrollView ref={scroll} contentContainerStyle={{ paddingBottom: 12 }} keyboardShouldPersistTaps="handled">
-                {ctl.manual ? <ManualSeed ctl={ctl} onCreate={() => void screen.create()} /> : <Thread ctl={ctl} onConnect={() => screen.setPairing(true)} />}
+                {ctl.manual ? <ManualSeed ctl={ctl} onCreate={screen.create} /> : <Thread ctl={ctl} onConnect={() => screen.setPairing(true)} />}
               </ScrollView>
               {ctl.manual ? null : <Composer onSend={ctl.send} disabled={!ctl.ready || ctl.sending !== null} focusRef={screen.focus} hold={TREE_REPLY} />}
             </View>

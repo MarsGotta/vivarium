@@ -1,6 +1,7 @@
 @if (connections.screen()) { <vv-connections /> }
 @if (migration.open()) { <vv-bring-in /> }
 <vv-unsaved-dialog />
+<vv-text-menu [work]="openWork()" (createRoot)="createRoot($event)" />
 <div class="app-screen" [attr.inert]="connections.screen() || migration.open() ? '' : null">
   @switch (screen()) {
     @case ('workspace') {
@@ -25,4 +26,5 @@
       <div class="vv-window boot" aria-busy="true"></div>
     }
   }
+  <vv-opening-work />
 </div>

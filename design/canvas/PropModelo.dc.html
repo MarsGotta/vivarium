@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cómo se navega</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.pm-z{position:absolute;display:flex;flex-direction:column;gap:4px;padding:10px 12px;box-sizing:border-box;border-radius:8px;font-size:12px;line-height:17px;color:var(--vv-ink-2)}
+.pm-z b{font-size:12px;color:var(--vv-ink)}
+.pm-col{display:flex;flex-direction:column;gap:2px;padding:14px;border-radius:12px;background:var(--vv-raised);border:1px solid var(--vv-line)}
+.pm-col h3{margin:0 0 6px;font-size:14px;font-weight:600}
+.pm-col p{margin:0 0 8px;font-size:12px;line-height:18px;color:var(--vv-ink-3)}
+.pm-col .vv-row{min-height:26px;font-size:12px}
+.pm-t{display:grid;grid-template-columns:200px minmax(0,1fr) minmax(0,1.2fr);font-size:13px;line-height:19px}
+.pm-t > span{padding:7px 10px;border-top:1px solid var(--vv-line)}
+.pm-t > .h{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--vv-ink-3);border-top:0}
+.pm-t > .old{color:var(--vv-ink-3)}
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 1180px; box-sizing: border-box; padding: 56px 64px; background: var(--vv-paper);">
+  <p class="vv-eyebrow">Navegación · 24 de diciembre</p>
+  <h1 style="margin: 6px 0 4px; font-family: var(--vv-font-prose); font-size: 34px; line-height: 42px; font-weight: 500;">Un sitio fijo para cada cosa</h1>
+  <p style="margin: 0 0 32px; max-width: 760px; font-size: 14px; line-height: 22px; color: var(--vv-ink-2);">El lateral nunca desaparece. Arriba, el Árbol: cuatro páginas siempre a mano. Debajo, tres pestañas: Ramas para escribir, Raíces para el mundo de la obra y Cuaderno para su memoria. En la barra, Mapa y Métricas siempre; Revisar, Borrador y Marcar como publicada, solo con una parte en borrador.</p>
+
+  <div style="display: grid; grid-template-columns: 560px minmax(0, 1fr); gap: 40px; align-items: start;">
+    <figure style="margin: 0;">
+      <div role="img" aria-label="Esquema de la ventana: barra arriba, lateral a la izquierda, centro, panel a la derecha y barra de estado abajo" style="position: relative; width: 560px; height: 380px; border-radius: 12px; border: 1px solid var(--vv-line-2); background: var(--vv-window); overflow: hidden;">
+        <div class="pm-z" style="left: 0; top: 0; width: 560px; height: 52px; border-radius: 0; border-bottom: 1px solid var(--vv-line); flex-direction: row; align-items: center; gap: 10px;"><b>Barra</b>dónde estás · Mapa y Métricas · acciones de lo abierto</div>
+        <div class="pm-z" style="left: 0; top: 52px; width: 150px; height: 300px; border-radius: 0; border-right: 1px solid var(--vv-line);"><b>Lateral</b>Árbol: Semilla, Tono, Escaleta y Dónde estamos.<span class="vv-seg" style="margin: 6px 0;"><a aria-current="page" style="font-size: 10px; min-height: 20px;">R</a><a style="font-size: 10px; min-height: 20px;">R</a><a style="font-size: 10px; min-height: 20px;">C</a></span>Ramas, Raíces o Cuaderno.</div>
+        <div class="pm-z" style="left: 150px; top: 52px; width: 270px; height: 300px; background: var(--vv-paper); border-radius: 0;"><b>Centro</b>Lo que abres: una parte, una raíz, el mapa, la cronología, las entregas…</div>
+        <div class="pm-z" style="left: 420px; top: 52px; width: 140px; height: 300px; border-radius: 0; border-left: 1px solid var(--vv-line);"><b>Panel</b>Chat y Comentarios. Revisar, Versiones y el detalle del mapa lo ocupan un rato.</div>
+        <div class="pm-z" style="left: 0; top: 352px; width: 560px; height: 28px; border-radius: 0; border-top: 1px solid var(--vv-line); flex-direction: row; align-items: center; padding-top: 0; padding-bottom: 0;"><b>Estado</b>&nbsp;guardado · IA · solo avisos que piden algo</div>
+      </div>
+      <figcaption class="vv-meta" style="margin-top: 10px;">Las cinco zonas no cambian de sitio entre pantallas. Lo único que cambia es lo que hay dentro.</figcaption>
+    </figure>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;">
+      <div class="pm-col" style="grid-column: 1 / -1;"><h3>Árbol</h3><p>Siempre visible, en cualquier pestaña</p><div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));"><span class="vv-row"><ki-icon name="sprout"></ki-icon>Semilla</span><span class="vv-row"><ki-icon name="audio-lines"></ki-icon>Tono</span><span class="vv-row"><ki-icon name="list-ordered"></ki-icon>Escaleta</span><span class="vv-row"><ki-icon name="map-pin"></ki-icon>Dónde estamos</span></div></div>
+      <div class="pm-col"><h3>Ramas</h3><p>Escribir</p><span class="vv-row"><ki-icon name="git-branch"></ki-icon>Episodios y partes</span></div>
+      <div class="pm-col"><h3>Raíces</h3><p>El mundo de la obra</p><span class="vv-row"><ki-icon name="milestone"></ki-icon>Cronología</span><span class="vv-row"><ki-icon name="key-round"></ki-icon>Quién sabe qué</span><span class="vv-row"><ki-icon name="tv"></ki-icon>Canon</span><span class="vv-row"><ki-icon name="user"></ki-icon>Raíces por tipo</span></div>
+      <div class="pm-col"><h3>Cuaderno</h3><p>La memoria de la obra</p><span class="vv-row"><ki-icon name="flag"></ki-icon>Decisiones</span><span class="vv-row"><ki-icon name="history"></ki-icon>Revisiones</span><span class="vv-row"><ki-icon name="calendar-days"></ki-icon>Entregas</span></div>
+      <div class="pm-col" style="grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 12px;">
+        <span class="vv-ini" style="width: 24px; height: 24px; font-size: 10px;">LM</span>
+        <span style="font-size: 13px;"><b>Lía Montero</b>, al pie del lateral: Biblioteca, Tu voz, Guía de práctica y Ajustes. Son del espacio de autoría, no de esta obra.</span>
+      </div>
+    </div>
+  </div>
+
+  <h2 style="margin: 44px 0 10px; font-size: 15px; font-weight: 600;">Dónde va cada cosa</h2>
+  <div class="pm-t">
+    <span class="h">Qué</span><span class="h">El 13 de diciembre</span><span class="h">Ahora</span>
+    <span>Semilla, Tono, Escaleta, Dónde estamos</span><span class="old">Repartidos entre las tres pestañas</span><span>Árbol, fijo arriba del lateral</span>
+    <span>Mapa, Métricas</span><span class="old">Raíces › Mapa · Cuaderno › Métricas</span><span>Barra de arriba, siempre</span>
+    <span>Cronología, Quién sabe qué, Canon</span><span class="old">Raíces</span><span>Raíces › Vistas, sin cambios</span>
+    <span>Entregas</span><span class="old">Cuaderno</span><span>Cuaderno, sin cambios</span>
+    <span>Revisar y Comprobar</span><span class="old">Dos botones que se solapaban</span><span>Un solo Revisar, en el panel: al momento sin IA y, si quieres, lo lee la IA</span>
+    <span>Preparar</span><span class="old">Tarjeta plegada en una línea</span><span>Sin cambios</span>
+    <span>Versiones</span><span class="old">⋯ › Versiones, ocupa el panel un rato</span><span>Sin cambios</span>
+    <span>Tu voz, Guía de práctica, Ajustes</span><span class="old">Menú Lía Montero y la Biblioteca</span><span>Sin cambios</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 1180}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

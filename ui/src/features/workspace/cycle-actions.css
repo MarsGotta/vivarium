@@ -50,3 +50,14 @@
 .cycle-options > ki-icon-button:has(+ ki-menu[open])::part(button) {
   background: var(--vv-sunk-2);
 }
+
+/* In a narrow window the place the author is in keeps its name: the quiet actions stay as their icons, each with its name in a tooltip. */
+@container bar (max-width: 1000px) {
+  .word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

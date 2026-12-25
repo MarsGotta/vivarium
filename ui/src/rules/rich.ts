@@ -29,8 +29,25 @@ export const TABLE_ROW = 'tableRow';
 export const TABLE_CELL = 'tableCell';
 export const TABLE_HEADER = 'tableHeader';
 export const CODE_BLOCK = 'codeBlock';
+/** A folding block: a line that stays in sight and what it folds away. */
+export const DETAILS = 'details';
+export const DETAILS_SUMMARY = 'detailsSummary';
+export const DETAILS_CONTENT = 'detailsContent';
+/** A fence that Vivarium draws: a view of the roots, a chart, a diagram or a form. Its text is the file's own. */
+export const DRAWN = 'drawnBlock';
 /** The block types that are rich blocks when they stand at the top of the document. */
-export const RICH_TYPES: ReadonlySet<string> = new Set([HEADING, BULLET_LIST, ORDERED_LIST, TASK_LIST, QUOTE, TABLE, CODE_BLOCK]);
+export const RICH_TYPES: ReadonlySet<string> = new Set([HEADING, BULLET_LIST, ORDERED_LIST, TASK_LIST, QUOTE, TABLE, CODE_BLOCK, DETAILS, DRAWN]);
+
+/** What a fence says after its accents when it is one that Vivarium draws. */
+export type DrawnKind = 'vista' | 'grafica' | 'mermaid' | 'ficha';
+
+const DRAWN_KINDS: ReadonlySet<string> = new Set<DrawnKind>(['vista', 'grafica', 'mermaid', 'ficha']);
+
+/** The kind of drawn block a fence is, by its first word; null for a fence that is only code. */
+export function drawnKind(info: string): DrawnKind | null {
+  const word = info.trim().split(/\s/, 1)[0]?.toLowerCase() ?? '';
+  return DRAWN_KINDS.has(word) ? (word as DrawnKind) : null;
+}
 
 export function marksOf(run: Run): MarkJson[] {
   const marks: MarkJson[] = [];
@@ -75,6 +92,13 @@ function listJson(block: Extract<RichBlock, { type: 'list' }>): NodeJson {
   return { type: BULLET_LIST, content };
 }
 
+/** A fence: one Vivarium draws, or code as it is written. */
+function codeJson(block: Extract<RichBlock, { type: 'code' }>): NodeJson {
+  if (drawnKind(block.info)) return { type: DRAWN, attrs: { info: block.info, text: block.text } };
+  const node: NodeJson = { type: CODE_BLOCK, attrs: { language: block.info || null } };
+  return block.text ? { ...node, content: [{ type: 'text', text: block.text }] } : node;
+}
+
 /** The editor's node for a block the engine sent. */
 export function richJson(block: RichBlock): NodeJson {
   switch (block.type) {
@@ -85,17 +109,17 @@ export function richJson(block: RichBlock): NodeJson {
     case 'list':
       return listJson(block);
     case 'quote':
-      return { type: QUOTE, content: block.content.map(richJson) };
+      return { type: QUOTE, attrs: { notice: block.notice }, content: block.content.map(richJson) };
+    case 'details':
+      return { type: DETAILS, content: [inline(DETAILS_SUMMARY, block.summary), { type: DETAILS_CONTENT, content: block.content.map(richJson) }] };
     case 'table':
       return {
         type: TABLE,
         attrs: { align: block.align },
         content: [cellRow(block.header, true), ...block.rows.map((row) => cellRow(row, false))],
       };
-    case 'code': {
-      const node: NodeJson = { type: CODE_BLOCK, attrs: { language: block.info || null } };
-      return block.text ? { ...node, content: [{ type: 'text', text: block.text }] } : node;
-    }
+    case 'code':
+      return codeJson(block);
   }
 }
 
@@ -119,7 +143,7 @@ export function runsOf(parent: NodeJson): Run[] {
 
 function itemOf(node: NodeJson): RichItem {
   const checked = node.type === TASK_ITEM ? node.attrs?.['checked'] === true : null;
-  return { checked, content: (node.content ?? []).map(richBlockOf).filter((block): block is RichBlock => block !== null) };
+  return { checked, content: blocksIn(node) };
 }
 
 function alignsOf(node: NodeJson, width: number): RichAlign[] {
@@ -155,8 +179,22 @@ function headingOf(node: NodeJson): RichBlock {
   return { type: 'heading', level: typeof level === 'number' ? level : 1, runs: runsOf(node) };
 }
 
+function blocksIn(node: NodeJson | undefined): RichBlock[] {
+  return (node?.content ?? []).map(richBlockOf).filter((block): block is RichBlock => block !== null);
+}
+
 function quoteOf(node: NodeJson): RichBlock {
-  return { type: 'quote', content: (node.content ?? []).map(richBlockOf).filter((block): block is RichBlock => block !== null) };
+  const notice = node.attrs?.['notice'];
+  return { type: 'quote', notice: typeof notice === 'string' ? notice : null, content: blocksIn(node) };
+}
+
+function detailsOf(node: NodeJson): RichBlock {
+  const [summary, content] = node.content ?? [];
+  return { type: 'details', summary: summary ? runsOf(summary) : [], content: blocksIn(content) };
+}
+
+function drawnOf(node: NodeJson): RichBlock {
+  return { type: 'code', info: String(node.attrs?.['info'] ?? ''), text: String(node.attrs?.['text'] ?? '') };
 }
 
 function codeOf(node: NodeJson): RichBlock {
@@ -173,6 +211,8 @@ const READERS: Readonly<Record<string, (node: NodeJson) => RichBlock>> = {
   [QUOTE]: quoteOf,
   [TABLE]: tableOf,
   [CODE_BLOCK]: codeOf,
+  [DETAILS]: detailsOf,
+  [DRAWN]: drawnOf,
 };
 
 /** The payload block for a node of the editor, or nothing when the node is not one the engine knows. */
@@ -190,6 +230,8 @@ export function richText(block: RichBlock): string {
       return block.items.map((item) => item.content.map(richText).join('\n')).join('\n');
     case 'quote':
       return block.content.map(richText).join('\n');
+    case 'details':
+      return [block.summary.map((run) => run.text).join(''), ...block.content.map(richText)].join('\n');
     case 'table':
       return [block.header, ...block.rows].map((row) => row.map((cell) => cell.map((run) => run.text).join('')).join('\t')).join('\n');
     case 'code':
@@ -212,6 +254,8 @@ function wordLines(block: RichBlock): string[] {
       return block.items.flatMap((item) => item.content.flatMap(wordLines));
     case 'quote':
       return block.content.flatMap(wordLines);
+    case 'details':
+      return [words(block.summary), ...block.content.flatMap(wordLines)];
     case 'table':
       return [block.header, ...block.rows].flatMap((row) => row.map(words));
     case 'code':

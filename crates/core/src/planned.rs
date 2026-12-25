@@ -37,7 +37,8 @@ pub(crate) fn with_token(source: &str, key: &str, value: Option<&str>) -> Option
 
 /// Sets or removes a top-level key that holds free text, written as a double-quoted YAML string.
 /// A key that was there is removed first and the new one goes last, so no old quoting is reused.
-pub(crate) fn with_text(source: &str, key: &str, value: Option<&str>) -> Option<String> {
+#[must_use]
+pub fn with_text(source: &str, key: &str, value: Option<&str>) -> Option<String> {
     let removed = with_value(source, key, None)?;
     let Some(value) = value else {
         return Some(removed);

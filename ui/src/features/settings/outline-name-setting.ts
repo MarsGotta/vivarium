@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSign
 import { KiButton, KiInput } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import { Engine } from '../../engine/engine.service';
+import { Waits } from '../../shared/waits';
 
 /**
  * «Nombre de la escaleta», in Ajustes de la obra (P19, DocEscaletaEspecies: «El escritor puede renombrarla en Ajustes de la
@@ -11,13 +12,13 @@ import { Engine } from '../../engine/engine.service';
 @Component({
   selector: 'vv-outline-name-setting',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiInput],
+  imports: [KiButton, KiInput, Waits],
   template: `
     @if (naming.value(); as naming) {
       <div class="outline-name">
         <ki-input class="field" size="sm" [attr.label]="copy.nameLabel" [label]="copy.nameLabel" [value]="draft()" [placeholder]="naming.kitName"
           (input)="typed($event)" (keydown.enter)="save()" />
-        <ki-button variant="secondary" size="sm" [disabled]="busy() || !changed()" (click)="save()">{{ copy.nameSave }}</ki-button>
+        <ki-button variant="secondary" size="sm" [disabled]="!changed()" [waits]="busy()" (click)="save()">{{ copy.nameSave }}</ki-button>
         <span class="vv-meta wide">{{ hint() }}</span>
         @if (failed()) {
           <span class="vv-meta wide" role="status">{{ copy.nameFailed }}</span>

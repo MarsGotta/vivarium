@@ -1,13 +1,23 @@
-import { Injectable, computed, inject, resource, signal } from '@angular/core';
-import type { NotebookEdit, NotebookEntry, RetiredPlace } from '../engine/bindings';
+import { Injectable, computed, inject, resource, signal, linkedSignal } from '@angular/core';
+import { es } from '../copy/es';
+import type { DecisionMark, MarkedEntry, Notebook, NotebookEdit, NotebookEntry, RetiredPlace } from '../engine/bindings';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
-import { type DecisionFilter, type Standing, needsSearch, placesTelling, standingOf } from '../rules/notebook';
+import { type Standing, needsSearch, placesTelling, standingOf } from '../rules/notebook';
 import { RootStore } from './root.store';
 import { WorkStore } from './work.store';
 
 /** What went wrong with the last thing the author did in the Cuaderno. */
 export type NotebookIssue = 'create' | 'save' | 'conflict';
+
+/** How long a passing notice stays, with its «Deshacer». */
+const NOTICE = 8000;
+
+/** What was just done from a page, and what takes it back. */
+export interface NotebookNotice {
+  readonly text: string;
+  readonly undo: string | null;
+}
 
 /** The Cuaderno: the work's notebook as the engine reads it, the entry open and the one being started. */
 @Injectable({ providedIn: 'root' })
@@ -23,6 +33,10 @@ export class NotebookStore {
   readonly creating = signal<string | null>(null);
   readonly busy = signal(false);
   readonly issue = signal<NotebookIssue | null>(null);
+  readonly notice = signal<NotebookNotice | null>(null);
+  /** What the next new decision starts written with: a reason the author turns into one. */
+  readonly draft = signal('');
+  private timer: ReturnType<typeof setTimeout> | undefined;
 
   readonly data = resource({
     params: () => {
@@ -31,16 +45,19 @@ export class NotebookStore {
     },
     loader: ({ params }) => this.engine.notebook(params.work),
   });
-  readonly sections = computed(() => (this.data.hasValue() ? this.data.value().sections : []));
+  /** The last notebook read of the work, kept while it is read again, so that the page does not go away under her. */
+  private readonly read = linkedSignal<{ work: string | undefined; value: Notebook | undefined }, Notebook | undefined>({
+    source: () => ({ work: this.work.work()?.id, value: this.data.hasValue() ? this.data.value() : undefined }),
+    computation: (now, previous) => now.value ?? (previous?.source.work === now.work ? previous?.value : undefined),
+  });
+  readonly loaded = computed(() => this.read() !== undefined);
+  readonly sections = computed(() => this.read()?.sections ?? []);
   /** The section the page is about, when it is about one; the others are left for their own pages. */
   readonly section = this.roots.notebookSection;
   readonly shown = computed(() => {
     const only = this.section();
     return only ? this.sections().filter((section) => section.kind === only) : this.sections();
   });
-  /** What the decisions are narrowed to. */
-  readonly filter = signal<DecisionFilter>('all');
-
   /**
    * Every text of the work the team reads that still tells a retired phrase (branches and the notes beside them,
    * documents, roots and the notebook's entries), found by the engine in one search, the one Salud used, and read
@@ -125,21 +142,67 @@ export class NotebookStore {
     }
   }
 
-  /** Saves the author's changes to an entry. Gives the entry as saved, or nothing when it could not be. */
-  async save(entry: NotebookEntry, edit: NotebookEdit): Promise<NotebookEntry | null> {
+  /** Says what was done, with the way back when there is one. */
+  private say(text: string, undo: string | null): void {
+    clearTimeout(this.timer);
+    this.notice.set({ text, undo });
+    this.timer = setTimeout(() => this.notice.set(null), NOTICE);
+  }
+
+  /** Puts back what the last action changed; when the file changed since, says so and writes nothing. */
+  async undo(): Promise<void> {
+    const work = this.work.work()?.id;
+    const token = this.notice()?.undo;
+    if (!work || !token) return;
+    try {
+      await this.engine.takeBack(work, token);
+      this.notice.set(null);
+    } catch {
+      this.say(es.notebook.pages.changedSince, null);
+    }
+    this.reload();
+  }
+
+  private async act(done: string, write: (work: string) => Promise<MarkedEntry>): Promise<NotebookEntry | null> {
     const work = this.work.work()?.id;
     if (!work || this.busy()) return null;
     this.busy.set(true);
     this.issue.set(null);
     try {
-      const saved = await this.engine.saveNotebookEntry(work, entry.id, entry.revision, edit);
+      const { entry, undo } = await write(work);
+      this.say(done, undo.undo);
       this.reload();
-      return saved;
+      return entry;
     } catch (error) {
       this.issue.set(error instanceof EngineError && error.code === 'externalEditConflict' ? 'conflict' : 'save');
       return null;
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** One of the decision's buttons. */
+  mark(entry: NotebookEntry, mark: DecisionMark): Promise<NotebookEntry | null> {
+    const words = es.notebook.pages;
+    const done = mark === 'settled' ? words.markedSettled : mark === 'retired' ? words.markedRetired : words.markedRestored;
+    return this.act(done, (work) => this.engine.markDecision(work, entry.id, entry.revision, mark));
+  }
+
+  /** A new decision as the author wrote it. */
+  writeDown(text: string): Promise<NotebookEntry | null> {
+    return this.act(es.notebook.pages.savedDecision, (work) => this.engine.writeDownDecision(work, text));
+  }
+
+  /** The reason of a revision. */
+  saveReason(entry: NotebookEntry, text: string): Promise<NotebookEntry | null> {
+    const edit: NotebookEdit = { title: null, date: null, about: null, decidedBy: null, decision: null, replaces: null, state: null, phrases: null, text, media: null };
+    return this.act(es.notebook.pages.savedReason, (work) => this.engine.editNotebookEntry(work, entry.id, entry.revision, edit));
+  }
+
+  /** Saves the author's changes to an entry. Gives the entry as saved, or nothing when it could not be. */
+  save(entry: NotebookEntry, edit: NotebookEdit): Promise<NotebookEntry | null> {
+    const words = es.notebook.pages;
+    const done = entry.kind === 'revision' ? words.savedReason : words.savedDecision;
+    return this.act(done, (work) => this.engine.editNotebookEntry(work, entry.id, entry.revision, edit));
   }
 }

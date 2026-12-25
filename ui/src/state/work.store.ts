@@ -1,13 +1,15 @@
 import { Injectable, computed, effect, inject, signal, type WritableSignal } from '@angular/core';
-import type { AddOption, ArchivedBranch, ChatPlace, Block, BlockEdit, BranchMove, BranchNode, BranchStatus, BranchView, CommentAction, CommentCard, CommentReceipt, CopyReceipt, DeletedFile, Follow, MentionRow, MetricsDraft, NamedOutcome, OutputsReceipt, OutsideChange, PartCoverView, PlaceKind, PublicationChange, PublishReceipt, RootSummary, SceneAction, SceneReceipt, TreeEdit, VersionInfo, VersionList, WhereWeAre, WorkView } from '../engine/bindings';
+import type { AddOption, ArchivedBranch, ChatPlace, Block, BlockEdit, BranchMove, BranchNode, BranchStatus, BranchView, CommentAction, CommentCard, CommentReceipt, CopyReceipt, DeletedFile, Follow, MentionRow, MetricsDraft, NamedOutcome, OutputsReceipt, OutsideChange, OutsideFile, PartCoverView, PlaceKind, PublicationChange, PublishReceipt, RootSummary, SceneAction, SceneReceipt, TreeEdit, VersionInfo, VersionList, WhereWeAre, WorkView } from '../engine/bindings';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
-import { type SaveResult, SaveScheduler, WINDOW_TIMERS } from '../rules/autosave';
+import { AUTOSAVE_MS, type SaveResult, SaveScheduler, WINDOW_TIMERS } from '../rules/autosave';
+import { movedNodes } from '../rules/outside-files';
 import { OutsideQueue } from '../rules/outside-queue';
 import { TypingSignal } from '../rules/typing-signal';
 import { ancestorsOf, placeToResume, visibleNodes } from '../rules/tree';
 import { NOW, versionName, versionRows, type VersionRow } from '../rules/versions';
 import { EditorBridge } from './editor-bridge';
+import { VoiceStore } from './voice.store';
 import { HeldForms } from './held-forms';
 import { PracticeStore } from './practice.store';
 import { RootStore } from './root.store';
@@ -27,6 +29,8 @@ export class Loaded {
   readonly planned: WritableSignal<string | null>;
   /** The header image above the part's text: no part of the prose, so it can change on any part. */
   readonly cover: WritableSignal<PartCoverView | null>;
+  /** Whether its text changed after she approved it, and she has not said yet what it is now. */
+  readonly reopened: WritableSignal<boolean>;
   private readonly held: Set<string>;
   private now: string;
 
@@ -35,6 +39,7 @@ export class Loaded {
     this.readingMinutes = signal(view.readingMinutes);
     this.planned = signal(view.planned);
     this.cover = signal(view.cover);
+    this.reopened = signal(view.reopened);
     this.held = new Set([view.revision]);
     this.now = view.revision;
   }
@@ -47,6 +52,17 @@ export class Loaded {
   set revision(revision: string) {
     this.now = revision;
     this.held.add(revision);
+  }
+
+  /** The same text and what is known of it, at the place its file has now. */
+  movedTo(id: string): Loaded {
+    const loaded = new Loaded({ ...this.view, id });
+    for (const revision of this.held) loaded.held.add(revision);
+    loaded.now = this.now;
+    loaded.readingMinutes.set(this.readingMinutes());
+    loaded.planned.set(this.planned());
+    loaded.cover.set(this.cover());
+    return loaded;
   }
 
   /** Whether the file held these bytes since the branch was loaded: the editor numbers its blocks the same way since then. */
@@ -114,6 +130,7 @@ export class WorkStore {
   private readonly bridge = inject(EditorBridge);
   private readonly practice = inject(PracticeStore);
   private readonly forms = inject(HeldForms);
+  private readonly voice = inject(VoiceStore);
   private readonly scheduler = new SaveScheduler(() => this.saveNow(), WINDOW_TIMERS);
   /** Tells the engine she is still typing, lightly, so a version waits for her pause. */
   private readonly typing = new TypingSignal(() => void this.engine.stillTyping().catch(() => undefined));
@@ -123,6 +140,11 @@ export class WorkStore {
   private versionReads = 0;
   private publishing = false;
   private readonly deferredOutside = new OutsideQueue<OutsideChange>();
+  /** When she last typed, in milliseconds, and the question about two versions while it waits for her to stop. */
+  private typedAt = 0;
+  private asking: { readonly timer: ReturnType<typeof setTimeout>; readonly modifiedAt: number } | null = null;
+  /** The part whose two versions she was asked about: the notice of outside changes does not tell it again. */
+  private askedPart: string | null = null;
   /** The edit count whose text was last put in a version for the question about which to keep. */
   private keptTyping = -1;
   private editorTransition: Promise<void> | null = null;
@@ -139,6 +161,11 @@ export class WorkStore {
   readonly savedSerial = this.savedEditSerial.asReadonly();
 
   readonly work = signal<WorkView | null>(null);
+  /** The work on its way from the library, and the part on its way to the editor. */
+  readonly opening = signal<string | null>(null);
+  readonly openingPart = signal(false);
+  /** The text is being written to its file. */
+  readonly saving = signal(false);
   /** The work the author opened last in this session: the library's tree in progress once she goes back. */
   readonly lastOpened = signal<string | null>(null);
   /** Whether the work's kit plans what is to come: otherwise there is no plan, no outline and nothing to prepare from one. */
@@ -149,6 +176,8 @@ export class WorkStore {
   readonly savedRevision = this.savedEditSerial.asReadonly();
   readonly saveState = signal<SaveState>('saved');
   readonly conflict = signal<Conflict | null>(null);
+  /** The open part that took in words of another program, which are marked in its text. */
+  readonly markedPart = signal<string | null>(null);
   readonly resume = signal<Resuming | null>(null);
   /** The author put «Dónde estamos» away for now: nothing is written, and the next opening of the work shows it again. */
   readonly whereWeAreHidden = signal(false);
@@ -162,7 +191,7 @@ export class WorkStore {
   /** Whether the right panel is open beside a root card, because the author asked the AI about the root. */
   readonly rootPanel = signal(false);
   /** A root whose canon lines the author asked to see; the canon view takes it and clears it. */
-  readonly canonRequest = signal<{ readonly root: string; readonly name: string } | null>(null);
+  readonly canonRequest = signal<{ readonly root: string; readonly name: string } | { readonly document: string } | null>(null);
   /** The canon document open in Canon, by its heading («Temporada 1 · Episodio 1»): the trail ends with it (PropCanon). */
   readonly canonPlace = signal('');
   readonly mapRequest = signal<{ readonly root: string; readonly only: boolean } | null>(null);
@@ -183,7 +212,7 @@ export class WorkStore {
     // A document of the work is named in the interface's words, not by its file; the outline by its kit's or the author's (P19).
     const name = kind ? documentName(documents, kind) : '';
     const named = kind ? { label: name, trail: [name] } : {};
-    return { ...loaded.view, ...named, status: this.branchStatus(), planned: loaded.planned() };
+    return { ...loaded.view, ...named, status: this.branchStatus(), planned: loaded.planned(), reopened: loaded.reopened() };
   });
   /**
    * Whether what is open is the notes kept beside an episode's branches: a Markdown file of `branches/` that is neither a part nor
@@ -271,6 +300,7 @@ export class WorkStore {
   /** Opens the latest library selection, then makes the committed work available to agents. */
   async openWork(id: string): Promise<void> {
     const request = ++this.opens;
+    this.opening.set(id);
     const opening = this.workOpening.then(async () => {
       if (request !== this.opens || this.work()) return;
       await this.withSettledEditor(async () => {
@@ -288,7 +318,17 @@ export class WorkStore {
       }
     });
     this.workOpening = opening.catch(() => undefined);
-    await opening;
+    try {
+      await opening;
+    } finally {
+      if (request === this.opens) this.opening.set(null);
+    }
+  }
+
+  /** The author does not want to wait for the work she asked for: the library again, and what arrives late is let go. */
+  stopOpening(): void {
+    this.opens += 1;
+    this.opening.set(null);
   }
 
   private showWork(work: WorkView, view: BranchView | null, resume: Resuming): void {
@@ -351,6 +391,7 @@ export class WorkStore {
     const work = this.work();
     if (!work || this.editorBusy() || this.publishing) return;
     this.bridge.editor?.hide();
+    this.openingPart.set(true);
     try {
       await this.withSettledEditor(async () => {
         this.resume.set(null);
@@ -358,6 +399,7 @@ export class WorkStore {
         this.roots.leave();
       });
     } finally {
+      this.openingPart.set(false);
       this.bridge.editor?.reveal();
     }
   }
@@ -410,6 +452,11 @@ export class WorkStore {
   /** Asks the workspace for the canon view with the lines a name speaks or is spoken to in. */
   showInCanon(root: string, name: string): void {
     this.canonRequest.set({ root, name });
+  }
+
+  /** Asks the workspace for the canon view with one of its documents open. */
+  showCanonDocument(document: string): void {
+    this.canonRequest.set({ document });
   }
 
   /** Asks the workspace for the map with the root selected, or with only its neighbours drawn. */
@@ -856,6 +903,7 @@ export class WorkStore {
         const receipt = await this.engine.setBranchState(work.id, loaded.view.id, change, loaded.revision);
         loaded.revision = receipt.revision;
         loaded.planned.set(receipt.planned);
+        loaded.reopened.set(false);
         this.unlockedBranch.set(null);
         this.showBranchStatus(loaded.view, receipt.status);
         this.work.update((current) => current && {
@@ -926,7 +974,8 @@ export class WorkStore {
     this.editSerial.update((count) => count + 1);
     this.refreshCommentPlacements();
     this.scheduler.edited();
-    this.typing.typed(Date.now());
+    this.typedAt = Date.now();
+    this.typing.typed(this.typedAt);
   }
 
   /** Waits until no save is on its way, so what the editor holds unsaved is measured against the revision the file has now. */
@@ -937,6 +986,25 @@ export class WorkStore {
   /** Saves what is unsaved before a check reads the branch, as a pause would. False when a conflict waits. */
   async flushPending(): Promise<boolean> {
     return !this.editorBusy() && this.settle();
+  }
+
+  /**
+   * A page beside the text writes files of the work (Entregas): what the author typed is saved first, then the tree and the
+   * open part are read again. False when the editor could not settle, and nothing was written; a refusal of `write` is thrown.
+   */
+  async writeBeside(write: () => Promise<void>): Promise<boolean> {
+    let ran = false;
+    await this.withSettledEditor(async () => {
+      await write();
+      ran = true;
+      const work = this.work();
+      if (!work) return;
+      this.work.set(await this.engine.openWork(work.id));
+      const loaded = this.loaded();
+      // Only its front matter changed: the text stays where it is, with her line in it.
+      if (loaded?.view.publishable) this.show(await this.engine.openBranch(work.id, loaded.view.id), true);
+    });
+    return ran;
   }
 
   /** Refreshes an open plan after a chat proposal writes its new revision. */
@@ -1200,6 +1268,7 @@ export class WorkStore {
     await this.editorTransition?.catch(() => undefined);
     await this.roots.mediaSettled();
     if (!await this.practice.settle()) return;
+    await this.voice.settle();
     let unsaved = false;
     await this.withSettledEditor(async () => {
       unsaved = !await this.forms.settle() && !withoutForms;
@@ -1257,6 +1326,8 @@ export class WorkStore {
   /** Saves what is unsaved. False when something is left that must not be lost by leaving. */
   private async settle(): Promise<boolean> {
     if (this.publishing) return false;
+    // She is leaving the text: the question about its two versions waits no more.
+    if (this.asking) this.askWhichToKeep(this.asking.modifiedAt);
     await this.scheduler.flush();
     return this.editorSaved() && await this.roots.flush() && (await this.bridge.settleDraft?.() ?? true);
   }
@@ -1275,8 +1346,11 @@ export class WorkStore {
     return this.bridge.editor?.undoDepth() ?? 0;
   }
 
-  /** Shows a branch in the editor. `keepHistory` is for a change the engine made to the part already in it: what was typed stays undoable. */
-  private show(view: BranchView, keepHistory = false): void {
+  /**
+   * Shows a branch in the editor. `how` is true for a change the engine made to the part already in it, where what was typed stays
+   * undoable, and «outside» when another program made it, which marks what is new too.
+   */
+  private show(view: BranchView, how: boolean | 'outside' = false): void {
     this.mentionDestination.set(null);
     this.quoteDestination.set(null);
     if (this.loaded()?.view.id !== view.id) {
@@ -1284,12 +1358,13 @@ export class WorkStore {
       this.bridge.editor?.letParagraphGo();
     }
     this.scheduler.reset();
+    this.waitNoMore();
     this.saveState.set('saved');
     // Read before the text is: a paragraph written in its Vista puts its words back in it, which is an edit to save.
     const stamp = this.editSerial();
     // Load the prose and its revision together before another action can take an editor snapshot.
     if (this.loaded()?.view.id !== view.id) this.activeComment.set(null);
-    this.putInEditor(view, keepHistory);
+    this.putInEditor(view, how);
     this.setCommentCards(view.comments);
     this.savedEditSerial.set(stamp);
     this.loaded.set(new Loaded(view));
@@ -1302,10 +1377,14 @@ export class WorkStore {
   }
 
   /** The prose of a branch in the editor: put in place of what it held when the engine only changed the part already there, loaded otherwise. */
-  private putInEditor(view: BranchView, keepHistory: boolean): void {
+  private putInEditor(view: BranchView, how: boolean | 'outside'): void {
     const editor = this.bridge.editor;
-    if (keepHistory && editor && this.loaded()?.view.id === view.id) editor.refresh(view.blocks);
-    else editor?.load(view.blocks, view.level.verse);
+    if (!editor) return;
+    const same = this.loaded()?.view.id === view.id;
+    if (!same) this.markedPart.set(null);
+    if (!same || how === false) editor.load(view.blocks, view.level.verse);
+    else if (how === 'outside') this.markedPart.set(editor.followOutside(view.blocks) ? view.id : null);
+    else editor.refresh(view.blocks);
   }
 
   /** The part just shown is locked or not as the engine says, and the editor follows. */
@@ -1372,12 +1451,16 @@ export class WorkStore {
     if (!work || !loaded || !editor) return 'saved';
     const edits = editor.edits();
     const stamp = this.editSerial();
+    this.saving.set(true);
     try {
       const receipt = await this.engine.saveBranch(work.id, loaded.view.id, edits, { base: loaded.revision, review: editor.reviewEdits() });
       loaded.revision = receipt.revision;
       loaded.readingMinutes.set(receipt.readingMinutes);
+      this.followApproval(loaded, receipt.status);
     } catch (error) {
       return this.saveRefused(error, work.id, loaded);
+    } finally {
+      this.saving.set(false);
     }
     editor.acknowledge(edits);
     this.savedEditSerial.set(stamp);
@@ -1385,6 +1468,13 @@ export class WorkStore {
     // The file changed just now: "Ahora" says when.
     void this.loadVersions();
     return 'saved';
+  }
+
+  /** An approved part whose text changed is a draft again, and approved once more when its text is put back: it says so at once. */
+  private followApproval(loaded: Loaded, status: BranchStatus | null): void {
+    if (status === null) return;
+    loaded.reopened.set(status === 'draft');
+    this.showBranchStatus(loaded.view, status);
   }
 
   private async saveRefused(error: unknown, workId: string, loaded: Loaded): Promise<SaveResult> {
@@ -1410,7 +1500,7 @@ export class WorkStore {
     if (!work || !loaded || change.workId !== work.id || change.branchId !== loaded.view.id) return;
     // With the question open and the file changed again, the question presents the newer version.
     if (this.conflict()) await this.present(change.modifiedAt);
-    else if (this.wroteElsewhere()) this.askWhichToKeep(change.modifiedAt);
+    else if (this.wroteElsewhere()) this.askWhenSheStops(change.modifiedAt);
     else await this.reloadOutside(work.id, loaded, change.modifiedAt);
   }
 
@@ -1475,13 +1565,93 @@ export class WorkStore {
     if (unsaved || this.scheduler.waitingForConflict) {
       this.askWhichToKeep(modifiedAt);
     } else if (loaded.revision !== fresh.revision) {
-      this.show(fresh);
+      this.takeIn(fresh);
     }
+  }
+
+  /** Shows what another program left in the open text, with the caret where it was and the new words marked. */
+  private takeIn(fresh: BranchView): void {
+    this.show(fresh, 'outside');
+  }
+
+  /** Asks which version to keep once she has stopped writing: the question never takes the caret from her. Nothing is saved meanwhile. */
+  private askWhenSheStops(modifiedAt: number): void {
+    this.scheduler.pause();
+    if (this.asking) clearTimeout(this.asking.timer);
+    const left = AUTOSAVE_MS - (Date.now() - this.typedAt);
+    if (left <= 0) return this.askWhichToKeep(modifiedAt);
+    this.asking = { modifiedAt, timer: setTimeout(() => this.askWhenSheStops(modifiedAt), left) };
   }
 
   private askWhichToKeep(modifiedAt: number): void {
     this.scheduler.pause();
+    this.waitNoMore();
+    this.askedPart = this.loaded()?.view.id ?? null;
     void this.present(modifiedAt);
+  }
+
+  private waitNoMore(): void {
+    if (this.asking) clearTimeout(this.asking.timer);
+    this.asking = null;
+  }
+
+  /** Whether she was asked about the two versions of a part, which is said once. */
+  wasAskedAbout(id: string): boolean {
+    const asked = this.askedPart === id;
+    if (asked) this.askedPart = null;
+    return asked;
+  }
+
+  /**
+   * The tree, the open text and the roots as other programs left the folder. A part that is missing keeps its row until she says
+   * what to do with it, and so the tree waits for her too.
+   */
+  async followFolder(files: readonly OutsideFile[]): Promise<void> {
+    const moved = new Map(files.flatMap((file) => (file.was === null ? [] : [[file.was, file.id] as const])));
+    const work = this.work();
+    if (!work) return;
+    if (moved.size > 0) this.work.set({ ...work, nodes: movedNodes(work.nodes, moved) });
+    this.followOpenPart(moved);
+    const waits = files.some((file) => file.change === 'missing' && file.place === 'branch');
+    if (!waits) await this.readTree();
+    if (files.some((file) => file.place === 'root')) await this.roots.followFolder(files.map((file) => file.id), moved);
+  }
+
+  /** The part whose file is gone leaves the tree, and the editor when it was there: nothing is written. */
+  leaveMissing(id: string): Promise<boolean> {
+    if (this.loaded()?.view.id === id) this.scheduler.reset();
+    return this.editTree((workId) => this.engine.treeOnDisk(workId));
+  }
+
+  /** Reads the tree again as its folder is now. */
+  async readTree(): Promise<void> {
+    const id = this.work()?.id;
+    if (!id) return;
+    const tree = await this.engine.treeOnDisk(id).catch(() => null);
+    if (tree) this.work.update((work) => (work?.id === id ? { ...work, nodes: tree.nodes, archived: tree.archived } : work));
+  }
+
+  /** The open part has another file name: it is the same part, with what she has typed in it, which can be saved again. */
+  private followOpenPart(moved: ReadonlyMap<string, string>): void {
+    const loaded = this.loaded();
+    const id = loaded && moved.get(loaded.view.id);
+    if (!loaded || !id) return;
+    this.loaded.set(loaded.movedTo(id));
+    if (!this.scheduler.unsaved || this.conflict()) return;
+    this.scheduler.resume();
+    this.scheduler.edited();
+  }
+
+  /** Reads the open text again after something else wrote its file, unless she has words of her own in it. */
+  async readOpenText(id: string): Promise<void> {
+    const work = this.work();
+    const loaded = this.loaded();
+    if (!work || loaded?.view.id !== id) return;
+    if (this.scheduler.unsaved) {
+      if (!this.conflict()) this.scheduler.resume();
+      return;
+    }
+    await this.reloadOutside(work.id, loaded).catch(() => undefined);
   }
 
   /**
@@ -1496,9 +1666,18 @@ export class WorkStore {
     if (!work || !view) return null;
     this.reads += 1;
     const read = this.reads;
-    const theirs = await this.engine.peekBranch(work.id, view.id).catch(() => null);
+    let gone = false;
+    const theirs = await this.engine.peekBranch(work.id, view.id).catch((error: unknown) => {
+      gone = error instanceof EngineError && error.code === 'notFound';
+      return null;
+    });
     if (read === this.reads && this.current()?.id === view.id) {
       this.keepTypedText(work.id, view.id);
+      // There is no other version to choose: the file is not there, and the notice says so. Her words stay in the editor.
+      if (gone) {
+        this.saveState.set('unsaved');
+        return null;
+      }
       this.conflict.set(this.questionAbout(theirs, modifiedAt));
     }
     return theirs;
@@ -1525,7 +1704,9 @@ export class WorkStore {
     return {
       modifiedAt: times.find((time) => time !== undefined) ?? nowInSeconds(),
       theirs,
-      differences: before === null || before.differences || this.isNewer(theirs),
+      // The question opens with its two versions folded, for both are kept. Without versions the choice is for good, and one that
+      // is not the one she was shown is news: then they are shown at once.
+      differences: !this.keepsVersions() || (before !== null && (before.differences || this.isNewer(theirs))),
     };
   }
 

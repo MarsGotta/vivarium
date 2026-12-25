@@ -5,12 +5,13 @@ import type { PreferenceCard } from '../../engine/bindings';
 import { AuthorPages } from '../../state/author-pages';
 import { heldForm } from '../../state/held-forms';
 import { RulesStore } from '../../state/rules.store';
+import { Waits } from '../../shared/waits';
 
 /** A rule the app proposes from a correction: the author names its kind of scene and accepts it, or discards it. */
 @Component({
   selector: 'vv-proposal-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiAlert, KiButton],
+  imports: [KiAlert, KiButton, Waits],
   template: `
     <ki-alert tone="neutral" [heading]="copy.proposalHeading">
       <span class="rule-title">{{ item().rule }}</span>
@@ -22,8 +23,8 @@ import { RulesStore } from '../../state/rules.store';
           <input type="text" list="scene-kinds" [value]="scene()" [attr.placeholder]="copy.sceneHint" (input)="choose($event)" />
         </label>
       }
-      <ki-button slot="actions" variant="primary" size="sm" [disabled]="rules.busy()" (click)="decide(true, scene())">{{ copy.accept }}</ki-button>
-      <ki-button slot="actions" variant="quaternary" size="sm" [disabled]="rules.busy()" (click)="decide(false, null)">{{ copy.discard }}</ki-button>
+      <ki-button slot="actions" variant="primary" size="sm" [waits]="rules.busy()" (click)="decide(true, scene())">{{ copy.accept }}</ki-button>
+      <ki-button slot="actions" variant="quaternary" size="sm" [waits]="rules.busy()" (click)="decide(false, null)">{{ copy.discard }}</ki-button>
     </ki-alert>
   `,
   styleUrl: './rules.css',

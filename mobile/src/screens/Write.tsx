@@ -4,7 +4,7 @@
 // as the desktop saves them (two seconds after the last edit) through the engine's store, and never over a file that changed.
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type RefObject } from 'react';
-import { Animated, AppState, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, AppState, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { es, agree, fill } from '@ui/copy/es';
 import { outsideBody, outsideTitle } from '@ui/rules/phrases';
 import { firstSentences, namesList, planExcerpt, castOf, practiceLine, shortName } from '@ui/rules/preparation';
@@ -16,27 +16,44 @@ import { savedFrom } from '../lib/part-bridge';
 import { useSpace } from '../lib/space-context';
 import { notifySaved } from '../lib/sync-events';
 import { useSync } from '../lib/use-sync';
+import { noteTyping } from '../lib/typing';
+import { painted } from '../lib/use-wait';
 import { shellFor } from '../model/layout';
-import { write } from '../model/copy';
+import { places, write } from '../model/copy';
 import { metaLine, parsePart, prepareLine, type Part } from '../model/part';
 import { PartSaver } from '../model/saver';
 import { toolStates, type ToolId } from '../model/toolbar';
 import { conflictOf } from '../model/sync';
+import { asName } from '../../../ui/src/rules/add-to-root';
+import { relativeLink } from '../../../ui/src/rules/roots';
+import type { InsertId, InsertRow } from '../../../ui/src/rules/insert';
 import { sync as syncWords } from '../model/copy';
 import { NavBar } from '../shell/phone';
 import { usePalette, useScheme } from '../theme/palette';
 import { Btn, Card, IconButton } from '../ui/kit';
+import { TextGaps } from '../ui/skeletons';
 import { CycleClose } from '../review/close';
 import { ReviewPanel, type CommentsTab, type PanelName } from '../review/panels';
+import { PartMenu } from '../review/part-menu';
+import { useReading } from '../review/use-reading';
+import { ReadingLine, ReadingSheet } from '../review/second-reading';
+import { WholeChat, type FoldSpace } from '../review/chat-window';
+import { ChatPlace } from '../review/chat-place';
+import { useSecondReading } from '../review/use-second-reading';
+import { foundRows } from '../model/second-reading';
+import { chipWord } from '../model/review';
+import { NoticeBar } from '../ui/board';
 import { SpellingMenu } from '../review/spelling-menu';
 import { useSpelling } from '../review/use-spelling';
 import { DraftAsk, DraftBlock } from '../review/draft';
 import { useChat, type Quoted } from '../review/use-chat';
 import { useDraft } from '../review/use-draft';
 import { useAi } from '../lib/ai-context';
-import { useCheck, useComments, useMentions, usePublish, type ReviewPorts } from '../review/use-review';
+import { useAddition } from '../review/use-addition';
+import { Addition, AdditionLine } from '../review/addition';
+import { useNow, useComments, useMentions, usePublish, type ReviewPorts } from '../review/use-review';
 import { openRoot } from './Roots';
-import { MetaLine, PartTitle, PrepareLine, Toolbar, WideBar, useKeyboard, type PrepareCard } from './write-parts';
+import { MetaLine, PartTitle, PrepareLine, Toolbar, WriteBar, useKeyboard, type PrepareCard } from './write-parts';
 import { useInsets } from '../ui/insets';
 
 // The proof runs exist only in a build made with EXPO_PUBLIC_E2E=1; a normal build holds none of them.
@@ -62,17 +79,19 @@ export interface WriteProps {
   /** Opens with the caret in the text and the keyboard up, as a part the author is going to write in. */
   readonly focus?: boolean;
   /** Opens with a review in front, as the author would by pressing its tool: a launch of the screenshots and the journeys. */
-  readonly panel?: PanelName | 'close' | 'chat' | 'draft';
+  readonly panel?: PanelName | 'close' | 'chat' | 'draft' | 'approve';
   /** Opens with the menu of this marked word in front, as pressing it does: a launch of the screenshots and the journeys. */
   readonly spell?: string;
   /** What a launch of the screenshots asks of the chat; read only in a build made with `EXPO_PUBLIC_E2E=1`. */
   readonly asks?: { readonly ask?: string; readonly apply?: boolean; readonly draft?: string };
+  /** What a screenshot's launch opens besides a panel: «Añadir a una raíz» on these words, at this step, or «Uno a uno». */
+  readonly opens?: { keep?: string; keepAs?: string; step?: boolean };
 }
 
 /** How often the engine is told the author is still typing: a few times a minute at most. */
 const TYPING_TELL_MS = 10_000;
 
-export function Write({ work, part: partId, title, proof, focus, panel: firstPanel, spell, asks }: WriteProps) {
+export function Write({ work, part: partId, title, proof, focus, panel: firstPanel, spell, asks, opens }: WriteProps) {
   const p = usePalette();
   const scheme = useScheme();
   const insets = useInsets();
@@ -90,12 +109,20 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
   const opening = useRef<{ work: string; part: string } | null>(null);
   const toldTyping = useRef(0);
   const [panel, setPanel] = useState<PanelName | null>(null);
+  /** The iPad's chat at the whole screen, and her place in the conversation on the way there and back. */
+  const [whole, setWhole] = useState(false);
+  const [chatPlace] = useState(() => new ChatPlace());
   const [closing, setClosing] = useState(false);
   const review = useRef<unknown>(null);
+  const [menu, setMenu] = useState(false);
+  /** She had words selected when she opened «Revisar». */
+  const [selected, setSelected] = useState(false);
   const [tab, setTab] = useState<CommentsTab>('comments');
   const [quoted, setQuoted] = useState<Quoted | null>(null);
   const [prefill, setPrefill] = useState<string | null>(null);
   const [askingDraft, setAskingDraft] = useState(false);
+  /** The page has drawn a text: until the first one, its shape stands in its place. */
+  const [shown, setShown] = useState(false);
 
   /** Opens the part of the route, or `held`, the one the editor holds while the route has moved on. */
   const open = useCallback((held?: { work: string; part: string } | null) => {
@@ -170,6 +197,7 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
   const part = opened && 'part' in opened ? opened.part : null;
   const tools = toolStates({ locked: part?.locked ?? false, open: part !== null });
   const nodes = reading?.views[work]?.nodes ?? [];
+  const node = nodes.find(({ id }) => id === partId);
   const current = saver.current;
   const words = current?.reading?.words ?? part?.words ?? 0;
   const minutes = current?.reading?.readingMinutes ?? part?.readingMinutes ?? 1;
@@ -208,13 +236,30 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
   const spelling = useSpelling({ space, work, part: partId, editor: handle });
   const marked = useRef<readonly string[]>([]);
   marked.current = spelling.words;
-  const ports = useMemo<ReviewPorts>(() => ({ space, work, part: partId, editor: handle, saver, reread, flagged: () => marked.current }), [space, work, partId, reread]);
+  const readings = reading?.views[work]?.readings;
+  const ports = useMemo<ReviewPorts>(() => ({ space, work, part: partId, editor: handle, saver, reread, flagged: () => marked.current, readings }), [space, work, partId, reread, readings]);
   const comments = useComments(ports);
-  const check = useCheck(ports);
+  const now = useNow(ports);
+  const readingRuns = useReading(ports, panel === 'review' || panel === 'publish', comments.load);
   const publish = usePublish(ports);
   const mentions = useMentions(ports);
   const chat = useChat(ports);
-  const draft = useDraft(ports);
+  const drafting = useDraft(ports);
+  const secondPart = part && {
+    named: { label: part.label, level: node?.level ?? { noun: '', gender: part.gender } },
+    draft: part.status === 'draft',
+    reopened: part.reopened,
+  };
+  const second = useSecondReading(ports, secondPart, comments.load);
+  // A draft she accepts is read by the other model, when the setting asks for it.
+  const draft = {
+    ...drafting,
+    accept: async (id: string) => {
+      const out = await drafting.accept(id);
+      if (!out) void second.afterDraft();
+      return out;
+    },
+  };
   const { standing } = useAi();
   /** Where a draft goes: the caret, or, with none, the top of the part, as the Mac needs a place for it. */
   const placement = useCallback(async () => {
@@ -225,15 +270,16 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
   e2e?.asks(asks ?? {}, part !== null, chat, draft, placement);
 
   const onEdit = useCallback(() => {
+    noteTyping();
     saver.current?.edited();
-    check.markStale();
+    now.typed();
     mentions.later();
-    const now = Date.now();
-    if (now - toldTyping.current > TYPING_TELL_MS) {
-      toldTyping.current = now;
+    const at = Date.now();
+    if (at - toldTyping.current > TYPING_TELL_MS) {
+      toldTyping.current = at;
       space?.stillTyping();
     }
-  }, [space, check.markStale, mentions.later]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [space, now.typed, mentions.later]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const keepMine = useCallback(() => {
     if (!space) return;
@@ -254,22 +300,41 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
   const openPanel = useCallback(
     async (name: PanelName) => {
       setPanel(name);
+      // The panel and its gaps are on the screen before the reading holds the app's thread.
+      await painted();
       if (name === 'comments') await comments.load();
       else if (name === 'mention') mentions.loadRoots();
-      else {
+      else if (name === 'review') {
         mentions.loadRoots();
-        await check.run();
+        const passage = await handle.current?.ask({ kind: 'passage' });
+        setSelected((passage?.ranges?.length ?? 0) > 0);
         await comments.load();
+        await now.run();
       }
     },
-    [comments.load, check.run, mentions.loadRoots], // eslint-disable-line react-hooks/exhaustive-deps
+    [comments.load, now.run, mentions.loadRoots], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const closePanel = useCallback(() => {
     setPanel((was) => {
-      if (was === 'check') check.clear();
+      if (was === 'review') now.clear();
       return null;
     });
-  }, [check.clear]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [now.clear]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The text was saved while «Revisar» is open: it is read again by itself, as the desktop's panel does.
+  useEffect(() => {
+    if (panel === 'review' && now.report && current?.revision && now.report.revision !== current.revision && current.state === 'saved') void now.run();
+  }, [panel, current?.revision, current?.state]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** «Marcar como publicada» from «⋯»: what is said first; a published part opens the close of its cycle. */
+  const publishPart = useCallback(async () => {
+    setMenu(false);
+    if (published) {
+      setClosing(true);
+      return;
+    }
+    if ((await publish.read()) === 'done') setPanel('publish');
+  }, [published, publish.read]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** The chat with the Mac's team, over the part: with what she has selected as the words it is about. */
   const openChat = useCallback(async () => {
@@ -280,7 +345,7 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
     if (standing === 'ready') void draft.load();
   }, [openPanel, standing, draft.load]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** Comments' «Responder» and «Mandar a la IA», Comprobar's model parts and the close's «Preparar con la IA» all ask through the chat. */
+  /** Comments' «Responder» and «Mandar a la IA» and the close's «Preparar con la IA» all ask through the chat. */
   const askTheMac = useCallback(
     (text: string, mode: 'send' | 'edit', quote?: Quoted | null) => {
       setTab('chat');
@@ -302,8 +367,8 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
   const press = useCallback(
     async (tool: ToolId) => {
       switch (tool) {
-        case 'mention':
-          await openPanel('mention');
+        case 'insert':
+          await openPanel('insert');
           break;
         case 'comment':
           await comments.begin();
@@ -314,8 +379,8 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
           // iOS gives an app no call to start dictation: the text takes the caret and the keyboard, whose own microphone dictates.
           handle.current?.send({ type: 'focusCaret' });
           break;
-        case 'check':
-          await openPanel('check');
+        case 'review':
+          await openPanel('review');
           break;
         case 'ai':
           await openChat();
@@ -333,6 +398,39 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
     [],
   );
 
+  const [selectedWords, setSelectedWords] = useState(false);
+  const addition = useAddition(ports, (rootId) => openRoot(work, rootId), () => void mentions.refresh(), () => void press('comment'));
+  /** «Añadir a una raíz» over the words she has selected. */
+  const addSelection = async () => {
+    mentions.loadRoots();
+    const answer = await handle.current?.ask({ kind: 'selection' });
+    if (answer?.selection) await addition.open(answer.selection.quote);
+  };
+
+  /** A block chosen in «Insertar»: the ones that are the screen's open their own place, the others go into the text. */
+  const insertBlock = (id: InsertRow['id'], name: string) => {
+    if (id === 'mention') return void openPanel('mention');
+    if (id === 'ask') return void openChat();
+    setPanel(null);
+    if (id === 'comment') return void press('comment');
+    if (id === 'draft') return askDraft();
+    if (id === 'dictate') return void press('dictate');
+    if (id === 'root' || id === 'createRoot') {
+      mentions.loadRoots();
+      return void addition.open('', id === 'createRoot' ? name : '');
+    }
+    if (id !== 'leave' && id !== 'part' && !id.startsWith('pick:')) handle.current?.send({ type: 'block', id: id as InsertId });
+  };
+  const insert = {
+    at: { group: reading?.views[work]?.insert?.group ?? null, leaf: node?.level ?? null, scenes: node?.level.hasScenes === true, draft: node?.publishable ?? true, connected: standing !== 'none' },
+    parts: nodes.filter((other) => !other.container && other.id !== partId).map(({ id, label }) => ({ id, label })),
+    onBlock: insertBlock,
+    onPart: (id: string, label: string) => {
+      setPanel(null);
+      handle.current?.send({ type: 'link', label, href: relativeLink(partId, id) });
+    },
+  };
+
   const spellOpened = useRef(false);
   useEffect(() => {
     if (!spell || spellOpened.current) return;
@@ -349,20 +447,35 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
     if (firstPanel === 'close') setClosing(true);
     else if (firstPanel === 'chat') void openChat();
     else if (firstPanel === 'draft') void draft.load();
+    else if (firstPanel === 'publish') void publishPart();
+    else if (firstPanel === 'approve') void second.approve();
     else void openPanel(firstPanel);
-  }, [firstPanel, part, openPanel, openChat, draft.load]);
+  }, [firstPanel, part, openPanel, openChat, draft.load]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const keptAtLaunch = useRef(false);
+  useEffect(() => {
+    if (!opens?.keep || keptAtLaunch.current || !part || !shown) return;
+    keptAtLaunch.current = true;
+    mentions.loadRoots();
+    void addition.open(opens.keep, opens.keepAs === 'new' ? asName(opens.keep) : null);
+  }, [opens?.keep, part, shown]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const root = addition.asked?.step.name === 'choose' ? addition.asked.options.roots.find((one) => one.id === opens?.keepAs) : undefined;
+    if (root) addition.choose(root);
+  }, [addition.asked?.step.name]); // eslint-disable-line react-hooks/exhaustive-deps
+  const stepped = useRef(false);
+  useEffect(() => {
+    if (!opens?.step || stepped.current || !now.report || now.steps.length === 0) return;
+    stepped.current = true;
+    now.oneByOne();
+  }, [opens?.step, now.report, now.steps.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** The part was marked published: its panel closes and the close of its cycle opens. */
   const afterMarking = useCallback(() => {
-    check.clear();
+    publish.cancel();
     setPanel(null);
     setClosing(true);
-  }, [check.clear]); // eslint-disable-line react-hooks/exhaustive-deps
-  const closeCycle = useCallback(() => {
-    check.clear();
-    setPanel(null);
-    setClosing(true);
-  }, [check.clear]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [publish.cancel]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!proof || !e2e || !space || !part) return;
@@ -378,7 +491,7 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
   const header = part ? (
     <View style={{ paddingHorizontal: wide ? 0 : 16 }}>
       <PartTitle>{label}</PartTitle>
-      <MetaLine status={part.status} line={metaLine(part.status, words, minutes)} save={save} />
+      <MetaLine status={part.status} line={metaLine(part.status, words, minutes)} save={save} saving={current?.saving ?? false} />
       {conflictOf(sync.state, work, partId) ? (
         <Pressable testID="sync-mark" accessibilityRole="button" onPress={sync.openSheet} style={{ alignSelf: 'flex-start', paddingVertical: 4 }}>
           <Text style={{ fontSize: 13, lineHeight: 18, color: p.warn }}>{syncWords.mark}</Text>
@@ -387,6 +500,7 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
       {current?.changedOutside ? (
         <OutsideNotice part={part} at={theirsAt} onFollow={seeTheirs} onKeep={keepMine} />
       ) : null}
+      <ReadingLine ctl={second} />
       {card && !keyboard.shown ? <PrepareLine card={card} /> : null}
       <DraftBlock draft={draft} />
     </View>
@@ -402,12 +516,15 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
         ref={handle}
         testID="write-editor"
         blocks={part ? part.blocks : null}
+        doc={part?.id}
         editable={!(part?.locked ?? false)}
         scheme={scheme}
         backgroundColor={p.paper}
         onEdit={onEdit}
         onLoaded={() => {
-          if (focus) handle.current?.send({ type: 'focus' });
+          setShown(true);
+          // Once, as the screen opens: a text that changed outside leaves her caret where it is.
+          if (focus && !shown) handle.current?.send({ type: 'focus' });
           void comments.load();
           void mentions.refresh();
         }}
@@ -417,25 +534,38 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
         }}
         onSpellEdited={spelling.edited}
         onSpellMenu={spelling.open}
+        onSelected={setSelectedWords}
         // iOS took the page away with whatever was typed and not yet saved: it is loaded again from the file.
         onLost={seeTheirs}
       />
     );
 
-  const panels = (
+  const found = second.run?.ended === 'done'
+    ? foundRows(comments.cards ?? [], second.run, (part?.blocks ?? []).map((block) => block.id), readings ?? [], (one) => chipWord(one.comment, readings))
+    : [];
+  const panels = second.open ? (
+    <ReadingSheet ctl={second} found={found} wide={wide} />
+  ) : (
     <ReviewPanel
-      panel={panel}
+      onWhole={() => setWhole(true)}
+      place={chatPlace}
+      panel={whole ? null : panel}
       wide={wide}
       hold={`${work}/${partId}`}
       onClose={closePanel}
       comments={comments}
-      check={check}
+      now={now}
+      reading={readingRuns}
       spelling={spelling}
       publish={publish}
       catalogue={catalogue}
+      rootsUnread={mentions.unread}
       label={label}
       gender={part?.gender ?? 'feminine'}
+      noun={node?.level?.noun ?? ''}
       published={published}
+      readable={node?.publishable ?? true}
+      selected={selected}
       chat={chat}
       tab={tab}
       onTab={setTab}
@@ -445,6 +575,7 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
       prefill={prefill}
       onAsk={askTheMac}
       onMention={mention}
+      insert={insert}
       onRoot={(path) => {
         closePanel();
         openRoot(work, path);
@@ -453,8 +584,12 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
         closePanel();
         spelling.goTo(index);
       }}
+      onOpen={(name) => {
+        if (name === 'comments') setTab('comments');
+        publish.cancel();
+        void openPanel(name);
+      }}
       onMarked={afterMarking}
-      onCloseCycle={closeCycle}
     />
   );
   const spellMenu = (
@@ -481,12 +616,14 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
     <View testID="write" style={{ flex: 1, flexDirection: wide ? 'row' : 'column', backgroundColor: p.paper }}>
       <View style={{ flex: 1, minWidth: 0, paddingTop: insets.top }}>
         {wide ? (
-          <WideBar
+          <WriteBar
             crumb={part?.parent ?? null}
             title={label}
-            checkReady={tools.check === 'ready'}
+            reviewReady={tools.review === 'ready'}
+            column={panel !== null}
             panelOpen={panel === 'comments'}
-            onCheck={() => void press('check')}
+            onReview={() => void press('review')}
+            onMore={() => setMenu(true)}
             onPanel={() => (panel === 'comments' ? closePanel() : void openChat())}
             onDraft={askDraft}
           />
@@ -496,7 +633,7 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
             actions={
               <>
                 <IconButton name="message-square-text" label={write.chat} onPress={() => void openChat()} disabled={part === null} testID="nav-comments" />
-                <IconButton name="ellipsis" label={write.more} disabled />
+                <IconButton name="ellipsis" label={write.more} onPress={() => setMenu(true)} disabled={part === null} testID="nav-more" />
               </>
             }
           />
@@ -505,13 +642,55 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
           <View style={wide ? { flex: 1, width: '100%', maxWidth: 620 + 56, alignSelf: 'center', paddingHorizontal: 28 } : { flex: 1 }}>
             {header}
             {/* The page keeps 16 points each side for the iPhone's edges; on the iPad the column's own 28 hold the text under the title. */}
-            <View style={{ flex: 1, marginHorizontal: wide ? -16 : 0 }}>{editor}</View>
+            <View style={{ flex: 1, marginHorizontal: wide ? -16 : 0 }}>
+              {editor}
+              {shown || (opened && 'failure' in opened) ? null : (
+                <View pointerEvents="none" style={[StyleSheet.absoluteFill, { paddingHorizontal: 16, backgroundColor: p.paper }]}>
+                  <TextGaps titled={part === null} />
+                </View>
+              )}
+            </View>
           </View>
+          {part === null ? null : <AdditionLine ctl={addition} selected={selectedWords && panel === null} onAdd={() => void addSelection()} />}
           {wide ? null : <Toolbar keyboard={keyboard.shown} states={tools} onTool={(tool) => void press(tool)} />}
         </Animated.View>
       </View>
       {panels}
       {spellMenu}
+      {whole && wide ? (
+        <WholeChat
+          chat={chat}
+          space={space as unknown as FoldSpace | null}
+          place={chatPlace}
+          hold={`${work}/${partId}`}
+          part={part ? label : null}
+          quoted={quoted}
+          onClearQuote={() => setQuoted(null)}
+          onDraft={() => {
+            setWhole(false);
+            askDraft();
+          }}
+          prefill={prefill}
+          onBack={() => setWhole(false)}
+          pages={[
+            { label: places.map, icon: 'network', open: () => { setWhole(false); router.push({ pathname: '/mapa', params: { work } }); } },
+            { label: places.metrics, icon: 'chart-column', open: () => { setWhole(false); router.push({ pathname: '/metricas', params: { work } }); } },
+          ]}
+        />
+      ) : null}
+      <Addition ctl={addition} catalogue={catalogue} wide={wide} gender={part?.gender ?? 'feminine'} />
+      <PartMenu
+        visible={menu}
+        published={published}
+        onClose={() => setMenu(false)}
+        onPick={() => void publishPart()}
+        onApprove={part?.status === 'draft' ? () => {
+          setMenu(false);
+          closePanel();
+          void second.approve();
+        } : undefined}
+      />
+      <NoticeBar notice={second.notice} onDone={second.hush} />
       {cycle}
       {asking}
     </View>
@@ -594,12 +773,12 @@ function OutsideNotice({ part, at, onFollow, onKeep }: { part: Part; at: number 
   return (
     <Card wash testID="write-outside" style={{ marginBottom: 14 }}>
       <Text accessibilityRole="header" style={{ fontSize: 16, lineHeight: 21, fontWeight: '600', color: p.ink }}>
-        {outsideTitle(part.label, level)}
+        {outsideTitle(part.label)}
       </Text>
       <Text style={{ marginTop: 4, fontSize: 15, lineHeight: 21, color: p.ink2 }}>{outsideBody(level, at ?? Math.floor(Date.now() / 1000))}</Text>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-        <Btn small label={agree(es.outside.keepMine, part.gender)} onPress={onKeep} testID="keep-mine" />
-        <Btn small variant="secondary" label={agree(es.outside.followOutside, part.gender)} onPress={onFollow} testID="follow-outside" />
+        <Btn small label={es.outside.keepMine} onPress={onKeep} testID="keep-mine" />
+        <Btn small variant="secondary" label={es.outside.followOutside} onPress={onFollow} testID="follow-outside" />
       </View>
     </Card>
   );

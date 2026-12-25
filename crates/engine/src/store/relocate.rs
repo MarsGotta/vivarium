@@ -74,6 +74,7 @@ impl Store {
         let gone = space.path().join(from);
         self.pending
             .retain(|(waiting, _), _| !waiting.starts_with(&gone));
+        self.own.moved(&gone, &space.path().join(to));
         Ok(())
     }
 }

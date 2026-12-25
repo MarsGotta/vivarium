@@ -1,11 +1,11 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { launchApp } from './app.mjs';
 import { fakeClaude } from './claude-review.mjs';
-import { makeNormSpace, openPart2, panelWords } from './norm.mjs';
+import { makeNormSpace, openPart2 } from './norm.mjs';
 import { CHAPTER_5, PART_2 } from './paths.mjs';
 import { git, removeSpace } from './space.mjs';
-import { eventually, page, waitForLibrary } from './ui.mjs';
+import { waitForLibrary } from './ui.mjs';
 import { openConnectionsScreen } from './settings.mjs';
 
 const BIBLE = {
@@ -22,7 +22,7 @@ const KNOWLEDGE = {
 };
 
 export async function withConsistency(options, run) {
-  const { appearance, codex = 'connected', claude = 'connected', failure, kind = 'bible' } = options;
+  const { appearance, codex = 'connected', claude = 'connected', failure, hold = false, kind = 'bible' } = options;
   const seed = readFileSync(new URL('../../../fixtures/norm-check/part-2.md', import.meta.url), 'utf8');
   const space = makeNormSpace();
   const part = path.join(space, PART_2);
@@ -44,7 +44,7 @@ export async function withConsistency(options, run) {
   git(space, 'commit', '-qm', 'Seed consistency evidence');
   const fake = fakeClaude();
   const folder = path.dirname(fake.env.SHELL);
-  const config = { codex, claude, failure, part, published, ...story };
+  const config = { codex, claude, failure, hold, part, published, ...story };
   writeFileSync(path.join(folder, 'consistency.json'), JSON.stringify(config));
   const script = readFileSync(new URL('./fake-consistency.mjs', import.meta.url), 'utf8');
   for (const agent of ['codex', 'claude']) {
@@ -57,7 +57,16 @@ export async function withConsistency(options, run) {
     await run(app.browser, {
       space, part, story, saw: (name) => existsSync(path.join(folder, name)),
       read: (name) => readFileSync(path.join(folder, name), 'utf8'),
+      /** Whether an agent left a file whose name starts like this: «claude-craft» for Claude's «Escritura». */
+      ran: (prefix) => readdirSync(folder).some((name) => name.startsWith(prefix)),
       release: () => writeFileSync(path.join(folder, 'release'), ''),
+      // The app closed and opened again on the same space, with the same agents.
+      async restart() {
+        await app.close();
+        app = await launchApp(space, { appearance, env: fake.env });
+        await waitForLibrary(app.browser);
+        return app.browser;
+      },
     });
   } finally {
     await app?.close();
@@ -68,10 +77,6 @@ export async function withConsistency(options, run) {
 
 export async function openConnections(browser) {
   await openConnectionsScreen(browser);
-}
-
-export async function waitForCheck(browser, words) {
-  return eventually(() => panelWords(browser), (lines) => lines.some((text) => text.includes(words)), { message: words });
 }
 
 export { openPart2 };

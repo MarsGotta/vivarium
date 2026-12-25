@@ -3,7 +3,7 @@ import type { RetiredFinding } from '../engine/bindings';
 import { Engine } from '../engine/engine.service';
 import { WorkStore } from './work.store';
 
-/** What Comprobar finds in the open part: sentences that still tell a version the author replaced. */
+/** What Revisar finds in the open part: sentences that still tell a version the author replaced. */
 @Injectable({ providedIn: 'root' })
 export class RetiredStore {
   private readonly engine = inject(Engine);

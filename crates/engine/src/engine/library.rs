@@ -9,7 +9,7 @@ use ts_rs::TS;
 
 use super::{Engine, State, lock};
 use crate::{
-    EngineError, SpaceStatus, WorkSummary,
+    EngineError, SpaceStatus, WorkSummary, migration,
     space::{self, Launch},
     store::{self, creation},
 };
@@ -19,7 +19,12 @@ pub(super) struct Library {
     pub(super) settings: Option<PathBuf>,
     pub(super) unsaved_drafts: Vec<super::new_tree::TreeDraft>,
     pub(super) selected: Option<Selection>,
+    /// The tree she sent to the Trash last.
+    pub(super) trashed: Option<super::trees::TrashedTree>,
+    /// The trees that are in the library, with their titles. A tree that appears in the space later is offered, not added.
     known: BTreeMap<String, String>,
+    /// Whether the space was listed once: the trees it had then are in the library.
+    listed: bool,
 }
 
 #[derive(Clone, Default, Deserialize, Serialize)]
@@ -28,6 +33,9 @@ pub(super) struct Selection {
     pub(super) name: String,
     #[serde(default)]
     pub(super) works: BTreeMap<String, String>,
+    /// Whether the trees above are the library as the author keeps it, even when there is none.
+    #[serde(default)]
+    pub(super) listed: bool,
     /// The author chose not to keep versions when the folder was chosen: nothing asks again.
     #[serde(default)]
     pub(super) versions_declined: bool,
@@ -81,6 +89,7 @@ impl Engine {
             if selection.folder.is_dir() {
                 state.launch = Launch::Space(selection.folder.clone());
                 state.library.known.clone_from(&selection.works);
+                state.library.listed = selection.listed || !selection.works.is_empty();
                 state.library.selected = Some(selection);
             } else {
                 // The saved folder was deleted or moved: forget it so the author chooses again.
@@ -136,6 +145,7 @@ impl Engine {
             folder: root.clone(),
             name,
             works: BTreeMap::new(),
+            listed: false,
             versions_declined: !choice.versions,
         };
         state.library.save(&selection)?;
@@ -146,11 +156,15 @@ impl Engine {
 
     pub(super) fn library_status(&self, state: &mut State, root: &Path) -> SpaceStatus {
         let mut works = space::works(root, &self.kit);
-        let changed = state
-            .store
-            .outside_works(root, works.iter().map(|work| work.id.as_str()));
-        for work in &mut works {
-            work.changed_outside = changed.contains(&work.id);
+        // On the phone every tree came from the Mac, or was made there.
+        let all = self.phone || !state.library.listed;
+        works.retain(|work| {
+            state.library.known.contains_key(&work.id)
+                || state.store.made_work(root, &work.id)
+                || all && !migration::is_still_to_bring_in(&root.join(&work.id))
+        });
+        state.library.listed = true;
+        for work in &works {
             state
                 .library
                 .known
@@ -201,6 +215,7 @@ impl Engine {
             folder: root.clone(),
             name: space::folder_name(&root),
             works: BTreeMap::new(),
+            listed: false,
             versions_declined: false,
         };
         state.library.save(&selection)?;
@@ -255,6 +270,8 @@ impl Engine {
             ));
         }
         state.library.known.remove(id);
+        let found = space::folder_name(&target);
+        state.library.adopt(&found);
         state.library.remember_works();
         Ok(())
     }
@@ -275,15 +292,40 @@ impl Engine {
 }
 
 impl Library {
+    /// The folders of the trees that are in the library.
+    pub(super) fn known_ids(&self) -> std::collections::BTreeSet<String> {
+        self.known.keys().cloned().collect()
+    }
+
+    /// Puts a tree of the space in the library; its title is read when it is listed.
+    pub(super) fn adopt(&mut self, id: &str) {
+        self.known
+            .entry(id.to_owned())
+            .or_insert_with(|| id.to_owned());
+    }
+
+    /// Takes a tree out of the library.
+    pub(super) fn forget(&mut self, id: &str) {
+        self.known.remove(id);
+    }
+
+    /// Follows a tree whose folder got another name in a sync.
+    pub(super) fn follow(&mut self, was: &str, now: &str) {
+        if let Some(title) = self.known.remove(was) {
+            self.known.insert(now.to_owned(), title);
+        }
+    }
+
     pub(super) fn save(&self, selection: &Selection) -> io::Result<()> {
         remember(self.settings.as_deref(), selection)
     }
 
     fn remember_works(&mut self) {
         if let Some(mut selection) = self.selected.clone()
-            && selection.works != self.known
+            && (selection.works != self.known || !selection.listed)
         {
             selection.works.clone_from(&self.known);
+            selection.listed = true;
             if self.save(&selection).is_ok() {
                 self.selected = Some(selection);
             }

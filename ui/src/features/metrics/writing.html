@@ -1,0 +1,65 @@
+<vv-metrics-parts [columns]="board().columns" [chosen]="column()?.part.id ?? null" [words]="words()" [(every)]="every" (chooses)="choose($event)" />
+<main>
+  <div class="page">
+    <div class="top">
+      <div>
+        <h1>{{ title() }}</h1>
+        @if (subtitle()) { <p class="intro">{{ subtitle() }}</p> }
+      </div>
+      <vv-metrics-tabs />
+    </div>
+    <vv-metrics-unread [parts]="board().unread" [words]="words()" />
+
+    @if (column(); as column) {
+      <section>
+        <div class="titled"><h2>{{ copy.paceTitle }}</h2><span class="vv-meta">{{ count() }}</span></div>
+        <p class="explain">{{ copy.paceIntro }}<b>{{ copy.high }}</b>{{ copy.paceHigh }}<b>{{ copy.low }}</b>{{ copy.paceLow }}</p>
+        <div class="bars">
+          @for (bar of bars(); track bar.at) {
+            <button type="button" class="vv-plain bar" [class.level]="bar.level" [class.falls]="bar.falls" [class.on]="pointed() === bar.at"
+              [attr.aria-label]="bar.label" [vvTip]="bar.tip" (click)="pointed.set(bar.at)" (dblclick)="go(bar.block)" (keydown.meta.enter)="go(bar.block)">
+              <i [style.height.px]="bar.height"></i>
+            </button>
+          }
+        </div>
+        <div class="note">
+          <p>{{ note().text }}</p>
+          @if (note().kind === 'level') {
+            <ki-button variant="secondary" size="xs" (click)="goStretch()">{{ copy.goParagraph }}</ki-button>
+            <ki-button variant="quaternary" size="xs" (click)="onPurpose()">{{ copy.onPurpose }}</ki-button>
+          }
+        </div>
+      </section>
+
+      <div class="columns">
+        <section>
+          <h2>{{ copy.talkTitle }}</h2>
+          <p class="explain hint">{{ copy.talkHint }}</p>
+          <div class="talk" role="img" [attr.aria-label]="talkLabel()">
+            @for (bar of bars(); track bar.at) { <i [class.spoken]="bar.spoken"></i> }
+          </div>
+          <p class="explain"><b>{{ share() }}</b>{{ talk() }}</p>
+        </section>
+        <section>
+          <h2>{{ copy.repeatTitle }}</h2>
+          <p class="explain hint">{{ copy.repeatHint }}</p>
+          <div class="chips">
+            @for (chip of chips(); track chip.word) {
+              <button type="button" class="vv-chip" [attr.aria-pressed]="word() === chip.word" (click)="toggle(chip.word)">{{ chip.text }}</button>
+            } @empty {
+              <span class="vv-meta">{{ copy.nothingRepeated }}</span>
+            }
+          </div>
+          @if (picked()) {
+            <div class="actions">
+              <ki-button variant="quaternary" size="xs" (click)="seeWord()">{{ copy.seeInText }}</ki-button>
+              <ki-button variant="quaternary" size="xs" (click)="stopCounting()">{{ copy.stopCounting }}</ki-button>
+            </div>
+          }
+          <div class="crutch"><vv-crutch-words [words]="crutch()" /></div>
+        </section>
+      </div>
+      @if (failed()) { <p class="explain" role="alert">{{ copy.failed }}</p> }
+    }
+  </div>
+</main>

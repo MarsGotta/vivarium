@@ -19,10 +19,10 @@ struct Fixture {
 fn turn_with(proposal: ChatProposal) -> ChatTurn {
     ChatTurn {
         id: "turn".to_owned(),
-        branch: ChatBranch {
+        branch: Some(ChatBranch {
             id: String::new(),
             label: String::new(),
-        },
+        }),
         quote: None,
         question: String::new(),
         model: None,
@@ -62,6 +62,7 @@ impl Fixture {
         )?;
         let conversation = Conversation {
             model: None,
+            pinned: false,
             version: 1,
             id: ID.to_owned(),
             title: "Escaleta".to_owned(),
@@ -226,12 +227,13 @@ fn root_conversation(proposal: &ChatProposal) -> Conversation {
         title: "Nora".to_owned(),
         updated_at: AT.to_owned(),
         model: None,
+        pinned: false,
         turns: vec![ChatTurn {
             id: "turn".to_owned(),
-            branch: ChatBranch {
+            branch: Some(ChatBranch {
                 id: String::new(),
                 label: String::new(),
-            },
+            }),
             quote: None,
             question: String::new(),
             model: None,
@@ -327,6 +329,7 @@ fn two_changes_of_one_document_can_both_be_accepted() -> Test {
         let card = card?;
         let mut conversation = Conversation {
             model: None,
+            pinned: false,
             version: 1,
             id: ID.to_owned(),
             title: "Escaleta".to_owned(),

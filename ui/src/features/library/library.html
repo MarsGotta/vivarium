@@ -1,7 +1,7 @@
 <div class="vv-window library">
   <header class="bar" data-tauri-drag-region>
     <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
-    <span class="bar-title">{{ copy.heading }}</span>
+    <span class="bar-title"><vv-copa [size]="18" />{{ copy.heading }}</span>
     <div class="grow" data-tauri-drag-region></div>
     <ki-button variant="quaternary" size="sm" (click)="pages.showVoice()"><ki-icon slot="start" name="feather" />{{ copy.voice }}@if (voice.pending().length > 0) { <span class="voice-dot" role="img" [attr.aria-label]="voiceNote()" [attr.title]="voiceNote()"></span> }</ki-button>
     <vv-guide-button />
@@ -20,7 +20,10 @@
             }
           </div>
           @if (works().length > 0) {
-            <ki-button variant="secondary" size="md" (click)="newTree.emit('new')"><ki-icon slot="start" name="plus" />{{ copy.newTree }}</ki-button>
+            <div class="actions">
+              <ki-button variant="quaternary" size="md" (click)="adding.open()"><ki-icon slot="start" name="folder-input" />{{ copy.importTree }}</ki-button>
+              <ki-button variant="secondary" size="md" (click)="newTree.emit('new')"><ki-icon slot="start" name="plus" />{{ copy.newTree }}</ki-button>
+            </div>
           }
         </div>
 
@@ -30,9 +33,6 @@
 
         @if (space.versionPending()) {
           <ki-alert tone="warning">{{ copy.versionPending }}</ki-alert>
-        }
-        @for (work of outside(); track work.id) {
-          <ki-alert tone="info" [heading]="outsideTitle(work.title)">{{ copy.outsideNote }}</ki-alert>
         }
 
         @if (works().length > 0) {
@@ -46,13 +46,16 @@
           <ki-card variant="outlined" class="saved-draft">
             <h2 slot="header">{{ saved.details.name }}</h2>
             <span>{{ copy.draft }}</span>
-            <span>{{ draftSummary(saved) }}</span>
+            <span class="vv-meta">{{ draftSummary(saved) }}</span>
             <ki-button slot="footer" variant="primary" size="sm" (click)="newTree.emit(saved.id)">{{ copy.resume }}</ki-button>
             <ki-button slot="footer" variant="quaternary" size="sm" (click)="discardDraft(saved.id)">{{ copy.discard }}</ki-button>
           </ki-card>
         }
 
       </div>
+      <vv-add-tree [space]="current.folder" (newTree)="newTree.emit('new')" />
     }
   </main>
+  <vv-tree-removal />
+  <vv-toast [text]="trees.notice()?.text ?? null" icon="check" [action]="trees.notice()?.undo ? copy.undo : null" (acted)="trees.notice()?.undo?.()" />
 </div>

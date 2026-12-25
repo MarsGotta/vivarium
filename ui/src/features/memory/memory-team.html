@@ -3,11 +3,9 @@
   <div class="piece">
     <div class="about">
       <span class="name">{{ team.name }}</span>
-      @if (running()) { <span class="vv-meta">{{ remote() ? team.asking : team.running }}</span> }
+      @if (running()) { <vv-thinking line [says]="remote() ? team.asking : team.running" /> }
     </div>
-    @if (running()) {
-      <ki-progress indeterminate shape="circular" size="sm" [label]="team.runningLabel" />
-    } @else {
+    @if (!running()) {
       <ki-button id="memory-prepare" variant="secondary" size="xs" (click)="prepare()">{{ team.action }}</ki-button>
     }
   </div>

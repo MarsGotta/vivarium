@@ -5,6 +5,7 @@ use vivarium_core::{Knowledge, RootHeader, markdown_links, split};
 use super::{Appearances, MapEdge, MapEdgeKind, MapFact, MapNode, Scope, Status, knowledge_at};
 use crate::{
     RootSummary,
+    knowers::{self, KNOWN_BY},
     roots::{
         DISMISSED_LINKS, HIDDEN_LINKS, LINKS, RootSource, link_path, live_id, reference_path,
         root_sources,
@@ -18,7 +19,6 @@ pub(crate) const SUGGESTION_SCENES: usize = 2;
 
 const MEMBERS: &str = "x-vivarium-between";
 const LABEL: &str = "x-vivarium-label";
-const KNOWN_BY: &str = "x-vivarium-known-by";
 const UNKNOWN_BY: &str = "x-vivarium-unknown-by";
 
 #[derive(Deserialize, Serialize)]
@@ -60,6 +60,9 @@ struct Declaration {
     /// The scene the line says it is known since, inside the part it names.
     #[serde(default)]
     scene: Option<String>,
+    /// Only a suspicion, which is not knowing.
+    #[serde(default)]
+    suspects: bool,
 }
 
 /// One line of what a root says about who knows it: who, since which part and which scene of it.
@@ -76,8 +79,9 @@ pub(crate) fn known_lines(id: &str, header: &RootHeader<'_>) -> Vec<KnownLine> {
         .into_iter()
         .map(|line| KnownLine {
             who: line.who,
-            since: line.since,
-            scene: line.scene,
+            // A suspicion is not knowing: the line reads as «does not know».
+            since: line.since.filter(|_| !line.suspects),
+            scene: line.scene.filter(|_| !line.suspects),
         })
         .collect()
 }
@@ -140,7 +144,7 @@ pub(super) fn read_declared(directory: &Directory, cache: Option<&Cache>) -> Dec
         .iter()
         .map(|root| (&root.id, hash(root.source.as_bytes())))
         .collect();
-    let fingerprint = serde_json::to_vec(&(5, stamped))
+    let fingerprint = serde_json::to_vec(&(6, stamped))
         .ok()
         .map(|bytes| hash(&bytes));
     let indexed = cache.zip(fingerprint.as_deref());
@@ -290,10 +294,35 @@ impl Root {
         !self.knowledge.is_empty()
     }
 
+    /// Who suspects it at the end of the scope without knowing it there.
+    pub(super) fn suspected_by(&self, scope: &Scope<'_>) -> BTreeMap<&str, Knowledge> {
+        let known = self.known_by(scope);
+        self.states(scope, true)
+            .into_iter()
+            .filter(|(who, state)| {
+                *state != Knowledge::Unknown
+                    && known
+                        .get(who)
+                        .is_none_or(|known| *known == Knowledge::Unknown)
+            })
+            .collect()
+    }
+
     pub(super) fn known_by(&self, scope: &Scope<'_>) -> BTreeMap<&str, Knowledge> {
+        self.states(scope, false)
+    }
+
+    fn states(&self, scope: &Scope<'_>, suspicions: bool) -> BTreeMap<&str, Knowledge> {
         let mut states = BTreeMap::new();
         for entry in &self.knowledge {
-            let state = match entry.since.as_deref() {
+            let since = entry
+                .since
+                .as_deref()
+                .filter(|_| entry.suspects == suspicions);
+            if suspicions && since.is_none() {
+                continue;
+            }
+            let state = match since {
                 None => Knowledge::Unknown,
                 Some("always") => knowledge_at(0, scope.through, self.draft),
                 Some(id) => {
@@ -338,29 +367,25 @@ fn labelled_links(id: &str, header: &RootHeader<'_>) -> Vec<Labelled> {
 }
 
 fn declarations(id: &str, header: &RootHeader<'_>) -> Vec<Declaration> {
-    let columns = ["who".to_owned(), "since".to_owned()];
-    let known = header
-        .records(KNOWN_BY, &columns)
+    let known = knowers::entries(header, KNOWN_BY)
         .into_iter()
-        .filter_map(|row| {
-            let [Some(who), Some(since)] = row.as_slice() else {
-                return None;
-            };
-            let (path, scene) = match since.split_once('#') {
+        .filter_map(|line| {
+            let (since, scene) = match line.since?.split_once('#') {
                 Some((path, scene)) => (
                     path,
                     Some(scene.trim().to_owned()).filter(|s| !s.is_empty()),
                 ),
-                None => (*since, None),
+                None => (line.since?, None),
             };
-            let since = match path {
-                "always" => "always".to_owned(),
+            let since = match since {
+                knowers::ALWAYS => knowers::ALWAYS.to_owned(),
                 path => reference(id, path)?,
             };
             Some(Declaration {
-                who: reference(id, who)?,
+                who: reference(id, line.who)?,
                 since: Some(since),
                 scene,
+                suspects: line.suspects,
             })
         });
     let unknown = paths(id, header.values(UNKNOWN_BY))
@@ -369,6 +394,7 @@ fn declarations(id: &str, header: &RootHeader<'_>) -> Vec<Declaration> {
             who,
             since: None,
             scene: None,
+            suspects: false,
         });
     known.chain(unknown).collect()
 }
@@ -543,21 +569,25 @@ fn add_knowledge<'a>(
     edges: &mut BTreeSet<MapEdge>,
     facts: &mut BTreeMap<&'a str, Vec<MapFact>>,
 ) {
-    for (who, state) in root
+    let suspected = root.suspected_by(scope);
+    for (who, known) in root
         .known_by(scope)
         .into_iter()
         .filter(|(who, _)| visible.contains(who))
     {
+        let suspicion = suspected.get(who).copied();
+        let state = suspicion.unwrap_or(known);
         facts.entry(who).or_default().push(MapFact {
             root_id: root.summary.id.clone(),
             name: root.summary.name.clone(),
             type_id: root.summary.type_id.clone(),
             state: state.into(),
+            suspects: suspicion.is_some(),
         });
         let kind = match state {
-            Knowledge::Known => Some(MapEdgeKind::Link),
-            Knowledge::Draft => Some(MapEdgeKind::Draft),
             Knowledge::Unknown => None,
+            Knowledge::Draft if suspicion.is_none() => Some(MapEdgeKind::Draft),
+            Knowledge::Known | Knowledge::Draft => Some(MapEdgeKind::Link),
         };
         if let Some(kind) = kind
             && visible.contains(root.summary.id.as_str())

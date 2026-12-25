@@ -14,9 +14,9 @@
             <span class="name">{{ entry.info.label }}</span>
             <span class="vv-meta">{{ origin(entry) }} · {{ use(entry) }}@if (flags(entry.info)) { · {{ flags(entry.info) }}}</span>
           </div>
-          <ki-button variant="secondary" size="xs" [disabled]="busy()" (click)="edit(entry)">{{ copy.edit }}</ki-button>
+          <ki-button variant="secondary" size="xs" [waits]="busy()" (click)="edit(entry)">{{ copy.edit }}</ki-button>
           @if (entry.origin !== 'kit') {
-            <ki-button variant="quaternary" size="xs" [disabled]="busy() || !canRemove(entry)" (click)="remove(entry)">
+            <ki-button variant="quaternary" size="xs" [disabled]="!canRemove(entry)" [waits]="busy()" (click)="remove(entry)">
               {{ entry.origin === 'changed' ? copy.revert : copy.remove }}
             </ki-button>
           }
@@ -28,8 +28,10 @@
       @if (!editing()) {
         <div><ki-button variant="secondary" size="sm" (click)="add()">{{ copy.add }}</ki-button></div>
       }
+    } @else if (types.error()) {
+      <p class="vv-meta" role="status">{{ copy.failed }}</p>
     } @else {
-      <p class="vv-meta" role="status">{{ types.error() ? copy.failed : copy.loading }}</p>
+      <vv-wait [label]="copy.loading" />
     }
     @if (editing(); as draft) {
       <vv-type-form [draft]="draft" [others]="others()" [busy]="busy()" [problem]="problem()"

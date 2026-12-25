@@ -1,0 +1,13 @@
+:host { display: flex; flex-direction: column; box-sizing: border-box; width: 264px; min-height: 0; padding: 12px 10px 0; border-right: 1px solid var(--vv-line); background: var(--vv-window); color: var(--vv-ink); }
+.head { flex: none; display: flex; align-items: center; gap: 4px; padding: 0 2px 6px 8px; }
+.head b { flex: 1; font-size: 13px; line-height: 20px; font-weight: 600; }
+.search { flex: none; display: flex; align-items: center; gap: 8px; height: 32px; margin: 0 2px 2px; padding: 0 10px; border-radius: 8px; background: var(--vv-sunk); font-size: 13px; color: var(--vv-ink-3); }
+.search:focus-within { box-shadow: 0 0 0 1px var(--vv-moss); }
+.search ki-icon { flex: none; width: 14px; height: 14px; }
+.search input { flex: 1; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; outline: 0; background: transparent; font: inherit; color: var(--vv-ink); caret-color: var(--vv-moss); }
+.search input::placeholder { color: var(--vv-ink-3); opacity: 1; }
+.rows { flex: 0 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 2px; padding-bottom: 12px; }
+.age { margin: 14px 10px 4px; font-size: 12px; line-height: 18px; font-weight: 600; color: var(--vv-ink-3); }
+.kept { flex: none; height: 8px; }
+.nothing { margin: 14px 10px 0; font-size: 13px; line-height: 20px; color: var(--vv-ink-2); overflow-wrap: anywhere; }
+.nothing[hidden] { display: none; }

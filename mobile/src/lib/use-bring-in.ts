@@ -1,4 +1,4 @@
-// «Traer un árbol» as one piece of state: the folder she picked and copied, what the phone reads of it, the Mac's view of it and
+// «Añadir árbol» as one piece of state: the folder she picked and copied, what the phone reads of it, the Mac's view of it and
 // each step she asks the Mac. The copy and the phone's own reading are the bridge's; every decision, the proposal, applying and
 // undoing are the Mac's engine's, and the result of applying reaches the phone by a sync. Nothing here converts a file.
 import type { ConflictTexts, Migration } from '@engine/bindings';
@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { bringInProgress } from 'vivarium-bridge';
 
 import { refusalText } from '../model/ai';
-import { newRequestId, type LinkParts } from '../model/ai-client';
+import { newRequestId } from '../model/ai-client';
 import {
   copyFailure,
   follows,
@@ -22,8 +22,9 @@ import {
 } from '../model/bring-in';
 import { BringInClient, type BringInCall, type BringInSpace } from '../model/bring-in-client';
 import type { Device } from '../model/copy';
-import { attemptsFor, type SavedMac } from '../model/link';
-import { deviceName, ownKeys, useHub } from './hub-context';
+import type { Outcome } from '../model/waits';
+import { useHub } from './hub-context';
+import { linksFor } from './mac-links';
 import { pickFolder } from './pick-folder';
 import { useSpace } from './space-context';
 import { useFresh } from './use-fresh';
@@ -47,25 +48,15 @@ export interface BringIn {
   /** Whether the phone has looked for a folder that waits: until then nothing is picked by itself. */
   readonly settled: boolean;
   readonly pick: () => void;
-  readonly propose: () => void;
-  readonly step: (call: BringInCall) => void;
-  readonly apply: () => void;
-  readonly undo: () => void;
+  // Each of these asks the Mac, and ends with the reason when the Mac refuses.
+  readonly propose: () => Promise<Outcome>;
+  readonly step: (call: BringInCall) => Promise<Outcome>;
+  /** The same step, chosen from a sheet: with no button to say it beside, what the Mac refuses is said under the list. */
+  readonly change: (call: BringInCall) => void;
+  readonly apply: () => Promise<Outcome>;
+  readonly undo: () => Promise<Outcome>;
   readonly texts: (path: string) => Promise<ConflictTexts | null>;
   readonly openTree: () => void;
-}
-
-async function linksFor(saved: SavedMac | null): Promise<readonly LinkParts[] | null> {
-  if (!saved) return null;
-  const keys = await ownKeys();
-  return attemptsFor(saved, []).map((attempt) => ({
-    keyDer: keys.keyDer,
-    certificateDer: keys.certificateDer,
-    fingerprint: saved.fingerprint,
-    port: attempt.port,
-    addresses: [...attempt.addresses],
-    deviceName: deviceName(),
-  }));
 }
 
 function parseCopying(json: string | undefined): { done: number; total: number } | null {
@@ -77,8 +68,13 @@ function parseCopying(json: string | undefined): { done: number; total: number }
   }
 }
 
+/** Why the Mac did not do it, for the button that asked. A Mac that is away, or without the folder, is said by the screen's own state. */
+function refusedBy(reply: BringInReply | null): Outcome {
+  return reply?.type === 'refused' && reply.reason !== 'notFound' ? { failed: refusalText(reply.reason) } : undefined;
+}
+
 /** The client, the folder and what the phone and the Mac say of it. */
-function useReadings(initial: string | null) {
+function useReadings(initial: string | null, another: boolean) {
   const { space } = useSpace();
   const { mac: saved } = useHub();
   const savedNow = useRef(saved);
@@ -93,10 +89,12 @@ function useReadings(initial: string | null) {
   // The folder: the one asked for, else the first the phone holds to bring in.
   useEffect(() => {
     if (!client || folder) return;
+    // «Elegir otra carpeta…»: the picker opens even while a folder waits.
+    if (another) return setSettled(true);
     const waiting = client.offers().find((offer) => offer.stage !== 'done');
     if (waiting) setFolder(waiting.folder);
     setSettled(true);
-  }, [client, folder]);
+  }, [client, folder, another]);
   useEffect(() => {
     if (!client || !folder) return;
     setLocal(client.local(folder));
@@ -105,11 +103,11 @@ function useReadings(initial: string | null) {
   return { client, folder, setFolder, local, setLocal, mac, setMac, from, setFrom, settled };
 }
 
-export function useBringIn(initial: string | null, device: Device): BringIn {
+export function useBringIn(initial: string | null, device: Device, another = false): BringIn {
   const { reload, choose } = useSpace();
   const { state: link } = useHub();
   const sync = useSync();
-  const { client, folder, setFolder, local, setLocal, mac, setMac, from, setFrom, settled } = useReadings(initial);
+  const { client, folder, setFolder, local, setLocal, mac, setMac, from, setFrom, settled } = useReadings(initial, another);
   const [copying, setCopying] = useState<{ done: number; total: number } | null>(null);
   const [isCopying, setIsCopying] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -126,13 +124,18 @@ export function useBringIn(initial: string | null, device: Device): BringIn {
       const reply = answer.reply;
       if (reply.type === 'view') setMac({ migration: reply.migration, asking: reply.asking });
       else if (reply.type === 'refused' && reply.reason === 'notFound') setMac(null);
-      else if (reply.type === 'refused') setNotice(refusalText(reply.reason));
       return reply;
     },
     [client, setMac],
   );
 
-  const refresh = useCallback((syncFirst: boolean) => (folder ? ask({ type: 'view', folder }, syncFirst) : Promise.resolve(null)), [ask, folder]);
+  const say = useCallback((outcome: Outcome) => {
+    if (outcome && 'failed' in outcome) setNotice(outcome.failed);
+  }, []);
+
+  const refresh = useCallback(async (syncFirst: boolean) => {
+    if (folder) say(refusedBy(await ask({ type: 'view', folder }, syncFirst)));
+  }, [ask, folder, say]);
 
   // The Mac met: it is asked how the folder stands, after a sync that carries the copy to it.
   useEffect(() => {
@@ -177,12 +180,12 @@ export function useBringIn(initial: string | null, device: Device): BringIn {
   }, [client, isCopying, device, setFolder, setFrom, setLocal, setMac]);
 
   const during = useCallback(
-    async (work: () => Promise<void>) => {
-      if (busy) return;
+    async (work: () => Promise<Outcome>): Promise<Outcome> => {
+      if (busy) return undefined;
       setBusy(true);
       setNotice(null);
       try {
-        await work();
+        return await work();
       } finally {
         setBusy(false);
       }
@@ -190,38 +193,39 @@ export function useBringIn(initial: string | null, device: Device): BringIn {
     [busy],
   );
 
-  const propose = useCallback(() => {
-    if (!folder) return;
-    void during(async () => {
-      await ask({ type: 'propose', id: newRequestId(), folder }, true);
+  const propose = useCallback(async () => {
+    if (!folder) return undefined;
+    return during(async () => {
+      const reply = await ask({ type: 'propose', id: newRequestId(), folder }, true);
       await refresh(false);
+      return refusedBy(reply);
     });
   }, [folder, during, ask, refresh]);
 
   const step = useCallback(
-    (call: BringInCall) =>
-      void during(async () => {
-        await ask(call);
-      }),
+    (call: BringInCall) => during(async () => refusedBy(await ask(call))),
     [during, ask],
   );
+  const change = useCallback((call: BringInCall) => void step(call).then(say), [step, say]);
 
-  const apply = useCallback(() => {
-    if (!folder) return;
-    void during(async () => {
+  const apply = useCallback(async () => {
+    if (!folder) return undefined;
+    return during(async () => {
       const reply = await ask({ type: 'apply', folder });
       if (reply?.type === 'applied') setNotice(problemLine(reply.problem));
       await refresh(false);
+      return refusedBy(reply);
     });
   }, [folder, during, ask, refresh]);
 
-  const undo = useCallback(() => {
-    if (!folder) return;
-    void during(async () => {
+  const undo = useCallback(async () => {
+    if (!folder) return undefined;
+    return during(async () => {
       const reply = await ask({ type: 'undo', folder });
       if (reply?.type === 'undone' && reply.kept.length > 0) setNotice(fill(es.bringIn.undoKept, { files: reply.kept.join(', ') }));
       await refresh(false);
       now('manual');
+      return refusedBy(reply);
     });
   }, [folder, during, ask, refresh, now]);
 
@@ -254,6 +258,7 @@ export function useBringIn(initial: string | null, device: Device): BringIn {
     pick: () => void pick(),
     propose,
     step,
+    change,
     apply,
     undo,
     texts,

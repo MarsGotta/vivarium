@@ -72,6 +72,8 @@ pub struct RootKnowledge {
     pub declares: bool,
     pub knows: Vec<KnowledgeFact>,
     pub unaware: Vec<KnowledgeFact>,
+    /// Who only suspects it (or what the root only suspects): not knowing.
+    pub suspects: Vec<KnowledgeFact>,
 }
 
 /// A named fact and where it stands at the end of the scope.
@@ -82,6 +84,8 @@ pub struct MapFact {
     pub name: String,
     pub type_id: String,
     pub state: MapKnowledge,
+    /// Whether the root only suspects it: `state` then says whether the suspicion is firm or in a draft.
+    pub suspects: bool,
 }
 
 #[derive(Clone, Copy, Serialize, TS)]

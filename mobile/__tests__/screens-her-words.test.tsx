@@ -44,7 +44,8 @@ jest.mock('../src/lib/use-sync', () => ({
     return { state: { files: 0, snapshots: 0, based: true, conflicts: list, left: [] }, sheetOpen: true, closeSheet: jest.fn(), resolve };
   },
 }));
-jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: jest.fn(), back: jest.fn() } }));
+// Decisiones reads the link it was opened with (P16).
+jest.mock('expo-router', () => ({ useLocalSearchParams: () => ({}), useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: jest.fn(), back: jest.fn() } }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ width: 393, height: 852, scale: 3, fontScale: 1 }) }));
 
 const wrap = (child: React.ReactElement) => (

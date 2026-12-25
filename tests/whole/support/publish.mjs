@@ -12,12 +12,12 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { FIXTURES, PART_2 } from './paths.mjs';
 import { bytes, git, makeSpace, splitBranch } from './space.mjs';
+import { pressReview as openReview, waitForResult } from './norm.mjs';
 import { eventually, expandAll, openBranch, openWork, page } from './ui.mjs';
 
 /** The copy the briefs and the design canvas draw. */
 export const COPY = {
-  check: 'Comprobar',
-  markInPanel: 'Marcar como publicada…',
+  check: 'Revisar',
   mark: 'Marcar como publicada',
   cancel: 'Cancelar',
   copy: 'Copiar el texto para publicar',
@@ -25,11 +25,10 @@ export const COPY = {
   title: '¿Marcar la parte (II) como publicada?',
   body: 'Vivarium no publica por ti. Hazlo en Wattpad y vuelve aquí para marcarla.',
   reading: 'Unos 2 minutos de lectura',
-  comments: 'Quedan 2 comentarios abiertos. No bloquean nada.',
+  open: 'Queda abierto: 3 avisos y 2 comentarios tuyos',
+  notBlocking: 'No impide publicar.',
   marking: 'Al marcarla',
   nothingBlocks: 'Nada bloquea: publicas cuando quieras.',
-  normThree: 'Norma: 2 guiones en vez de raya, 1 comillas rectas',
-  normTwo: 'Norma: 2 guiones en vez de raya',
   failed: 'No se ha podido guardar la parte (II). No se ha marcado como publicada.',
   outside: 'La parte (II) ha cambiado fuera de Vivarium. No se ha marcado como publicada.',
   copied: 'Parte (II) copiada · unos 2 min de lectura',
@@ -74,16 +73,13 @@ export function makePublishSpace({ comments = null, part2 = null } = {}) {
   return dir;
 }
 
-/** The comments of part 2: `open` of them open, the rest resolved. */
+/** The author's own comments on part 2: `open` of them open, the rest resolved. */
 export function commentsOf(open) {
   const all = ['c1', 'c2'].map((id, at) => ({
-    id,
-    label: at === 0 ? 'norma' : 'continuidad',
-    quote: 'el Faro',
-    message: `Comentario ${at + 1}`,
-    status: at < open ? 'open' : 'resolved',
+    id, author: 'author', label: null, quote: 'el Faro', prefix: '', suffix: '', rationale: `Comentario ${at + 1}`,
+    proposal: null, status: at < open ? 'open' : 'resolved', reason: null, createdAt: '2026-12-09T12:00:00Z', thread: [],
   }));
-  return { comments: all };
+  return { version: 1, comments: all };
 }
 
 /** The environment of the app for a check: the date it is in, and the path that holds its write. */
@@ -122,29 +118,18 @@ export async function openPart2(browser) {
   return openBranch(browser, 'Parte (II)');
 }
 
-/** Presses the title bar's "Comprobar" and waits until the check panel says what it found. */
-export async function pressComprobar(browser) {
-  await page(browser, 'click', COPY.check, 'titleBar');
-  return eventually(() => panelWords(browser), (words) => words.some((word) => /^Norma: |^Norma$/.test(word)), {
-    timeout: 15_000,
-    interval: 100,
-    message: 'the check panel saying what the check found',
-  });
+/** Opens «Revisar» from the title bar and waits until its panel says what it found. */
+export async function pressReview(browser) {
+  await openReview(browser);
+  return (await waitForResult(browser)).words;
 }
 
-/**
- * Runs «Comprobar antes de publicar» from the macOS menu, as the author does on a published part, whose bar has no «Comprobar»
- * since 13 December (PropBarra `publicada`), and waits for the check panel to say what it found.
- */
-export async function checkFromMenu(browser) {
+/** Opens «Revisar» from the macOS menu, and waits until its panel says what it found. */
+export async function reviewFromMenu(browser) {
   await browser.executeAsync((done) => {
-    window.__TAURI_INTERNALS__.invoke('plugin:event|emit', { event: 'app-menu', payload: 'check' }).then(() => done(true), (error) => done(String(error)));
+    window.__TAURI_INTERNALS__.invoke('plugin:event|emit', { event: 'app-menu', payload: 'review' }).then(() => done(true), (error) => done(String(error)));
   });
-  return eventually(() => panelWords(browser), (words) => words.some((word) => /^Norma: |^Norma$/.test(word)), {
-    timeout: 15_000,
-    interval: 100,
-    message: 'the check panel saying what the check found',
-  });
+  return (await waitForResult(browser)).words;
 }
 
 /** What the title bar and its «⋯» menu offer for the open part: the bar's words and the menu items on offer. */
@@ -168,12 +153,6 @@ export async function dialogWords(browser) {
 /** Opens the publish dialog from the title bar and waits until it is on screen. */
 export async function openDialogFromTitleBar(browser) {
   await page(browser, 'click', COPY.mark, 'titleBar');
-  return waitForDialog(browser);
-}
-
-/** Opens the publish dialog from the end of the check panel and waits until it is on screen. */
-export async function openDialogFromCheckPanel(browser) {
-  await page(browser, 'click', COPY.markInPanel, 'sidePanel');
   return waitForDialog(browser);
 }
 

@@ -46,6 +46,10 @@
   font-size: var(--vv-text-xs);
   line-height: 18px;
 }
+/* The «×» of the tag comes with the mouse or the keys: the question goes about the whole work then. */
+.off { display: inline-flex; vertical-align: -2px; width: 0; margin: 0; overflow: hidden; }
+.off ki-icon { width: 12px; height: 12px; }
+.branch:hover .off, .off:focus-visible { width: 12px; margin-inline-start: 4px; overflow: visible; }
 .composer-actions { display: flex; justify-content: flex-end; }
 /* The enclosure is the .composer box the artboard draws; the Kimen field inside it paints nothing of its own. */
 ki-prompt-input::part(field) {
@@ -60,3 +64,18 @@ ki-prompt-input::part(textarea) {
   color: var(--vv-ink);
   padding: 0;
 }
+/* In the card of focus mode: one line, with the microphone and «Enviar» at its end. */
+:host(.brief) .composer-wrap { padding: 0 10px 10px; }
+:host(.brief) .composer { padding: 5px 5px 5px 12px; border-radius: 12px; }
+:host(.brief) .composer.compact { padding: 9px 12px; }
+:host(.brief) ki-prompt-input { --ki-prompt-input-min-height: 32px; --ki-prompt-input-editor-padding-block: 4px; --ki-prompt-input-action-gap: 4px; }
+:host(.brief) ki-prompt-input::part(field) { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 4px; }
+:host(.brief) ki-prompt-input::part(textarea) { padding-block: 6px; }
+/* The whole window (ChatVentana): the field is two lines, and the column of the conversation holds it. */
+:host(.wide) .composer-wrap { padding: 0; }
+:host(.wide) .composer { padding: 12px 10px 8px 14px; border-radius: 14px; }
+:host(.wide) .composer:focus-within { border-color: var(--vv-moss); box-shadow: 0 0 0 3px var(--vv-moss-tint); outline: 0; }
+:host(.wide) .composer.compact { padding: 10px 10px 10px 14px; }
+:host(.wide) .branch { font-size: 12px; line-height: 19px; }
+:host(.wide) ki-prompt-input { --ki-input-font-size: 14px; --ki-typography-size-body-2: 14px; --ki-typography-line-height-body-2: 22px; --ki-prompt-input-min-height: 44px; --ki-prompt-input-editor-padding-block: 0px; --ki-prompt-input-padding: 8px; --ki-prompt-input-action-gap: 4px; font-size: 14px; line-height: 22px; }
+.foot { flex: 1 1 auto; display: flex; align-items: center; justify-content: space-between; gap: 4px; }

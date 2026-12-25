@@ -361,26 +361,33 @@ fn clean(path: &Path) -> Option<Vec<String>> {
 /// files: the files stay where they are, and each path says how to get there from the new place.
 pub(crate) fn follow_move(source: &str, from: &str, to: &str) -> Option<String> {
     RootHeader::read(split(source).front)?;
-    let (from_dir, to_dir) = (Path::new(from).parent()?, Path::new(to).parent()?);
-    if from_dir == to_dir {
+    if Path::new(from).parent()? == Path::new(to).parent()? {
         return Some(source.to_owned());
     }
-    let there = clean(to_dir)?;
-    let leading = |path: &str| {
-        if path.starts_with('/') || path.contains([':', '\\']) {
-            return None;
-        }
-        let target = clean(&from_dir.join(path))?;
-        let common = target
-            .iter()
-            .zip(&there)
-            .take_while(|(a, b)| a == b)
-            .count();
-        let mut parts = vec![".."; there.len() - common];
-        parts.extend(target[common..].iter().map(String::as_str));
-        Some(parts.join("/"))
-    };
-    rewritten(source, &leading)
+    rewritten(source, &|path| leading(path, from, to))
+}
+
+/// The path that leads from the folder of the file `to` to what `path` named from the folder of the file `from`.
+fn leading(path: &str, from: &str, to: &str) -> Option<String> {
+    if path.starts_with('/') || path.contains([':', '\\']) {
+        return None;
+    }
+    let there = clean(Path::new(to).parent()?)?;
+    let target = clean(&Path::new(from).parent()?.join(path))?;
+    let common = target
+        .iter()
+        .zip(&there)
+        .take_while(|(a, b)| a == b)
+        .count();
+    let mut parts = vec![".."; there.len() - common];
+    parts.extend(target[common..].iter().map(String::as_str));
+    Some(parts.join("/"))
+}
+
+/// A block's text as it is written in the file `to`, when it comes from the file `from`: the pictures, sounds and films it shows stay
+/// where they are, and it still leads to them.
+pub(crate) fn text_carried(text: &str, from: &str, to: &str) -> String {
+    vivarium_core::with_media_paths_rewritten(text, |path| leading(path, from, to))
 }
 
 #[cfg(test)]

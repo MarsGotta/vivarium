@@ -8,17 +8,14 @@
   padding: var(--vv-s2) var(--vv-s3) var(--vv-s2) var(--vv-s4);
 }
 .title { flex: 0 1 auto; min-width: 0; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.pick { display: none; flex: 0 1 auto; min-width: 0; max-width: 100%; }
-.pick::part(button) { max-width: 100%; min-width: 0; }
-.pick::part(label) { min-width: 0; overflow: hidden; }
-.pick-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pick-place { display: none; flex: 0 1 auto; min-width: 0; }
 .memory { flex: none; margin-inline-start: auto; }
-.tray { flex: none; }
-.model { flex: none; }
+.tray, .unfold { flex: none; }
+.model, .enlarge { flex: none; }
 /* The thread passes under the title row: a line shows once it has scrolled. */
 
 :host { border-bottom: 1px solid transparent; }
 :host(.scrolled) { border-bottom-color: var(--vv-line); }
 
 :host(.narrow) .title { display: none; }
-:host(.narrow) .pick { display: inline-flex; }
+:host(.narrow) .pick-place { display: inline-flex; }

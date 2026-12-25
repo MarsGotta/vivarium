@@ -12,6 +12,7 @@ import { DocNotes } from '../doc-notes';
 import { WherePending } from './where-pending';
 import { WhereSeason } from './where-season';
 import { WhereSince } from './where-since';
+import { Wait } from '../../../shared/wait';
 
 /**
  * «Dónde estamos» as a view, as DocDonde draws it: the day, what is to be written today, the run of the work and its
@@ -22,7 +23,7 @@ import { WhereSince } from './where-since';
 @Component({
   selector: 'vv-where-we-are-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, DocNotes, WhereCalendar, WhereNext, WherePending, WhereSeason, WhereSince],
+  imports: [KiButton, KiIcon, DocNotes, WhereCalendar, WhereNext, WherePending, WhereSeason, WhereSince, Wait],
   templateUrl: './where-we-are-view.html',
   styleUrl: './where-we-are-view.css',
 })

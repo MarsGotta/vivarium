@@ -5,6 +5,7 @@ import type { NotebookEntry } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import { WorkStore } from '../../state/work.store';
 import { KnowledgeFilters } from './knowledge-filters';
+import { Waits } from '../../shared/waits';
 
 /**
  * «Notas de antes» of Quién sabe qué: the old notes of the notebook about who knows what, each with who it is about and until when
@@ -14,7 +15,7 @@ import { KnowledgeFilters } from './knowledge-filters';
 @Component({
   selector: 'vv-knowledge-notes',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiDialog, KnowledgeFilters],
+  imports: [KiButton, KiDialog, KnowledgeFilters, Waits],
   templateUrl: './knowledge-notes.html',
   styleUrl: './knowledge-notes.css',
 })

@@ -1,11 +1,12 @@
 // gdd:spelling-suggestions-1, spelling-suggestions-2, spelling-suggestions-3, spelling-ignore-1, spelling-create-root-1
 // Owner decision of 2026-12-11: every feature the design canvas draws belongs to the first version, so the spelling menu
-// offers guesses, «Ignorar en este árbol» and «Crear raíz…» (corrects spelling-6, which drew only the dictionary action).
+// offers guesses and «Ignorar en este árbol» (corrects spelling-6, which drew only the dictionary action). Since 24 December 2026
+// (E81, ClicDerechoEstados) they stand over the five actions of every text, and a root is made of a word the dictionary does not have.
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { IGNORED, SETTINGS, dividers, languageApp, languageSpace, menuRows, openPart, openSpellingMenu } from '../support/language.mjs';
+import { IGNORED, SETTINGS, languageApp, languageSpace, openPart, openSpellingMenu } from '../support/language.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { bytes, snapshot, snapshotDiff } from '../support/space.mjs';
 import { markedWords, waitForMarks } from '../support/spelling.mjs';
@@ -13,25 +14,23 @@ import { eventually, page } from '../support/ui.mjs';
 
 const ACTIONS = ['Añadir al diccionario propio', 'Ignorar en este árbol'];
 
-test('spelling-suggestions-1 · the menu lists the guesses, the first bold, above a divider and the three actions', async (t) => {
+test('spelling-suggestions-1 · the menu lists the guesses above the two actions, with the first one ready', async (t) => {
   const space = languageSpace(t, 'con una tristesa que no era suya.\n');
   const { browser } = await languageApp(t, space);
   await openPart(browser, 'tristesa');
   await waitForMarks(browser, ['tristesa']);
   const rows = await openSpellingMenu(browser);
-  assert.deepEqual(rows.map((row) => row.text), ['tristeza', 'tristes', ...ACTIONS, 'Crear raíz «tristesa»…']);
-  assert.deepEqual(rows.map((row) => row.bold), [true, false, false, false, false]);
-  assert.equal(await dividers(browser), 1);
+  assert.deepEqual(rows.map((row) => row.text), ['tristeza', 'tristes', ...ACTIONS]);
+  assert.deepEqual(rows.map((row) => row.active), [true, false, false, false]);
 });
 
-test('spelling-suggestions-2 · a word with no guess shows only the three actions and no divider', async (t) => {
+test('spelling-suggestions-2 · a word with no guess shows only the two actions', async (t) => {
   const space = languageSpace(t, 'Una qxzvbn.\n');
   const { browser } = await languageApp(t, space);
   await openPart(browser, 'qxzvbn');
   await waitForMarks(browser, ['qxzvbn']);
   const rows = await openSpellingMenu(browser);
-  assert.deepEqual(rows.map((row) => row.text), [...ACTIONS, 'Crear raíz «qxzvbn»…']);
-  assert.equal(await dividers(browser), 0);
+  assert.deepEqual(rows.map((row) => row.text), ACTIONS);
 });
 
 test('spelling-suggestions-3 · a guess replaces the word in one undoable step and keeps its capital', async (t) => {
@@ -69,20 +68,4 @@ test('spelling-ignore-1 · «Ignorar en este árbol» leaves the word alone in t
   await openPart(reopened.browser, 'zzorra');
   await waitForMarks(reopened.browser, ['zzorra']);
   assert.deepEqual(await markedWords(reopened.browser), ['zzorra']);
-});
-
-test('spelling-create-root-1 · «Crear raíz…» asks for the type and opens the new root form named after the word', async (t) => {
-  const space = languageSpace(t, 'Una tristesa.\n');
-  const { browser } = await languageApp(t, space);
-  await openPart(browser, 'tristesa');
-  await waitForMarks(browser, ['tristesa']);
-  const before = snapshot(space);
-  await openSpellingMenu(browser);
-  await page(browser, 'click', 'Crear raíz «tristesa»…');
-  const types = await eventually(() => menuRows(browser), (rows) => rows.length > 1, { message: 'the types of root' });
-  assert.ok(types.some((row) => row.text === 'Personaje'));
-  await page(browser, 'click', 'Personaje');
-  const shown = await eventually(() => browser.execute(() => document.querySelector('main h1 input')?.value), Boolean, { message: 'the new root form' });
-  assert.equal(shown, 'tristesa');
-  assert.equal(snapshotDiff(before, snapshot(space)), '', 'nothing is written until the form is confirmed');
 });
