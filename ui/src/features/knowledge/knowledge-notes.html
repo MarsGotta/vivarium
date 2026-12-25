@@ -19,21 +19,11 @@
             <ki-button variant="quaternary" size="xs" (click)="openNote(note)">{{ copy.retiredPhrases }}</ki-button>
           }
           @if (!note.legacy) {
-            <ki-button variant="quaternary" size="xs" [attr.aria-label]="removeLabel(note)" (click)="ask(note)">{{ copy.noteRemove }}</ki-button>
+            <ki-button variant="quaternary" size="xs" [attr.aria-label]="removeLabel(note)" (click)="removing.set(note)">{{ copy.noteRemove }}</ki-button>
           }
         </span>
       </li>
     }
   </ul>
 </section>
-@if (removing(); as note) {
-  <!-- The question cannot be put off: Escape closes it without taking anything out. -->
-  <ki-dialog open [heading]="removeTitle(note)" (ki-close)="cancel()">
-    <span class="vv-meta">{{ copy.noteRemoveBody }}</span>
-    @if (failed()) {
-      <span class="vv-meta" role="status">{{ copy.noteRemoveFailed }}</span>
-    }
-    <ki-button slot="footer" variant="quaternary" size="sm" [waits]="busy()" (click)="cancel()">{{ copy.noteRemoveCancel }}</ki-button>
-    <ki-button slot="footer" variant="primary" size="sm" [waits]="busy()" (click)="remove()">{{ copy.noteRemoveConfirm }}</ki-button>
-  </ki-dialog>
-}
+<vv-note-removal [note]="removing()" [workId]="workId()" (kept)="removing.set(null)" (removed)="gone($event)" />

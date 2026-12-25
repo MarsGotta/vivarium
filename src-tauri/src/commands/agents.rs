@@ -6,9 +6,9 @@ use vivarium_engine::{
     AgentContext, AgentDocument, AgentDocumentView, AgentLayer, ChatAction, ChatRequest,
     ClaudeStatus, CloseDecision, CodexStatus, Conversation, ConversationChange, CycleClose,
     DiscussionRequest, DraftAction, DraftState, Effort, Engine, EngineError, LastReading,
-    MemoryView, Model, OutsidePassage, ReadingRequest, ReviewStage, SecondReadingRequest,
-    SecondReadingRun, SecondReadingSkip, SecondReadingState, SecondReadingTrigger, Task, TaskRoute,
-    TrayDecision, TrayItem, UndoScope,
+    MarkedEntry, MemoryView, Model, OutsidePassage, ReadingRequest, ReviewStage,
+    SecondReadingRequest, SecondReadingRun, SecondReadingSkip, SecondReadingState,
+    SecondReadingTrigger, Task, TaskRoute, TrayDecision, TrayItem, UndoScope,
 };
 
 area! {
@@ -32,6 +32,7 @@ area! {
     stop_chat,
     close_chat,
     change_conversation,
+    save_conversation_as_note,
     delete_conversation,
     restore_conversation,
     decide_chat,
@@ -231,6 +232,19 @@ async fn change_conversation(
 ) -> Reply<Conversation> {
     blocking(&engine, move |engine| {
         engine.change_conversation(&work_id, &conversation_id, change)
+    })
+    .await
+}
+
+/// Keeps a conversation as a new note of the notebook, which can be taken back.
+#[tauri::command]
+async fn save_conversation_as_note(
+    engine: State<'_, Engine>,
+    work_id: String,
+    conversation_id: String,
+) -> Reply<MarkedEntry> {
+    blocking(&engine, move |engine| {
+        engine.save_conversation_as_note(&work_id, &conversation_id)
     })
     .await
 }

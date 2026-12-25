@@ -29,6 +29,7 @@ const NAME = 120;
       <ki-menu #menu [anchor]="anchor()" placement="bottom-end" [label]="actions()" (ki-select)="chose($event)">
         <ki-menu-item value="rename">{{ copy.rename }}</ki-menu-item>
         <ki-menu-item value="pin">{{ row().pinned ? copy.unpin : copy.pin }}</ki-menu-item>
+        <ki-menu-item value="note" [disabled]="!answered()">{{ copy.note }}</ki-menu-item>
         <ki-divider />
         <ki-menu-item value="remove" tone="danger" [disabled]="chat.busy()">{{ copy.remove }}</ki-menu-item>
       </ki-menu>
@@ -52,6 +53,8 @@ export class ConversationRow {
   protected readonly actions = computed(() => fill(es.chat.rowActions, { title: this.row().title }));
   protected readonly current = computed(() => this.chat.selectedId() === this.row().id);
   protected readonly words = computed(() => lastWords(this.row()));
+  /** Whether there is something to keep: a question nobody has answered yet is no note. */
+  protected readonly answered = computed(() => this.row().turns.some((turn) => turn.answer.trim() !== ''));
   protected readonly editing = computed(() => this.conversations.renaming() === this.row().id);
   protected readonly saving = signal(false);
   protected readonly problem = signal<string | null>(null);
@@ -87,6 +90,7 @@ export class ConversationRow {
     const { value } = (event as CustomEvent<{ value: string }>).detail;
     if (value === 'rename') this.conversations.renaming.set(this.row().id);
     else if (value === 'pin') void this.conversations.pin(this.row());
+    else if (value === 'note') void this.conversations.saveAsNote(this.row().id);
     else this.conversations.ask(this.row().id);
   }
 

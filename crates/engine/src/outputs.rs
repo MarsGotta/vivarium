@@ -1,4 +1,4 @@
-//! The outputs of a part: an HTML file to paste in Wattpad and a PDF to read on the phone, written
+//! The outputs of a part: an HTML file to paste on a website and a PDF to read on the phone, written
 //! to a folder the author chose, never inside her prose. The folder is kept in the space's
 //! settings, one per work; the files go through the store.
 

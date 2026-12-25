@@ -50,10 +50,13 @@ fn the_notebook_has_a_section_for_every_kind_the_work_keeps() -> Test {
         .map(|section| section.kind.as_str())
         .collect();
     // Who knows what lives in the roots' own view; the notebook keeps what the author decided and revised.
-    assert_eq!(kinds, ["decision", "revision"]);
+    assert_eq!(kinds, ["decision", "revision", "note"]);
     assert!(
-        notebook.sections[0].label.is_none(),
-        "the interface names the first two"
+        notebook
+            .sections
+            .iter()
+            .all(|section| section.label.is_none()),
+        "the interface names the ones every work has"
     );
     Ok(())
 }
@@ -405,7 +408,7 @@ fn read_notebook_answers_by_kind_and_refuses_one_the_work_does_not_have() -> Tes
                 .collect()
         })
         .unwrap_or_default();
-    assert_eq!(kinds, ["decision", "revision", "knowledge"]);
+    assert_eq!(kinds, ["decision", "revision", "note", "knowledge"]);
     assert_eq!(all["kinds"][0]["entries"][0]["title"], "Nora espera sola");
     assert_eq!(
         all["kinds"][0]["entries"][0]["retiredPhrases"][0],

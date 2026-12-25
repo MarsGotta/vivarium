@@ -16,6 +16,7 @@ import { NotebookEntryActions } from './notebook-entry-actions';
 import { NotebookDecisionFields } from './notebook-decision-fields';
 import { type EntryForm, editOf, followEntry, saysMore, valuesOf } from './notebook-form';
 import { NotebookMedia } from './notebook-media';
+import { NotebookNoteOut } from './notebook-note-out';
 import { NotebookNotices } from './notebook-notices';
 import { NotebookPartField } from './notebook-part-field';
 import { NotebookPhrases } from './notebook-phrases';
@@ -30,7 +31,7 @@ import { bytesOf } from '../../engine/media-bytes';
 @Component({
   selector: 'vv-notebook-entry',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, KiIconButton, NotebookDateField, NotebookMedia, NotebookEntryActions, NotebookStanding, NotebookDecisionFields, NotebookNotices, NotebookPartField, NotebookPhrases, RootDecision],
+  imports: [KiButton, KiIcon, KiIconButton, NotebookNoteOut, NotebookDateField, NotebookMedia, NotebookEntryActions, NotebookStanding, NotebookDecisionFields, NotebookNotices, NotebookPartField, NotebookPhrases, RootDecision],
   templateUrl: './notebook-entry.html',
   styleUrl: './notebook-entry.css',
 })
@@ -50,6 +51,8 @@ export class NotebookEntryCard {
   protected readonly open = computed(() => this.store.selected() === this.entry().id);
   protected readonly decision = computed(() => isDecision(this.entry()));
   protected readonly watched = computed(() => isWatched(this.entry()));
+  /** Whether it can tell a replaced version: a loose note replaces nothing. */
+  protected readonly retires = computed(() => this.entry().kind !== 'note' || this.entry().phrases.length > 0);
 
   protected readonly title = signal('');
   protected readonly date = signal('');
@@ -67,7 +70,8 @@ export class NotebookEntryCard {
   protected readonly part = computed(() => this.parts().find((part) => part.id === this.entry().about) ?? null);
   protected readonly textLabel = computed(() => {
     const kind = this.entry().kind;
-    return kind === 'revision' ? this.copy.textRevision : kind === 'decision' ? this.copy.text : this.copy.textKnowledge;
+    if (kind === 'revision') return this.copy.textRevision;
+    return kind === 'decision' || kind === 'note' ? this.copy.text : this.copy.textKnowledge;
   });
   /** Where a decision stands: held in the text, still told the old way somewhere, or retired. */
   protected readonly standing = computed(() => (this.decision() ? this.store.standing(this.entry()) : null));
@@ -183,6 +187,13 @@ export class NotebookEntryCard {
     const saved = await this.store.save(sent.over, this.edit());
     if (saved) this.settle(followEntry(this.form(), saved, sent.values));
     this.saved.set(saved !== null);
+  }
+
+  /** The note was taken out: what was typed in it goes with it. */
+  protected gone(): void {
+    this.held.drop();
+    this.store.open(null);
+    this.store.reload();
   }
 
   protected discard(): void {

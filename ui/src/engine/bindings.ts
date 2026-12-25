@@ -1498,7 +1498,7 @@ readingMinutes: number,
  */
 facts: string[],
 /**
- * The header image of the part, which is uploaded in Wattpad by hand: it is never in the copied text.
+ * The header image of the part, which is uploaded by hand where the work is published: it is never in the copied text.
  */
 cover: PartCoverView | null, }
 
@@ -3550,11 +3550,11 @@ sections: NotebookSection[], }
 
 export interface NotebookSection {
 /**
- * The kind: `decision`, `revision` or one the kit adds.
+ * The kind: `decision`, `revision`, `note` or one the kit adds.
  */
 kind: string,
 /**
- * The name the kit gives the section; the interface names the two every work has.
+ * The name the kit gives the section; the interface names those every work has.
  */
 label: string | null,
 /**
@@ -3580,7 +3580,7 @@ id: string,
  */
 revision: string,
 /**
- * The kind: `decision`, `revision` or one the kit adds.
+ * The kind: `decision`, `revision`, `note` or one the kit adds.
  */
 kind: string,
 /**
@@ -3639,6 +3639,10 @@ retired: boolean,
  * Where it was brought in from, when it was: a file of the author's, as its path says.
  */
 origin: string | null,
+/**
+ * The conversation of the chat this note was saved from, when it was: what it says is not only the author's.
+ */
+conversation?: string,
 /**
  * Who the entry is about, when it says what somebody knows.
  */

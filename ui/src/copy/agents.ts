@@ -237,6 +237,7 @@ export const agentsCopy = {
     deleteError: 'No se pudo eliminar la conversación.',
     deleteRunning: 'Esta conversación aún está respondiendo. Podrás eliminarla cuando termine.',
     changeError: 'No se ha podido cambiar la conversación. Sigue como estaba.',
+    noteError: 'No se ha podido guardar la conversación en el Cuaderno. Vuelve a intentarlo.',
     restoreError: 'No se ha podido recuperar la conversación. No ha cambiado nada más.',
     decisionRecorded: 'El Cuaderno ya guarda esta decisión, así que no se ha guardado otra vez.',
     /** The chat at the whole window (ChatVentana, ChatVentanaEstados). */
@@ -256,6 +257,7 @@ export const agentsCopy = {
       nameOf: 'Nombre de la conversación',
       pin: 'Fijar arriba',
       unpin: 'Dejar de fijar',
+      note: 'Guardar como nota en el Cuaderno',
       remove: 'Eliminar…',
       removal: {
         title: '¿Eliminar «{title}»?',

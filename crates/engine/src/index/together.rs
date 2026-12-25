@@ -488,6 +488,7 @@ fn opening(paragraph: &MentionParagraph, root: &str) -> Edge {
         start: 0,
         end: 0,
         sentence: paragraph.text.chars().take(160).collect(),
+        words: String::new(),
         former_name: None,
         excerpt: None,
     }

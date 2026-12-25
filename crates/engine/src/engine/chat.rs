@@ -669,7 +669,7 @@ fn retry(work: &Directory, id: &str) -> Result<(Sidecar, Conversation), EngineEr
     Ok((file, conversation))
 }
 
-fn load(file: &Sidecar, id: &str) -> Result<Conversation, EngineError> {
+pub(super) fn load(file: &Sidecar, id: &str) -> Result<Conversation, EngineError> {
     file.decode::<Conversation>()?
         .filter(|conversation| conversation.id == id && conversation.version == 1)
         .ok_or_else(|| EngineError::NotFound(id.to_owned()))

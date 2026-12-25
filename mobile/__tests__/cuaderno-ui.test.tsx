@@ -11,6 +11,7 @@ import renderer, { act } from 'react-test-renderer';
 import { pinClock } from '../src/model/clock';
 import { Decisions } from '../src/screens/Decisions';
 import { Deliveries } from '../src/screens/Deliveries';
+import { LooseNotes } from '../src/screens/Notes';
 import { Revisions } from '../src/screens/Revisions';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 import mockDeliveries from './payloads/deliveries-tidewater.json';
@@ -25,6 +26,15 @@ let mockParts: unknown = mockDeliveries;
 const mockCalls: unknown[][] = [];
 const mockPush = jest.fn();
 let mockAnswer: string = 'Done';
+const mockNote = {
+  ...mockBook.sections[0]!.entries[0]!,
+  id: 'notebook/notes/la-campana.md',
+  kind: 'note',
+  title: 'La campana',
+  text: '> ¿Quién oye la campana?\n\nSolo Theo, desde el muelle.',
+  conversation: '22222222-3333-4444-5555-666666666666' as string | undefined,
+};
+let mockNotes: (typeof mockNote)[] = [];
 const answer = (name: string, args: unknown[], json: unknown) => {
   mockCalls.push([name, ...args]);
   return mockAnswer === 'Done' ? { tag: 'Done', inner: { json: JSON.stringify(json) } } : { tag: mockAnswer };
@@ -32,7 +42,11 @@ const answer = (name: string, args: unknown[], json: unknown) => {
 const mockSpace = {
   deliveries: () => JSON.stringify(mockParts),
   documentView: () => JSON.stringify({ view: null }),
-  notebook: () => JSON.stringify(mockBook),
+  notebook: () => JSON.stringify({ sections: [...mockBook.sections.filter((section) => section.kind !== 'note'), { kind: 'note', label: null, hint: null, entries: mockNotes, ledger: [] }] }),
+  createNote: (...args: unknown[]) => {
+    mockNotes = [{ ...mockNote, id: 'notebook/notes/el-faro.md', title: String(args[2]), text: '', conversation: undefined }, ...mockNotes];
+    return answer('createNote', args, mockNotes[0]);
+  },
   retiredEverywhere: () => JSON.stringify(mockRetired),
   changeDeliveries: (work: string, moves: string) => answer('changeDeliveries', [work, JSON.parse(moves)], { undo: 'back-1' }),
   takeBack: (...args: unknown[]) => answer('takeBack', args, null),
@@ -239,5 +253,36 @@ describe('Revisiones', () => {
     press(tree, 'new-decision-create');
     expect(mockCalls[0]?.[0]).toBe('writeDownDecision');
     expect(mockPush).not.toHaveBeenCalled();
+  });
+});
+
+describe('Notas', () => {
+  beforeEach(() => {
+    mockNotes = [mockNote];
+  });
+
+  it('opens a conversation that was kept, with her questions apart, and changes its text where it is', () => {
+    const tree = make(<LooseNotes />);
+    press(tree, `note-${mockNote.id}`);
+    expect(words(tree)).toContain('¿Quién oye la campana?');
+    expect(words(tree)).toContain('Solo Theo, desde el muelle.');
+    expect(words(tree)).not.toContain('> ');
+    press(tree, `edit-${mockNote.id}`);
+    type(tree, 'note-text-title', 'La oye Theo.');
+    press(tree, 'note-text-create');
+    expect(mockCalls[0]).toEqual(['editNotebookEntry', 'tidewater', mockNote.id, mockNote.revision, JSON.stringify({ text: 'La oye Theo.' })]);
+  });
+
+  it('starts one with its name and opens it ready to be written in', () => {
+    mockNotes = [];
+    const tree = make(<LooseNotes />);
+    expect(words(tree)).toContain('Aún no hay notas.');
+    press(tree, 'write-note');
+    type(tree, 'new-note-title', ' El faro ');
+    press(tree, 'new-note-create');
+    expect(mockCalls[0]).toEqual(['createNote', 'tidewater', 'note', 'El faro', undefined]);
+    type(tree, 'note-text-title', 'Se apaga dos veces.');
+    press(tree, 'note-text-create');
+    expect(mockCalls[1]?.slice(0, 3)).toEqual(['editNotebookEntry', 'tidewater', 'notebook/notes/el-faro.md']);
   });
 });

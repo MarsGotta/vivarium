@@ -10,6 +10,7 @@ import {
 } from '../support/chat-window.mjs';
 import { waitForText } from '../support/claude-review.mjs';
 import { sizeViewport } from '../support/design-page.mjs';
+import { openNotebook } from '../support/notebook.mjs';
 import { press } from '../support/text-menu.mjs';
 import { closeWork, eventually, openBranch, openWork, page } from '../support/ui.mjs';
 
@@ -107,7 +108,7 @@ test('chat-window-4 · a conversation takes another name and stays on top, and n
   withConversations({}, async (browser, { space }) => {
     const { id } = SEVERAL[1];
     await enlarge(browser);
-    assert.deepEqual(await rowAction(browser, 'La noche del faro'), ['Cambiar el nombre', 'Fijar arriba', 'Eliminar…']);
+    assert.deepEqual(await rowAction(browser, 'La noche del faro'), ['Cambiar el nombre', 'Fijar arriba', 'Guardar como nota en el Cuaderno', 'Eliminar…']);
     await rowAction(browser, 'La noche del faro', 'Cambiar el nombre');
     await seenWhole(browser, ({ list }) => list.includes('[La noche del faro]'), 'the name as a field');
     const name = (value) => browser.execute((value) => {
@@ -125,7 +126,7 @@ test('chat-window-4 · a conversation takes another name and stays on top, and n
     assert.equal(now.title, 'El farero');
     assert.deepEqual(now.turns, SEVERAL[1].turns);
     assert.equal(now.updatedAt, SEVERAL[1].updatedAt, 'its day is that of its last words');
-    assert.deepEqual(await rowAction(browser, 'El farero'), ['Cambiar el nombre', 'Dejar de fijar', 'Eliminar…']);
+    assert.deepEqual(await rowAction(browser, 'El farero'), ['Cambiar el nombre', 'Dejar de fijar', 'Guardar como nota en el Cuaderno', 'Eliminar…']);
     await rowAction(browser, 'El farero', 'Dejar de fijar');
     await seenWhole(browser, ({ list }) => list[0] === '# Hoy', 'back among the others');
   }));
@@ -274,4 +275,31 @@ test('chat-window-13 · opened over another page of the work, going back leads t
     await escape(browser);
     await waitForPanelChat(browser);
     assert.equal(await crumbs(browser), there);
+  }));
+
+test('chat-window-14 · E82 · a conversation is kept as a note of the Cuaderno with what was asked and answered, and that can be taken back', () =>
+  withConversations({}, async (browser, { space }) => {
+    const folder = path.join(space, 'tidewater', 'notebook', 'notes');
+    const notes = () => (existsSync(folder) ? readdirSync(folder).filter((name) => name.endsWith('.md')) : []);
+    const before = saved(space, SEVERAL[1].id);
+    const notice = () => browser.execute(() => document.querySelector('vv-applied-notice ki-toast')?.textContent.replace(/\s+/g, ' ').trim() ?? '');
+    await enlarge(browser);
+    await rowAction(browser, 'La noche del faro', 'Guardar como nota en el Cuaderno');
+    await eventually(notice, (words) => words.startsWith('Conversación guardada en Notas') && words.endsWith('Deshacer'), { message: 'the notice' });
+    assert.equal(notes().length, 1);
+    const source = readFileSync(path.join(folder, notes()[0]), 'utf8');
+    assert.match(source, /^---\ntype: Note\ntitle: "?La noche del faro"?\n/);
+    for (const turn of SEVERAL[1].turns) {
+      assert.ok(source.includes(`> ${turn.question.split('\n')[0]}`), turn.question);
+      assert.ok(source.includes(turn.answer.trim()), turn.answer);
+    }
+    assert.deepEqual(saved(space, SEVERAL[1].id), before, 'the conversation stays as it was');
+    await browser.execute(() => document.querySelector('vv-applied-notice ki-toast ki-button').shadowRoot.querySelector('button').click());
+    await eventually(notes, (names) => names.length === 0, { message: 'the note taken back' });
+    await rowAction(browser, 'La noche del faro', 'Guardar como nota en el Cuaderno');
+    await eventually(notes, (names) => names.length === 1, { message: 'kept again' });
+    await clickWhole(browser, 'Volver al panel');
+    await waitForPanelChat(browser);
+    const page = await openNotebook(browser, 'Notas');
+    assert.ok(page.includes('La noche del faro'), page);
   }));

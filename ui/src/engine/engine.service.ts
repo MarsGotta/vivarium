@@ -90,6 +90,7 @@ export class Engine {
   readonly stopChat = client.stopChat;
   readonly closeChat = client.closeChat;
   readonly changeConversation = client.changeConversation;
+  readonly saveConversationAsNote = client.saveConversationAsNote;
   readonly deleteConversation = client.deleteConversation;
   readonly restoreConversation = client.restoreConversation;
   readonly decideChat = client.decideChat;

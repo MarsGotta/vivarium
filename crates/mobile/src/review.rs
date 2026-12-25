@@ -157,7 +157,7 @@ impl Space {
     }
 
     /// Marks the open part as published, with the words the editor holds, in one write (`PublishReceipt`). Vivarium publishes
-    /// nothing: the author does it in Wattpad and marks it here. `edits_json` is the editor's `BlockEdit[]` when she has typed
+    /// nothing: the author does it where they publish and marks it here. `edits_json` is the editor's `BlockEdit[]` when she has typed
     /// since the last save, and `review_json` the `CommentEditState` the editor computed.
     pub fn publish_part(
         &self,

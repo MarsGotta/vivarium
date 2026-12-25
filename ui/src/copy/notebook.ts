@@ -1,5 +1,5 @@
 // The Cuaderno: the work's working memory, apart from what the text names. Re-exported by `es.ts`.
-// The names of the sections a kit adds come from the kit; here only the two every work has.
+// The names of the sections a kit adds come from the kit; here only the three every work has.
 
 export const notebookCopy = {
   notebook: {
@@ -7,10 +7,11 @@ export const notebookCopy = {
     open: 'Abrir el Cuaderno',
     intro: 'La memoria de trabajo de la obra: lo que decidiste, lo que revisaste y lo que cada uno sabe. No es lo que el texto nombra, así que no cuenta como raíz.',
     help: 'Qué es el Cuaderno',
-    helpTip: 'Cuaderno · Lo que la obra recuerda para ti: decisiones, notas de revisión y, según la especie, quién sabe qué. Son archivos de Markdown en la carpeta «notebook».',
+    helpTip: 'Cuaderno · Lo que la obra recuerda para ti: decisiones, notas de revisión, ideas sueltas y, según la especie, quién sabe qué. Son archivos de Markdown en la carpeta «notebook».',
     sections: {
       decision: { name: 'Decisiones', hint: 'Lo que ya está decidido, para no volver a discutirlo. La IA también lo respeta.', empty: 'Aún no hay decisiones. Apunta una cuando cambies algo de la historia.' },
       revision: { name: 'Revisiones', hint: 'Qué rehiciste y por qué. El cambio se apunta solo; el motivo lo pones tú.', empty: 'Aún no hay revisiones. Aparecen cuando rehaces algo que ya habías publicado.' },
+      note: { name: 'Notas', hint: 'Ideas sueltas y conversaciones que has guardado del chat. No deciden nada, y la IA lo sabe.', empty: 'Aún no hay notas. Escribe una, o guarda aquí una conversación del chat.' },
     },
     emptyKit: 'Aún no hay entradas.',
     /** The eyebrow of a page of one section: the Cuaderno it belongs to. */
@@ -71,6 +72,8 @@ export const notebookCopy = {
       markedRetired: 'Decisión retirada',
       markedRestored: 'Vuelve a contar',
       savedReason: 'Motivo guardado',
+      savedNote: 'Nota guardada',
+      savedConversation: 'Conversación guardada en Notas',
       undo: 'Deshacer',
       changedSince: 'Ha cambiado fuera de Vivarium: no se ha deshecho nada.',
       failed: 'No se ha podido guardar.',

@@ -1,5 +1,6 @@
 // gdd:publish-12 — The publish dialog looks as Publicar.dc.html (and its Oscuro twin) draws it over the editor, with this part's own
-// reading time and open comments, and close-24's line about the cycle close.
+// reading time and open comments, and close-24's line about the cycle close. One line is not the board's: the author decided on 25
+// December that no publishing platform is named, so «Hazlo en Wattpad» is «Hazlo donde sueles publicar» (owner-decisions.md).
 import { launchApp } from '../support/app.mjs';
 import { commentsOf, makePublishSpace, openDialogFromTitleBar, openPart2, publishEnv } from '../support/publish.mjs';
 import { boards } from '../support/same-words.mjs';
@@ -19,7 +20,8 @@ const inPart = async (appearance, work) => {
 
 boards('publish-12 · the publish dialog', inPart, [
   {
-    go: ({ browser }) => openDialogFromTitleBar(browser), board: 'Publicar', within: 'ki-dialog', drawnWithin: '[role="dialog"]', least: 7,
-    must: ['¿Marcar la parte (II) como publicada?', 'Unos 2 minutos de lectura', 'Cancelar', 'Marcar como publicada'],
+    go: ({ browser }) => openDialogFromTitleBar(browser), board: 'Publicar', within: 'ki-dialog', drawnWithin: '[role="dialog"]', least: 6,
+    must: ['¿Marcar la parte (II) como publicada?', 'Unos 2 minutos de lectura', 'Cancelar', 'Marcar como publicada',
+      'Vivarium no publica por ti. Hazlo donde sueles publicar y vuelve aquí para marcarla.'],
   },
 ]);

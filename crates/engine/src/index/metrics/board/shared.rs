@@ -8,8 +8,8 @@ use super::{MetricType, NamedRoot, PartRead, SharedMention, SharedName, named};
 use crate::{metrics_aside::Aside, payload::RootCatalogue, tree::Node};
 
 pub(super) struct Shared {
-    /// The shared names by the roots that declare them, each as it is compared and as it is written.
-    names: BTreeMap<BTreeSet<String>, (String, String)>,
+    /// The shared names by how they are compared, each as it is written and with the roots that declare it.
+    names: BTreeMap<String, (String, BTreeSet<String>)>,
     roots: BTreeMap<String, (String, bool)>,
     found: BTreeMap<String, SharedName>,
 }
@@ -45,13 +45,9 @@ impl Shared {
                     .insert(root.id.clone());
             }
         }
-        let names = declared
-            .into_iter()
-            .filter(|(_, (_, roots))| roots.len() > 1)
-            .map(|(key, (name, roots))| (roots, (key, name)))
-            .collect();
+        declared.retain(|_, (_, roots)| roots.len() > 1);
         Self {
-            names,
+            names: declared,
             roots,
             found: BTreeMap::new(),
         }
@@ -63,18 +59,21 @@ impl Shared {
             return;
         }
         for part in parts {
-            let mut spans: BTreeMap<(usize, u32, u32), BTreeSet<String>> = BTreeMap::new();
+            let mut spans: BTreeMap<(usize, u32, u32), (String, BTreeSet<String>)> =
+                BTreeMap::new();
             for edge in part.edges.iter().filter(|edge| edge.former_name.is_none()) {
                 spans
                     .entry((edge.paragraph, edge.start, edge.end))
-                    .or_default()
+                    .or_insert_with(|| (fold(&edge.words), BTreeSet::new()))
+                    .1
                     .insert(edge.root.clone());
             }
             let mut dropped = BTreeSet::new();
-            for (span, roots) in spans {
-                let Some((key, name)) = self.names.get(&roots).cloned() else {
+            for (span, (key, roots)) in spans {
+                let Some((name, _)) = self.names.get(&key).filter(|(_, all)| *all == roots) else {
                     continue;
                 };
+                let name = name.clone();
                 let owner = aside.names.get(&key).filter(|owner| roots.contains(*owner));
                 for root in roots.iter().filter(|root| Some(*root) != owner) {
                     dropped.insert((span, root.clone()));

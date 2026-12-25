@@ -69,7 +69,7 @@ const SKIPPED: [&str; 3] = ["archive", "node_modules", "target"];
 const OUTSIDE: [&str; 2] = ["redes", "marca"];
 
 /// The folder at the top of the space where the app puts what it exports (the versions made for
-/// reading, what is made to paste in Wattpad): it is not looked at.
+/// reading, what is made to paste on a website): it is not looked at.
 const OUTPUT: &str = "output";
 
 /// Everything the check learns about the space while it runs: which names are in each folder, and

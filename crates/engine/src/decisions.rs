@@ -13,7 +13,7 @@ use ts_rs::TS;
 use vivarium_core::{Kit, RootHeader, find_retired, split};
 
 use crate::kit::DecisionsConfig;
-use crate::notebook::{DECISION, NotebookEntry, read_entries};
+use crate::notebook::{DECISION, NOTE, NotebookEntry, read_entries};
 use crate::payload::NodeStatus;
 use crate::roots::root_sources;
 use crate::store::Directory;
@@ -314,7 +314,7 @@ pub(crate) fn everywhere(
     found
 }
 
-/// The roots and the notebook's entries that tell one of the phrases, leaving out the decisions.
+/// The roots and the notebook's entries that tell one of the phrases, leaving out the decisions and the loose notes.
 fn kept_texts(
     work: &Directory,
     config: &DecisionsConfig,
@@ -329,7 +329,8 @@ fn kept_texts(
         }
     }
     for entry in read_entries(work, config) {
-        if !watched.contains(&entry.id.as_str()) {
+        // A note is a loose idea or an old conversation: what it tells is not the work's.
+        if entry.kind != NOTE && !watched.contains(&entry.id.as_str()) {
             let place = (entry.id.as_str(), PlaceKind::Entry, entry.title.clone());
             push(found, work, place, false, phrases);
         }

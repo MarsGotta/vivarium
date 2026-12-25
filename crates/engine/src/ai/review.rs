@@ -233,26 +233,27 @@ impl Session {
 
     fn report(&self, scope: &Scope, stage: ReviewStage, route: Route) {
         let (lens, comments_by_lens) = scope.progress();
-        let reset_at = self.lifted_at(stage, route);
-        let _ = self
-            .events
-            .send(EngineEvent::ReviewProgress(ReviewProgress {
-                work_id: self.target.work_id.clone(),
-                branch_id: scope.branch.clone(),
-                stage,
-                comment_id: scope
-                    .discussion
-                    .as_ref()
-                    .map(|thread| thread.comment.id.clone()),
-                lens,
-                comments_by_lens,
-                reading: self.target.reading.clone(),
-                provider: route.provider,
-                fallback: route.fallback,
-                second_reading: self.target.second_reading.is_some(),
-                same_model_reason: route.reason,
-                reset_at,
-            }));
+        let progress = ReviewProgress {
+            work_id: self.target.work_id.clone(),
+            branch_id: scope.branch.clone(),
+            stage,
+            comment_id: scope
+                .discussion
+                .as_ref()
+                .map(|thread| thread.comment.id.clone()),
+            lens,
+            comments_by_lens,
+            reading: self.target.reading.clone(),
+            provider: route.provider,
+            fallback: route.fallback,
+            second_reading: self.target.second_reading.is_some(),
+            same_model_reason: route.reason,
+            reset_at: self.lifted_at(stage, route),
+        };
+        if let Some(watch) = &self.target.watch {
+            watch(&progress);
+        }
+        let _ = self.events.send(EngineEvent::ReviewProgress(progress));
     }
 
     /// When the usage limit that stopped the run is lifted: only Claude Code says it.

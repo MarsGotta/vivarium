@@ -299,7 +299,7 @@ pub(super) fn context_tools() -> Option<Vec<Tool>> {
         ),
         read_tool(
             READ_NOTEBOOK,
-            "Use this for the author's own notes on the work: the decisions taken, the dated notes on revisions of its parts and whatever else the kit keeps there, such as who knows what. Newest first. Takes an optional kind to read only one.",
+            "Use this for the author's own notes on the work: the decisions taken, the dated notes on revisions of its parts, loose notes that decide nothing and whatever else the kit keeps there, such as who knows what. Newest first. Takes an optional kind to read only one.",
             schema::<NotebookArgs>()?,
         ),
         read_tool(

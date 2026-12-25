@@ -44,6 +44,7 @@ import '@kimen/react-native/icons/panel-right';
 import '@kimen/react-native/icons/flag';
 import '@kimen/react-native/icons/history';
 import '@kimen/react-native/icons/calendar-days';
+import '@kimen/react-native/icons/sticky-note';
 import '@kimen/react-native/icons/chart-column';
 import '@kimen/react-native/icons/map-pin';
 import '@kimen/react-native/icons/link';

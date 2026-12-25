@@ -111,7 +111,7 @@ export class PublishDialog {
   /** A header image the PDF cannot hold (a SVG has no rasteriser here, an AVIF no decoder): only the HTML carries it. */
   protected readonly coverOutOfPdf = computed(() => /\.(svg|avif)$/i.test(this.info()?.cover?.path ?? ''));
 
-  /** The header image of the part is uploaded in Wattpad by hand: the Finder shows where its file is. */
+  /** The header image of the part is uploaded by hand where she publishes: the Finder shows where its file is. */
   protected showCover(): void {
     void this.engine.revealInFinder({ kind: 'partCover', workId: this.workId(), branchId: this.branch().id }).catch(() => undefined);
   }

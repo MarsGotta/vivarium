@@ -151,7 +151,7 @@ export class ChatStore {
   /** The chat takes the whole window. */
   readonly whole = signal(false);
   readonly available = computed(() => this.modelConnected() || Boolean(this.rows().length));
-  readonly issue = signal<'change' | 'send' | 'decision' | 'changed' | 'undo' | 'delete' | 'deleteRunning' | 'restore' | 'recorded' | null>(null);
+  readonly issue = signal<'change' | 'note' | 'send' | 'decision' | 'changed' | 'undo' | 'delete' | 'deleteRunning' | 'restore' | 'recorded' | null>(null);
   /** «Conversación eliminada»: the notice with «Deshacer» that stays a few seconds after a deletion, for its work only. */
   readonly deleted = linkedSignal<{ id: string; title: string; open: boolean } | null>(() => {
     this.served();

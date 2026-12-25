@@ -211,10 +211,12 @@ fn a_paragraph_changed_counts_once_and_one_taken_away_counts_too() {
         "one of two alike gone"
     );
     assert_eq!(
-        changed(&read, &marks(&["c", "b", "a", "b"])),
-        0,
-        "only moved"
+        changed(&read, &marks(&["b", "b", "c", "a"])),
+        1,
+        "one moved to the end"
     );
+    assert_eq!(changed(&read, &read), 0, "the same text");
+    assert_eq!(changed(&[], &[]), 0, "nothing");
     assert_eq!(
         changed(&read, &marks(&["a", "b", "b", "c", "e", "f"])),
         2,

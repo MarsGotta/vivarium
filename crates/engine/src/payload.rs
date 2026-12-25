@@ -1189,7 +1189,7 @@ pub struct PublishInfo {
     pub reading_minutes: u32,
     /// The facts this part establishes that go from draft to firm with it, worded by the kit.
     pub facts: Vec<String>,
-    /// The header image of the part, which is uploaded in Wattpad by hand: it is never in the copied text.
+    /// The header image of the part, which is uploaded by hand where the work is published: it is never in the copied text.
     pub cover: Option<crate::engine::PartCoverView>,
 }
 

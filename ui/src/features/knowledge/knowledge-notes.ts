@@ -1,11 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
-import { KiButton, KiDialog } from '@kimen/angular';
+import { KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { NotebookEntry } from '../../engine/bindings';
-import { Engine } from '../../engine/engine.service';
 import { WorkStore } from '../../state/work.store';
 import { KnowledgeFilters } from './knowledge-filters';
-import { Waits } from '../../shared/waits';
+import { NoteRemoval } from '../../shared/note-removal';
 
 /**
  * «Notas de antes» of Quién sabe qué: the old notes of the notebook about who knows what, each with who it is about and until when
@@ -15,7 +14,7 @@ import { Waits } from '../../shared/waits';
 @Component({
   selector: 'vv-knowledge-notes',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiDialog, KnowledgeFilters, Waits],
+  imports: [KiButton, KnowledgeFilters, NoteRemoval],
   templateUrl: './knowledge-notes.html',
   styleUrl: './knowledge-notes.css',
 })
@@ -24,7 +23,6 @@ export class KnowledgeNotes {
   readonly notes = input.required<readonly NotebookEntry[]>();
   /** A note was taken out: the view reads again. */
   readonly removed = output<void>();
-  private readonly engine = inject(Engine);
   private readonly work = inject(WorkStore);
   protected readonly copy = es.whoKnows;
   /** Who the old notes are about, and until when they hold, once each and in the order they come, to filter them. */
@@ -38,10 +36,8 @@ export class KnowledgeNotes {
     return this.notes().filter((note) => (!person || note.who === person) && (!until || note.until === until));
   });
   protected readonly filtered = computed(() => this.people().length > 1 || this.untils().length > 1);
-  /** The note she is about to take out, and whether taking it out failed. */
+  /** The note she is about to take out. */
   protected readonly removing = signal<NotebookEntry | null>(null);
-  protected readonly busy = signal(false);
-  protected readonly failed = signal(false);
 
   /** What a note says about itself beside its title: who it is about and until when it holds. */
   protected line(note: NotebookEntry): string {
@@ -53,41 +49,16 @@ export class KnowledgeNotes {
     void this.work.openNotebook(note.id);
   }
 
-  protected ask(note: NotebookEntry): void {
-    this.failed.set(false);
-    this.removing.set(note);
-  }
-
-  protected cancel(): void {
-    if (!this.busy()) this.removing.set(null);
-  }
-
-  /** Takes the note out through the engine: its file goes and a copy stays in the versions. */
-  protected async remove(): Promise<void> {
-    const note = this.removing();
-    if (!note || this.busy()) return;
-    this.busy.set(true);
-    this.failed.set(false);
-    try {
-      await this.engine.deleteNotebookEntry(this.workId(), note.id, note.revision);
-      this.removing.set(null);
-      // A filter that only the removed note matched goes back to «Todos».
-      const rest = this.notes().filter((other) => other.id !== note.id);
-      if (this.person() && !rest.some((other) => other.who === this.person())) this.person.set('');
-      if (this.until() && !rest.some((other) => other.until === this.until())) this.until.set('');
-      this.removed.emit();
-    } catch {
-      this.failed.set(true);
-    } finally {
-      this.busy.set(false);
-    }
+  /** The note was taken out. A filter that only it matched goes back to «Todos». */
+  protected gone(note: NotebookEntry): void {
+    this.removing.set(null);
+    const rest = this.notes().filter((other) => other.id !== note.id);
+    if (this.person() && !rest.some((other) => other.who === this.person())) this.person.set('');
+    if (this.until() && !rest.some((other) => other.until === this.until())) this.until.set('');
+    this.removed.emit();
   }
 
   protected removeLabel(note: NotebookEntry): string {
     return fill(this.copy.noteRemoveLabel, { title: note.title });
-  }
-
-  protected removeTitle(note: NotebookEntry): string {
-    return fill(this.copy.noteRemoveTitle, { title: note.title });
   }
 }

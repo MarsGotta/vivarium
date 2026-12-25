@@ -87,6 +87,7 @@ export default function ShellLayout() {
             <Tabs.Screen name="ajustes" options={{ href: null }} />
             <Tabs.Screen name="decisiones" options={{ href: null }} />
             <Tabs.Screen name="revisiones" options={{ href: null }} />
+            <Tabs.Screen name="notas" options={{ href: null }} />
             <Tabs.Screen name="entregas" options={{ href: null }} />
             <Tabs.Screen name="metricas" options={{ href: null }} />
             <Tabs.Screen name="voz" options={{ href: null }} />

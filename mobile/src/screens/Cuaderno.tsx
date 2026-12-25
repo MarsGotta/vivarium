@@ -1,4 +1,4 @@
-// Cuaderno: the work's memory (Decisiones) and its follow-up (Entregas, Métricas). On the iPad they are the sidebar's list in the Cuaderno
+// Cuaderno: the work's memory (Decisiones, Revisiones, Notas) and its follow-up (Entregas, Métricas). On the iPad they are the sidebar's list in the Cuaderno
 // tab, without Métricas, which is always in the bar over the detail.
 import { Redirect, router } from 'expo-router';
 import { View, useWindowDimensions } from 'react-native';
@@ -52,6 +52,7 @@ function PhoneCuaderno() {
         <Group>
           <Row icon="flag" title={notebook.decisions} meta={decisions === null ? undefined : String(decisions)} trailing={waiting ? <DatumGap /> : undefined} chevron="right" onPress={() => router.push('/decisiones')} testID="open-decisions" />
           <Row icon="history" title={notebook.revisions} chevron="right" onPress={() => router.push('/revisiones')} testID="open-revisions" />
+          <Row icon="sticky-note" title={notebook.notes} chevron="right" onPress={() => router.push('/notas')} testID="open-notes" />
         </Group>
         <Sec>{notebook.tracking}</Sec>
         <Group>
@@ -92,6 +93,7 @@ export function SidebarNotebook({ current }: { current: string }) {
       <SideSec>{notebook.memory}</SideSec>
       <SideRow icon="flag" title={notebook.decisions} meta={decisions === null ? undefined : String(decisions)} trailing={waiting ? <DatumGap sidebar /> : undefined} current={current === 'decisiones'} onPress={() => router.navigate('/decisiones')} testID="side-decisions" />
       <SideRow icon="history" title={notebook.revisions} current={current === 'revisiones'} onPress={() => router.navigate('/revisiones')} testID="side-revisions" />
+      <SideRow icon="sticky-note" title={notebook.notes} current={current === 'notas'} onPress={() => router.navigate('/notas')} testID="side-notes" />
       <SideRow icon="calendar-days" title={notebook.deliveries} current={current === 'entregas'} onPress={() => router.navigate('/entregas')} testID="side-deliveries" />
     </View>
   );

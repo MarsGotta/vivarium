@@ -26,6 +26,8 @@ export class NotebookStore {
   private readonly work = inject(WorkStore);
   private readonly roots = inject(RootStore);
   private readonly tick = signal(0);
+  /** Changes whenever something in the Cuaderno may have, for whoever counts its entries while it is closed. */
+  readonly changes = this.tick.asReadonly();
 
   /** The entry that is open, by its id. */
   readonly selected = signal<string | null>(null);
@@ -193,6 +195,14 @@ export class NotebookStore {
     return this.act(es.notebook.pages.savedDecision, (work) => this.engine.writeDownDecision(work, text));
   }
 
+  /** Keeps a conversation of the chat as a note, from wherever the chat is. False when it could not be. */
+  async keepConversation(id: string): Promise<boolean> {
+    const kept = await this.act(es.notebook.pages.savedConversation, (work) => this.engine.saveConversationAsNote(work, id));
+    // The chat says it: nothing went wrong in the Cuaderno.
+    if (!kept) this.issue.set(null);
+    return kept !== null;
+  }
+
   /** The reason of a revision. */
   saveReason(entry: NotebookEntry, text: string): Promise<NotebookEntry | null> {
     const edit: NotebookEdit = { title: null, date: null, about: null, decidedBy: null, decision: null, replaces: null, state: null, phrases: null, text, media: null };
@@ -202,7 +212,7 @@ export class NotebookStore {
   /** Saves the author's changes to an entry. Gives the entry as saved, or nothing when it could not be. */
   save(entry: NotebookEntry, edit: NotebookEdit): Promise<NotebookEntry | null> {
     const words = es.notebook.pages;
-    const done = entry.kind === 'revision' ? words.savedReason : words.savedDecision;
+    const done = entry.kind === 'revision' ? words.savedReason : entry.kind === 'note' ? words.savedNote : words.savedDecision;
     return this.act(done, (work) => this.engine.editNotebookEntry(work, entry.id, entry.revision, edit));
   }
 }

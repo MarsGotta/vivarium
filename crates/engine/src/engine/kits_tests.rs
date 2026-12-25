@@ -523,7 +523,7 @@ fn the_screens_a_poem_has_nothing_for_stay_calm() -> Test {
         .collect();
     assert_eq!(
         kinds,
-        ["decision", "revision"],
+        ["decision", "revision", "note"],
         "no ledger of who knows what"
     );
     Ok(())
@@ -544,7 +544,7 @@ fn the_screens_a_short_text_has_nothing_for_stay_calm() -> Test {
     assert_eq!(view.scenes.len(), 2);
     assert_calm(&engine, &id, &file)?;
     let notebook = engine.notebook(&id)?;
-    assert_eq!(notebook.sections.len(), 2);
+    assert_eq!(notebook.sections.len(), 3);
     Ok(())
 }
 

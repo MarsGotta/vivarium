@@ -87,6 +87,19 @@ export function filterDecisions(rows: readonly DecisionRow[], filter: DecisionFi
   return filter === 'all' ? [...rows] : rows.filter((row) => row.standing === filter);
 }
 
+/** The paragraphs of a note, the quoted ones apart: in a conversation that was kept, those are her questions. */
+export function noteBlocks(text: string): readonly { quoted: boolean; text: string }[] {
+  const blocks: { quoted: boolean; lines: string[] }[] = [];
+  for (const line of text.split('\n')) {
+    const quoted = line.startsWith('>');
+    const last = blocks.at(-1);
+    const said = quoted ? line.replace(/^> ?/, '') : line;
+    if (last && last.quoted === quoted) last.lines.push(said);
+    else blocks.push({ quoted, lines: [said] });
+  }
+  return blocks.map((block) => ({ quoted: block.quoted, text: block.lines.join('\n').trim() })).filter((block) => block.text !== '');
+}
+
 /** How many decisions the notebook holds, for the row of the Cuaderno. */
 export function decisionCount(book: Notebook): number {
   return book.sections.find((found) => found.kind === 'decision')?.entries.length ?? 0;
