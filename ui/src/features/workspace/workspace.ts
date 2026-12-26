@@ -144,6 +144,10 @@ export class Workspace {
   private readonly canonRequested = effect(() => {
     if (this.store.canonRequest() !== null && !untracked(this.canonOpen)) void this.toggleCanon();
   });
+  /** An old note about who knows what is read in Quién sabe qué, wherever she asked for it from. */
+  private readonly knowledgeRequested = effect(() => {
+    if (this.store.knowledgeRequest() !== null && !untracked(this.knowledgeOpen)) void this.toggleKnowledge();
+  });
   /** A place or a root the Settings window asked for opens here, in its work. */
   private readonly requestedOpen = effect(() => {
     const request = this.store.openRequest();
@@ -846,8 +850,10 @@ export class Workspace {
   /** A part, a document or a note of the notebook that the Settings window asked for opens over any view. */
   protected async openPlace(place: { kind: PlaceKind; id: string }): Promise<void> {
     if (place.kind === 'root') return this.openViewRoot(place.id);
-    if (place.kind === 'entry') await this.store.openNotebook(place.id);
-    else await this.store.openBranch(place.id);
+    if (place.kind === 'entry') {
+      if (await this.store.readInKnowledge(place.id)) return this.closeAuthorPages();
+      await this.store.openNotebook(place.id);
+    } else await this.store.openBranch(place.id);
     this.closeViewsForPlace();
   }
 

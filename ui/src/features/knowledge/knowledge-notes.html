@@ -7,7 +7,7 @@
   }
   <ul class="note-list" [attr.aria-label]="copy.notesTitle">
     @for (note of shown(); track note.id) {
-      <li [attr.data-entry]="note.id">
+      <li [attr.data-entry]="note.id" tabindex="-1">
         <span class="note-text">
           <span class="note-title">{{ note.title }}</span>
           @if (line(note); as said) {
@@ -16,12 +16,22 @@
         </span>
         <span class="note-actions">
           @if (note.phrases.length) {
-            <ki-button variant="quaternary" size="xs" (click)="openNote(note)">{{ copy.retiredPhrases }}</ki-button>
+            <ki-button variant="quaternary" size="xs" [attr.aria-expanded]="opened() === note.id" (click)="toggle(note)">{{ copy.retiredPhrases }}</ki-button>
           }
           @if (!note.legacy) {
             <ki-button variant="quaternary" size="xs" [attr.aria-label]="removeLabel(note)" (click)="removing.set(note)">{{ copy.noteRemove }}</ki-button>
           }
         </span>
+        @if (opened() === note.id) {
+          <div class="note-phrases">
+            <span class="chips" role="list" [attr.aria-label]="copy.retiredPhrases">
+              @for (phrase of note.phrases; track $index) {
+                <span class="chip" role="listitem" data-phrase>{{ phrase }}</span>
+              }
+            </span>
+            <span class="vv-meta">{{ phrasesHelp }}</span>
+          </div>
+        }
       </li>
     }
   </ul>

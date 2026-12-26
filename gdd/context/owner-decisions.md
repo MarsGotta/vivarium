@@ -182,5 +182,9 @@ Two rounds of boards drawn on 25 December, and the author's answers to the quest
 - **Chapters and episodes keep their header image** too, although no board draws them.
 - **«Preparar HTML y PDF…» stays in the menu of each part,** besides «Guardar en HTML y PDF…» in the publishing dialog.
 - **Three Expo modules for the phone:** `expo-image-picker`, `expo-media-library` and `expo-image-loader`, to choose the header image and to save it to Photos.
-- **Still open:** whether the scene break comes out in the copied text, in the HTML and in the PDF. Nothing changed there.
 - **Choices made under these decisions,** told to the author with the change: editing a note writes down when, in `x-vivarium-edited`, so that the last one touched is the first of the list; when a note changed outside and in Vivarium, both texts are kept as versions before the author picks one; the names Vivarium writes over the messages are not found by the search.
+
+## Decided 26 December
+
+- **The scene break is published.** It comes out in the copied text, in the HTML and in the PDF, however it is written (`***`, `* * *` or `---`), so that two scenes are not read as one. The scene's own marker never does.
+- **The retired phrases of an old note about who knows what come out under it,** in «Quién sabe qué», where those notes are read. Whatever opens one of these notes (a decision still told in it, Revisar, Salud) takes the author there, because the Cuaderno does not show them.
