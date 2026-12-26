@@ -195,6 +195,8 @@ export class WorkStore {
   /** The canon document open in Canon, by its heading («Temporada 1 · Episodio 1»): the trail ends with it (PropCanon). */
   readonly canonPlace = signal('');
   readonly mapRequest = signal<{ readonly root: string; readonly only: boolean } | null>(null);
+  /** An old note about who knows what that she asked to read; Quién sabe qué takes it and clears it. */
+  readonly knowledgeRequest = signal<string | null>(null);
   /** Counts the author's edits, so a check can notice the text changed after it read. */
   readonly editSerial = signal(0);
   /** A place or a root the Settings window asked for, once its work is open: the workspace opens it and clears this. */
@@ -468,9 +470,22 @@ export class WorkStore {
     this.mapRequest.set({ root, only });
   }
 
-  /** The Cuaderno takes the place of the editor once it is saved, with one entry opened when asked. */
-  openNotebook(entry: string | null = null, section: string | null = null): Promise<void> {
-    return this.enterRoots(async () => this.roots.openNotebook(entry, section));
+  /**
+   * The Cuaderno takes the place of the editor once it is saved, with one entry opened when asked. An entry it does not show, an old
+   * note about who knows what, is read in Quién sabe qué.
+   */
+  async openNotebook(entry: string | null = null, section: string | null = null): Promise<void> {
+    if (entry !== null && await this.readInKnowledge(entry)) return;
+    await this.enterRoots(async () => this.roots.openNotebook(entry, section));
+  }
+
+  /** Asks the workspace for Quién sabe qué at an old note of its own. False when the entry is not one of them. */
+  async readInKnowledge(entry: string): Promise<boolean> {
+    const work = this.work()?.id;
+    if (!work) return false;
+    const kept = await this.engine.knowledgeView(work).then(({ notes }) => notes.some((note) => note.id === entry), () => false);
+    if (kept && this.work()?.id === work) this.knowledgeRequest.set(entry);
+    return kept;
   }
 
   openMentionRoot(id: string): Promise<void> {

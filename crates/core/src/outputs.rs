@@ -242,6 +242,34 @@ mod tests {
     }
 
     #[test]
+    fn a_scene_break_is_published_in_the_copy_the_html_and_the_pdf_however_it_is_written() {
+        for mark in [
+            "***",
+            "* * *",
+            "---",
+            "***\n<!-- scene: 7f3a -->",
+            "***\n\n<!-- scene: 7f3a -->",
+        ] {
+            let source = format!("---\ntype: Branch\n---\n\nUno.\n\n{mark}\n\nDos.\n");
+            let document = Document::parse(source);
+            let written = mark.lines().next().unwrap_or_default();
+            let copy = document.publishing_copy();
+            assert_eq!(copy.plain, format!("\nUno.\n\n{written}\n\nDos.\n"));
+            assert_eq!(
+                copy.html.matches("<hr>").count(),
+                1,
+                "{mark}: {}",
+                copy.html
+            );
+            let blocks = document.output_blocks();
+            assert_eq!(words(&blocks), ["Uno.", "***", "Dos."], "{mark}");
+            assert_eq!(html_output(&blocks).matches("<hr>").count(), 1, "{mark}");
+            let pdf = String::from_utf8_lossy(&pdf_output(&blocks)).into_owned();
+            assert_eq!(pdf.matches("(*   *   *) Tj").count(), 1, "{mark}");
+        }
+    }
+
+    #[test]
     fn an_inline_comment_leaves_the_words_around_it() {
         let source = "---\ntype: Branch\n---\nUno <!-- x --> dos.\n";
         assert_eq!(
