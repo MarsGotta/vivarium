@@ -39,7 +39,7 @@
 .entry-meta {
   margin: -4px 0 0;
   padding: 0 12px 10px;
-  font-size: 12px;
+  font-size: calc(12px * var(--vv-text-scale, 1));
 }
 
 .link {
@@ -64,13 +64,13 @@
 .entry-title {
   font-size: var(--vv-text-ui);
   font-weight: 600;
-  line-height: 20px;
+  line-height: calc(20px * var(--vv-text-scale, 1));
 }
 
 /* The whole description, never cut: what the title leaves out is here (PropCuaderno). */
 .entry-gist {
   font-size: var(--vv-text-ui);
-  line-height: 20px;
+  line-height: calc(20px * var(--vv-text-scale, 1));
   color: var(--vv-ink-2);
   overflow-wrap: anywhere;
 }
@@ -90,10 +90,10 @@ p {
 .fields {
   margin: 0;
   display: grid;
-  grid-template-columns: 160px minmax(0, 1fr);
+  grid-template-columns: min(calc(160px * var(--vv-text-scale, 1)), max(160px, 35%)) minmax(0, 1fr);
   column-gap: 24px;
   font-size: var(--vv-text-ui);
-  line-height: 20px;
+  line-height: calc(20px * var(--vv-text-scale, 1));
   border-top: 1px solid var(--vv-line);
 }
 
@@ -164,7 +164,7 @@ textarea {
 }
 
 :host-context(.page) .entry-title {
-  font-size: 14px;
+  font-size: calc(14px * var(--vv-text-scale, 1));
 }
 
 /* An open entry: its title is the field, in the heading's own type, with the way to close it beside it. */

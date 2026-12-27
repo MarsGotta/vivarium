@@ -39,8 +39,8 @@
 .text {
   gap: 10px;
   font-family: var(--vv-font-prose);
-  font-size: 17px;
-  line-height: 28px;
+  font-size: calc(17px * var(--vv-text-scale, 1));
+  line-height: calc(28px * var(--vv-text-scale, 1));
 }
 
 /* Four lines of the text, as tall as four of its lines. */
@@ -51,7 +51,7 @@
 }
 
 .body.clamped {
-  max-height: 112px;
+  max-height: calc(112px * var(--vv-text-scale, 1));
   overflow: hidden;
 }
 

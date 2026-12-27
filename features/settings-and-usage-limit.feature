@@ -53,12 +53,29 @@ Feature: Settings: which model does each task, how the text looks, the author sp
     @brief:settings-and-usage-limit @id:settings-4
     Scenario: Choose the font, width and size of the text (P15)
       Given part 2 of chapter 5 is open in the main window
-      When the author chooses "Georgia", "Ancho" and "20" in the Apariencia section of Settings
-      Then the editor's text shows in Georgia at 20 points in a column 760 points wide, at once, without reopening the part
+      When the author chooses "Georgia" and "Ancho" and moves the size to 110 % in the Apariencia section of Settings
+      Then the editor's text shows in Georgia at 20 points in a column that is wider in the same proportion, at once, without reopening the part
       And the space's settings file holds the choice under "text", written through the store
       And the part's file is as it was
       And after reopening the app the editor shows the same choice and Settings marks it
-      And with no choice the text is Literata, "Medio" and 18, as the artboard draws
+      And with no choice the text is Literata, "Medio" and 100 %, 18 points in a part, as the artboard draws
+
+  # The author, 27 December: a slider in place of three fixed sizes, and it enlarges only what is read and written.
+  Rule: The size is a zoom, from 80 % to 200 %, of everything the author reads and writes, and of nothing else
+
+    @brief:settings-and-usage-limit @id:settings-10
+    Scenario: The size enlarges the text of every page, and leaves the menus and the panels as they are
+      Given a part, a root and a note of the work, read at 100 %
+      When the author moves the size to 150 %, and then to 80 %
+      Then the text and the title of the part, the root, the note and focus mode, and the fields of the root, grow and shrink in the same proportion
+      And the lateral, the panel and the status bar keep their size
+
+    @brief:settings-and-usage-limit @id:settings-11
+    Scenario: A size that could not be kept
+      Given the space's settings cannot be written
+      When the author moves the size to 140 %
+      Then Settings says it could not be kept, and the slider goes back to 100 %
+      And the next size the author chooses is kept once the settings can be written
 
   Rule: The author space folder is shown and can be changed without moving files
 

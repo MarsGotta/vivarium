@@ -56,7 +56,7 @@ ki-select::part(label) {
 
 .note {
   margin: 6px 0 0;
-  font-size: 12px;
+  font-size: calc(12px * var(--vv-text-scale, 1));
 }
 
 .link {

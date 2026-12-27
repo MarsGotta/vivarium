@@ -1,9 +1,9 @@
 // On 24 December 2026 «Revisar» and «Comprobar» became one (documento.md, P8): each reading of the panel is a run of
 // its own, «Historia» with the model of Consistencia and «Escritura» with the model of «Revisar».
-// gdd:settings-1, settings-2, settings-3, settings-4, settings-5, settings-6
+// gdd:settings-1, settings-2, settings-3, settings-4, settings-5, settings-6, settings-10, settings-11
 import { sendChat } from '../support/chat.mjs';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -14,10 +14,13 @@ import { fakeClaude, goToReview, pressRead, QUOTE, startReview, waitForNotice, w
 import { PART_2 } from '../support/paths.mjs';
 import { commentHighlights, LEAVES, makeReviewSpace, openComments } from '../support/review-comments.mjs';
 import {
-  TASKS, chooseModel, editorText, installCodex, loadedModels, openSection, press, savedSettings, sections,
+  TASKS, chooseModel, editorText, installCodex, loadedModels, openSection, press, savedSettings, sections, zoomShown, zoomTo,
 } from '../support/settings.mjs';
 import { makeSpace, removeSpace, snapshot, snapshotDiff, text } from '../support/space.mjs';
-import { closeWork, eventually, page, waitForLibrary } from '../support/ui.mjs';
+import { enterFocus, escape } from '../support/focus.mjs';
+import { NOTES, openNotes, openRowOf } from '../support/notes.mjs';
+import { ROOTS, openRoot } from '../support/roots.mjs';
+import { closeWork, eventually, openBranch, openWork, page, waitForLibrary } from '../support/ui.mjs';
 
 // P15 and «Una sola fuente» (13 December): «Modelos y salud» is the one place for the model of each task, kept in the space's
 // agent settings that every run reads. presence-7: «Comprobar quién está» is one of its tasks.
@@ -195,13 +198,14 @@ test('settings-4 · the text takes the chosen font, width and size at once, and 
   const space = makeReviewSpace();
   const original = bytes(space, PART_2);
   const marked = (browser) => browser.execute(() => [...document.querySelectorAll('[aria-pressed="true"]')].map((button) => button.textContent.trim()));
-  const georgia = (now) => now.family.includes('Georgia') && now.size === '20px' && now.width === 'clamp(680px, 85%, 1040px)';
+  const georgia = (now) => now.family.includes('Georgia') && now.size === '20px' && now.width === 'min(100%, clamp(756px, 85%, 1156px))';
   let app = await launchApp(space);
   try {
     const { browser } = app;
     await waitForLibrary(browser);
     await openSection(browser, 'Apariencia', 'Letra del texto');
-    assert.deepEqual(await marked(browser), ['Como el sistema', 'Literata', 'Medio', '18']);
+    assert.deepEqual(await marked(browser), ['Como el sistema', 'Literata', 'Medio']);
+    assert.equal(await zoomShown(browser), 100);
     await browser.switchToWindow('main');
     await openPart(browser);
     const text = await editorText(browser);
@@ -210,8 +214,9 @@ test('settings-4 · the text takes the chosen font, width and size at once, and 
     await browser.switchToWindow('settings');
     await press(browser, 'Letra', 'Georgia');
     await press(browser, 'Ancho', 'Ancho');
-    await press(browser, 'Tamaño', '20');
-    await eventually(() => marked(browser), (items) => items.join() === 'Como el sistema,Georgia,Ancho,20', { message: 'the choice marked' });
+    await zoomTo(browser, 110);
+    await eventually(() => marked(browser), (items) => items.join() === 'Como el sistema,Georgia,Ancho', { message: 'the choice marked' });
+    assert.equal(await zoomShown(browser), 110);
     await browser.switchToWindow('main');
     await eventually(() => editorText(browser), georgia, { message: 'the editor with the new text, without reopening the part' });
     assert.deepEqual(savedSettings(space).text, { font: 'georgia', width: 'wide', size: 20 });
@@ -226,8 +231,86 @@ test('settings-4 · the text takes the chosen font, width and size at once, and 
     await eventually(() => editorText(browser), georgia, { message: 'the editor with the saved text' });
     await closeWork(browser);
     await openSection(browser, 'Apariencia', 'Letra del texto');
-    assert.deepEqual(await marked(browser), ['Como el sistema', 'Georgia', 'Ancho', '20']);
+    assert.deepEqual(await marked(browser), ['Como el sistema', 'Georgia', 'Ancho']);
+    assert.equal(await zoomShown(browser), 110);
   } finally {
+    await app.close();
+    removeSpace(space);
+  }
+});
+
+/** The size of the text in each place the author reads and writes, and of what stands around it. */
+async function textSizes(browser) {
+  const size = (selector) => eventually(() => browser.execute((at) => {
+    const found = [...document.querySelectorAll(at)].find((one) => one.checkVisibility());
+    return found ? Number.parseFloat(getComputedStyle(found).fontSize) : null;
+  }, selector), (now) => now !== null, { timeout: 8000, message: `${selector} on screen` });
+  await openBranch(browser, 'Parte (II)');
+  const around = { navigator: await size('vv-navigator .vv-row'), status: await size('vv-status-bar footer'), panel: await size('vv-panel *') };
+  const read = { part: await size('vv-editor-pane .ProseMirror > p'), title: await size('vv-editor-pane vv-editable-title .title') };
+  await enterFocus(browser);
+  read.focus = await size('vv-editor-pane .ProseMirror > p');
+  await escape(browser);
+  await eventually(() => browser.execute(() => !document.querySelector('.focus-mode')), Boolean, { message: 'focus mode left' });
+  await page(browser, 'click', 'Raíces', 'navigator');
+  await openRoot(browser, 'Nora Vance');
+  Object.assign(read, { root: await size('.root-prose .ProseMirror > p'), rootTitle: await size('vv-root-head .title, vv-root-head h1'), field: await size('.root-fields dd'), label: await size('.root-fields dt') });
+  await openNotes(browser);
+  await openRowOf(browser, 'Ideas sueltas');
+  Object.assign(read, { note: await size('vv-note-view .ProseMirror > p'), noteTitle: await size('vv-note-view .title') });
+  await page(browser, 'click', 'Ramas', 'navigator');
+  return { read, around };
+}
+
+test('settings-10 · the size enlarges everything that is read and written, and leaves the menus and the panels as they are', async () => {
+  const space = makeSpace({ additions: [['roots', ROOTS]] });
+  mkdirSync(path.join(space, NOTES), { recursive: true });
+  writeFileSync(path.join(space, NOTES, 'ideas.md'), '---\ntype: Note\ntitle: Ideas sueltas\n---\n\nLa sal en los cristales.\n');
+  const app = await launchApp(space);
+  try {
+    const { browser } = app;
+    await waitForLibrary(browser);
+    await openSection(browser, 'Apariencia', 'Letra del texto');
+    await browser.switchToWindow('main');
+    await openWork(browser);
+    const drawn = await textSizes(browser);
+    assert.deepEqual([drawn.read.part, drawn.read.root, drawn.read.field, drawn.read.note, drawn.read.focus], [18, 16, 13, 17, 19], 'the sizes the boards draw');
+    for (const [percent, size] of [[150, 27], [80, 14]]) {
+      await browser.switchToWindow('settings');
+      await zoomTo(browser, percent);
+      await eventually(() => savedSettings(space).text?.size, (now) => now === size, { message: `${percent} % kept` });
+      assert.equal(await zoomShown(browser), percent);
+      await browser.switchToWindow('main');
+      const now = await textSizes(browser);
+      const grown = Object.fromEntries(Object.entries(drawn.read).map(([place, was]) => [place, ((was * size) / 18).toFixed(2)]));
+      assert.deepEqual(Object.fromEntries(Object.entries(now.read).map(([place, is]) => [place, is.toFixed(2)])), grown, `what is read and written at ${percent} %`);
+      assert.deepEqual(now.around, drawn.around, `what stands around it at ${percent} %`);
+    }
+  } finally {
+    await app.close();
+    removeSpace(space);
+  }
+});
+
+test('settings-11 · a size that could not be kept is said, and the slider goes back to the one that holds', async () => {
+  const space = makeReviewSpace();
+  const kept = path.join(space, '.vivarium');
+  mkdirSync(kept, { recursive: true });
+  const app = await launchApp(space);
+  try {
+    const { browser } = app;
+    await waitForLibrary(browser);
+    await openSection(browser, 'Apariencia', 'Letra del texto');
+    chmodSync(kept, 0o555);
+    await zoomTo(browser, 140);
+    await eventually(() => browser.execute(() => document.querySelector('vv-appearance-settings').textContent), (text) => text.includes('No se ha podido guardar'), { message: 'the failure said' });
+    await eventually(() => zoomShown(browser), (now) => now === 100, { message: 'the slider back at the size that holds' });
+    chmodSync(kept, 0o755);
+    await zoomTo(browser, 120);
+    await eventually(() => savedSettings(space).text?.size, (now) => now === 22, { message: 'the next size kept' });
+    await eventually(() => browser.execute(() => document.querySelector('vv-appearance-settings').textContent), (text) => !text.includes('No se ha podido guardar'), { message: 'the failure gone' });
+  } finally {
+    chmodSync(kept, 0o755);
     await app.close();
     removeSpace(space);
   }

@@ -56,11 +56,11 @@ function textOf(blocks: readonly Block[]): string {
     .vv-in-place-editor { display: block; min-width: 0; }
     .vv-in-place-editor .vv-prose {
       font-family: var(--vv-font-prose);
-      font-size: 14px;
-      line-height: 21px;
+      font-size: calc(14px * var(--vv-text-scale, 1));
+      line-height: calc(21px * var(--vv-text-scale, 1));
       color: var(--vv-ink);
       outline: none;
-      min-height: 21px;
+      min-height: calc(21px * var(--vv-text-scale, 1));
     }
     .vv-in-place-editor .vv-prose p { margin: 0 0 6px; }
     .vv-in-place-editor .vv-prose p:last-child { margin: 0; }

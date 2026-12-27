@@ -1,6 +1,6 @@
 .root-fields.template {
   column-gap: 24px;
-  grid-template-columns: 180px minmax(0, 1fr);
+  grid-template-columns: min(calc(180px * var(--vv-text-scale, 1)), max(180px, 35%)) minmax(0, 1fr);
 }
 
 .root-fields.template dt, .root-fields.template dd {
@@ -182,5 +182,5 @@ dd:hover .link-change, dd:focus-within .link-change, .link-change:focus-visible 
 
 /* The label column fits the author's own field names on one line («La mentira que se cuenta»). */
 .root-fields:not(.template) {
-  grid-template-columns: 200px minmax(0, 1fr);
+  grid-template-columns: min(calc(200px * var(--vv-text-scale, 1)), max(200px, 35%)) minmax(0, 1fr);
 }

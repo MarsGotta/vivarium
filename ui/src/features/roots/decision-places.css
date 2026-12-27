@@ -20,8 +20,8 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 13px;
-  line-height: 20px;
+  font-size: calc(13px * var(--vv-text-scale, 1));
+  line-height: calc(20px * var(--vv-text-scale, 1));
 }
 
 .place-head {
@@ -67,5 +67,5 @@
 .go {
   color: var(--vv-moss);
   text-decoration: underline;
-  font-size: 12px;
+  font-size: calc(12px * var(--vv-text-scale, 1));
 }

@@ -36,7 +36,7 @@ p { margin: 0; }
 .line {
   font-family: var(--vv-font-prose);
   font-size: var(--vv-text-prose-sm, 16px);
-  line-height: 24px;
+  line-height: calc(24px * var(--vv-text-scale, 1));
   color: var(--vv-ink);
 }
 

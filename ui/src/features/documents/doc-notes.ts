@@ -31,7 +31,7 @@ import { ViewMarks } from './view-marks';
     :host { display: block; }
     .notes { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--vv-line); }
     .vv-doc-h2 { margin-bottom: 10px; }
-    .notes-text { font-size: 15px; line-height: 24px; color: var(--vv-ink-2); }
+    .notes-text { font-size: calc(15px * var(--vv-text-scale, 1)); line-height: calc(24px * var(--vv-text-scale, 1)); color: var(--vv-ink-2); }
     .note { border-radius: 6px; }
     .note:hover { background: var(--vv-sunk); }
     .note-block > :last-child { margin-bottom: 0.6em; }

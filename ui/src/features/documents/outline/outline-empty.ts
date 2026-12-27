@@ -55,11 +55,11 @@ import { WorkStore } from '../../../state/work.store';
     vv-outline-empty { display: block; }
     vv-outline-empty .de-empty-work { max-width: 420px; margin: 48px auto; display: grid; gap: 10px; justify-items: start; }
     vv-outline-empty .de-empty-work > ki-icon { width: 20px; height: 20px; color: var(--vv-ink-3); }
-    vv-outline-empty h1 { margin: 0; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--vv-ink); }
-    vv-outline-empty p { margin: 0; font-size: 13px; line-height: 20px; color: var(--vv-ink-2); }
-    vv-outline-empty label { display: grid; gap: 4px; justify-self: stretch; font-size: 12px; font-weight: 600; color: var(--vv-ink-2); }
-    vv-outline-empty .de-paste { box-sizing: border-box; width: 100%; padding: 10px; border: 1px solid var(--vv-line-2); border-radius: 8px; background: var(--vv-raised); color: var(--vv-ink); font-family: var(--vv-font-prose); font-size: 13px; line-height: 19px; font-weight: 400; resize: vertical; }
-    vv-outline-empty .de-preview { margin: 0; padding-left: 18px; font-size: 13px; line-height: 20px; color: var(--vv-ink); }
+    vv-outline-empty h1 { margin: 0; font-size: calc(15px * var(--vv-text-scale, 1)); line-height: calc(22px * var(--vv-text-scale, 1)); font-weight: 600; color: var(--vv-ink); }
+    vv-outline-empty p { margin: 0; font-size: calc(13px * var(--vv-text-scale, 1)); line-height: calc(20px * var(--vv-text-scale, 1)); color: var(--vv-ink-2); }
+    vv-outline-empty label { display: grid; gap: 4px; justify-self: stretch; font-size: calc(12px * var(--vv-text-scale, 1)); font-weight: 600; color: var(--vv-ink-2); }
+    vv-outline-empty .de-paste { box-sizing: border-box; width: 100%; padding: 10px; border: 1px solid var(--vv-line-2); border-radius: 8px; background: var(--vv-raised); color: var(--vv-ink); font-family: var(--vv-font-prose); font-size: calc(13px * var(--vv-text-scale, 1)); line-height: calc(19px * var(--vv-text-scale, 1)); font-weight: 400; resize: vertical; }
+    vv-outline-empty .de-preview { margin: 0; padding-left: 18px; font-size: calc(13px * var(--vv-text-scale, 1)); line-height: calc(20px * var(--vv-text-scale, 1)); color: var(--vv-ink); }
     vv-outline-empty .de-preview ul { color: var(--vv-ink-2); }
     vv-outline-empty .de-buttons { display: flex; gap: 6px; }
   `,

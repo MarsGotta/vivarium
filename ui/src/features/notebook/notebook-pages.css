@@ -1,12 +1,12 @@
 :host { display: block; }
 
-h1 { margin: 0; font-family: var(--vv-font-prose); font-size: 32px; line-height: 40px; font-weight: 500; }
-.lead { margin: 6px 0 0; font-size: 14px; line-height: 22px; color: var(--vv-ink-2); }
+h1 { margin: 0; font-family: var(--vv-font-prose); font-size: calc(32px * var(--vv-text-scale, 1)); line-height: calc(40px * var(--vv-text-scale, 1)); font-weight: 500; }
+.lead { margin: 6px 0 0; font-size: calc(14px * var(--vv-text-scale, 1)); line-height: calc(22px * var(--vv-text-scale, 1)); color: var(--vv-ink-2); }
 .filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0 12px; }
 .filters .vv-chip { cursor: pointer; }
 
 .editor { margin-top: 20px; padding: 14px; border: 1px solid var(--vv-moss); border-radius: 12px; background: var(--vv-raised); box-shadow: 0 0 0 3px var(--vv-moss-tint); }
-textarea { display: block; width: 100%; box-sizing: border-box; border: 0; outline: 0; resize: vertical; padding: 0; background: transparent; font: inherit; font-size: 14px; line-height: 22px; color: var(--vv-ink); }
+textarea { display: block; width: 100%; box-sizing: border-box; border: 0; outline: 0; resize: vertical; padding: 0; background: transparent; font: inherit; font-size: calc(14px * var(--vv-text-scale, 1)); line-height: calc(22px * var(--vv-text-scale, 1)); color: var(--vv-ink); }
 .editor-ways { display: flex; align-items: center; gap: 4px; margin-top: 10px; }
 .editor-ways .vv-meta { margin-left: auto; }
 /* In the detail the field takes the place of the reason, with no air over it. */
@@ -19,16 +19,16 @@ textarea { display: block; width: 100%; box-sizing: border-box; border: 0; outli
 .row[data-open] { border-top-color: transparent; border-radius: 12px; background: var(--vv-raised); box-shadow: inset 0 0 0 1px var(--vv-line); }
 .row[data-open] + .row { border-top-color: transparent; }
 
-.head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; width: 100%; padding: 13px 0; font-size: 14px; line-height: 20px; }
+.head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; width: 100%; padding: 13px 0; font-size: calc(14px * var(--vv-text-scale, 1)); line-height: calc(20px * var(--vv-text-scale, 1)); }
 .head b { font-weight: 600; }
-.head small { grid-column: 1 / -1; font-size: 12px; line-height: 18px; color: var(--vv-ink-3); }
-.state { font-size: 12px; color: var(--vv-ink-3); }
+.head small { grid-column: 1 / -1; font-size: calc(12px * var(--vv-text-scale, 1)); line-height: calc(18px * var(--vv-text-scale, 1)); color: var(--vv-ink-3); }
+.state { font-size: calc(12px * var(--vv-text-scale, 1)); color: var(--vv-ink-3); }
 .state[data-pending] { color: var(--vv-ink); font-weight: 600; }
 
 .ways { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0 0 -8px; }
 .both { display: grid; gap: 12px; margin-top: 12px; }
-.both vv-markdown { display: block; width: fit-content; margin-top: 4px; font-family: var(--vv-font-prose); font-size: 15px; line-height: 24px; }
-.nothing { margin: 28px 0; font-size: 14px; color: var(--vv-ink-2); }
+.both vv-markdown { display: block; width: fit-content; margin-top: 4px; font-family: var(--vv-font-prose); font-size: calc(15px * var(--vv-text-scale, 1)); line-height: calc(24px * var(--vv-text-scale, 1)); }
+.nothing { margin: 28px 0; font-size: calc(14px * var(--vv-text-scale, 1)); color: var(--vv-ink-2); }
 .older { margin: 14px 0 0 -8px; }
 
 @media (prefers-reduced-motion: reduce) {

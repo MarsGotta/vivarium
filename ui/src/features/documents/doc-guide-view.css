@@ -25,8 +25,8 @@ vv-doc-guide-view .reminder {
 vv-doc-guide-view h1.dg-title {
   margin: 2px 0 0;
   font-family: var(--vv-font-prose);
-  font-size: 30px;
-  line-height: 38px;
+  font-size: calc(30px * var(--vv-text-scale, 1));
+  line-height: calc(38px * var(--vv-text-scale, 1));
   font-weight: 500;
 }
 
@@ -54,8 +54,8 @@ vv-doc-guide-view .dg-focus .vv-eyebrow {
 vv-doc-guide-view .dg-focus h2 {
   margin: 0;
   font-family: var(--vv-font-prose);
-  font-size: 26px;
-  line-height: 32px;
+  font-size: calc(26px * var(--vv-text-scale, 1));
+  line-height: calc(32px * var(--vv-text-scale, 1));
   font-weight: 500;
 }
 
@@ -63,15 +63,15 @@ vv-doc-guide-view .dg-focus > p,
 vv-doc-guide-view .dg-focus .vv-in-place-content > p {
   margin: 0;
   font-family: var(--vv-font-prose);
-  font-size: 16px;
-  line-height: 24px;
+  font-size: calc(16px * var(--vv-text-scale, 1));
+  line-height: calc(24px * var(--vv-text-scale, 1));
   color: var(--vv-ink-soft);
 }
 
 vv-doc-guide-view .dg-focus > p.vv-meta {
   font-family: var(--vv-font-ui);
-  font-size: 12px;
-  line-height: 18px;
+  font-size: calc(12px * var(--vv-text-scale, 1));
+  line-height: calc(18px * var(--vv-text-scale, 1));
 }
 
 vv-doc-guide-view .dg-ex {
@@ -86,8 +86,8 @@ vv-doc-guide-view .dg-ex > div {
   border-radius: 8px;
   background: var(--vv-raised);
   font-family: var(--vv-font-prose);
-  font-size: 14px;
-  line-height: 21px;
+  font-size: calc(14px * var(--vv-text-scale, 1));
+  line-height: calc(21px * var(--vv-text-scale, 1));
   color: var(--vv-ink-soft);
 }
 
@@ -96,7 +96,7 @@ vv-doc-guide-view .dg-ex span {
   align-items: center;
   gap: 5px;
   font-family: var(--vv-font-ui);
-  font-size: 11px;
+  font-size: calc(11px * var(--vv-text-scale, 1));
   font-weight: 600;
   color: var(--vv-ink-3);
   margin-bottom: 4px;
@@ -117,7 +117,7 @@ vv-doc-guide-view .dg-trace {
   gap: 10px;
   margin-top: auto;
   padding-top: 10px;
-  font-size: 12px;
+  font-size: calc(12px * var(--vv-text-scale, 1));
   color: var(--vv-ink-2);
 }
 
@@ -155,8 +155,8 @@ vv-doc-guide-view .dg-ask {
   padding: 10px 12px;
   border-radius: 8px;
   background: var(--vv-raised);
-  font-size: 13px;
-  line-height: 19px;
+  font-size: calc(13px * var(--vv-text-scale, 1));
+  line-height: calc(19px * var(--vv-text-scale, 1));
 }
 
 vv-doc-guide-view .dg-ask p {
@@ -185,15 +185,15 @@ vv-doc-guide-view .dg-box {
 vv-doc-guide-view .dg-second h3 {
   margin: 4px 0 0;
   font-family: var(--vv-font-prose);
-  font-size: 18px;
-  line-height: 24px;
+  font-size: calc(18px * var(--vv-text-scale, 1));
+  line-height: calc(24px * var(--vv-text-scale, 1));
   font-weight: 500;
 }
 
 vv-doc-guide-view .dg-second p {
   margin: 4px 0 0;
-  font-size: 13px;
-  line-height: 19px;
+  font-size: calc(13px * var(--vv-text-scale, 1));
+  line-height: calc(19px * var(--vv-text-scale, 1));
   color: var(--vv-ink-2);
 }
 
@@ -207,15 +207,15 @@ vv-doc-guide-view .dg-quote {
 vv-doc-guide-view .dg-quote .dg-q {
   margin: 0;
   font-family: var(--vv-font-prose);
-  font-size: 17px;
-  line-height: 25px;
+  font-size: calc(17px * var(--vv-text-scale, 1));
+  line-height: calc(25px * var(--vv-text-scale, 1));
   color: var(--vv-ink);
 }
 
 vv-doc-guide-view .dg-quote .who {
   display: block;
   margin-top: 6px;
-  font-size: 12px;
+  font-size: calc(12px * var(--vv-text-scale, 1));
   color: var(--vv-ink-2);
 }
 
@@ -262,8 +262,8 @@ vv-doc-guide-view .dg-hist li {
   gap: 10px;
   align-items: start;
   padding: 6px 0;
-  font-size: 13px;
-  line-height: 19px;
+  font-size: calc(13px * var(--vv-text-scale, 1));
+  line-height: calc(19px * var(--vv-text-scale, 1));
 }
 
 vv-doc-guide-view .dg-hist li i {
@@ -284,7 +284,7 @@ vv-doc-guide-view .dg-hist li i[data-done] {
 
 vv-doc-guide-view .dg-hist small {
   display: block;
-  font-size: 12px;
+  font-size: calc(12px * var(--vv-text-scale, 1));
   color: var(--vv-ink-3);
 }
 

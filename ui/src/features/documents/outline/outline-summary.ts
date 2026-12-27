@@ -31,9 +31,9 @@ import { DocRuns } from '../doc-prose';
   styles: `
     vv-outline-summary { display: flex; flex-direction: column; flex: 1; min-width: 0; }
     vv-outline-summary .de-say { display: block; flex: 1; width: 100%; margin: 0; padding: 0; border: 0; background: none; text-align: left; font: inherit; color: inherit; cursor: text; }
-    vv-outline-summary .de-say p { margin: 0; font-family: var(--vv-font-prose); font-size: 13px; line-height: 19px; color: var(--vv-ink-2); border-radius: 4px; }
+    vv-outline-summary .de-say p { margin: 0; font-family: var(--vv-font-prose); font-size: calc(13px * var(--vv-text-scale, 1)); line-height: calc(19px * var(--vv-text-scale, 1)); color: var(--vv-ink-2); border-radius: 4px; }
     vv-outline-summary .de-say[data-empty] p { color: var(--vv-ink-3); }
-    vv-outline-summary .de-field { flex: 1; width: 100%; box-sizing: border-box; min-height: 62px; border: 0; outline: 0; resize: none; padding: 0; background: transparent; font-family: var(--vv-font-prose); font-size: 13px; line-height: 19px; color: var(--vv-ink); field-sizing: content; }
+    vv-outline-summary .de-field { flex: 1; width: 100%; box-sizing: border-box; min-height: calc(62px * var(--vv-text-scale, 1)); border: 0; outline: 0; resize: none; padding: 0; background: transparent; font-family: var(--vv-font-prose); font-size: calc(13px * var(--vv-text-scale, 1)); line-height: calc(19px * var(--vv-text-scale, 1)); color: var(--vv-ink); field-sizing: content; }
   `,
 })
 export class OutlineSummary {

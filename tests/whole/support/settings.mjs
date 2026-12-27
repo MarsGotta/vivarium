@@ -73,6 +73,21 @@ export async function press(browser, group, label) {
 }
 
 /** How the editor shows its text now: its typeface, its size and the width of its column. */
+/** The size of the text as Ajustes shows it, in percent. */
+export const zoomShown = (browser) => browser.execute(() => Number(document.querySelector('vv-appearance-settings ki-slider').value));
+
+/** Moves the thumb of «Tamaño» with the arrow keys, one step of 10 % each, as many presses as it takes, in a row. */
+export async function zoomTo(browser, percent) {
+  await browser.execute((percent) => {
+    const slider = document.querySelector('vv-appearance-settings ki-slider');
+    const steps = (percent - Number(slider.value)) / 10;
+    const thumb = slider.shadowRoot.querySelector('[part~="thumb"]');
+    thumb.focus();
+    const key = steps > 0 ? 'ArrowRight' : 'ArrowLeft';
+    for (let press = 0; press < Math.abs(steps); press++) thumb.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true }));
+  }, percent);
+}
+
 export function editorText(browser) {
   return browser.execute(() => {
     const prose = getComputedStyle(document.querySelector('.ProseMirror'));

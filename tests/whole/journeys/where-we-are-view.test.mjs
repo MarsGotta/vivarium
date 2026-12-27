@@ -1,15 +1,16 @@
-// gdd:where-view-1 where-view-2 where-view-3 where-view-4
+// gdd:where-view-1 where-view-2 where-view-3 where-view-4 where-view-5
 // «Dónde estamos» as a view (features/where-we-are-view.feature): each test prepares Tidewater as tests/whole/support/where-we-are.mjs
 // describes it, starts the debug build with the clock at Tuesday 15 December 2026 at 10:00, opens Cuaderno › Dónde estamos and
 // reads what the author sees.
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { at, touch } from '../support/resume.mjs';
 import { removeSpace, snapshotDiff } from '../support/space.mjs';
 import { eventually, page } from '../support/ui.mjs';
-import { CLOSE_NOTE, LOOSE_LINE, WORK, authorFiles, inWhere, openWhere, readView, whereSpace } from '../support/where-we-are.mjs';
+import { CLOSE_NOTE, LOOSE_LINE, TODAY_PART, WORK, authorFiles, inWhere, openWhere, readView, whereSpace } from '../support/where-we-are.mjs';
 
 const inSpace = async (run, decisions = {}) => {
   const space = whereSpace();
@@ -64,6 +65,22 @@ test('where-view-1 · every row of DocDonde shows, computed from the work on the
     await sleep(1500);
     assert.equal(snapshotDiff(before, authorFiles(space)), '', 'where-view-1: opening the view changed a file');
   }));
+
+test('where-view-5 · «Hoy toca» does not repeat who tells the part when its title already says it', async () => {
+  const space = whereSpace();
+  const file = path.join(space, WORK, TODAY_PART);
+  try {
+    writeFileSync(file, readFileSync(file, 'utf8').replace('x-vivarium-level: part\n', 'x-vivarium-level: part\ntitle: La cena de Iris\n'));
+    touch(space, `${WORK}/${TODAY_PART}`, at(14, 23, 50));
+    await inWhere(space, async ({ browser }) => {
+      const { next } = await openWhere(browser);
+      assert.match(next, /La cena de Iris/, 'where-view-5: the part');
+      assert.equal(next.split('Iris').length, 2, `where-view-5: «${next}» says Iris once`);
+    });
+  } finally {
+    removeSpace(space);
+  }
+});
 
 test('where-view-2 · «Seguir escribiendo» opens the part to write today, and the view gives way to it', () =>
   inSpace(async ({ browser }) => {

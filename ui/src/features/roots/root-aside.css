@@ -19,7 +19,7 @@ h2 {
   flex-direction: column;
   gap: 6px;
   font-size: var(--vv-text-ui);
-  line-height: 20px;
+  line-height: calc(20px * var(--vv-text-scale, 1));
 }
 
 .after {

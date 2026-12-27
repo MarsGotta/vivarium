@@ -47,9 +47,9 @@ import { InPlace } from './in-place';
     :host { display: block; }
     .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
     .card { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px; }
-    .card h3 { margin: 0; font-size: 14px; line-height: 19px; font-weight: 600; }
-    .card p { margin: 0; font-family: var(--vv-font-prose); font-size: 14px; line-height: 21px; color: var(--vv-ink-2); }
-    .card footer { margin-top: auto; display: flex; align-items: center; gap: 6px; padding-top: 6px; font-size: 11px; color: var(--vv-ink-3); }
+    .card h3 { margin: 0; font-size: calc(14px * var(--vv-text-scale, 1)); line-height: calc(19px * var(--vv-text-scale, 1)); font-weight: 600; }
+    .card p { margin: 0; font-family: var(--vv-font-prose); font-size: calc(14px * var(--vv-text-scale, 1)); line-height: calc(21px * var(--vv-text-scale, 1)); color: var(--vv-ink-2); }
+    .card footer { margin-top: auto; display: flex; align-items: center; gap: 6px; padding-top: 6px; font-size: calc(11px * var(--vv-text-scale, 1)); color: var(--vv-ink-3); }
     .ok { display: inline-flex; align-items: center; gap: 4px; color: var(--vv-moss); font-weight: 500; }
     .ok ki-icon { width: 12px; height: 12px; }
   `,

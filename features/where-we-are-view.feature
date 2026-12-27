@@ -43,3 +43,9 @@ Feature: «Dónde estamos» as a view
     When the author opens Cuaderno › Dónde estamos
     Then «Notas» holds «Una línea suelta que nadie ha marcado.» after the other paragraphs, in the order of the file
     And the dated paragraph used as the close note is not under «Notas»
+
+  @brief:where-we-are-view @id:where-view-5
+  Scenario: «Hoy toca» does not repeat who tells the part when its title already says it
+    Given the part to write today is titled «La cena de Iris» and Iris tells it
+    When the author opens Cuaderno › Dónde estamos
+    Then «Hoy toca» says «Iris» once

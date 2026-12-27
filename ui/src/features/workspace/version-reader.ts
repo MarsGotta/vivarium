@@ -89,8 +89,8 @@ import { Waits } from '../../shared/waits';
 h1 {
   margin: 0;
   font-family: var(--vv-font-prose);
-  font-size: 32px;
-  line-height: 40px;
+  font-size: calc(32px * var(--vv-text-scale, 1));
+  line-height: calc(40px * var(--vv-text-scale, 1));
   font-weight: 500;
   letter-spacing: -0.01em;
 }

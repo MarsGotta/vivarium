@@ -29,12 +29,8 @@
   </div>
   <div class="line">
     <span class="line-label">{{ copy.size }}</span>
-    <div class="seg" role="group" [attr.aria-label]="copy.size">
-      @for (size of sizes; track size) {
-        <button type="button" [attr.aria-pressed]="text.choice().size === size"
-          (click)="text.chooseSize(size)">{{ size }}</button>
-      }
-    </div>
+    <ki-slider class="zoom" [label]="copy.size" format="percent" [min]="zoom.min" [max]="zoom.max" [step]="zoom.step" [value]="chosenZoom()"
+      (input)="chooseZoom($event)" />
   </div>
   @if (appearance.failed()) {
     <p class="vv-meta" role="status">{{ copy.failed }}</p>

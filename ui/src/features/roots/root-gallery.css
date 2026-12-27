@@ -23,7 +23,7 @@
 
 h3 {
   margin: 0;
-  font-size: 11px;
+  font-size: calc(11px * var(--vv-text-scale, 1));
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -107,8 +107,8 @@ h3 {
   background: transparent;
   color: var(--vv-ink-2);
   font: inherit;
-  font-size: 12px;
-  line-height: 18px;
+  font-size: calc(12px * var(--vv-text-scale, 1));
+  line-height: calc(18px * var(--vv-text-scale, 1));
   text-overflow: ellipsis;
   caret-color: var(--vv-moss);
 }
