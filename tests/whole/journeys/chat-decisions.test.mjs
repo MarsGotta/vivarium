@@ -25,11 +25,15 @@ const shownCard = (browser) => browser.execute(() => {
   };
 });
 
-const pressInChatCard = (browser, label) => browser.execute((text) => {
+/** Presses a button of the card once it can be pressed: it is off while the last answer to the card is still being kept. */
+const pressInChatCard = (browser, label) => eventually(() => browser.execute((text) => {
   const button = [...document.querySelectorAll('vv-chat-proposal ki-button')].find((item) => item.textContent.trim() === text);
   if (!button) throw new Error(`no button ${text} on the card`);
-  button.shadowRoot.querySelector('button').click();
-}, label);
+  const inner = button.shadowRoot.querySelector('button');
+  if (button.disabled || inner.disabled) return false;
+  inner.click();
+  return true;
+}, label), Boolean, { message: `«${label}» ready on the card` });
 
 /** The card the conversation keeps, as the engine wrote it. */
 function keptCard(space) {
