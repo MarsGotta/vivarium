@@ -154,6 +154,7 @@ pub use legacy::{
 };
 pub use markdown_context::{
     LinkRepairs, markdown_links, markdown_prose, says_more_than_its_links, unlink,
+    with_inline_links,
 };
 pub use media::{
     MAX_MEDIA_BYTES, MediaKind, MediaLine, Refusal as MediaRefusal, assets_folder,

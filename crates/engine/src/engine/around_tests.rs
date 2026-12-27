@@ -169,6 +169,42 @@ fn a_task_is_given_the_notes_on_its_part_and_the_tone() -> Test {
 }
 
 #[test]
+fn the_working_notes_on_a_part_come_with_the_sections_inside_them() -> Test {
+    let work = told()?;
+    work.write(
+        NOTES,
+        "## Capítulo 5 · Parte (I)\n\nInventado: el gasóleo.\n\n### Continuidad\n\nHuele a frío.\n\n## Capítulo 5 · Parte (II)\n\nQue la toque ella.\n\n### Continuidad\n\nLa cuerda está rota.\n\n#### La cuerda\n\nEs de cáñamo.\n\n## Otras\n\nNada de esto.\n",
+    )?;
+    let notes = &pack(&work, "write")?["partNotes"];
+    let text = notes["text"].as_str().unwrap_or_default();
+    for said in [
+        "Que la toque ella.",
+        "La cuerda está rota.",
+        "Es de cáñamo.",
+    ] {
+        assert!(text.contains(said), "{said}: {notes}");
+    }
+    for other in ["gasóleo", "Huele a frío", "Nada de esto"] {
+        assert!(!text.contains(other), "{other}: {notes}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_root_tells_of_the_part_when_its_link_has_the_destination_elsewhere() -> Test {
+    let work = told()?;
+    work.write(
+        ARC,
+        "---\ntype: Object\ntitle: La campana\n---\n\nSuena a las diez. En [la parte II][p2] la toca Iris.\n\n[p2]: ../../branches/ep3-harvest-festival/ch-05-iris/part-2.md\n",
+    )?;
+    let told = pack(&work, "write")?["roots"]["tellOfThisPart"].clone();
+    let lines = told.as_array().into_iter().flatten();
+    let texts: Vec<_> = lines.filter_map(|line| line["text"].as_str()).collect();
+    assert!(texts.contains(&"En la parte II la toca Iris."), "{told}");
+    Ok(())
+}
+
+#[test]
 fn a_note_on_the_part_goes_whole_and_before_the_rest_while_there_is_room() -> Test {
     let work = told()?;
     let entry = |kind: &str, title: &str, text: &str| {
@@ -309,5 +345,21 @@ fn search_reaches_the_notebook_the_documents_and_the_working_notes() -> Test {
     )?;
     let kept = ask(&chat, "search_work", &json!({ "words": "cabrestante" }))?;
     assert_eq!(kept["total"], 0, "{kept}");
+    Ok(())
+}
+
+#[test]
+fn a_decision_that_is_still_a_root_is_found_once() -> Test {
+    let work = told()?;
+    work.write(
+        "roots/decisions/boza.md",
+        "---\ntype: Decision\ntitle: La boza\n---\n\nLa boza es de esparto.\n",
+    )?;
+    let chat = work.chat(PART_2)?;
+    for place in ["all", "roots", "notebook"] {
+        let asked = json!({ "words": "esparto", "in": place });
+        let found = ask(&chat, "search_work", &asked)?;
+        assert_eq!(found["total"], 1, "{place}: {found}");
+    }
     Ok(())
 }

@@ -1,5 +1,7 @@
 //! Read-only CommonMark text and links for review context.
 
+use std::ops::Range;
+
 use pulldown_cmark::{Event, LinkType, Parser, Tag, TagEnd};
 
 use crate::{BlockKind, Document};
@@ -52,35 +54,77 @@ pub fn says_more_than_its_links(markdown: &str) -> bool {
 /// `markdown` with every link whose destination `stays` refuses left as the words it shows.
 #[must_use]
 pub fn unlink(markdown: &str, stays: impl Fn(&str) -> bool) -> String {
-    let mut gone: Vec<(std::ops::Range<usize>, std::ops::Range<usize>)> = Vec::new();
-    let mut open: Option<(std::ops::Range<usize>, Option<std::ops::Range<usize>>)> = None;
+    let mut out = markdown.to_owned();
+    for link in written_links(markdown).into_iter().rev() {
+        if !stays(&link.to) {
+            out.replace_range(link.span, &markdown[link.words]);
+        }
+    }
+    out
+}
+
+/// `markdown` with every link whose destination is written elsewhere (`[words][name]`) carrying it, so
+/// that a sentence taken from it keeps where its links go.
+#[must_use]
+pub fn with_inline_links(markdown: &str) -> String {
+    let mut out = markdown.to_owned();
+    for link in written_links(markdown).into_iter().rev() {
+        if !link.carries_it && !link.to.contains(['<', '>', '\n']) {
+            let words = &markdown[link.words];
+            out.replace_range(link.span, &format!("[{words}](<{}>)", link.to));
+        }
+    }
+    out
+}
+
+/// A link as it is written.
+struct WrittenLink {
+    to: String,
+    /// Whether its destination is written in the link itself.
+    carries_it: bool,
+    span: Range<usize>,
+    /// The words it shows; empty when it shows none.
+    words: Range<usize>,
+}
+
+fn written_links(markdown: &str) -> Vec<WrittenLink> {
+    let mut found: Vec<WrittenLink> = Vec::new();
+    let mut open = false;
     for (event, span) in Parser::new(markdown).into_offset_iter() {
         match event {
-            Event::Start(Tag::Link { dest_url, .. }) if !stays(&dest_url) => {
-                open = Some((span, None));
+            Event::Start(Tag::Link {
+                link_type,
+                dest_url,
+                ..
+            }) => {
+                open = true;
+                // The parser leaves the empty brackets of `[words][]` out of the link.
+                let brackets = link_type == LinkType::Collapsed
+                    && !markdown[span.clone()].ends_with("[]")
+                    && markdown[span.end..].starts_with("[]");
+                found.push(WrittenLink {
+                    to: dest_url.into_string(),
+                    carries_it: matches!(
+                        link_type,
+                        LinkType::Inline | LinkType::Autolink | LinkType::Email
+                    ),
+                    words: span.start..span.start,
+                    span: span.start..span.end + if brackets { 2 } else { 0 },
+                });
             }
-            Event::End(TagEnd::Link) => {
-                if let Some((link, words)) = open.take() {
-                    let words = words.unwrap_or(link.start..link.start);
-                    gone.push((link, words));
-                }
-            }
+            Event::End(TagEnd::Link) => open = false,
             _ => {
-                if let Some((_, words)) = &mut open {
-                    let start = words.as_ref().map_or(span.start, |found| found.start);
-                    let end = words
-                        .as_ref()
-                        .map_or(span.end, |found| found.end.max(span.end));
-                    *words = Some(start.min(span.start)..end);
+                if let Some(link) = found.last_mut().filter(|_| open) {
+                    link.words = if link.words.is_empty() {
+                        span
+                    } else {
+                        link.words.start.min(span.start)..link.words.end.max(span.end)
+                    };
                 }
             }
         }
     }
-    let mut out = markdown.to_owned();
-    for (link, words) in gone.into_iter().rev() {
-        out.replace_range(link, &markdown[words]);
-    }
-    out
+    found
 }
 
 impl Document {
@@ -191,7 +235,7 @@ impl Document {
 
 #[cfg(test)]
 mod tests {
-    use super::{markdown_prose, unlink};
+    use super::{markdown_prose, unlink, with_inline_links};
 
     #[test]
     fn a_refused_link_is_left_as_its_words_and_every_other_byte_stays() {
@@ -200,6 +244,15 @@ mod tests {
         assert_eq!(
             unlink(source, |target| target == "nora.md"),
             "Ve a **la** torre y a [Nora](nora.md),  `[x](torre.md)`."
+        );
+    }
+
+    #[test]
+    fn a_link_with_its_destination_elsewhere_carries_it_and_every_other_byte_stays() {
+        let source = "En [la **parte** II][p2], [aquí][] y [el faro](faro.md) toca [Iris]. `[aquí]` [no]\n\n[p2]: ../b/part-2.md \"Título\"\n[aquí]: <a b.md>\n[iris]: iris.md\n";
+        assert_eq!(
+            with_inline_links(source),
+            "En [la **parte** II](<../b/part-2.md>), [aquí](<a b.md>) y [el faro](faro.md) toca [Iris](<iris.md>). `[aquí]` [no]\n\n[p2]: ../b/part-2.md \"Título\"\n[aquí]: <a b.md>\n[iris]: iris.md\n"
         );
     }
 

@@ -9,7 +9,9 @@ use std::{
 };
 
 use serde_json::{Value, json};
-use vivarium_core::{Document, markdown_links, markdown_prose, says_more_than_its_links, split};
+use vivarium_core::{
+    Document, markdown_links, markdown_prose, says_more_than_its_links, split, with_inline_links,
+};
 
 use super::documents::notes_path;
 use super::facts::BranchFact;
@@ -132,7 +134,7 @@ fn told_of(ctx: &Ctx<'_>, facts: &[BranchFact], at: usize) -> Vec<Told> {
             continue;
         }
         let source = roots::for_the_model(&root.source);
-        let document = Document::parse(split(&source).body.to_owned());
+        let document = Document::parse(with_inline_links(split(&source).body));
         for block in document.blocks() {
             let paragraph = document.text_of(block);
             for wanted in std::iter::once(own).chain(around) {
@@ -284,7 +286,8 @@ fn linked_note(entry: &NotebookEntry, room: &mut usize) -> Value {
     json!({ "id": entry.id, "title": entry.title, "begins": begins })
 }
 
-/// The sections of the working notes kept beside the plan that are about the branch at `at`.
+/// The sections of the working notes kept beside the plan that are about the branch at `at`, each with
+/// the ones inside it.
 fn beside_the_plan(ctx: &Ctx<'_>, facts: &[BranchFact], at: usize) -> Value {
     let plan = facts[at].plan.as_deref();
     let Some(path) = plan.and_then(notes_path) else {
@@ -295,12 +298,14 @@ fn beside_the_plan(ctx: &Ctx<'_>, facts: &[BranchFact], at: usize) -> Value {
     };
     let naming = Naming::of(facts, at);
     let mut kept = Vec::new();
-    let mut on_it = false;
+    let mut on_it: Option<usize> = None;
     for line in text.lines() {
-        if line.starts_with('#') {
-            on_it = naming.is_in(line.trim_start_matches(['#', ' ']));
+        let title = line.trim_start_matches('#');
+        let depth = line.len() - title.len();
+        if depth > 0 && on_it.is_none_or(|section| depth <= section) {
+            on_it = naming.is_in(title).then_some(depth);
         }
-        if on_it {
+        if on_it.is_some() {
             kept.push(line);
         }
     }

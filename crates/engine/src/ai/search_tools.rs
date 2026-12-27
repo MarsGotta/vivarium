@@ -91,6 +91,19 @@ impl Looking {
             });
         }
     }
+
+    /// A decision still kept among the roots is an entry of the notebook too: what both give is left once.
+    fn once(&mut self) {
+        let place = |hit: &Hit| (hit.found["id"].clone(), hit.found["text"].clone());
+        let roots: Vec<_> = self
+            .hits
+            .iter()
+            .filter(|hit| hit.found["kind"] == "root")
+            .map(place)
+            .collect();
+        self.hits
+            .retain(|hit| hit.found["kind"] != "notebook" || !roots.contains(&place(hit)));
+    }
 }
 
 pub(super) fn call(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
@@ -157,6 +170,7 @@ fn search_all(
             ] {
                 search_all(server, work, &place, looking)?;
             }
+            looking.once();
         }
     }
     Ok(())
