@@ -5,6 +5,7 @@
 //! the full texts stay behind `read_branch` and `read_root`. Nothing here writes, and what the agents
 //! conclude from it stays a proposal.
 
+mod around;
 mod canon;
 mod checks;
 mod craft;
@@ -13,6 +14,7 @@ mod documents;
 mod facts;
 mod functions;
 mod knowledge;
+mod naming;
 mod notebook;
 mod pack;
 mod scenes;
@@ -132,28 +134,14 @@ impl<'a> Ctx<'a> {
     }
 }
 
-#[derive(Deserialize, JsonSchema, PartialEq)]
-#[serde(rename_all = "lowercase")]
-enum DocumentName {
-    Tone,
-    Seed,
-    Outline,
-    Plan,
-}
-
-#[derive(Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-struct WorkDocument {
-    /// tone, seed (the Semilla or Zeed), outline (the Escaleta) or plan (the plan of the current
-    /// episode). Leave it out to read all of them.
-    document: Option<DocumentName>,
-}
-
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct NotebookArgs {
-    /// The kind of entry to read: decision, revision or a kind the kit adds. Leave it out for all of them.
+    /// The kind of entry to list: decision, revision, note or a kind the kit adds. Leave it out for the
+    /// newest of each.
     kind: Option<String>,
+    /// The id of one entry, as a list, search_work or read_decisions gives it: that entry whole.
+    id: Option<String>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -284,8 +272,8 @@ pub(super) fn context_tools() -> Option<Vec<Tool>> {
         ),
         read_tool(
             READ_WORK_DOCUMENT,
-            "Use this for what the author planned: the tone (keep to its dials, when it writes them, in what you propose), the Semilla or Zeed, the outline (Escaleta) and the plan around the current part. Takes an optional document: tone, seed, outline or plan.",
-            schema::<WorkDocument>()?,
+            "Use this for what the author planned: the tone (keep to its dials, when it writes them, in what you propose), the Semilla or Zeed, the outline (Escaleta), the plan around a part and the author's working notes beside that plan. Takes an optional document (tone, seed, outline, plan or notes), which then comes whole, and for the plan and the notes an optional branch.",
+            schema::<documents::WorkDocument>()?,
         ),
         read_tool(
             READ_KNOWLEDGE,
@@ -299,7 +287,7 @@ pub(super) fn context_tools() -> Option<Vec<Tool>> {
         ),
         read_tool(
             READ_NOTEBOOK,
-            "Use this for the author's own notes on the work: the decisions taken, the dated notes on revisions of its parts, loose notes that decide nothing and whatever else the kit keeps there, such as who knows what. Newest first. Takes an optional kind to read only one.",
+            "Use this for the author's own notes on the work: the decisions taken, the dated notes on revisions of its parts, loose notes that decide nothing and whatever else the kit keeps there, such as who knows what. Newest first, each with how it begins. Takes an optional kind to list every entry of it, or the id of one entry to read it whole: do that before you rely on one.",
             schema::<NotebookArgs>()?,
         ),
         read_tool(
@@ -449,14 +437,17 @@ fn with_arguments(
 ) -> Result<serde_json::Value, String> {
     match name {
         READ_NOTEBOOK => parse::<NotebookArgs>(arguments)
-            .map_err(|_| "read_notebook takes an optional kind".to_owned())
-            .and_then(|asked| notebook::read(ctx, asked.kind.as_deref())),
+            .map_err(|_| "read_notebook takes an optional kind, or the id of one entry".to_owned())
+            .and_then(|asked| notebook::read(ctx, asked.kind.as_deref(), asked.id.as_deref())),
         READ_CHARACTER_FUNCTIONS => parse::<FunctionArgs>(arguments)
             .map_err(|_| "read_character_functions takes an optional character root id".to_owned())
             .and_then(|asked| functions::read(ctx, asked.character.as_deref())),
-        READ_WORK_DOCUMENT => parse::<WorkDocument>(arguments)
-            .map_err(|_| "read_work_document takes tone, seed, outline or plan".to_owned())
-            .and_then(|asked| documents::read(ctx, asked.document.as_ref())),
+        READ_WORK_DOCUMENT => parse::<documents::WorkDocument>(arguments)
+            .map_err(|_| {
+                "read_work_document takes tone, seed, outline, plan or notes, and a branch"
+                    .to_owned()
+            })
+            .and_then(|asked| documents::read(ctx, &asked)),
         READ_KNOWLEDGE => parse::<KnowledgeArgs>(arguments)
             .map_err(|_| "read_knowledge takes a branch, a root or a scene".to_owned())
             .and_then(|asked| match (&asked.scene, asked.index) {
@@ -602,6 +593,14 @@ fn offset_of(now: &str) -> i32 {
 }
 
 /// The first `limit` characters of `text`, and whether it was longer.
+/// `text` in at most `limit` characters, with a mark where it was cut.
+pub(super) fn shortened(text: &str, limit: usize) -> String {
+    match clip(text, limit) {
+        (text, false) => text,
+        (text, true) => format!("{}…", text.trim_end()),
+    }
+}
+
 pub(super) fn clip(text: &str, limit: usize) -> (String, bool) {
     let mut chars = text.chars();
     let kept: String = chars.by_ref().take(limit).collect();

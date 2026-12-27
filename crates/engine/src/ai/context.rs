@@ -199,7 +199,7 @@ fn fenced<'a>(sections: impl Iterator<Item = &'a Section>) -> String {
 }
 
 /// What each piece of the context is, said to the model.
-const TITLES: [(&str, &str); 15] = [
+const TITLES: [(&str, &str); 19] = [
     ("part", "Where the part stands, and its scenes"),
     ("episodePlan", "The plan around the part"),
     ("outline", "What the outline says of it"),
@@ -224,6 +224,13 @@ const TITLES: [(&str, &str); 15] = [
     ("sceneChecks", "The warnings about the scenes"),
     ("setups", "What was planted and paid"),
     ("characterFunctions", "What each one moves"),
+    (
+        "roots",
+        "Who and what the part names, how they stand to each other, and what the roots tell of this part",
+    ),
+    ("tone", "The author's tone for the work"),
+    ("seed", "What the work is about"),
+    ("partNotes", "The author's working notes on the part"),
 ];
 
 fn title(name: &str) -> &str {

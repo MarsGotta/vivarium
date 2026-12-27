@@ -1,6 +1,8 @@
 //! `read_timeline` and the open threads of `read_story_state`: the story's events in story time and
 //! what the story has opened and not closed, from the files alone.
 
+use std::collections::BTreeSet;
+
 use serde_json::{Value, json};
 
 use super::Ctx;
@@ -10,7 +12,7 @@ use crate::index::{Placement, ThreadState, Timeline, TimelineEvent, read_timelin
 
 const MAX_EVENTS: usize = 60;
 const MAX_TOLD_IN: usize = 6;
-const MAX_THREADS: usize = 12;
+const MAX_THREADS: usize = 40;
 const WORDS_CHARS: usize = 160;
 const MAX_SCENES: usize = 80;
 
@@ -106,14 +108,39 @@ fn event_json(found: &Timeline, event: &TimelineEvent) -> Value {
 
 /// The threads the story has opened and not closed or given up, for `read_story_state`.
 pub(super) fn open_threads(ctx: &Ctx<'_>) -> Value {
+    open_and_waiting(ctx).0
+}
+
+/// The open threads, and the ids of all that were planted and have not come back; none when the work's kit has no
+/// threads to say it of.
+pub(super) fn open_and_waiting(ctx: &Ctx<'_>) -> (Value, Option<BTreeSet<String>>) {
     let Ok(found) = timeline(ctx) else {
-        return json!({ "open": [], "openTotal": 0 });
+        return (json!({ "open": [], "openTotal": 0 }), None);
     };
-    let open = found
+    let waiting = found
+        .threads
+        .iter()
+        .filter(|thread| thread.waiting)
+        .map(|thread| thread.root.id.clone())
+        .collect();
+    (open_json(ctx, &found), found.supported.then_some(waiting))
+}
+
+fn open_json(ctx: &Ctx<'_>, found: &Timeline) -> Value {
+    let mut open = found
         .threads
         .iter()
         .filter(|thread| thread.state == ThreadState::Open)
         .collect::<Vec<_>>();
+    // The ones the author wrote a question or an end for, before what only comes back now and then.
+    open.sort_by_key(|thread| thread.opened.is_none() && thread.closes.is_none());
+    let nodes = crate::tree::scan_open(ctx.work, &ctx.server.kit);
+    // «Parte (I)» is the name of many: the place says which.
+    let place = |at: usize| {
+        let id = &found.parts.get(at)?.id;
+        let at = nodes.iter().position(|node| node.id == *id)?;
+        Some(crate::tree::short_label(&nodes, at))
+    };
     let listed = open
         .iter()
         .take(MAX_THREADS)
@@ -121,7 +148,7 @@ pub(super) fn open_threads(ctx: &Ctx<'_>) -> Value {
             json!({
                 "id": thread.root.id, "name": thread.root.name, "state": "open",
                 "opened": thread.opened.as_deref().map(|words| clip(words, WORDS_CHARS).0),
-                "plantedIn": thread.planted_in,
+                "plantedIn": thread.start.and_then(place).or_else(|| thread.planted_in.clone()),
                 "plantedInDraft": thread.start
                     .and_then(|at| found.parts.get(at))
                     .is_some_and(|part| part.draft),

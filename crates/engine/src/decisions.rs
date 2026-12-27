@@ -20,7 +20,7 @@ use crate::store::Directory;
 use crate::tree;
 
 /// The work's documents that can tell a version of the story.
-const DOCUMENTS: [&str; 4] = ["zeed.md", "tone.md", "outline.md", "where-we-are.md"];
+pub(crate) const DOCUMENTS: [&str; 4] = ["zeed.md", "tone.md", "outline.md", "where-we-are.md"];
 
 /// A decision about the plot, as its root says it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -49,6 +49,9 @@ pub struct PlotDecision {
     /// The entry's text, which the interface asks of the notebook.
     #[serde(skip)]
     pub text: String,
+    /// The branch it is linked to, when it is linked to one.
+    #[serde(skip)]
+    pub about: Option<String>,
 }
 
 /// What kind of document a place is.
@@ -141,6 +144,7 @@ impl From<NotebookEntry> for PlotDecision {
             kept: entry.kept,
             retired: entry.retired,
             text: entry.text,
+            about: entry.about,
         }
     }
 }

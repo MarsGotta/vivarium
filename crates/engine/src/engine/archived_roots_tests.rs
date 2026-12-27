@@ -190,6 +190,32 @@ fn the_roots_reader_takes_the_notes_as_roots_of_their_types_and_nothing_is_left_
 }
 
 #[test]
+fn a_note_a_root_already_names_as_its_source_is_not_offered_again() -> Test {
+    let (_space, engine, work) = archived()?;
+    put(
+        &work,
+        "roots/references/el-bando-del-muelle.md",
+        "---\ntype: Reference\ntitle: El bando del muelle\nsources:\n  - resource: \"../../archive/grafo/grupos/las-gaviotas.md\"\n---\n\nSiempre llegan antes que la marea.\n",
+    )?;
+    put(
+        &work,
+        "notebook/notes/la-sal.md",
+        "---\ntype: Note\ntitle: La sal\nsources:\n  - resource: ../../archive/grafo/motivos/la-sal.md#uno\n---\n\nVuelve.\n",
+    )?;
+    let found = proposal(&engine)?.ok_or("no proposal")?;
+    let ids: Vec<_> = found.notes.iter().map(|note| note.id.as_str()).collect();
+    assert_eq!(ids, [TAKEN, CANONICAL]);
+    let receipt = engine.bring_archived_roots(WORK, &found.fingerprint)?;
+    assert_eq!(receipt.moved, ["roots/motifs/los-faroles.md"]);
+    assert!(work.join(GROUP).is_file() && work.join(MOTIF).is_file());
+    assert!(
+        proposal(&engine)?.is_none(),
+        "with every note in the roots there is nothing to say"
+    );
+    Ok(())
+}
+
+#[test]
 fn declining_hides_the_proposal_until_the_archive_changes() -> Test {
     let (_space, engine, work) = archived()?;
     let found = proposal(&engine)?.ok_or("no proposal")?;

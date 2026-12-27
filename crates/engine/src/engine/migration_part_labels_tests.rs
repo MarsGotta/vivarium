@@ -465,6 +465,42 @@ fn the_sections_of_a_file_of_relationships_are_each_pair_once_and_its_table_is_s
     Ok(())
 }
 
+const KNOWING: &str = "---\ntype: Relaciones\ntitle: \"Relaciones\"\n---\n\n# Relaciones\n\n## Las parejas\n\n### Lena y Saúl\n\nHermanos.\n\n## Quién sabe qué, hoy\n\n| Secreto | Lo saben | No lo saben |\n| --- | --- | --- |\n| La llave del faro | Lena, desde el capítulo 2. Se lo calla a Marta y Saúl | Marta; Saúl lo sospecha |\n| La carta del farero | Lena y Saúl | Marta |\n";
+
+#[test]
+fn a_cell_that_says_more_than_names_keeps_its_words_and_makes_nobody_know() -> Test {
+    let files = converted(&[
+        ("noria/biblia/07-apuntes.md", "# Apuntes\n"),
+        ("noria/biblia/12-relaciones.md", KNOWING),
+    ])?;
+    let key = text(&files, "noria/roots/secrets/la-llave-del-faro.md")?;
+    assert!(
+        !key.contains("known-by"),
+        "a sentence is not a list of who knows: {key}"
+    );
+    assert!(says(
+        &key,
+        &[
+            "**Lo saben.** Lena, desde el capítulo 2. Se lo calla a Marta y Saúl",
+            "**No lo saben.** Marta; Saúl lo sospecha",
+        ]
+    ));
+    let letter = text(&files, "noria/roots/secrets/la-carta-del-farero.md")?;
+    assert!(says(
+        &letter,
+        &[
+            "  - who: ../characters/lena-vidal.md\n    since: always\n",
+            "  - who: ../characters/saul-roca.md\n    since: always\n",
+            "x-vivarium-unknown-by:\n  - ../characters/marta-beltran.md\n",
+        ]
+    ));
+    assert!(
+        !letter.contains("**Lo saben.**"),
+        "what the fields say is not said twice: {letter}"
+    );
+    Ok(())
+}
+
 const RULES_GUIDE: &str = "# Noria: manuscrito\n\n## Reglas ya decididas\n\n| Regla | Decisión |\n| --- | --- |\n| Narrador | Tercera persona, desde Lena (decidido el 11 de diciembre de 2026) |\n| Agua | Motivo de firma |\n";
 
 #[test]
@@ -729,6 +765,8 @@ fn the_rows_of_who_knows_what_become_secret_roots_and_not_notebook_entries() -> 
         ),
         "{debt}"
     );
+    // «Marta» has no root here: Saúl is linked, and the author's list stays whole in the text.
+    assert!(debt.contains("**No lo saben.** Saúl y Marta"), "{debt}");
     assert!(!files.contains_key("noria/notebook/knowledge/la-deuda-de-la-barca.md"));
     Ok(())
 }

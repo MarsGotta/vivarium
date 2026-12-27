@@ -199,6 +199,10 @@ const WRITE: &[&str] = &[
     "voice",
     "canon",
     "sceneChecks",
+    "tone",
+    "partNotes",
+    "roots",
+    "whereWeAre",
 ];
 const REVIEW: &[&str] = &[
     "part",
@@ -212,6 +216,10 @@ const REVIEW: &[&str] = &[
     "voice",
     "canon",
     "sceneChecks",
+    "tone",
+    "partNotes",
+    "roots",
+    "whereWeAre",
 ];
 const PLAN: &[&str] = &[
     "part",
@@ -223,6 +231,11 @@ const PLAN: &[&str] = &[
     "previousPart",
     "characterFunctions",
     "setups",
+    "seed",
+    "tone",
+    "partNotes",
+    "roots",
+    "whereWeAre",
 ];
 const CLOSE: &[&str] = &[
     "part",
@@ -236,6 +249,8 @@ const CLOSE: &[&str] = &[
     "canon",
     "characterFunctions",
     "setups",
+    "partNotes",
+    "roots",
 ];
 const CHAT: &[&str] = &[
     "part",
@@ -250,6 +265,11 @@ const CHAT: &[&str] = &[
     "voice",
     "canon",
     "sceneChecks",
+    "seed",
+    "tone",
+    "partNotes",
+    "roots",
+    "whereWeAre",
 ];
 
 #[test]
@@ -577,18 +597,18 @@ fn a_pack_never_passes_its_cap_however_much_the_work_holds() -> Test {
     for task in ["write", "review", "plan", "close", "chat"] {
         let said = pack(&run, task, PART_2)?.to_string();
         assert!(
-            said.chars().count() <= 24_000,
+            said.chars().count() <= 56_000,
             "{task} is {} characters",
             said.chars().count()
         );
     }
     let write = pack(&run, "write", PART_2)?;
-    assert!(write["decisions"]["inForce"].as_array().map_or(0, Vec::len) <= 12);
+    assert!(write["decisions"]["inForce"].as_array().map_or(0, Vec::len) <= 14);
     assert!(
         write["decisions"]["avoidPhrases"]
             .as_array()
             .map_or(0, Vec::len)
-            <= 40
+            <= 100
     );
     assert!(write["preferences"]["rules"].as_array().map_or(0, Vec::len) <= 12);
     assert!(

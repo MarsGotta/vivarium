@@ -226,7 +226,8 @@ pub(crate) fn read_timeline(
 /// The branches that name each root, by the root's id.
 type Told = BTreeMap<String, BTreeSet<usize>>;
 
-/// The branches that name each event and thread, and the groups that name any of them.
+/// The branches that tell each event and thread, and the groups that tell any of them. A branch tells one when it
+/// names it, and when the root's own text links that branch: a thread is often called by a title no page says.
 fn told_in(
     directory: &Directory,
     cache: Option<&Cache>,
@@ -244,8 +245,7 @@ fn told_in(
         .collect();
     let mentions = Mentions::read_at(directory.clone(), Arc::new(RootNames::from_roots(names)))?;
     let named: BTreeSet<_> = roots.iter().map(|root| root.summary.id.as_str()).collect();
-    let mut told = Told::new();
-    let mut mentioned = BTreeSet::new();
+    let mut told = linked_in(sources, &named, scope);
     for (index, branch) in scope.branches.iter().enumerate() {
         let Some((_, edges)) = mentions.branch_edges(cache, &branch.id, None) else {
             continue;
@@ -255,10 +255,44 @@ fn told_in(
                 continue;
             }
             told.entry(edge.root.clone()).or_default().insert(index);
-            mentioned.extend(scope.owners[index]);
         }
     }
+    let mentioned = told
+        .values()
+        .flatten()
+        .filter_map(|&index| scope.owners[index])
+        .collect();
     Ok((told, mentioned))
+}
+
+/// The branches each root's own text links to. One with branches inside it (a chapter) holds no prose of its own, so
+/// linking it tells nothing.
+fn linked_in(
+    sources: &[crate::roots::RootSource],
+    named: &BTreeSet<&str>,
+    scope: &Scope<'_>,
+) -> Told {
+    let holding: BTreeSet<usize> = scope
+        .branches
+        .iter()
+        .filter_map(|node| node.parent)
+        .collect();
+    let mut told = Told::new();
+    for source in sources
+        .iter()
+        .filter(|source| named.contains(source.id.as_str()))
+    {
+        let parts: BTreeSet<usize> = source
+            .linked_files()
+            .iter()
+            .filter_map(|file| scope.positions.get(file.as_str()).copied())
+            .filter(|index| !holding.contains(index))
+            .collect();
+        if !parts.is_empty() {
+            told.insert(source.id.clone(), parts);
+        }
+    }
+    told
 }
 
 /// An event or a thread, read from its header.

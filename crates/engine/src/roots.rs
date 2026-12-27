@@ -15,9 +15,9 @@ pub(crate) use concepts::{OWN_FIELDS, folder_slug, proposed_root, root_slug};
 pub(crate) use concepts::{Searched, search_files};
 
 pub(crate) use concepts::{
-    DISMISSED_LINKS, HIDDEN_LINKS, LINKS, LinkChange, OpenRoot, RootGraph, RootSource, add_link,
-    agent_root, catalogue, change_link, change_relation_end, change_relation_label, create,
-    create_group, create_relation, create_text, delete, dismiss_suggestion, edit_text,
+    DISMISSED_LINKS, HIDDEN_LINKS, LINKS, LinkChange, OpenRoot, RootGraph, RootSource, TEXT_LINK,
+    add_link, agent_root, catalogue, change_link, change_relation_end, change_relation_label,
+    create, create_group, create_relation, create_text, delete, dismiss_suggestion, edit_text,
     hide_text_link, is_root_file, kept_back, kept_from_team, link_path, live_id, mentioned_ids,
     move_to_group, points_to, preparation_roots, preview, reference_path, relation_pairs, relative,
     removal, remove_link, reorder, repair_link, root_files, root_sources, sheet_value,

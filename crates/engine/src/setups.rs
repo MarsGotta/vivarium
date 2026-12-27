@@ -2,6 +2,8 @@
 //! back, with the quote and the place of the scene a gap stands in. Read from the roots that track
 //! return and the scenes of the parts; nothing is cached and nothing is written.
 
+use std::collections::BTreeSet;
+
 use serde::Serialize;
 use ts_rs::TS;
 use vivarium_core::{
@@ -76,12 +78,27 @@ fn standing(state: Option<&str>, config: &StoryConfig) -> Standing {
     }
 }
 
-/// The roots that track return, each with where the author says it stands.
-fn tracked_roots(
-    work: &Directory,
-    config: &StoryConfig,
-    types: &[RootType],
-) -> Vec<(Standing, RootSummary)> {
+/// A root that tracks return.
+struct Tracked {
+    /// Where the author says it stands.
+    standing: Standing,
+    root: RootSummary,
+    /// The files its own text links to.
+    linked: BTreeSet<String>,
+}
+
+impl Tracked {
+    /// Whether its own text links a part other than `spot`: the author says it is told there too, with other words.
+    fn told_beyond(&self, spot: &SetupSpot, records: &[PartRecord]) -> bool {
+        records
+            .iter()
+            .enumerate()
+            .any(|(part, record)| part != spot.part && self.linked.contains(&record.branch_id))
+    }
+}
+
+/// The roots that track return.
+fn tracked_roots(work: &Directory, config: &StoryConfig, types: &[RootType]) -> Vec<Tracked> {
     let tracked: Vec<&str> = types
         .iter()
         .filter(|kind| kind.tracks_return)
@@ -96,22 +113,22 @@ fn tracked_roots(
                 && !summary.malformed
                 && tracked.contains(&summary.type_id.as_str());
             let state = header.text(&config.thread_state).map(str::trim);
-            wanted.then(|| (standing(state, config), summary))
+            wanted.then(|| Tracked {
+                standing: standing(state, config),
+                root: summary,
+                linked: source.linked_files(),
+            })
         })
         .collect()
 }
 
 /// Where each root is named: the scenes of the parts, in the order they are told.
-fn spots_of(
-    records: &[PartRecord],
-    names: &RootNames,
-    roots: &[(Standing, RootSummary)],
-) -> Vec<Vec<SetupSpot>> {
+fn spots_of(records: &[PartRecord], names: &RootNames, roots: &[Tracked]) -> Vec<Vec<SetupSpot>> {
     let mut spots: Vec<Vec<SetupSpot>> = vec![Vec::new(); roots.len()];
     for (part, record) in records.iter().enumerate() {
         for (scene, record_scene) in record.scenes.iter().enumerate() {
             for hit in names.appearances(&record_scene.text) {
-                if let Some(at) = roots.iter().position(|(_, root)| root.id == hit.root) {
+                if let Some(at) = roots.iter().position(|tracked| tracked.root.id == hit.root) {
                     spots[at].push(SetupSpot { part, scene });
                 }
             }
@@ -161,16 +178,17 @@ pub(crate) fn read(work: &Directory, kit: &Kit, types: &[RootType]) -> StorySetu
         };
     };
     let roots = tracked_roots(work, &config, types);
-    let names = RootNames::from_roots(roots.iter().map(|(_, root)| root.clone()).collect());
+    let names = RootNames::from_roots(roots.iter().map(|tracked| tracked.root.clone()).collect());
     let records = read_parts(work, kit);
     let tracked: Vec<_> = roots
         .iter()
         .zip(spots_of(&records, &names, &roots))
-        .map(|((standing, _), spots)| (*standing, spots))
+        .map(|(tracked, spots)| (tracked.standing, spots))
         .collect();
     let items = setup_findings(&tracked, records.len())
         .iter()
-        .filter_map(|finding| item_of(finding, &roots[finding.root].1, &records, &names))
+        .filter(|finding| !roots[finding.root].told_beyond(&finding.at, &records))
+        .filter_map(|finding| item_of(finding, &roots[finding.root].root, &records, &names))
         .collect();
     StorySetups {
         supported: true,

@@ -20,14 +20,14 @@ const NOTE: &str = "roots/objects/note.md";
 const DIARY: &str = "roots/objects/diario.md";
 const BELL: &str = "roots/objects/campana.md";
 
-struct Tidewater {
+pub(super) struct Tidewater {
     space: tempfile::TempDir,
     engine: Engine,
 }
 
 impl Tidewater {
     /// The fixture with a published first part, a draft second one and a few more links.
-    fn new() -> Result<Self, Box<dyn std::error::Error>> {
+    pub(super) fn new() -> Result<Self, Box<dyn std::error::Error>> {
         let (space, engine) = tidewater(
             "Nora Vance bajó al muelle.\n\nOlía a gasóleo frío. Cuando la campana dio las diez, nadie se movió.\n\n![Nora en el muelle](part-1.assets/foto-secreta.png)\n",
             "Iris Calloway miró el faro apagado.\n",
@@ -55,12 +55,16 @@ impl Tidewater {
         self.space.path().join(WORK).join(relative)
     }
 
-    fn write(&self, relative: &str, source: &str) -> Test {
-        fs::write(self.path(relative), source)?;
+    pub(super) fn write(&self, relative: &str, source: &str) -> Test {
+        let path = self.path(relative);
+        if let Some(folder) = path.parent() {
+            fs::create_dir_all(folder)?;
+        }
+        fs::write(path, source)?;
         Ok(())
     }
 
-    fn change(&self, relative: &str, from: &str, to: &str) -> Test {
+    pub(super) fn change(&self, relative: &str, from: &str, to: &str) -> Test {
         let source = fs::read_to_string(self.path(relative))?;
         assert!(source.contains(from), "{relative} has no {from:?}");
         self.write(relative, &source.replacen(from, to, 1))
@@ -73,22 +77,22 @@ impl Tidewater {
             .ok_or("no serving work")?)
     }
 
-    fn chat(&self, branch: &str) -> Result<Vivarium, Box<dyn std::error::Error>> {
+    pub(super) fn chat(&self, branch: &str) -> Result<Vivarium, Box<dyn std::error::Error>> {
         Ok(self.server()?.chatting(branch, "turn").ok_or("no chat")?)
     }
 
-    fn review(&self, branch: &str) -> Result<Vivarium, Box<dyn std::error::Error>> {
+    pub(super) fn review(&self, branch: &str) -> Result<Vivarium, Box<dyn std::error::Error>> {
         Ok(self.server()?.reviewing(branch).ok_or("no review")?)
     }
 }
 
-fn said(server: &Vivarium, name: &str, arguments: &Value) -> (bool, String) {
+pub(super) fn said(server: &Vivarium, name: &str, arguments: &Value) -> (bool, String) {
     let object = arguments.as_object().cloned().unwrap_or_default();
     let result = server.try_tool(name, object);
     (result.is_error == Some(true), text(&result))
 }
 
-fn ask(
+pub(super) fn ask(
     server: &Vivarium,
     name: &str,
     arguments: &Value,
@@ -98,7 +102,7 @@ fn ask(
     Ok(serde_json::from_str(&answer)?)
 }
 
-fn ids<'a>(answer: &'a Value, list: &str) -> Vec<&'a str> {
+pub(super) fn ids<'a>(answer: &'a Value, list: &str) -> Vec<&'a str> {
     answer[list]
         .as_array()
         .into_iter()

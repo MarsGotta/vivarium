@@ -519,6 +519,30 @@ fn a_thread_paid_in_one_scene_with_no_earlier_planting_and_one_planted_and_never
 }
 
 #[test]
+fn a_thread_whose_own_text_links_another_part_is_told_there_too() -> Test {
+    let run = opened_with_roots()?;
+    threads_of_two_parts(&run)?;
+    let link = |part: &str| format!("[ahí](../../{part})");
+    for (slug, title, state, body) in [
+        ("llave", "La llave", "abierto", link(PART_2)),
+        ("carta", "La carta", "cerrado", link(PART_2)),
+    ] {
+        write(
+            &run,
+            &format!("roots/threads/{slug}.md"),
+            &format!(
+                "---\ntype: Thread\ntitle: {title}\nx-vivarium-state: {state}\n---\n\nVuelve {body}.\n"
+            ),
+        )?;
+    }
+    let found = run.engine.story_setups(WORK)?;
+    let names: Vec<_> = found.items.iter().map(|item| item.name.as_str()).collect();
+    // The key comes back in part 2 with other words; the letter links the very part that names it.
+    assert_eq!(names, ["La carta"]);
+    Ok(())
+}
+
+#[test]
 fn an_object_is_tracked_like_a_thread_and_the_agents_read_the_setups() -> Test {
     let run = opened_with_roots()?;
     write(

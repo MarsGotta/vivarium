@@ -43,6 +43,8 @@ pub use readings::{LastReading, ReadingDone, ReadingRequest};
 #[cfg(test)]
 mod archived_roots_tests;
 #[cfg(test)]
+mod around_tests;
+#[cfg(test)]
 mod bring_in_harness;
 #[cfg(test)]
 mod graph_search_tests;

@@ -4,8 +4,10 @@
 //! notes in `archive/`. When the author's kit knows the type, one proposal in Salud says so and lists them. Accepting moves each
 //! file to the kit's folder for its type, in one journalled step through the store, with its bytes as they are; only the `type`
 //! value changes, and only when it is not the kit's own name for the type («Grupo» becomes «Group»). Declining hides the
-//! proposal until the archive changes. The kit is data: nothing here knows a type by name.
+//! proposal until the archive changes. The kit is data: nothing here knows a type by name. A note that a root or a page of the
+//! notebook names among its sources was brought in already, whatever its file is called now: it is not offered.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -13,10 +15,14 @@ use ts_rs::TS;
 use vivarium_core::{RootHeader, normalize_name, split};
 
 use crate::error::EngineError;
+use crate::migration::nfc;
 use crate::payload::RootType;
+use crate::roots::{link_path, reference_path};
 use crate::store::{self, Change, Directory, Store};
 
 const ARCHIVE: &str = "archive";
+/// Where what was brought in lives, each file with its sources.
+const LIVE: [&str; 2] = ["roots", crate::notebook::FOLDER];
 /// Roots the author archived on purpose (a replaced profile) are not offered back.
 const ARCHIVED_ROOTS: &str = "archive/roots";
 pub(crate) const DISMISSED: &str = ".vivarium/archived-roots-dismissed.json";
@@ -98,10 +104,50 @@ struct Dismissed {
     fingerprint: String,
 }
 
-/// Every note of the archive with a root type of the kit, in path order.
+/// The files of the archive that the roots and the notebook name as their sources, in their composed form.
+fn brought(work: &Directory) -> BTreeSet<String> {
+    let mut files = Vec::new();
+    for folder in LIVE {
+        walk(work, Path::new(folder), &mut files);
+    }
+    files
+        .iter()
+        .flat_map(|file| sources_of(work, file))
+        .collect()
+}
+
+/// The files of the work one file names in its `sources`, when they are of the archive.
+fn sources_of(work: &Directory, file: &Path) -> Vec<String> {
+    let source = work
+        .read(file)
+        .ok()
+        .filter(|bytes| bytes.len() <= LONGEST)
+        .and_then(|bytes| String::from_utf8(bytes).ok());
+    let (Some(source), Some(from)) = (source, file.to_str()) else {
+        return Vec::new();
+    };
+    let Some(header) = RootHeader::read(split(&source).front) else {
+        return Vec::new();
+    };
+    header
+        .records("sources", &["resource".to_owned()])
+        .into_iter()
+        .filter_map(|row| row.into_iter().flatten().next().map(str::to_owned))
+        .filter_map(link_path)
+        .filter_map(|path| Some(nfc(reference_path(from, &path)?.to_str()?)))
+        .filter(|path| Path::new(path).starts_with(ARCHIVE))
+        .collect()
+}
+
+/// Every note of the archive with a root type of the kit that is not brought in yet, in path order.
 fn found(work: &Directory, types: &[RootType]) -> Vec<Found> {
     let mut files = Vec::new();
     walk(work, Path::new(ARCHIVE), &mut files);
+    let brought = brought(work);
+    files.retain(|file| {
+        file.to_str()
+            .is_none_or(|file| !brought.contains(&nfc(file)))
+    });
     files.sort();
     let mut taken: Vec<PathBuf> = Vec::new();
     let mut out = Vec::new();

@@ -360,6 +360,52 @@ mod tests {
     }
 
     #[test]
+    fn threads_4_a_thread_is_also_told_in_the_parts_its_own_text_links()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let (space, engine) = open_novel()?;
+        let link = |chapter: &str, file: &str| {
+            format!("[{chapter}](../../branches/ep1-start/{chapter}/{file}.md)")
+        };
+        let write = |name: &str, title: &str, body: String| {
+            let source = format!("---\ntype: Thread\ntitle: {title}\n---\n\n{body}\n");
+            fs::write(
+                space.path().join(format!("novel/roots/threads/{name}.md")),
+                source,
+            )
+        };
+        // No part says this name, and the parts named in one chapter only come back in another.
+        write(
+            "oath",
+            "Nora contra la marea",
+            format!("Se planta en {}.", link("ch-01", "part-1")),
+        )?;
+        write(
+            "map",
+            "El mapa",
+            format!("Vuelve en {}.", link("ch-02", "part-1")),
+        )?;
+        // A chapter is not a part: linking it tells nothing.
+        write("tide", "La bajamar", link("ch-01", "branch"))?;
+        engine.open_work("novel")?;
+        let timeline = engine.work_timeline("novel", None, None)?;
+        assert_eq!(timeline.parts.len(), 2);
+        let found = |name: &str| {
+            timeline
+                .threads
+                .iter()
+                .find(|thread| thread.root.name == name)
+                .map(|thread| (thread.start, thread.waiting, thread.away))
+        };
+        assert_eq!(
+            found("Nora contra la marea"),
+            Some((Some(0), true, Some(1)))
+        );
+        assert_eq!(found("El mapa"), Some((Some(0), false, None)));
+        assert_eq!(found("La bajamar"), Some((None, false, None)));
+        Ok(())
+    }
+
+    #[test]
     fn timeline_4_arranging_an_event_writes_its_order_through_the_store_and_only_when_its_words_do_not_place_it()
     -> Result<(), Box<dyn std::error::Error>> {
         let (space, engine) = open_novel()?;
