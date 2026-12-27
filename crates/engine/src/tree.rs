@@ -707,9 +707,9 @@ pub(crate) fn resolve(work: &Path, id: &str) -> Option<PathBuf> {
 /// only when nothing is left to publish.
 ///
 /// In a work a bring-in wrote, the files' times say nothing: the bring-in writes them one after
-/// another. There it is the branch the author's own last version wrote in (a version a bring-in or a
-/// close made does not count), or one written in since the bring-in was versioned and not yet in a
-/// version of its own. Elsewhere it is the file that changed last. When nothing says, or several
+/// another. There it is the branch the author's own last version wrote in (a version a bring-in made
+/// does not count), or one written in since the bring-in was versioned and not yet in a version of its
+/// own. Elsewhere it is the file that changed last. When nothing says, or several
 /// files share the latest moment, it is the first branch that is not published after the last one
 /// that is, the first left behind, or the last one when all are published. None when the work has no branch.
 pub(crate) fn last_changed(work: &Path, nodes: &[Node], kit: &Kit) -> Option<(usize, u32)> {

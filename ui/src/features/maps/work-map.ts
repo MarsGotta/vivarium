@@ -18,6 +18,7 @@ import { MapEdgePanel, type SuggestionEnds } from './edge-panel';
 import { MapKnowledge } from './knowledge';
 import { MapLink, type NewLink } from './link';
 import { OPEN_SCALE, aroundRoots, edgeKey, focusEdges, isRelation, linesOf, mapLayout, typeShown, type MapLayout, type MapMode, type MoreChip, type PlacedEdge, type PlacedNode } from './layout';
+import { Press } from './press';
 import { Wait } from '../../shared/wait';
 
 const ORIGIN = { x: 0, y: 0, scale: 1 };
@@ -56,6 +57,7 @@ interface Left {
   selector: 'vv-map',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [KiButton, KiEmptyState, KiIcon, KiIconButton, MapAlone, MapChapterKnows, MapControls, MapDetail, MapEdgePanel, MapGraph, MapKnowledge, MapLegend, MapLink, Wait],
+  providers: [Press],
   templateUrl: './work-map.html',
   styleUrl: './work-map.css',
   host: { '(keydown.escape)': 'unselect($event)' },
@@ -121,6 +123,7 @@ export class WorkMap {
   /** The root whose knowledge chapter by chapter the author asked to see, from the node menu. */
   protected readonly knowledgeRoot = signal<{ readonly id: string; readonly name: string } | null>(null);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly press = inject(Press);
   /** The room the map has at its usual size, without its margins and the legend and zoom below: «Todo» packs to fit it. */
   private readonly room = signal<{ width: number; height: number } | undefined>(undefined);
   private readonly measuring = (() => {
@@ -140,6 +143,10 @@ export class WorkMap {
       if (map) watch.observe(map);
     });
   })();
+
+  constructor() {
+    this.press.opens = (root) => { this.go(root); };
+  }
   private readonly camera = signal(ORIGIN);
   /** The size of the map's window now. */
   private frame: { readonly width: number; readonly height: number } | null = null;

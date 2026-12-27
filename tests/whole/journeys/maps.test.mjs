@@ -187,21 +187,26 @@ test('maps-14 · a click draws the map again around the root, in every view, and
   assert.equal(back.camera, around.camera, 'in the same place');
 }));
 
-test('maps-14 · what the new drawing puts under the pointer is neither what is opened nor what the panel shows', () => inMaps(async (browser) => {
-  await openMap(browser);
-  await press(browser, 'vv-map .vv-node button', 'Theo');
-  await eventually(() => chosen(browser), (now) => now.centre === 'Theo', { message: 'the map around Theo' });
-  // The pointer has not moved, and Nora is now under it: the browser says it entered her.
-  await browser.execute(() => [...document.querySelectorAll('vv-map .vv-node button')].find((node) => node.textContent.trim() === 'Nora Vance').dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' })));
-  await browser.executeAsync((done) => setTimeout(done, 400));
-  assert.equal((await chosen(browser)).detail, 'Theo', 'the panel shows the root pressed');
-  // The second click of a double click lands on Nora too: Theo is what was pressed twice.
-  await browser.execute(() => {
-    const nora = [...document.querySelectorAll('vv-map .vv-node button')].find((node) => node.textContent.trim() === 'Nora Vance');
-    for (const type of ['click', 'dblclick']) nora.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, detail: 2 }));
-  });
-  await openRootView(browser, 'Theo');
-}));
+// From a chapter the click loads another map: the drawing it was made on goes away between the two clicks.
+for (const [from, open] of [['the general map', async () => undefined], ['a chapter', openChapterMap]]) {
+  test(`maps-14 · what the new drawing puts under the pointer is neither what is opened nor what the panel shows, from ${from}`, () => inMaps(async (browser) => {
+    await openMap(browser);
+    await open(browser);
+    await eventually(() => nodes(browser), (names) => names.includes('Theo'), { message: 'Theo on the map' });
+    await press(browser, 'vv-map .vv-node button', 'Theo');
+    await eventually(() => chosen(browser), (now) => now.centre === 'Theo', { message: 'the map around Theo' });
+    // The pointer has not moved, and Nora is now under it: the browser says it entered her.
+    await browser.execute(() => [...document.querySelectorAll('vv-map .vv-node button')].find((node) => node.textContent.trim() === 'Nora Vance').dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' })));
+    await browser.executeAsync((done) => setTimeout(done, 400));
+    assert.equal((await chosen(browser)).detail, 'Theo', 'the panel shows the root pressed');
+    // The second click of a double click lands on Nora too: Theo is what was pressed twice.
+    await browser.execute(() => {
+      const nora = [...document.querySelectorAll('vv-map .vv-node button')].find((node) => node.textContent.trim() === 'Nora Vance');
+      for (const type of ['click', 'dblclick']) nora.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, detail: 2 }));
+    });
+    await openRootView(browser, 'Theo');
+  }));
+}
 
 test('maps-14 · with the panel folded, a click on a root opens it, and a click on a line opens it and leaves the map in its place', () => inMaps(async (browser) => {
   await openMap(browser);

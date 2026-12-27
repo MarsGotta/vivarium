@@ -9,6 +9,7 @@ import { Opens } from '../../shared/opens';
 import { Tip } from '../../shared/tip';
 import { WAIT } from '../../rules/waits';
 import { edgeKey, factText, isRelation, type MapLayout, type MoreChip, type PlacedEdge, type PlacedNode } from './layout';
+import { Press } from './press';
 
 /** How far a pointer travels from a node before the press is a drag that draws a line, not a click that chooses the root. */
 const DRAG_DISTANCE = 6;
@@ -91,43 +92,16 @@ export class MapGraph {
   private dragging: Dragging | null = null;
   /** A drag ends in a click on the node it started from; that click must not choose the root. */
   private swallowClick = false;
-  /** The root last pressed, while the next press may still be the second of a double click: by then something else is under the pointer. */
-  private pressed: string | null = null;
-  /** After a press the drawing changes under a pointer that has not moved: what is there now is not what the author points at. */
-  private settling = false;
+  private readonly press = inject(Press);
   private resting: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
-    const page = this.host.nativeElement.ownerDocument;
-    const click = (event: MouseEvent): void => { this.beforeClick(event); };
-    const twice = (event: MouseEvent): void => { this.beforeDoubleClick(event); };
-    page.addEventListener('click', click, true);
-    page.addEventListener('dblclick', twice, true);
-    inject(DestroyRef).onDestroy(() => {
-      page.removeEventListener('click', click, true);
-      page.removeEventListener('dblclick', twice, true);
-      this.leave();
-    });
-  }
-
-  /** The second click of a double click belongs to the root of the first, whatever the new drawing put under the pointer. */
-  private beforeClick(event: MouseEvent): void {
-    if (event.detail < 2) this.pressed = null;
-    else if (this.pressed) event.stopPropagation();
-  }
-
-  private beforeDoubleClick(event: MouseEvent): void {
-    const root = this.pressed;
-    if (!root) return;
-    this.pressed = null;
-    event.preventDefault();
-    event.stopPropagation();
-    this.openRoot.emit(root);
+    inject(DestroyRef).onDestroy(() => { this.leave(); });
   }
 
   protected over(event: PointerEvent, root: string): void {
     // A finger has no pointing, and a root crossed while a line is drawn is where it may end.
-    if (event.pointerType !== 'touch' && !this.settling && !this.dragging) this.rest(root);
+    if (event.pointerType !== 'touch' && !this.press.settling && !this.dragging) this.rest(root);
   }
 
   protected focused(event: FocusEvent, root: string): void {
@@ -238,7 +212,7 @@ export class MapGraph {
   }
 
   protected moveDrag(event: PointerEvent): void {
-    if (this.settling && !(event.target instanceof Element && event.target.closest('.vv-node'))) this.settling = false;
+    if (this.press.settling && !(event.target instanceof Element && event.target.closest('.vv-node'))) this.press.settling = false;
     const drag = this.dragging;
     if (drag?.pointer !== event.pointerId) return;
     if (!drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < DRAG_DISTANCE) return;
@@ -281,8 +255,7 @@ export class MapGraph {
       return;
     }
     this.leave();
-    this.pressed = root;
-    this.settling = true;
+    this.press.on(root);
     this.selectedRoot.emit(root);
   }
 

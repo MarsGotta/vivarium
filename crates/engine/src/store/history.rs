@@ -18,10 +18,10 @@ pub(crate) const BEFORE_BRING_IN: &str = "Antes de traer ";
 /// The last words of the message of the version that goes back from a bring-in.
 pub(crate) const GONE_BACK: &str = " vuelve a como estaba";
 
-/// Whether a version message says Vivarium made the version itself, not the author's work.
+/// Whether a version message says Vivarium made the version itself, not the author's work. A cycle close is
+/// not one of them: it keeps what the author wrote until then, and Vivarium changes nothing in a text by it.
 fn made_by_vivarium(subject: &str) -> bool {
-    subject.starts_with(CLOSE_VERSION)
-        || subject.starts_with(BEFORE_BRING_IN)
+    subject.starts_with(BEFORE_BRING_IN)
         || subject.ends_with(BROUGHT_IN)
         || subject.ends_with(GONE_BACK)
 }
@@ -49,8 +49,8 @@ pub(crate) struct Text {
 /// What the versions of a folder say about who wrote its files.
 pub(crate) struct Authorship {
     git: Git,
-    /// What the versions that are the author's work, not the ones a bring-in or a close made, changed
-    /// under the folder, latest first.
+    /// What the versions that are the author's work, not the ones a bring-in made, changed under the folder,
+    /// latest first.
     changes: Vec<Change>,
     /// When the folder's last bring-in was versioned: every file it wrote was written before then.
     pub(crate) brought_in: Option<u32>,

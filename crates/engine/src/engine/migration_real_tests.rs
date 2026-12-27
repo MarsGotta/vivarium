@@ -1146,6 +1146,24 @@ fn the_library_follows_the_part_the_authors_own_last_version_saved() -> Test {
 }
 
 #[test]
+fn what_was_written_until_a_cycle_was_closed_is_writing_and_what_the_close_says_of_it_is_not()
+-> Test {
+    let (_dir, space, engine) = brought_in()?;
+    let (id, file) = last_draft(&space, &engine)?;
+    add_a_line(&file)?;
+    version(&space, "Ciclo cerrado: capítulo 5, parte I", 60)?;
+    assert_eq!(followed(&engine)?.branch_id, id, "the close kept it");
+    plan(&space.join(FOLDER).join(AFTER_LAST_PUBLISHED), "2027-01-10")?;
+    version(&space, "Ciclo cerrado: capítulo 4, parte I", 3600)?;
+    assert_eq!(
+        followed(&engine)?.branch_id,
+        id,
+        "a close that wrote nothing in the text"
+    );
+    Ok(())
+}
+
+#[test]
 fn the_library_follows_a_part_saved_after_the_bring_in_before_any_version_holds_it() -> Test {
     let (_dir, space, engine) = brought_in()?;
     staggered_times(&space)?;
