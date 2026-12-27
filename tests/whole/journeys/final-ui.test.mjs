@@ -84,6 +84,28 @@ for (const [width, height] of [[1440, 900], [1100, 720]]) {
   });
 }
 
+test('final-ui-2 · a «Dónde estamos» that fits in its four lines is shown as it is, with no fade and nothing to open; one that does not fit fades until it is opened', async () => {
+  const fade = (browser) => browser.execute(() => {
+    const body = document.querySelector('vv-resume-section .body');
+    return body && { fits: body.scrollHeight <= body.clientHeight + 1, mask: getComputedStyle(body).maskImage, toggle: document.querySelector('vv-resume-section .more') !== null };
+  });
+  for (const [text, fits] of [['Nora no suelta las cartas. '.repeat(7).trim(), true], [LONG, false]]) {
+    const space = prepareSpace();
+    writeFileSync(path.join(space, WHERE), whereWeAreFile(text));
+    branchesChangedAt(space, { part1: at(8, 18, 0), part2: at(9, 19, 40) });
+    commitAt(space, 'Where we are', at(9, 20, 0));
+    await within(space, async (browser) => {
+      await openWork(browser);
+      const shown = await eventually(() => fade(browser), (view) => view && view.toggle === !fits, { message: `the card of a text that ${fits ? 'fits' : 'does not fit'}` });
+      assert.equal(shown.fits, fits);
+      assert.equal(shown.mask === 'none', fits, `the fade: ${shown.mask}`);
+      if (fits) return;
+      await browser.execute(() => document.querySelector('vv-resume-section .more').click());
+      await eventually(() => fade(browser), (view) => view?.mask === 'none', { message: 'the open text with no fade' });
+    }, { launch: (folder) => launchAt(folder, NOW) });
+  }
+});
+
 test('final-ui-3 · the trail shows the whole way to the open node, each level with its text as its tooltip, and nothing is cut at 1440', () => within(makeSpace(), async (browser) => {
   await openWork(browser);
   await expandAll(browser);

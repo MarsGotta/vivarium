@@ -7,7 +7,7 @@ Feature: Resuming a work where the author left it
     And the clock reads Wednesday 9 December 2026 at 22:30
 
   @assumed
-  Rule: Opening a work shows "Dónde estamos" with the day it was written, and offers to follow the thread at the branch whose file changed last, with the day and time it changed, or at no branch when the work has none; following it keeps anything the author typed and has not saved yet
+  Rule: Opening a work shows "Dónde estamos" with the day it was written, and offers to follow the thread at the branch still to publish whose file changed last, with the day and time it changed, or at no branch when the work has none; a published branch is followed only when nothing is left to publish; following it keeps anything the author typed and has not saved yet
 
     @brief:resume @id:resume-1
     Scenario: Resuming after the close
@@ -18,12 +18,12 @@ Feature: Resuming a work where the author left it
       And it offers "Seguir en la parte (II)" with "Lo último que escribiste, hoy a las 19:40", above part 2 open in the editor, and the navigator marks part 2
 
     @brief:resume @id:resume-7
-    Scenario: The branch that changed last is followed even when it is not the last draft
+    Scenario: A published branch is not followed while another is still to publish
       Given "where-we-are.md" is as the commit "Ciclo cerrado: capítulo 5, parte II", made today at 20:05, saved it
       And of the work's branch files, "part-1.md" of chapter 5, which is published, changed last, today at 18:10, and "part-2.md" changed yesterday at 23:00
       When the author opens the work "Tidewater"
-      Then it offers "Seguir en la parte (I)" with "Lo último que escribiste, hoy a las 18:10", above part 1 open in the editor
-      And the navigator marks part 1, not part 2
+      Then it offers "Seguir en la parte (II)" with "Lo último que escribiste, ayer a las 23:00", above part 2 open in the editor
+      And the navigator marks part 2, not part 1
 
     @brief:resume @id:resume-2
     Scenario: Following the thread opens the last branch and keeps what was just typed

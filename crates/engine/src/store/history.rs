@@ -1,8 +1,11 @@
 //! Reading the space's git history: when a file last changed in a version, and the bytes that version
 //! saved. Nothing here writes: git is only asked questions that leave the repository as it was.
 
+use std::cmp::Reverse;
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+use vivarium_core::split;
 
 use super::git::Git;
 
@@ -23,31 +26,135 @@ fn made_by_vivarium(subject: &str) -> bool {
         || subject.ends_with(GONE_BACK)
 }
 
+/// A file one of the author's versions changed: when the version was made, and what the file held before
+/// and after it, by git's names for them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Change {
+    file: String,
+    at: u32,
+    before: String,
+    after: String,
+}
+
+/// A text of a work, to ask when its author last wrote in it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Text {
+    /// Its path from the space's root, as the versions name it.
+    pub(crate) path: String,
+    pub(crate) file: PathBuf,
+    /// When the file changed, as the disk says it, in seconds since 1970.
+    pub(crate) changed: u32,
+}
+
 /// What the versions of a folder say about who wrote its files.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub(crate) struct Authorship {
-    /// When each file under the folder last changed in a version that is the author's work, not
-    /// one a bring-in or a close made, as seconds since 1970 and by path from the space's root.
-    pub(crate) authored: HashMap<String, u32>,
+    git: Git,
+    /// What the versions that are the author's work, not the ones a bring-in or a close made, changed
+    /// under the folder, latest first.
+    changes: Vec<Change>,
     /// When the folder's last bring-in was versioned: every file it wrote was written before then.
     pub(crate) brought_in: Option<u32>,
+}
+
+/// How many changes are looked into at a time: the latest ones nearly always say it.
+const LOOKED_INTO: usize = 32;
+
+impl Authorship {
+    /// Which of `texts` the author last wrote in, and when: in one of their versions, or since the bring-in
+    /// and in no version yet. Changing what a file says of itself, such as the day it is planned for, is
+    /// not writing; and a text that is as its version left it was written when that version was made,
+    /// whatever time the disk gives its file, which in a copy brought from elsewhere is when it arrived.
+    pub(crate) fn last_written(&self, texts: &[Text]) -> Option<(usize, u32)> {
+        self.in_a_version(texts)
+            .into_iter()
+            .chain(self.in_none_yet(texts))
+            .max_by_key(|&(at, time)| (time, at))
+    }
+
+    fn in_a_version(&self, texts: &[Text]) -> Option<(usize, u32)> {
+        let place: HashMap<&str, usize> = texts
+            .iter()
+            .enumerate()
+            .map(|(at, text)| (text.path.as_str(), at))
+            .collect();
+        let changes: Vec<(usize, &Change)> = self
+            .changes
+            .iter()
+            .filter_map(|change| Some((*place.get(change.file.as_str())?, change)))
+            .collect();
+        changes.chunks(LOOKED_INTO).find_map(|changes| {
+            let ids = changes
+                .iter()
+                .flat_map(|(_, change)| [change.before.clone(), change.after.clone()])
+                .collect();
+            let held: HashMap<String, Vec<u8>> = self.git.blobs(ids).into_iter().collect();
+            changes
+                .iter()
+                .filter(|(_, change)| {
+                    let after = held.get(&change.after);
+                    after.is_some_and(|after| wrote(held.get(&change.before), after))
+                })
+                .map(|(at, change)| (*at, change.at))
+                .max_by_key(|&(at, time)| (time, at))
+        })
+    }
+
+    fn in_none_yet(&self, texts: &[Text]) -> Option<(usize, u32)> {
+        let brought_in = self.brought_in.unwrap_or(0);
+        let versioned: HashMap<PathBuf, String> = self.git.versioned_markdown().collect();
+        let id = |text: &Text| versioned.get(Path::new(&text.path));
+        let recent: Vec<(usize, &Text)> = texts
+            .iter()
+            .enumerate()
+            .filter(|(_, text)| text.changed > brought_in)
+            .collect();
+        let ids = recent
+            .iter()
+            .filter_map(|(_, text)| id(text).cloned())
+            .collect();
+        let held: HashMap<String, Vec<u8>> = self.git.blobs(ids).into_iter().collect();
+        recent
+            .into_iter()
+            .filter(|(_, text)| {
+                let before = id(text).and_then(|id| held.get(id));
+                std::fs::read(&text.file).is_ok_and(|now| wrote(before, &now))
+            })
+            .map(|(at, text)| (at, text.changed))
+            .max_by_key(|&(at, time)| (time, at))
+    }
+}
+
+/// Whether the text itself changed, and not only what the file says of itself above it.
+fn wrote(before: Option<&Vec<u8>>, after: &[u8]) -> bool {
+    let body = |bytes: &[u8]| {
+        let source = String::from_utf8_lossy(bytes);
+        split(&source).body.to_owned()
+    };
+    before.is_none_or(|before| before != after && body(before) != body(after))
 }
 
 /// The authorship of the files under `folder`, read from the space's versions. None when the space
 /// is no git repository.
 pub(crate) fn authorship(root: &Path, folder: &str) -> Option<Authorship> {
-    let listing = Git::new(root).read(
+    let git = Git::new(root);
+    let listing = git.read(
         &[
             "log",
             "--no-show-signature",
-            "--name-only",
+            "--raw",
+            "--no-abbrev",
+            "--no-renames",
             "-z",
             "--format=%x01%ct%x00%s",
         ],
         &[folder],
     )?;
     let listing = String::from_utf8_lossy(&listing);
-    let mut found = Authorship::default();
+    let mut found = Authorship {
+        git,
+        changes: Vec::new(),
+        brought_in: None,
+    };
     for record in listing.split('\u{1}').skip(1) {
         let mut fields = record.splitn(3, '\0');
         let (Some(committed), Some(subject), Some(files)) =
@@ -61,18 +168,31 @@ pub(crate) fn authorship(root: &Path, folder: &str) -> Option<Authorship> {
         if subject.ends_with(BROUGHT_IN) {
             found.brought_in = found.brought_in.max(Some(committed));
         }
-        if made_by_vivarium(subject) {
-            continue;
-        }
-        for file in files
-            .split('\0')
-            .map(str::trim)
-            .filter(|file| !file.is_empty())
-        {
-            found.authored.entry(file.to_owned()).or_insert(committed);
+        if !made_by_vivarium(subject) {
+            found.changes.extend(changes(files, committed));
         }
     }
+    found.changes.sort_by_key(|change| Reverse(change.at));
     Some(found)
+}
+
+/// The files a version changed, from git's raw listing: «:100644 100644 before after M», and the path.
+fn changes(files: &str, at: u32) -> impl Iterator<Item = Change> {
+    let mut fields = files
+        .split('\0')
+        .map(str::trim)
+        .filter(|field| !field.is_empty());
+    std::iter::from_fn(move || {
+        let said = fields.next()?;
+        let file = fields.next()?.to_owned();
+        let mut ids = said.split(' ').skip(2).map(str::to_owned);
+        Some(Change {
+            file,
+            at,
+            before: ids.next()?,
+            after: ids.next()?,
+        })
+    })
 }
 
 /// The last version of the space that changed a file, and the file as that version saved it.

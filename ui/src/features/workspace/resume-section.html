@@ -9,7 +9,7 @@
           <ki-icon name="x" />
         </ki-icon-button>
       </div>
-      <div #body class="body" [class.clamped]="!expanded()">
+      <div #body class="body" [class.clamped]="!expanded()" [class.fades]="long() && !expanded()">
         <vv-markdown class="text" [text]="current.whereWeAre.text" />
       </div>
       @if (long()) {

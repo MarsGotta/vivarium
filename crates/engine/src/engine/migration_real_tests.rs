@@ -1039,15 +1039,76 @@ fn staggered_times(space: &Path) -> Test {
     Ok(())
 }
 
-/// The file of the first part of the converted work.
-/// The first numbered part (an eve is not one: the thread is never picked up at an eve).
-fn first_part(space: &Path, engine: &Engine) -> Result<(String, PathBuf), Box<dyn Error>> {
-    let tree = crate::tree::scan(&space.join(FOLDER), &engine.kit);
-    let node = tree
-        .iter()
-        .find(|node| node.dir.is_none() && node.level.numbered())
-        .ok_or("no part")?;
-    Ok((node.id.clone(), space.join(FOLDER).join(&node.id)))
+/// The invented work, just brought in.
+fn brought_in() -> Result<(tempfile::TempDir, PathBuf, Engine), Box<dyn Error>> {
+    let (dir, space, engine) = started()?;
+    converted(&engine, &space)?;
+    Ok((dir, space, engine))
+}
+
+/// The parts of the work with that state: the id and the file of each, in reading order.
+fn parts(space: &Path, engine: &Engine, published: bool) -> Vec<(String, PathBuf)> {
+    let work = space.join(FOLDER);
+    crate::tree::scan(&work, &engine.kit)
+        .into_iter()
+        .filter(|node| node.level.id == "part" && node.published() == published)
+        .map(|node| (node.id.clone(), work.join(&node.id)))
+        .collect()
+}
+
+/// The last part still to publish: nothing but writing there leads to it.
+fn last_draft(space: &Path, engine: &Engine) -> Result<(String, PathBuf), Box<dyn Error>> {
+    let draft = parts(space, engine, false).pop().ok_or("no draft")?;
+    assert_ne!(draft.0, AFTER_LAST_PUBLISHED);
+    Ok(draft)
+}
+
+/// The first part published.
+fn first_published(space: &Path, engine: &Engine) -> Result<PathBuf, Box<dyn Error>> {
+    let published = parts(space, engine, true).into_iter().next();
+    Ok(published.ok_or("nothing published")?.1)
+}
+
+/// A version of the author's with everything the space holds, made that many seconds from now.
+fn version(space: &Path, message: &str, seconds: u64) -> Test {
+    let made = std::time::SystemTime::now() + Duration::from_secs(seconds);
+    let at = made.duration_since(std::time::UNIX_EPOCH)?.as_secs();
+    git(space, &["add", "-A"])?;
+    let done = Command::new("git")
+        .current_dir(space)
+        .env("GIT_COMMITTER_DATE", format!("@{at} +0000"))
+        .args(["-c", "user.name=Test"])
+        .args(["-c", "user.email=test@example.invalid"])
+        .args(["commit", "-q", "-m", message])
+        .status()?;
+    assert!(done.success(), "{message}");
+    Ok(())
+}
+
+/// Gives a file a time that many seconds from now.
+fn changed_later(file: &Path, seconds: u64) -> Test {
+    fs::File::options()
+        .write(true)
+        .open(file)?
+        .set_modified(std::time::SystemTime::now() + Duration::from_secs(seconds))?;
+    Ok(())
+}
+
+/// The author writes a line in a file, that many seconds from now, and no version holds it.
+fn written_later(file: &Path, seconds: u64) -> Test {
+    add_a_line(file)?;
+    changed_later(file, seconds)
+}
+
+/// The author writes a line in a file and a version of theirs keeps it.
+fn written_in_a_version(space: &Path, file: &Path) -> Test {
+    add_a_line(file)?;
+    version(space, "Escribir", 0)
+}
+
+/// The branch that opening the work offers to pick up.
+fn followed(engine: &Engine) -> Result<crate::payload::Follow, Box<dyn Error>> {
+    Ok(engine.resume(FOLDER)?.follow.ok_or("nothing to follow")?)
 }
 
 /// Adds a line to a part's file.
@@ -1058,28 +1119,14 @@ fn add_a_line(file: &Path) -> Test {
     Ok(())
 }
 
-/// The author writes a line in the first part and a version keeps it; the part's id.
-fn version_a_line_in_the_first_part(
-    space: &Path,
-    engine: &Engine,
-) -> Result<String, Box<dyn Error>> {
-    let (id, file) = first_part(space, engine)?;
-    add_a_line(&file)?;
-    git(space, &["add", "-A"])?;
-    git(space, &["commit", "-q", "-m", "Escribir"])?;
-    Ok(id)
-}
-
 const AFTER_LAST_PUBLISHED: &str = "branches/ep2-la-tormenta/ch-04-teo/part-1.md";
 
 #[test]
 fn the_library_follows_after_the_last_published_part_whatever_times_the_files_have() -> Test {
-    let (_dir, space, engine) = started()?;
-    converted(&engine, &space)?;
+    let (_dir, space, engine) = brought_in()?;
     staggered_times(&space)?;
     engine.open_work(FOLDER)?;
-    let follow = engine.resume(FOLDER)?.follow.ok_or("nothing to follow")?;
-    assert_eq!(follow.branch_id, AFTER_LAST_PUBLISHED);
+    assert_eq!(followed(&engine)?.branch_id, AFTER_LAST_PUBLISHED);
     let summary = crate::space::summary(&space.join(FOLDER), &engine.kit).ok_or("no summary")?;
     assert_eq!(
         summary.following.as_deref(),
@@ -1090,29 +1137,118 @@ fn the_library_follows_after_the_last_published_part_whatever_times_the_files_ha
 
 #[test]
 fn the_library_follows_the_part_the_authors_own_last_version_saved() -> Test {
-    let (_dir, space, engine) = started()?;
-    converted(&engine, &space)?;
+    let (_dir, space, engine) = brought_in()?;
+    let (id, file) = last_draft(&space, &engine)?;
+    written_in_a_version(&space, &file)?;
     staggered_times(&space)?;
-    let earlier = version_a_line_in_the_first_part(&space, &engine)?;
-    staggered_times(&space)?;
-    let follow = engine.resume(FOLDER)?.follow.ok_or("nothing to follow")?;
-    assert_eq!(follow.branch_id, earlier);
+    assert_eq!(followed(&engine)?.branch_id, id);
     Ok(())
 }
 
 #[test]
 fn the_library_follows_a_part_saved_after_the_bring_in_before_any_version_holds_it() -> Test {
-    let (_dir, space, engine) = started()?;
-    converted(&engine, &space)?;
+    let (_dir, space, engine) = brought_in()?;
     staggered_times(&space)?;
-    let (_, saved) = first_part(&space, &engine)?;
-    add_a_line(&saved)?;
-    fs::File::options()
-        .write(true)
-        .open(&saved)?
-        .set_modified(std::time::SystemTime::now() + Duration::from_secs(30))?;
-    let follow = engine.resume(FOLDER)?.follow.ok_or("nothing to follow")?;
-    assert_eq!(space.join(FOLDER).join(follow.branch_id), saved);
+    let (id, saved) = last_draft(&space, &engine)?;
+    written_later(&saved, 30)?;
+    assert_eq!(followed(&engine)?.branch_id, id);
+    Ok(())
+}
+
+#[test]
+fn a_published_part_changed_in_a_version_is_not_followed_while_another_is_to_be_published() -> Test
+{
+    let (_dir, space, engine) = brought_in()?;
+    written_in_a_version(&space, &first_published(&space, &engine)?)?;
+    assert_eq!(followed(&engine)?.branch_id, AFTER_LAST_PUBLISHED);
+    Ok(())
+}
+
+#[test]
+fn a_published_part_changed_last_is_not_followed_but_the_draft_written_before_it() -> Test {
+    let (_dir, space, engine) = brought_in()?;
+    let (id, draft) = last_draft(&space, &engine)?;
+    written_later(&draft, 30)?;
+    written_later(&first_published(&space, &engine)?, 60)?;
+    assert_eq!(followed(&engine)?.branch_id, id);
+    Ok(())
+}
+
+/// An eve still to publish, in the episode that folder holds, as the bring-in would leave it.
+fn an_eve_in(space: &Path, episode: &str) -> Result<(String, PathBuf), Box<dyn Error>> {
+    let id = format!("branches/{episode}/eve-teo.md");
+    let file = space.join(FOLDER).join(&id);
+    fs::write(
+        &file,
+        "---\ntype: Branch\nx-vivarium-level: eve\ntitle: \"Víspera · Teo\"\nstatus: draft\nx-vivarium-order: 0\n---\n\nTeo oyó el motor.\n",
+    )?;
+    version(space, "La obra traído a Vivarium", 0)?;
+    Ok((id, file))
+}
+
+#[test]
+fn an_eve_the_author_writes_is_where_the_thread_is_picked_up() -> Test {
+    let (_dir, space, engine) = brought_in()?;
+    let (id, eve) = an_eve_in(&space, "ep3-el-aviso")?;
+    assert_eq!(followed(&engine)?.branch_id, AFTER_LAST_PUBLISHED);
+    written_later(&eve, 30)?;
+    let follow = followed(&engine)?;
+    assert_eq!(follow.branch_id, id);
+    assert_eq!(follow.reference, "víspera «Teo»");
+    Ok(())
+}
+
+/// Publishes every part of the work.
+fn all_published(space: &Path, engine: &Engine) -> Test {
+    for (_, file) in parts(space, engine, false) {
+        let source = fs::read_to_string(&file)?;
+        fs::write(&file, source.replacen("status: draft", "status: stable", 1))?;
+    }
+    Ok(())
+}
+
+#[test]
+fn an_eve_is_the_next_one_when_all_before_it_is_published_and_when_it_was_left_behind() -> Test {
+    for episode in ["ep3-el-aviso", "ep2-la-tormenta"] {
+        let (_dir, space, engine) = brought_in()?;
+        all_published(&space, &engine)?;
+        let (id, _) = an_eve_in(&space, episode)?;
+        assert_eq!(followed(&engine)?.branch_id, id);
+    }
+    Ok(())
+}
+
+/// Plans a branch for that day, which changes what its file says of itself and not its text.
+fn plan(file: &Path, day: &str) -> Test {
+    let source = fs::read_to_string(file)?;
+    let planned = format!("---\nx-day: {day}\n");
+    fs::write(file, source.replacen("---\n", &planned, 1))?;
+    changed_later(file, 60)
+}
+
+#[test]
+fn what_a_part_says_of_itself_is_not_writing_whether_a_version_holds_it_or_not() -> Test {
+    let (_dir, space, engine) = brought_in()?;
+    let (written, file) = last_draft(&space, &engine)?;
+    written_in_a_version(&space, &file)?;
+    plan(&space.join(FOLDER).join(AFTER_LAST_PUBLISHED), "2027-01-10")?;
+    assert_eq!(followed(&engine)?.branch_id, written, "in no version");
+    version(&space, "Mover la entrega", 3600)?;
+    assert_eq!(followed(&engine)?.branch_id, written, "in a version");
+    Ok(())
+}
+
+#[test]
+fn a_copy_brought_from_elsewhere_follows_what_was_written_and_not_the_files_that_arrived() -> Test {
+    let (_dir, space, engine) = brought_in()?;
+    let (written, file) = last_draft(&space, &engine)?;
+    written_in_a_version(&space, &file)?;
+    let when = followed(&engine)?.modified_at;
+    // The files arrive later, and the one written last is not the last to arrive.
+    changed_later(&file, 60)?;
+    changed_later(&space.join(FOLDER).join(AFTER_LAST_PUBLISHED), 90)?;
+    let follow = followed(&engine)?;
+    assert_eq!((follow.branch_id, follow.modified_at), (written, when));
     Ok(())
 }
 

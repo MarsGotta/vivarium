@@ -104,7 +104,7 @@ test('resume-1 · variation: with the clock shortly after midnight, a close fini
   }
 });
 
-test('resume-7 · the branch that changed last is followed even when it is a published part and not the last draft: "Seguir en la parte (I)" at today 18:10, above part 1 open and marked', async () => {
+test('resume-7 · a published part is not followed while another is still to publish, even when it changed last: "Seguir en la parte (II)" at yesterday 23:00, above part 2 open and marked', async () => {
   const space = prepareSpace();
   writeWhereWeAre(space, TEXT);
   commitAt(space, CLOSE_PART_2, at(9, 20, 5));
@@ -115,13 +115,13 @@ test('resume-7 · the branch that changed last is followed even when it is a pub
   try {
     const { browser } = app;
     await chooseWork(browser);
-    const view = await waitForOffer(browser, TEXT, { message: 'resume-7: the offer "Seguir en la parte (I)"' });
+    const view = await waitForOffer(browser, TEXT, { message: 'resume-7: the offer "Seguir en la parte (II)"' });
     assertResume(view, {
-      id: 'resume-7', prose: TEXT, day: 'escrito al cerrar el ciclo, hoy', offer: 'Seguir en la parte (I)',
-      last: 'Lo último que escribiste, hoy a las 18:10', title: 'Parte (I)', marked: 'Parte (I)',
+      id: 'resume-7', prose: TEXT, day: 'escrito al cerrar el ciclo, hoy', offer: 'Seguir en la parte (II)',
+      last: 'Lo último que escribiste, ayer a las 23:00', title: 'Parte (II)', marked: 'Parte (II)',
     });
-    assertEditorShows(view, PROSE_1, 'resume-7');
-    assert.ok(!showsPhrase(await shownWords(browser), 'Seguir en la parte (II)'), 'resume-7: part 2 is offered too');
+    assertEditorShows(view, PROSE_2, 'resume-7');
+    assert.ok(!showsPhrase(await shownWords(browser), 'Seguir en la parte (I)'), 'resume-7: part 1 is offered too');
   } finally {
     await app.close();
     removeSpace(space);

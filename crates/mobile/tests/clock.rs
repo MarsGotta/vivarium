@@ -30,14 +30,16 @@ fn arrive_in(zone: &str, _alone: &MutexGuard<'static, ()>) {
     unsafe { std::env::set_var("TZ", zone) };
 }
 
-/// Copies a text of the fixture as last saved on a summer night, with a line in today's part.
+/// Copies a text of the fixture as last saved on a summer day, with a line in today's part, saved the last of all that night.
 fn copy_text(from: &Path, to: &Path) -> std::io::Result<()> {
     let mut text = fs::read(from)?;
+    let mut seconds = SUMMER - 3_600;
     if to.ends_with(PART) {
         text.extend("\nIris deja la llave en el muelle.\n".as_bytes());
+        seconds = SUMMER;
     }
     fs::write(to, text)?;
-    let saved = UNIX_EPOCH + Duration::from_secs(u64::from(SUMMER));
+    let saved = UNIX_EPOCH + Duration::from_secs(u64::from(seconds));
     fs::File::options()
         .write(true)
         .open(to)?

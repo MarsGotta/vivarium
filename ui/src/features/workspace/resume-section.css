@@ -43,7 +43,7 @@
   line-height: 28px;
 }
 
-/* Four lines of the text, as tall as four of its lines, with the rest under a fade until «Ver más» opens it. */
+/* Four lines of the text, as tall as four of its lines. */
 .body {
   display: flex;
   flex-direction: column;
@@ -53,6 +53,10 @@
 .body.clamped {
   max-height: 112px;
   overflow: hidden;
+}
+
+/* What does not fit goes under a fade until «Ver más» opens it; a text that fits is shown as it is. */
+.body.fades {
   -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent);
   mask-image: linear-gradient(to bottom, #000 70%, transparent);
 }
