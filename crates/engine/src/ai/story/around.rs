@@ -187,20 +187,21 @@ fn sentences(paragraph: &str) -> Vec<&str> {
     let mut found: Vec<Range<usize>> = Vec::new();
     let mut start = 0;
     let mut closed = false;
-    let mut quoted = false;
+    // The mark that ends the quotation under way.
+    let mut quoted: Option<char> = None;
     for (at, character) in paragraph.char_indices() {
-        if closed && !quoted && character.is_whitespace() && !linked(at) {
+        if closed && quoted.is_none() && character.is_whitespace() && !linked(at) {
             keep(&mut found, paragraph, start..at);
             start = at;
         }
-        quoted = match character {
-            '«' => paragraph[at..].contains('»'),
-            '»' => false,
-            _ => quoted,
+        quoted = match quoted {
+            Some(end) => Some(end).filter(|end| *end != character),
+            None => end_of_quotation(character)
+                .filter(|end| paragraph[at + character.len_utf8()..].contains(*end)),
         };
         closed = match character {
             '.' | '!' | '?' | '…' => true,
-            '»' | '"' | ')' | '*' => closed,
+            '»' | '”' | '"' | ')' | '*' => closed,
             _ => false,
         };
     }
@@ -209,6 +210,16 @@ fn sentences(paragraph: &str) -> Vec<&str> {
         .into_iter()
         .map(|sentence| &paragraph[sentence])
         .collect()
+}
+
+/// The mark that ends the quotation this one begins, if it begins any.
+fn end_of_quotation(mark: char) -> Option<char> {
+    match mark {
+        '«' => Some('»'),
+        '“' => Some('”'),
+        '"' => Some('"'),
+        _ => None,
+    }
 }
 
 /// Adds a sentence, or joins it to the one before when all it holds is a reference in brackets.
@@ -352,6 +363,27 @@ mod tests {
             Some("En la parte 1 enciende el faro. No le dice nada a Iris.")
         );
         assert_eq!(beside_the_link(ROOT, paragraph, "branches/ep9.md"), None);
+    }
+
+    #[test]
+    fn a_quotation_is_never_cut_whatever_its_marks() {
+        for (open, close) in [('"', '"'), ('“', '”'), ('«', '»')] {
+            let paragraph = format!(
+                "Llueve. Nora: {open}No espero más. Me voy{close} ([1](../../branches/ep1/ch-2/part-1.md)). Calla."
+            );
+            assert_eq!(
+                beside_the_link(ROOT, &paragraph, PART),
+                Some(format!(
+                    "Nora: {open}No espero más. Me voy{close} (1). Calla."
+                ))
+            );
+        }
+        // A mark that nothing closes quotes nothing.
+        let paragraph = "Mide 5\". Llueve. En la [1](../../branches/ep1/ch-2/part-1.md) no.";
+        assert_eq!(
+            beside_the_link(ROOT, paragraph, PART).as_deref(),
+            Some("En la 1 no.")
+        );
     }
 
     #[test]

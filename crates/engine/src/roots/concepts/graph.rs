@@ -4,8 +4,8 @@
 use std::collections::BTreeSet;
 
 use vivarium_core::{
-    MentionNames, RootHeader, markdown_links, markdown_prose, normalize_name, split,
-    with_media_stand_ins,
+    MentionNames, RootHeader, markdown_links, markdown_prose, normalize_name,
+    says_more_than_its_links, split, with_media_stand_ins,
 };
 
 use super::{
@@ -150,7 +150,7 @@ fn read_one(source: &RootSource, header: &RootHeader<'_>, label_key: Option<&str
     let told: Vec<&str> = split(&source.source)
         .body
         .lines()
-        .filter(|line| !line.starts_with('#') && with_media_stand_ins(line) == *line)
+        .filter(|line| !line.starts_with('#') && !only_shows(line))
         .collect();
     let line = markdown_prose(&told.join("\n"))
         .lines()
@@ -169,6 +169,11 @@ fn read_one(source: &RootSource, header: &RootHeader<'_>, label_key: Option<&str
             .map(|words| clip(words, WORDS)),
         deprecated: header.status() == "deprecated",
     }
+}
+
+/// Whether all a line has is pictures, sounds or films.
+fn only_shows(line: &str) -> bool {
+    with_media_stand_ins(line) != line && !says_more_than_its_links(&line.replace("![", "["))
 }
 
 fn clip(text: &str, limit: usize) -> String {

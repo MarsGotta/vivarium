@@ -43,39 +43,29 @@ pub(super) fn holds(text: &[String], label: &[String]) -> bool {
     !label.is_empty() && text.windows(label.len()).any(|at| at == label)
 }
 
-fn number(words: &[String]) -> Option<&String> {
-    words
-        .iter()
-        .find(|word| word.chars().all(|c| c.is_ascii_digit()))
-}
-
 /// The ways of naming one branch that say which one it is.
 pub(super) struct Naming {
     ways: Vec<Vec<String>>,
 }
 
 impl Naming {
-    /// The names of the branch at `at`: with the number of the branch around it when its own label is
-    /// no more than a number, since every one of those has a «Parte (I)»; else its own label.
+    /// The names of the branch at `at`: its number with that of the branch around it, since every one of
+    /// those has a «Parte (I)», and its own label when it has a title or no number tells it.
     pub(super) fn of(facts: &[BranchFact], at: usize) -> Self {
         let node = &facts[at].node;
-        let own = words(&node.label);
-        let around = node
-            .parent
-            .and_then(|parent| facts.get(parent))
-            .map(|parent| words(&parent.node.label));
-        let ways = match (
-            &node.title,
-            number(&own),
-            around.as_deref().and_then(number),
-        ) {
-            (None, Some(mine), Some(outer)) => {
-                let mut whole = vec![outer.clone()];
-                whole.extend(own.iter().cloned());
-                vec![vec![outer.clone(), mine.clone()], whole]
-            }
-            _ => vec![own],
-        };
+        let around = node.parent.and_then(|parent| facts.get(parent));
+        let numbers = around
+            .and_then(|around| around.node.number)
+            .zip(node.number);
+        let mut ways = Vec::new();
+        if let Some((outer, mine)) = numbers {
+            let mut whole = vec![outer.to_string()];
+            whole.extend(words(&node.level.label_for(mine)));
+            ways.extend([vec![outer.to_string(), mine.to_string()], whole]);
+        }
+        if node.title.is_some() || ways.is_empty() {
+            ways.push(words(&node.label));
+        }
         Self { ways }
     }
 

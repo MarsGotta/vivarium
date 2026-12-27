@@ -191,6 +191,47 @@ fn the_working_notes_on_a_part_come_with_the_sections_inside_them() -> Test {
 }
 
 #[test]
+fn a_part_with_a_number_and_a_title_is_still_named_by_its_number() -> Test {
+    let work = told()?;
+    work.change(
+        PART_2,
+        "status: draft",
+        "status: draft\nx-vivarium-name: La cuerda",
+    )?;
+    let write = pack(&work, "write")?;
+    let text = write["partNotes"]["text"].as_str().unwrap_or_default();
+    assert!(text.contains("que la toque ella"), "{}", write["partNotes"]);
+    assert!(!text.contains("gasóleo"), "{text}");
+    let first = &write["decisions"]["inForce"][0]["name"];
+    assert_eq!(first, "5 (II): la campana", "{}", write["decisions"]);
+    Ok(())
+}
+
+#[test]
+fn a_root_is_told_by_its_words_when_a_picture_goes_among_them() -> Test {
+    let work = told()?;
+    for (text, says) in [
+        (
+            "Suena a las diez. ![Dibujo](media/b.png)\n",
+            "Suena a las diez. [imagen: Dibujo]",
+        ),
+        (
+            "![Una](media/a.png) ![Otra](media/b.png)\n\nEs de bronce.\n",
+            "Es de bronce.",
+        ),
+    ] {
+        work.write(
+            ARC,
+            &format!("---\ntype: Object\ntitle: La campana\n---\n\n{text}"),
+        )?;
+        let chat = work.chat(PART_2)?;
+        let found = ask(&chat, "query_graph", &json!({ "root": ARC }))?;
+        assert_eq!(found["roots"][0]["summary"], says, "{found}");
+    }
+    Ok(())
+}
+
+#[test]
 fn a_plan_comes_with_all_the_working_notes_kept_beside_it() -> Test {
     let work = told()?;
     let chat = work.chat(EPISODE)?;
