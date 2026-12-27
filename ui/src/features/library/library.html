@@ -35,6 +35,10 @@
           <ki-alert tone="warning">{{ copy.versionPending }}</ki-alert>
         }
 
+        @if (openFailed(); as failed) {
+          <ki-alert tone="warning">{{ failed }}</ki-alert>
+        }
+
         @if (works().length > 0) {
           <vv-library-trees [works]="works()" [path]="current.path" [locationError]="locationError()"
             (opened)="open($event)" (forgotten)="forget($event)" (located)="locate($event)" />

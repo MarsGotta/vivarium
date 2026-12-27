@@ -184,8 +184,10 @@ async function storyTools(tool, run) {
 
 async function review() {
   loadProjectConfig();
-  const chatting = args.includes('--include-partial-messages');
-  assert.match(process.cwd(), chatting ? /\/vivarium-chat-[^/]+$/ : /\/vivarium-review-[^/]+$/);
+  // Every run says what it is doing as it goes: that is how a wait knows that somebody is there.
+  assert.ok(args.includes('--include-partial-messages'));
+  const chatting = /\/vivarium-chat-[^/]+$/.test(process.cwd());
+  if (!chatting) assert.match(process.cwd(), /\/vivarium-review-[^/]+$/);
   assert.ok(args.includes('--setting-sources='));
   assert.equal(option('--tools'), '');
   const migrating = config.review.startsWith('migration');
@@ -839,6 +841,15 @@ async function closeTools(call) {
   const old = 'Nora no suelta las cartas; Iris no se ha fijado en nada.';
   assert.match((await tool('read_where_we_are', {})).content[0].text, /Nora no suelta las cartas/);
   if (config.review === 'close-hold') await waitFor('resume');
+  // A long thought, with nothing said, and then an answer that ends with nothing after it.
+  if (config.review === 'close-thinks') {
+    out({ type: 'stream_event', event: { type: 'message_start' } });
+    writeFileSync(file('thinking'), '');
+    await waitFor('resume');
+    out({ type: 'stream_event', event: { type: 'message_stop' } });
+    writeFileSync(file('said'), '');
+    await waitFor('finish');
+  }
   const propose = (path, quote, replacement) => tool('propose_change', { path, quote, replacement });
   // The fake models the CLI's direct file tools. They must be disabled for the close too.
   if (option('--tools') !== '') writeFileSync(root, 'Unaccepted text');

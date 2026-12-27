@@ -21,6 +21,7 @@ mod needs;
 mod needs_tests;
 pub(crate) mod presence;
 pub(crate) mod propagate;
+mod pulse;
 pub(crate) mod review;
 mod search_tools;
 mod server;

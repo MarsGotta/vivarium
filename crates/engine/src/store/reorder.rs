@@ -7,7 +7,7 @@ use std::os::fd::{AsFd, BorrowedFd};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
-use rustix::fs::{AtFlags, unlinkat};
+use rustix::fs::{AtFlags, renameat, unlinkat};
 use serde::{Deserialize, Serialize};
 
 use super::{
@@ -17,6 +17,8 @@ use super::{
 
 const PENDING: &str = ".reorder-pending.json";
 const COMPLETE: &str = ".reorder-complete.json";
+/// A journal that says nothing the recovery understands: kept for whoever looks into it, and never read again.
+const UNREAD: &str = ".reorder-unread.json";
 
 pub(crate) struct Change {
     pub(crate) path: PathBuf,
@@ -89,6 +91,10 @@ impl Store {
 }
 
 fn transact(work: &Directory, changes: &[Change]) -> Result<(), WriteError> {
+    // A path the recovery would not know is refused while nothing is written: its copies would be left behind for ever.
+    if changes.iter().any(|change| !managed_path(&change.path)) {
+        return Err(WriteError::Io(invalid_journal()));
+    }
     let files = changes
         .iter()
         .map(|change| Staged::new(work, change))
@@ -232,12 +238,26 @@ fn recover_journal(
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
         Err(error) => return Err(error),
     };
-    let files: Vec<Files> = serde_json::from_slice(&bytes).map_err(io::Error::other)?;
-    for item in files.iter().rev() {
-        item.recover(work, complete)?;
+    let Ok(files) = serde_json::from_slice::<Vec<Files>>(&bytes) else {
+        renameat(meta, journal, meta, UNREAD)?;
+        return meta.sync_all();
+    };
+    let mut tidied = Ok(());
+    // What an entry names and this version does not know is left where it is: it stops neither the rest nor the work.
+    for item in files.iter().rev().filter(|item| item.validate().is_ok()) {
+        tidied = tidied.and(gone_is_done(item.recover(work, complete)));
     }
+    tidied?;
     unlinkat(meta, journal, AtFlags::empty())?;
     meta.sync_all()
+}
+
+/// A folder that is no longer there has nothing left to recover.
+fn gone_is_done(result: io::Result<()>) -> io::Result<()> {
+    match result {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        other => other,
+    }
 }
 
 impl Files {
@@ -249,7 +269,6 @@ impl Files {
     }
 
     fn recover(&self, work: &Directory, complete: bool) -> io::Result<()> {
-        self.validate()?;
         let folder = work.parent_of(&self.path, false)?;
         let dir = folder.as_fd();
         if !complete {
@@ -305,7 +324,7 @@ fn managed_path(path: &Path) -> bool {
     {
         return true;
     }
-    if is_work_file(path) || is_notebook_entry(path) || is_picture_of_managed(path) {
+    if is_work_file(path) || is_kept_note(path) || is_picture_of_managed(path) {
         return true;
     }
     if is_conversation(path) {
@@ -336,9 +355,9 @@ fn is_conversation(path: &Path) -> bool {
         })
 }
 
-/// Whether a path is an entry of the Cuaderno: a Markdown file in a folder under `notebook/`, nothing hidden.
-fn is_notebook_entry(path: &Path) -> bool {
-    path.starts_with("notebook")
+/// Whether a path is an entry of the Cuaderno or a note of the archive: a Markdown file under `notebook/` or `archive/`, nothing hidden.
+fn is_kept_note(path: &Path) -> bool {
+    (path.starts_with("notebook") || path.starts_with("archive"))
         && path.extension().is_some_and(|extension| extension == "md")
         && path.components().all(|part| {
             matches!(part, std::path::Component::Normal(name) if !name.to_string_lossy().starts_with('.'))
@@ -489,6 +508,102 @@ mod tests {
         let data = serde_json::to_vec(&entries).map_err(io::Error::other)?;
         create_new(meta.as_fd(), Path::new(PENDING), &data)?;
         install_all(&files, changes, &meta)
+    }
+
+    /// Leaves a finished change whose note could not be tidied, as an app that did not know one of its paths did.
+    fn leave_finished(work: &Directory, changes: &[Change]) -> Result<(), WriteError> {
+        interrupt_after_install(work, changes)?;
+        let meta = work.parent_of(Path::new(".vivarium").join(PENDING).as_path(), false)?;
+        move_if_absent(meta.as_fd(), Path::new(PENDING), Path::new(COMPLETE)).map_err(failed)
+    }
+
+    fn moved(from: &str, to: &str) -> [Change; 2] {
+        [
+            Change {
+                path: PathBuf::from(from),
+                before: Some(b"Original".to_vec()),
+                after: None,
+                permissions: None,
+            },
+            Change {
+                path: PathBuf::from(to),
+                before: None,
+                after: Some(b"Replacement".to_vec()),
+                permissions: None,
+            },
+        ]
+    }
+
+    fn work_with(files: &[&str]) -> Result<(tempfile::TempDir, Directory), WriteError> {
+        let folder = tempfile::tempdir()?;
+        for file in files {
+            let path = folder.path().join(file);
+            fs::create_dir_all(path.parent().ok_or_else(invalid_journal)?)?;
+            fs::write(path, b"Original")?;
+        }
+        let work = Directory::open(folder.path())?;
+        Ok((folder, work))
+    }
+
+    fn left_beside(folder: &Path) -> io::Result<Vec<String>> {
+        let mut names = Vec::new();
+        for entry in fs::read_dir(folder)? {
+            names.push(entry?.file_name().to_string_lossy().into_owned());
+        }
+        names.retain(|name| name.starts_with('.'));
+        Ok(names)
+    }
+
+    #[test]
+    fn a_finished_change_that_brought_a_note_out_of_the_archive_is_tidied() -> Result<(), WriteError>
+    {
+        let (folder, work) = work_with(&["archive/notes/salt.md"])?;
+        leave_finished(
+            &work,
+            &moved("archive/notes/salt.md", "roots/motifs/salt.md"),
+        )?;
+        recover(&work)?;
+        assert_eq!(
+            work.read(Path::new("roots/motifs/salt.md"))?,
+            b"Replacement"
+        );
+        assert_eq!(left_beside(&folder.path().join(".vivarium"))?, [""; 0]);
+        assert_eq!(left_beside(&folder.path().join("archive/notes"))?, [""; 0]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_path_the_recovery_does_not_know_keeps_nothing_else_from_being_recovered()
+    -> Result<(), WriteError> {
+        let (folder, work) = work_with(&["elsewhere/a.md", "branches/b.md"])?;
+        let mut changes = Vec::from(moved("elsewhere/a.md", "elsewhere/c.md"));
+        changes.extend(moved("branches/b.md", "branches/d.md"));
+        interrupt_after_install(&work, &changes)?;
+        recover(&work)?;
+        assert_eq!(work.read(Path::new("branches/b.md"))?, b"Original");
+        assert_eq!(left_beside(&folder.path().join(".vivarium"))?, [""; 0]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_note_that_cannot_be_read_is_kept_aside_and_stops_nothing() -> Result<(), WriteError> {
+        let (folder, work) = work_with(&["branches/a.md", ".vivarium/.reorder-pending.json"])?;
+        recover(&work)?;
+        assert_eq!(left_beside(&folder.path().join(".vivarium"))?, [UNREAD]);
+        recover(&work)?;
+        transact(&work, &moved("branches/a.md", "branches/b.md"))?;
+        assert_eq!(work.read(Path::new("branches/b.md"))?, b"Replacement");
+        Ok(())
+    }
+
+    #[test]
+    fn a_change_the_recovery_would_not_know_is_refused_with_nothing_written()
+    -> Result<(), WriteError> {
+        let (_folder, work) = work_with(&["elsewhere/a.md"])?;
+        assert!(transact(&work, &moved("elsewhere/a.md", "roots/b.md")).is_err());
+        assert_eq!(work.read(Path::new("elsewhere/a.md"))?, b"Original");
+        assert!(work.read(Path::new("roots/b.md")).is_err());
+        Ok(())
     }
 
     #[test]

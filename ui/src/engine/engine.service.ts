@@ -18,6 +18,7 @@ export class Engine {
   readonly draftAction = client.draftAction;
   readonly onDraftUpdated = client.onDraftUpdated;
   readonly spellingSettings = client.spellingSettings;
+  readonly onAgentHeard = client.onAgentHeard;
   readonly onSpellingSettingsChanged = client.onSpellingSettingsChanged;
   readonly checkSpelling = client.checkSpelling;
   readonly spellingSuggestions = client.spellingSuggestions;

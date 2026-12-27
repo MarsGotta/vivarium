@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, booleanAttribute, computed, effect, input, output, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, booleanAttribute, computed, effect, inject, input, output, untracked } from '@angular/core';
 import { KiButton, KiIcon } from '@kimen/angular';
 import { es, fill } from '../copy/es';
 import { waitedFor } from '../rules/waits';
+import { AgentSigns } from '../state/agent-signs';
 import { Copa } from './copa';
 import { waitClock } from './wait-clock';
 
@@ -62,7 +63,7 @@ export class Thinking {
   readonly says = input.required<string>();
   /** Who is at work, for the words of a wait with no answer. */
   readonly agent = input<string>();
-  /** Whatever changes with each sign of life of the AI: the clock of the silence starts again. */
+  /** Whatever changes as its answer comes, besides its signs of life: the clock of the silence starts again. */
   readonly beat = input<unknown>();
   /** Only the line, for the places that keep no room for an answer. */
   readonly line = input(false, { transform: booleanAttribute });
@@ -71,6 +72,7 @@ export class Thinking {
   readonly stopped = output<void>();
   protected readonly copy = es.waits;
   protected readonly clock = waitClock();
+  private readonly signs = inject(AgentSigns);
   protected readonly since = computed(() => fill(this.copy.elapsed, { time: waitedFor(this.clock.elapsed(), this.copy) }));
   protected readonly stuck = computed(() => {
     const time = waitedFor(this.clock.silence(), this.copy);
@@ -82,6 +84,7 @@ export class Thinking {
     effect(() => {
       this.beat();
       this.says();
+      this.signs.heard();
       untracked(() => this.clock.beat());
     });
   }

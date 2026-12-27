@@ -11,7 +11,7 @@ pub use actions::{
     RootProposals,
 };
 pub(crate) mod undo;
-pub(crate) use concepts::{OWN_FIELDS, folder_slug, proposed_root, root_slug};
+pub(crate) use concepts::{OWN_FIELDS, concept, folder_slug, proposed_root, root_slug};
 pub(crate) use concepts::{Searched, search_files};
 
 pub(crate) use concepts::{

@@ -679,7 +679,7 @@ fn package_path(path: &Path) -> Option<PathBuf> {
     Some(relative)
 }
 
-fn concept(path: &Path) -> bool {
+pub(crate) fn concept(path: &Path) -> bool {
     path.extension().is_some_and(|extension| extension == "md")
         && path
             .file_name()

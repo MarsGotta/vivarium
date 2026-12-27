@@ -190,6 +190,51 @@ fn the_roots_reader_takes_the_notes_as_roots_of_their_types_and_nothing_is_left_
 }
 
 #[test]
+fn the_work_opens_again_after_its_notes_came_back() -> Test {
+    let (space, engine, work) = archived()?;
+    let seen = proposal(&engine)?.ok_or("no proposal")?;
+    engine.bring_archived_roots(WORK, &seen.fingerprint)?;
+    let left: Vec<_> = fs::read_dir(work.join(".vivarium"))?
+        .filter_map(|entry| Some(entry.ok()?.file_name().to_string_lossy().into_owned()))
+        .filter(|name| name.starts_with(".reorder"))
+        .collect();
+    assert_eq!(left, [""; 0]);
+    engine.close_work();
+    engine.open_space(space.path());
+    engine.open_work(WORK)?;
+    assert!(!work.join(GROUP).exists());
+    Ok(())
+}
+
+#[test]
+fn a_note_an_older_version_could_not_tidy_does_not_keep_the_work_closed() -> Test {
+    let (space, engine, work) = archived()?;
+    engine.close_work();
+    fs::write(
+        work.join(".vivarium/.reorder-complete.json"),
+        r#"[{"path":"archive/gone/a.md","temp":null,"backup":".a.md.vivarium-old-1-2","original":"00","replacement":null},{"path":"elsewhere/b.md","temp":null,"backup":".b.md.vivarium-old-1-3","original":"00","replacement":null}]"#,
+    )?;
+    engine.open_space(space.path());
+    engine.open_work(WORK)?;
+    assert!(!work.join(".vivarium/.reorder-complete.json").exists());
+    Ok(())
+}
+
+#[test]
+fn the_list_and_the_log_of_the_archive_are_no_notes_of_it() -> Test {
+    let (_space, engine, work) = archived()?;
+    put(&work, "archive/index.md", MOTIF_TEXT)?;
+    put(&work, "archive/notas/log.md", MOTIF_TEXT)?;
+    let seen = proposal(&engine)?.ok_or("no proposal")?;
+    assert!(
+        seen.notes
+            .iter()
+            .all(|note| !note.id.ends_with("index.md") && !note.id.ends_with("log.md"))
+    );
+    Ok(())
+}
+
+#[test]
 fn a_note_a_root_already_names_as_its_source_is_not_offered_again() -> Test {
     let (_space, engine, work) = archived()?;
     put(

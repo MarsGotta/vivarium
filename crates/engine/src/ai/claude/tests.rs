@@ -29,6 +29,7 @@ fn review_argv_is_the_read_only_contract_with_inline_mcp() {
         "--permission-mode",
         "dontAsk",
         "--no-session-persistence",
+        "--include-partial-messages",
     ];
     assert_eq!(args, expected);
     assert!(
@@ -154,7 +155,7 @@ async fn each_run_keeps_its_own_usage_limit_reset() {
         &stop,
         |_| {},
         false,
-        (&limited.0, &AtomicUsize::new(0)),
+        (&limited.0, &AtomicUsize::new(0), &Pulse::default()),
     )
     .await;
     assert_eq!(stage, ReviewStage::UsageLimit);
@@ -164,7 +165,7 @@ async fn each_run_keeps_its_own_usage_limit_reset() {
         &stop,
         |_| {},
         false,
-        (&quiet.0, &AtomicUsize::new(0)),
+        (&quiet.0, &AtomicUsize::new(0), &Pulse::default()),
     )
     .await;
     assert_ne!(stage, ReviewStage::UsageLimit);
@@ -194,7 +195,11 @@ async fn an_editorial_run_is_asked_on_its_stdin() {
         &CancellationToken::new(),
         |_| {},
         false,
-        (&ResetAt::default().0, &AtomicUsize::new(0)),
+        (
+            &ResetAt::default().0,
+            &AtomicUsize::new(0),
+            &Pulse::default(),
+        ),
     )
     .await;
     assert_eq!(stage, ReviewStage::Done);

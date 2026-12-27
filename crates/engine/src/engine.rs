@@ -268,6 +268,8 @@ pub enum EngineEvent {
     ChatUpdated(Box<ai::chat::ChatUpdate>),
     /// A draft generation has changed stage.
     DraftUpdated(DraftUpdate),
+    /// An agent at work has given a sign of life: whoever waits for one knows it has not gone.
+    AgentHeard,
     /// What waits in the review tray «Por revisar» of this work changed.
     TrayChanged(String),
     /// A natural close left proposals waiting, and the author is told once.
@@ -1051,6 +1053,10 @@ impl Engine {
             search: Arc::default(),
         };
         engine.watch_quiet_chats();
+        let for_signs = engine.events.clone();
+        engine.claude.tell_signs(move || {
+            let _ = for_signs.send(EngineEvent::AgentHeard);
+        });
         Ok(engine)
     }
 
@@ -1179,7 +1185,7 @@ impl Engine {
         let _files = store::review::lock_at(&directory)?;
         let State { launch, store, .. } = &mut *state;
         let keeps_versions = store.keeps_versions(launch.space()?);
-        store::recover_branch_move(&directory)?;
+        let _ = store::recover_branch_move(&directory);
         store::restore_interrupted_saves(&work);
         let _ = store.recover_root_move(&directory);
         store::drop_space_second_names(&root);

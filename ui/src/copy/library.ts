@@ -184,6 +184,7 @@ export const libraryCopy = {
     lostHint: 'Puede que se haya movido o renombrado.',
     locate: 'Buscar la carpeta',
     locateError: 'Elige la carpeta de ese árbol dentro de tu espacio de autoría.',
+    openFailed: 'No se ha podido abrir «{title}». Lo que has escrito sigue en su carpeta. Vuelve a intentarlo.',
     forget: 'Quitar de la biblioteca',
     draft: 'Nuevo árbol · la conversación quedó a medias.',
     draftSeed: { withPremise: 'Semilla con premisa', blank: 'Semilla en blanco' },
