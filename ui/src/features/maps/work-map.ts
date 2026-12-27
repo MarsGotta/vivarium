@@ -518,11 +518,23 @@ export class WorkMap {
     return { id: node.root.id, text };
   });
 
-  /** One click on a root: its detail takes the panel, opened if it was folded, and nothing on the map moves. */
+  /**
+   * Whether pointing at a root shows its detail beside the map: with the panel open, and never over what the author opened there
+   * herself (a line, the words of a new one, a list), which stays until she closes it.
+   */
+  private readonly pointing = computed(() => this.panel.shown() && !this.chosenEdge() && !this.linkEnds() && !this.knowledgeRoot() && !this.moreShown());
+
+  /** The pointer rests on a root: its detail takes the panel and nothing on the map moves. */
+  protected point(id: string): void {
+    if (this.pointing()) this.selection.set(id);
+  }
+
+  /** One click on a root: the map is drawn again around it, with its detail in the panel, opened if it was folded. */
   protected select(id: string): void {
     this.closePanels();
     this.selection.set(id);
-    this.showPanel();
+    this.around(id);
+    if (!this.panel.shown()) this.panel.ask();
   }
 
   /** Escape puts away what was chosen, unless a menu on the map took it. */
@@ -568,9 +580,12 @@ export class WorkMap {
     this.openRoot.emit(id);
   }
 
-  /** What a root says when it is pointed at: what it is joined to, and where it is named. */
-  protected readonly tipOf = (root: PlacedNode): TipText =>
-    ({ title: root.node.root.name, body: this.connections(root), foot: `${this.copy.mentionsLabel}: ${this.mentions(root)}` });
+  /** What a root says beside it when it is pointed at, while the panel does not: what it is joined to, and where it is named. */
+  protected readonly tipOf = computed(() => {
+    const beside = this.pointing();
+    return (root: PlacedNode): TipText | null =>
+      beside ? null : { title: root.node.root.name, body: this.connections(root), foot: `${this.copy.mentionsLabel}: ${this.mentions(root)}` };
+  });
 
   /** What the root is joined to, counted by type as «Alrededor de» would draw it: «7 personajes · 4 secretos». */
   protected connections(root: PlacedNode): string {
