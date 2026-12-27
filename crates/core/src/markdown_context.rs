@@ -77,6 +77,13 @@ pub fn with_inline_links(markdown: &str) -> String {
     out
 }
 
+/// Where each link of `markdown` is written, in bytes.
+#[must_use]
+pub fn link_spans(markdown: &str) -> Vec<Range<usize>> {
+    let links = written_links(markdown).into_iter();
+    links.map(|link| link.span).collect()
+}
+
 /// A link as it is written.
 struct WrittenLink {
     to: String,

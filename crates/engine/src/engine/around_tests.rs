@@ -191,6 +191,20 @@ fn the_working_notes_on_a_part_come_with_the_sections_inside_them() -> Test {
 }
 
 #[test]
+fn a_plan_comes_with_all_the_working_notes_kept_beside_it() -> Test {
+    let work = told()?;
+    let chat = work.chat(EPISODE)?;
+    let asked = json!({ "task": "plan", "branch": EPISODE });
+    let notes = ask(&chat, "read_task_context", &asked)?["partNotes"].clone();
+    assert_eq!(notes["path"], NOTES, "{notes}");
+    let text = notes["text"].as_str().unwrap_or_default();
+    for said in ["Guía del capítulo.", "gasóleo", "que la toque ella"] {
+        assert!(text.contains(said), "{said}: {notes}");
+    }
+    Ok(())
+}
+
+#[test]
 fn a_root_tells_of_the_part_when_its_link_has_the_destination_elsewhere() -> Test {
     let work = told()?;
     work.write(

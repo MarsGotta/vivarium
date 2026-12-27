@@ -153,7 +153,7 @@ pub use legacy::{
     index_file, numbered, read_part, relative, root_file, slug, work_title,
 };
 pub use markdown_context::{
-    LinkRepairs, markdown_links, markdown_prose, says_more_than_its_links, unlink,
+    LinkRepairs, link_spans, markdown_links, markdown_prose, says_more_than_its_links, unlink,
     with_inline_links,
 };
 pub use media::{

@@ -5,12 +5,12 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     ops::Range,
-    path::Path,
 };
 
 use serde_json::{Value, json};
 use vivarium_core::{
-    Document, markdown_links, markdown_prose, says_more_than_its_links, split, with_inline_links,
+    Document, link_spans, markdown_links, markdown_prose, says_more_than_its_links, split,
+    with_inline_links,
 };
 
 use super::documents::notes_path;
@@ -105,11 +105,10 @@ fn shared_out(told: &[Told], room: usize) -> Vec<&Value> {
         *before += 1;
     }
     by_root.sort_unstable();
-    let mut taken: BTreeMap<(bool, Option<&Path>), usize> = BTreeMap::new();
+    let mut taken: BTreeMap<(bool, &str), usize> = BTreeMap::new();
     let mut by_kind: Vec<(bool, usize, usize)> = Vec::new();
     for (around, _, at) in by_root {
-        let kind = Path::new(&told[at].root).parent();
-        let turn = taken.entry((around, kind)).or_default();
+        let turn = taken.entry((around, kind_of(&told[at].root))).or_default();
         by_kind.push((around, *turn, at));
         *turn += 1;
     }
@@ -117,6 +116,12 @@ fn shared_out(told: &[Told], room: usize) -> Vec<&Value> {
     let mut chosen: Vec<usize> = by_kind.into_iter().map(|(.., at)| at).take(room).collect();
     chosen.sort_unstable();
     chosen.into_iter().map(|at| &told[at].line).collect()
+}
+
+/// The folder of a root's kind, whatever folders the author groups its roots in; none for a loose root.
+fn kind_of(root: &str) -> &str {
+    let inside = root.split_once('/').map_or(root, |(_, inside)| inside);
+    inside.split_once('/').map_or("", |(kind, _)| kind)
 }
 
 /// What each root says of the branch, or of the one it sits in: the sentences beside its link to it.
@@ -174,14 +179,17 @@ fn beside_the_link(root: &str, paragraph: &str, wanted: &str) -> Option<String> 
 }
 
 /// The sentences of a paragraph as it is written, with its links: one ends where a mark that closes it is
-/// followed by a space, once any quotation is over, and keeps the reference in brackets that follows it.
+/// followed by a space, once any quotation is over and never inside a link, and keeps the reference in
+/// brackets that follows it.
 fn sentences(paragraph: &str) -> Vec<&str> {
+    let links = link_spans(paragraph);
+    let linked = |at: usize| links.iter().any(|link| link.contains(&at));
     let mut found: Vec<Range<usize>> = Vec::new();
     let mut start = 0;
     let mut closed = false;
     let mut quoted = false;
     for (at, character) in paragraph.char_indices() {
-        if closed && !quoted && character.is_whitespace() {
+        if closed && !quoted && character.is_whitespace() && !linked(at) {
             keep(&mut found, paragraph, start..at);
             start = at;
         }
@@ -286,17 +294,34 @@ fn linked_note(entry: &NotebookEntry, room: &mut usize) -> Value {
     json!({ "id": entry.id, "title": entry.title, "begins": begins })
 }
 
-/// The sections of the working notes kept beside the plan that are about the branch at `at`, each with
-/// the ones inside it.
+/// The working notes kept beside the plan: all of them when the branch at `at` is the plan, else the
+/// sections about it.
 fn beside_the_plan(ctx: &Ctx<'_>, facts: &[BranchFact], at: usize) -> Value {
-    let plan = facts[at].plan.as_deref();
-    let Some(path) = plan.and_then(notes_path) else {
+    let own = facts[at].plan_only();
+    let plan = own.then_some(&facts[at].node.id);
+    let Some(path) = plan
+        .or(facts[at].plan.as_ref())
+        .and_then(|plan| notes_path(plan))
+    else {
         return json!({ "exists": false });
     };
     let Some(text) = super::pack::body_of(ctx, &path) else {
         return json!({ "exists": false });
     };
-    let naming = Naming::of(facts, at);
+    let kept = if own {
+        text
+    } else {
+        sections_on(&Naming::of(facts, at), &text)
+    };
+    let (text, truncated) = clip(kept.trim(), NOTES_CHARS);
+    json!({
+        "exists": true, "path": path, "matched": !kept.is_empty(),
+        "text": text, "truncated": truncated,
+    })
+}
+
+/// The sections of `text` whose heading names the branch, each with the ones inside it.
+fn sections_on(naming: &Naming, text: &str) -> String {
     let mut kept = Vec::new();
     let mut on_it: Option<usize> = None;
     for line in text.lines() {
@@ -309,11 +334,7 @@ fn beside_the_plan(ctx: &Ctx<'_>, facts: &[BranchFact], at: usize) -> Value {
             kept.push(line);
         }
     }
-    let (text, truncated) = clip(kept.join("\n").trim(), NOTES_CHARS);
-    json!({
-        "exists": true, "path": path, "matched": !kept.is_empty(),
-        "text": text, "truncated": truncated,
-    })
+    kept.join("\n")
 }
 
 #[cfg(test)]
@@ -331,6 +352,37 @@ mod tests {
             Some("En la parte 1 enciende el faro. No le dice nada a Iris.")
         );
         assert_eq!(beside_the_link(ROOT, paragraph, "branches/ep9.md"), None);
+    }
+
+    #[test]
+    fn a_full_stop_in_the_words_of_a_link_ends_no_sentence() {
+        let paragraph = "Nora espera. En [Cap. 2, parte 1](../../branches/ep1/ch-2/part-1.md) la toca Iris. Llueve.";
+        assert_eq!(
+            beside_the_link(ROOT, paragraph, PART).as_deref(),
+            Some("En Cap. 2, parte 1 la toca Iris. Llueve.")
+        );
+    }
+
+    #[test]
+    fn the_kinds_take_turns_wherever_their_roots_are_kept() {
+        let told = |root: String| Told {
+            of_the_one_around: false,
+            line: json!(root),
+            root,
+        };
+        let mut all: Vec<Told> = (0..9)
+            .map(|at| told(format!("roots/characters/grupo-{at}/nora.md")))
+            .collect();
+        all.push(told("roots/threads/la-espera.md".to_owned()));
+        all.push(told("roots/suelta.md".to_owned()));
+        assert_eq!(
+            shared_out(&all, 3),
+            [
+                &json!("roots/characters/grupo-0/nora.md"),
+                &json!("roots/threads/la-espera.md"),
+                &json!("roots/suelta.md")
+            ]
+        );
     }
 
     #[test]
