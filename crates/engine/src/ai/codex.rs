@@ -15,6 +15,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::chat::ChatStage;
 use super::claude::{ChatOutput, TOKEN, executable, process};
+use crate::ai::pulse::Pulse;
 use crate::payload::{CodexStatus, ReviewStage};
 
 const STATUS_TIMEOUT: Duration = Duration::from_secs(10);
@@ -25,6 +26,7 @@ const LOGIN_TIMEOUT: Duration = Duration::from_secs(300);
 pub(in crate::ai) struct Codex {
     path: Mutex<Option<OsString>>,
     expired: AtomicBool,
+    pub(crate) pulse: Pulse,
 }
 
 impl Codex {
@@ -158,7 +160,7 @@ impl Codex {
         };
         command.current_dir(directory.path()).env(TOKEN, token);
         command.args(arguments(&vivarium_server(address), &disable, tuning));
-        let stage = observe(command, stdin_text(prompt, instructions), stop).await;
+        let stage = observe(command, stdin_text(prompt, instructions), stop, &self.pulse).await;
         if stage == ReviewStage::SignedOut {
             self.expired.store(true, Ordering::Release);
         }
@@ -207,7 +209,7 @@ impl Codex {
         let stage = tokio::select! {
             biased;
             () = stop.cancelled() => ChatStage::Stopped,
-            stage = converse(&mut child, report) => stage,
+            stage = converse(&mut child, &self.pulse, report) => stage,
         };
         if stage == ChatStage::Disconnected {
             self.expired.store(true, Ordering::Release);
@@ -219,13 +221,17 @@ impl Codex {
     }
 }
 
-async fn converse(child: &mut Child, mut report: impl FnMut(ChatOutput<'_>)) -> ChatStage {
+async fn converse(
+    child: &mut Child,
+    pulse: &Pulse,
+    mut report: impl FnMut(ChatOutput<'_>),
+) -> ChatStage {
     let Some(stdout) = child.stdout.take() else {
         return ChatStage::Error;
     };
     let mut lines = BufReader::new(stdout).lines();
     let mut heard = Heard::default();
-    while let Ok(Some(line)) = lines.next_line().await {
+    while let Ok(Some(line)) = pulse.over(false, lines.next_line()).await {
         let event: Value = serde_json::from_str(&line).unwrap_or_default();
         if let Some(stage) = hear(&event, &mut heard, &mut report) {
             return stage;
@@ -526,14 +532,19 @@ fn feed(child: &mut Child, text: String) -> io::Result<()> {
     Ok(())
 }
 
-async fn observe(command: Command, stdin: String, stop: &CancellationToken) -> ReviewStage {
+async fn observe(
+    command: Command,
+    stdin: String,
+    stop: &CancellationToken,
+    pulse: &Pulse,
+) -> ReviewStage {
     let Some(mut child) = start(command, stdin, stop).await else {
         return ReviewStage::Error;
     };
     let stage = tokio::select! {
         biased;
         () = stop.cancelled() => ReviewStage::Cancelled,
-        stage = finish(&mut child) => stage,
+        stage = finish(&mut child, pulse) => stage,
     };
     if stage != ReviewStage::Done {
         process::terminate(&mut child).await;
@@ -541,13 +552,13 @@ async fn observe(command: Command, stdin: String, stop: &CancellationToken) -> R
     stage
 }
 
-async fn finish(child: &mut Child) -> ReviewStage {
+async fn finish(child: &mut Child, pulse: &Pulse) -> ReviewStage {
     let Some(stdout) = child.stdout.take() else {
         return ReviewStage::Error;
     };
     let mut lines = BufReader::new(stdout).lines();
     let mut heard = Heard::default();
-    while let Ok(Some(line)) = lines.next_line().await {
+    while let Ok(Some(line)) = pulse.over(false, lines.next_line()).await {
         let event: Value = serde_json::from_str(&line).unwrap_or_default();
         match event["type"].as_str() {
             Some("turn.completed") => heard.completed = true,
@@ -599,11 +610,15 @@ mod tests {
                 .spawn()?;
             let mut text = String::new();
             let mut connected = false;
-            let stage = super::converse(&mut child, |output| match output {
-                ChatOutput::Text(part) => text.push_str(part),
-                ChatOutput::Connected(_) => connected = true,
-                _ => {}
-            })
+            let stage = super::converse(
+                &mut child,
+                &super::Pulse::default(),
+                |output| match output {
+                    ChatOutput::Text(part) => text.push_str(part),
+                    ChatOutput::Connected(_) => connected = true,
+                    _ => {}
+                },
+            )
             .await;
             Ok((stage, text, connected))
         })

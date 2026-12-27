@@ -8,11 +8,17 @@ use serde_json::Value;
 use tokio::io::{AsyncBufReadExt, BufReader, Lines};
 use tokio::process::ChildStdout;
 
+use crate::ai::pulse::{Pulse, halfway};
 use crate::payload::ReviewStage;
 
 const INIT_TIMEOUT: Duration = Duration::from_secs(45);
 
-pub(super) struct Stream(Lines<BufReader<ChildStdout>>);
+pub(super) struct Stream {
+    lines: Lines<BufReader<ChildStdout>>,
+    pulse: Pulse,
+    /// Whether the model is halfway through an answer.
+    halfway: bool,
+}
 
 /// What Claude Code's `system/init` event says about the run that is starting.
 pub(super) enum Init {
@@ -25,15 +31,20 @@ pub(super) enum Init {
 }
 
 impl Stream {
-    pub(super) fn new(output: ChildStdout) -> Self {
-        Self(BufReader::new(output).lines())
+    pub(super) fn new(output: ChildStdout, pulse: Pulse) -> Self {
+        Self {
+            lines: BufReader::new(output).lines(),
+            pulse,
+            halfway: false,
+        }
     }
 
     pub(super) async fn next(&mut self) -> Option<Value> {
-        while let Ok(Some(line)) = self.0.next_line().await {
+        while let Ok(Some(line)) = self.pulse.over(self.halfway, self.lines.next_line()).await {
             #[cfg(debug_assertions)]
             super::debug_log(&format!("stdout {line}"));
             if let Ok(value) = serde_json::from_str(&line) {
+                self.halfway = halfway(&value, self.halfway);
                 return Some(value);
             }
         }

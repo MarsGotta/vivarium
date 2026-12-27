@@ -34,6 +34,12 @@ struct Job {
 }
 
 impl Jobs {
+    /// Says who is told that an agent at work, whichever it is, has given a sign of life.
+    pub(crate) fn tell_signs(&self, told: impl Fn() + Clone + Send + Sync + 'static) {
+        self.claude.pulse.tell(told.clone());
+        self.codex.pulse.tell(told);
+    }
+
     pub(crate) async fn run(self: &Arc<Self>, auth: Option<bool>) -> ClaudeStatus {
         let Some(job) = self.register(auth.map(|_| 0)) else {
             return ClaudeStatus::Error;

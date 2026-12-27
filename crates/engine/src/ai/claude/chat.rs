@@ -13,6 +13,7 @@ use tokio_util::sync::CancellationToken;
 use super::stream::Init;
 use super::{Claude, PromptFile, agent_command, process, stream};
 use crate::ai::chat::ChatStage;
+use crate::ai::pulse::Pulse;
 use crate::payload::{ClaudeStatus, ReviewStage};
 
 pub(in crate::ai) enum ChatOutput<'a> {
@@ -69,7 +70,7 @@ impl Claude {
         let stage = tokio::select! {
             biased;
             () = stop.cancelled() => ChatStage::Stopped,
-            stage = exchange(&mut child, prompt, report) => stage,
+            stage = exchange(&mut child, prompt, &self.pulse, report) => stage,
         };
         if stage != ChatStage::Done {
             process::terminate(&mut child).await;
@@ -98,12 +99,13 @@ pub(super) fn chat_command(
 async fn exchange(
     child: &mut Child,
     prompt: &str,
+    pulse: &Pulse,
     report: impl FnMut(ChatOutput<'_>),
 ) -> ChatStage {
     let (Some(mut input), Some(output)) = (child.stdin.take(), child.stdout.take()) else {
         return ChatStage::Error;
     };
-    let mut stream = stream::Stream::new(output);
+    let mut stream = stream::Stream::new(output, pulse.clone());
     let send = async move { input.write_all(prompt.as_bytes()).await };
     let (stage, sent) = tokio::join!(read(&mut stream, report), send);
     if stage == ChatStage::Done

@@ -318,6 +318,8 @@ export const client = {
   onDraftUpdated: (handler: (update: DraftUpdate) => void) =>
     listen<DraftUpdate>('draft-updated', ({ payload }) => handler(payload)),
   spellingSettings: (edit: SpellingEdit | null = null) => call<SpellingSettings>('spelling_settings', { edit }),
+  /** An agent at work, whichever it is, has given a sign of life. */
+  onAgentHeard: (handler: () => void): Promise<() => void> => listen('agent-heard', () => handler()),
   onSpellingSettingsChanged: (handler: () => void): Promise<() => void> => listen('spelling-settings-changed', () => handler()),
   spellingSuggestions: (word: string) => call<string[]>('spelling_suggestions', { word }),
   ignoreSpelling: (workId: string, edit: IgnoreEdit) => call<IgnoredWords>('ignore_spelling', { workId, edit }),

@@ -24,6 +24,7 @@ use tokio_util::sync::CancellationToken;
 use super::{ChatOutput, Claude};
 use crate::ai::Vivarium;
 use crate::ai::chat::{ChatStage, Scope};
+use crate::ai::pulse::Pulse;
 use crate::engine::lock;
 use crate::payload::ClaudeStatus;
 
@@ -37,6 +38,7 @@ pub(in crate::ai) struct Launch {
     pub(super) path: OsString,
     /// The app's cache folder, where the file of a process's fixed layer waits.
     pub(super) cache: Option<PathBuf>,
+    pub(super) pulse: Pulse,
 }
 
 impl Launch {
@@ -45,11 +47,14 @@ impl Launch {
             program,
             path: path.to_owned(),
             cache: None,
+            pulse: Pulse::default(),
         }
     }
 
-    pub(super) fn caching(mut self, cache: Option<&Path>) -> Self {
+    /// Where its files wait, and whom its signs of life are told to.
+    pub(super) fn caching(mut self, cache: Option<&Path>, pulse: &Pulse) -> Self {
         self.cache = cache.map(Path::to_owned);
+        self.pulse = pulse.clone();
         self
     }
 }

@@ -268,6 +268,8 @@ pub enum EngineEvent {
     ChatUpdated(Box<ai::chat::ChatUpdate>),
     /// A draft generation has changed stage.
     DraftUpdated(DraftUpdate),
+    /// An agent at work has given a sign of life: whoever waits for one knows it has not gone.
+    AgentHeard,
     /// What waits in the review tray «Por revisar» of this work changed.
     TrayChanged(String),
     /// A natural close left proposals waiting, and the author is told once.
@@ -1051,6 +1053,10 @@ impl Engine {
             search: Arc::default(),
         };
         engine.watch_quiet_chats();
+        let for_signs = engine.events.clone();
+        engine.claude.tell_signs(move || {
+            let _ = for_signs.send(EngineEvent::AgentHeard);
+        });
         Ok(engine)
     }
 

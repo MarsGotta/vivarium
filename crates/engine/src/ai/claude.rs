@@ -33,6 +33,7 @@ use tokio::process::{Child, ChildStdin, Command};
 use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 
+use crate::ai::pulse::Pulse;
 use crate::payload::{ClaudeStatus, ReviewStage};
 
 pub(super) const TOKEN: &str = "VIVARIUM_MCP_TOKEN";
@@ -46,6 +47,7 @@ pub(crate) struct Claude {
     path: Mutex<Option<OsString>>,
     /// The app's cache folder, where the files of a run's fixed layer wait; none where there is none.
     cache: OnceLock<PathBuf>,
+    pub(crate) pulse: Pulse,
     pub(in crate::ai) sessions: live::Sessions,
 }
 
@@ -85,14 +87,14 @@ impl Claude {
         if let Some(path) = cached.as_deref()
             && let Some(program) = executable(path, "claude")
         {
-            return Ok(live::Launch::new(program, path).caching(self.cache()));
+            return Ok(live::Launch::new(program, path).caching(self.cache(), &self.pulse));
         }
         *cached = None;
         let path = process::login_path(stop, SHELL_TIMEOUT)
             .await
             .map_err(io::Error::other)?;
         let program = executable(&path, "claude").ok_or(io::ErrorKind::NotFound)?;
-        let launch = live::Launch::new(program, &path).caching(self.cache());
+        let launch = live::Launch::new(program, &path).caching(self.cache(), &self.pulse);
         *cached = Some(path);
         Ok(launch)
     }
@@ -199,7 +201,7 @@ impl Claude {
             stop,
             report,
             close,
-            (&reset.0, &seen),
+            (&reset.0, &seen, &self.pulse),
         )
         .await;
         reached(stage, seen.load(Ordering::Acquire), server)
@@ -290,7 +292,8 @@ fn review_command_with(
     (tuning, system): (&[String], Option<&Path>),
 ) -> Command {
     let mut command = agent_command(command, directory, address, token);
-    command.args(tuning);
+    // Nothing of it is shown: it is how a run that thinks for long is told from one that does not answer.
+    command.arg("--include-partial-messages").args(tuning);
     if let Some(file) = system {
         command.arg("--append-system-prompt-file").arg(file);
     }
@@ -360,7 +363,7 @@ async fn observe(
     stop: &CancellationToken,
     report: impl FnMut(ReviewStage),
     close: bool,
-    counts: (&AtomicU64, &AtomicUsize),
+    counts: (&AtomicU64, &AtomicUsize, &Pulse),
 ) -> ReviewStage {
     #[cfg(debug_assertions)]
     if std::env::var_os("VIVARIUM_CLAUDE_DEBUG").is_some() {
@@ -401,17 +404,17 @@ async fn read_review(
     child: &mut Child,
     mut report: impl FnMut(ReviewStage),
     close: bool,
-    counts: (&AtomicU64, &AtomicUsize),
+    counts: (&AtomicU64, &AtomicUsize, &Pulse),
 ) -> ReviewStage {
     let Some(stdout) = child.stdout.take() else {
         return ReviewStage::Error;
     };
-    let mut stream = stream::Stream::new(stdout);
+    let mut stream = stream::Stream::new(stdout, counts.2.clone());
     if !stream.init().await {
         return ReviewStage::McpUnavailable;
     }
     report(ReviewStage::ReadingBranch);
-    let result = stream.finish(report, close, counts).await;
+    let result = stream.finish(report, close, (counts.0, counts.1)).await;
     if result == ReviewStage::Done && !child.wait().await.is_ok_and(|status| status.success()) {
         return ReviewStage::Error;
     }

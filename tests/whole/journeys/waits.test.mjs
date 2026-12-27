@@ -4,9 +4,11 @@ import assert from 'node:assert/strict';
 import { appendFileSync, chmodSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
 import { fakeClaude, waitForText } from '../support/claude-review.mjs';
 import { makeChatSpace, sendChat } from '../support/chat.mjs';
+import { closeWords, publish, ready, withClose } from '../support/cycle-close.mjs';
 import { saveClipboard } from '../support/pasteboard.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { OUTSIDE_LINE, makePublishSpace, openDialogFromTitleBar, openPart2, publishEnv } from '../support/publish.mjs';
@@ -169,3 +171,33 @@ test('waits-6 · while the AI thinks the mark breathes over the shape of an answ
     removeSpace(space);
   }
 });
+
+/** Moves on what the waits take for the time, as if that long had gone by. */
+const later = (browser, ms) => browser.execute((more) => {
+  const now = performance.now.bind(performance);
+  performance.now = () => now() + more;
+}, ms);
+const closing = (browser) => browser.execute(() => {
+  const thinking = document.querySelector('vv-cycle-close vv-thinking');
+  return thinking && { since: thinking.querySelector('.since')?.textContent.trim() ?? '', stuck: thinking.querySelector('.stuck')?.textContent.replace(/\s+/g, ' ').trim() ?? '' };
+});
+
+// The author, 2026-12-27: a close that was going well said «Claude no contesta desde hace 37 segundos».
+test('waits-7 · a close says that Claude does not answer only when nothing comes from it, not while it thinks', () => withClose({ review: 'close-thinks' }, async ({ browser, claude }) => {
+  await publish(browser);
+  await closeWords(browser);
+  await eventually(() => claude.saw('thinking'), Boolean, { message: 'Claude halfway through an answer' });
+  await later(browser, 40_000);
+  await eventually(() => closing(browser), (saw) => saw?.since.includes('segundos') && !saw.stuck, { timeout: 12_000, message: 'a long wait that is not a silence' });
+  claude.resume();
+  await eventually(() => claude.saw('said'), Boolean, { message: 'the answer ended' });
+  // The last sign is on its way to the window: the silence begins after it.
+  await sleep(1_000);
+  await later(browser, 40_000);
+  const silent = await eventually(() => closing(browser), (saw) => saw?.stuck, { timeout: 12_000, message: 'the silence said' });
+  assert.match(silent.stuck, /^Tarda más de lo normal *Claude no contesta desde hace \d+ segundos\./);
+  await later(browser, 1_000);
+  assert.ok((await closing(browser)).stuck, 'nothing came, so it is still said');
+  claude.finish();
+  await ready(browser);
+}));

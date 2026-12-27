@@ -80,7 +80,7 @@ impl Process {
         Ok(Self {
             child,
             input,
-            stream: Stream::new(output),
+            stream: Stream::new(output, launch.pulse.clone()),
             _directory: directory,
             _layer: layer,
             covered: None,
