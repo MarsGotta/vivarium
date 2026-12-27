@@ -168,6 +168,8 @@ export class WorkStore {
   readonly saving = signal(false);
   /** The work the author opened last in this session: the library's tree in progress once she goes back. */
   readonly lastOpened = signal<string | null>(null);
+  /** The work she asked for that did not open, for the library to say it. */
+  readonly openFailed = signal<string | null>(null);
   /** Whether the work's kit plans what is to come: otherwise there is no plan, no outline and nothing to prepare from one. */
   readonly plans = computed(() => this.work()?.types.some((kind) => kind.holdsPlan) ?? true);
   readonly servedWork = signal<WorkView | null>(null);
@@ -303,13 +305,15 @@ export class WorkStore {
   async openWork(id: string): Promise<void> {
     const request = ++this.opens;
     this.opening.set(id);
+    this.openFailed.set(null);
     const opening = this.workOpening.then(async () => {
       if (request !== this.opens || this.work()) return;
       await this.withSettledEditor(async () => {
         const work = await this.engine.openWork(id);
         const [resume, now] = await Promise.all([this.engine.resume(id), this.engine.clockNow()]);
         if (request !== this.opens) return;
-        const view = resume.follow ? await this.engine.openBranch(id, resume.follow.branchId) : null;
+        // The work opens whatever happens to the text she was at: the others are there to open.
+        const view = resume.follow ? await this.engine.openBranch(id, resume.follow.branchId).catch(() => null) : null;
         if (request !== this.opens) return;
         this.showWork(work, view, { ...resume, now });
       });
@@ -323,7 +327,10 @@ export class WorkStore {
     try {
       await opening;
     } finally {
-      if (request === this.opens) this.opening.set(null);
+      if (request === this.opens) {
+        this.opening.set(null);
+        if (!this.work()) this.openFailed.set(id);
+      }
     }
   }
 

@@ -122,8 +122,15 @@ export class Library {
   }
 
   protected open(id: string): void {
-    void this.work.openWork(id);
+    // The library says that it did not open.
+    this.work.openWork(id).catch(() => undefined);
   }
+
+  /** «No se ha podido abrir «Mareas».»: the tree she asked for is still closed. */
+  protected readonly openFailed = computed(() => {
+    const work = this.works().find((one) => one.id === this.work.openFailed());
+    return work ? fill(this.copy.openFailed, { title: work.title }) : null;
+  });
 
   protected openSettings(): void {
     void this.engine.openSettings();

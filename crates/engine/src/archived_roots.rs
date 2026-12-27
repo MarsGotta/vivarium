@@ -17,7 +17,7 @@ use vivarium_core::{RootHeader, normalize_name, split};
 use crate::error::EngineError;
 use crate::migration::nfc;
 use crate::payload::RootType;
-use crate::roots::{link_path, reference_path};
+use crate::roots::{concept, link_path, reference_path};
 use crate::store::{self, Change, Directory, Store};
 
 const ARCHIVE: &str = "archive";
@@ -184,7 +184,7 @@ fn walk(work: &Directory, folder: &Path, files: &mut Vec<PathBuf>) {
         }
         if is_folder {
             walk(work, &path, files);
-        } else if Path::new(name).extension().is_some_and(|ext| ext == "md") {
+        } else if concept(&path) {
             files.push(path);
         }
     }

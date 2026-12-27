@@ -1179,7 +1179,7 @@ impl Engine {
         let _files = store::review::lock_at(&directory)?;
         let State { launch, store, .. } = &mut *state;
         let keeps_versions = store.keeps_versions(launch.space()?);
-        store::recover_branch_move(&directory)?;
+        let _ = store::recover_branch_move(&directory);
         store::restore_interrupted_saves(&work);
         let _ = store.recover_root_move(&directory);
         store::drop_space_second_names(&root);
