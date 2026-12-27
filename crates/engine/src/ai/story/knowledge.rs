@@ -14,7 +14,7 @@ use crate::tree;
 /// The most scopes, roots and names one answer lists.
 const MAX_SCOPES: usize = 40;
 const MAX_ROOTS: usize = 12;
-const MAX_FACTS: usize = 20;
+const MAX_FACTS: usize = 60;
 
 pub(super) fn read(
     ctx: &Ctx<'_>,

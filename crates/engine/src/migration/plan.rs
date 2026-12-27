@@ -1337,7 +1337,7 @@ impl Layout<'_> {
             if !notes.is_empty() {
                 self.notes.push(NotesFile {
                     source: found.rel.clone(),
-                    target: format!("{}/notes.md", place.dir),
+                    target: format!("{}/{}", place.dir, crate::tree::NOTES),
                     title: self
                         .out
                         .iter()

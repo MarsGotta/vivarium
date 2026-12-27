@@ -404,6 +404,25 @@ fn about_the_whole_work() -> ChatRequest {
     }
 }
 
+/// Whether each turn of the conversation is about no part, once there is one: it is written after the
+/// agent has ended.
+fn turns_without_a_part(run: &Run, id: &str) -> Result<Vec<bool>, Box<dyn Error>> {
+    let until = Instant::now() + Duration::from_secs(60);
+    loop {
+        let conversations = run.engine.conversations(WORK)?;
+        let turns: Vec<_> = conversations
+            .into_iter()
+            .filter(|conversation| conversation.id == id)
+            .flat_map(|conversation| conversation.turns)
+            .map(|turn| turn.branch.is_none())
+            .collect();
+        if !turns.is_empty() || Instant::now() > until {
+            return Ok(turns);
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
 #[test]
 fn a_question_about_the_whole_work_carries_no_part() -> Test {
     let run = started()?;
@@ -425,15 +444,7 @@ fn a_question_about_the_whole_work_carries_no_part() -> Test {
         !prompt.contains(PART_2),
         "the part she has open is not named"
     );
-    let turns: Vec<_> = run
-        .engine
-        .conversations(WORK)?
-        .into_iter()
-        .filter(|conversation| conversation.id == id)
-        .flat_map(|conversation| conversation.turns)
-        .map(|turn| turn.branch.is_none())
-        .collect();
-    assert_eq!(turns, [true]);
+    assert_eq!(turns_without_a_part(&run, &id)?, [true]);
     Ok(())
 }
 

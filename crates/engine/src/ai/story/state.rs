@@ -8,7 +8,7 @@ use vivarium_core::split;
 
 use super::decisions::{plot_decisions, still_told};
 use super::facts::{BranchFact, branch_facts, work_metrics};
-use super::timeline::open_threads;
+use super::timeline::open_and_waiting;
 use super::{Ctx, clip, day, withheld};
 use crate::index::{HealthFinding, HealthIndex};
 use crate::roots;
@@ -255,13 +255,15 @@ fn health(ctx: &Ctx<'_>) -> Value {
 /// What the story has left open (its threads), and what was planted in one part and has not come
 /// back, as the metrics count it.
 pub(super) fn threads(ctx: &Ctx<'_>) -> Value {
-    let open = open_threads(ctx);
+    let (open, waiting) = open_and_waiting(ctx);
     let Some(metrics) = work_metrics(ctx) else {
         return json!({ "plantedNotReturned": [], "open": open });
     };
     let planted = metrics
         .roots
         .iter()
+        // The metrics count names; a root whose own text links where it comes back is not lost.
+        .filter(|root| waiting.as_ref().is_none_or(|ids| ids.contains(&root.id)))
         .filter_map(|root| {
             root.planted_at.as_ref().map(|at| {
                 json!({ "root": root.id, "name": root.name, "type": root.type_id,

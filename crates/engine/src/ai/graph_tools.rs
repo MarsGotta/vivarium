@@ -13,7 +13,7 @@ use vivarium_core::{markdown_prose, shortest_path, split, within};
 use super::tools::{answer, parse, read_tool, refused, schema};
 use super::{Vivarium, story};
 use crate::payload::RootType;
-use crate::roots::{self, RootGraph};
+use crate::roots::{self, RootGraph, TEXT_LINK};
 use crate::store::Directory;
 
 pub(super) const QUERY_GRAPH: &str = "query_graph";
@@ -23,6 +23,8 @@ const ROOTS: usize = 40;
 const LINKS: usize = 80;
 const PARTS: usize = 60;
 const KINDS: usize = 40;
+/// The longest line about one root, in an answer that has many.
+const SUMMARY: usize = 140;
 
 /// What `query_graph` takes. Every argument is optional; with none it answers about this passage.
 #[derive(Debug, Default, Deserialize, JsonSchema)]
@@ -180,7 +182,8 @@ impl<'a> View<'a> {
             usize::from(core.contains(from)) + usize::from(core.contains(to))
         };
         let mut found: Vec<usize> = (0..self.links.len()).filter(|at| ends(at) > 0).collect();
-        found.sort_by_key(|at| std::cmp::Reverse(ends(at)));
+        // What the author said of two roots, before a mere link in a text.
+        found.sort_by_key(|at| (std::cmp::Reverse(ends(at)), self.kinds[*at] == TEXT_LINK));
         found
     }
 
@@ -190,7 +193,8 @@ impl<'a> View<'a> {
             .filter_map(|id| self.graph.root(id))
             .map(|root| {
                 let mut line = json!({
-                    "id": root.id, "name": root.name, "type": root.type_id, "summary": root.summary,
+                    "id": root.id, "name": root.name, "type": root.type_id,
+                    "summary": story::shortened(&root.summary, SUMMARY),
                 });
                 if let Some(says) = &root.says {
                     line["says"] = json!(says);
@@ -249,7 +253,13 @@ fn around(view: &View<'_>, root: &str, depth: usize) -> Map<String, Value> {
         let (from, to) = view.links[*at];
         distance.get(from).min(distance.get(to)).copied()
     });
-    let ids: Vec<&str> = reached.iter().map(|(id, _)| *id).collect();
+    let near: BTreeSet<&str> = links
+        .iter()
+        .filter(|at| view.kinds[**at] != TEXT_LINK)
+        .flat_map(|at| [view.links[*at].0, view.links[*at].1])
+        .collect();
+    let mut ids: Vec<&str> = reached.iter().map(|(id, _)| *id).collect();
+    ids.sort_by_key(|id| (distance.get(id).copied(), !near.contains(id)));
     object(view.roots(&ids), links.iter().map(|at| view.link(*at)))
 }
 

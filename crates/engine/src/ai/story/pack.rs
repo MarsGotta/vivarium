@@ -9,8 +9,10 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use vivarium_core::{fold_name, rules_for, split};
 
+use super::documents::DocumentName;
 use super::facts::{BranchFact, branch_facts};
-use super::{Ctx, clip, run_branch};
+use super::naming::{holds, words};
+use super::{Ctx, around, clip, documents, run_branch};
 use crate::ai::server::{ARCHIVE, names_archive};
 use crate::ai::tools::can_read;
 use crate::canon::{self, CanonSearchQuery};
@@ -20,18 +22,22 @@ use crate::style::caps_of;
 
 /// The most characters of JSON one pack carries; what does not fit is left out, lowest priority first,
 /// and named in `omitted`.
-pub(super) const MAX_PACK_CHARS: usize = 24_000;
-const PLAN_CHARS: usize = 1_500;
-const OUTLINE_CHARS: usize = 1_500;
+pub(super) const MAX_PACK_CHARS: usize = 56_000;
+const PLAN_CHARS: usize = 6_000;
+const OUTLINE_CHARS: usize = 2_000;
+const TONE_CHARS: usize = 4_000;
+const SEED_CHARS: usize = 3_000;
 const END_CHARS: usize = 1_200;
 const SCENE_END_CHARS: usize = 600;
 const WHERE_CHARS: usize = 1_000;
 const TEXT_CHARS: usize = 200;
 const MAX_ROOTS: usize = 8;
-const MAX_NAMES: usize = 8;
-const MAX_THREADS: usize = 8;
-const MAX_DECISIONS: usize = 12;
-const MAX_PHRASES: usize = 40;
+const MAX_NAMES: usize = 30;
+const MAX_TRAITS: usize = 8;
+const MAX_THREADS: usize = 12;
+const MAX_DECISIONS: usize = 14;
+const DECISION_CHARS: usize = 260;
+const MAX_PHRASES: usize = 100;
 const MAX_RULES: usize = 12;
 const MAX_SCENES: usize = 30;
 const MAX_CHARACTERS: usize = 4;
@@ -98,18 +104,26 @@ enum Piece {
     SceneChecks,
     Setups,
     Functions,
+    Roots,
+    Tone,
+    Seed,
+    PartNotes,
 }
 
 /// What each piece is called in the pack, the full read behind it and what builds it, in the order of `Piece`.
 type Build = fn(&Env<'_, '_>) -> Value;
-const TABLE: [(&str, &str, Build); 15] = [
+const TABLE: [(&str, &str, Build); 19] = [
     ("part", "list_scenes, read_scene and read_branch", part),
     ("episodePlan", "read_work_document", plan),
     ("outline", "read_work_document", outline),
     ("previousPart", "read_branch", previous),
     ("whoKnowsWhat", "read_knowledge", knowledge),
     ("threads", "read_story_state and read_timeline", threads),
-    ("decisions", "read_decisions", decisions),
+    (
+        "decisions",
+        "read_decisions, and one entry in read_notebook with its id",
+        decisions,
+    ),
     ("preferences", "read_preferences", preferences),
     ("caps", "read_style", caps),
     ("voice", "read_voice", voice),
@@ -118,6 +132,14 @@ const TABLE: [(&str, &str, Build); 15] = [
     ("sceneChecks", "read_scene_checks", scene_checks),
     ("setups", "read_setups", setups),
     ("characterFunctions", "read_character_functions", functions),
+    ("roots", "read_root and query_graph", roots_around),
+    ("tone", "read_work_document, document tone", tone),
+    ("seed", "read_work_document, document seed", seed),
+    (
+        "partNotes",
+        "read_work_document, document notes, and read_notebook with an id",
+        part_notes,
+    ),
 ];
 
 impl Piece {
@@ -132,8 +154,8 @@ impl Piece {
 }
 
 use Piece::{
-    Canon, Caps, Decisions, Functions, Knowledge, Outline, Part, Plan, Preferences, Previous,
-    SceneChecks, Setups, Threads, Voice, WhereWeAre,
+    Canon, Caps, Decisions, Functions, Knowledge, Outline, Part, PartNotes, Plan, Preferences,
+    Previous, Roots, SceneChecks, Seed, Setups, Threads, Tone, Voice, WhereWeAre,
 };
 
 /// What each task needs, most important first: the last ones are the first to be left out when a pack
@@ -143,12 +165,16 @@ const WRITE: &[Piece] = &[
     Decisions,
     Preferences,
     Caps,
+    Tone,
+    Voice,
     Plan,
+    PartNotes,
     Previous,
     Knowledge,
+    Roots,
     Threads,
+    WhereWeAre,
     Outline,
-    Voice,
     Canon,
     SceneChecks,
 ];
@@ -157,23 +183,30 @@ const REVIEW: &[Piece] = &[
     Decisions,
     Preferences,
     Caps,
-    Knowledge,
-    Threads,
-    Plan,
-    Previous,
+    Tone,
     Voice,
+    Knowledge,
+    Roots,
+    Plan,
+    PartNotes,
+    Previous,
+    Threads,
+    WhereWeAre,
     Canon,
     SceneChecks,
 ];
 const PLAN: &[Piece] = &[
-    Part, Plan, Outline, Threads, Decisions, Knowledge, Previous, Functions, Setups,
+    Part, Plan, PartNotes, Outline, Threads, Decisions, Seed, Tone, Knowledge, Roots, WhereWeAre,
+    Previous, Functions, Setups,
 ];
 const CLOSE: &[Piece] = &[
     Part,
     Decisions,
     Plan,
+    PartNotes,
     Threads,
     Knowledge,
+    Roots,
     WhereWeAre,
     Preferences,
     Voice,
@@ -184,14 +217,19 @@ const CLOSE: &[Piece] = &[
 const CHAT: &[Piece] = &[
     Part,
     Decisions,
-    Plan,
-    Knowledge,
-    Threads,
+    Tone,
     Preferences,
     Caps,
+    Voice,
+    Plan,
+    PartNotes,
+    Knowledge,
+    Roots,
+    WhereWeAre,
+    Threads,
     Previous,
     Outline,
-    Voice,
+    Seed,
     Canon,
     SceneChecks,
 ];
@@ -458,8 +496,31 @@ fn part(env: &Env<'_, '_>) -> Value {
 }
 
 fn body(env: &Env<'_, '_>, path: &str) -> Option<String> {
-    let bytes = env.ctx.work.read(std::path::Path::new(path)).ok()?;
+    body_of(env.ctx, path)
+}
+
+/// The text of a file of the work, without its header.
+pub(super) fn body_of(ctx: &Ctx<'_>, path: &str) -> Option<String> {
+    let bytes = ctx.work.read(std::path::Path::new(path)).ok()?;
     Some(split(&String::from_utf8(bytes).ok()?).body.to_owned())
+}
+
+/// Who and what the branch names, how they stand to each other and what the roots tell of the branch.
+fn roots_around(env: &Env<'_, '_>) -> Value {
+    around::roots_of(env.ctx, &env.facts, env.at)
+}
+
+/// The author's working notes on the branch, from those kept beside the plan.
+fn part_notes(env: &Env<'_, '_>) -> Value {
+    around::notes_on(env.ctx, &env.facts, env.at)
+}
+
+fn tone(env: &Env<'_, '_>) -> Value {
+    documents::document(env.ctx, &DocumentName::Tone, None, TONE_CHARS)
+}
+
+fn seed(env: &Env<'_, '_>) -> Value {
+    documents::document(env.ctx, &DocumentName::Seed, None, SEED_CHARS)
 }
 
 /// The plan around the branch, and the publishable branches it covers with their state.
@@ -510,13 +571,7 @@ fn outline(env: &Env<'_, '_>) -> Value {
     }
     let matching: Vec<String> = sections
         .iter()
-        .filter(|(heading, _)| {
-            wanted.iter().any(|label| {
-                heading
-                    .windows(label.len())
-                    .any(|at| at == label.as_slice())
-            })
-        })
+        .filter(|(heading, _)| wanted.iter().any(|label| holds(heading, label)))
         .map(|(_, lines)| lines.join("\n"))
         .collect();
     let (slice, matched) = if matching.is_empty() {
@@ -526,39 +581,6 @@ fn outline(env: &Env<'_, '_>) -> Value {
     };
     let (text, truncated) = clip(&slice, OUTLINE_CHARS);
     json!({ "exists": true, "matched": matched, "text": text, "truncated": truncated })
-}
-
-/// The words of a heading or a label, folded, with a roman numeral read as the number it is: «Parte
-/// (II)» and «Parte 2» say the same.
-fn words(text: &str) -> Vec<String> {
-    fold_name(text)
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|word| !word.is_empty())
-        .map(|word| {
-            (1..=60)
-                .find(|number| roman(*number).eq_ignore_ascii_case(word))
-                .map_or_else(|| word.to_owned(), |number| number.to_string())
-        })
-        .collect()
-}
-
-fn roman(mut number: u32) -> String {
-    let mut text = String::new();
-    for (value, letters) in [
-        (50, "L"),
-        (40, "XL"),
-        (10, "X"),
-        (9, "IX"),
-        (5, "V"),
-        (4, "IV"),
-        (1, "I"),
-    ] {
-        while number >= value {
-            text.push_str(letters);
-            number -= value;
-        }
-    }
-    text
 }
 
 /// The last characters of `text`, and whether there was more before.
@@ -637,23 +659,19 @@ fn knowledge(env: &Env<'_, '_>) -> Value {
             let at_end = &root["atEnd"];
             let before = names_of(&root["before"]["knows"], usize::MAX);
             let knows = at_end["knows"].as_array().cloned().unwrap_or_default();
-            let learns: Vec<Value> = knows
-                .iter()
-                .filter(|fact| !before.contains(&fact["name"]))
-                .take(MAX_NAMES)
-                .map(|fact| fact["name"].clone())
-                .collect();
-            let draft: Vec<Value> = knows
-                .iter()
-                .filter(|fact| fact["onlyInDraft"] == true)
-                .take(MAX_NAMES)
-                .map(|fact| fact["name"].clone())
-                .collect();
+            let named = |wanted: &dyn Fn(&Value) -> bool| -> Vec<Value> {
+                let facts = knows.iter().filter(|fact| wanted(fact));
+                facts
+                    .take(MAX_NAMES)
+                    .map(|fact| fact["name"].clone())
+                    .collect()
+            };
             json!({
                 "root": root["root"], "name": root["name"],
                 "knows": names_of(&at_end["knows"], MAX_NAMES),
-                "learnsHere": learns,
-                "knownOnlyThroughADraft": draft,
+                "knowsTotal": at_end["knowsTotal"],
+                "learnsHere": named(&|fact| !before.contains(&fact["name"])),
+                "knownOnlyThroughADraft": named(&|fact| fact["onlyInDraft"] == true),
                 "doesNotKnow": names_of(&at_end["unaware"], MAX_NAMES),
                 "onlySuspects": names_of(&at_end["onlySuspects"], MAX_NAMES),
             })
@@ -671,9 +689,8 @@ fn knowledge(env: &Env<'_, '_>) -> Value {
 
 /// What the story has left open and what was planted and has not come back.
 fn threads(env: &Env<'_, '_>) -> Value {
-    let ctx = env.ctx;
-    let open = super::timeline::open_threads(ctx);
-    let planted = super::state::threads(ctx);
+    let threads = super::state::threads(env.ctx);
+    let open = &threads["open"];
     let take = |value: &Value| -> Vec<Value> {
         value
             .as_array()
@@ -686,7 +703,7 @@ fn threads(env: &Env<'_, '_>) -> Value {
     json!({
         "open": take(&open["open"]),
         "openTotal": open["openTotal"],
-        "plantedNotReturned": take(&planted["plantedNotReturned"]),
+        "plantedNotReturned": take(&threads["plantedNotReturned"]),
     })
 }
 
@@ -696,7 +713,8 @@ fn decisions(env: &Env<'_, '_>) -> Value {
     let Some(config) = crate::kit::decisions(&ctx.server.kit) else {
         return json!({ "inForce": [], "avoidPhrases": [] });
     };
-    let found = super::decisions::plot_decisions(ctx, &config);
+    let mut found = super::decisions::plot_decisions(ctx, &config);
+    super::decisions::nearest_first(&mut found, &env.facts, env.at);
     let in_force: Vec<_> = found.iter().filter(|decision| !decision.retired).collect();
     let phrases: Vec<String> = in_force
         .iter()
@@ -707,12 +725,13 @@ fn decisions(env: &Env<'_, '_>) -> Value {
     json!({
         "inForce": in_force.iter().take(MAX_DECISIONS).map(|decision| json!({
             "id": decision.id, "name": decision.name, "decidedOn": decision.decided_on,
-            "decision": clip(decision.decision.as_deref().unwrap_or_default(), TEXT_CHARS).0,
+            "decision": super::decisions::gist(decision, DECISION_CHARS),
             "replaces": clip(decision.replaces.as_deref().unwrap_or_default(), TEXT_CHARS).0,
         })).collect::<Vec<_>>(),
         "inForceTotal": in_force.len(),
         "avoidPhrases": phrases,
-        "note": "Never write, keep or propose a sentence that tells one of the avoid phrases: the author replaced that version.",
+        "avoidPhrasesTotal": in_force.iter().map(|decision| decision.retired_phrases.len()).sum::<usize>(),
+        "note": "First the ones that name this part, then the newest. Never write, keep or propose a sentence that tells one of the avoid phrases: the author replaced that version.",
     })
 }
 
@@ -756,7 +775,7 @@ fn voice(env: &Env<'_, '_>) -> Value {
         .as_array()
         .into_iter()
         .flatten()
-        .take(MAX_NAMES)
+        .take(MAX_TRAITS)
         .map(|item| match item {
             Value::String(text) => json!(clip(text, TEXT_CHARS).0),
             other => other.clone(),

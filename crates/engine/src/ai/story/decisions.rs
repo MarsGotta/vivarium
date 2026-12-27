@@ -3,8 +3,10 @@
 
 use serde_json::{Value, json};
 
+use super::facts::{BranchFact, branch_facts};
+use super::naming::Naming;
 use super::state::sidecar;
-use super::{Ctx, clip};
+use super::{Ctx, clip, run_branch};
 use crate::ai::tools::can_read;
 use crate::decisions::{PlotDecision, RetiredPlace};
 use crate::kit::DecisionsConfig;
@@ -68,10 +70,12 @@ pub(super) fn read(ctx: &Ctx<'_>) -> Value {
         .take(MAX_DECISIONS)
         .map(|(_, value)| value)
         .collect::<Vec<_>>();
-    let (plot, retired) = plot(ctx);
+    let (plot, more, retired) = plot(ctx);
     json!({
         "decisions": listed, "total": total, "truncated": total > MAX_DECISIONS,
         "plotDecisions": plot,
+        "olderPlotDecisions": more,
+        "plotDecisionsNote": "The ones that name the part this run is about come first, then the newest. olderPlotDecisions are in force too, one line each: read_notebook with an id gives an entry whole.",
         "retiredPhrases": retired,
         "retiredPhrasesNote": "Never write, keep or propose a sentence that tells one of these retired phrases: the author replaced that version.",
     })
@@ -99,7 +103,9 @@ fn say_standing(told: &mut Value, standing: &Standing, may: bool) {
 }
 
 /// The most plot decisions the tool names, and the places it names for each.
-const MAX_PLOT: usize = 30;
+const MAX_PLOT: usize = 20;
+const GIST_CHARS: usize = 400;
+const SHORT_GIST_CHARS: usize = 120;
 const MAX_PLACES: usize = 8;
 
 /// The plot decisions, without the ones the author keeps from the team.
@@ -107,6 +113,36 @@ pub(super) fn plot_decisions(ctx: &Ctx<'_>, config: &DecisionsConfig) -> Vec<Plo
     let mut found = crate::decisions::plot_decisions(ctx.work, config);
     found.retain(|decision| !ctx.never.contains(&decision.id));
     found
+}
+
+/// Puts first the decisions that name the branch at `at` and then the newest: a work gathers more of them
+/// than a message carries, and the ones that matter to a part are those.
+pub(super) fn nearest_first(found: &mut [PlotDecision], facts: &[BranchFact], at: usize) {
+    let naming = Naming::of(facts, at);
+    let id = facts[at].node.id.as_str();
+    found.sort_by_cached_key(|decision| {
+        let near = decision.about.as_deref() == Some(id) || naming.is_in(&decision.name);
+        (!near, newest_first(decision))
+    });
+}
+
+/// The order of the newest first: the ones with no day go last.
+fn newest_first(decision: &PlotDecision) -> (std::cmp::Reverse<Option<String>>, String) {
+    (
+        std::cmp::Reverse(decision.decided_on.clone()),
+        decision.name.clone(),
+    )
+}
+
+/// What a decision says: what holds now, when the author wrote it apart, or else how its text begins.
+pub(super) fn gist(decision: &PlotDecision, limit: usize) -> String {
+    let said = decision.decision.as_deref().map(str::trim);
+    let text = said.filter(|text| !text.is_empty()).map_or_else(
+        || vivarium_core::markdown_prose(&decision.text),
+        str::to_owned,
+    );
+    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    clip(&line, limit).0
 }
 
 /// Where each decision's replaced version is still told, without the roots the author keeps from the team.
@@ -122,13 +158,42 @@ pub(super) fn still_told(
     each
 }
 
+/// The order a run is told them in: the ones about its part first, and then the newest.
+fn order(ctx: &Ctx<'_>, found: &mut [PlotDecision]) {
+    let facts = branch_facts(ctx.work, &ctx.server.kit);
+    let asked = run_branch(ctx.server);
+    let at = facts
+        .iter()
+        .position(|fact| asked.as_deref() == Some(fact.node.id.as_str()));
+    match at {
+        Some(at) => nearest_first(found, &facts, at),
+        None => found.sort_by_cached_key(newest_first),
+    }
+}
+
+fn state_of(decision: &PlotDecision) -> &'static str {
+    if decision.retired {
+        "retired"
+    } else {
+        "decided"
+    }
+}
+
+fn in_a_line(decision: &PlotDecision) -> Value {
+    json!({
+        "id": decision.id, "name": decision.name, "decidedOn": decision.decided_on,
+        "decision": gist(decision, SHORT_GIST_CHARS), "state": state_of(decision),
+    })
+}
+
 /// What the author decided about the plot, with how the replaced version was told and where it is still
 /// told, and the phrases of every decision in force.
-fn plot(ctx: &Ctx<'_>) -> (Vec<Value>, Vec<String>) {
+fn plot(ctx: &Ctx<'_>) -> (Vec<Value>, Vec<Value>, Vec<String>) {
     let Some(config) = crate::kit::decisions(&ctx.server.kit) else {
-        return (Vec::new(), Vec::new());
+        return (Vec::new(), Vec::new(), Vec::new());
     };
-    let found = plot_decisions(ctx, &config);
+    let mut found = plot_decisions(ctx, &config);
+    order(ctx, &mut found);
     let retired: Vec<String> = found
         .iter()
         .filter(|decision| !decision.retired)
@@ -141,9 +206,9 @@ fn plot(ctx: &Ctx<'_>) -> (Vec<Value>, Vec<String>) {
         .map(|(decision, places)| {
             json!({
                 "id": decision.id, "name": decision.name, "decidedOn": decision.decided_on,
-                "decidedBy": decision.decided_by, "decision": decision.decision,
+                "decidedBy": decision.decided_by, "decision": gist(decision, GIST_CHARS),
                 "replaces": decision.replaces, "retiredPhrases": decision.retired_phrases,
-                "state": if decision.retired { "retired" } else { "decided" },
+                "state": state_of(decision),
                 "stillToldIn": places.len(),
                 "places": places.iter().take(MAX_PLACES).map(|place| json!({
                     "id": place.id, "name": place.name, "published": place.published,
@@ -157,7 +222,8 @@ fn plot(ctx: &Ctx<'_>) -> (Vec<Value>, Vec<String>) {
             })
         })
         .collect();
-    (plot, retired)
+    let more = found[listed.len()..].iter().map(in_a_line).collect();
+    (plot, more, retired)
 }
 
 fn describe(ctx: &Ctx<'_>, decision: &str, kind: &str, entry: &Value) -> Value {

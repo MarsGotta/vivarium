@@ -32,6 +32,23 @@ pub fn markdown_links(body: &str) -> impl Iterator<Item = String> {
     })
 }
 
+/// Whether `markdown` has any word apart from the ones its links show.
+#[must_use]
+pub fn says_more_than_its_links(markdown: &str) -> bool {
+    let mut in_a_link = false;
+    Parser::new(markdown).any(|event| {
+        match event {
+            Event::Start(Tag::Link { .. }) => in_a_link = true,
+            Event::End(TagEnd::Link) => in_a_link = false,
+            Event::Text(words) | Event::Code(words) => {
+                return !in_a_link && words.chars().any(char::is_alphanumeric);
+            }
+            _ => {}
+        }
+        false
+    })
+}
+
 /// `markdown` with every link whose destination `stays` refuses left as the words it shows.
 #[must_use]
 pub fn unlink(markdown: &str, stays: impl Fn(&str) -> bool) -> String {
@@ -195,6 +212,14 @@ mod tests {
             prose,
             "Nora.\n[imagen: Nora en la ventana]\n[audio: Su voz]\n"
         );
+    }
+    #[test]
+    fn a_link_on_its_own_says_nothing_more_than_what_it_shows() {
+        use super::says_more_than_its_links;
+        assert!(!says_more_than_its_links("- ([la torre](torre.md))."));
+        assert!(says_more_than_its_links(
+            "- [la torre](torre.md), de noche."
+        ));
     }
     #[test]
     fn a_broken_link_is_pointed_at_the_new_file_and_every_other_byte_stays() {

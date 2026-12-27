@@ -1,4 +1,5 @@
-//! `search_work`: finding words in the manuscript and the roots, as the files are saved. What comes
+//! `search_work`: finding words in the manuscript, the roots, the notebook and the work's documents, as
+//! the files are saved. What comes
 //! back is the author's own words around each hit, so the model can quote or cite them.
 
 use std::collections::BTreeSet;
@@ -32,6 +33,8 @@ const BUDGET: usize = 18_000;
 enum Within {
     Text,
     Roots,
+    Notebook,
+    Documents,
     #[default]
     All,
 }
@@ -43,7 +46,9 @@ struct Search {
     /// The words to find. All of them must be in the same paragraph or field, whatever their accents
     /// and capitals. Put a phrase between «» or "" to find it as written.
     words: String,
-    /// Where to look: "text" (the manuscript and its plans), "roots" or "all" (the default).
+    /// Where to look: "text" (the manuscript, its plans and the working notes beside them), "roots",
+    /// "notebook" (the decisions, revisions and notes), "documents" (the tone, the seed, the outline and
+    /// where the work stands) or "all" (the default).
     #[serde(default, rename = "in")]
     within: Within,
     /// Only this root's fields and text: a root id.
@@ -57,7 +62,7 @@ struct Search {
 pub(super) fn definition() -> Option<Tool> {
     Some(read_tool(
         SEARCH_WORK,
-        "Finds words in the saved manuscript and roots. Each hit gives where it is (and the paragraph's place in a branch, from 0) and her exact saved words around it, to quote or cite; best hits first. It only looks in the branches this run may read.",
+        "Finds words in everything saved of the work: the manuscript, the plans and working notes, the roots, the notebook (decisions, revisions, notes) and the documents. Look here before you say that something is not written down. Each hit gives where it is (and the paragraph's place in a branch, from 0) and her exact saved words around it, to quote or cite; best hits first. It only looks in the branches this run may read.",
         schema::<Search>()?,
     ))
 }
@@ -124,13 +129,110 @@ fn search(
     asked: &Search,
     looking: &mut Looking,
 ) -> Result<(), String> {
-    if asked.root.is_none() && (asked.within != Within::Roots || asked.branch.is_some()) {
-        search_text(server, work, asked.branch.as_deref(), looking)?;
+    // A root or a branch says by itself where to look.
+    match (asked.root.as_deref(), asked.branch.as_deref()) {
+        (Some(root), _) => search_roots(server, work, Some(root), looking),
+        (None, Some(branch)) => search_text(server, work, Some(branch), looking),
+        (None, None) => search_all(server, work, &asked.within, looking),
     }
-    if asked.branch.is_none() && (asked.within != Within::Text || asked.root.is_some()) {
-        search_roots(server, work, asked.root.as_deref(), looking)?;
+}
+
+fn search_all(
+    server: &Vivarium,
+    work: &Directory,
+    within: &Within,
+    looking: &mut Looking,
+) -> Result<(), String> {
+    match within {
+        Within::Text => search_text(server, work, None, looking)?,
+        Within::Roots => search_roots(server, work, None, looking)?,
+        Within::Notebook => search_notebook(server, work, looking),
+        Within::Documents => search_documents(work, looking),
+        Within::All => {
+            for place in [
+                Within::Text,
+                Within::Roots,
+                Within::Notebook,
+                Within::Documents,
+            ] {
+                search_all(server, work, &place, looking)?;
+            }
+        }
     }
     Ok(())
+}
+
+fn search_documents(work: &Directory, looking: &mut Looking) {
+    for document in crate::decisions::DOCUMENTS {
+        search_file(
+            work,
+            document,
+            looking,
+            |at| json!({ "kind": "document", "id": document, "paragraph": at }),
+        );
+    }
+}
+
+/// The entries of the notebook: what each one says apart, and its text. One the author keeps from the
+/// team is not searched.
+fn search_notebook(server: &Vivarium, work: &Directory, looking: &mut Looking) {
+    let Some(config) = crate::kit::decisions(&server.kit) else {
+        return;
+    };
+    for entry in crate::notebook::read_entries(work, &config) {
+        if roots::kept_from_team(work, &entry.id) {
+            continue;
+        }
+        let place = |field: &str| json!({ "kind": "notebook", "id": entry.id, "label": entry.title, "field": field });
+        let said = [
+            ("title", Some(&entry.title)),
+            ("decision", entry.decision.as_ref()),
+            ("replaces", entry.replaces.as_ref()),
+        ];
+        for (field, text) in said {
+            if let Some(text) = text {
+                looking.look(&roots::words_for_a_model(text), || place(field));
+            }
+        }
+        let body = Document::parse(roots::words_for_a_model(&entry.text));
+        for block in body.blocks() {
+            looking.look(body.text_of(block), || place("text"));
+        }
+    }
+}
+
+/// The paragraphs of a file of the work that is not a branch, without its header.
+fn search_file(
+    work: &Directory,
+    path: &str,
+    looking: &mut Looking,
+    place: impl Fn(usize) -> Value,
+) {
+    let Some(source) = work
+        .read(Path::new(path))
+        .ok()
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+    else {
+        return;
+    };
+    let body = Document::parse(roots::words_for_a_model(split(&source).body));
+    for (at, block) in body.blocks().iter().enumerate() {
+        looking.look(body.text_of(block), || place(at));
+    }
+}
+
+/// The working notes beside a plan.
+fn search_notes(work: &Directory, plan: &Node, looking: &mut Looking) {
+    let Some((folder, _)) = plan.id.rsplit_once('/') else {
+        return;
+    };
+    let path = format!("{folder}/{}", tree::NOTES);
+    search_file(
+        work,
+        &path,
+        looking,
+        |at| json!({ "kind": "notes", "id": path, "label": plan.label, "plan": plan.id, "paragraph": at }),
+    );
 }
 
 fn search_text(
@@ -153,6 +255,9 @@ fn search_text(
         let inside = only.is_none_or(|only| lineage(&nodes, at).any(|above| above == only));
         if inside && can_read_node(server, node) {
             search_branch(work, node, looking);
+            if node.level.holds_plan && node.dir.is_some() {
+                search_notes(work, node, looking);
+            }
         }
     }
     Ok(())

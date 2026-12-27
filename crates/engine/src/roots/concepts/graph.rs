@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 
 use vivarium_core::{
     MentionNames, RootHeader, markdown_links, markdown_prose, normalize_name, split,
+    with_media_stand_ins,
 };
 
 use super::{
@@ -12,7 +13,6 @@ use super::{
     withheld,
 };
 use crate::payload::RootType;
-use crate::roots::words_for_a_model;
 use crate::store::Directory;
 
 /// How a link that is only a Markdown link in a root's text is called.
@@ -20,14 +20,16 @@ pub(crate) const TEXT_LINK: &str = "mention in the text";
 /// How a link the author drew without giving it words is called.
 const DRAWN_LINK: &str = "link the author drew";
 /// The longest line that says what a root is.
-const SUMMARY: usize = 140;
+const SUMMARY: usize = 260;
+/// The longest words of a link or a relationship.
+const WORDS: usize = 140;
 
 /// A root as the graph shows it.
 pub(crate) struct GraphRoot {
     pub(crate) id: String,
     pub(crate) name: String,
     pub(crate) type_id: String,
-    /// The first line of its text, clipped.
+    /// The first line of its text that is neither a heading nor a picture, clipped.
     pub(crate) summary: String,
     /// The words the author gave the relationship, when the root is one.
     pub(crate) says: Option<String>,
@@ -144,12 +146,17 @@ pub(super) fn mentions_in(roots: &[RootSource], passage: &str) -> BTreeSet<Strin
 }
 
 fn read_one(source: &RootSource, header: &RootHeader<'_>, label_key: Option<&str>) -> GraphRoot {
-    let text = words_for_a_model(&source.source);
-    let line = markdown_prose(split(&text).body)
+    // The body as she wrote it: the words said in place of a header's picture would pass for its first line.
+    let told: Vec<&str> = split(&source.source)
+        .body
+        .lines()
+        .filter(|line| !line.starts_with('#') && with_media_stand_ins(line) == *line)
+        .collect();
+    let line = markdown_prose(&told.join("\n"))
         .lines()
         .map(str::trim)
         .find(|line| !line.is_empty())
-        .map(clip)
+        .map(|line| clip(line, SUMMARY))
         .unwrap_or_default();
     GraphRoot {
         id: source.id.clone(),
@@ -159,14 +166,14 @@ fn read_one(source: &RootSource, header: &RootHeader<'_>, label_key: Option<&str
         says: label_key
             .and_then(|key| header.text(key))
             .filter(|words| !words.trim().is_empty())
-            .map(clip),
+            .map(|words| clip(words, WORDS)),
         deprecated: header.status() == "deprecated",
     }
 }
 
-fn clip(text: &str) -> String {
+fn clip(text: &str, limit: usize) -> String {
     let mut chars = text.chars();
-    let mut kept: String = chars.by_ref().take(SUMMARY).collect();
+    let mut kept: String = chars.by_ref().take(limit).collect();
     if chars.next().is_some() {
         kept.push('…');
     }
@@ -241,7 +248,7 @@ impl Linker<'_> {
             };
             let words = words.map(str::trim).filter(|words| !words.is_empty());
             if let Some(to) = self.target(path) {
-                links.insert(self.link(to, &clip(words.unwrap_or(DRAWN_LINK)), LINKS));
+                links.insert(self.link(to, &clip(words.unwrap_or(DRAWN_LINK), WORDS), LINKS));
             }
         }
     }
@@ -264,6 +271,17 @@ impl Linker<'_> {
                 links.insert(self.link(to, TEXT_LINK, ""));
             }
         }
+    }
+}
+
+impl RootSource {
+    /// The files of the work that the root's own text links to.
+    pub(crate) fn linked_files(&self) -> BTreeSet<String> {
+        markdown_links(split(&self.source).body)
+            .filter_map(link_path)
+            .filter_map(|link| reference_path(&self.id, &link))
+            .map(|path| path.display().to_string())
+            .collect()
     }
 }
 

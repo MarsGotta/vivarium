@@ -92,10 +92,12 @@ pub fn text_links(body: &str) -> Vec<TextLink> {
 }
 
 /// The names a heading answers to: its slug, and for a heading whose slug an earlier one took, the
-/// slug with `-1`, `-2` after it, as a Markdown viewer numbers them.
+/// slug with `-1`, `-2` after it, as a Markdown viewer numbers them. The marks a paragraph or a heading ends in
+/// (`^l0001`, as every line of the canon has) come after them, as they are written.
 #[must_use]
 pub fn heading_anchors(body: &str) -> Vec<String> {
     let mut anchors: Vec<String> = Vec::new();
+    let mut unquoted: Vec<String> = Vec::new();
     let mut open: Option<String> = None;
     for event in Parser::new_ext(body, Options::empty()) {
         match event {
@@ -108,6 +110,7 @@ pub fn heading_anchors(body: &str) -> Vec<String> {
             Event::End(TagEnd::Heading(_)) => {
                 if let Some(title) = open.take() {
                     anchors.push(slug(&title));
+                    unquoted.extend(without_apostrophes(&title));
                 }
             }
             _ => {}
@@ -122,13 +125,54 @@ pub fn heading_anchors(body: &str) -> Vec<String> {
         }
         seen.push(anchor.clone());
     }
+    named.extend(unquoted);
+    named.extend(marks(body));
     named
 }
 
+/// The slug a Markdown viewer gives a title with apostrophes, which it drops: «The keeper's lamp» is `the-keepers-lamp`.
+fn without_apostrophes(title: &str) -> Option<String> {
+    let quotes = ['\'', '’'];
+    title
+        .contains(quotes)
+        .then(|| slug(&title.replace(quotes, "")))
+}
+
+/// The mark each paragraph and heading ends in, with its `^`.
+fn marks(body: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut open: Option<String> = None;
+    for event in Parser::new_ext(body, Options::empty()) {
+        match event {
+            Event::Start(Tag::Paragraph | Tag::Heading { .. }) => open = Some(String::new()),
+            Event::Text(text) => {
+                if let Some(said) = &mut open {
+                    said.push_str(&text);
+                }
+            }
+            Event::End(TagEnd::Paragraph | TagEnd::Heading(_)) => {
+                found.extend(open.take().as_deref().and_then(mark_of));
+            }
+            _ => {}
+        }
+    }
+    found
+}
+
+fn mark_of(said: &str) -> Option<String> {
+    let (_, id) = said.trim_end().rsplit_once(" ^")?;
+    let whole = !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+    whole.then(|| format!("^{id}"))
+}
+
 /// Whether a heading of the text answers to what a link names. The comparison ignores capitals,
-/// accents and how words are joined, as the bring-in does when it keeps a link's heading.
+/// accents and how words are joined, as the bring-in does when it keeps a link's heading. A mark (`^l0001`) is
+/// compared as it is written.
 #[must_use]
 pub fn names_a_heading(anchors: &[String], wanted: &str) -> bool {
+    if wanted.starts_with('^') {
+        return anchors.iter().any(|anchor| anchor == wanted);
+    }
     let wanted = slug(wanted);
     !wanted.is_empty() && anchors.contains(&wanted)
 }
@@ -192,5 +236,24 @@ mod tests {
         assert!(names_a_heading(&anchors, "titulo-1"));
         assert!(!names_a_heading(&anchors, "otro"));
         assert!(!names_a_heading(&anchors, ""));
+    }
+
+    #[test]
+    fn a_heading_with_an_apostrophe_answers_to_the_name_a_viewer_gives_it() {
+        let anchors = heading_anchors("## The keeper's lamp\n\n## Iris’s boat\n");
+        for wanted in ["the-keepers-lamp", "the-keeper-s-lamp", "iriss-boat"] {
+            assert!(names_a_heading(&anchors, wanted), "{wanted}");
+        }
+    }
+
+    #[test]
+    fn a_paragraph_answers_to_its_own_mark_and_only_as_it_is_written() {
+        let body = "## La llave ^s001\n\n**NORA**: Te dejé la llave. ^l0001\n\nTres ^ dos. Y ^nada en medio.\n\n```\nx ^l0009\n```\n";
+        let anchors = heading_anchors(body);
+        assert!(names_a_heading(&anchors, "^l0001"));
+        assert!(names_a_heading(&anchors, "^s001"));
+        for missing in ["^l0002", "^l0009", "^nada", "^", "l0001"] {
+            assert!(!names_a_heading(&anchors, missing), "{missing}");
+        }
     }
 }

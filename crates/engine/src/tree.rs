@@ -881,6 +881,9 @@ pub(crate) fn grouping_type(nodes: &[Node]) -> Option<&NodeType> {
         .find_map(|(node, is_group)| is_group.then_some(&node.level))
 }
 
+/// The author's working notes on what a plan holds, in a file beside it.
+pub(crate) const NOTES: &str = "notes.md";
+
 /// How a short place names the branch at `index`, on one line: a branch its type numbers with the bare
 /// number and that has no title of its own goes with the label of the branch it sits in, «8 · Aida (IV)»;
 /// any other keeps its own label, «Víspera · Kelly», «Un largo invierno».

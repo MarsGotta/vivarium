@@ -584,18 +584,59 @@ fn the_story_state_lists_the_threads_the_story_left_open() -> Test {
     Ok(())
 }
 
+/// A chapter after the one Tidewater has, with one part.
+fn a_later_chapter(run: &Run) -> Result<&'static str, Box<dyn std::error::Error>> {
+    let part = "branches/ep3-harvest-festival/ch-06-theo/part-1.md";
+    for (path, level) in [
+        (
+            "branches/ep3-harvest-festival/ch-06-theo/branch.md",
+            "chapter",
+        ),
+        (part, "part"),
+    ] {
+        write(
+            run,
+            path,
+            &format!(
+                "---\ntype: Branch\nx-vivarium-level: {level}\nx-vivarium-order: 9\n---\n\nTheo barrió el muelle.\n"
+            ),
+        )?;
+    }
+    Ok(part)
+}
+
+#[test]
+fn what_comes_back_with_other_words_is_not_said_to_be_planted_and_lost() -> Test {
+    let run = started()?;
+    narrative(&run)?;
+    let later = a_later_chapter(&run)?;
+    story_root(&run, "threads", "Thread", "El farol", "")?;
+    write(
+        &run,
+        "roots/threads/el-mapa.md",
+        &format!("---\ntype: Thread\ntitle: El mapa\n---\n\nVuelve [aquí](../../{later}).\n"),
+    )?;
+    say(&run, PART_1, "Nora miró El farol y El mapa.")?;
+    run.open_work()?;
+    let state = ask(&run, "read_story_state", json!({}))?;
+    let planted = &state["threads"]["plantedNotReturned"];
+    assert!(one(planted, "name", "El farol").is_object(), "{planted}");
+    assert_eq!(one(planted, "name", "El mapa"), &Value::Null, "{planted}");
+    Ok(())
+}
+
 #[test]
 fn the_open_threads_are_capped_and_the_rest_counted() -> Test {
     let run = started()?;
     narrative(&run)?;
-    for number in 0..15 {
+    for number in 0..45 {
         story_root(&run, "threads", "Thread", &format!("Hilo {number:02}"), "")?;
     }
     run.open_work()?;
     let state = ask(&run, "read_story_state", json!({}))?;
     let open = &state["threads"]["open"];
-    assert_eq!(open["open"].as_array().map(Vec::len), Some(12));
-    assert_eq!(open["openTotal"], 15);
+    assert_eq!(open["open"].as_array().map(Vec::len), Some(40));
+    assert_eq!(open["openTotal"], 45);
     assert_eq!(open["truncated"], true);
     Ok(())
 }
