@@ -38,6 +38,8 @@ test('E75 · the card over a thing and the line of a first visit are drawn as Co
     await inMaps(async (browser) => {
       await sizeViewport(browser, 1440, 900);
       await openAroundMap(browser);
+      // With the panel open the panel says it; the card is for when it is folded.
+      await page(browser, 'click', 'Ocultar el panel (⌥⌘0)', 'titleBar');
       await pointAt(browser, 'vv-map .vv-node button', 'Nora Vance');
       const app = await browser.execute(measureCard, '.vv-tip-card');
       assert.deepEqual(app, drawn, 'the card over what is pointed at');

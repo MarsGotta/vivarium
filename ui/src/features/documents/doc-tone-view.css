@@ -25,14 +25,14 @@ vv-doc-tone-view .updated {
 vv-doc-tone-view h1.dn-title {
   margin: 2px 0 0;
   font-family: var(--vv-font-prose);
-  font-size: 30px;
-  line-height: 38px;
+  font-size: calc(30px * var(--vv-text-scale, 1));
+  line-height: calc(38px * var(--vv-text-scale, 1));
   font-weight: 500;
 }
 
 vv-doc-tone-view .dn-top {
   display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-columns: min(calc(300px * max(1, var(--vv-text-scale, 1))), max(300px, 35%)) minmax(0, 1fr);
   gap: 16px;
   margin-top: 14px;
 }
@@ -60,8 +60,8 @@ vv-doc-tone-view .dn-layer {
   border-radius: 8px;
   background: var(--vv-panel);
   font: inherit;
-  font-size: 13px;
-  line-height: 18px;
+  font-size: calc(13px * var(--vv-text-scale, 1));
+  line-height: calc(18px * var(--vv-text-scale, 1));
   text-align: left;
   text-decoration: none;
   color: inherit;
@@ -78,7 +78,7 @@ vv-doc-tone-view .dn-layer b {
 }
 
 vv-doc-tone-view .dn-layer span {
-  font-size: 11px;
+  font-size: calc(11px * var(--vv-text-scale, 1));
   color: var(--vv-ink-3);
 }
 
@@ -112,8 +112,8 @@ vv-doc-tone-view .dn-dials {
 
 vv-doc-tone-view .dn-dial h3 {
   margin: 0;
-  font-size: 13px;
-  line-height: 18px;
+  font-size: calc(13px * var(--vv-text-scale, 1));
+  line-height: calc(18px * var(--vv-text-scale, 1));
   font-weight: 600;
 }
 
@@ -159,14 +159,14 @@ vv-doc-tone-view .dn-track s {
 vv-doc-tone-view .dn-ends {
   display: flex;
   justify-content: space-between;
-  font-size: 11px;
+  font-size: calc(11px * var(--vv-text-scale, 1));
   color: var(--vv-ink-3);
 }
 
 vv-doc-tone-view .dn-dial p {
   margin: 4px 0 0;
-  font-size: 12px;
-  line-height: 17px;
+  font-size: calc(12px * var(--vv-text-scale, 1));
+  line-height: calc(17px * var(--vv-text-scale, 1));
   color: var(--vv-ink-2);
 }
 
@@ -209,8 +209,8 @@ vv-doc-tone-view .dn-head[data-h="4"] { border-top-color: var(--vv-hilo-4); }
 
 vv-doc-tone-view .dn-head h3 {
   margin: 0;
-  font-size: 14px;
-  line-height: 19px;
+  font-size: calc(14px * var(--vv-text-scale, 1));
+  line-height: calc(19px * var(--vv-text-scale, 1));
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -232,8 +232,8 @@ vv-doc-tone-view .dn-head ul {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 12px;
-  line-height: 17px;
+  font-size: calc(12px * var(--vv-text-scale, 1));
+  line-height: calc(17px * var(--vv-text-scale, 1));
   color: var(--vv-ink-2);
   display: flex;
   flex-direction: column;
@@ -259,8 +259,8 @@ vv-doc-tone-view .dn-ej {
   border-radius: 6px;
   background: var(--vv-panel);
   font-family: var(--vv-font-prose);
-  font-size: 13px;
-  line-height: 19px;
+  font-size: calc(13px * var(--vv-text-scale, 1));
+  line-height: calc(19px * var(--vv-text-scale, 1));
   color: var(--vv-ink-soft);
 }
 
@@ -299,7 +299,7 @@ vv-doc-tone-view .dn-list {
 
 vv-doc-tone-view .dn-list h3 {
   margin: 0 0 6px;
-  font-size: 12px;
+  font-size: calc(12px * var(--vv-text-scale, 1));
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -319,8 +319,8 @@ vv-doc-tone-view .dn-list ul {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 13px;
-  line-height: 20px;
+  font-size: calc(13px * var(--vv-text-scale, 1));
+  line-height: calc(20px * var(--vv-text-scale, 1));
   color: var(--vv-ink-2);
 }
 
@@ -332,7 +332,7 @@ vv-doc-tone-view .dn-list li {
 
 vv-doc-tone-view .dn-list li span {
   margin-left: auto;
-  font-size: 11px;
+  font-size: calc(11px * var(--vv-text-scale, 1));
   color: var(--vv-ink-3);
   white-space: nowrap;
 }

@@ -188,3 +188,9 @@ Two rounds of boards drawn on 25 December, and the author's answers to the quest
 
 - **The scene break is published.** It comes out in the copied text, in the HTML and in the PDF, however it is written (`***`, `* * *` or `---`), so that two scenes are not read as one. The scene's own marker never does.
 - **The retired phrases of an old note about who knows what come out under it,** in «Quién sabe qué», where those notes are read. Whatever opens one of these notes (a decision still told in it, Revisar, Salud) takes the author there, because the Cuaderno does not show them.
+
+## Decided 27 December
+
+- **What is published is behind the author.** «Seguir en…», the library, the outline and «Dónde estamos» never offer a published part while something is left to publish. An eve counts like any other text, and only writing in a text counts: its dates, its point of view and the moment its file arrived do not.
+- **In the map, pointing shows and a click redraws.** Resting the pointer on a node, or reaching it with the keyboard, shows its detail in the panel; a click draws the map again around it; a double click opens it. This replaces the click that only selected.
+- **The size of the text is a slider, not three fixed sizes.** It goes from 80 % to 200 % and enlarges only what the author reads and writes (parts, roots, notes, focus mode, the documents of the tree, the Cuaderno and the canon). Menus, panels, dialogs and drawings keep their size. The phone keeps its three sizes.

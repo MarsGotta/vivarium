@@ -39,11 +39,11 @@
 .text {
   gap: 10px;
   font-family: var(--vv-font-prose);
-  font-size: 17px;
-  line-height: 28px;
+  font-size: calc(17px * var(--vv-text-scale, 1));
+  line-height: calc(28px * var(--vv-text-scale, 1));
 }
 
-/* Four lines of the text, as tall as four of its lines, with the rest under a fade until «Ver más» opens it. */
+/* Four lines of the text, as tall as four of its lines. */
 .body {
   display: flex;
   flex-direction: column;
@@ -51,8 +51,12 @@
 }
 
 .body.clamped {
-  max-height: 112px;
+  max-height: calc(112px * var(--vv-text-scale, 1));
   overflow: hidden;
+}
+
+/* What does not fit goes under a fade until «Ver más» opens it; a text that fits is shown as it is. */
+.body.fades {
   -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent);
   mask-image: linear-gradient(to bottom, #000 70%, transparent);
 }

@@ -63,7 +63,7 @@ main::-webkit-scrollbar {
 }
 
 .content {
-  max-width: 1180px;
+  max-width: calc(1180px * max(1, var(--vv-text-scale, 1)));
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -74,21 +74,21 @@ main::-webkit-scrollbar {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-width: 680px;
+  max-width: calc(680px * max(1, var(--vv-text-scale, 1)));
 }
 
 h1 {
   margin: 0;
   font-family: var(--vv-font-prose);
-  font-size: 30px;
-  line-height: 38px;
+  font-size: calc(30px * var(--vv-text-scale, 1));
+  line-height: calc(38px * var(--vv-text-scale, 1));
   font-weight: 500;
 }
 
 .intro p {
   margin: 0;
-  font-size: 14px;
-  line-height: 22px;
+  font-size: calc(14px * var(--vv-text-scale, 1));
+  line-height: calc(22px * var(--vv-text-scale, 1));
   color: var(--vv-ink-2);
 }
 
@@ -105,7 +105,7 @@ h1 {
 }
 
 .content {
-  max-width: 720px;
+  max-width: calc(720px * max(1, var(--vv-text-scale, 1)));
   padding-bottom: var(--vv-s8);
 }
 
@@ -116,9 +116,9 @@ h1 {
 /* One line that says what the document is for, with its example (shell-6). */
 .intro-line {
   margin: calc(var(--vv-s3) * -1) 0 0;
-  max-width: 680px;
+  max-width: calc(680px * max(1, var(--vv-text-scale, 1)));
   font-size: var(--vv-text-ui);
-  line-height: var(--vv-s5);
+  line-height: calc(var(--vv-s5) * var(--vv-text-scale, 1));
   color: var(--vv-ink-2);
 }
 
@@ -150,13 +150,13 @@ h1 {
   padding: var(--vv-s4) var(--vv-s5);
   border-radius: var(--vv-r-lg);
   background: var(--vv-moss-wash);
-  font-size: 14px;
-  line-height: 22px;
+  font-size: calc(14px * var(--vv-text-scale, 1));
+  line-height: calc(22px * var(--vv-text-scale, 1));
 }
 
 .missing h2 {
   margin: 0;
-  font-size: 15px;
+  font-size: calc(15px * var(--vv-text-scale, 1));
   font-weight: 600;
 }
 
@@ -179,7 +179,7 @@ h1 {
   background: transparent;
   color: var(--vv-moss-ink);
   font: inherit;
-  font-size: 13px;
+  font-size: calc(13px * var(--vv-text-scale, 1));
   font-weight: 600;
   cursor: pointer;
 }
@@ -219,7 +219,7 @@ h1 {
 /* The guide's Vista takes the board's column (DocGuia: 1040 wide) and its 22 of air above. */
 .content.vista,
 :host(.framed) .content.vista {
-  max-width: 1040px;
+  max-width: calc(1040px * max(1, var(--vv-text-scale, 1)));
 }
 
 :host(.framed) .content.vista {

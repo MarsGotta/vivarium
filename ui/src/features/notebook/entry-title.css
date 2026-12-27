@@ -11,14 +11,14 @@
   font-family: inherit;
   font-size: var(--vv-text-ui);
   font-weight: 600;
-  line-height: 20px;
+  line-height: calc(20px * var(--vv-text-scale, 1));
   color: inherit;
   caret-color: var(--vv-moss);
 }
 
 :host-context(.page) .entry-title-field,
 :host-context(.vv-side) .entry-title-field {
-  font-size: 14px;
+  font-size: calc(14px * var(--vv-text-scale, 1));
 }
 
 .entry-title-field:focus-visible {
@@ -38,9 +38,9 @@
 .grow textarea {
   grid-area: 1 / 1;
   min-width: 0;
-  font-size: 14px;
+  font-size: calc(14px * var(--vv-text-scale, 1));
   font-weight: 600;
-  line-height: 20px;
+  line-height: calc(20px * var(--vv-text-scale, 1));
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

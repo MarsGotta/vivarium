@@ -18,6 +18,7 @@ import { MapEdgePanel, type SuggestionEnds } from './edge-panel';
 import { MapKnowledge } from './knowledge';
 import { MapLink, type NewLink } from './link';
 import { OPEN_SCALE, aroundRoots, edgeKey, focusEdges, isRelation, linesOf, mapLayout, typeShown, type MapLayout, type MapMode, type MoreChip, type PlacedEdge, type PlacedNode } from './layout';
+import { Press } from './press';
 import { Wait } from '../../shared/wait';
 
 const ORIGIN = { x: 0, y: 0, scale: 1 };
@@ -56,6 +57,7 @@ interface Left {
   selector: 'vv-map',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [KiButton, KiEmptyState, KiIcon, KiIconButton, MapAlone, MapChapterKnows, MapControls, MapDetail, MapEdgePanel, MapGraph, MapKnowledge, MapLegend, MapLink, Wait],
+  providers: [Press],
   templateUrl: './work-map.html',
   styleUrl: './work-map.css',
   host: { '(keydown.escape)': 'unselect($event)' },
@@ -121,6 +123,7 @@ export class WorkMap {
   /** The root whose knowledge chapter by chapter the author asked to see, from the node menu. */
   protected readonly knowledgeRoot = signal<{ readonly id: string; readonly name: string } | null>(null);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly press = inject(Press);
   /** The room the map has at its usual size, without its margins and the legend and zoom below: «Todo» packs to fit it. */
   private readonly room = signal<{ width: number; height: number } | undefined>(undefined);
   private readonly measuring = (() => {
@@ -140,6 +143,10 @@ export class WorkMap {
       if (map) watch.observe(map);
     });
   })();
+
+  constructor() {
+    this.press.opens = (root) => { this.go(root); };
+  }
   private readonly camera = signal(ORIGIN);
   /** The size of the map's window now. */
   private frame: { readonly width: number; readonly height: number } | null = null;
@@ -518,11 +525,23 @@ export class WorkMap {
     return { id: node.root.id, text };
   });
 
-  /** One click on a root: its detail takes the panel, opened if it was folded, and nothing on the map moves. */
+  /**
+   * Whether pointing at a root shows its detail beside the map: with the panel open, and never over what the author opened there
+   * herself (a line, the words of a new one, a list), which stays until she closes it.
+   */
+  private readonly pointing = computed(() => this.panel.shown() && !this.chosenEdge() && !this.linkEnds() && !this.knowledgeRoot() && !this.moreShown());
+
+  /** The pointer rests on a root: its detail takes the panel and nothing on the map moves. */
+  protected point(id: string): void {
+    if (this.pointing()) this.selection.set(id);
+  }
+
+  /** One click on a root: the map is drawn again around it, with its detail in the panel, opened if it was folded. */
   protected select(id: string): void {
     this.closePanels();
     this.selection.set(id);
-    this.showPanel();
+    this.around(id);
+    if (!this.panel.shown()) this.panel.ask();
   }
 
   /** Escape puts away what was chosen, unless a menu on the map took it. */
@@ -568,9 +587,12 @@ export class WorkMap {
     this.openRoot.emit(id);
   }
 
-  /** What a root says when it is pointed at: what it is joined to, and where it is named. */
-  protected readonly tipOf = (root: PlacedNode): TipText =>
-    ({ title: root.node.root.name, body: this.connections(root), foot: `${this.copy.mentionsLabel}: ${this.mentions(root)}` });
+  /** What a root says beside it when it is pointed at, while the panel does not: what it is joined to, and where it is named. */
+  protected readonly tipOf = computed(() => {
+    const beside = this.pointing();
+    return (root: PlacedNode): TipText | null =>
+      beside ? null : { title: root.node.root.name, body: this.connections(root), foot: `${this.copy.mentionsLabel}: ${this.mentions(root)}` };
+  });
 
   /** What the root is joined to, counted by type as «Alrededor de» would draw it: «7 personajes · 4 secretos». */
   protected connections(root: PlacedNode): string {

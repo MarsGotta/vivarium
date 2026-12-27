@@ -28,7 +28,8 @@
   <div class="vv-node" [class.grouped]="known.length" [attr.data-cluster]="root.cluster" [style.left.px]="root.x"
     [style.top.px]="root.y">
     <button type="button" [attr.id]="nodeId(root.node.root.id)" [attr.data-root]="root.node.root.id" [class]="root.type?.mapStyle ?? ''" [class.person]="root.person" [class.centre]="root.centre" [attr.data-ini]="root.person ? ini(root.node.root.name) : null" [class.selected]="selected() === root"
-      [vvTip]="tipOf()(root)" [attr.aria-pressed]="selected() === root"
+      [vvTip]="tipOf()(root)" [attr.aria-current]="root.centre || null"
+      (pointerenter)="over($event, root.node.root.id)" (pointerleave)="leave()" (focus)="focused($event, root.node.root.id)" (blur)="leave()"
       (contextmenu)="openMenu($event, root.node.root.id)"
       (pointerdown)="startDrag($event, root)"
       (click)="choose(root.node.root.id)" (opens)="openRoot.emit(root.node.root.id)">

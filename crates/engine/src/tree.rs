@@ -99,7 +99,8 @@ impl Node {
     }
 
     /// How a button or a heading says it in a sentence: the label its type generates in lower case («parte
-    /// (II)», «capítulo 7»), then its title between quotes.
+    /// (II)», «capítulo 7»), then its title between quotes, without the type a title of its own may begin
+    /// with («víspera «Marta»» for «Víspera · Marta»).
     pub(crate) fn spoken(&self) -> String {
         let named = match self.number {
             Some(number) => {
@@ -114,9 +115,19 @@ impl Node {
             None => "text".to_owned(),
         };
         match &self.title {
-            Some(title) => format!("{named} «{title}»"),
+            Some(title) => format!("{named} «{}»", self.without_type(title)),
             None => named,
         }
+    }
+
+    /// A title without the label of its type at its start, when more follows it.
+    fn without_type<'a>(&self, title: &'a str) -> &'a str {
+        title
+            .strip_prefix(self.level.label.as_str())
+            .and_then(|rest| rest.trim_start().strip_prefix('·'))
+            .map(str::trim)
+            .filter(|rest| self.typed && !rest.is_empty())
+            .unwrap_or(title)
     }
 
     /// How a sentence names it: its type's noun and number, then its title between quotes.
@@ -692,31 +703,27 @@ pub(crate) fn resolve(work: &Path, id: &str) -> Option<PathBuf> {
     path.starts_with(work).then_some(path)
 }
 
-/// The branch the author last worked on, with when.
+/// The branch the author last worked on, with when. One that is published is behind them: it is the answer
+/// only when nothing is left to publish.
 ///
 /// In a work a bring-in wrote, the files' times say nothing: the bring-in writes them one after
-/// another. There it is the branch the author's own last version saved (a version a bring-in or a
-/// close made does not count), or one saved since the bring-in was versioned and not yet in a
-/// version of its own. Elsewhere it is the file that changed last. When nothing says, or several
-/// files share the latest moment, it is the first part that is not published after the last one
-/// that is, and the last part when all are published. None when the work has no branch.
+/// another. There it is the branch the author's own last version wrote in (a version a bring-in made
+/// does not count), or one written in since the bring-in was versioned and not yet in a version of its
+/// own. Elsewhere it is the file that changed last. When nothing says, or several
+/// files share the latest moment, it is the first branch that is not published after the last one
+/// that is, the first left behind, or the last one when all are published. None when the work has no branch.
 pub(crate) fn last_changed(work: &Path, nodes: &[Node], kit: &Kit) -> Option<(usize, u32)> {
     let resumable = resumable(nodes, kit);
-    let stamps: Vec<(usize, store::Stamp)> = nodes
+    let files: Vec<(usize, PathBuf, store::Stamp)> = nodes
         .iter()
         .enumerate()
         .filter(|(at, _)| resumable[*at])
         .filter_map(|(at, node)| {
-            let stamp = store::Stamp::of(&resolve(work, &node.id)?).ok()?;
-            Some((at, stamp))
+            let file = resolve(work, &node.id)?;
+            let stamp = store::Stamp::of(&file).ok()?;
+            Some((at, file, stamp))
         })
         .collect();
-    let seconds_of = |at: usize| {
-        stamps
-            .iter()
-            .find(|(found, _)| *found == at)
-            .map_or(0, |(_, stamp)| stamp.seconds())
-    };
     let brought_in = work
         .parent()
         .zip(work.file_name().and_then(|name| name.to_str()))
@@ -726,32 +733,41 @@ pub(crate) fn last_changed(work: &Path, nodes: &[Node], kit: &Kit) -> Option<(us
             Some((history, folder))
         });
     let found = match brought_in {
-        Some((history, folder)) => after_bring_in(nodes, &history, folder, &seconds_of, &resumable),
-        None => latest_file(&stamps),
+        Some((history, folder)) => {
+            let texts: Vec<store::Text> = files
+                .iter()
+                .map(|(at, file, stamp)| store::Text {
+                    path: format!("{folder}/{}", nodes[*at].id),
+                    file: file.clone(),
+                    changed: stamp.seconds(),
+                })
+                .collect();
+            let written = history.last_written(&texts);
+            written.map(|(text, when)| (files[text].0, when))
+        }
+        None => latest_file(&files),
     };
     found.or_else(|| {
-        let at = after_published(nodes, kit)?;
-        Some((at, seconds_of(at)))
+        let next = after_published(nodes, kit)?;
+        let when = files.iter().find(|(at, ..)| *at == next);
+        Some((next, when.map_or(0, |(.., stamp)| stamp.seconds())))
     })
 }
 
-/// The branches the thread can be picked up at: first the leaves of a publishable type that numbers its
-/// nodes, then those of any publishable type, and, when the work publishes nothing, any text. An eve is
-/// never the answer while a numbered unit exists.
+/// The branches the thread can be picked up at: the texts still to publish, whatever their type; when every
+/// one is published, those of a publishable type; and, when the work publishes nothing, any text.
 fn resumable(nodes: &[Node], kit: &Kit) -> Vec<bool> {
     let tiers: [fn(&Node, &Kit) -> bool; 3] = [
-        |node, kit| {
-            node.dir.is_none() && kit.is_publishable(&node.level.id) && node.level.numbered()
-        },
-        |node, kit| node.dir.is_none() && kit.is_publishable(&node.level.id),
-        |node, _| node.dir.is_none(),
+        |node, kit| kit.is_publishable(&node.level.id) && !node.published(),
+        |node, kit| kit.is_publishable(&node.level.id),
+        |_, _| true,
     ];
     tiers
         .iter()
         .map(|belongs| {
             nodes
                 .iter()
-                .map(|node| belongs(node, kit))
+                .map(|node| node.dir.is_none() && belongs(node, kit))
                 .collect::<Vec<_>>()
         })
         .find(|mask| mask.iter().any(|&on| on))
@@ -760,62 +776,43 @@ fn resumable(nodes: &[Node], kit: &Kit) -> Vec<bool> {
 
 /// The part whose file changed last, when one did so alone: files that share the latest moment say
 /// nothing.
-fn latest_file(stamps: &[(usize, store::Stamp)]) -> Option<(usize, u32)> {
-    let latest = stamps.iter().map(|(_, stamp)| stamp.modified()).max()?;
-    let mut tied = stamps
+fn latest_file(files: &[(usize, PathBuf, store::Stamp)]) -> Option<(usize, u32)> {
+    let latest = files.iter().map(|(.., stamp)| stamp.modified()).max()?;
+    let mut tied = files
         .iter()
-        .filter(|(_, stamp)| stamp.modified() == latest);
-    let (at, stamp) = tied.next()?;
+        .filter(|(.., stamp)| stamp.modified() == latest);
+    let (at, _, stamp) = tied.next()?;
     tied.next().is_none().then_some((*at, stamp.seconds()))
 }
 
-/// The part the author's own last version saved, or one saved since the bring-in was versioned.
-fn after_bring_in(
-    nodes: &[Node],
-    history: &store::Authorship,
-    folder: &str,
-    seconds_of: &dyn Fn(usize) -> u32,
-    resumable: &[bool],
-) -> Option<(usize, u32)> {
-    let brought_in = history.brought_in.unwrap_or(0);
-    nodes
+/// The next unit to publish, in reading order: the first one after the last that is published; else the
+/// first one that was left behind; and the last unit when every one is published.
+///
+/// What counts as a unit goes by the type's flag and never by depth: the nodes of a publishable type,
+/// numbered or not, and when the work publishes nothing, its text leaves.
+fn after_published(nodes: &[Node], kit: &Kit) -> Option<usize> {
+    let publishes = nodes.iter().any(|node| kit.is_publishable(&node.level.id));
+    let units: Vec<usize> = nodes
         .iter()
         .enumerate()
-        .filter(|(at, node)| node.dir.is_none() && resumable[*at])
-        .filter_map(|(at, node)| {
-            let versioned = history.authored.get(&format!("{folder}/{}", node.id));
-            let saved = Some(seconds_of(at)).filter(|&seconds| seconds > brought_in);
-            Some((at, versioned.copied().into_iter().chain(saved).max()?))
+        .filter(|(_, node)| {
+            if publishes {
+                kit.is_publishable(&node.level.id)
+            } else {
+                node.dir.is_none()
+            }
         })
-        .max_by_key(|&(at, time)| (time, at))
-}
-
-/// The next unit to publish after the last one that is published, in reading order: the first one that is
-/// not published after it; the first unit when none is published, and the last when every one is.
-///
-/// What counts as a unit goes by the type's flag and never by depth: first the nodes of a publishable
-/// type that numbers its nodes, then those of one that does not (an eve is never the answer while a
-/// numbered unit exists), and when the work publishes nothing, its text leaves.
-fn after_published(nodes: &[Node], kit: &Kit) -> Option<usize> {
-    (0..3).find_map(|tier| {
-        let belongs = |node: &Node| match tier {
-            0 => kit.is_publishable(&node.level.id) && node.level.numbered(),
-            1 => kit.is_publishable(&node.level.id),
-            _ => node.dir.is_none(),
-        };
-        let units: Vec<usize> = (0..nodes.len()).filter(|&at| belongs(&nodes[at])).collect();
-        let published = |at: usize| nodes[at].saved_status == Some(Status::Stable);
-        let from = units
-            .iter()
-            .rposition(|&at| published(at))
-            .map_or(0, |last| last + 1);
-        units
-            .get(from..)?
-            .iter()
-            .copied()
-            .find(|&at| !published(at))
-            .or_else(|| units.last().copied())
-    })
+        .map(|(at, _)| at)
+        .collect();
+    let next = units
+        .iter()
+        .rposition(|&at| nodes[at].published())
+        .map_or(0, |last| last + 1);
+    units
+        .get(next)
+        .or_else(|| units.iter().find(|&&at| !nodes[at].published()))
+        .or(units.last())
+        .copied()
 }
 
 /// What the outline's reader needs of each branch to recognise it in words.

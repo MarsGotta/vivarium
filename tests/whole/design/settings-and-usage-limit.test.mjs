@@ -73,8 +73,9 @@ boards('settings-1, settings-4, settings-5 · Ajustes', settings, [
     await press(browser, 'Tema', theme);
     await eventually(() => browser.execute((name) => document.querySelector('[aria-label="Tema"] [aria-pressed="true"]').textContent.trim() === name, theme),
       Boolean, { message: 'the theme chosen' });
-    await checkContrast(browser, 'Apariencia', ['Apariencia', 'Tema', 'Letra del texto', 'Ancho del texto', 'Tamaño', 'Literata', 'Estrecho', '18']);
-  }, board: 'AjustesSecciones', cell: 'Apariencia', within: 'vv-appearance-settings', drawnWithout: '.vv-eyebrow', ignoring: SMALLER, but: { 'Apariencia': HEADING }, least: 10 },
+    await checkContrast(browser, 'Apariencia', ['Apariencia', 'Tema', 'Letra del texto', 'Ancho del texto', 'Tamaño', 'Literata', 'Estrecho']);
+  // The board draws three sizes; since 27 December the author moves a slider in their place.
+  }, board: 'AjustesSecciones', cell: 'Apariencia', within: 'vv-appearance-settings', without: 'ki-slider', drawnWithout: '.vv-eyebrow', ignoring: SMALLER, but: { 'Apariencia': HEADING }, least: 10 },
   { go: async ({ browser }) => {
     await section(browser, 'Espacio de autoría', 'Elegir otra carpeta…');
     assert.ok(await browser.execute(() => [...document.querySelectorAll('vv-space-settings .line')].some((line) =>

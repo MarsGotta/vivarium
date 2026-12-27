@@ -644,7 +644,7 @@
 .vv-card { background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: var(--vv-r-lg); }
 .vv-ini { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--vv-moss-tint); color: var(--vv-moss-ink); font-size: 11px; font-weight: 600; letter-spacing: 0.02em; }
 .vv-ini[data-size="lg"] { width: 44px; height: 44px; font-size: 15px; }
-.vv-fields { display: grid; grid-template-columns: 150px minmax(0, 1fr); margin: 0; font-size: 13px; line-height: 20px; }
+.vv-fields { display: grid; grid-template-columns: 150px minmax(0, 1fr); margin: 0; font-size: calc(13px * var(--vv-page-scale, 1)); line-height: calc(20px * var(--vv-page-scale, 1)); }
 .vv-fields dt { padding: 8px 0; border-top: 1px solid var(--vv-line); color: var(--vv-ink-3); }
 .vv-fields dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--vv-line); color: var(--vv-ink); }
 .vv-tab-line { display: flex; gap: 20px; border-bottom: 1px solid var(--vv-line); }
@@ -675,7 +675,7 @@
 .vv-bars { display: flex; align-items: flex-end; gap: 2px; height: 28px; }
 .vv-bars > span { flex: 1; background: var(--vv-moss-3); border-radius: 1px; }
 /* Página de un documento de la obra (PropDocumento): lo que va sobre el título y bajo él. */
-.vv-doc-eyebrow { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; color: var(--vv-ink-3); }
+.vv-doc-eyebrow { display: flex; align-items: center; gap: 6px; margin: 0; font-size: calc(12px * var(--vv-page-scale, 1)); color: var(--vv-ink-3); }
 .vv-doc-eyebrow > ki-icon { width: 14px; height: 14px; color: var(--vv-moss); }
 
 /* fix pass: settings */
@@ -872,7 +872,7 @@
 .vv-st { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid var(--vv-ink-3); }
 .vv-st[data-st="pub"] { background: var(--vv-ink-3); }
 .vv-st[data-st="bor"] { background: linear-gradient(90deg, var(--vv-ink-3) 50%, transparent 50%); }
-.vv-doc-h2 { margin: 0; font-size: 13px; line-height: 20px; font-weight: 600; color: var(--vv-ink); display: flex; align-items: center; gap: 8px; }
+.vv-doc-h2 { margin: 0; font-size: calc(13px * var(--vv-page-scale, 1)); line-height: calc(20px * var(--vv-page-scale, 1)); font-weight: 600; color: var(--vv-ink); display: flex; align-items: center; gap: 8px; }
 .vv-doc-h2 .vv-meta { font-weight: 400; }
 /* Kimen 0.14 draws small fields at body-1 (13 px); the boards draw them at caption-2 (12 px), as Kimen 0.10 did. Every
    element that re-derives the theme gets it back; Ajustes keeps its own 13 px above. */

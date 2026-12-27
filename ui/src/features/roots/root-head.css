@@ -75,8 +75,8 @@
 h1 {
   margin: 0;
   font-family: var(--vv-font-prose);
-  font-size: var(--vv-title-size, 32px);
-  line-height: 40px;
+  font-size: calc(var(--vv-title-size, 32px) * var(--vv-text-scale, 1));
+  line-height: calc(40px * var(--vv-text-scale, 1));
   font-weight: 500;
 }
 

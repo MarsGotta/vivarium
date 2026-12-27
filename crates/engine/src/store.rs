@@ -57,8 +57,8 @@ pub(crate) use aside::{clear_aside, start_over};
 pub(crate) use decisions::{Action, Decision, DraftAuthorship};
 pub(crate) use directory::{Directory, EntryKind};
 pub(crate) use history::{
-    Authorship, BEFORE_BRING_IN, BROUGHT_IN, GONE_BACK, Removed, authorship, before_removal,
-    last_close, last_saved, removed_under,
+    BEFORE_BRING_IN, BROUGHT_IN, GONE_BACK, Removed, Text, authorship, before_removal, last_close,
+    last_saved, removed_under,
 };
 pub(crate) use integrity::ReviewIntegrity;
 pub(crate) use outside::{Own, TextStamp, Texts, text_stamp, texts_in_versions, texts_now};

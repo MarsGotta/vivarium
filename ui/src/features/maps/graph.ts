@@ -1,4 +1,4 @@
-import { afterNextRender, ChangeDetectionStrategy, Component, computed, ElementRef, inject, Injector, input, output, signal, viewChild } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, input, output, signal, viewChild } from '@angular/core';
 import { KiIcon, KiMenu, KiMenuItem } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { MapEdge, MapFact } from '../../engine/bindings';
@@ -7,7 +7,9 @@ import type { TipText } from '../../rules/tip';
 import { MediaImage } from '../../shared/media-image';
 import { Opens } from '../../shared/opens';
 import { Tip } from '../../shared/tip';
+import { WAIT } from '../../rules/waits';
 import { edgeKey, factText, isRelation, type MapLayout, type MoreChip, type PlacedEdge, type PlacedNode } from './layout';
+import { Press } from './press';
 
 /** How far a pointer travels from a node before the press is a drag that draws a line, not a click that chooses the root. */
 const DRAG_DISTANCE = 6;
@@ -54,9 +56,11 @@ export class MapGraph {
   readonly movable = input(false);
   /** The line whose panel is open, by its key. */
   readonly chosenEdge = input<string | null>(null);
-  /** What a root says when it is pointed at. */
-  readonly tipOf = input.required<(root: PlacedNode) => TipText>();
-  /** One click on a root: the map shows its detail at the right and stays where it is. */
+  /** What a root says beside it when it is pointed at, or nothing while the panel says it. */
+  readonly tipOf = input.required<(root: PlacedNode) => TipText | null>();
+  /** The pointer rests on a root, or the keyboard is on it: the panel shows its detail and nothing moves. */
+  readonly pointed = output<string>();
+  /** One click on a root: the map is drawn again around it. */
   readonly selectedRoot = output<string>();
   readonly openRoot = output<string>();
   readonly showOnly = output<string>();
@@ -88,6 +92,31 @@ export class MapGraph {
   private dragging: Dragging | null = null;
   /** A drag ends in a click on the node it started from; that click must not choose the root. */
   private swallowClick = false;
+  private readonly press = inject(Press);
+  private resting: ReturnType<typeof setTimeout> | undefined;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => { this.leave(); });
+  }
+
+  protected over(event: PointerEvent, root: string): void {
+    // A finger has no pointing, and a root crossed while a line is drawn is where it may end.
+    if (event.pointerType !== 'touch' && !this.press.settling && !this.dragging) this.rest(root);
+  }
+
+  protected focused(event: FocusEvent, root: string): void {
+    if ((event.target as Element).matches(':focus-visible')) this.rest(root);
+  }
+
+  protected leave(): void {
+    clearTimeout(this.resting);
+  }
+
+  /** Crossing a root on the way to another, or to the panel, does not change what the panel shows. */
+  private rest(root: string): void {
+    this.leave();
+    this.resting = setTimeout(() => { this.pointed.emit(root); }, WAIT.quiet);
+  }
 
   protected nodeId(root: string): string {
     return `map-node-${root}`;
@@ -175,6 +204,7 @@ export class MapGraph {
   }
 
   protected startDrag(event: PointerEvent, from: PlacedNode): void {
+    this.leave();
     if (event.button !== 0 || !event.isPrimary) return;
     const at = this.point(event);
     const moves = event.altKey && this.movable() && at !== null;
@@ -182,6 +212,7 @@ export class MapGraph {
   }
 
   protected moveDrag(event: PointerEvent): void {
+    if (this.press.settling && !(event.target instanceof Element && event.target.closest('.vv-node'))) this.press.settling = false;
     const drag = this.dragging;
     if (drag?.pointer !== event.pointerId) return;
     if (!drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < DRAG_DISTANCE) return;
@@ -223,6 +254,8 @@ export class MapGraph {
       this.swallowClick = false;
       return;
     }
+    this.leave();
+    this.press.on(root);
     this.selectedRoot.emit(root);
   }
 

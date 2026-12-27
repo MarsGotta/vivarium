@@ -59,9 +59,18 @@ export function dayWords(day: WhereDay): string {
   return fill(es.when.date, { day: String(day.day), month: month(day) });
 }
 
-/** «8 (III) · Nora». */
+/** «8 (III) · Nora», and the name alone when it already says who tells it («Víspera · Marta», told by Marta Sanz). */
 export function todayHeading(part: TodayPart): string {
-  return part.pointOfView ? `${part.name}${es.titleBar.crumbSeparator}${part.pointOfView}` : part.name;
+  const { name, pointOfView } = part;
+  return pointOfView && !saysWho(name, pointOfView) ? `${name}${es.titleBar.crumbSeparator}${pointOfView}` : name;
+}
+
+/** Whether a name has a word of whoever tells it: a whole one, and never a short one such as an article, unless it is all the name they have. */
+function saysWho(name: string, who: string): boolean {
+  const words = (text: string) => text.toLocaleLowerCase('es').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const said = new Set(words(name));
+  const own = words(who);
+  return own.every((word) => said.has(word)) || own.some((word) => word.length > 3 && said.has(word));
 }
 
 /** The sentence of the plan that names the part, when the plan has one: never the plan's opening, which is about the whole. */

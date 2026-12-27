@@ -36,7 +36,8 @@ import { es } from '../copy/es';
     /* The detail of an entry of the Cuaderno is wider and closer set (Decisiones, Revisiones). */
     .vv-side[data-look='entry'] { flex-basis: 340px; padding: 22px 16px 22px 20px; gap: 0; }
     .vv-side[data-look='entry'] header { flex: none; }
-    .vv-side[data-look='entry'] h2 { margin-top: 2px; font-size: 16px; line-height: 23px; }
+    .vv-side[data-look='entry'] h2 { margin-top: 2px; font-size: calc(16px * var(--vv-text-scale, 1)); line-height: calc(23px * var(--vv-text-scale, 1)); }
+    .vv-side[data-look='entry'] .state { font-size: calc(12px * var(--vv-text-scale, 1)); }
     /* A result of the search: as wide, with more air around what it says (BuscarDetalle). */
     .vv-side[data-look='result'] { flex-basis: 340px; padding: 22px 20px; gap: 0; }
     .vv-side[data-look='result'] header { flex: none; }

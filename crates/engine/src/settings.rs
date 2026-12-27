@@ -204,7 +204,7 @@ pub enum Width {
 pub struct TextSettings {
     pub font: Font,
     pub width: Width,
-    /// The size in points: 17, 18 or 20.
+    /// The size of a part's text in points, within `SIZES`. The rest of what is read and written grows with it.
     pub size: u8,
 }
 
@@ -218,9 +218,12 @@ impl Default for TextSettings {
     }
 }
 
+/// The sizes the text can take, in points: 80 % to 200 % of the 18 it is drawn at.
+const SIZES: std::ops::RangeInclusive<u8> = 14..=36;
+
 impl TextSettings {
     fn valid(&self) -> bool {
-        matches!(self.size, 17 | 18 | 20)
+        SIZES.contains(&self.size)
     }
 }
 
@@ -681,8 +684,15 @@ mod tests {
         };
         assert_eq!(text(space.path(), &mut store, Some(next))?, next);
         assert_eq!(text(space.path(), &mut store, None)?, next);
-        let refused = TextSettings { size: 19, ..next };
-        assert!(text(space.path(), &mut store, Some(refused)).is_err());
+        for size in [14, 23, 36] {
+            let zoomed = TextSettings { size, ..next };
+            assert_eq!(text(space.path(), &mut store, Some(zoomed))?, zoomed);
+            assert_eq!(text(space.path(), &mut store, None)?, zoomed);
+        }
+        for size in [0, 13, 37] {
+            let refused = TextSettings { size, ..next };
+            assert!(text(space.path(), &mut store, Some(refused)).is_err());
+        }
         Ok(())
     }
 

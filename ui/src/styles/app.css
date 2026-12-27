@@ -161,8 +161,8 @@ vv-root {
 /* A list of tasks is a tool of the author's, in the interface's own letter (InsertarBloques «Listas y tareas»). */
 .vv-prose ul[data-type='taskList'] {
   font-family: var(--vv-font-ui);
-  font-size: 14px;
-  line-height: 22px;
+  font-size: calc(14px * var(--vv-text-scale, 1));
+  line-height: calc(22px * var(--vv-text-scale, 1));
 }
 
 .vv-prose ul[data-type='taskList'] li {
@@ -199,9 +199,9 @@ vv-root {
   background: var(--vv-moss-wash);
   color: var(--vv-ink);
   font-family: var(--vv-font-ui);
-  font-size: 13px;
+  font-size: calc(13px * var(--vv-text-scale, 1));
   font-style: normal;
-  line-height: 20px;
+  line-height: calc(20px * var(--vv-text-scale, 1));
 }
 
 .vv-prose blockquote[data-notice] em { font-style: italic; }
@@ -224,15 +224,15 @@ vv-root {
   gap: 0 6px;
   margin: 0 0 1em;
   font-family: var(--vv-font-ui);
-  font-size: 14px;
-  line-height: 22px;
+  font-size: calc(14px * var(--vv-text-scale, 1));
+  line-height: calc(22px * var(--vv-text-scale, 1));
 }
 
 .vv-prose .vv-fold-toggle {
   display: grid;
   place-items: center;
   width: 16px;
-  height: 22px;
+  height: calc(22px * var(--vv-text-scale, 1));
   padding: 0;
   border: 0;
   border-radius: 4px;
@@ -242,7 +242,7 @@ vv-root {
 }
 
 .vv-prose .vv-fold-toggle ki-icon { width: 14px; height: 14px; }
-.vv-prose .vv-fold-line { font-weight: 600; min-height: 22px; }
+.vv-prose .vv-fold-line { font-weight: 600; min-height: calc(22px * var(--vv-text-scale, 1)); }
 .vv-prose .vv-fold-line:empty::before,
 .vv-prose .vv-fold-line:has(> br:only-child)::before {
   content: attr(data-placeholder);
@@ -294,8 +294,8 @@ vv-root {
   grid-column: 2;
   color: var(--vv-ink-3);
   font-family: var(--vv-font-ui);
-  font-size: 12px;
-  line-height: 16px;
+  font-size: calc(12px * var(--vv-text-scale, 1));
+  line-height: calc(16px * var(--vv-text-scale, 1));
 }
 
 .vv-prose table {
@@ -304,8 +304,8 @@ vv-root {
   width: 100%;
   table-layout: fixed;
   font-family: var(--vv-font-ui);
-  font-size: 13px;
-  line-height: 20px;
+  font-size: calc(13px * var(--vv-text-scale, 1));
+  line-height: calc(20px * var(--vv-text-scale, 1));
 }
 
 .vv-prose th,
@@ -317,7 +317,7 @@ vv-root {
 }
 
 .vv-prose tr:first-child > th { padding-block: 8px; border-top: 0; }
-.vv-prose th { color: var(--vv-ink-3); font-size: 12px; font-weight: 600; }
+.vv-prose th { color: var(--vv-ink-3); font-size: calc(12px * var(--vv-text-scale, 1)); font-weight: 600; }
 .vv-prose td > p,
 .vv-prose th > p { margin: 0; }
 .vv-prose .selectedCell { background: var(--vv-moss-wash); }
@@ -775,3 +775,23 @@ ki-select.vv-quiet-select::part(label) { position: absolute; width: 1px; height:
 ki-select.vv-quiet-select::part(trigger) { border: 1px solid var(--vv-line-2); border-radius: 8px; background: var(--vv-raised); font-weight: 400; min-height: 32px; }
 ki-select.vv-quiet-select::part(indicator) { color: var(--vv-ink-3); }
 ki-select.vv-quiet-select.pill::part(trigger) { border-radius: 999px; min-height: 28px; height: 28px; font-weight: 500; font-size: 12px; }
+
+/* The page in the middle, what the author reads and writes: its small text follows the size of the text too. Menus, panels,
+   dialogs and drawings (the map, the Recorrido, the calendars) keep theirs. */
+.root-card,
+.notebook-card,
+vv-document-frame,
+vv-canon-reader,
+vv-canon-results,
+vv-canon-versions,
+vv-practice .content,
+vv-preferences .content,
+vv-caps .content {
+  --vv-page-scale: var(--vv-text-scale, 1);
+  --vv-text-xs: calc(11px * var(--vv-text-scale, 1));
+  --vv-text-sm: calc(12px * var(--vv-text-scale, 1));
+  --vv-text-ui: calc(13px * var(--vv-text-scale, 1));
+  --vv-text-md: calc(15px * var(--vv-text-scale, 1));
+  --vv-text-lg: calc(17px * var(--vv-text-scale, 1));
+  font-size: var(--vv-text-ui);
+}

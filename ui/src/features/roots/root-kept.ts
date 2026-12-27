@@ -33,8 +33,8 @@ import { WorkStore } from '../../state/work.store';
     .fact { margin: 8px 0 2px; }
     .washed { padding: 10px 12px; border-radius: 8px; background: var(--vv-moss-wash); }
     p { margin: 0; white-space: pre-wrap; }
-    .fact:not(.washed) p:first-child { font-family: var(--vv-font-prose); font-size: 14px; line-height: 22px; color: var(--vv-ink-2); }
-    .from { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 12px; color: var(--vv-ink-3); }
+    .fact:not(.washed) p:first-child { font-family: var(--vv-font-prose); font-size: calc(14px * var(--vv-text-scale, 1)); line-height: calc(22px * var(--vv-text-scale, 1)); color: var(--vv-ink-2); }
+    .from { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: calc(12px * var(--vv-text-scale, 1)); color: var(--vv-ink-3); }
     button { padding: 0; border: 0; background: none; font: inherit; color: var(--vv-moss); text-decoration: underline; }
   `,
 })

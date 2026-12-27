@@ -3,6 +3,7 @@ import path from 'node:path';
 import { launchApp } from './app.mjs';
 import { git, makeSpace, removeSpace } from './space.mjs';
 import { eventually, openWork, page, openView } from './ui.mjs';
+import { pointOver } from './views.mjs';
 
 const episode = 'tidewater/branches/ep3-harvest-festival';
 
@@ -69,6 +70,12 @@ export async function openMap(browser) {
 export async function openAroundMap(browser) {
   await openView(browser, 'Mapa');
   await eventually(() => nodes(browser), (names) => names.includes('Nora Vance'), { message: 'the nodes around a root' });
+}
+
+/** Rests the pointer on a root until the panel shows its detail. */
+export async function showDetail(browser, name) {
+  await pointOver(browser, 'vv-map .vv-node button', name);
+  await eventually(() => browser.execute(() => document.querySelector('vv-map-detail .root-title')?.textContent.trim() ?? null), (shown) => shown === name, { message: `the detail of ${name}` });
 }
 
 /** The map of the chapter the author is in («Un capítulo»). */

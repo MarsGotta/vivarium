@@ -27,7 +27,7 @@ import { WorkStore } from '../../state/work.store';
   `,
   styleUrl: './notebook-pages.css',
   styles: `
-    .closed { display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; min-height: 44px; margin-top: 20px; padding: 0 14px; border: 1px solid var(--vv-line); border-radius: 12px; background: var(--vv-raised); font-size: 14px; color: var(--vv-ink-3); }
+    .closed { display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; min-height: 44px; margin-top: 20px; padding: 0 14px; border: 1px solid var(--vv-line); border-radius: 12px; background: var(--vv-raised); font-size: calc(14px * var(--vv-text-scale, 1)); color: var(--vv-ink-3); }
     .closed:hover { border-color: var(--vv-line-2); }
     .closed ki-icon { width: 16px; height: 16px; color: var(--vv-moss); }
   `,

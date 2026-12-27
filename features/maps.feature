@@ -28,6 +28,22 @@ Feature: Map the roots of a work
   Scenario: maps-6 Match the map artboards
     Then the general and chapter maps match their light and dark artboards
 
+  Rule: Pointing at a root shows it beside the map, and a click draws the map again around it (the author, 27 December)
+
+    Scenario: maps-13 Read about a root without moving the map
+      Given the map is open with the panel beside it
+      When the author rests the pointer on Theo, or reaches his node with the keyboard
+      Then the panel shows the detail of Theo and no node moves
+      And the detail stays while the pointer goes to the panel, and crossing another root on the way does not change it
+      And a line, a list or the words of a new line that the author opened in the panel stay until she closes them
+      And with the panel folded, a card beside the node says it and the panel stays folded
+
+    Scenario: maps-14 See what is around a root
+      Given the map is open, in any of its views
+      When the author clicks Theo
+      Then the map is drawn again around Theo, and the panel shows his detail
+      And a double click on Theo opens his root, whatever the new drawing put under the pointer
+
   @assumed
   Rule: A node moved on the map stays where the author put it, as her own choice kept under ".vivarium/", and «Reordenar» lets the links place every node again
 

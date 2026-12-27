@@ -281,17 +281,13 @@ fn a_branch_has_the_day_its_source_was_changed() -> Test {
 }
 
 #[test]
-fn the_library_goes_on_where_she_worked_last_and_never_in_a_part_made_of_the_guide() -> Test {
-    let (_dir, space, engine) = two_episodes_brought_in(1_800_000_000, 1_800_100_000)?;
+fn a_work_just_brought_in_goes_on_at_the_next_part_to_publish_and_not_in_one_made_of_the_guide()
+-> Test {
+    let (_dir, space, engine) = two_episodes_brought_in(1_700_000_000, 1_700_100_000)?;
     let summary = crate::space::summary(&space.join("noria"), &engine.kit).ok_or("a work")?;
-    let following = summary.following.ok_or("somewhere to go on")?;
-    assert!(
-        following.contains("Rosa") && following.contains("4 · "),
-        "{following}"
-    );
-    assert!(
-        !following.contains("Capítulo 3") && !following.contains("3 · Rosa"),
-        "{following}"
+    assert_eq!(
+        summary.following.as_deref(),
+        Some("1 · La llegada › 1 · Lena › Parte (II)")
     );
     Ok(())
 }

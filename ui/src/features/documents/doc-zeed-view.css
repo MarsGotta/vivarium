@@ -24,7 +24,7 @@ vv-doc-zeed-view .updated {
 
 vv-doc-zeed-view .ds-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-columns: minmax(0, 1fr) min(calc(300px * max(1, var(--vv-text-scale, 1))), max(300px, 35%));
   gap: 28px;
   margin-top: 12px;
   padding: 24px 28px;
@@ -40,8 +40,8 @@ vv-doc-zeed-view .season {
 vv-doc-zeed-view .ds-hero h1 {
   margin: 4px 0 0;
   font-family: var(--vv-font-prose);
-  font-size: 38px;
-  line-height: 44px;
+  font-size: calc(38px * var(--vv-text-scale, 1));
+  line-height: calc(44px * var(--vv-text-scale, 1));
   font-weight: 500;
   font-style: italic;
   letter-spacing: -0.01em;
@@ -50,8 +50,8 @@ vv-doc-zeed-view .ds-hero h1 {
 vv-doc-zeed-view .ds-log {
   margin: 10px 0 0;
   font-family: var(--vv-font-prose);
-  font-size: 18px;
-  line-height: 28px;
+  font-size: calc(18px * var(--vv-text-scale, 1));
+  line-height: calc(28px * var(--vv-text-scale, 1));
   color: var(--vv-ink-soft);
 }
 
@@ -68,8 +68,8 @@ vv-doc-zeed-view .ds-q {
 
 vv-doc-zeed-view .ds-q b {
   font-family: var(--vv-font-prose);
-  font-size: 20px;
-  line-height: 27px;
+  font-size: calc(20px * var(--vv-text-scale, 1));
+  line-height: calc(27px * var(--vv-text-scale, 1));
   font-weight: 500;
 }
 
@@ -138,8 +138,8 @@ vv-doc-zeed-view .pj-text {
 
 vv-doc-zeed-view .ds-pj h3 {
   margin: 0;
-  font-size: 15px;
-  line-height: 20px;
+  font-size: calc(15px * var(--vv-text-scale, 1));
+  line-height: calc(20px * var(--vv-text-scale, 1));
   font-weight: 600;
   display: flex;
   align-items: baseline;
@@ -148,17 +148,17 @@ vv-doc-zeed-view .ds-pj h3 {
 
 vv-doc-zeed-view .ds-pj h3 span {
   font-weight: 400;
-  font-size: 12px;
+  font-size: calc(12px * var(--vv-text-scale, 1));
   color: var(--vv-ink-3);
 }
 
 vv-doc-zeed-view .ds-pj dl {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
+  grid-template-columns: min(calc(64px * var(--vv-text-scale, 1)), max(64px, 35%)) minmax(0, 1fr);
   gap: 4px 10px;
   margin: 8px 0 0;
-  font-size: 13px;
-  line-height: 19px;
+  font-size: calc(13px * var(--vv-text-scale, 1));
+  line-height: calc(19px * var(--vv-text-scale, 1));
 }
 
 vv-doc-zeed-view .ds-pj dt {
@@ -177,8 +177,8 @@ vv-doc-zeed-view .ds-swap {
   justify-content: center;
   gap: 6px;
   text-align: center;
-  font-size: 11px;
-  line-height: 15px;
+  font-size: calc(11px * var(--vv-text-scale, 1));
+  line-height: calc(15px * var(--vv-text-scale, 1));
   color: var(--vv-ink-3);
   padding: 0 8px;
 }
@@ -217,16 +217,16 @@ vv-doc-zeed-view .ds-card {
 
 vv-doc-zeed-view .ds-card h3 {
   margin: 0;
-  font-size: 14px;
-  line-height: 19px;
+  font-size: calc(14px * var(--vv-text-scale, 1));
+  line-height: calc(19px * var(--vv-text-scale, 1));
   font-weight: 600;
 }
 
 vv-doc-zeed-view .ds-card p {
   margin: 0;
   font-family: var(--vv-font-prose);
-  font-size: 14px;
-  line-height: 21px;
+  font-size: calc(14px * var(--vv-text-scale, 1));
+  line-height: calc(21px * var(--vv-text-scale, 1));
   color: var(--vv-ink-2);
 }
 
@@ -236,7 +236,7 @@ vv-doc-zeed-view .ds-card footer {
   align-items: center;
   gap: 6px;
   padding-top: 6px;
-  font-size: 11px;
+  font-size: calc(11px * var(--vv-text-scale, 1));
   color: var(--vv-ink-3);
 }
 
@@ -299,7 +299,7 @@ vv-doc-zeed-view .ask {
 
 vv-doc-zeed-view .ask-q {
   font-family: var(--vv-font-ui);
-  font-size: 13px;
+  font-size: calc(13px * var(--vv-text-scale, 1));
   font-weight: 600;
   color: var(--vv-ink);
 }
@@ -309,8 +309,8 @@ vv-doc-zeed-view .ask-text {
   padding: 6px 10px;
   border-left: 2px solid var(--vv-line-2);
   font-family: var(--vv-font-prose);
-  font-size: 13px;
-  line-height: 19px;
+  font-size: calc(13px * var(--vv-text-scale, 1));
+  line-height: calc(19px * var(--vv-text-scale, 1));
   color: var(--vv-ink);
   white-space: pre-wrap;
 }

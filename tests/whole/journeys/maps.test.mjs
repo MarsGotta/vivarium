@@ -1,12 +1,12 @@
-// gdd:maps-1 maps-2 maps-3 maps-4 maps-5
+// gdd:maps-1 maps-2 maps-3 maps-4 maps-5 maps-13 maps-14
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { inMaps, nodes, openChapterMap, openMap, selectChapter, toggleType, write } from '../support/maps.mjs';
+import { inMaps, nodes, openChapterMap, openMap, selectChapter, showDetail, toggleType, write } from '../support/maps.mjs';
 import { openRootView } from '../support/roots.mjs';
 import { snapshot, snapshotDiff } from '../support/space.mjs';
-import { press, pointAt, pointAway } from '../support/views.mjs';
+import { press, pointAt, pointAway, pointOver } from '../support/views.mjs';
 import { eventually, page } from '../support/ui.mjs';
 
 const edges = (browser) => browser.execute(() => [...document.querySelectorAll('vv-map .vv-edge-label')].map((label) => label.textContent.trim()));
@@ -41,7 +41,7 @@ test('maps-1 · the general map connects the declared members and labels the lin
 
 test('maps-1 · the card of a root lists its lines, and each one opens the panel of the line from the keyboard', () => inMaps(async (browser) => {
   await openMap(browser);
-  await press(browser, 'vv-map .vv-node button', 'Nora Vance');
+  await showDetail(browser, 'Nora Vance');
   const listed = await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-map-detail .lines button')].map((line) => [line.querySelector('.with').textContent.trim(), line.querySelector('.kind').textContent.trim(), line.getAttribute('aria-label')])), (lines) => lines.length >= 2, { message: 'the lines in the card' });
   const found = Object.fromEntries(listed.map(([name, kind]) => [name, kind]));
   assert.equal(found.Theo, 'allies');
@@ -99,46 +99,123 @@ test('maps-4 and maps-5 · «Abrir la raíz» opens it and browsing leaves autho
   await openMap(browser);
   await openChapterMap(browser);
   await selectChapter(browser, 'Capítulo 2');
-  await press(browser, 'vv-map .vv-node button', 'Nora Vance');
+  await showDetail(browser, 'Nora Vance');
   await eventually(() => page(browser, 'find', 'Abrir la raíz', 'panel'), (hits) => hits.length > 0, { message: 'the detail of the root' });
   await page(browser, 'click', 'Abrir la raíz', 'panel');
   await openRootView(browser, 'Nora Vance');
   assert.equal(snapshotDiff(before, authorFiles()), '');
 }));
 
-// Mars, 24-12: «debería seguir navegando en el mapa y en la parte de al lado es donde aparece abrir raíz» (ComoSeUsa, E72).
+// Mars, 24-12: «debería seguir navegando en el mapa y en la parte de al lado es donde aparece abrir raíz» (ComoSeUsa, E72); and
+// 27-12: pointing shows the detail beside the map, and a click draws the map again around what is pressed.
 const chosen = (browser) => browser.execute(() => ({
   root: document.querySelector('vv-map .vv-node button.selected .name')?.textContent.trim() ?? null,
+  centre: document.querySelector('vv-map .vv-node button.centre .name')?.textContent.trim() ?? null,
   detail: document.querySelector('vv-map-detail .root-title')?.textContent.trim() ?? null,
   camera: document.querySelector('vv-map .graph')?.style.transform ?? null,
   places: [...document.querySelectorAll('vv-map .vv-node')].map((node) => `${Math.round(node.getBoundingClientRect().left)},${Math.round(node.getBoundingClientRect().top)}`).join(' '),
 }));
+const mode = (browser) => browser.execute(() => document.querySelector('vv-map-controls .vv-seg [aria-pressed="true"]')?.textContent.trim());
+const foldPanel = async (browser) => {
+  await page(browser, 'click', 'Ocultar el panel (⌥⌘0)', 'titleBar');
+  await eventually(() => browser.execute(() => document.querySelector('vv-panel aside.panel').getBoundingClientRect().width === 0), Boolean, { message: 'the panel folded' });
+};
+const panelOpen = (browser) => eventually(() => browser.execute(() => document.querySelector('vv-panel aside.panel').getBoundingClientRect().width > 200), Boolean, { message: 'the panel open' });
 
-test('maps-11 · pointing at a root explains it, one click shows its detail beside a map that stays, and a double click opens it', () => inMaps(async (browser) => {
+test('maps-13 · pointing at a root shows its detail beside a map that stays, and it stays there on the way to the panel', () => inMaps(async (browser) => {
   await openMap(browser);
-  await press(browser, 'vv-map .vv-node button', 'Nora Vance');
+  await pointOver(browser, 'vv-map .vv-node button', 'Nora Vance');
   const before = await eventually(() => chosen(browser), (now) => now.detail === 'Nora Vance', { message: 'the detail of Nora' });
-  const card = await pointAt(browser, 'vv-map .vv-node button', 'Theo');
-  assert.equal(card.title, 'Theo');
-  assert.match(card.foot, /^Menciones: \d+/, 'the figure, in words');
-  assert.deepEqual(await chosen(browser), before, 'pointing chooses nothing and moves nothing');
-  await pointAway(browser);
-  await press(browser, 'vv-map .vv-node button', 'Theo');
+  await pointOver(browser, 'vv-map .vv-node button', 'Theo');
   const after = await eventually(() => chosen(browser), (now) => now.detail === 'Theo', { message: 'the detail of Theo' });
   assert.equal(after.root, 'Theo');
   assert.equal(after.places, before.places, 'the map stays where it was');
+  assert.equal(await mode(browser), 'Todo');
+  assert.equal(await browser.execute(() => document.querySelector('.vv-tip-card')), null, 'the panel says it: no card over the map repeats it');
+  await pointAway(browser);
+  await page(browser, 'click', 'Abrir la raíz', 'panel');
+  await openRootView(browser, 'Theo');
+}));
+
+test('maps-13 · crossing a root on the way to another, or a line the author opened, leaves the panel as it is', () => inMaps(async (browser) => {
+  await openMap(browser);
+  await pointOver(browser, 'vv-map .vv-node button', 'Theo');
+  await eventually(() => chosen(browser), (now) => now.detail === 'Theo', { message: 'the detail of Theo' });
+  // Over Iris and away in the same moment, then resting on Nora.
+  await browser.execute(() => {
+    const iris = [...document.querySelectorAll('vv-map .vv-node button')].find((node) => node.textContent.trim() === 'Iris');
+    iris.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+    iris.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+    globalThis.seenOnTheWay = [];
+    new MutationObserver(() => globalThis.seenOnTheWay.push(document.querySelector('vv-map-detail .root-title')?.textContent.trim())).observe(document.querySelector('vv-panel'), { subtree: true, childList: true, characterData: true });
+  });
+  await pointOver(browser, 'vv-map .vv-node button', 'Nora Vance');
+  await eventually(() => chosen(browser), (now) => now.detail === 'Nora Vance', { message: 'the detail of Nora' });
+  assert.ok(!(await browser.execute(() => globalThis.seenOnTheWay)).includes('Iris'), 'Iris was only crossed');
+  await browser.execute(() => [...document.querySelectorAll('vv-map .vv-edge-label')].find((label) => label.textContent.trim() === 'allies').click());
+  await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-map-edge'))), Boolean, { message: 'the panel of the line' });
+  const card = await pointAt(browser, 'vv-map .vv-node button', 'Iris');
+  assert.equal(card.title, 'Iris', 'the card over the map says it instead');
+  assert.equal(await browser.execute(() => Boolean(document.querySelector('vv-map-edge'))), true, 'the line is still open');
+}));
+
+test('maps-13 · with the panel folded, pointing at a root says it in a card and does not open the panel', () => inMaps(async (browser) => {
+  await openMap(browser);
+  await foldPanel(browser);
+  const card = await pointAt(browser, 'vv-map .vv-node button', 'Theo');
+  assert.equal(card.title, 'Theo');
+  assert.match(card.foot, /^Menciones: \d+/, 'the figure, in words');
+  assert.equal(await browser.execute(() => document.querySelector('vv-panel aside.panel').getBoundingClientRect().width), 0, 'the panel is still folded');
+}));
+
+test('maps-14 · a click draws the map again around the root, in every view, and a double click opens it', () => inMaps(async (browser) => {
+  await openMap(browser);
+  await press(browser, 'vv-map .vv-node button', 'Theo');
+  const around = await eventually(() => chosen(browser), (now) => now.centre === 'Theo' && now.detail === 'Theo', { message: 'the map around Theo' });
+  assert.equal(await mode(browser), 'Alrededor de');
   assert.equal(await browser.execute(() => Boolean(document.querySelector('vv-root-card, vv-root-view'))), false, 'no root opened');
+  await press(browser, 'vv-map .vv-node button', 'Nora Vance');
+  await eventually(() => chosen(browser), (now) => now.centre === 'Nora Vance' && now.detail === 'Nora Vance', { message: 'the map around Nora' });
+  await openChapterMap(browser);
+  await eventually(() => nodes(browser), (names) => names.includes('Theo') && names.includes('La campana'), { message: 'the map of the chapter' });
+  await press(browser, 'vv-map .vv-node button', 'Theo');
+  await eventually(() => chosen(browser), (now) => now.centre === 'Theo', { message: 'around Theo, from a chapter' });
   await press(browser, 'vv-map .vv-node button', 'Theo', 2);
   await openRootView(browser, 'Theo');
   await page(browser, 'click', 'Atrás', 'titleBar');
-  const back = await eventually(() => chosen(browser), (now) => now.detail === 'Theo', { message: 'the map, with Theo still chosen' });
-  assert.equal(back.camera, after.camera, 'in the same place');
+  const back = await eventually(() => chosen(browser), (now) => now.detail === 'Theo' && now.centre === 'Theo', { message: 'the map, still around Theo' });
+  assert.equal(back.camera, around.camera, 'in the same place');
 }));
 
-test('maps-11 · with the panel folded, a click opens it for the detail and the map keeps its place', () => inMaps(async (browser) => {
+// From a chapter the click loads another map: the drawing it was made on goes away between the two clicks.
+for (const [from, open] of [['the general map', async () => undefined], ['a chapter', openChapterMap]]) {
+  test(`maps-14 · what the new drawing puts under the pointer is neither what is opened nor what the panel shows, from ${from}`, () => inMaps(async (browser) => {
+    await openMap(browser);
+    await open(browser);
+    await eventually(() => nodes(browser), (names) => names.includes('Theo'), { message: 'Theo on the map' });
+    await press(browser, 'vv-map .vv-node button', 'Theo');
+    await eventually(() => chosen(browser), (now) => now.centre === 'Theo', { message: 'the map around Theo' });
+    // The pointer has not moved, and Nora is now under it: the browser says it entered her.
+    await browser.execute(() => [...document.querySelectorAll('vv-map .vv-node button')].find((node) => node.textContent.trim() === 'Nora Vance').dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' })));
+    await browser.executeAsync((done) => setTimeout(done, 400));
+    assert.equal((await chosen(browser)).detail, 'Theo', 'the panel shows the root pressed');
+    // The second click of a double click lands on Nora too: Theo is what was pressed twice.
+    await browser.execute(() => {
+      const nora = [...document.querySelectorAll('vv-map .vv-node button')].find((node) => node.textContent.trim() === 'Nora Vance');
+      for (const type of ['click', 'dblclick']) nora.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, detail: 2 }));
+    });
+    await openRootView(browser, 'Theo');
+  }));
+}
+
+test('maps-14 · with the panel folded, a click on a root opens it, and a click on a line opens it and leaves the map in its place', () => inMaps(async (browser) => {
   await openMap(browser);
-  await page(browser, 'click', 'Ocultar el panel (⌥⌘0)', 'titleBar');
-  await eventually(() => browser.execute(() => document.querySelector('vv-panel aside.panel').getBoundingClientRect().width === 0), Boolean, { message: 'the panel folded' });
+  await foldPanel(browser);
+  await press(browser, 'vv-map .vv-node button', 'Theo');
+  await eventually(() => chosen(browser), (now) => now.detail === 'Theo' && now.centre === 'Theo', { timeout: 8000, message: 'the detail of Theo, in the middle' });
+  await panelOpen(browser);
+  await page(browser, 'click', 'Todo', 'editor');
+  await foldPanel(browser);
   // The map is fitted again to the room the panel left, a frame or two later: at rest is the same place some frames apart.
   const before = await eventually(async () => {
     const first = await chosen(browser);
@@ -150,17 +227,18 @@ test('maps-11 · with the panel folded, a click opens it for the detail and the 
     const second = await chosen(browser);
     return first.places === second.places ? second : null;
   }, Boolean, { message: 'the map at rest' });
-  await press(browser, 'vv-map .vv-node button', 'Theo');
+  await browser.execute(() => [...document.querySelectorAll('vv-map .vv-edge-label')].find((label) => label.textContent.trim() === 'allies').click());
   // The drawing is put back in the very frame the panel takes its room, after the scripts of that frame have run.
-  await eventually(() => chosen(browser), (now) => now.detail === 'Theo' && now.places === before.places, { timeout: 8000, message: 'the detail in the panel, and the map where it was' });
-  await eventually(() => browser.execute(() => document.querySelector('vv-panel aside.panel').getBoundingClientRect().width > 200), Boolean, { message: 'the panel open' });
+  await eventually(() => chosen(browser), (now) => now.places === before.places, { timeout: 8000, message: 'the map where it was' });
+  await panelOpen(browser);
+  assert.equal((await chosen(browser)).places, before.places, 'and still there with the panel open');
 }));
 
 test('maps-7 · the legend always names the three kinds of line, and the card of a root says where it is named as its own page does', () => inMaps(async (browser) => {
   await openMap(browser);
   const kinds = await browser.execute(() => [...document.querySelectorAll('vv-map-legend .kinds span')].map((item) => item.textContent.trim()));
   assert.deepEqual(kinds, ['Relación', 'Sugerida por las escenas', 'Enlace a un lugar o secreto'], 'the three kinds, with «Sugerencias» off and none drawn');
-  await press(browser, 'vv-map .vv-node button', 'Nora Vance');
+  await showDetail(browser, 'Nora Vance');
   const named = await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-map-detail dt')].find((term) => term.textContent.trim() === 'Menciones')?.nextElementSibling?.textContent.trim() ?? ''),
     (text) => text.length > 0, { message: 'the mentions in the card' });
   assert.match(named, /^\d+ en 3 capítulos y 1 víspera$/, 'chapters and eves apart, as the root page says it');
@@ -239,7 +317,7 @@ test('maps-9 · in a crowded chapter no chip or note is cut at the sides, in a n
 // bug review ui 2: the card of a root in «Todo» lists its links to places and secrets, and pressing one opens the panel of that line.
 test('maps-10 · a link of the card in «Todo» opens its panel though the view draws no line for it', () => inMaps(async (browser) => {
   await openMap(browser);
-  await press(browser, 'vv-map .vv-node button', 'Nora Vance');
+  await showDetail(browser, 'Nora Vance');
   const links = await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-map-detail .lines button')].map((line) => line.querySelector('.kind').textContent.trim())), (kinds) => kinds.length >= 2, { message: 'the lines of the card' });
   assert.ok(links.some((kind) => /enlace/i.test(kind)), `the card lists a link to a place or a secret: ${links.join(', ')}`);
   await browser.execute(() => [...document.querySelectorAll('vv-map-detail .lines button')].find((line) => /enlace/i.test(line.querySelector('.kind').textContent)).click());
@@ -272,7 +350,7 @@ test('maps-12 · the map of a chapter says beside it what each one knows when it
   const secret = path.join(space, 'tidewater/roots/secrets/letters.md');
   writeFileSync(secret, readFileSync(secret, 'utf8').replace('ch-05-iris/part-2.md}', 'ch-05-iris/part-2.md, certainty: suspects}'));
   await openMap(browser);
-  await press(browser, 'vv-map .vv-node button', 'Nora Vance');
+  await showDetail(browser, 'Nora Vance');
   await openChapterMap(browser);
   const five = await panelSays(browser, (panel) => panel.people.Theo?.length > 0, 'who knows what in chapter 5');
   assert.equal(five.title, 'Qué sabe cada personaje');
@@ -290,7 +368,7 @@ test('maps-12 · the map of a chapter says beside it what each one knows when it
   await eventually(() => nodes(browser), (names) => names.length > 0 && !names.includes('Nora Vance'), { message: 'the chapter without its people' });
   await toggleType(browser, 'Personajes');
   await eventually(() => nodes(browser), (names) => names.includes('Nora Vance'), { message: 'the people again' });
-  await press(browser, 'vv-map .vv-node button', 'Nora Vance');
+  await showDetail(browser, 'Nora Vance');
   await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-map-detail')) && !document.querySelector('vv-map-chapter-knows')), Boolean, { message: 'the detail of the root in its place' });
   await browser.execute(() => document.querySelector('vv-map-detail ki-icon-button').shadowRoot.querySelector('button').click());
   await panelSays(browser, () => true, 'the chapter again once the detail is closed');

@@ -4,6 +4,7 @@ import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { Markdown } from '../../shared/markdown';
 import { followWords, lastWrittenWords, whereWeAreWhen } from '../../rules/phrases';
+import { TextStore } from '../../state/text.store';
 import { WorkStore } from '../../state/work.store';
 
 /**
@@ -20,6 +21,7 @@ import { WorkStore } from '../../state/work.store';
 })
 export class ResumeSection {
   private readonly store = inject(WorkStore);
+  private readonly text = inject(TextStore);
   protected readonly copy = es.resume;
   protected readonly resume = this.store.resume;
   protected readonly hidden = this.store.whereWeAreHidden;
@@ -33,6 +35,7 @@ export class ResumeSection {
       const body = this.body()?.nativeElement;
       this.resume();
       this.expanded();
+      this.text.choice();
       if (body && !this.expanded()) this.long.set(body.scrollHeight > body.clientHeight + 1);
     });
   }

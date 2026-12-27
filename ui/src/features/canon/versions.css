@@ -29,7 +29,7 @@
 }
 
 .title {
-  font-size: 13px;
+  font-size: calc(13px * var(--vv-text-scale, 1));
   font-weight: 600;
 }
 
@@ -79,7 +79,7 @@
 }
 
 .version-text {
-  font-size: 13px;
+  font-size: calc(13px * var(--vv-text-scale, 1));
 }
 
 .version-dim {
@@ -95,8 +95,8 @@
   margin: 0;
   padding: var(--vv-s5) 32px 0;
   font: inherit;
-  font-size: 14px;
-  line-height: 22px;
+  font-size: calc(14px * var(--vv-text-scale, 1));
+  line-height: calc(22px * var(--vv-text-scale, 1));
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

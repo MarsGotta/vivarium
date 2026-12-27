@@ -20,7 +20,7 @@
 
 .name {
   font-family: var(--vv-font-prose);
-  font-size: 24px;
+  font-size: calc(24px * var(--vv-text-scale, 1));
 }
 
 .line {
@@ -40,7 +40,7 @@
 .label {
   font-family: var(--vv-font-prose);
   font-style: italic;
-  font-size: 15px;
+  font-size: calc(15px * var(--vv-text-scale, 1));
   color: var(--vv-moss-ink);
   white-space: nowrap;
 }
@@ -48,8 +48,8 @@
 .title {
   margin: 0;
   font-family: var(--vv-font-prose);
-  font-size: 32px;
-  line-height: 40px;
+  font-size: calc(32px * var(--vv-text-scale, 1));
+  line-height: calc(40px * var(--vv-text-scale, 1));
   font-weight: 500;
 }
 
@@ -70,7 +70,7 @@
   padding: 0;
   font-family: var(--vv-font-prose);
   font-style: italic;
-  font-size: 15px;
+  font-size: calc(15px * var(--vv-text-scale, 1));
   color: var(--vv-ink-3);
   white-space: nowrap;
   cursor: pointer;
@@ -86,7 +86,7 @@
   background: transparent;
   font-family: var(--vv-font-prose);
   font-style: italic;
-  font-size: 15px;
+  font-size: calc(15px * var(--vv-text-scale, 1));
   color: var(--vv-moss-ink);
   width: 200px;
   padding: 2px 0;

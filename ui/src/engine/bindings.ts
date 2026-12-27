@@ -7801,7 +7801,7 @@ export type Width = "narrow" | "medium" | "wide";
 
 export interface TextSettings { font: Font, width: Width,
 /**
- * The size in points: 17, 18 or 20.
+ * The size of a part's text in points, within `SIZES`. The rest of what is read and written grows with it.
  */
 size: number, }
 

@@ -12,7 +12,7 @@
     <div class="graph" [style.transform]="transform()">
       <vv-map-graph [drawing]="drawing" [general]="general()" [movable]="mode() !== 'around'"
         (moving)="moveNode($event)" (placed)="putNode($event)" (moveCancelled)="moved.set(null)" [selected]="selected()" [chosenEdge]="edgeKeyOf(chosenEdge())"
-        [tipOf]="tipOf" (selectedRoot)="select($event)" (openRoot)="go($event)" (showOnly)="showOnly($event)"
+        [tipOf]="tipOf()" (pointed)="point($event)" (selectedRoot)="select($event)" (openRoot)="go($event)" (showOnly)="showOnly($event)"
         (relate)="relate($event)" (linkFrom)="startLink($event)" (knows)="showKnowledge($event)"
         (edgeChosen)="chooseEdge($event)" (linked)="startLink($event.from, $event.to)" (moreChosen)="showMore($event)" />
     </div>

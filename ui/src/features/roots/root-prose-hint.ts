@@ -29,8 +29,8 @@ import { RootStore } from '../../state/root.store';
       border: 0;
       resize: vertical;
       font-family: var(--vv-font-prose);
-      font-size: 16px;
-      line-height: 27px;
+      font-size: calc(16px * var(--vv-text-scale, 1));
+      line-height: calc(27px * var(--vv-text-scale, 1));
       color: var(--vv-add);
       background: var(--vv-add-bg);
       border-radius: 2px;
@@ -39,10 +39,10 @@ import { RootStore } from '../../state/root.store';
     }
 
     .prose-hint {
-      max-width: 640px;
+      max-width: calc(640px * var(--vv-text-scale, 1));
       font-family: var(--vv-font-prose);
-      font-size: 16px;
-      line-height: 27px;
+      font-size: calc(16px * var(--vv-text-scale, 1));
+      line-height: calc(27px * var(--vv-text-scale, 1));
       color: var(--vv-ink-3);
     }
   `,

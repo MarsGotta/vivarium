@@ -104,3 +104,25 @@
 .export-hint {
   display: block;
 }
+
+/* The row says «Tamaño» at the left; the slider keeps its label for assistive tools, out of sight, and its figure at its right. */
+.zoom {
+  inline-size: 260px;
+  --ki-slider-fill-bg: var(--vv-moss);
+  --ki-slider-thumb-border: var(--vv-moss);
+}
+
+.zoom::part(field) {
+  grid-template: 'interaction value' auto / minmax(0, 1fr) 44px;
+  align-items: center;
+  font-size: 12px;
+}
+
+.zoom::part(label) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
