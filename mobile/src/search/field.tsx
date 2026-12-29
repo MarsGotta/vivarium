@@ -5,7 +5,9 @@ import type { SearchReport } from '@engine/bindings';
 
 import { es, fill } from '@ui/copy/es';
 import { filtersOf } from '@ui/rules/search';
+import { areaName } from '@ui/rules/search-faces';
 import type { SearchSession, SearchState } from '../model/search';
+import { useWorkViews } from '../screens/Vistas';
 import { usePalette } from '../theme/palette';
 import { useWide } from '../ui/board';
 import { Icon } from '../ui/Icon';
@@ -56,9 +58,10 @@ export function SearchField({ session, state, focus }: { session: SearchSession;
 export function SearchChips({ session, state, report }: { session: SearchSession; state: SearchState; report: SearchReport }) {
   const p = usePalette();
   const wide = useWide();
+  const materialName = useWorkViews().views?.materialName ?? '';
   const chips = filtersOf(report.counts, state.filter).map(({ filter, count }) => {
     const on = state.filter === filter;
-    const label = fill(words.chip, { name: filter === null ? words.all : words.areas[filter], count: String(count) });
+    const label = fill(words.chip, { name: filter === null ? words.all : areaName(filter, materialName), count: String(count) });
     return (
       <Pressable
         key={filter ?? 'all'}

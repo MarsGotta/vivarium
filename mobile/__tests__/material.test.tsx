@@ -153,6 +153,33 @@ describe('the view of the material', () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
+  it('a transcript of the canon opens from the list in its own reader, and goes back to the list', async () => {
+    const tree = draw(<MaterialScreen />);
+    await press(tree, 'thing-t1e1.md');
+    const shown = tree.root.findAll((node) => String(node.type) === 'CanonShown');
+    expect(shown).toHaveLength(1);
+    act(() => shown[0]!.props.onBack());
+    expect(byId(tree, 'material-list').length).toBeGreaterThan(0);
+  });
+
+  it('an iPad held upright shows the thing alone, with the way back to the list', async () => {
+    mockWidth = 820;
+    const tree = draw(<MaterialScreen />);
+    await press(tree, `thing-${INTERVIEW}`);
+    expect(said(tree)).toContain('La marea subía antes de cenar.');
+    expect(byId(tree, 'material-list')).toHaveLength(0);
+    expect(byId(tree, 'material-search')).toHaveLength(0);
+    await press(tree, 'material-to-list');
+    expect(byId(tree, 'material-list').length).toBeGreaterThan(0);
+  });
+
+  it('a result of the search opens the thing with its line marked', () => {
+    mockParams = { doc: INTERVIEW, line: 'l2' };
+    const tree = draw(<MaterialScreen />);
+    const chosen = (id: string) => byId(tree, id).find((node) => node.props.accessibilityState)?.props.accessibilityState.selected;
+    expect([chosen('line-l1'), chosen('line-l2')]).toEqual([false, true]);
+  });
+
   it('E163 · a line is quoted into the part she writes in, with its source under it', async () => {
     holdPart({ work: 'tidewater', id: PART, name: '3.2', label: '3.2 · Nora' });
     mockParams = { doc: INTERVIEW };

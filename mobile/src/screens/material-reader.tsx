@@ -11,6 +11,7 @@ import { useLaunchStep } from '../lib/launch-step';
 import { useSpace } from '../lib/space-context';
 import { thingHeader } from '../model/material';
 import { usePalette } from '../theme/palette';
+import { useBrought } from '../ui/bring';
 import { AppModal } from '../ui/modal';
 import { useInsets } from '../ui/insets';
 import { Btn, Foot, Group, IconButton, Row, Sec } from '../ui/kit';
@@ -123,10 +124,12 @@ function Kept({ work, id }: { work: string; id: string }) {
   );
 }
 
-function Line({ line, chosen, first, onLine }: { line: CanonLineView; chosen: boolean; first: boolean; onLine: (line: CanonLineView, at: Spot) => void }) {
+function Line({ line, chosen, found, first, onLine }: { line: CanonLineView; chosen: boolean; found: boolean; first: boolean; onLine: (line: CanonLineView, at: Spot) => void }) {
   const p = usePalette();
+  const brought = useBrought(found);
   return (
     <Pressable
+      ref={brought}
       testID={`line-${line.id}`}
       accessibilityRole="button"
       accessibilityState={{ selected: chosen }}
@@ -146,7 +149,7 @@ function Line({ line, chosen, first, onLine }: { line: CanonLineView; chosen: bo
 }
 
 /** The lines of a thing, those of a scene in one card under its title. */
-function Lines({ view, chosen, onLine }: { view: CanonDocumentView; chosen: string | null; onLine: (line: CanonLineView, at: Spot) => void }) {
+function Lines({ view, chosen, found, onLine }: { view: CanonDocumentView; chosen: string | null; found: string | null; onLine: (line: CanonLineView, at: Spot) => void }) {
   const p = usePalette();
   const scenes: { scene: number | null; lines: CanonLineView[] }[] = [];
   for (const line of view.lines) {
@@ -162,7 +165,7 @@ function Lines({ view, chosen, onLine }: { view: CanonDocumentView; chosen: stri
           <View key={lines[0]!.id}>
             {heading ? <Sec>{heading}</Sec> : null}
             <View style={{ backgroundColor: p.raised, borderRadius: 12, overflow: 'hidden' }}>
-              {lines.map((line, at) => <Line key={line.id} line={line} first={at === 0} chosen={line.id === chosen} onLine={onLine} />)}
+              {lines.map((line, at) => <Line key={line.id} line={line} first={at === 0} chosen={line.id === chosen} found={line.id === found} onLine={onLine} />)}
             </View>
           </View>
         );
@@ -171,8 +174,8 @@ function Lines({ view, chosen, onLine }: { view: CanonDocumentView; chosen: stri
   );
 }
 
-/** A thing read. The iPhone's bar says its name; the iPad, beside the list, says it here. */
-export function Reader({ work, view, titled, chosen, onLine }: { work: string; view: CanonDocumentView; titled: boolean; chosen: string | null; onLine: (line: CanonLineView, at: Spot) => void }) {
+/** A thing read. The iPhone's bar says its name; the iPad, beside the list, says it here. `found` is the line a search took her to. */
+export function Reader({ work, view, titled, chosen, found, onLine }: { work: string; view: CanonDocumentView; titled: boolean; chosen: string | null; found: string | null; onLine: (line: CanonLineView, at: Spot) => void }) {
   const p = usePalette();
   const { document } = view;
   return (
@@ -181,7 +184,7 @@ export function Reader({ work, view, titled, chosen, onLine }: { work: string; v
       <Text style={{ marginTop: 2, marginHorizontal: 4, fontSize: 13, lineHeight: 18, color: p.ink3 }}>{thingHeader(view)}</Text>
       {document.kind === 'web' ? <Kept work={work} id={document.id} /> : null}
       <Files work={work} view={view} />
-      <Lines view={view} chosen={chosen} onLine={onLine} />
+      <Lines view={view} chosen={chosen} found={found} onLine={onLine} />
       <Foot>{words.footer}</Foot>
     </View>
   );

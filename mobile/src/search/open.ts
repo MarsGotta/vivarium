@@ -51,6 +51,10 @@ export function openResult(result: SearchResult, where: Where): void {
       // Its page is the roots' view when that view keeps the entry: no section of the Cuaderno lists it.
       if (place.inRoots) return router.navigate({ pathname: '/quien-sabe', params: { work: where.work } });
       return router.navigate({ pathname: ENTRY_PAGES[place.entryKind] ?? '/notas', params: { entry: place.entryId } });
+    case 'material': {
+      const line = result.at.kind === 'line' ? result.at.lineId : null;
+      return router.navigate({ pathname: '/canon', params: { work: where.work, doc: place.documentId, line: line ?? '' } });
+    }
     case 'conversations': {
       const part = where.partOfConversation(place.conversationId);
       return writing(where, part, (part && node(part)) || '');

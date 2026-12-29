@@ -2,7 +2,7 @@
 import type { SearchArea, SearchCounts, SearchPlace, SearchRange, SearchRecheck, SearchReport, SearchResult } from '../engine/bindings';
 
 /** The places of a search, in the order they are shown. */
-export const AREAS: readonly SearchArea[] = ['branches', 'roots', 'tree', 'notebook', 'conversations'];
+export const AREAS: readonly SearchArea[] = ['branches', 'roots', 'tree', 'notebook', 'material', 'conversations'];
 
 /** How many results come at a time, as the engine hands them out. */
 export const PAGE = 50;

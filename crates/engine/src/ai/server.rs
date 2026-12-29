@@ -344,6 +344,14 @@ impl Vivarium {
             .unwrap_or_default()
     }
 
+    /// The cards of changes the chat's reply holds so far.
+    #[cfg(test)]
+    pub(crate) fn held_changes(&self) -> Vec<crate::proposed_changes::ChangeCard> {
+        self.chat()
+            .map(|chat| chat.staged_changes())
+            .unwrap_or_default()
+    }
+
     /// The rationales of the prose the chat's reply proposes, for the tests of what the tools say.
     #[cfg(test)]
     pub(crate) fn held_prose(&self) -> Vec<String> {

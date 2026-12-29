@@ -101,7 +101,7 @@ impl Found {
     }
 
     fn counts(&self) -> SearchCounts {
-        let [branches, roots, tree, notebook, conversations] =
+        let [branches, roots, tree, notebook, material, conversations] =
             SearchArea::ALL.map(|area| number(self.of_area(area).count()));
         SearchCounts {
             total: number(self.hits.len()),
@@ -109,6 +109,7 @@ impl Found {
             roots,
             tree,
             notebook,
+            material,
             conversations,
         }
     }
@@ -332,6 +333,9 @@ fn same_anchor(left: &SearchSpot, right: &SearchSpot) -> bool {
     match (left, right) {
         (SearchSpot::Block { index, .. }, SearchSpot::Block { index: other, .. }) => index == other,
         (SearchSpot::Field { key, .. }, SearchSpot::Field { key: other, .. }) => key == other,
+        (SearchSpot::Line { line_id, .. }, SearchSpot::Line { line_id: other, .. }) => {
+            line_id == other
+        }
         (
             SearchSpot::Message {
                 turn_id, speaker, ..

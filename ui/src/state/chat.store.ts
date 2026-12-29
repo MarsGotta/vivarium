@@ -1,10 +1,11 @@
 import { computed, effect, inject, Injectable, linkedSignal, resource, signal, untracked } from '@angular/core';
-import type { BranchView, ChatAction, Model, ChatProposal, ChatRequest, ChatScreen, ChatTurn, ChatUpdate, CommentCard, CommentRange, Conversation, ConversationChange, ReviewSelection } from '../engine/bindings';
+import type { BranchView, ChangeCard, ChatAction, Model, ChatProposal, ChatRequest, ChatScreen, ChatTurn, ChatUpdate, CommentCard, CommentRange, Conversation, ConversationChange, ReviewSelection } from '../engine/bindings';
 import { es, fill } from '../copy/es';
 import { asksToGo } from '../rules/ask-to-go';
 import { toolOf } from '../rules/task-models';
 import { tidyQuote } from '../rules/quote';
 import { screenOf } from '../rules/screen';
+import { idsAfter, rereads } from '../rules/proposed-change';
 import { EngineError, type PrepareTeamAnswer } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { CommentsStore } from './comments.store';
@@ -13,6 +14,8 @@ import { ConnectionsStore } from './connections.store';
 import { EditorBridge } from './editor-bridge';
 import { type HeldForm, heldForm } from './held-forms';
 import { ModelsStore } from './models.store';
+import { NotebookStore } from './notebook.store';
+import { NotesStore } from './notes.store';
 import { ReadingStore } from './reading.store';
 import { WorkStore } from './work.store';
 
@@ -44,6 +47,9 @@ function paragraphIn(view: BranchView | null | undefined, block: string | undefi
   return (view?.blocks.filter(({ kind }) => kind === 'paragraph').findIndex(({ id }) => id === block) ?? -1) + 1;
 }
 
+/** Whether a card writes the tree or a part, so that what is open is read again. */
+const writesTree = (card: ChangeCard): boolean => card.items.some(({ change }) => rereads(change).tree);
+
 @Injectable({ providedIn: 'root' })
 export class ChatStore {
   private readonly engine = inject(Engine);
@@ -54,6 +60,8 @@ export class ChatStore {
   private readonly models = inject(ModelsStore);
   private readonly places = inject(ChatPlacesStore);
   private readonly bridge = inject(EditorBridge);
+  private readonly notes = inject(NotesStore);
+  private readonly notebook = inject(NotebookStore);
   /** The replies seen being written in this session: only one of these may move her screen. */
   private readonly replying = new Map<string, number>();
   private readonly served = this.work.servedWork;
@@ -502,6 +510,68 @@ export class ChatStore {
     }
   }
 
+  /** «Aceptar» or «Rechazar» on a card of changes: the roots it writes are read again. */
+  async decideCard(card: ChangeCard, action: ChatAction): Promise<boolean> {
+    const work = this.served();
+    const id = this.selectedId();
+    if (!work || !id || this.blocked() || !(await this.savedBeside())) return false;
+    this.issue.set(null);
+    this.busy.set(true);
+    try {
+      const decide = async (): Promise<void> => {
+        this.remember(await this.engine.decideChat(work.id, id, card.id, action));
+      };
+      // A rejection writes nothing of the work.
+      const saved = await (action.kind === 'apply' && writesTree(card)
+        ? this.work.writeBeside(decide, (open) => idsAfter(open, this.cardNow(id, card.id)?.items ?? []))
+        : this.work.applyChatDecision(null, decide));
+      await this.afterCard(id, card);
+      return saved;
+    } catch (error) {
+      await this.cardRefused(work.id, id, error);
+      return false;
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  private async afterCard(conversationId: string, card: ChangeCard): Promise<void> {
+    const kept = this.cardNow(conversationId, card.id) ?? card;
+    const taken = kept.items.filter((item) => item.status === 'accepted');
+    if (taken.length && taken.every((item) => item.undoable)) this.undoable.update((ids) => new Set(ids).add(card.id));
+    await this.readAfter(kept);
+  }
+
+  /** The card she saw is not the one kept: it is read again and said. */
+  private async cardRefused(workId: string, conversationId: string, error: unknown): Promise<void> {
+    const changed = error instanceof EngineError && error.code === 'externalEditConflict';
+    if (changed) await this.refreshConversation(workId, conversationId);
+    this.issue.set(changed ? 'changed' : 'decision');
+  }
+
+  /** «Deshacer» on a card of changes. */
+  async undoCard(card: ChangeCard): Promise<void> {
+    if (!(await this.savedBeside())) return;
+    if (await this.undo(card.id, this.selectedId(), writesTree(card))) await this.readAfter(card);
+  }
+
+  /** What she typed beside the text, on a root's page or a note's, is saved before a card writes. */
+  private async savedBeside(): Promise<boolean> {
+    const note = this.notes.current();
+    return (await this.work.roots.flush()) && (!note || this.notes.flush(note.work, note.key));
+  }
+
+  private cardNow(conversationId: string, cardId: string): ChangeCard | undefined {
+    const turns = this.rows().find((row) => row.id === conversationId)?.turns ?? [];
+    return turns.flatMap((turn) => turn.changes ?? []).find((card) => card.id === cardId);
+  }
+
+  private async readAfter(card: ChangeCard): Promise<void> {
+    if (card.items.some(({ change }) => rereads(change).notebook)) this.notebook.reload();
+    const ids = card.items.flatMap(({ change }) => 'root' in change ? [change.root] : []);
+    await this.work.roots.followFolder(ids, new Map());
+  }
+
   /** Gives a conversation another name, or keeps it on top of the list. What was said in it stays as it was. */
   async change(id: string, change: ConversationChange): Promise<boolean> {
     const work = this.served();
@@ -587,19 +657,25 @@ export class ChatStore {
     this.appliedTimer = setTimeout(() => this.applied.set(null), 6000);
   }
 
+  private targetOf(conversationId: string, proposalId: string): string | null {
+    const turns = this.rows().find((row) => row.id === conversationId)?.turns ?? [];
+    return turns.flatMap((turn) => turn.proposals).find((card) => card.id === proposalId)?.target ?? null;
+  }
+
   /** «Deshacer»: puts the file back as it was before the acceptance, if it still holds what the acceptance wrote. */
-  async undo(id: string, conversationId = this.selectedId()): Promise<boolean> {
+  async undo(id: string, conversationId = this.selectedId(), tree = false): Promise<boolean> {
     const work = this.served();
     if (!work || !conversationId || this.blocked()) return false;
-    const target = this.rows().find((row) => row.id === conversationId)?.turns.flatMap((turn) => turn.proposals)
-      .find((card) => card.id === id)?.target ?? null;
+    const target = this.targetOf(conversationId, id);
     this.issue.set(null);
     this.applied.set(null);
     this.busy.set(true);
     try {
-      const saved = await this.work.applyChatDecision(target, async () => {
+      const back = async (): Promise<void> => {
         await this.engine.undoProposal(work.id, { kind: 'chat', conversationId }, id);
-      });
+      };
+      // No move is taken back from a card, so what is open is where it was.
+      const saved = await (tree ? this.work.writeBeside(back, (open) => idsAfter(open, [])) : this.work.applyChatDecision(target, back));
       await this.refreshConversation(work.id, conversationId);
       return saved;
     } catch {

@@ -268,6 +268,38 @@ fn anchored(paragraph: &str, kind: char) -> Option<(&str, &str)> {
     (!digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit())).then_some((text, id))
 }
 
+/// What a document says outside its title, its headings and its lines: the paragraphs the author writes
+/// there herself, and what a picture says of itself.
+#[must_use]
+pub fn notes(source: &str) -> Vec<String> {
+    let mut notes = vec![String::new()];
+    for text in split(source).body.lines() {
+        // A picture's line is a path: only what she says it shows is words.
+        let text = picture_words(text).unwrap_or(text);
+        let apart = text.trim().is_empty()
+            || text.starts_with("# ")
+            || heading(text).is_some()
+            || anchored(text, 'l').is_some();
+        match notes.last_mut() {
+            Some(last) if !apart => {
+                if !last.is_empty() {
+                    last.push('\n');
+                }
+                last.push_str(text);
+            }
+            _ => notes.push(String::new()),
+        }
+    }
+    notes.retain(|note| !note.is_empty());
+    notes
+}
+
+/// The words a line that is only a picture gives it, empty when it gives none.
+fn picture_words(text: &str) -> Option<&str> {
+    let rest = text.trim().strip_prefix("![")?.strip_suffix(')')?;
+    rest.split_once("](").map(|(words, _)| words)
+}
+
 /// Reads a canon document.
 #[must_use]
 pub fn parse(source: &str) -> Canon {

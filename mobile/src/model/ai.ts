@@ -4,7 +4,7 @@
 // Jest runs it without the phone.
 import { es, fill } from '@ui/copy/es';
 import { citationsOf, firstWords } from '@ui/rules/chat-places';
-import type { CanonDocumentView, ChatProposal, ChatStage, ChatTurn, Conversation, CycleClose, DraftState, Effort, ReviewStage, SecondReadingRun, SecondReadingState, SpellingSettings, Task, TaskRoute, VoicePending } from '@engine/bindings';
+import type { CanonDocumentView, ChangeCard, ChatProposal, ChatStage, ChatTurn, Conversation, CycleClose, DraftState, Effort, ReviewStage, SecondReadingRun, SecondReadingState, SpellingSettings, Task, TaskRoute, VoicePending } from '@engine/bindings';
 
 import type { ReadingNews } from './check';
 import { ai, sync } from './copy';
@@ -169,6 +169,8 @@ export interface TurnView {
   /** What a stage that did not end well says. */
   readonly note: string | null;
   readonly proposals: readonly ProposalView[];
+  /** The cards of changes the app itself would make. */
+  readonly cards: readonly ChangeCard[];
   /** Where each quote of an ended answer is. The phone names the place; it does not open it. */
   readonly places: readonly { readonly quote: string; readonly label: string }[];
   /** The words an ended answer quotes that Vivarium does not find in the work. */
@@ -208,6 +210,7 @@ export function turnView(turn: ChatTurn): TurnView {
     thinking,
     note: stageNote(turn.stage),
     proposals: turn.proposals.map(proposalView),
+    cards: turn.changes ?? [],
     ...quotedPlaces(thinking ? [] : turn.citations ?? []),
   };
 }
@@ -300,6 +303,15 @@ export function decideCall(workId: string, conversationId: string, view: Proposa
       ? { kind: 'accept', shown: view.proposal, replacement: view.replacement }
       : { kind: 'reject', reason: action.reject && action.reject.trim() !== '' ? action.reject : null };
   return JSON.stringify({ type: 'decide', workId, conversationId, proposalId: view.id, action: body });
+}
+
+export function cardCall(workId: string, conversationId: string, card: ChangeCard, action: { readonly words: readonly (string | null)[] } | 'reject'): string {
+  const body = action === 'reject' ? { kind: 'reject', reason: null } : { kind: 'apply', shown: card, words: action.words };
+  return JSON.stringify({ type: 'decide', workId, conversationId, proposalId: card.id, action: body });
+}
+
+export function undoCall(workId: string, conversationId: string, card: ChangeCard): string {
+  return JSON.stringify({ type: 'undo', workId, conversationId, proposalId: card.id });
 }
 
 export function draftCall(workId: string, branchId: string, action: unknown): string {

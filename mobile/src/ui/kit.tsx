@@ -5,16 +5,16 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp,
 
 import type { Font } from '@engine/bindings';
 
-import { PROSE_FONT, PROSE_FONT_ITALIC, PROSE_FONT_MEDIUM, PROSE_FONT_MEDIUM_ITALIC } from '../theme/vivarium-theme';
+import { PROSE_FONT, PROSE_FONT_ITALIC, PROSE_FONT_MEDIUM, PROSE_FONT_MEDIUM_ITALIC, PROSE_FONT_TITLE } from '../theme/vivarium-theme';
 import { usePalette, withAlpha, type Palette } from '../theme/palette';
 import { Icon } from './Icon';
 import { ByFirstLine } from './first-line';
 
-/** From this size up a title is drawn in the regular cut: the boards' 500 thins large letters, and ours is cut for small ones. */
-const THINNED = 22;
+/** From this size up a title takes the cut for large letters, as the Mac's letter does by itself. */
+const LARGE = 22;
 
-/** Literata: 500 for a title, 400 for running prose and for a title of 22 points or more, whose size is then said. */
-export const prose = (medium = true, size = 0): TextStyle => ({ fontFamily: medium && size < THINNED ? PROSE_FONT_MEDIUM : PROSE_FONT });
+/** Literata: 500 for a title, which says its size when it is a large one, and 400 for running prose. */
+export const prose = (medium = true, size = 0): TextStyle => ({ fontFamily: !medium ? PROSE_FONT : size < LARGE ? PROSE_FONT_MEDIUM : PROSE_FONT_TITLE });
 
 /** Literata in italic, at the weight `prose` would give. */
 export const proseItalic = (medium = true): TextStyle => ({ fontFamily: medium ? PROSE_FONT_MEDIUM_ITALIC : PROSE_FONT_ITALIC });

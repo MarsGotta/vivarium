@@ -63,6 +63,12 @@ impl Snapshot {
         &self.tree.nodes
     }
 
+    /// The words of block `index`.
+    pub(crate) fn text_of(&self, index: usize) -> Option<String> {
+        let block = self.blocks.iter().find(|block| block.index == index)?;
+        Some(block.text.clone())
+    }
+
     pub(crate) fn at(&self, id: &str) -> Option<usize> {
         self.tree.nodes.iter().position(|node| node.id == id)
     }

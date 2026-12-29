@@ -11,12 +11,14 @@ use vivarium_core::{RootHeader, changed_passages, split};
 
 use super::outside_files::{POINTS_ELSEWHERE, name_of, shown};
 use super::{DraftAction, Engine, Moment, OutsidePassage, lock};
+use crate::ai::chat::ChatDecision;
 use crate::ai::chat::{ChatAction, Conversation};
 use crate::continuity::place_in;
 use crate::error::EngineError;
 use crate::mac_ai::{AiCall, AiReply, CloseStep, LineChoice};
 use crate::outside_files::{OutsideFile, OutsideKind, OutsideNotice};
 use crate::payload::CloseDecision;
+use crate::proposed_changes::ChangeCard;
 use crate::store::{self, Directory};
 
 /// What waits to be told, what each text said before, and the paths she had the Mac write.
@@ -208,10 +210,85 @@ impl Engine {
 
     /// Remembers which files the Mac is about to bring because of what she decided on this phone.
     pub(super) fn note_hers(&self, call: &AiCall, reply: &AiReply) {
-        if let Some(path) = written_for_her(call, reply).filter(|_| self.phone) {
+        if !self.phone {
+            return;
+        }
+        let mut paths = self.changed_for_her(call, reply);
+        paths.extend(written_for_her(call, reply));
+        for path in paths {
             self.arrivals_kept().hers.insert(path);
         }
     }
+}
+
+impl Engine {
+    /// The files the Mac changed because she accepted or took back a card: those of the changes
+    /// that the answer shows accepted and this phone's copy did not, or the other way round. This
+    /// is asked before the sync that brings the answer, so the copy is as the card was.
+    fn changed_for_her(&self, call: &AiCall, reply: &AiReply) -> Vec<String> {
+        let (work_id, conversation_id, card, applied) = match call {
+            AiCall::Decide {
+                work_id,
+                conversation_id,
+                proposal_id,
+                action: ChatAction::Apply { .. },
+            } => (work_id, conversation_id, proposal_id, true),
+            AiCall::Undo {
+                work_id,
+                conversation_id,
+                proposal_id,
+            } => (work_id, conversation_id, proposal_id, false),
+            _ => return Vec::new(),
+        };
+        let AiReply::Conversation { conversation } = reply else {
+            return Vec::new();
+        };
+        let Ok(answered) = serde_json::from_value::<Conversation>(conversation.clone()) else {
+            return Vec::new();
+        };
+        let held = self.held_card(work_id, conversation_id, card);
+        // Without the copy nobody knows what an undo put back, so it is told.
+        if held.is_none() && !applied {
+            return Vec::new();
+        }
+        let before = accepted(held.as_ref());
+        let after = accepted(card_of(&answered, card));
+        let (now, then) = if applied {
+            (after, before)
+        } else {
+            (before, after)
+        };
+        let flipped = now
+            .into_iter()
+            .filter(|(index, _)| !then.contains_key(index));
+        flipped
+            .map(|(_, file)| format!("{work_id}/{file}"))
+            .collect()
+    }
+
+    /// The card as this device holds it.
+    fn held_card(&self, work_id: &str, conversation_id: &str, card: &str) -> Option<ChangeCard> {
+        let work = store::Directory::open(&self.work(work_id).ok()?).ok()?;
+        let held = crate::ai::chat::list(&work, None).ok()?;
+        let conversation = held.iter().find(|one| one.id == conversation_id)?;
+        card_of(conversation, card).cloned()
+    }
+}
+
+fn card_of<'a>(conversation: &'a Conversation, id: &str) -> Option<&'a ChangeCard> {
+    let cards = conversation.turns.iter().flat_map(|turn| &turn.changes);
+    cards.into_iter().find(|card| card.id == id)
+}
+
+/// The accepted changes of a card that write a file, by their place in it.
+fn accepted(card: Option<&ChangeCard>) -> BTreeMap<usize, String> {
+    let items = card
+        .into_iter()
+        .flat_map(|card| card.items.iter().enumerate());
+    items
+        .filter(|(_, item)| item.status == ChatDecision::Accepted)
+        .filter_map(|(index, item)| Some((index, item.change.file()?.to_owned())))
+        .collect()
 }
 
 /// The text the Mac wrote because she said so, when the answer to `call` says it did.

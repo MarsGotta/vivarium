@@ -12,6 +12,7 @@ export const searchCopy = {
     areas: { branches: 'Ramas', roots: 'Raíces', tree: 'Árbol', notebook: 'Cuaderno', conversations: 'Conversaciones' },
     chip: '{name} · {count}',
     intro: 'Mira en el texto, las raíces, los documentos del árbol, el Cuaderno y las conversaciones. Funciona sin IA. No importan las mayúsculas ni los acentos.',
+    introMaterial: 'Mira en el texto, las raíces, los documentos del árbol, el Cuaderno, {name} y las conversaciones. Funciona sin IA. No importan las mayúsculas ni los acentos.',
     recent: 'Lo último que buscaste',
     forget: 'Olvidar',
     byTop: 'Por {plural}, en orden de lectura',

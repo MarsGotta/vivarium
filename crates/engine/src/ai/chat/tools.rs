@@ -5,7 +5,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use vivarium_core::{CommentProse, Document};
 
-use super::{ChatAnchor, Scope, decision, documents, opens, run::ProseProposal};
+use super::{ChatAnchor, Scope, changes, decision, documents, opens, run::ProseProposal};
 use crate::ai::close::DecisionProposal;
 use crate::ai::tools::{answer, parse, refused, schema};
 use crate::ai::{Vivarium, faults};
@@ -27,8 +27,8 @@ struct ProseArgs {
     rationale: String,
 }
 
-pub(in crate::ai) fn definitions() -> Option<[Tool; 4]> {
-    Some([
+pub(in crate::ai) fn definitions() -> Option<Vec<Tool>> {
+    let mut tools = vec![
         Tool::new(
             PROPOSE_DOCUMENT,
             "Use this to offer a change to a root, a branch plan or the Outline: a card that replaces an exact Markdown quote, or changes a text property of a root, named as its page shows it. Read the document first. It waits for the author.",
@@ -45,7 +45,9 @@ pub(in crate::ai) fn definitions() -> Option<[Tool; 4]> {
             schema::<DecisionProposal>()?,
         ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)),
         opens::definition()?,
-    ])
+    ];
+    tools.extend(changes::definitions()?);
+    Some(tools)
 }
 
 pub(in crate::ai) fn call(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolResult {
@@ -63,6 +65,7 @@ pub(in crate::ai) fn call(server: &Vivarium, name: &str, arguments: JsonObject) 
             }
             result
         }
+        changes::PROPOSE_IN_APP => changes::call(server, work, &scope, arguments),
         _ => refused("unknown chat tool or arguments"),
     }
 }

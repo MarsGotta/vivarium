@@ -1,5 +1,5 @@
 // The iPhone's frame: navigation bar, large title and the four tabs at the bottom, as `vivarium-movil.css` draws them.
-import { type ReactNode, type ComponentRef, useRef } from 'react';
+import { type ReactNode, type ComponentRef, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { tabs } from '../model/copy';
@@ -62,12 +62,29 @@ export function PhoneTabBar({ current, onSelect, dot }: { current: TabName; onSe
   );
 }
 
+/** Wider than anything an end of the bar holds. */
+const END_ROOM = 320;
+
+/** An end of the bar. It keeps the width of what it holds, measured where nothing squeezes it, so that a long title gives way. */
+function End({ side, children }: { side: 'flex-start' | 'flex-end'; children?: ReactNode }) {
+  const [taken, setTaken] = useState(0);
+  return (
+    <View pointerEvents="box-none" style={{ flexGrow: 1, flexShrink: 0, flexBasis: 0, minWidth: taken, alignItems: side }}>
+      <View pointerEvents="box-none" style={{ width: END_ROOM, alignItems: side }}>
+        <View onLayout={({ nativeEvent }) => setTaken(Math.ceil(nativeEvent.layout.width))} style={{ flexDirection: 'row', gap: 2 }}>
+          {children}
+        </View>
+      </View>
+    </View>
+  );
+}
+
 /** `.vm-nav`: 44 points with the back link on the left, the title in the middle and the actions on the right. */
 export function NavBar({ back, title, actions }: { back?: { label: string; onPress: () => void }; title?: ReactNode; actions?: ReactNode }) {
   const p = usePalette();
   return (
     <View style={{ height: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}>
-      <View style={{ flex: 1, alignItems: 'flex-start' }}>
+      <End side="flex-start">
         {back ? (
           <Pressable
             testID="nav-back"
@@ -82,9 +99,9 @@ export function NavBar({ back, title, actions }: { back?: { label: string; onPre
             </Text>
           </Pressable>
         ) : null}
-      </View>
-      {title}
-      <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'flex-end', gap: 2 }}>{actions}</View>
+      </End>
+      {title ? <View style={{ flexShrink: 1, marginHorizontal: 6 }}>{title}</View> : null}
+      <End side="flex-end">{actions}</End>
     </View>
   );
 }

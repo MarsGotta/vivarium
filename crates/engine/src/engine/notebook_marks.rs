@@ -13,7 +13,7 @@ use crate::store::{self, Directory};
 use crate::undo::{Undoable, Written};
 
 /// What the author says about a decision with one button.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum DecisionMark {
     /// «Ya está en el texto»: the places that still seem to tell the old version are right.

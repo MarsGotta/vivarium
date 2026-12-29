@@ -1,8 +1,14 @@
 //! E16 on the phone: what a sync brings that she did not do there.
 
-use super::*;
-use crate::outside_files::{OutsideKind, OutsideNotice};
+use serde_json::json;
 
+use super::*;
+use crate::ai::chat::ChatAction;
+use crate::mac_ai::{AiCall, AiReply};
+use crate::outside_files::{OutsideKind, OutsideNotice};
+use crate::proposed_changes::ChangeCard;
+
+const TALK: &str = "4f9a1c2e-5b7d-4e8a-9c1f-2a3b4c5d6e7f";
 const ROOT: &str = "work/roots/characters/nora.md";
 const NORA: &str =
     "---\ntype: Character\ntitle: Nora\n---\n\nNora cuenta los barcos desde el muelle.\n";
@@ -111,5 +117,58 @@ async fn e16_what_changed_can_be_seen_and_put_back() -> Test {
     // It is a change of hers: the next sync takes it to the Mac.
     world.sync().await?;
     assert_eq!(world.mac.text("work/branches/part-1.md")?, before);
+    Ok(())
+}
+
+/// A card of one change to Nora, in a conversation of the Mac's work.
+fn card_on_the_mac(world: &World) -> Result<ChangeCard, Box<dyn Error>> {
+    let card = json!({ "id": "c1", "rationale": "", "items": [{
+        "change": { "kind": "root", "root": "roots/characters/nora.md",
+            "edit": { "kind": "line", "line": "La que vigila el puerto." } },
+        "status": "open", "names": {}, "undoable": false,
+    }] });
+    let conversation = json!({ "version": 1, "id": TALK, "title": "Nora",
+        "updatedAt": "2026-12-11T10:00:00Z", "turns": [{ "id": "t1", "branch": null, "quote": null,
+            "question": "?", "answer": "Sí.", "model": null, "reading": [], "stage": "done",
+            "resetAt": null, "proposals": [], "branchProposals": [], "changes": [card] }] });
+    write_all(
+        world.mac.root.path(),
+        &[
+            (ROOT, NORA.as_bytes().to_vec()),
+            (
+                &format!("work/.vivarium/conversations/{TALK}.json"),
+                serde_json::to_vec(&conversation)?,
+            ),
+        ],
+    )?;
+    Ok(serde_json::from_value(card)?)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn e16_a_card_she_rejected_marks_nothing_as_hers() -> Test {
+    let world = world_synced().await?;
+    let card = card_on_the_mac(&world)?;
+    world.mac.engine.open_work("work")?;
+    world.mac.engine.serve_work("work");
+    world.sync().await?;
+    let _ = told(&world);
+    let reject = AiCall::Decide {
+        work_id: "work".to_owned(),
+        conversation_id: TALK.to_owned(),
+        proposal_id: card.id,
+        action: ChatAction::Reject { reason: None },
+    };
+    let reply = ask_ai(&world, reject, true).await?;
+    assert!(matches!(reply, AiReply::Conversation { .. }), "{reply:?}");
+    fs::write(
+        world.mac.path(ROOT),
+        format!("{NORA}\nUna frase del Mac.\n"),
+    )?;
+    world.sync().await?;
+    let said: Vec<String> = told(&world).into_iter().map(|(id, ..)| id).collect();
+    assert!(
+        said.contains(&"roots/characters/nora.md".to_owned()),
+        "{said:?}"
+    );
     Ok(())
 }

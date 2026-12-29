@@ -5,7 +5,7 @@ import type { SearchArea, SearchAreaResults, SearchGroup, SearchResult } from '@
 
 import { es, fill } from '@ui/copy/es';
 import { listKey } from '@ui/rules/search';
-import { type FaceWork, faceOf, saidAs } from '@ui/rules/search-faces';
+import { type FaceWork, areaName, faceOf, saidAs } from '@ui/rules/search-faces';
 import type { SearchSession, SearchState } from '../model/search';
 import { usePalette } from '../theme/palette';
 import { useWide } from '../ui/board';
@@ -146,7 +146,7 @@ function Grouped({ props, found }: { props: ResultsProps; found: SearchAreaResul
 function Section({ props, found }: { props: ResultsProps; found: SearchAreaResults }) {
   const p = usePalette();
   const wide = useWide();
-  const name = words.areas[found.area];
+  const name = areaName(found.area, props.work.materialName);
   const grouped = found.groups.length > 0;
   // A filtered folded place says only how it is ordered.
   const headed = props.state.filter === null || !grouped;

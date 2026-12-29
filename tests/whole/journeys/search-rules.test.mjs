@@ -5,13 +5,18 @@ import '../support/ts-source.mjs';
 
 const { filtersOf, listed, listKey, piecesOf, placedMatches, positionOf, totalOf } = await import('../../../ui/src/rules/search.ts');
 
-const counts = { total: 9, branches: 4, roots: 2, tree: 0, notebook: 2, conversations: 1 };
+const counts = { total: 9, branches: 4, roots: 2, tree: 0, notebook: 2, material: 0, conversations: 1 };
 
 test('E90 · the chips say each place with its number; a place with none has none, unless it is the one chosen', () => {
   assert.deepEqual(filtersOf(counts, null).map((chip) => [chip.filter, chip.count]), [[null, 9], ['branches', 4], ['roots', 2], ['notebook', 2], ['conversations', 1]]);
   assert.deepEqual(filtersOf(counts, 'tree').map((chip) => chip.filter), [null, 'branches', 'roots', 'tree', 'notebook', 'conversations']);
   assert.equal(totalOf(counts, 'roots'), 2);
   assert.equal(totalOf(counts, null), 9);
+});
+
+test('the material has its place after the notebook and before the conversations', () => {
+  assert.deepEqual(filtersOf({ ...counts, total: 11, material: 2 }, null).map((chip) => chip.filter), [null, 'branches', 'roots', 'notebook', 'material', 'conversations']);
+  assert.equal(positionOf({ ...counts, material: 2 }, 'conversations', 10), 0);
 });
 
 test('E92 · a result stands where it is among those of the filter that is on', () => {

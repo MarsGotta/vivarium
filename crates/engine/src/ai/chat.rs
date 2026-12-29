@@ -1,5 +1,6 @@
 //! Work-owned chat history and the data exchanged with the desktop.
 
+mod changes;
 mod citations;
 mod decision;
 mod documents;
@@ -32,6 +33,7 @@ use ts_rs::TS;
 use crate::agent::{SentContext, model_provider, name_ok};
 use crate::ai::desk::Receipt;
 use crate::payload::ReviewSelection;
+use crate::proposed_changes::ChangeCard;
 use crate::settings::Model;
 use crate::store::{Directory, review::Sidecar};
 
@@ -84,6 +86,11 @@ pub struct ChatTurn {
     #[ts(type = "number | null")]
     pub reset_at: Option<u64>,
     pub proposals: Vec<ChatProposal>,
+    /// The cards of changes the app itself would make. A key of its own: an app from before them reads the
+    /// conversation as it always did, and shows none of them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<ChangeCard>>", optional)]
+    pub changes: Vec<ChangeCard>,
     pub branch_proposals: Vec<String>,
     #[ts(skip)]
     pub(crate) selection: Option<ReviewSelection>,
@@ -271,6 +278,11 @@ pub enum ChatAction {
         shown: Box<ChatProposal>,
         replacement: String,
     },
+    /// Accepts the changes of a card that still wait, in order, with her words where she edited them.
+    Apply {
+        shown: Box<ChangeCard>,
+        words: Vec<Option<String>>,
+    },
     /// Sets the card aside, with the reason she gave when she gave one.
     Reject {
         #[serde(default)]
@@ -293,6 +305,14 @@ impl ChatTurn {
 }
 
 impl Conversation {
+    /// The card of changes called `id`.
+    pub(crate) fn card(&mut self, id: &str) -> Option<&mut ChangeCard> {
+        self.turns
+            .iter_mut()
+            .flat_map(|turn| &mut turn.changes)
+            .find(|card| card.id == id)
+    }
+
     /// Moves the conversation to a tool, on one of its models when the name is one of them.
     pub(crate) fn move_to(&mut self, model: Model, name: Option<String>) {
         self.model = Some(model);
@@ -311,6 +331,9 @@ impl Conversation {
 
     /// Opens an accepted proposal again, as the next revision of its id, after the author took it back.
     pub(crate) fn reopen(&mut self, id: &str) -> Option<String> {
+        if let Some(card) = self.card(id) {
+            return card.reopen();
+        }
         let proposal = self
             .turns
             .iter_mut()
@@ -395,6 +418,18 @@ mod tests {
 
     const OLD: &str =
         r#"{"version":1,"id":"a","title":"t","updatedAt":"x","model":"claude","turns":[]}"#;
+
+    #[test]
+    fn a_turn_with_keys_of_a_newer_version_is_read_without_losing_the_conversation() -> Tested {
+        let newer = r#"{"version":1,"id":"a","title":"t","updatedAt":"x","somethingNew":{"a":1},
+            "turns":[{"id":"u","branch":{"id":"b","label":"l"},"quote":null,"question":"q",
+            "model":null,"reading":[],"answer":"a","stage":"done","resetAt":null,"proposals":[],
+            "branchProposals":[],"cardsOfTheFuture":[{"kind":"other"}]}]}"#;
+        let conversation: Conversation = serde_json::from_str(newer)?;
+        assert_eq!(conversation.turns.len(), 1);
+        assert_eq!(conversation.turns[0].answer, "a");
+        Ok(())
+    }
 
     #[test]
     fn a_file_written_before_reads_as_it_did_and_a_new_key_is_added_beside_the_tool() -> Tested {

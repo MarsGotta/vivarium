@@ -10,6 +10,7 @@ use super::decisions::{plot_decisions, still_told};
 use super::facts::{BranchFact, branch_facts, work_metrics};
 use super::timeline::open_and_waiting;
 use super::{Ctx, clip, day, withheld};
+use crate::comments::is_private_note;
 use crate::index::{HealthFinding, HealthIndex};
 use crate::roots;
 use crate::store::review;
@@ -163,7 +164,7 @@ pub(super) fn open_comments(ctx: &Ctx<'_>, facts: &[BranchFact]) -> Value {
             .as_array()
             .into_iter()
             .flatten()
-            .filter(|comment| comment["status"] == "open")
+            .filter(|comment| comment["status"] == "open" && !is_private_note(comment))
             .inspect(|comment| {
                 let label = comment["label"].as_str().unwrap_or("sin etiqueta");
                 *by_label.entry(label.to_owned()).or_default() += 1;

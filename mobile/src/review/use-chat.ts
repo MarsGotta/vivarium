@@ -2,15 +2,18 @@
 // progress comes back as it is written, and each proposal waits for her decision, which the Mac's engine carries out. Nothing here
 // applies model text: a decision is a request, and its result reaches this phone by a sync.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Conversation } from '@engine/bindings';
+import type { ChangeCard, Conversation } from '@engine/bindings';
+import { es } from '@ui/copy/es';
+import { rereads } from '@ui/rules/proposed-change';
 
 import { useAi } from '../lib/ai-context';
 import { storedIn, type Stored } from '../lib/stored-talk';
 import { useSpace } from '../lib/space-context';
-import { conversationRows, decideCall, isRunning, refusalText, sendCall, watchCall, type AiReply, type ProposalView } from '../model/ai';
+import { cardCall, conversationRows, decideCall, isRunning, refusalText, sendCall, undoCall, watchCall, type AiReply, type ProposalView } from '../model/ai';
 import { ai as words } from '../model/copy';
 import { isConversation } from '../model/entries';
 import type { Outcome } from '../model/waits';
+import type { CardDoing } from './changes';
 import type { ReviewPorts } from './use-review';
 
 /** What she selected, to ask about it: the words and where they are. */
@@ -18,6 +21,15 @@ export interface Quoted {
   readonly quote: string;
   readonly ranges: readonly unknown[];
 }
+
+/** Why the Mac did not do it; `stale` is what to say when the files moved on. */
+function notDone(reply: AiReply, stale?: string): Outcome {
+  if (reply.type !== 'refused') return { failed: words.decisionFailed };
+  return { failed: reply.reason === 'stale' && stale ? stale : refusalText(reply.reason) };
+}
+
+const cardOf = (conversation: Conversation, id: string): ChangeCard | undefined =>
+  conversation.turns.flatMap((turn) => turn.changes ?? []).find((card) => card.id === id);
 
 export type ChatController = ReturnType<typeof useChat>;
 
@@ -32,6 +44,8 @@ export function useChat(ports: ReviewPorts, panel = 'chat') {
   const [current, setCurrent] = useState<Conversation | null>(null);
   const [trouble, setTrouble] = useState<string | null>(null);
   const [deciding, setDeciding] = useState<string | null>(null);
+  /** The cards accepted here that the Mac can still take back. */
+  const [undoable, setUndoable] = useState<ReadonlySet<string>>(new Set());
   /** The Mac did not answer the last time it was asked, so a run that is under way is not being followed. */
   const [lost, setLost] = useState(false);
   /** The place whose conversations the Mac was asked for, once it answered or could not: until then, there being none is not known. */
@@ -119,33 +133,70 @@ export function useChat(ports: ReviewPorts, panel = 'chat') {
     [client, saver, work, part, panel, refresh, follow],
   );
 
-  /** She decided on a proposal: the Mac writes it, and the phone then syncs, so that the change reaches it. */
-  const decide = useCallback(
-    async (view: ProposalView, choice: 'apply' | { readonly reject: string | null }): Promise<Outcome> => {
+  /** Asks the Mac for a decision of hers; `changed` reads again what it wrote of the open part, given the conversation it answers. */
+  const settle = useCallback(
+    async (id: string, ask: (conversationId: string) => string, changed: (answered: Conversation) => void, stale?: string): Promise<Outcome> => {
       if (!client || !current) return undefined;
-      setDeciding(view.id);
+      setDeciding(id);
       setTrouble(null);
       // What she typed is in the file, and so on the Mac, before it writes.
       await saver.current?.flush();
-      const answer = await client.ask(decideCall(work, current.id, view, choice), true);
+      const answer = await client.ask(ask(current.id), true);
       const written = answer.kind === 'reply' && answer.reply.type === 'conversation';
       // The Mac wrote it; a read after a sync brings the change here, whatever part is on screen by now.
       const bring = () => client.ask(call({ type: 'conversation', workId: work, conversationId: current.id }), true);
       if (here.current !== `${work}/${part}`) return void (written && (await bring()));
       try {
         if (answer.kind === 'away') return { failed: words.decisionNeedsMac };
-        if (answer.reply.type !== 'conversation') return { failed: answer.reply.type === 'refused' ? refusalText(answer.reply.reason) : words.decisionFailed };
+        if (answer.reply.type !== 'conversation') return notDone(answer.reply, stale);
         setCurrent(answer.reply.conversation);
         await bring();
         reload();
-        if (choice === 'apply' && view.proposal.target.endsWith(part)) ports.reread();
+        changed(answer.reply.conversation);
         return undefined;
       } finally {
         setDeciding(null);
       }
     },
-    [client, current, work, part, saver, reload, ports],
+    [client, current, work, part, saver, reload],
   );
+
+  /** She decided on a proposal: the Mac writes it, and the phone then syncs, so that the change reaches it. */
+  const decide = useCallback(
+    (view: ProposalView, choice: 'apply' | { readonly reject: string | null }) =>
+      settle(view.id, (id) => decideCall(work, id, view, choice), () => {
+        if (choice === 'apply' && view.proposal.target.endsWith(part)) ports.reread();
+      }),
+    [settle, work, part, ports],
+  );
+
+  const decideCard = useCallback(
+    (card: ChangeCard, action: { readonly words: readonly (string | null)[] } | 'reject') =>
+      settle(card.id, (id) => cardCall(work, id, card, action), (answered) => {
+        const kept = cardOf(answered, card.id) ?? card;
+        const taken = kept.items.filter((item) => item.status === 'accepted');
+        if (taken.length && taken.every((item) => item.undoable)) setUndoable((ids) => new Set(ids).add(card.id));
+        if (taken.some((item) => rereads(item.change).tree)) ports.reread();
+      }),
+    [settle, work, ports],
+  );
+
+  const undoCard = useCallback(
+    (card: ChangeCard) =>
+      settle(card.id, (id) => undoCall(work, id, card), () => {
+        setUndoable((ids) => new Set([...ids].filter((one) => one !== card.id)));
+        if (card.items.some((item) => rereads(item.change).tree)) ports.reread();
+      }, es.chat.undoChanged),
+    [settle, work, ports],
+  );
+
+  const cards: CardDoing = {
+    busy: deciding !== null,
+    undoable,
+    apply: (card, hers) => decideCard(card, { words: hers }),
+    reject: (card) => decideCard(card, 'reject'),
+    undo: undoCard,
+  };
 
   const stop = useCallback(async () => {
     if (client && current) await client.ask(call({ type: 'stop', workId: work, conversationId: current.id }), false);
@@ -200,5 +251,5 @@ export function useChat(ports: ReviewPorts, panel = 'chat') {
     [client, space, work, pick],
   );
 
-  return { manage, openById, work, standing, conversations, current, trouble, deciding, asking: known !== here.current, lost, load, send, decide, stop, pick, running: isRunning(current), conversationId: current?.id ?? null };
+  return { cards, manage, openById, work, standing, conversations, current, trouble, deciding, asking: known !== here.current, lost, load, send, decide, stop, pick, running: isRunning(current), conversationId: current?.id ?? null };
 }

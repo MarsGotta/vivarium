@@ -47,6 +47,30 @@ pub(crate) fn reviewed<T: serde::Serialize>(result: Result<T, EngineError>) -> R
     }
 }
 
+impl Space {
+    /// Writes a name more, or one less, in the root's file: the save its page makes.
+    fn change_names(
+        &self,
+        work: &str,
+        root: &str,
+        aliases: Vec<String>,
+        dropped: Option<Vec<String>>,
+    ) -> Reviewed {
+        let written = self.engine.open_root(work, root).and_then(|view| {
+            let edits = RootEdits {
+                dropped,
+                blocks: None,
+                fields: Vec::new(),
+                records: Vec::new(),
+                aliases,
+                confirm: None,
+            };
+            self.engine.save_root(work, root, &view.revision, edits)
+        });
+        reviewed(written.map(|_| ()))
+    }
+}
+
 #[uniffi::export]
 impl Space {
     /// The review cards of the open part, read against its saved revision (`CommentCard[]`).
@@ -117,26 +141,12 @@ impl Space {
 
     /// Makes a word an alias of a root, as the card of the check does: written to the root's file through the store.
     pub fn add_root_alias(&self, work_id: String, root_id: String, alias: String) -> Reviewed {
-        let written = self
-            .engine
-            .open_root(&work_id, &root_id)
-            .and_then(|root| {
-                self.engine.save_root(
-                    &work_id,
-                    &root_id,
-                    &root.revision,
-                    RootEdits {
-                        dropped: None,
-                        blocks: None,
-                        fields: Vec::new(),
-                        records: Vec::new(),
-                        aliases: vec![alias],
-                        confirm: None,
-                    },
-                )
-            })
-            .map(|_| ());
-        reviewed(written)
+        self.change_names(&work_id, &root_id, vec![alias], None)
+    }
+
+    /// Takes a name off a root, as the button of its chip does. What the parts say stays as it is written.
+    pub fn remove_root_alias(&self, work_id: String, root_id: String, alias: String) -> Reviewed {
+        self.change_names(&work_id, &root_id, Vec::new(), Some(vec![alias]))
     }
 
     /// Leaves a name alone in this work (`IgnoreEdit` as JSON): the engine keeps it in the work's own file.

@@ -76,7 +76,7 @@ pub(super) fn recorded(work: &Directory, kit: &vivarium_core::Kit, path: &str, t
         return false;
     };
     let phrases = phrases_of(&config, path, text);
-    crate::decisions::plot_decisions(work, &config)
+    crate::decisions::team_plot_decisions(work, &config)
         .iter()
         .filter(|known| !known.retired)
         .any(|known| same(&known.retired_phrases, &phrases))

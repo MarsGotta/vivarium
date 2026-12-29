@@ -32,8 +32,7 @@ pub(super) fn read(ctx: &Ctx<'_>, kind: Option<&str>, id: Option<&str>) -> Resul
             names.join(", ")
         ));
     }
-    let mut entries = crate::notebook::read_entries(ctx.work, &config);
-    entries.retain(|entry| !ctx.never.contains(&entry.id));
+    let entries = crate::notebook::read_team_entries(ctx.work, &config);
     if let Some(id) = id {
         return entries
             .iter()

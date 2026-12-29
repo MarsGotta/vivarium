@@ -2,7 +2,7 @@
 // is never published or copied to the work. «Atribuir con la IA» asks the Mac, which runs the desktop's attribution; what the AI
 // proposes of each line is drawn beside it, from the Mac's answer, for her to confirm or leave as it is.
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
 import { emptyQuery, isAsked } from '@ui/rules/canon';
@@ -10,6 +10,7 @@ import { isMaterial } from '@ui/rules/material';
 
 import { es } from '@ui/copy/es';
 
+import { SearchStrip } from '../search/strip';
 import { useEngine } from '../lib/use-fresh';
 import { useReads } from '../lib/use-roots';
 import { useSpace } from '../lib/space-context';
@@ -24,6 +25,7 @@ import { BarButton, WideBar } from '../shell/bar';
 import { NavBar, PhoneScreen } from '../shell/phone';
 import { Detail } from '../shell/wide';
 import { usePalette } from '../theme/palette';
+import { Bringer, useBrought } from '../ui/bring';
 import { Foot, Group, Row, Sec } from '../ui/kit';
 import { BarTitle, Chips, TextButton, tone } from '../ui/roots-kit';
 import { AnswerWait, WaitButton } from '../ui/waits';
@@ -46,11 +48,12 @@ function Proposed({ id, proposal, busy, onDecide }: { id: string; proposal: Prop
 }
 
 /** `.vm-line`: who speaks in their tone, and what is said. */
-function Line({ row, document, proposed }: { row: LineRow; document?: string; proposed?: React.ReactNode }) {
+function Line({ row, document, proposed, found = false }: { row: LineRow; document?: string; proposed?: React.ReactNode; /** A search took her to it. */ found?: boolean }) {
   const p = usePalette();
   const colours = tone(p, row.tone);
+  const brought = useBrought(found);
   return (
-    <View style={{ flexDirection: 'row', gap: 10, paddingVertical: 9, borderTopWidth: 1, borderTopColor: p.line }}>
+    <View ref={brought} testID={found ? 'canon-found' : undefined} style={{ flexDirection: 'row', gap: 10, paddingVertical: 9, borderTopWidth: 1, borderTopColor: p.line, backgroundColor: found ? p.mossWash : 'transparent' }}>
       <Text style={{ width: 78, paddingTop: 2, fontSize: 12, fontWeight: '600', color: colours.ink }}>{row.who}</Text>
       <View style={{ flex: 1 }}>
         <Text style={{ fontSize: 15, lineHeight: 21, color: p.ink }}>{row.text}</Text>
@@ -102,20 +105,25 @@ function useLaunchPresses(ctl: AttributionController): void {
 function useCanon(only?: string) {
   const reads = useReads();
   const { current } = useSpace();
-  const { work, doc } = useLocalSearchParams<{ work?: string; doc?: string }>();
+  const { work, doc, line } = useLocalSearchParams<{ work?: string; doc?: string; line?: string }>();
   const id = work ?? current?.id ?? '';
   // The material has its own reader: here are the canon's transcripts.
   const documents = useEngine(() => (reads && id ? (attempt(() => readCanonDocuments(reads, id)) ?? []).filter((item) => !isMaterial(item.id)) : []), [reads, id]);
   const [chosen, choose] = useState<string | null>(only ?? doc ?? null);
+  // A result of the search may ask for another one while this screen stands.
+  useEffect(() => {
+    if (doc && !only) choose(doc);
+  }, [doc, only]);
   const open = documents.find((item) => item.id === chosen) ?? documents.find((item) => item.attributed < item.lines) ?? documents.at(-1) ?? null;
   const view = useEngine(() => (reads && id && open ? attempt(() => readCanonDocument(reads, id, open.id)) : null), [reads, id, open?.id]);
-  return { reads, id, documents, open, view, choose };
+  return { reads, id, documents, open, view, choose, found: line && open?.id === doc ? line : null };
 }
 
 export function CanonScreen({ only, onBack }: { only?: string; onBack?: () => void } = {}) {
   const { width } = useWindowDimensions();
   const p = usePalette();
-  const { reads, id, documents, open, view: mine, choose } = useCanon(only);
+  const { reads, id, documents, open, view: mine, choose, found: line } = useCanon(only);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const ai = useAttribution(id, mine);
   const name = useWorkViews().views?.materialName ?? '';
   useLaunchPresses(ai);
@@ -126,10 +134,11 @@ export function CanonScreen({ only, onBack }: { only?: string; onBack?: () => vo
   const found = useEngine(() => (reads && id && isAsked(asked) ? attempt(() => readCanonSearch(reads, id, asked)) : null), [reads, id, words]);
   const model = view ? reader(view) : null;
   const wide = shellFor(width) === 'sidebar';
+  const strip = <SearchStrip here={(result) => result.place.area === 'material' && result.place.documentId === open?.id} />;
   // An iPad held upright leaves the detail too narrow for the list beside the lines: the list then goes over them.
   const columns = width - 320 >= 760;
   const body = (
-    <View>
+    <Bringer scroll={scroll}>
       <SearchField value={words} onChange={setWords} placeholder={copy.canon.search} />
       {found ? (
         <>
@@ -143,13 +152,13 @@ export function CanonScreen({ only, onBack }: { only?: string; onBack?: () => vo
           <View>
             {model.lines.map((row) => {
               const proposal = proposals.get(row.key);
-              return <Line key={row.key} row={row} proposed={proposal ? <Proposed id={row.key} proposal={proposal} busy={ai.deciding !== null} onDecide={ai.decide} /> : null} />;
+              return <Line key={row.key} row={row} found={row.key === line} proposed={proposal ? <Proposed id={row.key} proposal={proposal} busy={ai.deciding !== null} onDecide={ai.decide} /> : null} />;
             })}
           </View>
         </>
       ) : null}
       <Foot>{copy.canon.foot}</Foot>
-    </View>
+    </Bringer>
   );
   const empty = (
     <View style={{ padding: 28 }}>
@@ -164,8 +173,9 @@ export function CanonScreen({ only, onBack }: { only?: string; onBack?: () => vo
           {onBack ? <BarButton label={name} icon="chevron-left" onPress={onBack} testID="canon-back" /> : null}
           <BarButton label={copy.canon.attributeAi} icon="sparkles" disabled={!ai.canAttribute} busy={ai.sending} onPress={() => void ai.attribute()} testID="bar-attribute" />
         </WideBar>
+        {strip}
         {documents.length ? (
-          <ScrollView contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 24 }}>
+          <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 24 }}>
             <View style={{ flexDirection: columns ? 'row' : 'column', gap: 24 }}>
               <View style={{ width: columns ? 260 : undefined }}>
                 <Sec>{copy.canon.episodes}</Sec>
@@ -187,8 +197,9 @@ export function CanonScreen({ only, onBack }: { only?: string; onBack?: () => vo
   return (
     <PhoneScreen testID="canon" paper>
       <NavBar back={onBack ? { label: name, onPress: onBack } : { label: tabs.ramas, onPress: () => router.back() }} title={<BarTitle>{name}</BarTitle>} actions={<TextButton label={copy.canon.attribute} disabled={!ai.canAttribute} busy={ai.sending} onPress={() => void ai.attribute()} testID="canon-attribute" />} />
+      {strip}
       {documents.length ? (
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16 }}>
+        <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16 }}>
           {documents.length > 1 ? (
             <Chips
               options={episodeRows(documents).map((row) => ({ id: row.id, label: row.label }))}

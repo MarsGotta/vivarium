@@ -19,6 +19,7 @@ import { IconButton, prose } from '../ui/kit';
 import { Icon } from '../ui/Icon';
 import { Lines } from '../ui/skeletons';
 import { AnswerWait, WaitButton, WaitIcon } from '../ui/waits';
+import { Changes } from './changes';
 import { Pill } from './comments';
 import type { ChatList } from './chat-place';
 import type { ChatController, Quoted } from './use-chat';
@@ -192,6 +193,9 @@ function Turn({ view, deciding, ctl, list }: { view: TurnView; deciding: string 
           onApply={() => ctl.decide(proposal, 'apply')}
           onSetAside={(reason) => ctl.decide(proposal, { reject: reason })}
         />
+      ))}
+      {view.cards.map((card) => (
+        <Changes key={card.id} card={card} doing={ctl.cards} />
       ))}
     </View>
   );

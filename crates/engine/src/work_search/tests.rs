@@ -12,6 +12,8 @@ use super::{
 };
 use crate::engine::Engine;
 
+mod material;
+
 type Tested = Result<(), Box<dyn Error>>;
 
 const WORK: &str = "tidewater";

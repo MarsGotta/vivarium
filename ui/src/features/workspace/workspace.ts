@@ -436,6 +436,10 @@ export class Workspace {
     openKnowledge: async () => {
       if (!this.knowledgeOpen()) await this.toggleKnowledge();
     },
+    openMaterial: async (document, line) => {
+      if (!this.canonOpen()) await this.toggleCanon();
+      this.store.canonRequest.set({ document, line });
+    },
     closeViews: () => this.closeViewsForPlace(),
     focus: (on) => this.setFocus(on),
     passing: (move) => this.passing(move),

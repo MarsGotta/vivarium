@@ -18,7 +18,7 @@ fn type_folder(kind: &RootType) -> PathBuf {
     Path::new(DIRECTORY).join(&kind.folder)
 }
 
-pub(super) fn membership(root: &Path) -> Option<String> {
+pub(crate) fn membership(root: &Path) -> Option<String> {
     let parent = root.parent()?;
     (parent.components().count() > 2).then(|| {
         parent

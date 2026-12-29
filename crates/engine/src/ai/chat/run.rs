@@ -24,6 +24,7 @@ use crate::ai::{
 use crate::comments::Place;
 use crate::engine::{EngineEvent, lock};
 use crate::payload::{ReviewSelection, ReviewStage, RootType};
+use crate::proposed_changes::ChangeCard;
 use crate::settings::{Model, Task};
 use crate::store::ReviewIntegrity;
 
@@ -66,6 +67,7 @@ struct Live {
     carried: Vec<String>,
     reset_at: Option<u64>,
     documents: Vec<ChatProposal>,
+    changes: Vec<ChangeCard>,
     prose: Vec<ProseProposal>,
     prose_refused: bool,
     draft: Option<DraftProposal>,
@@ -284,7 +286,15 @@ impl Scope {
         lock(&self.live).documents.push(proposal);
     }
 
+    pub(in crate::ai) fn stage_changes(&self, card: ChangeCard) {
+        lock(&self.live).changes.push(card);
+    }
+
     /// The cards this reply has staged so far.
+    pub(in crate::ai) fn staged_changes(&self) -> Vec<ChangeCard> {
+        lock(&self.live).changes.clone()
+    }
+
     pub(in crate::ai) fn staged_documents(&self) -> Vec<ChatProposal> {
         lock(&self.live).documents.clone()
     }
@@ -662,6 +672,7 @@ impl Live {
             return (Vec::new(), Vec::new());
         }
         turn.proposals = std::mem::take(&mut self.documents);
+        turn.changes = std::mem::take(&mut self.changes);
         let archive = self.archive;
         let tray = std::mem::take(&mut self.tray)
             .into_iter()
@@ -683,8 +694,13 @@ fn described(turn: &ChatTurn, tray: &[(AgentLayer, Stored)], prose: usize) -> Ve
         .proposals
         .iter()
         .map(|card| format!("document {}", card.target));
+    let changes = turn
+        .changes
+        .iter()
+        .flat_map(|card| &card.items)
+        .map(|item| format!("change {}", item.summary()));
     let prose = (0..prose).map(|_| format!("prose on {}", turn.part().unwrap_or_default()));
-    memories.chain(cards).chain(prose).collect()
+    memories.chain(cards).chain(changes).chain(prose).collect()
 }
 
 impl Kept {
@@ -881,6 +897,11 @@ const STORY_PROMPT: &str = ", read_timeline for the events in story order, read_
 read_character_functions for what each one moves, and list_scenes, read_scene and read_scene_checks for the scenes and \
 their warnings";
 
+/// The changes of the app itself, which the chat proposes on a card.
+const CHANGES: &str = "When she asks to change something of the work that the app can change (roots, \
+    who finds out what, the tree, dates, the outline, scenes, the notebook, templates, the tree's settings), offer it with propose_in_app: one card for what \
+    goes together, written only when she accepts it. ";
+
 /// The message of a turn: «dónde estás» first, then the part and its context, then what the team is asked
 /// to do and the history, with the question at the end.
 fn prompt(
@@ -926,7 +947,7 @@ fn prompt(
          and read_task_context with task \"plan\" when the conversation is about the plan.\n\n\
          Use propose_document for changes to a root body or one of its text properties, a plan body or the \
          Outline, once you have read it. When the author asks you to fix prose, use propose_prose with the exact \
-         words of the open part. When the author settles a plot decision while you talk the story through (a \
+         words of the open part. {CHANGES}When the author settles a plot decision while you talk the story through (a \
          version of events that replaces an earlier one), offer it once with propose_decision, naming how the \
          replaced version was told; never offer one read_decisions lists as decided or refused. propose_memory \
          and propose_skill only put a proposal in her «Por revisar» tray, for her to review when she wants: use \
@@ -969,6 +990,7 @@ mod tests {
                 stage: ChatStage::Thinking,
                 reset_at: None,
                 proposals: Vec::new(),
+                changes: Vec::new(),
                 branch_proposals: Vec::new(),
                 selection: None,
                 anchor: None,

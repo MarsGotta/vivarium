@@ -8,6 +8,7 @@
 //! mention of its name.
 
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 
 use vivarium_core::{Data, RootHeader, read_front, split, write_front};
 
@@ -31,6 +32,47 @@ pub(crate) fn for_the_team<'s>(work: &Directory, id: &str, source: &'s str) -> C
         return Cow::Borrowed(source);
     }
     Cow::Owned(format!("{}{}{}", parts.bom, write_front(&told), parts.body))
+}
+
+/// Whether `text`, said by the file `id`, is a reference to a root kept from the team.
+pub(crate) fn speaks_of_kept(work: &Directory, id: &str, text: &str) -> bool {
+    Kept::read(work, id).says(text)
+}
+
+/// Of `said`, each a file's id and words it says, the ids of the files whose words refer to a root
+/// kept from the team. The roots are read once for all of them.
+pub(crate) fn speaking_of_kept<'a>(
+    work: &'a Directory,
+    said: impl IntoIterator<Item = (&'a str, &'a str)>,
+) -> BTreeSet<String> {
+    let mut kept = Kept::read(work, "");
+    let mut found = BTreeSet::new();
+    for (id, words) in said {
+        kept.id = id;
+        if kept.says(words) {
+            found.insert(id.to_owned());
+        }
+    }
+    found
+}
+
+/// Of `files`, each a file's id and its text, the ids of the ones whose header says anything of a
+/// root kept from the team: what [`for_the_team`] would leave out, under any key.
+pub(crate) fn headers_speaking_of_kept<'a>(
+    work: &'a Directory,
+    files: impl IntoIterator<Item = (&'a str, String)>,
+) -> BTreeSet<String> {
+    let mut kept = Kept::read(work, "");
+    let mut found = BTreeSet::new();
+    for (id, source) in files {
+        kept.id = id;
+        if let Some(Data::Map(entries)) = read_front(split(&source).front)
+            && kept.entries(&entries) != entries
+        {
+            found.insert(id.to_owned());
+        }
+    }
+    found
 }
 
 /// The roots kept from the team, seen from the root that is read.

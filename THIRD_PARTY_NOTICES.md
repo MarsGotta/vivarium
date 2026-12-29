@@ -64,7 +64,7 @@ Every crate in the app's dependency tree is checked against the licenses allowed
 
 ## Fonts: Literata and Inter (SIL Open Font License 1.1)
 
-Both apps draw prose in [Literata](https://github.com/googlefonts/literata), Copyright 2017 The Literata Project Authors, licensed under the [SIL Open Font License 1.1](https://openfontlicense.org). The desktop app ships the variable font through `@fontsource-variable/literata`; the phone and tablet app registers the Regular and Medium faces and their italics from `@expo-google-fonts/literata` (MIT and OFL-1.1). The desktop app draws its interface in [Inter](https://github.com/rsms/inter), Copyright 2016 The Inter Project Authors, under the same license, through `@fontsource-variable/inter`; the phone and tablet app uses the system font there.
+Both apps draw prose in [Literata](https://github.com/googlefonts/literata), Copyright 2017 The Literata Project Authors, licensed under the [SIL Open Font License 1.1](https://openfontlicense.org). The desktop app ships the variable font through `@fontsource-variable/literata`; the phone and tablet app carries faces cut from that same font (`mobile/scripts/literata.py`), with its license beside them in `mobile/assets/fonts/OFL.txt`. The desktop app draws its interface in [Inter](https://github.com/rsms/inter), Copyright 2016 The Inter Project Authors, under the same license, through `@fontsource-variable/inter`; the phone and tablet app uses the system font there.
 
 ## Full texts
 

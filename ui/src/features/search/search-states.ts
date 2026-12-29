@@ -2,8 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, output } from '@a
 import { KiButton, KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import { totalOf } from '../../rules/search';
-import { unreadNames } from '../../rules/search-faces';
+import { areaName, unreadNames } from '../../rules/search-faces';
 import { SearchStore } from '../../state/search.store';
+import { WorkViewsStore } from '../../state/work-views.store';
 import { SearchFirst } from './search-first';
 
 /** Which of the things that are not results the page says. */
@@ -24,6 +25,7 @@ export class SearchStates {
   /** She used one of its buttons: the keyboard goes back to the field. */
   readonly used = output<void>();
   protected readonly store = inject(SearchStore);
+  private readonly views = inject(WorkViewsStore);
   protected readonly copy = es.search;
   private readonly report = computed(() => this.store.answer()?.report ?? null);
 
@@ -44,7 +46,7 @@ export class SearchStates {
   protected readonly noneTitle = computed(() => fill(this.copy.none, { words: this.store.answer()?.words ?? '' }));
   protected readonly nothingIn = computed(() => {
     const filter = this.store.filter();
-    return filter === null ? '' : fill(this.copy.nothingIn, { area: this.copy.areas[filter] });
+    return filter === null ? '' : fill(this.copy.nothingIn, { area: areaName(filter, this.views.materialName()) });
   });
   protected readonly seeAll = computed(() => {
     const total = this.report()?.counts.total ?? 0;

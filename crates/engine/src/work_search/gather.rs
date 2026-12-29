@@ -3,6 +3,7 @@
 
 mod conversations;
 mod documents;
+mod material;
 mod parts;
 mod roots;
 
@@ -127,10 +128,11 @@ pub(crate) struct Reading<'a> {
 
 /// Reads the whole work, place by place; none when a newer search started meanwhile.
 pub(crate) fn gather(reading: &Reading<'_>, turn: Option<&Turn<'_>>) -> Option<Gathered> {
-    let steps: [fn(&Reading<'_>, &mut Gathered); 4] = [
+    let steps: [fn(&Reading<'_>, &mut Gathered); 5] = [
         parts::read,
         roots::read,
         documents::read,
+        material::read,
         conversations::read,
     ];
     let mut gathered = Gathered::default();

@@ -363,7 +363,7 @@ async function chat(call, prompt) {
     'read_voice', 'read_work_document', 'read_knowledge', 'read_decisions', 'read_notebook', 'read_craft_metrics', 'read_timeline', 'read_tree', 'read_discoveries', 'read_comments', 'read_marks', 'list_scenes', 'read_scene',
     'read_style', 'read_preferences', 'search_canon', 'read_canon', 'read_scene_checks', 'read_task_context', 'read_character_functions', 'read_setups', 'list_skills', 'read_skill',
     'read_memory', 'search_memory', 'search_conversations',
-    'propose_document', 'propose_prose', 'propose_decision', 'open_in_app', 'propose_memory', 'propose_skill',
+    'propose_document', 'propose_prose', 'propose_decision', 'open_in_app', 'propose_in_app', 'propose_memory', 'propose_skill',
     ...(config.review === 'chat-prepare' ? ['read_author_notes'] : []),
     'read_more',
   ]);
@@ -412,6 +412,11 @@ async function chat(call, prompt) {
   if (config.review === 'chat-prepare') {
     await prepareTeam(call, prompt);
     out({ type: 'result', subtype: 'success', is_error: false, result: 'Te dejo dos propuestas en «Por revisar».' });
+    return true;
+  }
+  if (config.review.startsWith('chat-changes')) {
+    await proposeChanges(call, config.review);
+    out({ type: 'result', subtype: 'success', is_error: false, result: 'Te lo dejo en una tarjeta.' });
     return true;
   }
   if (config.review === 'chat-decision' || config.review === 'chat-learn') {
@@ -578,6 +583,46 @@ async function readGuides(call, prompt) {
   const results = [];
   for (const arguments_ of refused) results.push((await asked(arguments_)).isError);
   writeFileSync(file('guides-refused'), JSON.stringify(results));
+}
+
+/** A card that writes the part open in the editor: a cut among its scenes, or another name for it. */
+async function proposeOnPart(call, review) {
+  const part = 'branches/ep3-harvest-festival/ch-05-iris/part-2.md';
+  assert.equal((await call('read_branch', { branch: part })).isError, false);
+  const chapter = 'branches/ep3-harvest-festival/ch-06-lantern/branch.md';
+  const changes = {
+    'chat-changes-scene': [{ kind: 'scene.split', part, after: 'Me quedo.' }],
+    'chat-changes-part': [{ kind: 'part.rename', part, name: 'La marea' }],
+    'chat-changes-move': [{ kind: 'part.move', part, how: 'into', target: chapter }],
+  }[review];
+  const said = await call('propose_in_app', { rationale: 'Se lo ha contado hablando.', changes });
+  assert.equal(said.isError, false, said.content[0].text);
+}
+
+/** One card over a template and over what the tree calls its outline. */
+async function proposeSettings(call) {
+  const changes = [
+    { kind: 'template.add_property', template: 'Character', name: 'Oficio', holds: 'text', help: 'De qué vive' },
+    { kind: 'tree.set', outline_name: 'Guion' },
+  ];
+  const said = await call('propose_in_app', { rationale: 'Se lo ha contado hablando.', changes });
+  assert.equal(said.isError, false, said.content[0].text);
+}
+
+/** One card with one change, or one with several, over Nora's page. */
+async function proposeChanges(call, review) {
+  if (/^chat-changes-(scene|part|move)$/.test(review)) return proposeOnPart(call, review);
+  if (review === 'chat-changes-settings') return proposeSettings(call);
+  const nora = 'roots/characters/nora-vance.md';
+  assert.equal((await call('read_root', { root: nora })).isError, false);
+  const changes = review === 'chat-changes'
+    ? [{ kind: 'root.line', root: nora, line: 'La que vigila el puerto.' }]
+    : [
+      { kind: 'property.add', root: nora, name: 'Oficio', holds: 'text' },
+      { kind: 'property.put', root: nora, name: 'Oficio', words: ['root'] },
+    ];
+  const said = await call('propose_in_app', { rationale: 'Se lo ha contado hablando.', changes });
+  assert.equal(said.isError, false, said.content[0].text);
 }
 
 async function proposeDocuments(call, graph, branches) {

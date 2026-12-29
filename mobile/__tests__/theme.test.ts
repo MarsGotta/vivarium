@@ -45,6 +45,6 @@ describe("Vivarium's Kimen theme", () => {
   it('draws the interface in the system font and prose in Literata', () => {
     const theme = selectVivariumTheme({ scheme: 'light' });
     expect(theme.typography['body-1'].fontFamily).toBe('System');
-    expect(theme.typography['display-1'].fontFamily).toBe('Literata_400Regular');
+    expect(theme.typography['display-1'].fontFamily).toBe('Literata18_400Regular');
   });
 });

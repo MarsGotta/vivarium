@@ -152,6 +152,16 @@ describe('Canon · «Atribuir con la IA»', () => {
   };
   proposed.view.lines = proposed.view.lines.map((line) => (line.speaker === null ? { ...line, proposal: { speaker: 'Marta', addressee: null, reason: 'Es su voz.' } } : line));
 
+  it('a result of the search opens the transcript with its line marked, and another transcript has none', () => {
+    mockParams = { work: 'tidewater', doc: 't1e5.md', line: 'l0003' };
+    const tree = draw(<CanonScreen />);
+    const marked = tree.root.findAll((node) => node.props.testID === 'canon-found' && typeof node.type === 'string');
+    expect(marked).toHaveLength(1);
+    expect(marked[0]!.findAll((node) => node.props.children === 'La de la barca, la que cuelga del farol.').length).toBeGreaterThan(0);
+    mockParams = { work: 'tidewater', doc: 't1e5.md', line: '' };
+    expect(byId(draw(<CanonScreen />), 'canon-found')).toHaveLength(0);
+  });
+
   it('asks the Mac for the open document while a Mac is paired, through the queue when it is away', async () => {
     mockStanding = 'away';
     const tree = draw(<CanonScreen />);

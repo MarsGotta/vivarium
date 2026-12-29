@@ -14,7 +14,7 @@ use crate::tree;
 
 /// What an argument of a tool names.
 #[derive(Clone, Copy, PartialEq)]
-enum Kind {
+pub(super) enum Kind {
     Root,
     Part,
     /// A root or a part, as the target of a card or a place to open.
@@ -61,7 +61,7 @@ pub(super) fn resolve(
 
 /// The one id `given` stands for; none when it is an id already, or when nothing fits it, which the
 /// tool itself says.
-fn only(
+pub(super) fn only(
     server: &Vivarium,
     work: &Directory,
     given: &str,

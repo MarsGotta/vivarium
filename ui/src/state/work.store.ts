@@ -205,7 +205,7 @@ export class WorkStore {
   /** Whether the right panel is open beside a root card, because the author asked the AI about the root. */
   readonly rootPanel = signal(false);
   /** A root whose canon lines the author asked to see; the canon view takes it and clears it. */
-  readonly canonRequest = signal<{ readonly root: string; readonly name: string } | { readonly document: string } | null>(null);
+  readonly canonRequest = signal<{ readonly root: string; readonly name: string } | { readonly document: string; readonly line?: string | null } | null>(null);
   /** The canon document open in Canon, by its heading («Temporada 1 · Episodio 1»): the trail ends with it (PropCanon). */
   readonly canonPlace = signal('');
   /** A quote of the material to put where the caret was, once the writing is in sight again. */
@@ -1083,7 +1083,7 @@ export class WorkStore {
    * A page beside the text writes files of the work (Entregas): what the author typed is saved first, then the tree and the
    * open part are read again. False when the editor could not settle, and nothing was written; a refusal of `write` is thrown.
    */
-  async writeBeside(write: () => Promise<void>): Promise<boolean> {
+  async writeBeside(write: () => Promise<void>, whole?: (id: string) => readonly string[]): Promise<boolean> {
     let ran = false;
     await this.withSettledEditor(async () => {
       await write();
@@ -1092,6 +1092,7 @@ export class WorkStore {
       if (!work) return;
       this.work.set(await this.engine.openWork(work.id));
       const loaded = this.loaded();
+      if (whole && loaded) return this.showAgain(work.id, whole(loaded.view.id));
       // Only its front matter changed: the text stays where it is, with her line in it.
       if (!loaded?.view.publishable) return;
       // A change of levels moves files: the text that was open may be at another place now.
@@ -1099,6 +1100,14 @@ export class WorkStore {
       else this.letGo();
     });
     return ran;
+  }
+
+  /** Shows what was open as its file is now, a part or any other document; lets it go when it is no longer there. */
+  private async showAgain(workId: string, [id, ...others]: readonly string[]): Promise<void> {
+    if (id === undefined) return this.letGo();
+    const view = await this.engine.openBranch(workId, id).catch(() => null);
+    if (view) this.show(view, true);
+    else await this.showAgain(workId, others);
   }
 
   /** Refreshes an open plan after a chat proposal writes its new revision. */

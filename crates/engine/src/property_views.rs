@@ -138,7 +138,7 @@ pub struct RootProperties {
 }
 
 /// One change to a root's properties or connections.
-#[derive(Debug, Clone, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(
     rename_all = "camelCase",
     rename_all_fields = "camelCase",

@@ -1,0 +1,13 @@
+.changes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-chat-inset);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+li { display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.line { font-size: var(--vv-text-md); color: var(--vv-ink); }
+.line ki-icon { width: 14px; height: 14px; margin-inline-end: 6px; vertical-align: -2px; color: var(--vv-ink-2); }
+.detail, .blocked { font-size: 13px; color: var(--vv-ink-2); white-space: pre-wrap; }
+.blocked { color: var(--vv-ink); }

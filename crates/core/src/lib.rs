@@ -108,7 +108,7 @@ pub use canon::material;
 pub use canon::{
     Canon, CanonError, FOLDER as CANON_FOLDER, Format as CanonFormat, Imported as ImportedCanon,
     Line as CanonLine, Query as CanonQuery, Scene as CanonScene, fold_name, import as import_canon,
-    lines_of as canon_lines_of, parse as parse_canon, search as search_canon,
+    lines_of as canon_lines_of, notes as canon_notes, parse as parse_canon, search as search_canon,
     set_attribution as set_canon_attribution,
 };
 pub use change_summary::{ChangeSummary, change_summary, joined_paragraphs};

@@ -3,7 +3,6 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
-    "@expo-google-fonts/literata": "^0.4.3",
     "@kimen/react-native": "0.17.0",
     "@ubjs/react-native": "0.31.0-8",
     "expo": "~58.1.4",

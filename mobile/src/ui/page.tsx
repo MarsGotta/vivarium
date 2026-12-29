@@ -1,7 +1,7 @@
 // The frame of a page that hangs from the Cuaderno or from Tú, as the boards draw it: on the iPhone a navigation bar with the way
 // back, the title in the middle and the actions at the right; on the iPad the detail's bar with the title and the actions.
 import type { SearchResult } from '@engine/bindings';
-import { type ReactNode } from 'react';
+import { type ComponentRef, type ReactNode, useRef } from 'react';
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
 import { es } from '@ui/copy/es';
@@ -13,6 +13,7 @@ import { BarButton, WideBar } from '../shell/bar';
 import { Detail } from '../shell/wide';
 import { NavBar, PhoneScreen } from '../shell/phone';
 import { usePalette, withAlpha } from '../theme/palette';
+import { Bringer } from './bring';
 import { Icon } from './Icon';
 import { IconButton } from './kit';
 import './icons';
@@ -31,7 +32,7 @@ const nowhere = () => false;
 export function NavTitle({ children }: { children: string }) {
   const p = usePalette();
   return (
-    <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={{ fontSize: 17, fontWeight: '600', color: p.ink }}>
+    <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={{ flexShrink: 1, fontSize: 17, fontWeight: '600', color: p.ink }}>
       {children}
     </Text>
   );
@@ -83,6 +84,8 @@ export function Page({
   const toSearch = useTravel().back;
   const strip = searched ? <SearchStrip here={searched} /> : null;
   const { width } = useWindowDimensions();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const drawn = <Bringer scroll={scroll}>{children}</Bringer>;
   if (shellFor(width) === 'tabs') {
     return (
       <PhoneScreen testID={testID}>
@@ -94,8 +97,8 @@ export function Page({
           ))}
         />
         {strip}
-        <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: 16, paddingTop: hit ? 10 : 0, paddingBottom: 24 }} contentInsetAdjustmentBehavior="never">
-          {children}
+        <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: 16, paddingTop: hit ? 10 : 0, paddingBottom: 24 }} contentInsetAdjustmentBehavior="never">
+          {drawn}
         </ScrollView>
         {over}
       </PhoneScreen>
@@ -109,8 +112,8 @@ export function Page({
       {wideBack ? <BackBar title={title} back={back}>{buttons}</BackBar> : <WideBar crumb={crumb} title={title} panel={Boolean(panel)}>{buttons}</WideBar>}
       {strip}
       <View style={{ flex: 1, flexDirection: 'row' }}>
-        <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: hit ? 10 : 0, paddingBottom: 24 }}>
-          <View style={{ maxWidth: max, width: '100%', alignSelf: centered ? 'center' : 'flex-start' }}>{children}</View>
+        <ScrollView ref={scroll} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: hit ? 10 : 0, paddingBottom: 24 }}>
+          <View style={{ maxWidth: max, width: '100%', alignSelf: centered ? 'center' : 'flex-start' }}>{drawn}</View>
         </ScrollView>
         {panel}
       </View>

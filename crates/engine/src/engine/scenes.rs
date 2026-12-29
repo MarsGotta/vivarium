@@ -102,7 +102,7 @@ impl Engine {
     }
 }
 
-fn apply(
+pub(super) fn apply(
     store: &mut Store,
     open: &mut Open,
     work: &std::path::Path,

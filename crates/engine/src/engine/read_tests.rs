@@ -371,27 +371,134 @@ fn what_the_app_shows_beyond_the_text_can_be_read() -> Test {
     Ok(())
 }
 
-#[test]
-fn comments_are_read_with_their_threads_and_her_private_notes_are_not() -> Test {
-    let work = kept()?;
-    let comment = |id: &str, author: &str, label: &str, says: &str| {
-        json!({ "id": id, "author": author, "label": label, "quote": "La verja", "prefix": "",
-                "suffix": "", "rationale": says, "proposal": null, "status": "open",
-                "reason": null, "createdAt": "2026-11-01", "thread": [] })
-    };
-    let leaves = json!({ "version": 1, "comments": [
-        comment("a", "ai", "oficio", "Acorta la frase."),
-        comment("b", "author", "gusto", "Nota mía secreta."),
-    ], "initialAnchors": {} });
+/// An open comment on «La verja», as the file of a part keeps it.
+fn leaf(id: &str, author: &str, label: &str, says: &str) -> Value {
+    json!({ "id": id, "author": author, "label": label, "quote": "La verja", "prefix": "",
+            "suffix": "", "rationale": says, "proposal": null, "status": "open",
+            "reason": null, "createdAt": "2026-11-01", "thread": [] })
+}
+
+fn save_leaves(work: &Tidewater, comments: &[Value]) -> Test {
+    let leaves = json!({ "version": 1, "comments": comments, "initialAnchors": {} });
     work.write(
         &format!(".vivarium/leaves/{PART_2}.json"),
         &leaves.to_string(),
     )?;
+    Ok(())
+}
+
+/// A comment of an assistant's and one of hers that was answered: neither is a note.
+fn two_comments() -> Vec<Value> {
+    let mut threaded = leaf("c", "author", "gusto", "¿Y la verja?");
+    threaded["thread"] = json!([{ "author": "ai", "text": "Se abre hacia dentro." }]);
+    vec![leaf("a", "ai", "oficio", "Acorta la frase."), threaded]
+}
+
+#[test]
+fn comments_are_read_with_their_threads_and_her_notes_say_they_are_hers() -> Test {
+    let work = kept()?;
+    let mut all = two_comments();
+    all.push(leaf("b", "author", "gusto", "Nota mía sobre Nora."));
+    save_leaves(&work, &all)?;
+
+    let read = ask(
+        &work.chat(PART_2)?,
+        "read_comments",
+        &json!({ "branch": PART_2 }),
+    )?;
+
+    let told = read["comments"].as_array().ok_or("no comments")?;
+    let hers: Vec<bool> = told
+        .iter()
+        .map(|one| one["forHerself"].is_string())
+        .collect();
+    assert_eq!(hers, [false, false, true], "{read}");
+    assert_eq!(told[2]["says"], "Nota mía sobre Nora.");
+    assert_eq!(told[2]["status"], "note");
+    assert!(read.to_string().contains("Se abre hacia dentro."), "{read}");
+    Ok(())
+}
+
+#[test]
+fn a_note_of_hers_is_not_counted_as_open() -> Test {
+    let work = kept()?;
+    let mut all = two_comments();
+    save_leaves(&work, &all)?;
     let chat = work.chat(PART_2)?;
+    let before = ask(&chat, "read_comments", &json!({}))?;
+
+    all.push(leaf("b", "author", "gusto", "Nota mía sobre Nora."));
+    save_leaves(&work, &all)?;
+    let after = ask(&chat, "read_comments", &json!({}))?;
+
+    assert_eq!(after["openComments"], before["openComments"]);
+    assert_eq!(after["openComments"]["byLabel"]["gusto"], 1, "{after}");
+    Ok(())
+}
+
+#[test]
+fn a_note_she_has_done_with_is_told_as_hers_among_the_decisions() -> Test {
+    let work = kept()?;
+    let mut all = two_comments();
+    all.push(leaf("b", "author", "gusto", "Nota mía sobre Nora."));
+    save_leaves(&work, &all)?;
+    let line = |id: &str| json!({ "kind": "resolveComment", "date": "2026-12-01T10:00:00Z", "branch": PART_2, "commentId": id });
+    let journal = format!("{}\n{}\n", line("a"), line("b"));
+    work.write(".vivarium/decisions.jsonl", &journal)?;
+
+    let read = ask(&work.chat(PART_2)?, "read_decisions", &json!({}))?;
+
+    let told = read["decisions"].as_array().ok_or("no decisions")?;
+    let hers: Vec<(&Value, bool)> = told
+        .iter()
+        .map(|one| (&one["rationale"], one["forHerself"].is_string()))
+        .collect();
+    assert_eq!(
+        hers,
+        [
+            (&json!("Nota mía sobre Nora."), true),
+            (&json!("Acorta la frase."), false)
+        ],
+        "{read}"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_note_of_hers_keeps_no_reader_from_saying_something_of_the_same_words() -> Test {
+    let work = kept()?;
+    let mut note = leaf("b", "author", "gusto", "Nota mía sobre Nora.");
+    note["quote"] = json!("El puerto");
+    let mut remark = leaf("a", "ai", "oficio", "Acorta la frase.");
+    remark["quote"] = json!("La verja");
+    save_leaves(&work, &[note, remark])?;
+    let directory = crate::store::Directory::open(&work.path("").canonicalize()?)?;
+    let part = directory.path().join(PART_2);
+    let said = |quote: &str| crate::comments::said_of(&directory, &part, quote).len();
+
+    assert_eq!((said("El puerto"), said("La verja")), (0, 1));
+    Ok(())
+}
+
+#[test]
+fn a_note_on_a_root_kept_from_the_assistants_stays_out() -> Test {
+    let work = kept()?;
+    work.write(
+        "roots/objects/secreto.md",
+        "---\ntype: Object\ntitle: Secreto\nstatus: stable\nx-vivarium-context: never\n---\n\nNada.\n",
+    )?;
+    let note = json!({ "id": "b", "author": "author", "label": "gusto", "quote": "La verja",
+                       "rationale": "Guardado para mí.", "status": "open", "thread": [],
+                       "root": "roots/objects/secreto.md" });
+    work.write(
+        &format!(".vivarium/leaves/{PART_2}.json"),
+        &json!({ "version": 1, "comments": [note], "initialAnchors": {} }).to_string(),
+    )?;
+    let chat = work.chat(PART_2)?;
+
     let read = ask(&chat, "read_comments", &json!({ "branch": PART_2 }))?;
-    assert!(read.to_string().contains("Acorta la frase."), "{read}");
-    assert!(!read.to_string().contains("secreta"), "{read}");
-    assert_eq!(read["privateNotesNotShown"], 1, "{read}");
+
+    assert!(!read.to_string().contains("Guardado"), "{read}");
     Ok(())
 }
 

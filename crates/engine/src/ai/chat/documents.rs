@@ -256,7 +256,9 @@ fn shown_replacement(proposal: &ChatProposal, action: ChatAction) -> Result<Choi
         ChatAction::Accept { shown, replacement } if *shown == *proposal => {
             Ok((Some(replacement), None))
         }
-        ChatAction::Accept { .. } => Err(EngineError::ExternalEditConflict),
+        ChatAction::Accept { .. } | ChatAction::Apply { .. } => {
+            Err(EngineError::ExternalEditConflict)
+        }
         ChatAction::Reject { reason } => Ok((
             None,
             reason

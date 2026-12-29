@@ -64,6 +64,7 @@ export const WRITES: Readonly<Record<string, Took>> = {
   commentAction: done,
   fixNorm: done,
   addRootAlias: done,
+  removeRootAlias: done,
   ignoreName: done,
   ignoreSpelling: done,
   changeSpelling: done,

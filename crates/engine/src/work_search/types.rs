@@ -16,15 +16,18 @@ pub enum SearchArea {
     Tree,
     /// Decisions, revisions and notes.
     Notebook,
+    /// What the work consults to write: its material and its canon.
+    Material,
     Conversations,
 }
 
 impl SearchArea {
-    pub(crate) const ALL: [Self; 5] = [
+    pub(crate) const ALL: [Self; 6] = [
         Self::Branches,
         Self::Roots,
         Self::Tree,
         Self::Notebook,
+        Self::Material,
         Self::Conversations,
     ];
 }
@@ -38,6 +41,7 @@ pub struct SearchCounts {
     pub roots: u32,
     pub tree: u32,
     pub notebook: u32,
+    pub material: u32,
     pub conversations: u32,
 }
 
@@ -175,6 +179,13 @@ pub enum SearchPlace {
         /// Whether the roots' own view keeps it (who knows what), and not a section of the notebook.
         in_roots: bool,
     },
+    Material {
+        /// The document's id, as the command that reads it takes it.
+        document_id: String,
+        title: String,
+        /// `interview`, `transcript`, `document`, `web` or `image`; none for a transcript of the canon.
+        thing: Option<String>,
+    },
     Conversations {
         conversation_id: String,
         title: String,
@@ -190,6 +201,7 @@ impl SearchPlace {
             Self::Roots { root_id, .. } => root_id,
             Self::Tree { document_id, .. } => document_id,
             Self::Notebook { entry_id, .. } => entry_id,
+            Self::Material { document_id, .. } => document_id,
             Self::Conversations {
                 conversation_id, ..
             } => conversation_id,
@@ -202,6 +214,7 @@ impl SearchPlace {
             Self::Roots { .. } => SearchArea::Roots,
             Self::Tree { .. } => SearchArea::Tree,
             Self::Notebook { .. } => SearchArea::Notebook,
+            Self::Material { .. } => SearchArea::Material,
             Self::Conversations { .. } => SearchArea::Conversations,
         }
     }
@@ -241,6 +254,15 @@ pub enum SearchSpot {
         /// Where the sentence starts in the block's shown text (a list's or table's lines joined by a line
         /// break), in UTF-16 code units: a match is at `offset` plus its range.
         offset: u32,
+    },
+    /// A line or a heading of a thing of the material or of the canon.
+    Line {
+        /// The anchor of the line to open it at; for a heading, the first line under it.
+        line_id: Option<String>,
+        speaker: Option<String>,
+        time: Option<String>,
+        /// The page of a PDF it is in.
+        page: Option<u32>,
     },
     /// A message of a conversation.
     Message {

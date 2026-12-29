@@ -302,6 +302,9 @@ impl Engine {
         scope: chat::UndoScope,
         proposal_id: &str,
     ) -> Result<(), EngineError> {
+        if self.undo_card(work_id, &scope, proposal_id)? {
+            return Ok(());
+        }
         let server = lock(&self.server);
         let work = server.tools(work_id)?.directory().clone();
         let mut state = lock(&self.state);
@@ -337,6 +340,24 @@ impl Engine {
         self.version(Moment::Now);
         self.refresh_mentions(work.path(), work_id);
         Ok(())
+    }
+
+    /// Takes back a card of changes when that is what the id names.
+    fn undo_card(
+        &self,
+        work_id: &str,
+        scope: &chat::UndoScope,
+        id: &str,
+    ) -> Result<bool, EngineError> {
+        let chat::UndoScope::Chat { conversation_id } = scope else {
+            return Ok(false);
+        };
+        let work = lock(&self.server).tools(work_id)?.directory().clone();
+        if !self.is_card(&work, conversation_id, id)? {
+            return Ok(false);
+        }
+        self.undo_changes(work_id, &work, (conversation_id, id))?;
+        Ok(true)
     }
 
     /// Whether the accepted proposal can open again where it was decided; nothing is written.
@@ -395,6 +416,11 @@ impl Engine {
     ) -> Result<Conversation, EngineError> {
         let server = lock(&self.server);
         let work = server.tools(work_id)?.directory().clone();
+        if self.is_card(&work, conversation_id, proposal_id)? {
+            // Applying goes through the same functions the screens call, which take their own locks.
+            drop(server);
+            return self.decide_changes(work_id, &work, (conversation_id, proposal_id), action);
+        }
         let conversation = self.write_chat_decision(&work, conversation_id, proposal_id, action)?;
         self.version(Moment::Now);
         self.refresh_mentions(work.path(), work_id);
@@ -610,6 +636,7 @@ fn new_turn(
         stage: ChatStage::Thinking,
         reset_at: None,
         proposals: Vec::new(),
+        changes: Vec::new(),
         branch_proposals: Vec::new(),
     });
     Ok((file, conversation))
@@ -740,6 +767,7 @@ impl ConversationWriter {
             }
             if !conflict {
                 turn.proposals.clear();
+                turn.changes.clear();
             }
         }
     }

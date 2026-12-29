@@ -31,8 +31,8 @@ const font = (file, style) => {
   return `@font-face{font-family:Literata;font-style:${style};font-weight:200 900;font-display:block;src:url(data:font/woff2;base64,${data}) format('woff2')}`;
 };
 const css = [
-  font('literata-latin-wght-normal.woff2', 'normal'),
-  font('literata-latin-wght-italic.woff2', 'italic'),
+  font('literata-latin-opsz-normal.woff2', 'normal'),
+  font('literata-latin-opsz-italic.woff2', 'italic'),
   `:root{color-scheme:light;${vars(tokens.light)}}`,
   `:root[data-scheme=dark]{color-scheme:dark;${vars(tokens.dark)}}`,
   readFileSync(join(root, 'editor-web', 'editor.css'), 'utf8'),

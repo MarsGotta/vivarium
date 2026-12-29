@@ -151,13 +151,13 @@ function Waiting({ text }: { text: RootText }) {
 export function Prose({ open }: { open: OpenRoot }) {
   const p = usePalette();
   const text = useRootText(open);
+  // The page reads as the editor writes: the letter and the size of Ajustes.
+  const { text: look } = useLook();
   const [writing, setWriting] = useState(false);
   useLaunchStep('root-text', () => setWriting(true), Boolean(text.view));
   const view = text.view;
   if (!view || view.unreadable !== null) return null;
   const hint = open.catalogue.types.find((type) => type.id === view.summary.typeId)?.proseHint ?? es.editor.placeholder;
-  // The page reads as the editor writes: the letter and the size of Ajustes.
-  const { text: look } = useLook();
   const drawn = [faceOf(look.font), { fontSize: look.size, lineHeight: Math.round((look.size * 5) / 3) }];
   const paragraphs = (text.held?.blocks ?? view.blocks).map(wordsOfBlock).filter(Boolean);
   const here = (result: SearchResult) => result.place.area === 'roots' && result.place.rootId === open.root;
