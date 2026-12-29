@@ -619,19 +619,22 @@ fn output(command: &mut Command, input: Option<&[u8]>) -> Option<Vec<u8>> {
     }
     command.stderr(Stdio::piped());
     let mut child = command.spawn().noted("git", "not-started")?;
-    if let Some(bytes) = input {
-        child
-            .stdin
-            .take()?
-            .write_all(bytes)
-            .noted("git", "not-fed")?;
+    let feed = child.stdin.take().zip(input);
+    // Git answers while it is fed: with both ends in one thread each could wait for the other.
+    let (fed, finished) = std::thread::scope(|scope| {
+        let feeding = feed.map(|(mut stdin, bytes)| scope.spawn(move || stdin.write_all(bytes)));
+        let finished = child.wait_with_output();
+        let broken = |_| Err(io::ErrorKind::Other.into());
+        let fed = feeding.map_or(Ok(()), |feeding| feeding.join().unwrap_or_else(broken));
+        (fed, finished)
+    });
+    let finished = finished.noted("git", "not-heard")?;
+    if !finished.status.success() {
+        note_refusal(command, finished.status.code(), &finished.stderr);
+        return None;
     }
-    let finished = child.wait_with_output().noted("git", "not-heard")?;
-    if finished.status.success() {
-        return Some(finished.stdout);
-    }
-    note_refusal(command, finished.status.code(), &finished.stderr);
-    None
+    fed.noted("git", "not-fed")?;
+    Some(finished.stdout)
 }
 
 /// Writes that git failed: what it was asked, its exit code and which of its own words it said first. An exit of 1 is only its
@@ -739,6 +742,28 @@ mod tests {
             format!("{}\nHEAD", "0".repeat(40)),
         ];
         assert!(git.blobs(named).is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn git_is_fed_and_heard_at_once_when_both_are_more_than_a_pipe_holds() -> Tested {
+        let space = tempfile::tempdir()?;
+        Git::new(space.path()).init()?;
+        let git = Git::new(space.path());
+        let asked: String = (0..6000).map(|number| format!("{number:040x}\n")).collect();
+        let (tell, told) = std::sync::mpsc::channel();
+        // Apart, with a deadline: each waiting for the other would never end.
+        std::thread::spawn(move || {
+            let writing = Writing {
+                input: Some(asked.as_bytes()),
+                ..Writing::default()
+            };
+            tell.send(git.write(&["cat-file", "--batch-check"], &[], writing))
+        });
+        let told = told
+            .recv_timeout(std::time::Duration::from_secs(20))?
+            .ok_or("git refused")?;
+        assert_eq!(String::from_utf8(told)?.lines().count(), 6000);
         Ok(())
     }
 
