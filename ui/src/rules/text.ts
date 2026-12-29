@@ -10,7 +10,7 @@ const FONTS: Readonly<Record<Font, string>> = {
 /** The size a part's text is drawn at, in points: the 100 % of the zoom. */
 const DRAWN = 18;
 
-/** How far the author can enlarge what she reads and writes, in percent. */
+/** How far the author can enlarge the app, in percent. */
 export const ZOOM = { min: 80, max: 200, step: 10 } as const;
 
 /** The zoom a size stands for, on one of the slider's steps. */
@@ -35,19 +35,31 @@ const MEASURES: Readonly<Record<Width, (points: (drawn: number) => string) => st
 };
 
 /**
- * The variables the text reads: its typeface, its size, the width of its column, and the scale that what is drawn at another size
- * (a root, a note, a title, the pages of the tree) grows by.
+ * How far this window is zoomed: the pixels of the web view to each CSS pixel, less the screen's own. The app zooms the whole page
+ * (src-tauri/src/zoom.rs), never under 1, and this is read from the page itself so that the text never disagrees with it, not
+ * even for one frame.
  */
-export function textVariables({ font, width, size }: TextSettings): Readonly<Record<string, string>> {
-  const scale = size / DRAWN;
+export function windowZoom(pixelRatio: number, screenScale: number): number {
+  const zoom = Math.round((pixelRatio / screenScale) * 10_000) / 10_000;
+  return zoom > 1 ? zoom : 1;
+}
+
+/**
+ * The variables the text reads: its typeface, its size, the width of its column, and the scale that what is drawn at another size
+ * (a root, a note, a title, the pages of the tree) grows by. A window zoomed by `zoom` has already enlarged everything that much,
+ * so the text takes only the rest: what she reads and writes is at her size, whatever the window has room for.
+ */
+export function textVariables({ font, width, size }: TextSettings, zoom = 1): Readonly<Record<string, string>> {
+  const scale = size / DRAWN / zoom;
   return {
     '--vv-text-font': FONTS[font],
+    '--vv-window-zoom': String(zoom),
     '--vv-text-scale': String(scale),
-    '--vv-prose-size': `${size}px`,
+    '--vv-prose-size': `${size / zoom}px`,
     '--vv-text-measure': MEASURES[width]((drawn) => `${Math.round(drawn * scale)}px`),
   };
 }
 
-export function applyText(root: HTMLElement, text: TextSettings): void {
-  for (const [name, value] of Object.entries(textVariables(text))) root.style.setProperty(name, value);
+export function applyText(root: HTMLElement, text: TextSettings, zoom = 1): void {
+  for (const [name, value] of Object.entries(textVariables(text, zoom))) root.style.setProperty(name, value);
 }

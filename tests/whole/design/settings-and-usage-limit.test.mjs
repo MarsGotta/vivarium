@@ -75,7 +75,7 @@ boards('settings-1, settings-4, settings-5 · Ajustes', settings, [
     await eventually(() => browser.execute((name) => document.querySelector('[aria-label="Tema"] [aria-pressed="true"]').textContent.trim() === name, theme),
       Boolean, { message: 'the theme chosen' });
     await checkContrast(browser, 'Apariencia', ['Apariencia', 'Tema', 'Letra del texto', 'Ancho del texto', 'Tamaño', 'Literata', 'Estrecho']);
-  // The board draws three sizes; since 27 December the author moves a slider in their place.
+  // The board draws three sizes; since 27 December the author moves a slider in their place, which since 29 December moves the whole app.
   }, board: 'AjustesSecciones', cell: 'Apariencia', within: 'vv-appearance-settings', without: 'ki-slider', drawnWithout: '.vv-eyebrow', ignoring: SMALLER, but: { 'Apariencia': HEADING }, least: 10 },
   { go: async ({ browser }) => {
     await section(browser, 'Espacio de autoría', 'Elegir otra carpeta…');

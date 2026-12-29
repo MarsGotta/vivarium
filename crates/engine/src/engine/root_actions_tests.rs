@@ -554,6 +554,7 @@ fn a_root_created_with_the_ai_proposal_is_stamped_verified_and_one_saved_by_hand
     let (_space, engine, work) = tidewater()?;
     let hand = engine.create_root(WORK, "Place", "Faro", "2026-12-11", None)?;
     let edits = |confirm| crate::RootEdits {
+        dropped: None,
         blocks: None,
         fields: Vec::new(),
         records: Vec::new(),
@@ -587,6 +588,7 @@ fn a_proposal_whose_root_cannot_be_stamped_is_saved_without_the_stamp() -> Test 
     std::fs::write(&path, &odd)?;
     let opened = engine.open_root(WORK, &made.summary.id)?;
     let edits = crate::RootEdits {
+        dropped: None,
         blocks: None,
         fields: vec![crate::RootFieldEdit {
             key: "x-vivarium-location".to_owned(),

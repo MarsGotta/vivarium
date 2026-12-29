@@ -3,6 +3,7 @@ import { KiSlider } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { Appearance, Font, Width } from '../../engine/bindings';
 import { sizeAt, ZOOM, zoomOf } from '../../rules/text';
+import { Engine } from '../../engine/engine.service';
 import { AppearanceStore } from '../../state/appearance.store';
 import { TextStore } from '../../state/text.store';
 
@@ -13,7 +14,7 @@ interface Choice<T> {
 
 /**
  * The «Apariencia» panel of AjustesSecciones.dc.html: the theme, and the font and width of the text and how large what the
- * author reads and writes is (a slider since 27 December, where the board draws three sizes).
+ * app is (a slider since 27 December, where the board draws three sizes; since 29 December it moves everything).
  */
 @Component({
   selector: 'vv-appearance-settings',
@@ -25,6 +26,7 @@ interface Choice<T> {
 export class AppearanceSettings {
   protected readonly appearance = inject(AppearanceStore);
   protected readonly text = inject(TextStore);
+  private readonly engine = inject(Engine);
   protected readonly copy = es.settings;
   protected readonly themes: readonly Choice<Appearance>[] = [
     { value: 'light', label: this.copy.light },
@@ -48,6 +50,20 @@ export class AppearanceSettings {
   protected chooseZoom(event: Event): void {
     const size = sizeAt(Number((event.target as HTMLKiSliderElement).value));
     if (size !== this.text.size()) void this.text.chooseSize(size);
+  }
+
+  /**
+   * While the pointer holds the thumb, this window keeps its zoom: zooming it would move the slider from under the hand. The main
+   * window follows each step, and this one takes the size when she lets go.
+   */
+  protected holdWindow(): void {
+    const released = new AbortController();
+    const release = (): void => {
+      released.abort();
+      void this.engine.holdWindowZoom(false).catch(() => undefined);
+    };
+    for (const event of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(event, release, { signal: released.signal });
+    void this.engine.holdWindowZoom(true).catch(() => undefined);
   }
 
   protected fontFamily(font: Font): string | null {

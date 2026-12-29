@@ -7,7 +7,7 @@ use std::{
 };
 
 use serde::Deserialize;
-use vivarium_core::{CommentProse, CommentSpan, Document};
+use vivarium_core::{CommentProse, CommentSpan};
 
 use super::{Engine, EngineEvent, Open, State, WorkServer, lock, refused};
 use crate::agent::{self, AgentLayer, Layers, Stored};
@@ -850,7 +850,10 @@ impl ConversationWriter {
                     turn.branch_proposals.push(comment.id.clone());
                     created.push(comment);
                 }
-                Err(_) => turn.stage = ChatStage::Error,
+                Err(error) => {
+                    Err::<(), _>(error).noted("chat", "card-not-kept");
+                    turn.stage = ChatStage::Error;
+                }
             }
         }
         created
@@ -863,37 +866,12 @@ impl ConversationWriter {
         raw: ProseProposal,
     ) -> Result<comments::Comment, EngineError> {
         let part = turn.part().ok_or_else(missing_turn)?;
-        let bytes = self.work.read(Path::new(part))?;
-        let revision = store::hash(&bytes);
-        if turn.selection.is_none() && revision != raw.revision {
-            return Err(EngineError::ExternalEditConflict);
-        }
-        let verse = crate::tree::is_verse(self.work.path(), part);
-        let document = Document::parse_as(
-            String::from_utf8(bytes).map_err(std::io::Error::other)?,
-            verse,
-        );
-        let prose = CommentProse::new(&document);
-        let range = ChatAnchor::proposal_range(
-            turn.selection.as_ref(),
-            turn.anchor.as_ref(),
-            turn.quote.as_deref(),
-            &prose,
-            &revision,
-            &raw.quote,
-        )
-        .ok_or(EngineError::ExternalEditConflict)?;
-        prose
-            .splice(range.clone(), &raw.replacement)
-            .ok_or_else(missing_turn)?;
-        let spans = prose.spans(range);
-        let body = comments::prose_revision(document.body());
         let proposal = Proposal {
-            quote: &raw.quote,
+            quote: raw.place.words(),
             rationale: &raw.rationale,
             proposal: Some(&raw.replacement),
-            selection: Some((&body, &spans)),
-            checked_revision: None,
+            within: None,
+            place: Some(&raw.place),
             label: None,
             root: None,
             model: None,

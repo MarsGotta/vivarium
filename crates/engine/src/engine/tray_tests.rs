@@ -799,7 +799,6 @@ fn review_target(consistency: bool) -> crate::ai::review::ReviewTarget {
         consistency,
         work_id: WORK.to_owned(),
         branch_id: PART_2.to_owned(),
-        body_revision: String::new(),
         selection: None,
         lenses: Vec::new(),
         discussion: None,

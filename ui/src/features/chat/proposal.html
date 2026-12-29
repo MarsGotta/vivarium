@@ -6,6 +6,7 @@
     @let change = markup();
     <p class="diff" [hidden]="status() !== 'open'">{{ change.prefix }}@if (change.removed) {<del class="vv-del">{{ change.removed }}</del>}@if (change.added) {<ins class="vv-add">{{ change.added }}</ins>}{{ change.suffix }}</p>
   }
+  <p class="vv-meta gone" role="status" [hidden]="placed() || status() !== 'open'">{{ gone }}</p>
   @if (edited() !== null) {
     <textarea #replacement [attr.aria-label]="copy.replacement" [value]="edited()" [rows]="decision() ? 10 : 3"
       spellcheck="false" autocorrect="off" autocapitalize="off" (input)="edited.set(replacement.value)"></textarea>

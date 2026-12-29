@@ -73,6 +73,16 @@ fn alias(engine: &Engine, id: &str, name: &str) -> Result<RootView, Box<dyn Erro
     Ok(engine.save_root(WORK, id, &opened.revision, changes)?)
 }
 
+/// Takes a name off the list of a root, as its page does.
+fn unalias(engine: &Engine, id: &str, name: &str) -> Result<RootView, Box<dyn Error>> {
+    let opened = engine.open_root(WORK, id)?;
+    let changes = RootEdits {
+        dropped: Some(vec![name.to_owned()]),
+        ..RootEdits::default()
+    };
+    Ok(engine.save_root(WORK, id, &opened.revision, changes)?)
+}
+
 fn said(view: &RootView) -> String {
     let rows: Vec<_> = view
         .fields
@@ -200,5 +210,35 @@ fn a_change_to_another_root_leaves_the_open_one_to_be_saved() -> Test {
         ..RootEdits::default()
     };
     engine.save_root(WORK, NORA, &opened.revision, changes)?;
+    Ok(())
+}
+
+#[test]
+fn an_alias_is_taken_off_one_root_and_nothing_else_changes() -> Test {
+    let (_space, engine, work) = tidewater()?;
+    alias(&engine, NORA, "La guardiana")?;
+    let before = fs::read_to_string(work.join(NORA))?;
+    alias(&engine, IRIS, "La guardiana")?;
+    let other = fs::read_to_string(work.join(IRIS))?;
+
+    let view = unalias(&engine, NORA, "La guardiana")?;
+    assert_eq!(view.summary.aliases, ["Nora"]);
+    let after = fs::read_to_string(work.join(NORA))?;
+    assert_eq!(after, before.replace(", \"La guardiana\"", ""));
+    assert_eq!(fs::read_to_string(work.join(IRIS))?, other);
+
+    Ok(())
+}
+
+#[test]
+fn the_last_alias_is_taken_off_and_put_back_and_one_she_does_not_have_changes_nothing() -> Test {
+    let (_space, engine, work) = tidewater()?;
+    let view = unalias(&engine, NORA, "Nora")?;
+    assert!(view.summary.aliases.is_empty());
+    let view = alias(&engine, NORA, "Nora")?;
+    assert_eq!(view.summary.aliases, ["Nora"]);
+    let same = fs::read_to_string(work.join(NORA))?;
+    unalias(&engine, NORA, "Nadie")?;
+    assert_eq!(fs::read_to_string(work.join(NORA))?, same);
     Ok(())
 }

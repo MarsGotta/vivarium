@@ -2,6 +2,8 @@
 //! shown character the bytes of the source it stands for. That map is what lets an edit be written
 //! back as a splice into the original bytes instead of as a re-serialized paragraph.
 
+mod sayable;
+
 use std::collections::BTreeMap;
 use std::ops::Range;
 use std::rc::Rc;
@@ -703,15 +705,18 @@ impl Place {
 /// The source of a text after the author's edit: the original bytes with only the changed characters
 /// spliced in, or, when that cannot read back as typed, the text written afresh.
 ///
-/// Whatever is returned has been read back: it shows exactly `wanted`.
+/// Whatever is returned has been read back: it shows exactly `wanted`, but for the marks Markdown cannot say ([`sayable`]).
 pub(crate) fn apply_in(source: &str, wanted: &[Run], place: Place) -> Result<String, EditError> {
-    let wanted = normalize(wanted);
+    sayable::written(wanted, |runs| apply_runs(source, runs, place))
+}
+
+fn apply_runs(source: &str, wanted: &[Run], place: Place) -> Result<String, EditError> {
     let verse = place.verse();
     let old = atoms_in(source, verse);
     if runs_of(&old) == wanted {
         return Ok(source.to_owned());
     }
-    let marked = marked_chars(&wanted);
+    let marked = marked_chars(wanted);
     // Each stretch the author changed is spliced on its own, so what lies between two of them keeps
     // its bytes, line endings included. When that cannot be written, the one stretch from the first
     // change to the last is tried, and then the paragraph is written afresh, keeping the line
@@ -723,11 +728,11 @@ pub(crate) fn apply_in(source: &str, wanted: &[Run], place: Place) -> Result<Str
     if let Some(candidate) = spliced
         .into_iter()
         .flatten()
-        .find(|candidate| reads_back(candidate, &wanted, place))
+        .find(|candidate| reads_back(candidate, wanted, place))
     {
         return Ok(candidate);
     }
-    rewrite(&wanted, &kept_breaks(source, &old, &marked), place)
+    rewrite(wanted, &kept_breaks(source, &old, &marked), place)
 }
 
 /// The source of a paragraph that has none yet.
@@ -737,7 +742,7 @@ pub(crate) fn write_new(wanted: &[Run]) -> Result<String, EditError> {
 
 /// [`write_new`] for a text in `place`.
 pub(crate) fn write_new_in(wanted: &[Run], place: Place) -> Result<String, EditError> {
-    rewrite(&normalize(wanted), &Breaks::new(), place)
+    sayable::written(wanted, |runs| rewrite(runs, &Breaks::new(), place))
 }
 
 /// The paragraph written afresh from its runs, with `breaks` for the line endings it keeps. When

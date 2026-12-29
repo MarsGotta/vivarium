@@ -17,7 +17,9 @@ fn sent(source: &str, release: GoesOut) -> (String, String, String) {
 #[test]
 fn e115_the_scene_break_goes_out_and_the_task_list_and_the_comment_do_not() {
     let (plain, html, pdf) = sent(SOURCE, GoesOut::Text);
-    assert!(plain.contains("***") && html.contains("<hr>") && pdf.contains("(*   *   *) Tj"));
+    assert!(plain.contains("***") && pdf.contains("(*   *   *) Tj"));
+    // Three asterisks in the page too: the sites leave out a line (the author, 29 December 2026).
+    assert!(html.contains(">***</p>") && !html.contains("<hr"), "{html}");
     for (name, out) in [("copy", &plain), ("html", &html), ("pdf", &pdf)] {
         assert!(
             !out.contains("Preguntar") && !out.contains("comentario"),

@@ -2,6 +2,7 @@ import { Extension } from '@tiptap/core';
 import type { Node as ProseNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import { onceWhole } from './half-written';
 
 export const OUTLINE_KEY = new PluginKey<DecorationSet>('vivarium-outline-links');
 
@@ -21,7 +22,7 @@ export const OutlineMarks = Extension.create({
         init: () => DecorationSet.empty,
         apply: (tr, old) => (tr.getMeta(OUTLINE_KEY) as DecorationSet | undefined) ?? old.map(tr.mapping, tr.doc),
       },
-      props: { decorations: (state) => OUTLINE_KEY.getState(state) },
+      props: { decorations: onceWhole((state) => OUTLINE_KEY.getState(state)) },
     })];
   },
 });

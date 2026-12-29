@@ -1,5 +1,6 @@
 import { Directive, ElementRef, Pipe, type PipeTransform, effect, inject, input } from '@angular/core';
 import { richElement } from '../../editor/rich-view';
+import { breakElement } from '../../editor/scene-breaks';
 import { DrawnViews } from '../drawn';
 import type { Block, Run } from '../../engine/bindings';
 import { spanishDays } from '../../rules/dates';
@@ -27,11 +28,7 @@ export class DaysPipe implements PipeTransform {
 function blockElement(block: Block): HTMLElement {
   if (block.kind === 'paragraph') return richElement({ type: 'paragraph', runs: block.runs });
   if (block.kind === 'rich') return richElement(block.node);
-  if (block.kind === 'fixed' && block.rule) {
-    const rule = document.createElement('hr');
-    rule.className = 'vv-fixed vv-rule';
-    return rule;
-  }
+  if (block.kind === 'fixed' && block.rule) return breakElement(block.text);
   const other = document.createElement('div');
   other.className = 'vv-fixed';
   other.textContent = block.kind === 'media' ? block.text || block.path : block.text;

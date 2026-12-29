@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { withDrafts } from '../support/ai-drafts.mjs';
+import { press } from '../support/blocks.mjs';
 import { offered, typeKeys } from '../support/insert.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { text } from '../support/space.mjs';
@@ -67,6 +68,24 @@ test('empty-lines-4 · E15: an item with two paragraphs is saved, and what is wr
   await page(browser, 'caret', -1, 'end');
   await typeKeys(browser, ' Siempre.');
   await saved(space, `${LAST} Siempre.`, 'the words written after it');
+}));
+
+test('empty-lines-5 · E15: italics that take in the space beside them never keep the part from being saved', () => withDrafts(async (browser, space) => {
+  await page(browser, 'caret', 0, 'end');
+  await browser.keys('Enter');
+  await typeKeys(browser, 'Hacia el ');
+  await press(browser, 'i', ['meta']);
+  await typeKeys(browser, 'faro ');
+  await saved(space, 'Hacia el *faro*', 'the words, with the space she has just typed in italics');
+  await typeKeys(browser, 'viejo ');
+  await press(browser, 'i', ['meta']);
+  await typeKeys(browser, 'y vuelta.');
+  await saved(space, 'Hacia el *faro viejo* y vuelta.\n', 'the words in italics, and the space after them in none');
+  assert.equal(await browser.execute(() => [...document.querySelectorAll('.vv-prose em')].map((em) => em.textContent).join('|')), 'faro viejo ');
+  await page(browser, 'caret', -1, 'end');
+  await browser.keys('Enter');
+  await paste(browser, '<p>Una<b> frase </b>corta, <i>y otra</i>; 3 * 4 * 5.</p>');
+  await saved(space, 'Una **frase** corta, *y otra*; 3 \\* 4 \\* 5.', 'what is pasted, with its asterisks');
 }));
 
 test('table-cells-1 · E15: Enter in a cell is a space, and the marks of a list are words there', () => withDrafts(async (browser, space) => {

@@ -5,6 +5,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { textPosition } from '../engine/offsets';
 import { BLOCK_ID, FIXED } from '../rules/blocks';
 import { type Range, type Sentence, matchingSentence, sameRange } from '../rules/listen-sentences';
+import { onceWhole } from './half-written';
 
 export type { Range, Sentence } from '../rules/listen-sentences';
 
@@ -41,7 +42,7 @@ export const ListenMarks = Extension.create<{ jump: (position: number, fixedOffs
         apply: updateListenState,
       },
       props: {
-        decorations: (state) => draw(state.doc, LISTEN_KEY.getState(state)),
+        decorations: onceWhole((state) => draw(state.doc, LISTEN_KEY.getState(state))),
         handleDOMEvents: {
           click: (view, event) => {
             if (!LISTEN_KEY.getState(view.state) || !view.dom.ownerDocument.getSelection()?.isCollapsed) return false;

@@ -76,6 +76,7 @@ fn set_window_controls(window: *mut std::ffi::c_void, focused: bool) {
 /// answers with `confirm_close`, or leaves the window open when something could not be saved. Any
 /// other window of the app, such as Settings, closes as any window does.
 pub(crate) fn on_window_event(window: &Window, event: &WindowEvent) {
+    crate::zoom::on_window_event(window, event);
     crate::window_controls::on_event(window, event);
     if window.label() != MAIN_WINDOW {
         return;

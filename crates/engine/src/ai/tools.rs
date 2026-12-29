@@ -15,7 +15,7 @@ use super::{
     agent_tools, chat, draft, faults, graph_tools, memory_tools, review::Discussion, search_tools,
     server::Vivarium, skill_tools, story,
 };
-use crate::comments::{CommentLabel, Proposal};
+use crate::comments::{CommentLabel, Place, Proposal};
 use crate::engine::EngineEvent;
 use crate::payload::CommentCreated;
 use crate::roots;
@@ -1026,22 +1026,14 @@ fn propose_comment(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
         Ok(note) => note,
         Err(refusal) => return refusal,
     };
-    if let Some(scope) = &server.scope
-        && let Some(revision) = &scope.consistency_revision
-    {
-        return queue_consistency(work, scope, revision, asked);
+    if let Some(scope) = server.scope.as_ref().filter(|scope| scope.consistency) {
+        return queue_consistency(work, scope, asked);
     }
     if already_said(server, work, &file, &asked.quote) {
         return answer("that quote already has a comment; go on with the next one");
     }
     let at = (server.now)();
-    let proposal = as_proposal(
-        &asked,
-        server.scope.as_deref(),
-        server.scope.as_ref().and_then(|scope| scope.selection()),
-        None,
-        &at,
-    );
+    let proposal = as_proposal(&asked, server.scope.as_deref(), &at);
     match (server.write)(work, &file, &[proposal], server.scope.as_deref()) {
         Ok(comments) => left(server, asked.branch, comments, &note),
         Err(error) => not_kept(server, &error),
@@ -1156,22 +1148,21 @@ fn already_said(
 fn queue_consistency(
     work: &crate::store::Directory,
     scope: &super::review::Scope,
-    revision: &str,
     asked: ProposeComment,
 ) -> CallToolResult {
     if asked.label != CommentLabel::Continuidad || !scope.permits(&asked.branch) {
         return refused("consistency only accepts continuity comments on the checked branch");
     }
     let verse = crate::tree::is_verse(work.path(), &asked.branch);
-    let valid = branch_source(work, &asked.branch).is_ok_and(|source| {
-        crate::comments::check_consistency_quote(source, verse, revision, &asked.quote)
-    });
-    if !valid {
+    let place = branch_source(work, &asked.branch)
+        .ok()
+        .and_then(|source| Place::quoted(source, verse, &asked.quote));
+    let Some(place) = place else {
         return refused(
             "the quote could not be located in the checked prose; propose it again with an exact, unambiguous quote",
         );
-    }
-    if scope.queue(asked) {
+    };
+    if scope.queue(asked, place) {
         answer("Finding held until the integrity audit passes")
     } else {
         refused("read the checked branch with read_branch before proposing a finding")
@@ -1192,18 +1183,13 @@ pub(super) fn keep_consistency(server: &Vivarium, scope: &super::review::Scope) 
     let mut said = std::collections::HashSet::new();
     let proposals = pending
         .iter()
-        .filter(|asked| {
+        .filter(|(asked, _)| {
             said.insert((asked.quote.as_str(), asked.root.as_deref()))
                 && !has_finding((work, &file), scope, asked)
         })
-        .map(|asked| {
-            as_proposal(
-                asked,
-                Some(scope),
-                None,
-                scope.consistency_revision.as_deref(),
-                &at,
-            )
+        .map(|(asked, place)| Proposal {
+            place: Some(place),
+            ..as_proposal(asked, Some(scope), &at)
         })
         .collect::<Vec<_>>();
     let Ok(comments) = (server.write)(work, &file, &proposals, Some(scope)) else {
@@ -1233,17 +1219,15 @@ fn has_finding(
 
 fn as_proposal<'a>(
     asked: &'a ProposeComment,
-    scope: Option<&super::review::Scope>,
-    selection: Option<(&'a str, &'a [vivarium_core::CommentSpan])>,
-    checked_revision: Option<&'a str>,
+    scope: Option<&'a super::review::Scope>,
     at: &'a str,
 ) -> Proposal<'a> {
     Proposal {
         quote: &asked.quote,
         label: Some(asked.label),
         root: asked.root.as_deref(),
-        selection,
-        checked_revision,
+        within: scope.and_then(super::review::Scope::selection),
+        place: None,
         rationale: &asked.rationale,
         proposal: asked.proposal.as_deref(),
         model: scope.and_then(super::review::Scope::model),

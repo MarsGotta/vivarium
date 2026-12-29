@@ -126,6 +126,7 @@ impl Space {
                     &root_id,
                     &root.revision,
                     RootEdits {
+                        dropped: None,
                         blocks: None,
                         fields: Vec::new(),
                         records: Vec::new(),

@@ -234,6 +234,7 @@ fn smallest_save(engine: &Engine, work: &str, id: &str) -> Test {
 fn save_as_it_is(engine: &Engine, work: &str, id: &str) -> Test {
     let view = engine.open_root(work, id)?;
     let changes = RootEdits {
+        dropped: None,
         blocks: Some(view.blocks.into_iter().map(Block::unchanged_edit).collect()),
         ..RootEdits::default()
     };

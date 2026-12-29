@@ -322,6 +322,7 @@ fn a_root_shows_its_media_lines_as_media_blocks_and_saves_them_byte_for_byte() -
         .map(Block::unchanged_edit)
         .collect();
     let edits = RootEdits {
+        dropped: None,
         confirm: None,
         blocks: Some(same),
         fields: vec![],
@@ -364,6 +365,7 @@ fn a_caption_edit_changes_only_its_line_and_a_new_block_is_added() -> Test {
         path: "nora-vance.assets/rodaje.mov".into(),
     });
     let changes = RootEdits {
+        dropped: None,
         confirm: None,
         blocks: Some(edits),
         fields: vec![],

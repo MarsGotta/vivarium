@@ -198,6 +198,33 @@ test('roots-5 · adding an alias only changes the alias value', () => inRoots(as
   await eventually(() => text(space, NORA), (source) => source === turnedNora(before.replace('[Nora]', '[Nora, "La guardiana"]'), 'Vigila el puerto'), { message: 'only the alias entry appended' });
 }));
 
+// The author, 29 December 2026: «I can add an alias but I cannot delete it».
+test('roots-5b · an alias is taken off with its own button, and only its name leaves the file', () => inRoots(async (browser, space) => {
+  await openRoot(browser, 'Nora Vance');
+  const before = text(space, NORA);
+  const chips = () => browser.execute(() => [...document.querySelectorAll('.alias-chip')].map((chip) => chip.textContent.trim()));
+  const add = async (name) => {
+    await page(browser, 'click', 'Añadir alias', 'editor');
+    await eventually(() => browser.execute(() => Boolean(document.querySelector('input[aria-label="Alias"]'))), Boolean, { message: 'the alias input to appear' });
+    await editInput(browser, 'input[aria-label="Alias"]', name, true);
+  };
+  await add('La guardiana');
+  await eventually(() => text(space, NORA), (source) => source.includes('[Nora, "La guardiana"]'), { message: 'the alias is in the file' });
+  await page(browser, 'click', 'Quitar La guardiana', 'editor');
+  await eventually(() => text(space, NORA), (source) => source === turnedNora(before, 'Vigila el puerto'), { message: 'the file as it was, without the alias' });
+  assert.deepEqual(await chips(), ['Nora']);
+  assert.equal(await browser.execute(() => document.activeElement?.getAttribute('aria-label')), 'Añadir alias', 'the keyboard goes on from the next button');
+  // Added and taken off before it is saved, and put back after taking it off.
+  await add('Vance');
+  await page(browser, 'click', 'Quitar Vance', 'editor');
+  await page(browser, 'click', 'Quitar Nora', 'editor');
+  await eventually(() => text(space, NORA), (source) => /^x-vivarium-alias: \[\]/m.test(source), { message: 'no other name left' });
+  assert.deepEqual(await chips(), []);
+  await add('Nora');
+  await eventually(() => text(space, NORA), (source) => /^x-vivarium-alias: \[("?)Nora\1\]/m.test(source), { message: 'the name is back' });
+  assert.deepEqual(await chips(), ['Nora']);
+}));
+
 test('roots-6 · a marked malformed root opens read-only without any write', () => inRoots(async (browser, space) => {
   const before = bytes(space, MALFORMED);
   assert.equal(await browser.execute(() => document.querySelector('.root-row[title="No se puede leer la cabecera"]').textContent.trim()), 'unreadable');

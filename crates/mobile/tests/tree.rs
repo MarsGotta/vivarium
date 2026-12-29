@@ -291,7 +291,7 @@ async fn e115_the_scene_change_is_kept_and_her_tasks_stay() -> Tested {
     let written = "La masa reposa.\n\n***\n\nEl horno espera.\n\n- [ ] Comprar sal\n";
     opened.write(&topics[0], written)?;
     let text = saved_book(&opened, true).await?;
-    assert!(text.contains("<hr>"), "{text}");
+    assert!(text.contains(">***</p>") && !text.contains("<hr"), "{text}");
     assert!(!text.contains("Comprar sal"));
     Ok(())
 }

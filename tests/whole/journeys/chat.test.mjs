@@ -127,6 +127,52 @@ test('chat-4, chat-5, chat-7 · Ask works from the resume offer and the quoted e
   });
 });
 
+/** Asks for a change with the whole part, waits until the card is left, and writes `words` at the end of the paragraph that begins so. */
+async function writesMeanwhile(browser, fake, file, paragraph, words) {
+  await send(browser, 'Arréglalo');
+  await eventually(() => fake.saw('left'), Boolean, { message: 'the card, before the answer ends' });
+  await page(browser, 'caretInBlock', paragraph, 'end');
+  await page(browser, 'insert', words);
+  await eventually(() => readFileSync(file, 'utf8'), (source) => source.includes(words), { message: 'what she wrote, saved' });
+  fake.finish();
+  await waitForText(browser, 'La campana marca la salida.', 'panel');
+}
+
+test('chat-7 · a card reaches her though she wrote in the part while the answer was on its way', async () => {
+  await withChat('chat-prose-first', async (browser, space, fake) => {
+    const file = `${space}/${PART_2}`;
+    await writesMeanwhile(browser, fake, file, '—Me quedo.', ' Aquí.');
+    await waitForText(browser, 'Propuesta · Parte (II), párrafo 1', 'panel');
+    assert.doesNotMatch(await page(browser, 'shownText', 'panel'), /No se pudo completar|El fragmento ha cambiado/);
+    const card = await browser.$('vv-chat-proposal');
+    await (await card.$('ki-button[variant="primary"]')).click();
+    await waitForText(browser, 'Aceptada', 'panel');
+    await eventually(() => readFileSync(file, 'utf8'), (source) => source.includes(PROPOSAL) && source.includes('—Me quedo. Aquí.'));
+  });
+});
+
+test('chat-7 · a card on a sentence she changed meanwhile arrives and says so', async () => {
+  await withChat('chat-prose-first', async (browser, space, fake) => {
+    const file = `${space}/${PART_2}`;
+    await send(browser, 'Arréglalo');
+    await eventually(() => fake.saw('left'), Boolean, { message: 'the card, before the answer ends' });
+    assert.equal(await page(browser, 'selectBetween', QUOTE, 0, QUOTE, QUOTE.length), QUOTE);
+    await page(browser, 'insert', 'El puerto olía a brea');
+    await eventually(() => readFileSync(file, 'utf8'), (source) => source.includes('El puerto olía a brea'));
+    const hers = readFileSync(file, 'utf8');
+    fake.finish();
+    await waitForText(browser, 'El fragmento ha cambiado', 'panel');
+    assert.doesNotMatch(await page(browser, 'shownText', 'panel'), /No se pudo completar/);
+    const card = await browser.$('vv-chat-proposal');
+    assert.equal(await (await card.$('ins')).getText(), PROPOSAL.slice(QUOTE.length));
+    const accept = await card.$('ki-button[variant="primary"]');
+    assert.equal(await browser.execute((button) => button.disabled, accept), true, 'there is nothing to accept it on');
+    await (await card.$('ki-button[variant="quaternary"]')).click();
+    await waitForText(browser, 'Rechazada', 'panel');
+    assert.equal(readFileSync(file, 'utf8'), hers);
+  });
+});
+
 test('chat-2 · accepting a card with an outside rewrite preserves the root', async () => {
   await withChat('chat-documents', async (browser, space, fake) => {
     const file = `${space}/${root}`;

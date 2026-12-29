@@ -170,7 +170,6 @@ fn the_installed_tools_reach_the_tools_of_every_run() -> Test {
     let made = test_runs::Made {
         base: &base,
         branch: PART_2,
-        revision: String::new(),
         comment: &comment,
         files: Vec::new(),
         document: String::new(),

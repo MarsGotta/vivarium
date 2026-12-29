@@ -10,6 +10,7 @@ import { BLOCK_ID, FIXED } from '../rules/blocks';
 import { markedRange } from '../rules/norm';
 import { hasWords, positionOfOffset, wordsOf } from './block-text';
 import type { SpellingTarget } from './spelling-marks';
+import { onceWhole } from './half-written';
 
 /** The mark ranges a read-only block's underlines cover, carried on its node decoration. */
 export interface FixedMarks {
@@ -37,7 +38,7 @@ export const NormMarks = Extension.create({
           },
         },
         props: {
-          decorations: (state) => NORM_KEY.getState(state),
+          decorations: onceWhole((state) => NORM_KEY.getState(state)),
         },
       }),
     ];

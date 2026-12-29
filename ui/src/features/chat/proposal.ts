@@ -80,6 +80,8 @@ export class ChatProposalCard {
     return this.status() === 'accepted' && id !== undefined && this.chat.undoable().has(id);
   });
   protected readonly pending = computed(() => this.proposal()?.pending);
+  /** She changed the sentence while the answer was on its way: there is nothing left to accept it on, and the card says so. */
+  protected readonly gone = es.comments.stale;
   protected readonly placed = computed(() => !this.prose() || Boolean(this.prose()?.card.ranges.length));
   private readonly heldKey = computed(() => this.proposal()?.id ?? this.prose()?.id ?? '');
   private readonly heldAt = (): HeldPlace => {

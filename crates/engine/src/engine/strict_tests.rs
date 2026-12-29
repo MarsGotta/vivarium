@@ -435,6 +435,7 @@ const CONVERTERS: [(&str, Writer); 3] = [
     ("a save of its text", |engine| {
         let base = revision(engine, NORA)?;
         let changes = RootEdits {
+            dropped: None,
             aliases: vec!["La vigía".to_owned()],
             ..RootEdits::default()
         };

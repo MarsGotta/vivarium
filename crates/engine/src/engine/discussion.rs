@@ -5,7 +5,7 @@ use vivarium_core::Document;
 
 use super::{Engine, EngineEvent, State, lock};
 use crate::ai::review::{self, Discussion, ReviewTarget};
-use crate::comments::{Comment, Reply, Review, prose_revision};
+use crate::comments::{Comment, Reply, Review};
 use crate::error::EngineError;
 use crate::payload::{CommentCreated, DiscussionRequest};
 use crate::settings::Task;
@@ -35,7 +35,7 @@ impl Engine {
         let directory = vivarium.directory().clone();
         let model = self.model_for_work(Task::Review, &directory)?;
         let mut state = lock(&self.state);
-        let (comment, body_revision) =
+        let comment =
             state.begin_discussion(&directory, &work_id, &branch_id, request, &(self.now)())?;
         let audit = state.store.review_integrity(directory.clone());
         drop(state);
@@ -49,7 +49,6 @@ impl Engine {
             )),
             work_id,
             branch_id,
-            body_revision,
             lenses: Vec::new(),
             selection: None,
             skip_commented: false,
@@ -122,7 +121,7 @@ impl State {
         branch_id: &str,
         request: DiscussionRequest,
         at: &str,
-    ) -> Result<(Comment, String), EngineError> {
+    ) -> Result<Comment, EngineError> {
         let DiscussionRequest { revision, id, text } = request;
         let _files = store::review::lock_at(directory)?;
         let open = self
@@ -138,10 +137,7 @@ impl State {
         }
         let mut review = Review::read_at(directory, &open.path, &revision)?;
         review.recover(&mut self.store, directory.path(), branch_id, &revision)?;
-        let body_revision = prose_revision(open.document.body());
-        review
-            .begin_discussion(&mut self.store, &open.document, &id, text, at)
-            .map(|comment| (comment, body_revision))
+        review.begin_discussion(&mut self.store, &open.document, &id, text, at)
     }
 
     fn finish_discussion(

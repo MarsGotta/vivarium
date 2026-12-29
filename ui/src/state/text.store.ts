@@ -1,7 +1,7 @@
 import { computed, Injectable, inject, signal } from '@angular/core';
 import type { Font, TextSettings, Width } from '../engine/bindings';
 import { Engine } from '../engine/engine.service';
-import { applyText } from '../rules/text';
+import { applyText, windowZoom } from '../rules/text';
 
 /** Applies how the author's text looks to this window and follows any later change, in any window. */
 @Injectable({ providedIn: 'root' })
@@ -13,6 +13,8 @@ export class TextStore {
   private readonly wanted = signal<TextSettings>(this.chosen());
   private readonly saving = signal(0);
   private queue = Promise.resolve();
+  /** The pixels of this screen to each point, which tell the window's own zoom apart from the screen's. */
+  private screenScale = 1;
   readonly choice = this.chosen.asReadonly();
   readonly failed = this.refusal.asReadonly();
   /** The size as the author moves it, ahead of what the engine has kept. */
@@ -20,6 +22,7 @@ export class TextStore {
 
   /** Connects this window before reading the saved choice, so a change in flight takes precedence. */
   async load(): Promise<void> {
+    await this.watchWindow();
     let changed = false;
     await this.engine.onTextChanged((text) => {
       changed = true;
@@ -27,6 +30,23 @@ export class TextStore {
     }).catch(() => undefined);
     const text = await this.engine.textSettings().catch(() => null);
     if (!changed && text !== null) this.apply(text);
+  }
+
+  /**
+   * The window's zoom changes with its size and with the author's. The page hears of it as a resize, before it paints that frame,
+   * so the text is never drawn at her size twice over.
+   */
+  private async watchWindow(): Promise<void> {
+    window.addEventListener('resize', () => this.draw());
+    await this.engine.onScreenScale((scale) => {
+      this.screenScale = scale;
+      this.draw();
+    }).catch(() => undefined);
+    this.screenScale = await this.engine.screenScale().catch(() => 1);
+  }
+
+  private draw(): void {
+    applyText(document.documentElement, this.chosen(), windowZoom(window.devicePixelRatio, this.screenScale));
   }
 
   chooseFont(font: Font): Promise<void> {
@@ -67,6 +87,6 @@ export class TextStore {
   private apply(text: TextSettings): void {
     if (!this.saving()) this.wanted.set(text);
     this.chosen.set(text);
-    applyText(document.documentElement, text);
+    this.draw();
   }
 }

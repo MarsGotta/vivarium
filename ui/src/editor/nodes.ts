@@ -9,10 +9,11 @@ import type { Decoration, NodeView } from '@tiptap/pm/view';
 import { es } from '../copy/es';
 import { BLOCK_ID, FIXED, isEditableComment, lockedBecause } from '../rules/blocks';
 import { newBlockId } from '../rules/ids';
-import { isSceneMarker } from '../rules/scenes';
+import { isSceneBreak, isSceneMarker, STARS } from '../rules/scenes';
 import type { FixedCommentMark } from './comment-marks';
 import type { FixedMarks } from './norm-marks';
 import type { FixedListenMark } from './listen-marks';
+import { breakClass, breakElement } from './scene-breaks';
 
 /** A paragraph that remembers which block of the file it came from. */
 export const IdentifiedParagraph = Paragraph.extend({
@@ -42,8 +43,16 @@ export const FixedBlock = Node.create<{ open: ((blockId: string, anchor: HTMLEle
     return [];
   },
   renderHTML({ node }) {
-    if (node.attrs['rule'] === true) return ['hr', { class: 'vv-fixed vv-rule' }];
+    if (node.attrs['rule'] === true) {
+      const text = String(node.attrs['text']);
+      return isSceneBreak(text) ? ['p', { style: 'text-align: center' }, STARS] : ['hr', { class: breakClass(text) }];
+    }
     return ['div', { class: 'vv-fixed' }, String(node.attrs['text'])];
+  },
+  /** What a selection copied from the page says of it as plain text. */
+  renderText({ node }) {
+    if (node.attrs['rule'] !== true) return '';
+    return isSceneBreak(String(node.attrs['text'])) ? STARS : '---';
   },
   addNodeView() {
     const open = this.options.open;
@@ -204,7 +213,7 @@ class FixedBlockView implements NodeView {
       return;
     }
     if (node.attrs['rule'] === true) {
-      this.dom.className = 'vv-fixed vv-rule';
+      this.dom.className = breakClass(String(node.attrs['text']));
       return;
     }
     this.dom.className = 'vv-fixed';
@@ -244,11 +253,7 @@ class FixedBlockView implements NodeView {
     tab.textContent = label;
     tab.setAttribute('aria-label', es.scenes.tab.replace('{n}', String(number)));
     this.dom.textContent = '';
-    if (rule) {
-      const line = document.createElement('hr');
-      line.className = 'vv-fixed vv-rule';
-      this.dom.append(line);
-    }
+    if (rule) this.dom.append(breakElement(String(node.attrs['text'])));
     this.dom.append(tab);
   }
 

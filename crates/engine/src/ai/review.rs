@@ -16,7 +16,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::claude::ResetAt;
 use super::{Ran, Vivarium, claude, context};
-use crate::comments::CommentRange;
+use crate::comments::{CommentRange, Place};
 use crate::engine::EngineEvent;
 use crate::kit::ReviewCriterion;
 use crate::payload::{
@@ -76,13 +76,19 @@ impl Drop for AgentRun {
     }
 }
 
+/// The passage the author chose to have read.
+#[derive(Clone)]
+pub(crate) struct Selected {
+    pub(crate) place: Place,
+    pub(crate) ranges: Vec<CommentRange>,
+}
+
 #[derive(Clone)]
 pub(crate) struct ReviewTarget {
     pub(crate) consistency: bool,
     pub(crate) work_id: String,
     pub(crate) branch_id: String,
-    pub(crate) body_revision: String,
-    pub(crate) selection: Option<Vec<CommentRange>>,
+    pub(crate) selection: Option<Selected>,
     pub(crate) lenses: Vec<ReviewCriterion>,
     pub(crate) discussion: Option<Arc<Discussion>>,
     /// A run that carries on from one that stopped keeps no second comment on a quote already

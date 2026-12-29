@@ -16,6 +16,7 @@ import { cellLines } from './cell-lines';
 import { Details, DetailsContent, DetailsSummary } from './details-node';
 import { DrawnBlock, type DrawnBlockOptions } from './drawn-node';
 import { TableBlock, tablePlugin } from './table-tools';
+import { markedBy } from './typed-marks';
 
 const ID = { default: null, rendered: false };
 
@@ -129,7 +130,7 @@ export function richExtensions(drawers: DrawnBlockOptions['drawers'] = {}): AnyE
     TableRow,
     TableHeader,
     TableCell,
-    Strike,
+    markedBy(Strike, '~~'),
     InlineCode,
     QuietLink,
   ];

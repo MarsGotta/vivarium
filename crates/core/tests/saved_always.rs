@@ -318,3 +318,99 @@ fn a_file_with_an_empty_item_opens_as_a_list_and_keeps_its_bytes() -> Result<(),
     assert_eq!(document.compose(&held)?.source(), source);
     Ok(())
 }
+
+/// What a stretch of a paragraph may say, with spaces and signs at its edges.
+const STRETCHES: [&str; 14] = [
+    "frase ",
+    " frase",
+    " frase ",
+    " ",
+    "Nora",
+    ", dijo",
+    "¿Vienes?",
+    "—No",
+    "«sí»",
+    "a",
+    "*",
+    "dos  ",
+    "_uno_",
+    "3 * 4",
+];
+
+fn stretch(dice: &mut Dice) -> Run {
+    let mut run = Run::plain(STRETCHES[dice.roll(STRETCHES.len())]);
+    run.bold = dice.roll(3) == 0;
+    run.italic = dice.roll(3) == 0;
+    run.strike = dice.roll(9) == 0;
+    run.code = dice.roll(12) == 0;
+    if dice.roll(12) == 0 {
+        run.link = Some("https://faro.test".to_owned());
+    }
+    run
+}
+
+fn said(runs: &[Run]) -> String {
+    runs.iter().map(|run| run.text.as_str()).collect()
+}
+
+/// The paragraph as it reads back after `runs` are saved in place of `Antes.` or as a new one.
+fn read_back(runs: &[Run], id: Option<&str>) -> Result<Vec<Run>, String> {
+    let document = Document::parse(SOURCE.to_owned());
+    let edit = Edit::Paragraph {
+        id: id.unwrap_or("new").to_owned(),
+        runs: runs.to_vec(),
+    };
+    let saved = document
+        .compose(&[edit])
+        .map_err(|error| format!("{error}: {runs:?}"))?;
+    let body = saved.source().split("---\n\n").nth(1).unwrap_or_default();
+    let line = body.split("\n\n").next().unwrap_or_default();
+    Ok(vivarium_core::parse_runs(line.trim_end_matches('\n')))
+}
+
+#[test]
+fn a_paragraph_is_saved_with_all_its_words_wherever_its_marks_begin_and_end() -> Result<(), String>
+{
+    let first = Document::parse(SOURCE.to_owned()).blocks()[0].id.clone();
+    for seed in 1..=20_000 {
+        let mut dice = Dice::new(seed);
+        let runs: Vec<Run> = (0..=dice.roll(4)).map(|_| stretch(&mut dice)).collect();
+        let words = said(&runs);
+        if words.trim() != words || words.trim().is_empty() {
+            continue;
+        }
+        for id in [None, Some(first.as_str())] {
+            assert_eq!(said(&read_back(&runs, id)?), words, "{runs:?}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_mark_that_takes_in_the_space_beside_it_is_saved_on_its_words() -> Result<(), String> {
+    let italic = |text: &str| Run {
+        italic: true,
+        ..Run::plain(text)
+    };
+    let frase = [Run::plain("Una "), italic("frase"), Run::plain(" corta.")];
+    for runs in [
+        vec![Run::plain("Una "), italic("frase "), Run::plain("corta.")],
+        vec![Run::plain("Una"), italic(" frase"), Run::plain(" corta.")],
+        vec![Run::plain("Una"), italic(" frase "), Run::plain("corta.")],
+    ] {
+        assert_eq!(read_back(&runs, None)?, frase);
+    }
+    // A comma glued to the word before goes out of the italics; the rest stays in them.
+    let glued = [
+        Run::plain("Nora"),
+        italic(", la de siempre"),
+        Run::plain("."),
+    ];
+    let kept = [
+        Run::plain("Nora, "),
+        italic("la de siempre"),
+        Run::plain("."),
+    ];
+    assert_eq!(read_back(&glued, None)?, kept);
+    Ok(())
+}

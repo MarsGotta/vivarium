@@ -4,9 +4,11 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use tokio_util::sync::CancellationToken;
-use vivarium_core::{CommentProse, CommentSpan, Document};
+use vivarium_core::{CommentProse, Document};
 
-use crate::comments::{CommentLabel, prose_revision};
+use super::Selected;
+use crate::ai::tools::ProposeComment;
+use crate::comments::{CommentLabel, Place, prose_revision};
 use crate::engine::lock;
 use crate::kit::ReviewCriterion;
 use crate::payload::ReviewStage;
@@ -15,8 +17,8 @@ use crate::settings::Model;
 
 pub(crate) struct Scope {
     pub(in crate::ai) branch: String,
-    selection: Option<Selection>,
-    pub(in crate::ai) consistency_revision: Option<String>,
+    selection: Option<Selected>,
+    pub(in crate::ai) consistency: bool,
     lenses: Vec<ReviewCriterion>,
     pub(in crate::ai) discussion: Option<Arc<super::Discussion>>,
     skip_commented: bool,
@@ -29,11 +31,6 @@ pub(crate) struct Scope {
     pub(in crate::ai) stop: CancellationToken,
 }
 
-struct Selection {
-    body_revision: String,
-    spans: Vec<CommentSpan>,
-}
-
 struct Activity {
     lens: Option<usize>,
     comments: Vec<u32>,
@@ -41,7 +38,8 @@ struct Activity {
     failed: bool,
     /// How many reads of the branch under review were refused.
     refused_reads: u32,
-    pending: Vec<super::super::tools::ProposeComment>,
+    /// What a check found, with where: it is kept once the run is proved clean.
+    pending: Vec<(ProposeComment, Place)>,
     /// The comments it kept, and the open ones that already said what it found.
     found: BTreeSet<String>,
 }
@@ -55,11 +53,8 @@ impl Scope {
         let comments = vec![0; target.lenses.len()];
         Self {
             branch: target.branch_id,
-            consistency_revision: target.consistency.then(|| target.body_revision.clone()),
-            selection: target.selection.map(|ranges| Selection {
-                body_revision: target.body_revision,
-                spans: ranges.into_iter().map(CommentSpan::from).collect(),
-            }),
+            consistency: target.consistency,
+            selection: target.selection,
             lenses: target.lenses,
             discussion: target.discussion,
             skip_commented: target.skip_commented,
@@ -101,10 +96,8 @@ impl Scope {
         }
     }
 
-    pub(in crate::ai) fn selection(&self) -> Option<(&str, &[CommentSpan])> {
-        self.selection
-            .as_ref()
-            .map(|selection| (selection.body_revision.as_str(), selection.spans.as_slice()))
+    pub(in crate::ai) fn selection(&self) -> Option<&Place> {
+        self.selection.as_ref().map(|selection| &selection.place)
     }
 
     pub(in crate::ai) fn skips_commented(&self) -> bool {
@@ -126,28 +119,15 @@ impl Scope {
     }
 
     pub(in crate::ai) fn passage(&self, source: String, verse: bool) -> io::Result<String> {
-        let body = vivarium_core::split(&source).body;
-        if self
-            .consistency_revision
-            .as_ref()
-            .is_some_and(|base| base != &prose_revision(body))
-        {
-            return Err(io::Error::other("the checked branch has changed"));
-        }
-        let Some((body_revision, spans)) = self.selection() else {
-            return Ok(body.to_owned());
+        let Some(selected) = self.selection() else {
+            return Ok(vivarium_core::split(&source).body.to_owned());
         };
-        let missing = || io::Error::other("the selected passage is no longer available");
-        if prose_revision(body) != body_revision {
-            return Err(missing());
-        }
         let document = Document::parse_as(source, verse);
         let prose = CommentProse::new(&document);
-        prose
-            .range(spans)
-            .and_then(|range| prose.quote(range))
-            .map(|quote| quote.quote)
-            .ok_or_else(missing)
+        selected
+            .passage(&prose, &prose_revision(document.body()))
+            .map(|_| selected.words().to_owned())
+            .ok_or_else(|| io::Error::other("the selected passage is no longer available"))
     }
 
     pub(in crate::ai) fn begin_lens(&self, id: &str) -> bool {
@@ -220,16 +200,16 @@ impl Scope {
             && (!activity.read || activity.refused_reads > READ_RETRIES)
     }
 
-    pub(in crate::ai) fn queue(&self, comment: super::super::tools::ProposeComment) -> bool {
+    pub(in crate::ai) fn queue(&self, comment: ProposeComment, place: Place) -> bool {
         let mut activity = lock(&self.activity);
         if !activity.read || self.stop.is_cancelled() {
             return false;
         }
-        activity.pending.push(comment);
+        activity.pending.push((comment, place));
         true
     }
 
-    pub(in crate::ai) fn take_pending(&self) -> Vec<super::super::tools::ProposeComment> {
+    pub(in crate::ai) fn take_pending(&self) -> Vec<(ProposeComment, Place)> {
         std::mem::take(&mut lock(&self.activity).pending)
     }
 
@@ -272,7 +252,7 @@ impl Scope {
 
     /// What the run is asked, around the `material` its message carries.
     pub(super) fn prompt(&self, material: &str) -> String {
-        if self.consistency_revision.is_some() {
+        if self.consistency {
             return self.consistency_prompt(material);
         }
         if self.discussion.is_some() {
@@ -369,7 +349,7 @@ impl Scope {
         let passage = self
             .selection
             .as_ref()
-            .and_then(Selection::instruction)
+            .and_then(Selected::instruction)
             .unwrap_or_else(|| "Review the whole of it.".to_owned());
         format!(
             "{lead}Review Vivarium branch id {branch:?}. {passage}\n\n{material}\n\n\
@@ -412,10 +392,10 @@ impl Scope {
     }
 }
 
-impl Selection {
+impl Selected {
     fn instruction(&self) -> Option<String> {
-        let start = self.spans.first()?;
-        let end = self.spans.last()?;
+        let start = self.ranges.first()?;
+        let end = self.ranges.last()?;
         Some(format!(
             "The author selected from block {:?} at UTF-16 offset {} to block {:?} at offset {}. \
              read_branch returns only that passage. Review and quote only those selected words.",
@@ -438,7 +418,6 @@ mod tests {
                 consistency,
                 work_id: "work".to_owned(),
                 branch_id: "part.md".to_owned(),
-                body_revision: "revision".to_owned(),
                 selection: None,
                 lenses: vec![ReviewCriterion {
                     lens: crate::payload::ReviewLens {

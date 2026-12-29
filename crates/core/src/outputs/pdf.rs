@@ -484,7 +484,7 @@ pub(super) fn block_lines(block: &OutputBlock, indent: f64, pictures: &Pictures)
     match block {
         OutputBlock::Picture { path, alt } => picture_lines(path, alt, indent, pictures),
         OutputBlock::Chart(text) => chart_lines(text, indent),
-        OutputBlock::Rule => vec![rule_line()],
+        OutputBlock::Stars | OutputBlock::Rule => vec![rule_line()],
         OutputBlock::Paragraph(runs) => paragraph_lines(runs, indent, 0.0),
         OutputBlock::Heading { runs, .. } => paragraph_lines(&bold_runs(runs), indent, 0.0),
         OutputBlock::Quote(blocks) => quote_lines(blocks, indent, pictures),

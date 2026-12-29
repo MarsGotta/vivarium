@@ -1994,6 +1994,10 @@ records: RootRecordEdit[],
  */
 aliases: string[],
 /**
+ * Aliases she took off this root; another root that has the same one keeps it.
+ */
+dropped?: string[],
+/**
  * Whether the author created the root with what the AI proposed in the form, so saving it also stamps `verified:` that day.
  */
 confirm?: boolean, }

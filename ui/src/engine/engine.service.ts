@@ -347,6 +347,9 @@ export class Engine {
   readonly answerPrepareTeam = client.answerPrepareTeam;
   readonly onPrepareTeamAnswer = client.onPrepareTeamAnswer;
   readonly showMainWindow = client.showMainWindow;
+  readonly screenScale = client.screenScale;
+  readonly onScreenScale = client.onScreenScale;
+  readonly holdWindowZoom = client.holdWindowZoom;
   readonly setBranchPlanned = client.setBranchPlanned;
   readonly branchPointOfView = client.branchPointOfView;
   readonly setBranchPointOfView = client.setBranchPointOfView;

@@ -51,7 +51,12 @@ post '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":
 session=$(/usr/bin/sed -n 's/^mcp-session-id: *//p' "$here/headers" | /usr/bin/tr -d '\r')
 post '{"jsonrpc":"2.0","method":"notifications/initialized"}' > /dev/null
 post '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' > "$here/tools"
-if [ -f "$here/call" ]; then while IFS= read -r line || [ -n "$line" ]; do post "$line" > "$here/called"; done < "$here/call"; fi
+if [ -f "$here/started" ]; then /bin/cat "$here/started"; fi
+if [ -f "$here/call" ]; then while IFS= read -r line || [ -n "$line" ]; do
+  # A line that says so has the run wait where it is until it is let go.
+  if [ "$line" = hold ]; then : > "$here/held"; while [ ! -f "$here/go" ]; do /bin/sleep 0.05; done; continue; fi
+  post "$line" > "$here/called"
+done < "$here/call"; fi
 if [ -f "$here/touch" ]; then echo 'changed by the run' >> "$(/bin/cat "$here/touch")"; /bin/sleep 5; fi
 /bin/cat "$here/events"
 : > "$here/done"
@@ -573,7 +578,6 @@ fn what_is_asked_after_a_rejection_and_the_reads_of_every_run_name_only_their_ow
     let made = test_runs::Made {
         base: &base,
         branch: PART_2,
-        revision: String::new(),
         comment: &comment,
         files: Vec::new(),
         document: String::new(),

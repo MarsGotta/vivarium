@@ -47,7 +47,6 @@ fn review_target(branch: &str) -> review::ReviewTarget {
         consistency: false,
         work_id: String::new(),
         branch_id: branch.to_owned(),
-        body_revision: String::new(),
         selection: None,
         lenses: Vec::new(),
         discussion: None,
@@ -78,11 +77,10 @@ fn chatting(base: Vivarium, branch: &str, drafting: bool, prepare: bool) -> Opti
 fn editorial(
     base: &Vivarium,
     branch: &str,
-    (comment, revision): (&crate::comments::Comment, String),
+    comment: &crate::comments::Comment,
 ) -> Option<Vec<(&'static str, Vivarium)>> {
     let mut consistency = review_target(branch);
     consistency.consistency = true;
-    consistency.body_revision = revision;
     let mut discussion = review_target(branch);
     discussion.discussion = Some(Arc::new(review::Discussion::new(
         comment.clone(),
@@ -182,8 +180,6 @@ pub(crate) struct Made<'a> {
     pub(crate) base: &'a Vivarium,
     /// The part every run is about.
     pub(crate) branch: &'a str,
-    /// The saved body of that part, as a continuity check keeps it.
-    pub(crate) revision: String,
     /// The comment a reply is about.
     pub(crate) comment: &'a crate::comments::Comment,
     /// The files a bring-in reads.
@@ -194,7 +190,7 @@ pub(crate) struct Made<'a> {
 
 /// One server of each kind of run, each with nothing read yet.
 pub(crate) fn all(made: Made<'_>) -> Option<Vec<(&'static str, Vivarium)>> {
-    let mut runs = editorial(made.base, made.branch, (made.comment, made.revision))?;
+    let mut runs = editorial(made.base, made.branch, made.comment)?;
     runs.extend(proposing(made.base, made.branch, made.files)?);
     let example = Ask::Example {
         block: 1,

@@ -205,13 +205,9 @@ fn comment() -> Result<crate::comments::Comment, serde_json::Error> {
 fn servers(run: &Run) -> Result<Vec<(&'static str, Vivarium)>, Box<dyn std::error::Error>> {
     let base = run.tools().ok_or("no tools")?;
     let comment = comment()?;
-    // A continuity check is of one saved body of the part.
-    let source = fs::read_to_string(run.space.path().join(WORK).join(LONG))?;
-    let revision = crate::comments::prose_revision(vivarium_core::split(&source).body);
     test_runs::all(Made {
         base: &base,
         branch: LONG,
-        revision,
         comment: &comment,
         files: vec![("bible/notas.md".to_owned(), "unrecognized")],
         document: "**Nora.** La marea.\n\nUn párrafo sin marca sobre la marea.\n\n".repeat(600),

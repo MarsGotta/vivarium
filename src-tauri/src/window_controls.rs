@@ -29,9 +29,23 @@ const FIRST_CENTRE: f64 = 24.0;
 const SPACING: f64 = 20.0;
 
 /// The centre the drawing gives the button at `index` (0 close, 1 minimise, 2 zoom), from the top left of the
-/// window's content.
-pub(crate) fn drawn_centre(index: usize) -> (f64, f64) {
-    (FIRST_CENTRE + index as f64 * SPACING, LINE)
+/// window's content. The bar grows with the window's zoom and the line with it; the buttons are the system's, and neither grow
+/// nor move sideways.
+pub(crate) fn drawn_centre(index: usize, zoom: f64) -> (f64, f64) {
+    (FIRST_CENTRE + index as f64 * SPACING, LINE * zoom)
+}
+
+/// The window is drawn at `zoom` now: its buttons go to the line of its bar.
+pub(crate) fn zoomed<R: Runtime>(window: &Window<R>, zoom: f64) {
+    let target = window.clone();
+    let _ = window.run_on_main_thread(move || {
+        #[cfg(target_os = "macos")]
+        if let Ok(ns_window) = target.ns_window() {
+            mac::zoomed(ns_window.cast(), zoom);
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = (target, zoom);
+    });
 }
 
 /// One button's frame, in points from the top left of the window's content.
@@ -151,6 +165,8 @@ mod mac {
     }
 
     thread_local! {
+        /// The zoom of each window, by its address: the buttons are placed from the system's notices too, which carry no more.
+        static ZOOMS: std::cell::RefCell<std::collections::HashMap<usize, f64>> = Default::default();
         /// Placing the buttons moves them, which says so to the watchers; those must not place them again.
         static PLACING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     }
@@ -200,6 +216,15 @@ mod mac {
         }
     }
 
+    pub(super) fn zoomed(window: *mut AnyObject, zoom: f64) {
+        ZOOMS.with_borrow_mut(|zooms| zooms.insert(window as usize, zoom));
+        place(window);
+    }
+
+    fn zoom_of(window: *mut AnyObject) -> f64 {
+        ZOOMS.with_borrow(|zooms| zooms.get(&(window as usize)).copied().unwrap_or(1.0))
+    }
+
     pub(super) fn place(window: *mut AnyObject) {
         if PLACING.with(std::cell::Cell::get) {
             return;
@@ -210,7 +235,7 @@ mod mac {
     }
 
     /// Makes the container of the title bar as high as the drawn one.
-    unsafe fn raise_bar(container: *mut AnyObject) {
+    unsafe fn raise_bar(container: *mut AnyObject, high: f64) {
         unsafe {
             if container.is_null() {
                 return;
@@ -221,8 +246,8 @@ mod mac {
             }
             let outer_bounds: NSRect = msg_send![outer, bounds];
             let mut frame: NSRect = msg_send![container, frame];
-            frame.size.height = BAR_HEIGHT;
-            frame.origin.y = outer_bounds.size.height - BAR_HEIGHT;
+            frame.size.height = high;
+            frame.origin.y = outer_bounds.size.height - high;
             let _: () = msg_send![container, setFrame: frame];
         }
     }
@@ -244,10 +269,11 @@ mod mac {
             let Some(content) = content_bounds(window) else {
                 return;
             };
-            raise_bar(msg_send![strip, superview]);
+            let drawn = zoom_of(window);
+            raise_bar(msg_send![strip, superview], BAR_HEIGHT * drawn);
             let height = content.size.height;
             for (index, view) in [close, minimize, zoom].into_iter().enumerate() {
-                let (x, from_top) = drawn_centre(index);
+                let (x, from_top) = drawn_centre(index, drawn);
                 let centre_in_window = NSPoint::new(x, height - from_top);
                 let nil: *mut AnyObject = std::ptr::null_mut();
                 let centre: NSPoint =
@@ -324,7 +350,8 @@ mod tests {
             "the lights are drawn 14 before the bar's first control"
         );
         for (index, expected) in [24.0, 44.0, 64.0].into_iter().enumerate() {
-            assert_eq!(drawn_centre(index), (expected, 26.0));
+            assert_eq!(drawn_centre(index, 1.0), (expected, 26.0));
+            assert_eq!(drawn_centre(index, 1.5), (expected, 39.0));
         }
     }
 }
