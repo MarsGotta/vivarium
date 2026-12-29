@@ -1,6 +1,7 @@
 // The work's documents as views (P19): the Escaleta, the Semilla, the Tono, Dónde estamos and the practice guide. Each is plain
 // Markdown that the view only reads; «Texto» opens the same file in the writing screen, and the few changes a view makes are edits of
 // the author's own paragraph through the engine's store.
+import { useNamedEarly } from '../discoveries/named-early';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 import { Alert } from 'react-native';
@@ -14,6 +15,7 @@ import { Semilla } from '../docs/semilla';
 import { Tono } from '../docs/tono';
 import { useDocView } from '../lib/use-doc';
 import { useRead } from '../lib/use-read';
+import { useNarrative } from '../lib/use-narrative';
 import { useSpace } from '../lib/space-context';
 import { nowSeconds, zoneSeconds } from '../model/clock';
 import { tabs } from '../model/copy';
@@ -46,14 +48,15 @@ export function Document() {
   const { current, reading } = useSpace();
   const work = params.work ?? current?.id ?? '';
   const back = backOf(kind);
+  const view = reading?.views[work] ?? null;
   const frame = {
     testID: `doc-${kind}`,
-    title: docTitle[kind],
+    // The order is called as the work calls it: «Índice» in one, «Escaleta» in another.
+    title: view?.documents.find((item) => item.kind === kind)?.name ?? docTitle[kind],
     back: { label: back.label, onPress: () => goBack(back.route) },
     onText: () => openText(kind, work),
     places: kind !== 'guide',
   };
-  const view = reading?.views[work] ?? null;
   const author = reading?.author ?? '';
   if (kind === 'whereWeAre') return <WhereDocument frame={frame} work={work} view={view} />;
   return <ReadDocument kind={kind} frame={frame} work={work} view={view} author={author} initialMode={params.mode === 'tablero' ? 'tablero' : 'recorrido'} />;
@@ -107,6 +110,7 @@ function ReadDocument({ kind, frame, work, view, author, initialMode }: { kind: 
 
 function Body({ kind, data, work, view, author, now, savedAt, act }: { kind: Exclude<DocKind, 'whereWeAre' | 'outline'>; data: DocumentViewData; work: string; view: WorkView | null; author: string; now: number; savedAt: number; act: (action: never) => void }) {
   const doc = data.view;
+  const narrative = useNarrative(work);
   const decide = (blockId: string) => act({ kind: 'decide', blockId } as never);
   const discard = (blockId: string) =>
     Alert.alert(es.docViews.discardQuestion, es.docViews.discardBody, [
@@ -114,7 +118,7 @@ function Body({ kind, data, work, view, author, now, savedAt, act }: { kind: Exc
       { text: es.docViews.discardConfirm, style: 'destructive', onPress: () => act({ kind: 'discard', blockId } as never) },
     ]);
   if (kind === 'zeed' && doc.kind === 'zeed') {
-    const model = zeedModel(doc.zeed, savedAt, now);
+    const model = zeedModel(doc.zeed, savedAt, now, narrative ? undefined : { title: view?.title ?? '' });
     return <Semilla model={model} onDecide={decide} onDiscard={discard} onOpen={(to) => router.push({ pathname: '/documento', params: { doc: to, work } })} />;
   }
   if (kind === 'tone' && doc.kind === 'tone') {
@@ -130,6 +134,7 @@ function WhereDocument({ frame, work, view }: { frame: Frame; work: string; view
   const { space, current } = useSpace();
   const read = useRead<WhereWeAreView>(space && work ? () => JSON.parse(space.whereWeAreView(work, nowSeconds(), zoneSeconds())) as WhereWeAreView : null, [space, work]);
   const { reload } = read;
+  const early = useNamedEarly(work, null, read.value);
   const model = useMemo(
     () => (read.value && view ? whereModel(read.value, unitOf(view) ?? undefined, current?.title ?? view.title, (place) => placeName(place, { nodes: view.nodes, documents: view.documents })) : null),
     [read.value, view, current?.title],
@@ -139,6 +144,7 @@ function WhereDocument({ frame, work, view }: { frame: Frame; work: string; view
       {model ? (
         <Donde
           model={model}
+          early={early}
           onWrite={(id) => {
             const node = view?.nodes.find((found) => found.id === id);
             openPart(work, id, node?.label ?? '');

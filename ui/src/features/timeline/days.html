@@ -1,6 +1,6 @@
 <div class="days">
   <h1>{{ copy.title }}</h1>
-  <p class="vv-meta intro">{{ copy.days.intro }}</p>
+  <p class="vv-meta intro">{{ view().threads.length ? copy.days.intro : copy.days.introDates }}</p>
   @if (layout().dated) {
     <div #axis class="wrap" role="group" [attr.aria-label]="copy.days.axis">
       <div class="ticks">

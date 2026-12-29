@@ -63,7 +63,7 @@ function Example({ example, year, onRemove, onReplace, onKeep, onSentence }: { e
   return (
     <View style={{ marginBottom: 8, padding: 12, borderRadius: 12, backgroundColor: p.mossWash }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-        <Text style={[prose(), { flex: 1, fontSize: 15, lineHeight: 22, color: p.ink }]}>{example.text}</Text>
+        <Text style={[prose(false), { flex: 1, fontSize: 15, lineHeight: 22, color: p.ink }]}>{example.text}</Text>
         <IconButton name="x" label={copy.removePassage} color={p.ink3} onPress={onRemove} testID="example-remove" />
       </View>
       {example.at && !moved ? (
@@ -88,7 +88,7 @@ function Found({ sentence, query, onPick }: { sentence: VoiceSentence; query: st
   const parts = matched(sentence.text, query);
   return (
     <Pressable accessibilityRole="button" onPress={onPick} testID="passage-found" style={{ minHeight: 44, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: p.line }}>
-      <Text style={[prose(), { fontSize: 15, lineHeight: 22, color: p.ink }]}>
+      <Text style={[prose(false), { fontSize: 15, lineHeight: 22, color: p.ink }]}>
         {parts.before}
         <Text style={{ fontWeight: '700' }}>{parts.match}</Text>
         {parts.after}
@@ -185,7 +185,7 @@ function Name({ item, onName }: { item: VoiceTrait | null; onName: (name: string
       autoFocus={!item}
       multiline
       submitBehavior="blurAndSubmit"
-      style={[prose(), { marginHorizontal: 4, fontSize: 26, lineHeight: 32, color: p.ink, padding: 0 }]}
+      style={[prose(true, 26), { marginHorizontal: 4, fontSize: 26, lineHeight: 32, color: p.ink, padding: 0 }]}
     />
   );
 }

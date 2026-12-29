@@ -1,10 +1,11 @@
 // Approving a part and the second reading before it (P23): another model reads the part without knowing how it was written and leaves comments only. Re-exported by `es.ts`.
 import type { ByGender } from './gender';
+import { say } from './words';
 
 export const secondReadingCopy = {
   secondReading: {
     setting: 'Segunda lectura antes de aprobar',
-    settingHint: 'Otro modelo lee la parte sin saber cómo se escribió. Solo deja comentarios; el texto sigue siendo tuyo.',
+    get settingHint() { return say('Otro modelo lee [=unit:el|la] {=unit} sin saber cómo se escribió. Solo deja comentarios; el texto sigue siendo tuyo.'); },
     settingFailed: 'No se ha podido guardar el ajuste. Puedes volver a intentarlo.',
     region: 'Segunda lectura',
     /** The part as a sentence names it: «la parte (III)», or by its own title, «la parte «La carta»». */

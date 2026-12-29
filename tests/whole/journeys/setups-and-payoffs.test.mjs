@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
+import { giveViews } from '../support/space.mjs';
 import { waitForText } from '../support/claude-review.mjs';
 import { accept, publish, withClose } from '../support/cycle-close.mjs';
 import { openPart2, pressReview } from '../support/publish.mjs';
@@ -43,7 +44,9 @@ test('setups-3 · an object that pays off in one scene is found like a thread', 
   }));
 
 test('setups-4 · Cronología marks the thread span and its card says the gap with the sentence and the place', () =>
-  inFunction(async (browser) => {
+  inFunction(async (browser, space) => {
+    // E161: Cronología is offered once something has a date.
+    giveViews(space);
     await openWork(browser);
     await openView(browser, 'Cronología');
     await eventually(() => browser.execute(() => document.querySelectorAll('vv-timeline .vv-thread').length), (count) => count > 0, { message: 'the thread spans' });

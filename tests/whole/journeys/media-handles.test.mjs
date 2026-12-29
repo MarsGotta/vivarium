@@ -9,7 +9,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
 import { dragGripTo, handleState, hoverBlock } from '../support/blocks.mjs';
 import { pngBase64 } from '../support/media.mjs';
-import { NORA, ROOTS, openRoot } from '../support/roots.mjs';
+import { NORA, ROOTS, belowHeader, openRoot } from '../support/roots.mjs';
 import { makeSpace, removeSpace, text } from '../support/space.mjs';
 import { eventually, openWork, page, waitForLibrary } from '../support/ui.mjs';
 
@@ -62,9 +62,10 @@ test('media-16 · a picture has the blocks\' handle, and dragging its grip moves
     const moved = await eventually(() => blocks(browser), (now) => now.indexOf('media') < at, { message: 'the picture moved up' });
     assert.ok(moved.indexOf('media') < at);
     const saved = await eventually(() => readFileSync(file, 'utf8'), (now) => now !== before, { timeout: 12_000, message: 'the root saved' });
-    const lines = saved.split('\n\n');
-    assert.deepEqual([...lines].sort(), [...before.split('\n\n')].sort(), 'the same blocks, byte for byte, in another order');
-    assert.ok(lines.indexOf('![Nora en la ventana](nora-vance.assets/ventana.png)') < before.split('\n\n').indexOf('![Nora en la ventana](nora-vance.assets/ventana.png)'));
+    // The header is turned into the new format by the first change; the blocks are the text below it.
+    const lines = belowHeader(saved).split('\n\n');
+    assert.deepEqual([...lines].sort(), belowHeader(before).split('\n\n').sort(), 'the same blocks, byte for byte, in another order');
+    assert.ok(lines.indexOf('![Nora en la ventana](nora-vance.assets/ventana.png)') < belowHeader(before).split('\n\n').indexOf('![Nora en la ventana](nora-vance.assets/ventana.png)'));
   }));
 
 test('media-16 · «+» opens the «/» menu with «Imagen» in a root, and files dropped from Finder still arrive as blocks', () =>

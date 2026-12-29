@@ -1,0 +1,51 @@
+:host {
+  display: block;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--vv-ink-2);
+}
+
+p {
+  margin: 0 0 8px;
+}
+
+.code {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--vv-panel);
+}
+
+.code strong {
+  flex: 1;
+  font-size: 24px;
+  line-height: 32px;
+  letter-spacing: 0.1em;
+  color: var(--vv-ink);
+  user-select: text;
+}
+
+ol {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+
+.waiting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.waiting ki-button {
+  margin-left: auto;
+}
+
+.ended b {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 15px;
+  color: var(--vv-ink);
+}

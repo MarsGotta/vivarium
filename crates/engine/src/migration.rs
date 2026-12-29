@@ -13,6 +13,7 @@ mod space_plan;
 mod units;
 mod view;
 
+use crate::trouble_log::Heeded;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -116,7 +117,9 @@ pub(crate) fn refresh_map(store: &mut Store, space: &Path) -> bool {
                 && store.create(&path, text.as_bytes()).is_ok()
         }
         (None, Some(held)) => {
-            let _ = store.remove(&path, &store::hash(&held));
+            store
+                .remove(&path, &store::hash(&held))
+                .noted("conversion", "file-not-removed");
             let _ = path.parent().map(store::remove_empty_dir);
             false
         }

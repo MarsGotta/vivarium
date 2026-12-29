@@ -11,8 +11,8 @@ export const blocksCopy = {
     remove: 'Eliminar',
     turnInto: 'Convertir en',
     comment: 'Comentar',
-    // Said on the entries that do not apply to a block the editor shows as it is and never rewrites.
-    fixed: 'Este bloque se conserva tal cual: se puede mover, pero no copiar ni eliminar.',
+    onlyMe: 'Solo para mí',
+    goesOut: 'Que salga',
     // Said where the handle would be, while the text is protected.
     protectedLine: 'El texto está protegido: desbloquéalo para mover o cambiar bloques.',
     selected: 'Bloque seleccionado',

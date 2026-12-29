@@ -8,6 +8,11 @@
 
 mod blocks;
 mod front;
+mod items;
+mod kept;
+mod place;
+
+pub use place::Placed;
 
 use std::ops::Range;
 
@@ -52,6 +57,8 @@ pub struct Joined {
     pieces: Vec<Piece>,
     /// The last line of the text does not end, as neither side's change says otherwise.
     open_end: bool,
+    /// How many of the passages are in the front matter, which holds one value of each.
+    in_front: usize,
 }
 
 impl Joined {
@@ -61,6 +68,12 @@ impl Joined {
         self.passages()
             .is_empty()
             .then(|| self.settled(JoinSide::Ours))
+    }
+
+    /// Whether taking both sides really keeps both: the front matter holds one value of each property.
+    #[must_use]
+    pub fn keeps_both(&self) -> bool {
+        self.in_front == 0
     }
 
     /// The passages both sides changed, in the order of the text.
@@ -78,7 +91,7 @@ impl Joined {
     /// The joined text with what `side` says in the passages both changed. Everything else stays from both.
     #[must_use]
     pub fn settled(&self, side: JoinSide) -> String {
-        let mut text: String = self
+        let text: String = self
             .pieces
             .iter()
             .map(|piece| match (piece, side) {
@@ -87,6 +100,31 @@ impl Joined {
                 (Piece::Both(passage), JoinSide::Theirs) => &passage.theirs,
             })
             .collect();
+        self.ended(text)
+    }
+
+    /// The joined text with both versions of each passage, the first side's and then the other's. The front matter holds one value
+    /// of each thing, so there the first side's stays.
+    #[must_use]
+    pub fn settled_both(&self) -> String {
+        let mut passage_at = 0;
+        let mut text = String::new();
+        for piece in &self.pieces {
+            match piece {
+                Piece::Same(same) => text.push_str(same),
+                Piece::Both(passage) => {
+                    text.push_str(&passage.ours);
+                    if passage_at >= self.in_front {
+                        push_after(&mut text, &passage.theirs);
+                    }
+                    passage_at += 1;
+                }
+            }
+        }
+        self.ended(text)
+    }
+
+    fn ended(&self, mut text: String) -> String {
         if self.open_end {
             let kept = without_line_end(&text).len();
             text.truncate(kept);
@@ -95,14 +133,61 @@ impl Joined {
     }
 }
 
+/// Puts `next` after what is there, with a blank line between.
+fn push_after(text: &mut String, next: &str) {
+    if next.trim().is_empty() {
+        return;
+    }
+    if !text.is_empty() && !text.ends_with("\n\n") {
+        text.push_str(line_end(text));
+    }
+    text.push_str(next);
+}
+
 /// Joins `ours` and `theirs`, both changed from `base`.
 #[must_use]
 pub fn join_texts(base: &str, ours: &str, theirs: &str) -> Joined {
+    join(base, ours, theirs, false)
+}
+
+/// As [`join_texts`], with the lists of the front matter joined thing by thing: a root's or a template's properties, its
+/// connections and its sources.
+#[must_use]
+pub fn join_by_property(base: &str, ours: &str, theirs: &str) -> Joined {
+    join(base, ours, theirs, true)
+}
+
+/// What one version of a file said, under the name its history knows it by.
+pub type Past = (String, String);
+
+/// The version two sides really start from, when one of them already holds a later one of the other's than `base`: what a device
+/// took in by another way is not its own news again. Each side gives its text and what the file said in its versions since
+/// `base`, newest first. None when neither holds anything of the other's.
+#[must_use]
+pub fn later_base<'a>(base: &str, [a, b]: [(&str, &'a [Past]); 2]) -> Option<&'a Past> {
+    let held = |text: &str, past: &str| {
+        let whole = || join_by_property(base, text, past).whole();
+        past != base && (text == past || whole().as_deref() == Some(text))
+    };
+    let of_b = b.1.iter().find(|(_, past)| held(a.0, past));
+    of_b.or_else(|| a.1.iter().find(|(_, past)| held(b.0, past)))
+}
+
+fn join(base: &str, ours: &str, theirs: &str, by_items: bool) -> Joined {
     let open_end =
         pick(ends(base), ends(ours), ends(theirs)).is_some_and(|ends| ends == Some(false));
     let (base, ours, theirs) = (closed(base), closed(ours), closed(theirs));
     let (b, o, t) = (split(&base), split(&ours), split(&theirs));
-    let mut pieces = front::join((b.bom, b.front), (o.bom, o.front), (t.bom, t.front));
+    let mut pieces = front::join(
+        (b.bom, b.front),
+        (o.bom, o.front),
+        (t.bom, t.front),
+        by_items,
+    );
+    let in_front = pieces
+        .iter()
+        .filter(|piece| matches!(piece, Piece::Both(_)))
+        .count();
     pieces.extend(join_body([
         &lines_of(b.body),
         &lines_of(o.body),
@@ -111,6 +196,7 @@ pub fn join_texts(base: &str, ours: &str, theirs: &str) -> Joined {
     Joined {
         pieces: tidy(pieces),
         open_end,
+        in_front,
     }
 }
 
@@ -136,6 +222,7 @@ pub fn compare_texts(ours: &str, theirs: &str) -> Joined {
     Joined {
         pieces: tidy(pieces),
         open_end,
+        in_front: 0,
     }
 }
 

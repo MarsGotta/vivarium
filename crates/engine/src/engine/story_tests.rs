@@ -275,7 +275,7 @@ fn the_tone_carries_the_position_of_each_dial_it_writes() -> Test {
 fn knowledge_tells_a_draft_from_a_published_branch_and_refuses_both_arguments() -> Test {
     let run = story()?;
     let secret = ask(&run, "read_knowledge", json!({"root": KNOWN}))?;
-    let knows = &secret["scopes"][0]["knows"];
+    let knows = &secret["scopes"][0]["knownBy"];
     assert_eq!(one(knows, "name", "Nora")["onlyInDraft"], false);
     assert_eq!(one(knows, "name", "Iris")["onlyInDraft"], true);
     let at = ask(&run, "read_knowledge", json!({"branch": PART_2}))?;

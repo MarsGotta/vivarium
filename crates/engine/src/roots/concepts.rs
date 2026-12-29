@@ -2,7 +2,9 @@ use std::path::{Component, Path, PathBuf};
 use std::{fs, io};
 
 use serde::Serialize;
-use vivarium_core::{Document, RootHeader, alias_in_name, field, normalize_name, quote, split};
+use vivarium_core::{
+    Document, RootHeader, alias_in_name, convert_root, field, normalize_name, quote, split,
+};
 
 use super::{RootFault, RootMedia};
 use crate::engine::{blocks_of, edit, refused};
@@ -46,6 +48,8 @@ pub(crate) struct OpenRoot {
     document: Document,
     revision: String,
     invalid_utf8: bool,
+    /// Whether the next save that changes something turns the old fields into properties.
+    pub(crate) convert_on_save: bool,
 }
 
 impl OpenRoot {
@@ -75,6 +79,7 @@ impl OpenRoot {
             document: Document::parse(text.into_owned()),
             revision: store::hash(bytes),
             invalid_utf8,
+            convert_on_save: false,
         }
     }
 
@@ -93,6 +98,11 @@ impl OpenRoot {
         &self.revision
     }
 
+    /// Whether its next save turns its old fields.
+    pub(crate) fn converts(&self) -> bool {
+        self.convert_on_save
+    }
+
     pub(crate) fn source(&self) -> &str {
         self.document.source()
     }
@@ -100,7 +110,8 @@ impl OpenRoot {
     /// What the root says, for the search of the work: its summary, the state its header gives and each value of its
     /// card as words. A value the card takes from the text's own data sheet is left to the text.
     pub(crate) fn searched(&self, types: &[RootType]) -> Searched<'_> {
-        let header = self.header();
+        let front = super::seen(self.document.front());
+        let header = self.header_of(&front);
         let mut summary = summary(&self.id, header.as_ref(), types, self.revision.clone());
         if summary.malformed {
             summary.name = named(&summary.name, self.document.source());
@@ -141,7 +152,16 @@ impl OpenRoot {
     }
 
     pub(crate) fn view(&self, types: &[RootType]) -> RootView {
-        let header = self.header();
+        self.view_of(types, super::seen(self.document.front()))
+    }
+
+    /// The card as it reads at one branch: each field with what holds there.
+    pub(crate) fn view_at(&self, types: &[RootType], telling: &super::Telling<'_>) -> RootView {
+        self.view_of(types, telling.seen(&self.id, self.document.front()))
+    }
+
+    fn view_of(&self, types: &[RootType], front: std::borrow::Cow<'_, str>) -> RootView {
+        let header = self.header_of(&front);
         let mut summary = summary(&self.id, header.as_ref(), types, self.revision.clone());
         if summary.malformed {
             summary.name = named(&summary.name, self.document.source());
@@ -226,6 +246,12 @@ impl OpenRoot {
     fn header(&self) -> Option<RootHeader<'_>> {
         (!self.invalid_utf8)
             .then(|| RootHeader::read(self.document.front()))
+            .flatten()
+    }
+
+    fn header_of<'a>(&self, front: &'a str) -> Option<RootHeader<'a>> {
+        (!self.invalid_utf8)
+            .then(|| RootHeader::read(front))
             .flatten()
     }
 
@@ -345,6 +371,26 @@ impl OpenRoot {
         changes: RootEdits,
         confirmed: Option<&str>,
     ) -> Result<RootView, EngineError> {
+        let path = self.unchanged_path(base)?;
+        let mut composed = self.compose(types, changes)?;
+        if let Some(day) = confirmed {
+            composed = stamped(composed, day);
+        }
+        if composed.source() != self.document.source() {
+            if self.convert_on_save {
+                composed = converted(composed, types);
+            }
+            store
+                .write(&path, composed.source().as_bytes(), base)
+                .map_err(refused)?;
+            self.revision = store::hash(composed.source().as_bytes());
+        }
+        self.document = composed;
+        Ok(self.view(types))
+    }
+
+    /// Where the root's file is, when it is still the one the author saw.
+    fn unchanged_path(&self, base: &str) -> Result<PathBuf, EngineError> {
         let path = root_path(&self.work, &self.id).map_err(|error| match error {
             EngineError::NotFound(_) => EngineError::ExternalEditConflict,
             other => other,
@@ -353,21 +399,7 @@ impl OpenRoot {
         if self.revision != base || store::hash(&bytes) != base {
             return Err(EngineError::ExternalEditConflict);
         }
-        let mut composed = self.compose(types, changes)?;
-        let stamped = confirmed.and_then(|day| {
-            RootHeader::read(composed.front()).and_then(|header| header.with_verified(day))
-        });
-        if let Some(front) = stamped {
-            composed = composed.with_front(&front);
-        }
-        if composed.source() != self.document.source() {
-            store
-                .write(&path, composed.source().as_bytes(), base)
-                .map_err(refused)?;
-            self.revision = store::hash(composed.source().as_bytes());
-        }
-        self.document = composed;
-        Ok(self.view(types))
+        Ok(path)
     }
 
     pub(crate) fn rename(
@@ -385,19 +417,7 @@ impl OpenRoot {
             .header()
             .and_then(|header| header.renamed(name, displayed_name(&self.id, Some(&header))))
             .ok_or_else(unreadable)?;
-        let composed = self.document.clone().with_front(&front);
-        let work = store::Directory::open(&self.work)?;
-        let path = Path::new(&self.id);
-        if base != self.revision || store::hash(&work.read(path)?) != base {
-            return Err(EngineError::ExternalEditConflict);
-        }
-        if composed.source() != self.document.source() {
-            store
-                .write_inside(&work, path, composed.source().as_bytes(), base)
-                .map_err(refused)?;
-            self.revision = store::hash(composed.source().as_bytes());
-        }
-        self.document = composed;
+        self.write_front(store, base, &front)?;
         Ok(self.view(types))
     }
 
@@ -412,8 +432,42 @@ impl OpenRoot {
         if self.invalid_utf8 {
             return Err(unreadable());
         }
-        let front = edit(self.document.front()).ok_or_else(unreadable)?;
-        let composed = self.document.clone().with_front(&front);
+        let front =
+            super::format::edit_front_old(self.document.front(), edit).ok_or_else(unreadable)?;
+        self.write_front(store, base, &front)?;
+        Ok(self.view(types))
+    }
+
+    /// Changes properties or connections, turning the root first when `converts` says so.
+    pub(crate) fn change_properties(
+        &mut self,
+        store: &mut Store,
+        types: &[RootType],
+        base: &str,
+        converts: bool,
+        edit: impl FnOnce(&str) -> Option<String>,
+    ) -> Result<RootView, EngineError> {
+        if self.invalid_utf8 {
+            return Err(unreadable());
+        }
+        if !converts && super::format::old_fields_said(self.document.source()) {
+            let why = "no version could be kept first".to_owned();
+            return Err(EngineError::SaveFailed(why));
+        }
+        let source = super::turned(self.document.source());
+        let front = edit(split(&source).front)
+            .ok_or_else(|| EngineError::Invalid("the change does not apply".to_owned()))?;
+        self.write_front(store, base, &front)?;
+        Ok(self.view(types))
+    }
+
+    fn write_front(
+        &mut self,
+        store: &mut Store,
+        base: &str,
+        front: &str,
+    ) -> Result<(), EngineError> {
+        let composed = self.document.clone().with_front(front);
         let work = store::Directory::open(&self.work)?;
         let path = Path::new(&self.id);
         if base != self.revision || store::hash(&work.read(path)?) != base {
@@ -426,7 +480,7 @@ impl OpenRoot {
             self.revision = store::hash(composed.source().as_bytes());
         }
         self.document = composed;
-        Ok(self.view(types))
+        Ok(())
     }
 
     fn compose(&self, types: &[RootType], changes: RootEdits) -> Result<Document, EngineError> {
@@ -435,12 +489,7 @@ impl OpenRoot {
             .iter()
             .find(|kind| header.text("type") == Some(kind.id.as_str()));
         let home = store::Directory::open(&self.work).ok();
-        let front = edited_header(
-            self.document.front(),
-            kind,
-            &changes,
-            home.as_ref().map(|work| (work, self.id.as_str())),
-        )?;
+        let front = self.composed_front(kind, &changes, home.as_ref())?;
         let composed = if let Some(blocks) = changes.blocks {
             self.document
                 .compose(&blocks.into_iter().map(edit).collect::<Vec<_>>())?
@@ -452,6 +501,50 @@ impl OpenRoot {
             None => composed,
         })
     }
+
+    /// The front matter with the card's edits, on either format.
+    fn composed_front(
+        &self,
+        kind: Option<&RootType>,
+        changes: &RootEdits,
+        home: Option<&store::Directory>,
+    ) -> Result<Option<String>, EngineError> {
+        if changes.fields.is_empty() && changes.aliases.is_empty() && changes.records.is_empty() {
+            return Ok(None);
+        }
+        let home = home.map(|work| (work, self.id.as_str()));
+        let mut failed = None;
+        let front = super::format::edit_front_old(self.document.front(), |seen| {
+            edited_header(seen, kind, changes, home)
+                .map_err(|error| failed = Some(error))
+                .ok()
+                .flatten()
+        });
+        match failed {
+            Some(error) => Err(error),
+            None => front.map(Some).ok_or_else(unreadable),
+        }
+    }
+}
+
+/// The document with the author's confirmation, when its header can take it.
+fn stamped(document: Document, day: &str) -> Document {
+    match RootHeader::read(document.front()).and_then(|header| header.with_verified(day)) {
+        Some(front) => document.with_front(&front),
+        None => document,
+    }
+}
+
+/// The document with its old fields turned into properties. What the work keeps in its notebook
+/// is left as it is.
+fn converted(document: Document, types: &[RootType]) -> Document {
+    let front = document.front();
+    let kind = field(front, "type").unwrap_or_default();
+    if types.iter().any(|one| one.id == kind && one.notebook) {
+        return document;
+    }
+    let turned = convert_root(front, super::old_fields_of(&kind)).front;
+    document.with_front(&turned)
 }
 
 /// The day the author confirmed the root, when they did: what the AI proposed and they accepted.
@@ -544,6 +637,9 @@ fn own_fields(header: &RootHeader<'_>) -> Vec<RootValue> {
                     references: Vec::new(),
                     separator: None,
                     words: Vec::new(),
+                    property: None,
+                    old: None,
+                    holds: None,
                 },
                 values: (!value.is_empty())
                     .then(|| value.to_owned())
@@ -811,9 +907,32 @@ pub(crate) struct RootSource {
     pub(crate) source: String,
     #[serde(skip)]
     aliases: Vec<String>,
+    /// The file with its properties said as the old fields, when it has them.
+    #[serde(skip)]
+    seen: Option<String>,
 }
 
 impl RootSource {
+    pub(crate) fn aliases(&self) -> impl Iterator<Item = &str> {
+        self.aliases.iter().map(String::as_str)
+    }
+
+    /// Turns what is read into what holds at `telling`'s branch.
+    pub(crate) fn tell(&mut self, telling: &super::Telling<'_>) {
+        let parts = split(&self.source);
+        self.seen = Some(format!(
+            "{}{}{}",
+            parts.bom,
+            telling.seen(&self.id, parts.front),
+            parts.body
+        ));
+    }
+
+    /// The text to read from: never the one to write over.
+    pub(crate) fn seen(&self) -> &str {
+        self.seen.as_deref().unwrap_or(&self.source)
+    }
+
     pub(crate) fn summary(&self, header: &RootHeader<'_>) -> RootSummary {
         summary(
             &self.id,
@@ -924,7 +1043,14 @@ pub(crate) fn kept_from_team(work: &store::Directory, id: &str) -> bool {
 }
 
 pub(crate) fn agent_root(work: &store::Directory, id: &str) -> Option<String> {
-    read_root_source(work, &live_id(work, id)?).map(|root| root.source)
+    agent_read(work, id).map(|(_, source)| source)
+}
+
+/// The root that `id` names now, with its file: the two are resolved at once, so that what the file
+/// says relatively is read from where it is.
+pub(crate) fn agent_read(work: &store::Directory, id: &str) -> Option<(String, String)> {
+    let live = live_id(work, id)?;
+    read_root_source(work, &live).map(|root| (live, root.source))
 }
 
 fn read_root_source(work: &store::Directory, id: &str) -> Option<RootSource> {
@@ -942,11 +1068,16 @@ fn read_root_source(work: &store::Directory, id: &str) -> Option<RootSource> {
     }
     let root = summary(id, Some(&header), &[], String::new());
     drop(header);
+    let seen = match super::seen_file(&source) {
+        std::borrow::Cow::Borrowed(_) => None,
+        std::borrow::Cow::Owned(seen) => Some(seen),
+    };
     work.is_current().then_some(RootSource {
         id: root.id,
         name: root.name,
         source,
         aliases: root.aliases,
+        seen,
     })
 }
 
@@ -1025,9 +1156,16 @@ pub(crate) fn catalogue(work: &Path, types: &[RootType]) -> Result<RootCatalogue
         .collect();
     roots.sort_by_cached_key(|root| (root.name.to_lowercase(), root.id.clone()));
     flag_uncounted_aliases(work, types, &mut roots);
+    let groups = groups::catalogue(work, &named)?;
+    let used: Vec<&str> = roots
+        .iter()
+        .map(|root| root.type_id.as_str())
+        .chain(groups.iter().map(|group| group.type_id.as_str()))
+        .collect();
+    let types = crate::templates::offered(work, named, &used);
     Ok(RootCatalogue {
-        groups: groups::catalogue(work, &named)?,
-        types: named,
+        groups,
+        types,
         roots,
     })
 }
@@ -1192,6 +1330,7 @@ pub(crate) fn create_text(
     name: &str,
     text: String,
 ) -> Result<OpenRoot, EngineError> {
+    let text = super::born(kind, &text);
     let directory = store::Directory::open(work)?;
     let folder = groups::folder_for(&directory, kind, group)?;
     let mut candidates = candidates(folder, name)?;
@@ -1204,29 +1343,10 @@ pub(crate) fn create_text(
                     revision: store::hash(text.as_bytes()),
                     document: Document::parse(text.clone()),
                     invalid_utf8: false,
+                    convert_on_save: false,
                 })),
                 Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => None,
                 Err(error) => Some(Err(error.into())),
-            }
-        })
-        .unwrap_or_else(no_filename)
-}
-
-pub(crate) fn preview(
-    work: &Path,
-    kind: &RootType,
-    group: Option<&str>,
-    name: &str,
-) -> Result<String, EngineError> {
-    let directory = store::Directory::open(work)?;
-    let folder = groups::folder_for(&directory, kind, group)?;
-    candidates(folder, name)?
-        .find_map(|id| {
-            let taken = checked_path(work, &id).and_then(|_| Ok(directory.has_name(&id)?));
-            match taken {
-                Ok(true) => None,
-                Ok(false) => Some(Ok(id.to_string_lossy().into_owned())),
-                Err(error) => Some(Err(error)),
             }
         })
         .unwrap_or_else(no_filename)
@@ -1273,8 +1393,13 @@ pub(crate) fn root_slug(name: &str) -> String {
     }
 }
 
-pub(crate) fn proposed_root(kind: &RootType, name: &str, body: &str, date: &str) -> String {
-    let mut document = root_template(kind, name, date, "ai:claude", true);
+pub(crate) fn proposed_root(
+    kind: &RootType,
+    name: &str,
+    body: &str,
+    (date, by): (&str, &str),
+) -> String {
+    let mut document = root_template(kind, name, date, by, true);
     document.push_str(body);
     if !document.ends_with('\n') {
         document.push('\n');
@@ -1625,7 +1750,6 @@ mod tests {
             "El puerto",
             "2026-12-10",
         )?;
-        let next_path = preview(work.path(), kind, None, "El puerto")?;
         let next = create(
             &mut store,
             work.path(),
@@ -1636,7 +1760,6 @@ mod tests {
         )?;
         assert_eq!(first.id, "roots/places/el-puerto.md");
         assert_eq!(next.id, "roots/places/el-puerto-2.md");
-        assert_eq!(next_path, next.id);
         let expected = first.document.source();
         assert_eq!(fs::read_to_string(work.path().join(first.id))?, expected);
         assert!(expected.contains("generated: { by: \"human:author\", at: \"2026-12-10\" }"));

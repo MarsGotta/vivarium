@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use ts_rs::{Config, TS};
+use vivarium_core::material;
 use vivarium_core::{
     Canon, CanonFormat, CanonLine, CanonQuery, CanonScene, canon_lines_of, fold_name, import_canon,
     parse_canon, search_canon, set_canon_attribution, slug,
@@ -44,6 +45,22 @@ pub struct CanonDocument {
     pub scenes: u32,
     /// How many attributions the AI proposed that the author has not decided.
     pub proposed: u32,
+    /// What it is, for a thing of the material: «interview», «transcript», «document», «web», «image».
+    pub kind: Option<String>,
+    /// The day it was added.
+    pub added: Option<String>,
+    /// The file name or link it came from.
+    pub origin: Option<String>,
+    /// Its picture or file, inside the work.
+    pub media: Option<String>,
+    /// The pictures of an image or a set of them, each a file of the work.
+    pub pictures: Vec<String>,
+    /// How many minutes it lasts.
+    pub minutes: Option<u32>,
+    /// How many pages it has.
+    pub pages: Option<u32>,
+    /// The lines the author underlined.
+    pub underlined: Vec<String>,
 }
 
 /// A scene or an episode of a canon document.
@@ -86,6 +103,8 @@ pub struct CanonLineView {
     pub addressee: Option<String>,
     /// What is said.
     pub text: String,
+    /// When it is said.
+    pub time: Option<String>,
     /// What the AI proposes, when the author has not decided.
     pub proposal: Option<CanonProposal>,
 }
@@ -177,46 +196,113 @@ fn folder() -> &'static Path {
     Path::new(vivarium_core::CANON_FOLDER)
 }
 
-/// The document's path inside the work, when `id` is the name of a document and nothing else.
-fn relative(id: &str) -> Result<PathBuf, EngineError> {
-    let plain = !id.is_empty()
-        && !id.starts_with('.')
-        && Path::new(id).extension().is_some_and(|ext| ext == "md")
-        && Path::new(id).file_name().is_some_and(|name| name == id);
+/// Whether an id names a thing of the material.
+fn is_material(id: &str) -> bool {
+    id.starts_with("material/")
+}
+
+/// The document's path inside the work, when `id` is the name of a document and nothing else: a file of
+/// `canon/`, or `material/` and a file of it.
+pub(crate) fn path_of(id: &str) -> Result<PathBuf, EngineError> {
+    let (folder, name) = match id.strip_prefix("material/") {
+        Some(name) => (Path::new(material::FOLDER), name),
+        None => (folder(), id),
+    };
+    let plain = !name.is_empty()
+        && !name.starts_with('.')
+        && Path::new(name).extension().is_some_and(|ext| ext == "md")
+        && Path::new(name).file_name().is_some_and(|file| file == name);
     if plain {
-        Ok(folder().join(id))
+        Ok(folder.join(name))
     } else {
         Err(EngineError::NotFound(id.to_owned()))
     }
 }
 
-/// The documents of the canon folder, by name.
-pub(crate) fn documents(work: &Directory) -> Vec<CanonDocument> {
-    let mut names: Vec<String> = work
-        .entries(folder())
+/// The ids of the Markdown files of a folder, by name.
+fn ids(work: &Directory, folder: &str, prefix: &str) -> Vec<String> {
+    let mut ids: Vec<String> = work
+        .entries(Path::new(folder))
         .unwrap_or_default()
         .into_iter()
         .filter(|(_, is_directory)| !is_directory)
         .filter_map(|(name, _)| name.into_string().ok())
-        .filter(|name| relative(name).is_ok())
+        .map(|name| format!("{prefix}{name}"))
+        .filter(|id| path_of(id).is_ok())
         .collect();
-    names.sort();
-    names
+    ids.sort();
+    ids
+}
+
+/// Whether a document is one the author keeps from the assistants, or one that cannot be read to know it.
+pub(crate) fn kept_back(work: &Directory, id: &str) -> bool {
+    text_of(work, id).map_or(true, |text| material::kept_back(&text) && is_material(id))
+}
+
+/// The documents the assistants may read.
+pub(crate) fn open_documents(work: &Directory) -> Vec<CanonDocument> {
+    documents(work)
         .into_iter()
+        .filter(|found| !kept_back(work, &found.id))
+        .collect()
+}
+
+/// The documents of the canon folder and then of the material, by name.
+pub(crate) fn documents(work: &Directory) -> Vec<CanonDocument> {
+    ids(work, vivarium_core::CANON_FOLDER, "")
+        .into_iter()
+        .chain(ids(work, material::FOLDER, "material/"))
         .filter_map(|id| document(work, &id).ok().map(|(document, _)| document))
         .collect()
 }
 
+/// A document's text read as its folder writes it.
+fn read_as(id: &str, text: &str) -> Canon {
+    if is_material(id) {
+        material::parse(text)
+    } else {
+        parse_canon(text)
+    }
+}
+
 /// A document's text, as saved.
 fn text_of(work: &Directory, id: &str) -> Result<String, EngineError> {
-    let bytes = work.read(&relative(id)?)?;
+    let bytes = work.read(&path_of(id)?)?;
     String::from_utf8(bytes).map_err(|_| EngineError::Invalid(format!("{id} is not text")))
 }
 
+/// What a thing of the material says of itself, filled into its document.
+fn describe(document: &mut CanonDocument, canon: &Canon, facts: material::Facts) {
+    document.kind = Some(facts.kind.key().to_owned());
+    document.minutes = canon
+        .lines
+        .iter()
+        .rev()
+        .find_map(|line| line.time.as_deref())
+        .map(crate::material::minutes);
+    document.pages = facts.pages.map(count);
+    document.pictures = facts
+        .pictures
+        .iter()
+        .filter_map(|picture| crate::material::media_of(&document.id, picture))
+        .collect();
+    document.media = facts
+        .media
+        .and_then(|media| crate::material::media_of(&document.id, &media));
+    document.added = facts.added;
+    document.origin = facts.origin;
+    document.underlined = facts.underlined;
+}
+
 fn document(work: &Directory, id: &str) -> Result<(CanonDocument, Canon), EngineError> {
-    let canon = parse_canon(&text_of(work, id)?);
+    let text = text_of(work, id)?;
+    let canon = read_as(id, &text);
     let pending = proposals_of(work, id);
-    let document = CanonDocument {
+    let attributed = canon.lines.iter().filter(|line| line.speaker.is_some());
+    let proposed = pending
+        .iter()
+        .filter(|found| canon.lines.iter().any(|line| line.id == found.line));
+    let mut document = CanonDocument {
         id: id.to_owned(),
         title: if canon.title.is_empty() {
             id.to_owned()
@@ -225,21 +311,21 @@ fn document(work: &Directory, id: &str) -> Result<(CanonDocument, Canon), Engine
         },
         source: canon.source.clone(),
         lines: count(canon.lines.len()),
-        attributed: count(
-            canon
-                .lines
-                .iter()
-                .filter(|line| line.speaker.is_some())
-                .count(),
-        ),
+        attributed: count(attributed.count()),
         scenes: count(canon.scenes.len()),
-        proposed: count(
-            pending
-                .iter()
-                .filter(|found| canon.lines.iter().any(|line| line.id == found.line))
-                .count(),
-        ),
+        proposed: count(proposed.count()),
+        kind: None,
+        added: None,
+        origin: None,
+        media: None,
+        pictures: Vec::new(),
+        minutes: None,
+        pages: None,
+        underlined: Vec::new(),
     };
+    if is_material(id) {
+        describe(&mut document, &canon, material::facts(&text));
+    }
     Ok((document, canon))
 }
 
@@ -250,6 +336,7 @@ fn line_view(line: &CanonLine, proposed: Option<&Proposal>) -> CanonLineView {
         speaker: line.speaker.clone(),
         addressee: line.addressee.clone(),
         text: line.text.clone(),
+        time: line.time.clone(),
         proposal: proposed.map(|found| CanonProposal {
             speaker: found.speaker.clone(),
             addressee: found.addressee.clone(),
@@ -308,6 +395,24 @@ pub(crate) fn search(
     query: &CanonSearchQuery,
     limit: usize,
 ) -> Result<CanonSearch, EngineError> {
+    search_in(work, documents(work), query, limit)
+}
+
+/// The same search for the assistants: what the author keeps from them is not in it.
+pub(crate) fn search_open(
+    work: &Directory,
+    query: &CanonSearchQuery,
+    limit: usize,
+) -> Result<CanonSearch, EngineError> {
+    search_in(work, open_documents(work), query, limit)
+}
+
+fn search_in(
+    work: &Directory,
+    among: Vec<CanonDocument>,
+    query: &CanonSearchQuery,
+    limit: usize,
+) -> Result<CanonSearch, EngineError> {
     let asked = CanonQuery {
         speaker: names(&query.speaker),
         addressee: names(&query.addressee),
@@ -316,7 +421,7 @@ pub(crate) fn search(
     };
     let mut hits = Vec::new();
     let mut total = 0;
-    for found in documents(work) {
+    for found in among {
         if query
             .document
             .as_deref()
@@ -324,7 +429,7 @@ pub(crate) fn search(
         {
             continue;
         }
-        let canon = parse_canon(&text_of(work, &found.id)?);
+        let canon = read_as(&found.id, &text_of(work, &found.id)?);
         let lines = search_canon(&canon, &asked);
         total += lines.len();
         let room = limit.saturating_sub(hits.len());
@@ -346,7 +451,7 @@ pub(crate) fn lines_for(work: &Directory, names: &[String]) -> Result<CanonSearc
     let mut hits = Vec::new();
     let mut total = 0;
     for found in documents(work) {
-        let canon = parse_canon(&text_of(work, &found.id)?);
+        let canon = read_as(&found.id, &text_of(work, &found.id)?);
         let lines = canon_lines_of(&canon, names);
         total += lines.len();
         let room = MOST_HITS.saturating_sub(hits.len());
@@ -440,21 +545,27 @@ pub(crate) fn confirm(
     speaker: Option<&str>,
     addressee: Option<&str>,
 ) -> Result<CanonDocumentView, EngineError> {
-    let path = relative(id)?;
+    let path = path_of(id)?;
     let current = work.read(&path)?;
     let text = String::from_utf8(current.clone())
         .map_err(|_| EngineError::Invalid(format!("{id} is not text")))?;
-    let changed = set_canon_attribution(&text, line, speaker, addressee)
+    let attribute = if is_material(id) {
+        material::attribute
+    } else {
+        set_canon_attribution
+    };
+    let changed = attribute(&text, line, speaker, addressee)
         .map_err(|error| EngineError::Invalid(error.to_string()))?;
     store.write_inside(work, &path, changed.as_bytes(), &store::hash(&current))?;
     proposals::forget(store, work, id, line)?;
     view(work, id)
 }
 
-/// The document's file, when `id` names a document of the work's canon.
+/// The document's file, when `id` names a document of the work's canon. A thing of the material offers no
+/// versions of its own.
 pub(crate) fn file_of(work: &Directory, id: &str) -> Result<PathBuf, EngineError> {
-    let path = relative(id)?;
-    if work.read(&path).is_err() {
+    let path = path_of(id)?;
+    if is_material(id) || work.read(&path).is_err() {
         return Err(EngineError::NotFound(id.to_owned()));
     }
     Ok(work.path().join(path))
@@ -468,7 +579,7 @@ pub(crate) fn restore(
     id: &str,
     bytes: Vec<u8>,
 ) -> Result<(), EngineError> {
-    let path = relative(id)?;
+    let path = path_of(id)?;
     if std::str::from_utf8(&bytes).is_err() {
         return Err(EngineError::Invalid(
             "the version of the document is not UTF-8 text".to_owned(),
@@ -490,14 +601,14 @@ pub(crate) fn dismiss(
     id: &str,
     line: &str,
 ) -> Result<CanonDocumentView, EngineError> {
-    relative(id)?;
+    path_of(id)?;
     proposals::forget(store, work, id, line)?;
     view(work, id)
 }
 
 /// The lines of a document that nobody is marked on, as the AI is asked to attribute them.
 pub(crate) fn unattributed(work: &Directory, id: &str) -> Result<Vec<CanonLine>, EngineError> {
-    let canon = parse_canon(&text_of(work, id)?);
+    let canon = read_as(id, &text_of(work, id)?);
     Ok(canon
         .lines
         .into_iter()

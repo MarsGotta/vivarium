@@ -14,6 +14,8 @@ export const settingsCopy = {
   /** «Literata · 18». */
   textMeta: '{font} · {size}',
   back: 'Ajustes',
+  /** The last row of Ajustes: the system's share sheet, with the record of errors in one file. */
+  shareRecord: 'Compartir el registro de errores',
   /** What the Mac last said is shown while it is away. */
   macAway: 'Tu Mac no responde ahora: esto es lo último que dijo. Lo que cambies esperará aquí hasta que se encuentren.',
   /** Nothing heard from the Mac yet. */

@@ -214,10 +214,7 @@ const TITLES: [(&str, &str); 19] = [
         "The author's plot decisions in force, and the phrases of the versions they replaced",
     ),
     ("preferences", "The author's rules for this kind of scene"),
-    (
-        "caps",
-        "The author's style caps and the dialect of the dialogue",
-    ),
+    ("caps", "The author's style caps and dialect"),
     ("voice", "The author's voice"),
     ("canon", "What the canon has those present say"),
     ("whereWeAre", "Where the work stands"),

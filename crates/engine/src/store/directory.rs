@@ -12,6 +12,9 @@ use rustix::fs::{AtFlags, CWD, Dir, FileType, Mode, OFlags, mkdirat, openat, sta
 use rustix::io::Errno;
 use vivarium_core::normalize_name;
 
+/// How many times a file that is replaced over and over is opened before giving up.
+const REPLACED_TRIES: usize = 100;
+
 /// What an entry of a directory is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum EntryKind {
@@ -140,13 +143,20 @@ impl Directory {
         }))
     }
 
+    /// Opens a file that has this name and no other. One replaced between opening it and looking at
+    /// it has no name left: what has the name now is opened instead.
     pub(crate) fn open_regular(&self, relative: &Path) -> io::Result<File> {
         let name = relative.file_name().ok_or_else(invalid_path)?;
-        let file = open_file(self.parent_of(relative, false)?.as_fd(), Path::new(name))?;
-        if file.metadata()?.nlink() != 1 {
-            return Err(io::Error::other("expected a file with one directory entry"));
+        let folder = self.parent_of(relative, false)?;
+        for _ in 0..REPLACED_TRIES {
+            let file = open_file(folder.as_fd(), Path::new(name))?;
+            match file.metadata()?.nlink() {
+                0 => {}
+                1 => return Ok(file),
+                _ => break,
+            }
         }
-        Ok(file)
+        Err(io::Error::other("expected a file with one directory entry"))
     }
 
     pub(crate) fn read(&self, relative: &Path) -> io::Result<Vec<u8>> {
@@ -247,6 +257,42 @@ mod tests {
         for (name, taken) in names {
             assert_eq!(space.has_name(Path::new(name))?, taken, "{name}");
         }
+        Ok(())
+    }
+
+    /// Writes the file anew many times, each one put in the place of the one before.
+    fn replaces(folder: &Path, path: &Path) -> io::Result<()> {
+        for turn in 0..400_u32 {
+            let aside = folder.join("aside");
+            fs::write(&aside, turn.to_string())?;
+            fs::rename(&aside, path)?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn a_file_replaced_while_it_is_opened_is_read_as_it_is_now() -> Result<(), WriteError> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("parte.md");
+        fs::write(&path, "0")?;
+        let space = Directory::open(root.path())?;
+        std::thread::scope(|scope| {
+            let writer = scope.spawn(|| replaces(root.path(), &path));
+            while !writer.is_finished() {
+                space.read(Path::new("parte.md"))?;
+            }
+            writer.join().map_err(|_| io::ErrorKind::Other)?
+        })?;
+        Ok(())
+    }
+
+    #[test]
+    fn a_file_with_a_second_name_is_not_read() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        fs::write(root.path().join("parte.md"), "uno")?;
+        fs::hard_link(root.path().join("parte.md"), root.path().join("otra.md"))?;
+        let space = Directory::open(root.path())?;
+        assert!(space.read(Path::new("parte.md")).is_err());
         Ok(())
     }
 

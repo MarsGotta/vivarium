@@ -1,6 +1,8 @@
 //! `read_decisions`: what the author already accepted or declined, from the decision journal and the
 //! comments' sidecars.
 
+use schemars::JsonSchema;
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::facts::{BranchFact, branch_facts};
@@ -13,7 +15,7 @@ use crate::kit::DecisionsConfig;
 use crate::roots;
 use crate::taken_back::{self, Standing};
 
-/// The most decisions the tool names, newest first.
+/// The most accepted and rejected suggestions one call names, newest first.
 const MAX_DECISIONS: usize = 40;
 const TEXT_CHARS: usize = 240;
 
@@ -33,7 +35,27 @@ fn classify(kind: &str) -> Option<(&'static str, &'static str)> {
     })
 }
 
-pub(super) fn read(ctx: &Ctx<'_>) -> Value {
+/// What `read_decisions` takes.
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Older {
+    /// Skip this many of the newest answers to suggestions, to read the older ones: the `next` of
+    /// an earlier answer. Leave it out to start.
+    from: Option<usize>,
+}
+
+pub(super) fn read(ctx: &Ctx<'_>, older: &Older) -> Value {
+    let from = older.from.unwrap_or(0);
+    let mut told = history(ctx, from);
+    // The plot decisions come with the first page only.
+    if from == 0 {
+        add_plot(ctx, &mut told);
+    }
+    told
+}
+
+/// The answers the author gave to suggestions, from the newest but `from`.
+fn history(ctx: &Ctx<'_>, from: usize) -> Value {
     let journal = ctx
         .work
         .read(std::path::Path::new(".vivarium/decisions.jsonl"))
@@ -67,18 +89,30 @@ pub(super) fn read(ctx: &Ctx<'_>) -> Value {
     let total = decided.len();
     let listed = decided
         .into_iter()
+        .skip(from)
         .take(MAX_DECISIONS)
         .map(|(_, value)| value)
         .collect::<Vec<_>>();
+    let next = from.saturating_add(listed.len());
+    let mut told = json!({ "decisions": listed, "total": total, "truncated": next < total });
+    if next < total {
+        told["next"] = json!(next);
+        told["more"] = json!("call read_decisions with from set to next for the older ones");
+    }
+    told
+}
+
+fn add_plot(ctx: &Ctx<'_>, told: &mut Value) {
     let (plot, more, retired) = plot(ctx);
-    json!({
-        "decisions": listed, "total": total, "truncated": total > MAX_DECISIONS,
-        "plotDecisions": plot,
-        "olderPlotDecisions": more,
-        "plotDecisionsNote": "The ones that name the part this run is about come first, then the newest. olderPlotDecisions are in force too, one line each: read_notebook with an id gives an entry whole.",
-        "retiredPhrases": retired,
-        "retiredPhrasesNote": "Never write, keep or propose a sentence that tells one of these retired phrases: the author replaced that version.",
-    })
+    told["plotDecisions"] = json!(plot);
+    told["olderPlotDecisions"] = json!(more);
+    told["plotDecisionsNote"] = json!(
+        "The ones that name the part this run is about come first, then the newest. olderPlotDecisions are in force too, one line each: read_notebook with an id gives an entry whole."
+    );
+    told["retiredPhrases"] = json!(retired);
+    told["retiredPhrasesNote"] = json!(
+        "Never write, keep or propose a sentence that tells one of these retired phrases: the author replaced that version."
+    );
 }
 
 /// Whether a decision was about a root the author keeps from the team: its words are that root's.

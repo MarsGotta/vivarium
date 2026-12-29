@@ -25,8 +25,8 @@ import { NavBar, PhoneScreen } from '../shell/phone';
 import { usePanelPlacement } from '../shell/side';
 import { Detail } from '../shell/wide';
 import { usePalette } from '../theme/palette';
-import { PROSE_FONT_MEDIUM } from '../theme/vivarium-theme';
 import { useWide } from '../ui/board';
+import { prose } from '../ui/kit';
 
 const words = es.search;
 /** How long after something came by a sync the chosen result is asked about again. */
@@ -85,7 +85,7 @@ function Listing({ session, state, work, order, chosen, onPress }: PageProps & {
   const report = state.answer?.report;
   return (
     <>
-      {wide ? <Text accessibilityRole="header" style={{ marginBottom: 16, fontFamily: PROSE_FONT_MEDIUM, fontSize: 32, lineHeight: 40, color: p.ink }}>{words.heading}</Text> : null}
+      {wide ? <Text accessibilityRole="header" style={{ marginBottom: 16, ...prose(true, 32), fontSize: 32, lineHeight: 40, color: p.ink }}>{words.heading}</Text> : null}
       <SearchField session={session} state={state} focus={state.words === ''} />
       {report && report.counts.total > 0 && !state.failed ? <SearchChips session={session} state={state} report={report} /> : null}
       <SearchStates session={session} state={state} />
@@ -180,7 +180,7 @@ function PhonePage(props: PageProps) {
 function Title({ text }: { text: string }) {
   const p = usePalette();
   return (
-    <Text accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1, maxWidth: 190, fontSize: 17, fontWeight: '600', color: p.ink }}>
+    <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ flexShrink: 1, maxWidth: 190, fontSize: 17, fontWeight: '600', color: p.ink }}>
       {text}
     </Text>
   );

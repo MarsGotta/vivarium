@@ -1,0 +1,30 @@
+:host { display: contents; }
+
+.vv-fields { grid-template-columns: 90px minmax(0, 1fr); }
+
+/* A property's name is hers: it can be long, and wraps without touching what it says. The gap is inside the name's cell so
+   that the lines between the rows stay whole. */
+.vv-fields dt { padding-right: var(--vv-s3); overflow-wrap: anywhere; }
+
+dd::first-letter { text-transform: uppercase; }
+
+.quote {
+  margin: 0 0 var(--vv-s2);
+  padding: var(--vv-s2) var(--vv-s3);
+  border-radius: 8px;
+  background: var(--vv-raised);
+  font-family: var(--vv-font-prose);
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--vv-ink-2);
+}
+
+.quote a {
+  font-family: var(--vv-font-ui);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.differs { color: var(--vv-ink-2); }
+
+.actions { margin-top: auto; }

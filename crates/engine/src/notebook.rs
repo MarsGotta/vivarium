@@ -559,7 +559,7 @@ pub(crate) fn read_entries(work: &Directory, keys: &DecisionsConfig) -> Vec<Note
         }
     }
     for root in root_sources(work) {
-        let is_decision = RootHeader::read(split(&root.source).front)
+        let is_decision = RootHeader::read(split(root.seen()).front)
             .is_some_and(|header| header.text("type") == Some(keys.decision_type.as_str()));
         if is_decision {
             found.extend(entry_of(keys, DECISION, &root.id, &root.source, true));
@@ -923,7 +923,7 @@ pub(crate) fn delete(
 fn is_legacy(work: &Directory, keys: &DecisionsConfig, id: &str) -> bool {
     root_sources(work).iter().any(|root| {
         root.id == id
-            && RootHeader::read(split(&root.source).front)
+            && RootHeader::read(split(root.seen()).front)
                 .is_some_and(|header| header.text("type") == Some(keys.decision_type.as_str()))
     })
 }

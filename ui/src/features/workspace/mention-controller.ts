@@ -128,7 +128,7 @@ export class MentionController {
     return found.map(({ mark, root: { name } }) => ({
       name,
       open: () => void this.store.openMentionRoot(mark.rootId),
-      ask: this.chat.connection.connected() ? () => this.chat.askAboutRoot(name) : null,
+      ask: !this.chat.noAi() ? () => this.chat.askAboutRoot(name) : null,
       dismiss: () => void this.dismiss(mark),
     }));
   }

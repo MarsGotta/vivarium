@@ -96,6 +96,7 @@ test('going back with ⌘[ and choosing another document keep what was typed in 
   await typeInCard(browser);
   await key(browser, '[', 'BracketLeft');
   await holds(space, SEED.replace(DECISION, EDITED), 'the words saved on ⌘[');
+  await eventually(() => inView(browser, 'read'), (view) => view.view === null && view.proseShown, { message: 'the part she came from' });
   await key(browser, ']', 'BracketRight');
   await eventually(() => inView(browser, 'read'), (view) => view.view === 'vv-doc-zeed-view' && view.editing.length === 0 && view.cards.length > 0, { message: 'the Semilla again' });
   await typeInCard(browser, 'La duda de Iris', ' Luego no.');

@@ -74,6 +74,8 @@ if (args[0] === '--version') {
   }
   config.state = args[1] === 'login' ? 'connected' : 'signedOut';
   writeFileSync(file('config.json'), JSON.stringify(config));
+} else if (args.includes('--input-format') && option('--mcp-config') === '{"mcpServers":{}}') {
+  await listModels();
 } else {
   assert.equal(args[0], '-p');
   try {
@@ -83,6 +85,20 @@ if (args[0] === '--version') {
   } catch (error) {
     writeFileSync(file('error'), String(error.stack ?? error));
     process.exitCode = 1;
+  }
+}
+
+// «Which models do you have»: no model is asked. A test says which in models.json; without it this is a version
+// that answers nothing. The real one sends the account beside them, so this one does too.
+async function listModels() {
+  for (const flag of ['--setting-sources=', '--strict-mcp-config', '--no-session-persistence']) assert.ok(args.includes(flag), flag);
+  assert.equal(option('--tools'), '');
+  if (!existsSync(file('models.json'))) return;
+  const models = JSON.parse(readFileSync(file('models.json')));
+  for await (const line of createInterface({ input: process.stdin })) {
+    const { request_id: id, request } = JSON.parse(line);
+    assert.equal(request.subtype, 'initialize');
+    out({ type: 'control_response', response: { subtype: 'success', request_id: id, response: { models, account: { email: config.ACCOUNT } } } });
   }
 }
 
@@ -344,10 +360,10 @@ async function chat(call, prompt) {
   const tools = await call('tools/list');
   assert.deepEqual(tools.tools.map(({ name }) => name), [
     'list_branches', 'read_branch', 'read_where_we_are', 'read_story_state', 'list_roots', 'read_root', 'query_graph', 'search_work',
-    'read_voice', 'read_work_document', 'read_knowledge', 'read_decisions', 'read_notebook', 'read_craft_metrics', 'read_timeline', 'list_scenes', 'read_scene',
+    'read_voice', 'read_work_document', 'read_knowledge', 'read_decisions', 'read_notebook', 'read_craft_metrics', 'read_timeline', 'read_tree', 'read_discoveries', 'read_comments', 'read_marks', 'list_scenes', 'read_scene',
     'read_style', 'read_preferences', 'search_canon', 'read_canon', 'read_scene_checks', 'read_task_context', 'read_character_functions', 'read_setups', 'list_skills', 'read_skill',
     'read_memory', 'search_memory', 'search_conversations',
-    'read_outline', 'propose_document', 'propose_prose', 'propose_decision', 'open_in_app', 'propose_memory', 'propose_skill',
+    'propose_document', 'propose_prose', 'propose_decision', 'open_in_app', 'propose_memory', 'propose_skill',
     ...(config.review === 'chat-prepare' ? ['read_author_notes'] : []),
     'read_more',
   ]);
@@ -560,7 +576,7 @@ async function proposeDocuments(call, graph, branches) {
   const relationship = 'roots/relationships/nora-iris.md';
   assert.ok(graph.roots.some(({ id }) => id === relationship));
   assert.match((await call('read_root', { root: relationship })).content[0].text, /Guardan el mismo recuerdo/);
-  const outline = await call('read_outline', {});
+  const outline = await call('read_work_document', { document: 'outline' });
   assert.equal(outline.isError, false);
   const plan = branches.find(({ id }) => id.endsWith('ch-05-iris/branch.md')).id;
   // A document it has not read is not proposed on: the engine says which read is missing.
@@ -882,6 +898,7 @@ async function closeTools(call) {
   if (config.review.startsWith('close-plan')) await planTools(tool);
   if (config.review.startsWith('close-function')) await functionTools(tool);
   if (config.review === 'close-thread') await threadTools(tool);
+  if (config.review === 'close-discovery') await discoveryTools(tool);
   out({ type: 'result', subtype: 'success', is_error: false });
 }
 
@@ -911,6 +928,11 @@ async function planTools(tool) {
 
 // What the close's agent does about what the story plants: it reads the setups (and is refused an argument) and proposes,
 // with the ordinary proposal on the root of a thread, where the thread should come back.
+async function discoveryTools(tool) {
+  const found = { root: 'roots/secrets/key.md', who: 'roots/characters/theo.md', knows: false, quote: 'Iris caminaba delante' };
+  writeFileSync(file('discovery-kept'), JSON.stringify((await tool('propose_discovery', found)).isError === false));
+}
+
 async function threadTools(tool) {
   const setups = await tool('read_setups', {});
   writeFileSync(file('setups-read'), setups.content[0].text);
@@ -1053,12 +1075,13 @@ async function reviewTools(call) {
 
 async function discussionTools(call) {
   const tool = reportingTools(call);
-  assert.ok(!args.includes('--append-system-prompt-file'), 'a discussion of one comment carries no fixed layer');
+  // It starts with what a review starts with, the fixed layer included.
+  assert.ok(args.includes('--append-system-prompt-file'), 'a discussion of one comment carries the fixed layer');
   const loaded = await tool('read_thread', {});
   assert.equal(loaded.isError, false);
   const context = JSON.parse(loaded.content[0].text);
   writeFileSync(file('thread'), JSON.stringify(context));
-  // The real model tries to read the branch the thread sits on; the discussion refuses, and the run goes on.
+  // A branch is no root: the read is refused, and the run goes on.
   assert.equal((await tool('read_root', { root: config.BRANCH })).isError, true);
   if (config.review === 'discuss-invalid') {
     const wrong = await call('reply_to_comment', { id: config.otherComment, text: 'Wrong thread', proposal: 'Wrong proposal' });

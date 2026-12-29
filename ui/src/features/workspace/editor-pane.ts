@@ -246,6 +246,8 @@ export class EditorPane {
   protected readonly showHeading = computed(() => this.focusedMode() ? null : this.view());
   /** The title the author gave the open branch: what the field starts with. A document of the work has no branch row, and no title to change. */
   private readonly row = computed(() => this.store.work()?.nodes.find((node) => node.id === this.view()?.id) ?? null);
+  /** A tree of another species heads a text with its name alone: its number is in the crumbs and the tree. */
+  protected readonly narrative = inject(WorkStore).narrative;
   protected readonly ownTitle = computed(() => this.row()?.title ?? '');
   protected readonly canRename = computed(() => this.row() !== null && !this.listening() && !this.reading());
   /** The tree's own «Renombrar»: the same store call, so the tree, the trail and the tabs follow at once. */
@@ -271,7 +273,7 @@ export class EditorPane {
     if (!point || this.reading() || this.focusedMode() || this.vista() !== null || this.addToRoot.request()) return null;
     if (this.textMenu.open() || point.away) return null;
     const listen = point.listen && this.canListen();
-    const ask = point.comment && this.chat.connection.connected();
+    const ask = point.comment && !this.chat.noAi();
     // Any selection can be kept in a root, so the bar always has something to offer.
     return { ...point, listen, ask };
   });
@@ -314,7 +316,7 @@ export class EditorPane {
     const released = this.shell.register('listen', () => this.startListen(false), () => this.canStart() && !this.focusedMode() && !this.store.conflict());
     this.destroy.onDestroy(released);
     // «Nueva escena» of the bar's «⋯»: an action of the text, offered while a part of the tree is in the editor.
-    this.destroy.onDestroy(this.shell.register('scene', () => this.newScene(), () => this.canScene() && !this.store.editorBusy()));
+    this.destroy.onDestroy(this.shell.register('scene', () => void this.newScene(), () => this.canScene() && !this.store.editorBusy()));
     afterNextRender(() => this.start());
     effect(() => {
       const serial = this.store.focusSerial();
@@ -573,6 +575,7 @@ export class EditorPane {
       ...this.sceneHooks(),
       insert: this.insertOptions(),
       part: () => this.isPart(),
+      textOnly: () => this.store.work()?.textOnly ?? true,
       dash: () => this.isPart() && this.inserts.dash(),
       media: this.mediaOptions(),
       drawn: this.drawn.editor,
@@ -667,7 +670,7 @@ export class EditorPane {
       document: () => this.view()?.id ?? null,
       part: () => this.isPart(),
       media: () => true,
-      scene: { run: () => this.newScene(), can: () => this.canScene() && this.view()?.level.hasScenes === true },
+      scene: { run: () => void this.newScene(), can: () => this.canScene() && this.view()?.level.hasScenes === true },
       comment: () => this.comment(),
       draft: { run: () => this.drafts.openRequest(), can: () => this.isPart() && this.drafts.canRequest() },
     });
@@ -709,7 +712,7 @@ export class EditorPane {
 
   protected ask(): void {
     const selection = this.prose?.commentSelection();
-    if (!selection || !this.chat.connection.connected()) return;
+    if (!selection || this.chat.noAi()) return;
     this.listen.stop();
     this.norm.close();
     this.chat.ask(selection.quote, this.prose?.tidyQuoted(selection.ranges) ?? selection.ranges);
@@ -747,8 +750,7 @@ export class EditorPane {
   protected readonly canScene = computed(() => this.showActions() && this.view()?.level.id !== 'document' && !this.store.conflict() && !this.store.locked());
 
   /** «Nueva escena»: the text after the paragraph where the cursor is becomes a new scene. */
-  private newScene(): void {
-    if (this.store.editorBusy()) return;
+  private async newScene(): Promise<void> {
     const block = this.prose?.caretBlockId() ?? null;
     if (!block) {
       this.notify(es.scenes.noCursor);
@@ -756,7 +758,7 @@ export class EditorPane {
     }
     // A scene break stands right after this block already: a second one would touch it.
     if (this.prose?.breakFollowsCaret()) return;
-    void this.scenes.start(block);
+    if (!(await this.scenes.start(block)) && !this.store.conflict()) this.notify(es.scenes.failed);
   }
 
   private notify(message: string, action: string | null = null): void {

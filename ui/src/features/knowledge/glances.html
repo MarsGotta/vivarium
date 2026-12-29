@@ -1,0 +1,36 @@
+@if (glances().length) {
+  <section class="group" [attr.aria-label]="copy.look">
+    <h2 class="label">{{ copy.look }}</h2>
+    @for (glance of glances(); track glance.key) {
+      <div class="row" [attr.aria-current]="chosen() === glance.key ? 'true' : null">
+        <span class="when"><b>{{ glance.part }}</b>@if (glance.published) {<span>{{ mark(glance) }}</span>}</span>
+        <span class="who">
+          @for (circle of glance.circles; track circle.id) {
+            <span class="vv-ini" [attr.data-f]="circle.tone === 'done' ? null : 'ya'">@if (circle.reader) {<ki-icon name="book-open" />} @else {{{ circle.text }}}</span>
+          }
+        </span>
+        <button type="button" class="told" data-discovery (click)="look.emit({ kind: 'choose', glance })">
+          <span class="name">{{ glance.title }}</span><span class="said"><b>{{ glance.bold }}</b> {{ glance.text }}</span>
+        </button>
+        <span class="ways">
+          @switch (glance.go ? 'go' : glance.kind) {
+            @case ('go') {
+              <ki-button size="xs" variant="secondary" (click)="look.emit({ kind: 'go', glance })">{{ goTo(glance) }}</ki-button>
+            }
+            @case ('published') {
+              <ki-button size="xs" variant="secondary" (click)="look.emit({ kind: 'yes', glance })">{{ copy.yes }}</ki-button>
+              <ki-button size="xs" variant="quaternary" (click)="look.emit({ kind: 'choose', glance })">{{ copy.other }}</ki-button>
+            }
+            @case ('knowsFirst') {
+              <ki-button size="xs" variant="quaternary" (click)="look.emit({ kind: 'choose', glance })">{{ copy.choose }}</ki-button>
+            }
+            @default {
+              <ki-button size="xs" variant="quaternary" (click)="look.emit({ kind: 'choose', glance })">{{ copy.choose }}</ki-button>
+              <ki-button size="xs" variant="quaternary" (click)="look.emit({ kind: 'answer', glance })">{{ copy.fine }}</ki-button>
+            }
+          }
+        </span>
+      </div>
+    }
+  </section>
+}

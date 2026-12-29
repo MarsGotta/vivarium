@@ -4,11 +4,13 @@
 
 use std::path::{Path, PathBuf};
 
-use vivarium_core::{RootHeader, Status};
+use vivarium_core::RootHeader;
 
+use super::conversation_note::ai_name;
 use super::{Engine, lock};
 use crate::error::EngineError;
 use crate::index::{RootKnowledge, read_knowledge};
+use crate::payload::RootType;
 use crate::payload::{CloseStatus, RootView};
 use crate::roots::{
     self, ChatRootProposal, CloseRootProposal, NewRelation, RootFill, RootProposals,
@@ -35,7 +37,7 @@ impl Engine {
             return Ok(Vec::new());
         };
         let mut found: Vec<_> =
-            roots::relation_pairs(&directory, self.root_types_for(&work), &config)
+            roots::relation_pairs(&directory, &self.root_types_for(&work), &config)
                 .into_iter()
                 .filter_map(|(id, members)| {
                     let relation = crate::index::Relation::new(&id, &members)?;
@@ -50,9 +52,11 @@ impl Engine {
                                 .ok()
                                 .and_then(|bytes| String::from_utf8(bytes).ok())
                                 .and_then(|text| {
-                                    RootHeader::read(vivarium_core::split(&text).front)?
-                                        .text(&config.relationship_label)
-                                        .map(|label| label.trim().to_owned())
+                                    RootHeader::read(
+                                        vivarium_core::split(&roots::seen_file(&text)).front,
+                                    )?
+                                    .text(&config.relationship_label)
+                                    .map(|label| label.trim().to_owned())
                                 })
                                 .filter(|label| !label.is_empty());
                             crate::payload::RootRelation {
@@ -85,7 +89,7 @@ impl Engine {
             .filter(|config| !config.relationship_members.is_empty())
             .ok_or_else(|| EngineError::Invalid("this kit has no relationships".to_owned()))?;
         let _files = store::review::lock(&work)?;
-        let types = self.root_types_for(&work);
+        let types = &self.root_types_for(&work);
         let (root, existing) = roots::create_relation(
             &mut state.store,
             &work,
@@ -177,7 +181,7 @@ impl Engine {
         let mut refused = None;
         let view = root.change_front(
             &mut state.store,
-            self.root_types_for(&work),
+            &self.root_types_for(&work),
             base,
             |front| {
                 roots::apply_media(&directory, &owner, front, edit)
@@ -267,7 +271,7 @@ impl Engine {
         let work = state.work(work_id)?;
         let _files = store::review::lock(&work)?;
         let mut root = roots::OpenRoot::read(&work, id)?;
-        let view = root.change_front(&mut state.store, self.root_types_for(&work), base, edit)?;
+        let view = root.change_front(&mut state.store, &self.root_types_for(&work), base, edit)?;
         state.open_root = Some(root);
         drop(_files);
         drop(state);
@@ -279,7 +283,7 @@ impl Engine {
     /// reads it in the form and creates the root, or does not.
     ///
     /// # Errors
-    /// If the chat does not run on Claude, Claude is unavailable, or its reply is not usable.
+    /// If no AI is available, she stops it, or its reply is not usable.
     pub async fn fill_root(
         &self,
         work_id: &str,
@@ -289,7 +293,7 @@ impl Engine {
         if name.trim().is_empty() {
             return Err(EngineError::Invalid("a root needs a name".to_owned()));
         }
-        // The fill always runs on Claude, whatever the chat uses, and is one run at a time.
+        // The fill is one run at a time, with the tool chosen for the conversations.
         let _running = {
             let mut server = lock(&self.server);
             // What she starts comes first: a preference run in progress steps aside and waits for it.
@@ -301,28 +305,41 @@ impl Engine {
             }
             Filling::start(&server.filling)
         };
-        let (kind, prompt) = {
-            let state = lock(&self.state);
-            let path = state.work(work_id)?;
-            let work = store::Directory::open(&path)?;
-            let kind = self.root_type(&path, type_id)?.clone();
-            let catalogue = roots::catalogue(&path, self.root_types_for(&path))?;
-            let others: Vec<_> = catalogue
-                .roots
-                .iter()
-                .filter(|root| !root.malformed && !root.deprecated)
-                .map(|root| (root.type_id.clone(), root.name.clone()))
-                .collect();
-            let branches = tree::scan_open(&work, &self.work_kit(&path));
-            let passages = roots::passages(&work, &branches, name);
-            let prompt = roots::fill_prompt(&kind, name, &others, &passages);
-            (kind, prompt)
-        };
-        let reply = self
-            .claude
-            .fill_root(prompt, self.space_tuning(Task::Chat))
-            .await?;
+        let (kind, prompt, work) = self.fill_asked(work_id, type_id, name)?;
+        let model = self.model_for_work(Task::Chat, &work)?;
+        let agent = self.noted_agent(model, &work, "root fill");
+        let asked = (prompt, crate::ai::one_turn::ROOT_FILL);
+        let reply = self.claude.one_turn(agent, asked).await?;
         Ok(roots::clean_fill(&kind, reply))
+    }
+
+    /// The kind of the root she is creating, what the AI is asked about it and the work it is in.
+    fn fill_asked(
+        &self,
+        work_id: &str,
+        type_id: &str,
+        name: &str,
+    ) -> Result<(RootType, String, store::Directory), EngineError> {
+        let state = lock(&self.state);
+        let path = state.work(work_id)?;
+        let work = store::Directory::open(&path)?;
+        let kind = self.root_type(&path, type_id)?;
+        let catalogue = roots::catalogue(&path, &self.root_types_for(&path))?;
+        let others: Vec<_> = catalogue
+            .roots
+            .iter()
+            .filter(|root| !root.malformed && !root.deprecated)
+            .map(|root| (root.type_id.clone(), root.name.clone()))
+            .collect();
+        let branches = tree::scan_open(&work, &self.work_kit(&path));
+        let passages = roots::passages(&work, &branches, name);
+        let prompt = roots::fill_prompt(&kind, name, &others, &passages);
+        Ok((kind, prompt, work))
+    }
+
+    /// Stops the fill of a root that is under way.
+    pub fn stop_fill(&self) {
+        self.claude.cancel_fill();
     }
 
     /// The proposals of the AI for a root that the author has not decided: those of the chat and
@@ -343,7 +360,7 @@ impl Engine {
             nodes
                 .iter()
                 .find(|node| node.id == branch)
-                .is_some_and(|node| node.saved_status == Some(Status::Stable))
+                .is_some_and(|node| node.firm)
         };
         let mut found = RootProposals::default();
         for conversation in self.conversations(work_id).unwrap_or_default() {
@@ -355,6 +372,8 @@ impl Engine {
                 found.chat.extend(open.map(|proposal| ChatRootProposal {
                     conversation_id: conversation.id.clone(),
                     proposal: proposal.clone(),
+                    part: turn.part().map(str::to_owned),
+                    by: ai_name(turn).to_owned(),
                     draft: turn.part().is_some_and(|part| !published(part)),
                 }));
             }

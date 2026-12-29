@@ -6,7 +6,7 @@ import { tokens as button } from '@kimen/react-native/theme/onmars/ki-button';
 import { tokens as icon } from '@kimen/react-native/theme/onmars/ki-icon';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import renderer, { act } from 'react-test-renderer';
-import type { NewTreeOptions, TreeDraft } from '@engine/bindings';
+import type { KitChoice, NewTreeOptions, TreeDraft } from '@engine/bindings';
 
 import type { Queued, Standing } from '../src/model/ai';
 import { useNewTree, type NewTreeController } from '../src/lib/use-new-tree';
@@ -14,6 +14,7 @@ import { NewTree } from '../src/screens/NewTree';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 import answeredPayload from './payloads/new-tree/answered.json';
 import optionsPayload from './payloads/new-tree/options.json';
+import { FreeTree } from '../src/screens/tree/free-tree';
 import queuedPayload from './payloads/new-tree/queued.json';
 
 const answered = answeredPayload as unknown as TreeDraft;
@@ -90,7 +91,7 @@ describe('the iPhone', () => {
   it('takes up the conversation: the kinds, the opening question, the reply with its line and the roots with their words', () => {
     const tree = draw();
     const shown = texts(tree);
-    expect(shown).toContain('¿Qué especie es? Decide cómo se ordena la obra y cómo se revisa.');
+    expect(shown).toContain('¿Qué especie es? Decide cómo se nombra la obra, qué te propongo y qué sale al publicar.');
     expect(shown).toContain('Cuéntame de qué va. No hace falta que esté claro: con una imagen, un personaje o una pregunta me vale.');
     expect(shown).toContain('Una farera se queda en el faro.');
     expect(shown).toContain('Semilla actualizada · 2 raíces propuestas');
@@ -185,5 +186,24 @@ describe('the conversation’s state', () => {
     });
     const [[call]] = mockSubmit.mock.calls as unknown as [[string]];
     expect(JSON.parse(call).draft.details).toEqual({ name: 'El faro apagado', kitId: 'long-form-narrative', form: 'novel' });
+  });
+});
+
+describe('a free work', () => {
+  it('E149 · is asked how it divides and how it comes out as turns of the conversation', () => {
+    const kit = { id: 'free', forms: [{ id: 'together', label: 'Todo junto, cuando esté' }, { id: 'installments', label: 'Por entregas' }] } as unknown as KitChoice;
+    const chooseForm = jest.fn();
+    const ctl = { draft: { details: { form: 'together', levels: [] } }, divide: jest.fn(), chooseForm } as unknown as NewTreeController;
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <KimenThemeProvider theme={selectVivariumTheme} groups={[button, icon].map(vivariumGroup)}>
+          <FreeTree ctl={ctl} kit={kit} />
+        </KimenThemeProvider>,
+      );
+    });
+    expect(texts(tree)).toEqual(expect.arrayContaining(['¿Cómo la vas a dividir?', '¿Sale todo junto o por entregas?', 'Todo junto, cuando esté']));
+    act(() => byId(tree, 'tree-released-installments')[0]?.props.onPress());
+    expect(chooseForm).toHaveBeenCalledWith('free', 'installments');
   });
 });

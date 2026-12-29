@@ -52,6 +52,43 @@ pub(crate) fn begin_space(root: &Path) -> io::Result<()> {
     }
 }
 
+/// Whether the space is one to give a repository to: one that is still coming gets its history from the copy.
+fn owed_versions(root: &Path) -> io::Result<bool> {
+    Ok(super::git::PHONE_GIT
+        && entry_exists(&root.join("vivarium.yml"))?
+        && !super::cloud::half_filled(root))
+}
+
+/// Gives a phone's space its repository, with a first version of everything it holds, before anything changes. The snapshots
+/// the phone kept until then stay where they are. A space that has its history already is left as it is.
+pub(crate) fn start_phone_versions(root: &Path) -> io::Result<()> {
+    if !owed_versions(root)? {
+        return Ok(());
+    }
+    if Git::new(root)
+        .read(&["rev-parse", "--verify", "--quiet", "HEAD"], &[])
+        .is_some()
+    {
+        return Ok(());
+    }
+    super::versions::files::mark_before_repository(root)?;
+    initialize_versions(root)?;
+    let held = super::tracked_files(root, &[])
+        .ok_or_else(|| io::Error::other("the space's files could not be listed"))?;
+    let files: Vec<_> = held
+        .iter()
+        .filter_map(|path| {
+            let path = root.join(path);
+            Some(SavedFile::new(&path, fs::read(&path).ok()?))
+        })
+        .collect();
+    // Recorded in the repository alone: nothing here is news for the Mac the phone meets.
+    match super::versions::record_batch(root, &files, true).0 {
+        super::Outcome::Failed => Err(io::Error::other("the first version could not be recorded")),
+        _ => Ok(()),
+    }
+}
+
 pub(crate) fn initialize_versions(root: &Path) -> io::Result<()> {
     if Git::new(root).keeps() {
         return Ok(());
@@ -62,6 +99,9 @@ pub(crate) fn initialize_versions(root: &Path) -> io::Result<()> {
     reject_nested_repositories(root)?;
     let directory = Directory::open(root)?;
     let staging = staging(root)?;
+    if super::side::on_phone(root) {
+        super::side::use_phone_side(staging.path());
+    }
     Git::new(staging.path()).init()?;
     publish(&directory, &staging.path().join(".git"), Path::new(".git"))
 }

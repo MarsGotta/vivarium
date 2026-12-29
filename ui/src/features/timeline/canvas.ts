@@ -1,4 +1,5 @@
 import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, type ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
+import type { TimeScale } from '../../engine/bindings';
 import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { EVENT_Y, PART_Y } from '../../rules/timeline';
@@ -29,6 +30,8 @@ export class TimelineCanvas {
   /** The branch open in the editor, when one is. */
   readonly current = input<string | null>(null);
   readonly tips = input.required<TimelineTips>();
+  /** The scale of the events' marks. */
+  readonly scale = input<TimeScale | null>(null);
   readonly picked = output<Selection>();
   readonly openRoot = output<string>();
   readonly openPart = output<string>();

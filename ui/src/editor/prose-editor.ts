@@ -8,12 +8,12 @@ import Italic from '@tiptap/extension-italic';
 import Text from '@tiptap/extension-text';
 import { Placeholder, UndoRedo } from '@tiptap/extensions';
 import { Node as ProseNode } from '@tiptap/pm/model';
-import { EditorState, type Transaction } from '@tiptap/pm/state';
+import { EditorState, TextSelection, type Transaction } from '@tiptap/pm/state';
 import { DocAttrStep } from '@tiptap/pm/transform';
 import { DecorationSet } from '@tiptap/pm/view';
 import type { Block, BlockEdit, DraftCursor, CommentCard, CommentEditState, CommentPlacement, CommentRange, MentionDraft, MentionParagraph, MentionRow, NormSlip, SpellingRange } from '../engine/bindings';
 import { textOffset } from '../engine/offsets';
-import { BLOCK_ID, FIXED, PARAGRAPH, type DocJson, blockKey, blockOfEdit, docTexts, knownFixedOf, knownIdsOf, toDocJson, toEdits } from '../rules/blocks';
+import { BLOCK_ID, FIXED, PARAGRAPH, type DocJson, blockKey, blockOfEdit, docTexts, knownFixedOf, knownIdsOf, shownIdsOf, toDocJson, toEdits } from '../rules/blocks';
 import { joinDictation } from '../rules/dictation';
 import type { PassagePiece } from '../rules/passage';
 import { tidyRanges } from '../rules/quote';
@@ -30,6 +30,7 @@ import { ENGINE_BLOCKS, FixedBlock, IdentifiedParagraph, KeepFixedBlocks, Unique
 import { BlockKeys, type BlockKeysOptions } from './block-keys';
 import { BlockHandles, type BlockHandlesOptions } from './block-handles';
 import type { HandleHooks } from './block-handle-view';
+import { BlockMarks } from './block-mark';
 import { richExtensions } from './rich-nodes';
 import { richWords } from '../rules/rich';
 import { MediaBlock } from './media-block';
@@ -58,6 +59,8 @@ import type { EditorWords } from '../rules/screen';
 import { editorWords, markQuote, selectQuote } from './screen-words';
 import { PassageMark } from './passage-mark';
 import { OutsideMarks, markOutside } from './outside-marks';
+import { TwoVersionsMarks, type VersionScreen, hideVersions, showVersions, versionsShown } from './two-versions-marks';
+import type { VersionPlace } from '../rules/two-versions';
 
 import { UNKNOWN_NAME_KEY, UnknownNameMarks, unknownNameDecorations } from './unknown-name-marks';
 import { type PointedAt, type TextAt, textAt } from './text-at';
@@ -90,6 +93,8 @@ export interface ProseEditorOptions {
    */
   insert?: Partial<InsertOptions>;
   /** Whether the text is a part of the tree and not a document: what is not published says so there. */
+  /** Whether only the text of this work goes out when it is published. */
+  textOnly?: () => boolean;
   part?: () => boolean;
   /** Whether a hyphen at the start of a line is a line of dialogue, which its kind of writing opens with a dash. */
   dash?: () => boolean;
@@ -97,6 +102,8 @@ export interface ProseEditorOptions {
    * Pictures, sounds and films: the work the text is in (none for a document of the space), the document it is, whether the text
    * takes them, and how a file is copied in beside the document.
    */
+  /** A page that loads no file of the work (the phone's) still draws each one's place, with its name. */
+  mediaBoxes?: boolean;
   media?: {
     workId: () => string | null;
     owner: () => string | null;
@@ -150,10 +157,10 @@ export interface RootChoice {
 }
 
 /** The menu that inserts a block, and the mark of the blocks that are not published in a part. */
-function insertExtensions({ insert, blocks, part }: ProseEditorOptions): AnyExtension[] {
+function insertExtensions({ insert, blocks, part, textOnly }: ProseEditorOptions): AnyExtension[] {
   const menu = insert || blocks !== false ? [InsertBlocks.configure(insert ?? {})] : [];
   const asks = menu.length > 0 ? [...menu, Asks] : menu;
-  return part ? [...asks, WorkMarks.configure({ part })] : asks;
+  return part ? [...asks, WorkMarks.configure({ part, textOnly: textOnly ?? (() => true) })] : asks;
 }
 
 /** The cards of links and files and the galleries, where the screen draws them. */
@@ -182,6 +189,7 @@ function blockHandlesOptions(options: ProseEditorOptions): Partial<BlockHandlesO
     across: options.blocks ? options.blocks.across : undefined,
     addToRoot: options.blocks ? options.blocks.addToRoot : undefined,
     comment: options.insert?.comment,
+    release: () => (options.part?.() ? options.textOnly?.() ?? true : null),
   };
 }
 
@@ -267,6 +275,7 @@ export class ProseEditor {
       ProseDocument,
       Text,
       IdentifiedParagraph,
+      BlockMarks,
       FixedBlock.configure({ open: options.scene ?? null }),
       ...this.mediaExtensions(options),
       Bold,
@@ -291,6 +300,7 @@ export class ProseEditor {
       KeptElsewhereExtension,
       PassageMark,
       OutsideMarks,
+      TwoVersionsMarks,
       DraftSlot,
       ...(options.canonRuns ? [CanonRuns.configure({ run: options.canonRuns })] : []),
       CommentMarks.configure({ select: options.onComment }),
@@ -301,7 +311,7 @@ export class ProseEditor {
   /** The block of a picture, sound or film, and the files that reach the text: where the text can say what its document is. */
   private mediaExtensions(options: ProseEditorOptions): AnyExtension[] {
     const media = options.media;
-    if (!media) return [];
+    if (!media) return options.mediaBoxes ? [MediaBlock] : [];
     const url = (path: string): string | null => {
       const owner = media.owner();
       return owner === null ? null : mediaUrl(media.workId(), owner, path);
@@ -451,6 +461,15 @@ export class ProseEditor {
     this.element.hidden = false;
   }
 
+  /** The document as it stands, for a screen with no handles on its blocks, and one change of the author's made to it. */
+  held(): EditorState {
+    return this.editor.state;
+  }
+
+  change(tr: Transaction): void {
+    this.editor.view.dispatch(tr);
+  }
+
   /** Reads the branch as verse or as prose from now on: its paragraphs keep their line breaks, or do not. */
   private setVerse(on: boolean): void {
     this.verse = on;
@@ -495,6 +514,8 @@ export class ProseEditor {
     const next = ProseNode.fromJSON(this.editor.schema, toDocJson(blocks, newBlockId));
     const tr = blockwise(state.tr, state.doc, next);
     if (tr.docChanged) {
+      // What the engine changed may be under the boxes: they go, and the screen puts them back over the text as it is now.
+      hideVersions(view);
       this.suppressEdit = true;
       try {
         view.dispatch(tr.setMeta('addToHistory', false).setMeta(ENGINE_BLOCKS, true));
@@ -518,6 +539,19 @@ export class ProseEditor {
     const before = this.editor.state.doc;
     this.refresh(blocks);
     return markOutside(this.editor.view, before);
+  }
+
+  /** The two versions of each passage, in its place; false when the text does not hold what a box says. */
+  showVersions(places: readonly VersionPlace[], screen: VersionScreen): boolean {
+    return showVersions(this.editor.view, places, screen);
+  }
+
+  hideVersions(): void {
+    hideVersions(this.editor.view);
+  }
+
+  versionsShown(): boolean {
+    return versionsShown(this.editor.view);
   }
 
   /** Undoes or redoes the editor's own history, with the focus in the text; whether there was a step. */
@@ -554,24 +588,60 @@ export class ProseEditor {
 
   /** The block the cursor is in, when it is one the author writes in: where «Nueva escena» starts a scene after. */
   caretBlockId(): string | null {
+    const block = this.writtenBlock();
+    const id: unknown = block?.attrs[BLOCK_ID];
+    return block && block.type.name !== FIXED && !emptyLine(block) && typeof id === 'string' ? id : null;
+  }
+
+  /**
+   * The block the caret is in or, from an empty line, the one above it. An empty line is never in the file: one the author just
+   * opened has not reached it, and one that held words, as the ones the «/» menu takes, leaves it with the next save.
+   */
+  private writtenBlock(): ProseNode | null {
     const { $head } = this.editor.state.selection;
     if (!$head.depth) return null;
-    const doc = this.editor.state.doc;
-    const at = $head.index(0);
-    const block = doc.child(at);
-    const id: unknown = block.attrs[BLOCK_ID];
-    // A line the author just opened is not in the file yet: the scene starts after the block before it.
-    const fresh = typeof id === 'string' && !this.known.has(id) && block.content.size === 0;
-    const chosen = fresh && at > 0 ? doc.child(at - 1) : block;
-    const chosenId: unknown = chosen.attrs[BLOCK_ID];
-    return chosen.type.name !== FIXED && typeof chosenId === 'string' ? chosenId : null;
+    const { doc } = this.editor.state;
+    let at = $head.index(0);
+    while (at > 0 && emptyLine(doc.child(at))) at -= 1;
+    return doc.child(at);
+  }
+
+  /** The blocks as the text has them now, in order, and whether the author writes in each. */
+  blockOrder(): { id: string; written: boolean }[] {
+    const order: { id: string; written: boolean }[] = [];
+    this.editor.state.doc.forEach((node) => order.push({ id: String(node.attrs[BLOCK_ID]), written: node.type.name !== FIXED && !emptyLine(node) }));
+    return order;
+  }
+
+  /**
+   * Puts the caret in an empty line under the scene break `blockId`, which the engine has just written, for the author to go on
+   * in the new scene. The line is no edit and no step to undo until there are words in it.
+   */
+  goOnUnder(blockId: string): void {
+    const { state, view } = this.editor;
+    let under = -1;
+    state.doc.forEach((node, at) => { if (node.attrs[BLOCK_ID] === blockId) under = at + node.nodeSize; });
+    if (under < 0) return;
+    const next = state.doc.nodeAt(under);
+    const tr = state.tr;
+    if (!next || !emptyLine(next)) tr.insert(under, state.schema.nodes[PARAGRAPH]!.create({ [BLOCK_ID]: newBlockId() }));
+    this.suppressEdit = true;
+    try {
+      view.dispatch(tr.setSelection(TextSelection.create(tr.doc, under + 1)).setMeta('addToHistory', false).scrollIntoView());
+    } finally {
+      this.suppressEdit = false;
+    }
+    view.focus();
   }
 
   /** Whether a scene break stands right after the block the cursor is in: a second one would touch it. */
   breakFollowsCaret(): boolean {
     const { $head } = this.editor.state.selection;
     if (!$head.depth) return false;
-    const next = this.editor.state.doc.maybeChild($head.index(0) + 1);
+    const { doc } = this.editor.state;
+    let at = $head.index(0) + 1;
+    while (at < doc.childCount && emptyLine(doc.child(at))) at += 1;
+    const next = doc.maybeChild(at);
     return next?.type.name === FIXED && next.attrs['rule'] === true;
   }
 
@@ -583,10 +653,12 @@ export class ProseEditor {
 
   draftCursor(): DraftCursor | null {
     const { $head } = this.editor.state.selection;
+    const above = this.writtenBlock();
+    if (above && above !== $head.node(1)) return cursorAt(above, afterBlock(above));
     const block = $head.depth ? $head.node(1) : $head.nodeAfter ?? $head.nodeBefore;
-    const id: unknown = block?.attrs[BLOCK_ID];
-    if (typeof id !== 'string') return null;
-    return { blockId: id, offset: $head.depth ? textOffset($head.before(1), $head.pos) : 0 };
+    // Nothing is written above an empty first line: the draft goes before what comes next.
+    if (block && emptyLine(block)) return cursorAt(firstWritten(this.editor.state.doc) ?? block, 0);
+    return block && cursorAt(block, $head.depth ? textOffset($head.before(1), $head.pos) : 0);
   }
 
   showDraft(element: HTMLElement | null, cursor: DraftCursor | null, stale = false): void {
@@ -623,7 +695,7 @@ export class ProseEditor {
     const node = this.json().content.find((child) => child.attrs?.[BLOCK_ID] === blockId);
     if (!node) return null;
     const known = new Set([blockId]);
-    const [edit] = toEdits({ type: 'doc', content: [node] }, known, newBlockId);
+    const edit = toEdits({ type: 'doc', content: [node] }, known, newBlockId).at(-1);
     return edit ? blockOfEdit(edit, newBlockId) : null;
   }
 
@@ -981,10 +1053,11 @@ export class ProseEditor {
    */
   renumber(blocks: readonly Block[]): void {
     const { state, view } = this.editor;
-    if (blocks.length !== state.doc.childCount) return;
+    const ids = shownIdsOf(blocks);
+    if (ids.length !== state.doc.childCount) return;
     const tr = state.tr;
     state.doc.forEach((node, offset, index) => {
-      const id = blocks[index]?.id;
+      const id = ids[index];
       if (id && node.attrs[BLOCK_ID] !== id) tr.setNodeMarkup(offset, undefined, { ...node.attrs, [BLOCK_ID]: id });
     });
     this.suppressEdit = true;
@@ -1088,6 +1161,21 @@ export class ProseEditor {
     return this.editor.chain().focus().insertContentAt({ from, to }, joined).run();
   }
 
+  /**
+   * Puts a quote with its source below it after the block the caret is in, so no sentence is split; an empty paragraph
+   * gives way to it.
+   */
+  insertQuote(words: string, source: string, href: string): boolean {
+    if (!this.editor.isEditable) return false;
+    const { $from } = this.editor.state.selection;
+    const top = $from.depth ? $from.node(1) : null;
+    const empty = top?.type.name === 'paragraph' && !top.content.size;
+    const at = empty ? { from: $from.before(1), to: $from.after(1) } : { from: $from.depth ? $from.after(1) : $from.pos, to: $from.depth ? $from.after(1) : $from.pos };
+    const paragraph = (content: object): object => ({ type: 'paragraph', content: [content] });
+    const content = [paragraph({ type: 'text', text: words }), paragraph({ type: 'text', text: source, marks: [{ type: 'link', attrs: { href } }] })];
+    return this.editor.chain().focus().insertContentAt(at, { type: 'blockquote', content }).run();
+  }
+
   /** Puts the caret at the end of the text and takes the focus now, as the author expects of a new part. */
   focus(): void {
     this.editor.commands.focus('end');
@@ -1106,6 +1194,27 @@ export class ProseEditor {
 }
 
 /** Where the top-level block with this id stands in the document, or null. */
+/** A paragraph with nothing in it: the file never holds one. */
+function emptyLine(node: ProseNode): boolean {
+  return node.type.name === PARAGRAPH && node.content.size === 0;
+}
+
+function firstWritten(doc: ProseNode): ProseNode | null {
+  let first: ProseNode | null = null;
+  doc.forEach((node) => { if (!emptyLine(node)) first ??= node; });
+  return first;
+}
+
+function cursorAt(block: ProseNode, offset: number): DraftCursor | null {
+  const id: unknown = block.attrs[BLOCK_ID];
+  return typeof id === 'string' ? { blockId: id, offset } : null;
+}
+
+/** The place right after a block: the end of its words, or 1 for one that has none to be in, as a scene break. */
+function afterBlock(block: ProseNode): number {
+  return Math.max(block.content.size, 1);
+}
+
 function blockRange(doc: ProseNode, blockId: string): { from: number; to: number } | null {
   let found: { from: number; to: number } | null = null;
   doc.forEach((node, offset) => {

@@ -25,7 +25,7 @@ const CONSISTENCY: &str = concat!(
     pages!()
 );
 const DISCUSSION: &str = concat!(
-    "Reply to one comment of the author: read it and its messages with read_thread first.\nAnswer once with reply_to_comment; read_root gives the root it cites.",
+    "Reply to one comment of the author: read it, its paragraphs and its messages with read_thread first.\nLook before answering, and say it plainly when she is right. Answer once with reply_to_comment.",
     pages!()
 );
 const CHAT: &str = concat!(

@@ -6,7 +6,11 @@ import { Tabs, router, useSegments } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 
+import { useCloud } from '../../lib/cloud-context';
 import { useSpace } from '../../lib/space-context';
+import { useFollowWork } from '../../lib/use-follow-work';
+import { useNarrative } from '../../lib/use-narrative';
+import { rowWord } from '../../model/cloud';
 import { ArrivalNotice } from '../../review/arrivals';
 import { shellFor } from '../../model/layout';
 import { chooseSidebar, modeAfter, phoneTab, showsTabs, sidebarShown, type SideChoice } from '../../model/shell';
@@ -38,11 +42,15 @@ export default function ShellLayout() {
   const here = lastSegment(useSegments());
   const { reading, current, freshen } = useSpace();
   const scheme = useScheme();
+  const { status } = useCloud();
   const [mode, setMode] = useMode(here);
   const [choice, setChoice] = useState<SideChoice>({});
-  const shown = wide && sidebarShown(here, choice);
-  const side = useMemo(() => ({ here, shown, show: () => setChoice((was) => chooseSidebar(was, here, true)) }), [here, shown]);
+  // Asked only where the answer changes the sidebar.
+  const story = useNarrative(here === 'metricas' ? (current?.id ?? '') : '');
+  const shown = wide && sidebarShown(here, choice, story);
+  const side = useMemo(() => ({ here, shown, show: () => setChoice((was) => chooseSidebar(was, here, true, story)) }), [here, shown, story]);
   useEffect(() => freshen?.(), [here, freshen]);
+  useFollowWork(here, wide);
   // The iPad has no «Tú» tab: its menu is the foot of the sidebar.
   useEffect(() => {
     if (wide && here === 'tu') router.replace('/ramas');
@@ -57,7 +65,7 @@ export default function ShellLayout() {
             tree={<SideTreePages />}
             mode={mode}
             onMode={setMode}
-            onHide={() => setChoice((was) => chooseSidebar(was, here, false))}
+            onHide={() => setChoice((was) => chooseSidebar(was, here, false, story))}
           >
             {mode === 'ramas' ? <SidebarBranches /> : null}
             {mode === 'raices' ? (
@@ -75,7 +83,7 @@ export default function ShellLayout() {
               const route = props.state.routes[props.state.index]?.name ?? 'ramas';
               // The iPad's sidebar stands in for the tabs.
               if (wide || !showsTabs(route)) return null;
-              return <PhoneTabBar current={phoneTab(route)} onSelect={(tab) => router.navigate(`/${tab}`)} />;
+              return <PhoneTabBar dot={rowWord(status).warns ? 'tu' : undefined} current={phoneTab(route)} onSelect={(tab) => router.navigate(`/${tab}`)} />;
             }}
           >
             <Tabs.Screen name="ramas" />
@@ -85,6 +93,7 @@ export default function ShellLayout() {
             <Tabs.Screen name="biblioteca" options={{ href: null }} />
             <Tabs.Screen name="escribir" options={{ href: null }} />
             <Tabs.Screen name="ajustes" options={{ href: null }} />
+            <Tabs.Screen name="ajustes-arbol" options={{ href: null }} />
             <Tabs.Screen name="decisiones" options={{ href: null }} />
             <Tabs.Screen name="revisiones" options={{ href: null }} />
             <Tabs.Screen name="notas" options={{ href: null }} />
@@ -99,6 +108,8 @@ export default function ShellLayout() {
             <Tabs.Screen name="tipo" options={{ href: null }} />
             <Tabs.Screen name="documento" options={{ href: null }} />
             <Tabs.Screen name="buscar" options={{ href: null }} />
+            <Tabs.Screen name="copia" options={{ href: null }} />
+            <Tabs.Screen name="plantillas" options={{ href: null }} />
           </Tabs>
           <ArrivalNotice />
         </View>

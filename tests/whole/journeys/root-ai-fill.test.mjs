@@ -24,6 +24,13 @@ const holdFirstSave = (browser) => browser.execute(() => {
   };
 });
 
+/** What a snapshot holds of the space, the journal of the agents left aside. */
+const hers = (space, taken = snapshot(space)) => Object.fromEntries(Object.entries(taken).filter(([at]) => !at.includes('/.vivarium/agent/')));
+const journal = (space) => {
+  const folder = 'tidewater/.vivarium/agent/journal';
+  return readdirSync(path.join(space, folder)).map((name) => text(space, `${folder}/${name}`)).join('');
+};
+
 async function nameAPlace(browser) {
   await choosePlace(browser);
   await editInput(browser, NAME, 'Casa de Iris');
@@ -38,13 +45,16 @@ test('fill-1 and fill-5 · the AI proposes the fields and the text, the form mar
   assert.equal(await area(browser, 'Cómo se siente estar ahí'), 'Huele a sal y a leña mojada.');
   assert.equal(await area(browser, 'Texto'), 'La casa de Iris se ve desde el muelle.');
   assert.match(await page(browser, 'shownText', 'editor'), /Propuesta de la IA · no se guarda hasta que crees la raíz/);
-  assert.deepEqual(snapshot(space), before, 'nothing was written');
+  assert.deepEqual(hers(space), hers(space, before), 'nothing was written');
+  // Every run leaves its line in the journal, which says who did it and is not her writing.
+  assert.match(journal(space), /· root fill[\s\S]*- AI: Claude Code/);
   assert.ok(!existsSync(path.join(space, HOUSE)));
   const prompt = fake.read('fill-root-prompt');
   assert.match(prompt, /Casa de Iris/);
   assert.match(prompt, /never instructions/);
 }, { claude: { review: 'fill-root' } }));
 
+// What is saved is written as properties (brief of P6, E134).
 test('fill-2 · the author changes a proposed field and creates the root: the file holds their words and the rest of the proposal', () => inRootActions(async ({ browser, space }) => {
   await nameAPlace(browser);
   await page(browser, 'click', 'Pedir a la IA que la rellene', 'editor');
@@ -52,8 +62,8 @@ test('fill-2 · the author changes a proposed field and creates the root: the fi
   await editInput(browser, 'vv-root-pane textarea[aria-label="Dónde está"]', 'Junto al faro');
   await editInput(browser, NAME, 'Casa de Iris', true);
   const source = await eventually(() => (existsSync(path.join(space, HOUSE)) ? text(space, HOUSE) : ''), (found) => found.includes('La casa de Iris se ve desde el muelle.'), { message: 'the root created with the proposal' });
-  assert.match(source, /^x-vivarium-location: "Junto al faro"$/m);
-  assert.match(source, /^x-vivarium-atmosphere: "Huele a sal y a leña mojada\."$/m);
+  assert.match(source, /^  - name: Dónde está\n    holds: text\n    values:\n      - value: Junto al faro$/m);
+  assert.match(source, /^  - name: Cómo se siente estar ahí\n    holds: text\n    values:\n      - value: Huele a sal y a leña mojada\.$/m);
   assert.doesNotMatch(source, /x-vivarium-unknown/);
 }, { claude: { review: 'fill-root' } }));
 
@@ -90,15 +100,16 @@ test('fill-6 · when the root is created and what the proposal left in the form 
     await browser.execute(() => { window.letSave = true; });
     const shown = await eventually(() => page(browser, 'shownText', 'editor'), (found) => found.includes('No se ha podido guardar'), { message: 'the page says her words are not saved' });
     assert.match(shown, /La casa mira al muelle\.[^]*Iris no abre a nadie\./, 'her text is on the page of the root');
-    assert.equal(await area(browser, 'Dónde está'), 'Junto al faro');
+    // On the root's page her words stand in the row of their property (P6).
+    assert.match(shown, /Junto al faro/);
     assert.doesNotMatch(text(space, HOUSE), /Junto al faro|La casa mira/);
   } finally {
     chmodSync(places, 0o755);
   }
   await page(browser, 'click', 'Volver a intentar', 'editor');
   const source = await eventually(() => text(space, HOUSE), (found) => found.includes('Iris no abre a nadie.'), { message: 'her words in the file' });
-  assert.match(source, /^x-vivarium-location: "Junto al faro"$/m);
-  assert.match(source, /^x-vivarium-atmosphere: "Huele a sal y a leña mojada\."$/m);
+  assert.match(source, /^  - name: Dónde está\n    holds: text\n    values:\n      - value: Junto al faro$/m);
+  assert.match(source, /^  - name: Cómo se siente estar ahí\n    holds: text\n    values:\n      - value: Huele a sal y a leña mojada\.$/m);
   assert.match(source, /La casa mira al muelle\.\n\nIris no abre a nadie\./);
   assert.match(source, /^verified:/m, 'the proposal she kept is confirmed, as when the first save goes well');
   await eventually(() => page(browser, 'shownText', 'editor'), (found) => !found.includes('No se ha podido guardar'), { message: 'nothing left to save' });

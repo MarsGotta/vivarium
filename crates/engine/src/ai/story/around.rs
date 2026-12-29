@@ -38,11 +38,12 @@ pub(super) fn roots_of(ctx: &Ctx<'_>, facts: &[BranchFact], at: usize) -> Value 
         .map(|config| (config.relationship_members, config.relationship_label))
         .unwrap_or_default();
     let label = Some(label.as_str()).filter(|key| !key.is_empty());
-    let Some(graph) = RootGraph::read(
+    let Some(graph) = super::read_graph(
         ctx.work,
-        &ctx.host.root_types,
-        label,
+        &ctx.server.kit,
+        (&ctx.host.root_types, label),
         &markdown_prose(&body),
+        Some(facts[at].node.id.clone()),
     ) else {
         return json!({ "named": [] });
     };
@@ -63,6 +64,53 @@ pub(super) fn roots_of(ctx: &Ctx<'_>, facts: &[BranchFact], at: usize) -> Value 
         "tellOfThisPartTotal": told.len(),
         "note": "One line each. read_root gives a root whole: read those you write about before you write.",
     })
+}
+
+/// The most characters the properties of those named take in a message.
+const HELD_CHARS: usize = 9_000;
+
+/// Puts in the roots piece what each root it names holds at the branch, as far as `room` goes, and
+/// says how many did not fit: what is there already is never put out for it.
+pub(super) fn add_held(ctx: &Ctx<'_>, branch: &str, piece: &mut Value, room: usize) {
+    let ids: Vec<String> = piece["named"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|root| root["id"].as_str().map(str::to_owned))
+        .collect();
+    let pages = roots::Pages::read(ctx.work, &ctx.server.kit, Some(branch.to_owned()));
+    let room = room.min(HELD_CHARS);
+    let mut told = String::new();
+    let mut left = 0;
+    for id in ids {
+        let Some(block) = held_block(ctx, &pages, &id) else {
+            continue;
+        };
+        if told.len() + block.len() <= room {
+            told.push_str(&block);
+        } else {
+            left += 1;
+        }
+    }
+    if !told.is_empty() {
+        piece["whatTheyHold"] = json!(told);
+    }
+    if left > 0 {
+        piece["whatTheyHoldLeftOut"] = json!(format!(
+            "{left} more with properties that did not fit: read_root gives each"
+        ));
+    }
+}
+
+/// The lines of one root under its id; nothing when it holds nothing here.
+fn held_block(ctx: &Ctx<'_>, pages: &roots::Pages<'_>, id: &str) -> Option<String> {
+    let source = roots::root_sources(ctx.work)
+        .into_iter()
+        .find(|root| root.id == id)?
+        .source;
+    let told = roots::for_the_model(&roots::for_the_team(ctx.work, id, &source));
+    let lines = pages.held(id, &told);
+    (!lines.is_empty()).then(|| format!("{id}\n{}\n", lines.join("\n")))
 }
 
 /// The relationships whose people the part names, two of them at least.

@@ -4,6 +4,7 @@ import { es, fill } from '../../copy/es';
 import type { EdgeOrigin, MapEdge, MapEdgeKind, RelationScenes, RootSummary, RootType } from '../../engine/bindings';
 import { initials, sceneTally } from '../../rules/connections';
 import { partName } from '../../rules/timeline-days';
+import { approvedWord } from '../../rules/phrases';
 import { Engine } from '../../engine/engine.service';
 import { WorkStore } from '../../state/work.store';
 import { MapEdgeOrigin, type EdgeField } from './edge-origin';
@@ -166,7 +167,7 @@ export class MapEdgePanel {
     const node = nodes.find((item) => item.id === last.branchId);
     const chapter = nodes.find((item) => item.id === node?.parentId);
     const location = node ? partName({ label: node.label, groupLabel: chapter?.label ?? null }) : last.location;
-    return fill(this.copy.lastValue, { location, state: node?.status === 'published' ? this.copy.published : this.copy.draft });
+    return fill(this.copy.lastValue, { location, state: node?.firm ? approvedWord(node) ?? this.copy.published : this.copy.draft });
   }
 
   protected labelValue(origin: EdgeOrigin): string {

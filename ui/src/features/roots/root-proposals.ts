@@ -1,15 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { KiButton } from '@kimen/angular';
-import { es } from '../../copy/es';
+import { es, fill } from '../../copy/es';
 import type { ChatRootProposal, CloseRootProposal } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import { RootStore } from '../../state/root.store';
 import { WorkStore } from '../../state/work.store';
 
-/** One proposal as the strip shows it: the change marked up, where it came from, and how to decide it. */
+/** One proposal as the strip shows it: the change, where it came from, and how to decide it. */
 interface Strip {
   readonly key: string;
   readonly text: string;
+  /** Where it comes from, who proposes it and what it will be. */
+  readonly note: string;
   readonly draft: boolean;
   readonly field: string | null;
   readonly accept: () => Promise<void>;
@@ -18,8 +20,8 @@ interface Strip {
 
 /**
  * What the AI proposed for this root and the author has not decided, as the root card draws it
- * (Raiz.dc.html «Quién lo sabe»): the change marked up inside the field it touches, with Aceptar and
- * Rechazar. Both call the decisions the chat card and the close call, so there is still one write path.
+ * (EstadosPropiedades «Propuesta de la IA»): the change under the field it touches, where it comes from, with
+ * Aceptar and Descartar. Both call the decisions the chat card and the close call, so there is still one write path.
  */
 @Component({
   selector: 'vv-root-proposals',
@@ -53,6 +55,7 @@ export class RootProposals {
     return {
       key: proposal.id,
       text: proposal.replacement,
+      note: this.noteOf(item.part, item.by, item.draft),
       draft: item.draft,
       field: proposal.field,
       accept: () => this.decide(() => this.engine.decideChat(workId(), item.conversationId, proposal.id,
@@ -67,11 +70,18 @@ export class RootProposals {
     return {
       key: proposal.id,
       text: proposal.replacement,
+      note: this.noteOf(item.branchId, proposal.by ?? '', item.draft),
       draft: item.draft,
       field: null,
       accept: () => this.decide(() => this.engine.decideCycleClose(workId(), item.branchId, proposal.id, { kind: 'accept', edited: null })),
       reject: () => this.decide(() => this.engine.decideCycleClose(workId(), item.branchId, proposal.id, { kind: 'reject', reason: null })),
     };
+  }
+
+  /** «de 1 (I) · Claude», with «quedará como borrador» when the part it comes from is not published. */
+  private noteOf(part: string | null, by: string, draft: boolean): string {
+    const node = this.work.work()?.nodes.find((one) => one.id === part);
+    return [node ? fill(this.copy.from, { where: node.code }) : '', by, draft ? this.copy.draft : ''].filter(Boolean).join(' · ');
   }
 
   /** Decides through the same engine call as the chat or the close, then reads the root again. */

@@ -44,7 +44,7 @@ export class SelectionOffer {
 
   protected copyWords(selection: AddRequest): void {
     this.offered.set(null);
-    void navigator.clipboard.writeText(selection.words).catch(() => undefined);
+    void navigator.clipboard.writeText(selection.words).catch(reportError);
   }
 
   protected add(selection: AddRequest): void {

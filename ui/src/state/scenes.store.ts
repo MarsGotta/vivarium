@@ -2,6 +2,7 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 import type { SceneData, SceneInfo, SceneKind, SceneList, SceneSuggestions } from '../engine/bindings';
 import { Engine } from '../engine/engine.service';
 import { hasSceneData, sceneData, sceneOfBlock, sceneOpenedBy } from '../rules/scenes';
+import { EditorBridge } from './editor-bridge';
 import { WorkStore } from './work.store';
 
 /** Where the scene popover stands, and which scene it is about. */
@@ -39,6 +40,7 @@ interface Started {
 export class SceneStore {
   private readonly engine = inject(Engine);
   private readonly work = inject(WorkStore);
+  private readonly bridge = inject(EditorBridge);
   private reads = 0;
   readonly list = signal<SceneList | null>(null);
   readonly popover = signal<ScenePopover | null>(null);
@@ -98,7 +100,7 @@ export class SceneStore {
 
   /** The scene of the part in the editor that a block belongs to. */
   sceneOf(blockId: string): SceneInfo | null {
-    const blocks = this.work.current()?.blocks.map((block) => block.id) ?? [];
+    const blocks = this.order().map((block) => block.id);
     return sceneOfBlock(this.open(), blocks, blockId);
   }
 
@@ -128,14 +130,10 @@ export class SceneStore {
     }
   }
 
-  /**
-   * Starts a scene after a block of the part in the editor. The new scene's id, or null when nothing was
-   * written: a block that already has a break right after it, or that is itself a break, starts nothing.
-   */
+  /** Starts a scene after a block of the part in the editor. The new scene's id, or null when nothing was written. */
   async start(blockId: string): Promise<string | null> {
     const branch = this.work.current()?.id;
-    const next = this.followingBlock(blockId);
-    if (!branch || next === undefined || next === 'break') return null;
+    if (!branch) return null;
     const after = this.writtenIndex(blockId);
     const depth = this.work.undoDepth();
     const receipt = await this.work.sceneAction({ kind: 'splitAfter', block: blockId });
@@ -143,28 +141,27 @@ export class SceneStore {
     if (id) {
       this.undone.push({ branchId: branch, after, scene: id, depth });
       this.redone.length = 0;
+      const line = this.open().find((scene) => scene.id === id)?.breakBlock;
+      if (line) this.bridge.editor?.goOnUnder(line);
     }
     return id;
   }
 
-  /** The place of a block among the part's blocks that are not read-only; markers and breaks come and go. */
+  /**
+   * The blocks of the part as the editor has them now: what was read when the part was opened knows nothing of a paragraph
+   * written since.
+   */
+  private order(): readonly { id: string; written: boolean }[] {
+    return this.bridge.editor?.blockOrder() ?? [];
+  }
+
+  /** The place of a block among those the author writes in; markers, breaks and empty lines come and go. */
   private writtenIndex(blockId: string): number {
-    const blocks = (this.work.current()?.blocks ?? []).filter((block) => block.kind !== 'fixed');
-    return blocks.findIndex((block) => block.id === blockId);
+    return this.order().filter((block) => block.written).findIndex((block) => block.id === blockId);
   }
 
   private writtenBlock(index: number): string {
-    return (this.work.current()?.blocks ?? []).filter((block) => block.kind !== 'fixed')[index]?.id ?? '';
-  }
-
-  /** What follows a block of the part in the editor: nothing, a scene break, or another block; undefined when it is not there. */
-  private followingBlock(blockId: string): 'none' | 'break' | 'block' | undefined {
-    const blocks = this.work.current()?.blocks ?? [];
-    const at = blocks.findIndex((block) => block.id === blockId);
-    if (at < 0) return undefined;
-    const after = blocks[at + 1];
-    if (!after) return 'none';
-    return after.kind === 'fixed' && after.rule ? 'break' : 'block';
+    return this.order().filter((block) => block.written)[index]?.id ?? '';
   }
 
   /**

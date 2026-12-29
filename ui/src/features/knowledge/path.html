@@ -1,0 +1,35 @@
+<div class="path" [class.long]="long()" [style.width]="width()">
+  <div class="axis">
+    <span></span>
+    <span class="ticks">
+      @for (tick of axis(); track tick.column) {
+        <span [class.today]="tick.column === here()" [style.left]="x(tick.column)">{{ tick.text }}</span>
+      }
+    </span>
+  </div>
+  <div class="stations">
+  @if (here() >= 0) {
+    <div class="behind" aria-hidden="true"><span></span><span class="track"><span class="today-band" [style.left]="x(here())"></span></span></div>
+  }
+  @for (band of view().open; track band.id) {
+    <section [attr.aria-label]="band.title" [attr.data-band]="band.id">
+      <div class="band"><h2>{{ band.title }}</h2>@if (band.detail) {<p>{{ band.detail }}</p>}</div>
+      @for (line of band.lines; track line.secret) {
+        <vv-discovery-line [line]="line" [here]="here()" [count]="count()" [columns]="columns()" [chosen]="chosen() === line.secret"
+          (history)="history.emit($event)" (moment)="moment.emit($event)" (dropped)="dropped.emit($event)" />
+      }
+    </section>
+  }
+  </div>
+  @if (view().closed.length) {
+    <section [attr.aria-label]="closedTitle()">
+      <button type="button" class="closed" [attr.aria-expanded]="closedOpen()" (click)="closedOpen.set(!closedOpen())"><ki-icon name="chevron-right" />{{ closedTitle() }}</button>
+      @if (closedOpen()) {
+        @for (line of view().closed; track line.secret) {
+          <vv-discovery-line [line]="line" [here]="here()" [count]="count()" [columns]="columns()" [chosen]="chosen() === line.secret"
+          (history)="history.emit($event)" (moment)="moment.emit($event)" (dropped)="dropped.emit($event)" />
+        }
+      }
+    </section>
+  }
+</div>

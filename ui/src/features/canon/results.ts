@@ -4,6 +4,7 @@ import { KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { CanonHit, CanonSearch } from '../../engine/bindings';
 import { whoOf } from '../../rules/canon';
+import { linesText } from '../../rules/canon';
 import { Wait } from '../../shared/wait';
 
 /** The lines that answer a search, each with where it is and the way to its document. */
@@ -23,7 +24,7 @@ export class CanonResults {
     const found = this.search();
     if (!found) return '';
     const count = String(found.total);
-    return found.hits.length < found.total ? fill(this.copy.resultsMore, { shown: String(found.hits.length), count }) : fill(this.copy.results, { count });
+    return found.hits.length < found.total ? fill(this.copy.resultsMore, { shown: String(found.hits.length), count }) : linesText(found.total);
   });
 
   protected ini(name: string | null): string | null {

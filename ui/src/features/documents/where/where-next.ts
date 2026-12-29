@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { KiButton } from '@kimen/angular';
-import { es } from '../../../copy/es';
+import { es, fill } from '../../../copy/es';
 import type { TodayPart } from '../../../engine/bindings';
 import { partLine, prepareLabel, todayHeading, wordsLine } from '../../../rules/where-we-are';
 import { PreparationStore } from '../../../state/preparation.store';
@@ -22,7 +22,9 @@ import { WorkStore } from '../../../state/work.store';
         <div class="next-actions">
           <ki-button variant="primary" size="sm" data-action="keep-writing" (click)="keepWriting(part)">{{ copy.keepWriting }}</ki-button>
           <ki-button variant="secondary" size="sm" data-action="prepare" (click)="prepare(part)">{{ prepareLabel(part) }}</ki-button>
-          @if (words(part); as words) {
+          @if (together()) {
+            <span class="vv-meta words">{{ reading(part) }}</span>
+          } @else if (words(part); as words) {
             <span class="vv-meta words">{{ words }}</span>
           }
         </div>
@@ -34,6 +36,9 @@ import { WorkStore } from '../../../state/work.store';
 })
 export class WhereNext {
   readonly part = input<TodayPart | null>(null);
+  /** In a work that comes out together the card says how long the text takes to read. */
+  readonly together = input(false);
+  protected readonly reading = (part: TodayPart): string => fill(es.listen.readingTime, { minutes: String(part.readingMinutes) });
   private readonly work = inject(WorkStore);
   private readonly preparation = inject(PreparationStore);
   protected readonly copy = es.whereView;

@@ -1,4 +1,6 @@
 // The review tray «Por revisar», its offer and «Preparar el equipo». Re-exported by `es.ts`: every string is read as `es.tray.<key>`.
+import { say } from './words';
+
 export const trayCopy = {
   tray: {
     heading: 'Por revisar',
@@ -14,7 +16,6 @@ export const trayCopy = {
     entryMany: 'Tienes {count} cosas por revisar cuando quieras.',
     open: 'Abrir',
     openLabel: 'Abrir lo que hay por revisar',
-    chatEntry: 'Por revisar',
     kinds: { identity: 'Identidad', author: 'Tú', work: 'Esta obra', memory: 'Recuerdo', skill: 'Habilidad', preference: 'Preferencia' },
     operations: { add: 'Nuevo', update: 'Cambio', invalidate: 'Dejar de valer' },
     titles: { identity: 'Identidad del equipo', author: 'Sobre ti', work: 'Sobre esta obra', preference: 'Una regla para tus preferencias' },
@@ -26,7 +27,7 @@ export const trayCopy = {
     sourcePreference: 'De lo que corregiste el {day}',
     before: 'Antes',
     after: 'Después',
-    scene: 'Para las escenas de tipo',
+    get scene() { return say('Para [=scene:los|las] {=scenes} de tipo'); },
     preferenceNote: 'Si la aceptas, se guarda en tus Preferencias con este antes y después.',
     changes: 'Qué cambia, línea a línea',
     fromArchive: 'Idea de un archivo traído de fuera',
@@ -60,7 +61,7 @@ export const trayCopy = {
     failed: 'El equipo no ha podido prepararse: la conversación se paró antes de responder. En el chat de tu obra se dice por qué. No ha cambiado nada.',
     asking: 'Avisando a tu obra…',
     started: 'El equipo se está preparando en la ventana de tu obra. Lo que proponga te espera en «Por revisar».',
-    noWork: 'Abre antes una obra y una de sus partes: el equipo se prepara allí, en su chat.',
+    get noWork() { return say('Abre antes una obra y [=unit:uno de sus|una de sus] {=units}: el equipo se prepara allí, en su chat.'); },
     blocked: 'Ahora no se puede empezar. Mira el chat de tu obra: allí se dice qué falta.',
     question: 'Prepara el equipo con lo que ya he escrito: mi AGENTS.md, mi voz y mi práctica.',
   },
@@ -70,7 +71,7 @@ export const trayCopy = {
     always: 'Siempre',
     detected: 'Cuando se menciona',
     never: 'Nunca',
-    hints: { always: 'Va en cada turno', detected: 'Solo si la parte lo nombra', never: 'No se envía nunca' },
+    hints: { always: 'Va en cada turno', get detected() { return say('Solo si [=unit:el|la] {=unit} lo nombra'); }, never: 'No se envía nunca' },
     chip: { always: 'Contexto: siempre', never: 'Contexto: nunca' },
     failed: 'No se ha podido cambiar el contexto de la raíz.',
   },

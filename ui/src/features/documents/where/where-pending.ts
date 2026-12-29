@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { KiIcon } from '@kimen/angular';
+import { discoveries } from '../../../copy/discoveries';
 import { es } from '../../../copy/es';
 import type { PendingDecisions, WhereWeAreView } from '../../../engine/bindings';
 import { placeName } from '../../../rules/notebook';
+import type { EarlyName } from '../../../rules/discoveries';
 import { decisionLine, noteWhen, practiceWords, threadLine } from '../../../rules/where-we-are';
 import { MarkdownLine } from '../../../shared/markdown-line';
 import { AuthorPages } from '../../../state/author-pages';
@@ -22,13 +24,16 @@ import { WorkStore } from '../../../state/work.store';
 })
 export class WherePending {
   readonly view = input.required<WhereWeAreView>();
+  /** What is named before it is explained, from the rule Descubrimientos draws. */
+  readonly early = input<readonly EarlyName[]>([]);
+  protected readonly earlyTitle = discoveries.early;
   private readonly work = inject(WorkStore);
   private readonly pages = inject(AuthorPages);
   protected readonly copy = es.whereView;
 
   protected readonly shown = computed(() => {
     const { pending, note } = this.view();
-    return Boolean(pending.decisions || pending.threads || pending.practice || note);
+    return Boolean(pending.decisions || pending.threads || pending.practice || note || this.early().length);
   });
   protected readonly practice = computed(() => {
     const view = this.view();
@@ -51,6 +56,11 @@ export class WherePending {
   protected openThread(event: Event, rootId: string): void {
     event.preventDefault();
     void this.work.openMentionRoot(rootId);
+  }
+
+  protected openEarly(event: Event, part: string): void {
+    event.preventDefault();
+    void this.work.openBranch(part);
   }
 
   protected openPractice(event: Event): void {

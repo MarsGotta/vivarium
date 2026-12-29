@@ -1,0 +1,46 @@
+@if (row(); as row) {
+  <aside class="detail" [attr.aria-label]="row.property.name">
+    <div class="head">
+      <ki-icon [name]="info().icon" aria-hidden="true" />
+      <h2>{{ row.property.name }}</h2>
+      <ki-icon-button variant="quaternary" size="xs" [label]="copy.close" (click)="close()"><ki-icon name="x" /></ki-icon-button>
+    </div>
+    <p class="vv-meta kind">{{ meta() }}</p>
+
+    @switch (kind()) {
+      @case ('who-knows') {
+        <vv-knows-editor [row]="row" />
+      }
+      @case ('text-per-root') {
+        <vv-per-root-editor [row]="row" />
+      }
+      @default {
+        <div class="cards">
+          @for (card of cards(); track card.key; let first = $first) {
+            <vv-value-card [class.earlier]="!first" [kind]="kind()" [label]="row.property.name" [value]="card.value" [template]="row.template" [options]="row.property.options"
+              [first]="first" (said)="say(card, $event)" (picked)="saySoon(card, $event)" (chosen)="choose(card, $event)" />
+          }
+        </div>
+        <ki-button class="change" variant="quaternary" size="sm" (click)="changes()"><ki-icon slot="start" name="plus" />{{ since.change }}</ki-button>
+      }
+    }
+    @if (footnote(); as note) {
+      <p class="vv-meta note">{{ note }}</p>
+    }
+    <div class="end">
+      @if (toTemplate(); as label) {
+        <ki-button variant="secondary" size="sm" (click)="addToTemplate()">{{ label }}</ki-button>
+      }
+      @if (row.template && actions.edit(); as edit) {
+        <ki-button variant="secondary" size="sm" (click)="edit(page.template()?.id ?? '')">{{ editLabel() }}</ki-button>
+      }
+      @if (row.written) {
+        <ki-button variant="quaternary" size="sm" (click)="remove()">{{ removeText() }}</ki-button>
+      }
+    </div>
+
+    @if (clash(); as found) {
+      <vv-since-clash [title]="clashTitle(found)" [now]="clashNow(found)" [other]="otherText()" (cancelled)="clash.set(null)" (carried)="carryOn(found, $event)" />
+    }
+  </aside>
+}

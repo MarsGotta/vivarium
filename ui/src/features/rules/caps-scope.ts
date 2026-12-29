@@ -17,6 +17,7 @@ import {
   withDialect,
 } from '../../rules/caps-lines';
 import { RulesStore } from '../../state/rules.store';
+import { WorkStore } from '../../state/work.store';
 
 /**
  * One scope of the caps, as rows: a kind, its value and a way to take it away, and the dialect as a choice. What she does is
@@ -40,6 +41,7 @@ export class CapsScope {
   protected readonly copy = es.caps;
   protected readonly kinds = CAP_KINDS;
   protected readonly dialects = DIALECTS;
+  protected readonly talks = inject(WorkStore).talks;
   protected readonly entries = signal<readonly CapEntry[]>([]);
   protected readonly rows = computed(() => this.entries().filter((entry): entry is CapEntry & { kind: CapKind } => entry.kind !== 'other' && entry.kind !== 'dialect'));
   protected readonly dialect = computed(() => dialectOf(this.entries()));

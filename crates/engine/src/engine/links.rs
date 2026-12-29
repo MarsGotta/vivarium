@@ -98,7 +98,7 @@ impl Engine {
             let work = state.work(work_id)?;
             let _files = store::review::lock(&work)?;
             let mut write = write;
-            write(&mut state.store, &work, self.root_types_for(&work))?;
+            write(&mut state.store, &work, &self.root_types_for(&work))?;
         }
         Ok(made
             .into_iter()
@@ -196,7 +196,7 @@ impl Engine {
         read_edge(
             &space,
             &work,
-            (self.kit_for(&work), self.root_types_for(&work)),
+            (self.kit_for(&work), &self.root_types_for(&work)),
             (first, second),
         )
     }
@@ -211,7 +211,7 @@ impl Engine {
         let mut state = lock(&self.state);
         let work = state.work(work_id)?;
         let _files = store::review::lock(&work)?;
-        change(&mut state.store, &work, self.root_types_for(&work))?;
+        change(&mut state.store, &work, &self.root_types_for(&work))?;
         if state
             .open_root
             .as_ref()

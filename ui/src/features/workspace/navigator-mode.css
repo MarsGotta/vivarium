@@ -13,30 +13,15 @@
   gap: 1px;
   scrollbar-width: none;
   /* No snapping: the list rests where the author or the app scrolls it. A row scrolled into view stands below the headings that
-     stay on top (the rows' scroll-margin) and above the foot, and «Vistas» is never forced over a lone «Canon». */
+     stay on top (the rows' scroll-margin) and above the foot. */
 }
 
 .scroll > .vv-row:not(:first-child) {
   scroll-margin-top: 38px;
 }
 
-/* In Raíces the search stays above the headings, so they stand under it. */
-.groups > .vv-side-h {
-  top: 32px;
-}
-
-.groups > .vv-side-h + .vv-row {
-  scroll-margin-top: 70px;
-}
-
 .scroll::-webkit-scrollbar {
   display: none;
-}
-
-.groups {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
 }
 
 .vv-row-link {

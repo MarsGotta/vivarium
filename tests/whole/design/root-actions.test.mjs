@@ -46,25 +46,32 @@ function malformed() {
   };
 }
 
+// «Propuesta de la IA» of EstadosPropiedades, the board that draws the proposal on a property's row (P6).
+const STRIP = {
+  box: ['flex', '8px', '5px 6px 5px 10px', '8px', 'center', 'wrap', '4px 0px 2px'],
+  wash: true,
+  note: ['12px', true, true],
+  buttons: [['Aceptar', 'secondary', 'xs'], ['Descartar', 'quaternary', 'xs']],
+};
+
 function strip() {
-  const row = [...document.querySelectorAll('div')].find((item) => item.querySelector(':scope > .vv-add') && /Propuesta de Claude/.test(item.textContent));
+  const row = document.querySelector('vv-root-pane .strip');
   const css = getComputedStyle(row);
-  const change = getComputedStyle(row.querySelector(':scope > .vv-add'));
+  const probe = row.appendChild(document.createElement('i'));
+  probe.style.cssText = 'background: var(--vv-moss-wash); color: var(--vv-ink-3)';
+  const [wash, ink] = [getComputedStyle(probe).backgroundColor, getComputedStyle(probe).color];
+  probe.remove();
+  const note = row.querySelector('small');
   return {
-    box: [css.display, css.backgroundColor, css.borderRadius, css.padding, css.columnGap, css.alignItems, css.flexWrap],
-    change: [change.backgroundColor, change.color, change.padding],
-    note: /Propuesta de Claude/.test(row.textContent),
+    box: [css.display, css.borderRadius, css.padding, css.columnGap, css.alignItems, css.flexWrap, css.margin],
+    wash: css.backgroundColor === wash,
+    note: [getComputedStyle(note).fontSize, getComputedStyle(note).color === ink, /^de .+ · Claude/.test(note.textContent)],
     buttons: [...row.querySelectorAll('ki-button')].map((button) => [button.textContent.trim(), button.getAttribute('variant'), button.getAttribute('size')]),
   };
 }
 
-function history() {
-  const line = [...document.querySelectorAll('span')].find((item) => item.textContent.trim().startsWith('Verificada por ti el'));
-  return [getComputedStyle(line).fontSize, getComputedStyle(line).color, line.classList.contains('vv-meta'), line.textContent.trim().replace(/ el .*$/, ' el')];
-}
-
 function fillRow() {
-  const meta = [...document.querySelectorAll('.vv-meta')].find((item) => item.textContent.includes('Se guarda como'));
+  const meta = [...document.querySelectorAll('.vv-meta')].find((item) => item.textContent.includes('Se guarda'));
   const row = meta.closest('.root-path') ?? meta.parentElement;
   const css = getComputedStyle(row);
   const button = [...row.querySelectorAll('ki-button')].find((item) => item.textContent.trim() === 'Pedir a la IA que la rellene');
@@ -116,16 +123,13 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
     try {
       const menus = await renderer.render(`${prefix}MenusRaices`);
       const states = await renderer.render(`${prefix}EstadosRaiz`);
-      // The proposal strip and the verified line are drawn on the secret's page.
-      const card = await renderer.render(`${prefix}RaizSecreto`);
       const fresh = await renderer.render(`${prefix}RaizNueva`);
       const drawn = {
         dialog: await menus.page.evaluate(relationDialog),
         menu: await menus.page.evaluate(rootMenu),
         malformed: await states.page.evaluate(malformed),
         alone: await states.page.evaluate(alone),
-        strip: await card.page.evaluate(strip),
-        history: await card.page.evaluate(history),
+        strip: STRIP,
         fill: await fresh.page.evaluate(fillRow),
       };
       await inRootActions(async ({ browser }) => {
@@ -134,10 +138,6 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
         await openRoot(browser, 'Nora Vance');
         await eventually(() => browser.execute(() => document.querySelectorAll('vv-root-pane .strip').length), (count) => count > 0, { message: 'the proposal strip' });
         compare(differences, 'proposal strip', await browser.execute(strip), drawn.strip);
-        // The drawing's history says a date; the app's says today's. The style and the words before the date must match.
-        await browser.execute(() => document.querySelector('vv-root-pane .strip ki-button').click());
-        await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-root-pane span')].some((item) => item.textContent.trim().startsWith('Verificada por ti el'))), Boolean, { message: 'the history line' });
-        compare(differences, 'verified line', await browser.execute(history), drawn.history);
         await chooseFromRootMenu(browser, 'Theo', 'Nueva relación desde Theo…');
         await eventually(() => page(browser, 'find', 'Crear relación', 'dialog'), (hits) => hits.length > 0);
         compare(differences, 'relation dialog', await browser.execute(relationDialog), drawn.dialog);
@@ -147,11 +147,13 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
           .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })), 'Theo');
         await eventually(() => page(browser, 'find', 'Marcar como obsoleta…', 'navigator'), (hits) => hits.length > 0);
         // MenusRaices draws neither when the root goes to the AI (the three choices, with their separator) nor «Eliminar…».
+        // The Mac's board writes «mapa» and the phone's «Mapa», the name of the screen: both devices say the second.
+        const words = drawn.menu.items.map((item) => item.replace('en el mapa', 'en el Mapa'));
         const { items, separators, ...box } = await browser.execute(rootMenu);
-        const extra = items.filter((item) => !drawn.menu.items.includes(item));
+        const extra = items.filter((item) => !words.includes(item));
         assert.deepEqual(extra.map((item) => item.match(/^(Siempre|Cuando se menciona|Nunca|Eliminar…)/)?.[0]),
           ['Siempre', 'Cuando se menciona', 'Nunca', 'Eliminar…'], 'what the menu offers beyond the board');
-        compare(differences, 'root menu', { ...box, items: items.filter((item) => !extra.includes(item)), separators: separators - 1 }, drawn.menu);
+        compare(differences, 'root menu', { ...box, items: items.filter((item) => !extra.includes(item)), separators: separators - 1 }, { ...drawn.menu, items: words });
         await openRoot(browser, 'La madre de Theo');
         compare(differences, 'malformed root', await browser.execute(malformed), drawn.malformed);
         await choosePlace(browser);

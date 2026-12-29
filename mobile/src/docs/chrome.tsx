@@ -8,6 +8,7 @@ import { shellFor } from '../model/layout';
 import { usePalette, withAlpha, type Palette } from '../theme/palette';
 import { Icon } from '../ui/Icon';
 import { prose, proseItalic } from '../ui/kit';
+import { titleCap } from '../ui/title-cap';
 import type { Block } from '@engine/bindings';
 import '../ui/icons';
 
@@ -38,7 +39,7 @@ export function Segment<T extends string>({ options, value, onChange, width, lab
             testID={`seg-${option.value}`}
             style={{ flex: 1, minHeight: 32, borderRadius: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? p.raised : 'transparent', boxShadow: on ? `0 1px 3px ${withAlpha(p.shadowRgb, 0.14)}` : undefined }}
           >
-            <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: on ? '600' : '500', color: p.ink }}>
+            <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.4} style={{ fontSize: 13, fontWeight: on ? '600' : '500', color: p.ink }}>
               {option.label}
             </Text>
           </Pressable>
@@ -71,7 +72,7 @@ export function DocHead({ icon, children, tail }: { icon: string; children: stri
 export function H1({ children, size = 30, italic }: { children: string; size?: number; italic?: boolean }) {
   const p = usePalette();
   return (
-    <Text accessibilityRole="header" style={[italic ? proseItalic() : prose(), { marginHorizontal: 4, marginBottom: 8, fontSize: size, lineHeight: Math.round(size * 1.2), color: p.ink }]}>
+    <Text accessibilityRole="header" maxFontSizeMultiplier={titleCap(size)} style={[italic ? proseItalic(size < 22) : prose(true, size), { marginHorizontal: 4, marginBottom: 8, fontSize: size, lineHeight: Math.round(size * 1.2), color: p.ink }]}>
       {children}
     </Text>
   );

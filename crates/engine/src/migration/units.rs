@@ -2114,7 +2114,7 @@ impl Planner<'_> {
             self.pending.extend(pending);
             self.units.push(Unit {
                 to: Vec::new(),
-                label: "Quién sabe qué".to_owned(),
+                label: "Descubrimientos".to_owned(),
                 moves: Vec::new(),
                 writes,
             });
@@ -3258,6 +3258,7 @@ fn make(
 ) -> Result<(), MigrationProblem> {
     let failed = |_: io::Error| MigrationProblem::Failed;
     let bytes = render(space, folder, units, &write.target, &write.make).map_err(failed)?;
+    let bytes = in_the_new_format(folder, write, bytes);
     let path = space.join(&write.target);
     if let Make::Rewrite { base, .. } = &write.make {
         return rewrite_in_place(store, &path, &bytes, (write, base), did);
@@ -3265,6 +3266,21 @@ fn make(
     made_new(store, &path, &bytes, write, did)?;
     keep_the_time(space, folder, units, write);
     Ok(())
+}
+
+/// A root the conversion makes is born in the new format, like any other new root.
+fn in_the_new_format(folder: &str, write: &Write, bytes: Vec<u8>) -> Vec<u8> {
+    let inside = write
+        .target
+        .strip_prefix(folder)
+        .and_then(|rest| rest.strip_prefix('/'));
+    let root = inside.is_some_and(|path| crate::roots::is_root_file(Path::new(path)));
+    match std::str::from_utf8(&bytes) {
+        Ok(text) if root && matches!(write.make, Make::Root { .. }) => {
+            crate::roots::new_format(text).into_bytes()
+        }
+        _ => bytes,
+    }
 }
 
 /// A branch made of a file of hers has the day that file was last changed, as a copy that keeps its times

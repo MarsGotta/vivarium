@@ -6,6 +6,8 @@ import type { Block, BlockEdit, CommentCard, DraftCursor, CommentEditState, Comm
 import type { InsertId } from '../../ui/src/rules/insert';
 import type { SpellingTarget } from '../../ui/src/editor/spelling-marks';
 import type { PassagePiece } from '../../ui/src/rules/passage';
+import type { VersionPlace } from '../../ui/src/rules/two-versions';
+import type { VersionChoice, VersionWords } from './versions';
 
 export type { PassagePiece, SpellingTarget };
 
@@ -22,6 +24,14 @@ export interface FoundMark {
   readonly text: string;
   readonly matches: readonly { readonly start: number; readonly end: number }[];
   readonly block: { readonly index: number; readonly offset: number } | null;
+}
+
+/** A block she is holding, and whether it goes out when the work is published. */
+export interface HeldBlock {
+  readonly index: number;
+  readonly words: string;
+  /** She marked it «Solo para mí», it goes out, or its species keeps it; null where it has no say (a picture, a chart). */
+  readonly release: 'onlyMe' | 'out' | 'kept' | null;
 }
 
 /** One place of a note that is written in: its whole text, or one message of a kept conversation. */
@@ -41,6 +51,8 @@ export interface NoteShown {
   readonly title: string;
   readonly places: readonly NotePlace[];
   readonly labels: { readonly title: string; readonly text: string; readonly placeholder: string; readonly question: string; readonly answer: string };
+  /** Words with no title of their own, as the free text of a root: the page draws no title field. */
+  readonly bare?: boolean;
   /** A note with nothing in it starts in its title. */
   readonly startTitle: boolean;
   /** How much larger than usual the system draws text (Dynamic Type). */
@@ -80,8 +92,16 @@ export type ToEditor =
   | { type: 'italic' }
   /** Text from the system's dictation or the toolbar, put where the caret is. */
   | { type: 'insert'; text: string }
+  /** What the text is to its work: a part says which blocks are not published, and its species what a hyphen does. */
+  | { type: 'release'; part: boolean; textOnly: boolean; dash: boolean }
+  /** What she chose in the menu of a block she held. */
+  | { type: 'blockAct'; act: 'release' | 'remove'; index: number }
   /** «Insertar»: the block chosen, on a line of its own where the caret is. */
   | { type: 'block'; id: InsertId }
+  /** «Citar en …»: words of the material with their source under them, where the caret is. */
+  | { type: 'quote'; words: string; source: string; href: string }
+  /** Films the part links that are not on this device: their place says so. */
+  | { type: 'elsewhere'; names: string[]; words: string }
   /** «Enlazar a una parte»: the part's name, linking to it. */
   | { type: 'link'; label: string; href: string }
   /** For tests only: types `text` at the end of the block `index`, as one step of the author's own typing. */
@@ -103,6 +123,8 @@ export type ToEditor =
   | { type: 'unknownNames'; words: string[] }
   /** The search's result she opened, marked over the text and brought into view; null takes the mark away. Not an edit. */
   | { type: 'found'; mark: FoundMark | null }
+  /** The two versions of each passage, drawn in its place; no places takes them away. Not an edit. */
+  | { type: 'versions'; places: VersionPlace[]; words: VersionWords }
   /** «Ir a la falta»: brings the nth marked word into view and opens its menu. */
   | { type: 'spellGo'; index: number }
   /** A question the screen asks of the page's state; answered with `answer` carrying the same `request`. */
@@ -157,6 +179,8 @@ export type FromEditor =
   | { type: 'answer'; request: number; answer: Answer }
   /** The author pressed a leaf: the comment it belongs to. */
   | { type: 'leaf'; id: string }
+  /** She held a block of a part: what may be done with it. */
+  | { type: 'blockMenu'; block: HeldBlock }
   /** The text changed (or was loaded, `whole`): the marks of the spelling check may be out of date. */
   | { type: 'spellEdited'; whole: boolean }
   /** The author pressed a marked word: where it is, for its menu. */
@@ -171,4 +195,6 @@ export type FromEditor =
   /** «Volver a intentarlo», pressed in the page. */
   | { type: 'retry' }
   | { type: 'spellMenu'; target: SpellingTarget }
+  /** What she pressed under the two versions; `refused` when the text does not hold what a box says, and none is drawn. */
+  | { type: 'version'; choice: VersionChoice | 'refused' }
   | { type: 'error'; message: string };

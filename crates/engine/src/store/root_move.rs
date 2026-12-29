@@ -1,3 +1,4 @@
+use crate::trouble_log::Heeded;
 use std::io;
 use std::os::fd::{AsFd, BorrowedFd};
 use std::path::{Path, PathBuf};
@@ -66,7 +67,8 @@ impl Store {
         let old = (old_dir.as_fd(), old_name);
         let new = (new_dir.as_fd(), new_name);
         if let Err(error) = pending.exchange(old, new) {
-            let _ = self.recover_root_move(work);
+            self.recover_root_move(work)
+                .noted("work", "root-move-recovery");
             return Err(error);
         }
         let saved = pending.finish(new)?;

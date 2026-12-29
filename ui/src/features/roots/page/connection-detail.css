@@ -1,0 +1,75 @@
+:host {
+  display: contents;
+}
+
+/* The dialog is named by its heading; the drawn one carries the two marks. */
+ki-dialog {
+  --ki-dialog-divider-width: 0;
+}
+
+ki-dialog::part(heading) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+ki-dialog::part(body) {
+  text-align: start;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.line {
+  inline-size: 24px;
+  block-size: 2px;
+  background: var(--vv-moss);
+}
+
+.root-title {
+  margin-inline-start: 4px;
+  font-family: var(--vv-font-prose);
+  font-size: calc(18px * var(--vv-text-scale, 1));
+  font-weight: 500;
+}
+
+dl {
+  margin: 0;
+  border-top: 1px solid var(--vv-line);
+}
+
+dl div {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  padding: 10px 0;
+  border-bottom: 1px solid var(--vv-line);
+  font-size: calc(13px * var(--vv-text-scale, 1));
+}
+
+dt {
+  color: var(--vv-ink-3);
+}
+
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.more {
+  margin: 16px 0;
+  font-size: calc(13px * var(--vv-text-scale, 1));
+  color: var(--vv-ink-3);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}

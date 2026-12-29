@@ -3,10 +3,16 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { AccessibilityInfo, Pressable, Text, View, findNodeHandle } from 'react-native';
 
+import { router } from 'expo-router';
+import { bookCopy } from '@ui/copy/book';
 import { es, fill } from '@ui/copy/es';
+import { PublishWork } from './publish/PublishWork';
 import { TREE_STATES, stateOf, treeHolds, treeLine } from '@ui/rules/library';
-import type { LibraryOrder, TreeState } from '@engine/bindings';
+import type { CloudFile, LibraryOrder, TreeState } from '@engine/bindings';
 
+import { useCloud } from '../lib/cloud-context';
+import { useSpace } from '../lib/space-context';
+import { phoneCloud } from '../model/cloud-copy';
 import type { LibraryActions } from '../lib/use-library';
 import { library } from '../model/copy';
 import { stayedBecause } from '../model/library-client';
@@ -26,6 +32,7 @@ export type Open =
   | { readonly kind: 'states'; readonly id: string; readonly at: Spot }
   | { readonly kind: 'more'; readonly id: string; readonly at: Spot }
   | { readonly kind: 'rename'; readonly id: string }
+  | { readonly kind: 'publish'; readonly id: string }
   | { readonly kind: 'remove'; readonly id: string }
   | { readonly kind: 'order'; readonly at: Spot };
 
@@ -61,6 +68,23 @@ function States({ work, pick }: { work: WorkSummary; pick: (state: TreeState) =>
   );
 }
 
+/** «Ajustes del árbol…» and «Publicar la obra…», which belong to one tree (NuevaObra, P2). */
+function OfTree({ work, show }: { work: WorkSummary; show: (open: Open | null) => void }) {
+  return (
+    <>
+      <Choice
+        testID="tree-settings-open"
+        label={es.treeSettings.menu}
+        onPress={() => {
+          show(null);
+          router.push({ pathname: '/ajustes-arbol', params: { work: work.id } });
+        }}
+      />
+      <Choice testID="tree-publish" label={bookCopy.menu} onPress={() => show({ kind: 'publish', id: work.id })} />
+    </>
+  );
+}
+
 function TreeSheet({ work, actions, show }: { work: WorkSummary; actions: LibraryActions; show: (open: Open | null) => void }) {
   const p = usePalette();
   const close = () => show(null);
@@ -88,6 +112,7 @@ function TreeSheet({ work, actions, show }: { work: WorkSummary; actions: Librar
       </View>
       <View style={[group, { marginTop: 14 }]}>
         <Choice testID="tree-rename" first label={es.library.rename} onPress={() => show({ kind: 'rename', id: work.id })} />
+        <OfTree work={work} show={show} />
         <Choice
           testID="tree-archive"
           label={es.library.archive}
@@ -115,6 +140,7 @@ function MoreMenu({ work, at, actions, show, open }: { work: WorkSummary; at: Sp
         }}
       />
       <Choice testID="tree-rename" label={es.library.rename} onPress={() => show({ kind: 'rename', id: work.id })} />
+      <OfTree work={work} show={show} />
       <Choice
         testID="tree-archive"
         label={es.library.archive}
@@ -132,12 +158,32 @@ function Rename({ work, actions, close }: { work: WorkSummary; actions: LibraryA
   return <NameDialog title={es.library.rename} label={es.library.nameOf} from={work.title} save={(name) => actions.rename(work, name)} close={close} />;
 }
 
+/** With a copy, deleting it here deletes it on her other devices too: what is said then, and what of it would not come back. */
+function useRemovalElsewhere(workId: string): string | null {
+  const { space } = useSpace();
+  const { status, name } = useCloud();
+  const connected = status.state.type !== 'notConnected';
+  const [lost, setLost] = useState<readonly CloudFile[]>([]);
+  useEffect(() => {
+    if (!space || !connected) return;
+    space.cloudWouldLose(workId).then(
+      (files) => setLost(JSON.parse(files) as CloudFile[]),
+      () => setLost([]),
+    );
+  }, [space, connected, workId]);
+  if (!connected) return null;
+  const words = fill(phoneCloud.removeTree, { device: name });
+  if (lost.length === 0) return words;
+  return `${words} ${fill(es.cloud.removal.lostOne, { names: lost.map((file) => file.path.slice(file.path.lastIndexOf('/') + 1)).join(', ') })}`;
+}
+
 /** «¿Eliminar «…»?», or why the tree is still in its place. The focus starts on «Cancelar». */
 function Removal({ work, actions, close }: { work: WorkSummary; actions: LibraryActions; close: () => void }) {
   const p = usePalette();
   const copy = es.library.removal;
   const { state } = useSync();
   const [stayed, setStayed] = useState<string | null>(null);
+  const elsewhere = useRemovalElsewhere(work.id);
   const cancel = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => {
     const node = cancel.current ? findNodeHandle(cancel.current) : null;
@@ -156,7 +202,7 @@ function Removal({ work, actions, close }: { work: WorkSummary; actions: Library
         {title}
       </Text>
       <Text testID="removal-body" accessibilityLiveRegion="polite" style={{ marginTop: 6, fontSize: 15, lineHeight: 21, color: p.ink2 }}>
-        {stayed ?? fill(copy.body, { holds: treeHolds(work) })}
+        {stayed ?? elsewhere ?? fill(copy.body, { holds: treeHolds(work) })}
       </Text>
       {stayed === null && !work.archived ? <Text style={{ marginTop: 6, fontSize: 13, lineHeight: 18, color: p.ink3 }}>{copy.rather}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'flex-start', gap: 8, marginTop: 14 }}>
@@ -211,6 +257,7 @@ export function LibraryOverlay({ open, show, works, actions, openTree }: { open:
   if (!work) return null;
   if (open.kind === 'tree') return <TreeSheet work={work} actions={actions} show={show} />;
   if (open.kind === 'more') return <MoreMenu work={work} at={open.at} actions={actions} show={show} open={openTree} />;
+  if (open.kind === 'publish') return <PublishWork work={work.id} onClose={close} />;
   if (open.kind === 'rename') return <Rename work={work} actions={actions} close={close} />;
   if (open.kind === 'remove') return <Removal work={work} actions={actions} close={close} />;
   return (

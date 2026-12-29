@@ -1,12 +1,14 @@
 // The iPhone's frame: navigation bar, large title and the four tabs at the bottom, as `vivarium-movil.css` draws them.
-import { type ReactNode } from 'react';
+import { type ReactNode, type ComponentRef, useRef } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { tabs } from '../model/copy';
+import { useLaunchStep } from '../lib/launch-step';
 import { usePalette, withAlpha } from '../theme/palette';
 import { Icon } from '../ui/Icon';
 import { prose } from '../ui/kit';
 import { useInsets } from '../ui/insets';
+import { titleCap } from '../ui/title-cap';
 
 export type TabName = 'ramas' | 'raices' | 'cuaderno' | 'tu';
 
@@ -18,7 +20,7 @@ const TABS: readonly { name: TabName; label: string; icon: string }[] = [
 ];
 
 /** `.vm-tabs`: 49 points of tabs above the home indicator, a hairline on top and the paper at 94 %. */
-export function PhoneTabBar({ current, onSelect }: { current: TabName; onSelect: (tab: TabName) => void }) {
+export function PhoneTabBar({ current, onSelect, dot }: { current: TabName; onSelect: (tab: TabName) => void; dot?: TabName }) {
   const p = usePalette();
   const insets = useInsets();
   return (
@@ -48,8 +50,11 @@ export function PhoneTabBar({ current, onSelect }: { current: TabName; onSelect:
             onPress={() => onSelect(tab.name)}
             style={{ flex: 1, alignItems: 'center', gap: 2 }}
           >
-            <Icon name={tab.icon} size={25} color={ink} />
-            <Text style={{ fontSize: 10, fontWeight: '500', color: ink }}>{tab.label}</Text>
+            <View>
+              <Icon name={tab.icon} size={25} color={ink} />
+              {tab.name === dot ? <View testID={`tab-${tab.name}-dot`} style={{ position: 'absolute', top: 0, right: -4, width: 8, height: 8, borderRadius: 4, backgroundColor: p.warn }} /> : null}
+            </View>
+            <Text numberOfLines={1} maxFontSizeMultiplier={1.4} style={{ fontSize: 10, fontWeight: '500', color: ink }}>{tab.label}</Text>
           </Pressable>
         );
       })}
@@ -72,7 +77,7 @@ export function NavBar({ back, title, actions }: { back?: { label: string; onPre
             style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', maxWidth: 150 }}
           >
             <Icon name="chevron-left" size={24} color={p.moss} />
-            <Text numberOfLines={1} style={{ fontSize: 17, color: p.moss }}>
+            <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ fontSize: 17, color: p.moss }}>
               {back.label}
             </Text>
           </Pressable>
@@ -90,8 +95,9 @@ export function LargeTitle({ children }: { children: string }) {
   return (
     <Text
       accessibilityRole="header"
+      maxFontSizeMultiplier={titleCap(32)}
       style={[
-        prose(),
+        prose(true, 32),
         { paddingTop: 2, paddingBottom: 10, paddingHorizontal: 20, fontSize: 32, lineHeight: 38, letterSpacing: -0.32, color: p.ink },
       ]}
     >
@@ -112,9 +118,11 @@ export function PhoneScreen({ children, testID, paper }: { children: ReactNode; 
 }
 
 /** `.vm-body`: the scrolling area with 16 points at the sides. */
-export function PhoneBody({ children, flush }: { children: ReactNode; flush?: boolean }) {
+export function PhoneBody({ children, flush, scrolls }: { children: ReactNode; flush?: boolean; /** Names the step that scrolls this page for a picture of what stands below the fold. */ scrolls?: string }) {
+  const list = useRef<ComponentRef<typeof ScrollView>>(null);
+  useLaunchStep(scrolls ?? '', (y) => list.current?.scrollTo({ y: Number(y), animated: false }), Boolean(scrolls));
   return (
-    <ScrollView contentContainerStyle={{ paddingHorizontal: flush ? 0 : 16, paddingTop: flush ? 0 : 2, paddingBottom: 16 }} contentInsetAdjustmentBehavior="never">
+    <ScrollView ref={list} contentContainerStyle={{ paddingHorizontal: flush ? 0 : 16, paddingTop: flush ? 0 : 2, paddingBottom: 16 }} contentInsetAdjustmentBehavior="never">
       {children}
     </ScrollView>
   );

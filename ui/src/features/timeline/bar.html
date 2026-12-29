@@ -5,6 +5,13 @@
   </div>
   <vv-map-picker [groups]="view().groups" [current]="groupOption()" [label]="level()" [whole]="copy.whole" [general]="general()"
     (chosen)="scope.emit($event || null)" />
+  @if (mode() === 'telling' && scale()) {
+    <div class="vv-seg scales" role="group" [attr.aria-label]="copy.scale">
+      @for (option of scales; track option) {
+        <button type="button" [attr.aria-pressed]="scale() === option" (click)="scaleChosen.emit(option)">{{ copy.scales[option] }}</button>
+      }
+    </div>
+  }
   @if (!general() && hint()) { <span class="vv-meta hint">{{ hint() }}</span> }
   @if (meta()) { <span class="vv-meta meta">{{ meta() }}</span> }
 </div>

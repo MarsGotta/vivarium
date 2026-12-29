@@ -15,6 +15,9 @@ use crate::payload::RootCatalogue;
 /// How many lines are drawn until the author chooses others (DocEscaleta: «Hilos que se ven · 4»).
 const SHOWN: usize = 4;
 
+/// The kit's word for «every root type»: a tree whose roots are its own says so.
+const EVERY: &str = "*";
+
 /// What the lines are read from.
 pub(super) struct LineSource<'a> {
     pub(super) catalogue: &'a RootCatalogue,
@@ -77,11 +80,12 @@ fn tone(at: usize) -> u8 {
 
 /// The roots of the line types, those the outline names first, in the order it names them.
 fn ordered(source: &LineSource<'_>) -> Vec<(String, String, String)> {
+    let every = source.config.line_types.iter().any(|kind| kind == EVERY);
     let kinds: Vec<(&str, String)> = source
         .catalogue
         .types
         .iter()
-        .filter(|kind| source.config.line_types.contains(&kind.id))
+        .filter(|kind| every || source.config.line_types.contains(&kind.id))
         .map(|kind| (kind.id.as_str(), kind.label.to_lowercase()))
         .collect();
     let mut roots: Vec<(String, String, String)> = source
@@ -146,6 +150,11 @@ fn station_marks(
             light.extend(named_in(source.names, body));
         }
     }
+    if source.config.line_types.iter().any(|kind| kind == EVERY) {
+        // The full mark is where the reader learns the root; anywhere else it only comes up.
+        light.append(&mut strong);
+        strong.extend(explained_in(source, station, at));
+    }
     roots
         .iter()
         .enumerate()
@@ -165,6 +174,21 @@ fn station_marks(
             })
         })
         .collect()
+}
+
+/// The roots the reader learns inside a station.
+fn explained_in<'a>(
+    source: &'a LineSource<'a>,
+    station: usize,
+    at: usize,
+) -> impl Iterator<Item = String> + 'a {
+    let inside = &source.units[at];
+    source
+        .tree
+        .explained
+        .iter()
+        .filter(move |(_, branch)| *branch == station || inside.contains(branch))
+        .map(|(root, _)| root.clone())
 }
 
 /// What the outline keeps for the end about a line's root: a key at the last station.

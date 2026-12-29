@@ -12,17 +12,21 @@ mod blocks;
 mod branch;
 mod bring_in;
 mod canon;
+mod change_summary;
 mod chronology;
 mod comments;
 mod continuity;
 mod craft;
+mod dated;
 mod dictionary;
 mod diff;
+mod discoveries;
 mod doc_view;
 mod document;
 mod draft;
 mod error;
 mod find;
+mod front_data;
 mod frontmatter;
 mod functions;
 mod gist;
@@ -52,10 +56,13 @@ mod planned;
 mod practice;
 mod preferences;
 mod presence;
+mod private;
+mod properties;
 mod proposals;
 mod publish;
 mod publishing;
 mod relation;
+mod release;
 mod retired;
 mod retired_list;
 mod rewrites;
@@ -73,8 +80,10 @@ mod scenes;
 mod search;
 mod setups;
 mod similar;
+mod species;
 mod story_time;
 mod style;
+mod template;
 mod text_changes;
 mod told_apart;
 mod tree_state;
@@ -95,19 +104,26 @@ pub use bring_in::{
     Heading, Node, PartState, Section, Span, StatusRow, front_field, parse_heading, section_named,
     sections, split_manuscript, status_table, text_of, type_of,
 };
+pub use canon::material;
 pub use canon::{
     Canon, CanonError, FOLDER as CANON_FOLDER, Format as CanonFormat, Imported as ImportedCanon,
     Line as CanonLine, Query as CanonQuery, Scene as CanonScene, fold_name, import as import_canon,
     lines_of as canon_lines_of, parse as parse_canon, search as search_canon,
     set_attribution as set_canon_attribution,
 };
+pub use change_summary::{ChangeSummary, change_summary, joined_paragraphs};
 pub use chronology::{ChronologyBreak, Landing, StorySpan, chronology_break};
 pub use comments::{CommentProse, CommentSpan, Quote};
 pub use continuity::{
     Destination, TextLink, destination, heading_anchors, names_a_heading, text_links,
 };
 pub use craft::{Craft, FLAT_BAND, FLAT_MIN_SENTENCES, FlatRun, craft_rules};
+pub use dated::{DateWords, Dating, Grain, When, read_date};
 pub use dictionary::{DictionaryEntry, dictionary_address, dictionary_entry, web_address};
+pub use discoveries::{
+    Ahead, Claim, Discovered, Due, Finding, Know, Look, READER, Secret, SinceAt, Stage, Telling,
+    add_pending, believes, forget, happened, move_to, place, remove_pending, stage, stands,
+};
 pub use doc_view::{
     BranchLine, KeptLine, OutlinePremise, OutlineRule, OutlineRules, OutlineText, OutlineWords,
     TurningLine, ZeedSwap, decided_titles, lead_narrator, outline_sections, outline_text,
@@ -116,9 +132,9 @@ pub use doc_view::{
 pub use doc_view::{
     DIAL_SCALE, Day, DecisionState, DialWords, GuideChecklist, GuideItem, GuideParts, GuideQuote,
     GuideWords, Mark, NeverRule, PracticeTrace, Saying, SettledItem, Shape, ToDo, ToneDial,
-    ToneHead, ToneList, ToneParts, ToneWords, ViewBlock, ViewEditError, ViewWords, ZeedDecision,
-    ZeedParts, ZeedPerson, ZeedQuestion, ZeedWords, decide as decide_paragraph, decided_marker,
-    dial_value, dials_end, discard as discard_paragraph, guide_parts, is_example,
+    ToneHead, ToneList, ToneParts, ToneQuote, ToneWords, ViewBlock, ViewEditError, ViewWords,
+    ZeedDecision, ZeedParts, ZeedPerson, ZeedQuestion, ZeedWords, decide as decide_paragraph,
+    decided_marker, dial_value, dials_end, discard as discard_paragraph, guide_parts, is_example,
     log_entries as practice_log_entries, never_rule, notes_of, practice_trace, set_dial,
     settle as settle_practice, table_entries, toggle_task, tone_parts, view_blocks, zeed_parts,
 };
@@ -131,6 +147,7 @@ pub use document::{Block, BlockKind, Document, Edit, RichReplacement};
 pub use draft::insert_draft;
 pub use error::EditError;
 pub use find::{Findable, Phrase, Sentence, words_alone};
+pub use front_data::{Data, Step as DataStep, at, key, push, read_front, remove, set, write_front};
 pub use frontmatter::{
     Split, adopt_front, extra_front, field, fold_front, leading_len, split, yaml_text,
 };
@@ -139,7 +156,10 @@ pub use functions::{
 };
 pub use gist::{first_sentence, plain_words};
 pub use inline::{Run, parse_runs};
-pub use join::{Contested, JoinSide, Joined, compare_texts, join_texts};
+pub use join::{
+    Contested, JoinSide, Joined, Past, Placed, compare_texts, join_by_property, join_texts,
+    later_base,
+};
 pub use kit::{
     BibleHint, BringIn, Gender, GraphType, KindWords, Kit, LegacyMark, LinkLabel, NodeType,
     Numbering, NumberingMode, Numerals, RetiredWords, valid_type_id,
@@ -174,10 +194,13 @@ pub use offsets::TextOffsets;
 pub use okf_path::okf_path;
 pub use outline::{OutlineLink, OutlineNode, outline_links, plan_excerpt, word_count};
 pub use outline_people::{PersonLink, person_links};
-pub use outputs::{OutputBlock, html_output, pdf_output};
+pub use outputs::{
+    Book, BookPart, OutputBlock, PictureData, PictureKind, Pictures, html_book, html_output,
+    html_output_with, pdf_book, pdf_output, pdf_output_with, take_sources,
+};
 pub use pace::{
-    Buffer, Day as CalendarDay, Rhythm, WEEK_DAYS, buffer, clock_time, forecast, instant_of,
-    instant_text, rhythm, typical_length, week, week_start,
+    Buffer, Day as CalendarDay, Rhythm, WEEK_DAYS, buffer, came_out, clock_time, forecast,
+    instant_of, instant_text, rhythm, typical_length, week, week_start,
 };
 pub use paragraph_change::{
     BlockShape, ParagraphError, ParagraphPlace, change_paragraph, holds_paragraphs, shape_of,
@@ -196,10 +219,19 @@ pub use preferences::{
     replace_preference, rules_for, same_scene,
 };
 pub use presence::{Evidence, Together, Why, scenes_together};
+pub use properties::{
+    CONNECTIONS, Connection, Converted, Dated, Holding, Holds, LABEL, Labelled,
+    Moment as PropertyMoment, OldField, OldShape, PROPERTIES, Planned, Property, PropertyValue,
+    add_property, connect, convert_root, disconnect, edit_old, has_old_fields, holding, holding_at,
+    latest, loose, mark_new, old_view, properties_of, put_label, put_value, read_connections,
+    read_label, read_properties, remove_property, remove_value, rename_property, replace_value,
+    root_properties, same_property, set_options, unread_properties,
+};
 pub use proposals::{proposal_section, quoted_body_range, splice_quoted_body, tells_its_passage};
 pub use publish::{is_published, mark_published};
 pub use publishing::PublishingCopy;
 pub use relation::relation_title;
+pub use release::{BlockMark, GoesOut};
 pub use retired::{RetiredHit, find_retired};
 pub use retired_list::{
     RetiredEntry, classify_retired, day_in, read_retired_list, short_title, short_title_within,
@@ -230,12 +262,14 @@ pub use scenes::{Said, Scene, SceneError, SceneMeta, marker_comment};
 pub use search::{SearchMatch, SearchWords, excerpt};
 pub use setups::{SetupFinding, SetupGap, SetupSpot, Standing, setup_findings};
 pub use similar::{is_same_text, shares_a_paragraph};
+pub use species::{Level as SpeciesLevel, Species, read_species, shipped_species};
 pub use story_time::{ORDER_SPACE, StoryClock, StoryTime, StoryVocabulary, order_between};
 pub use style::{
     Caps, Dialect, DialectKind, DialectSlip, EVERYWHERE, Motif, PartText, StyleFinding, StyleKind,
     TraitHit, TraitSpec, caps_in, dialect_slips, new_caps_file, parse_caps, repeated_motifs,
     scope_text, style_findings, trait_hits, with_scope,
 };
+pub use template::{Template, TemplateProperty, arrange_template, read_template, template_file};
 pub use text_changes::{
     ChangedPassage, ChangedPiece, PieceKind, changed_passages, changed_prose, corrected_words,
 };

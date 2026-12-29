@@ -1,0 +1,10 @@
+:host { display: contents; }
+.inside { padding-left: 26px; }
+.entry { position: relative; display: flex; }
+/* «Añadir material…» shows over its row's count while the pointer or the focus is there. */
+.add {
+  position: absolute; top: 50%; right: 4px; transform: translateY(-50%); display: flex; padding: 3px; border: 0;
+  border-radius: 6px; background: var(--vv-sunk-2); color: inherit; cursor: pointer; opacity: 0;
+}
+.entry:hover .add, .add:focus-visible { opacity: 1; }
+.entry:hover .vv-row-meta, .entry:focus-within .vv-row-meta { visibility: hidden; }

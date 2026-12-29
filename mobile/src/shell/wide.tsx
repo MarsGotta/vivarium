@@ -1,9 +1,14 @@
 // The iPad's frame: the 320 point sidebar, with the Árbol fixed over its three tabs and the author's menu in its foot, and the detail
 // beside it.
+import { es } from '@ui/copy/es';
+import { barView } from '@ui/rules/cloud';
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import { useCloud } from '../lib/cloud-context';
+import { useLaunchStep } from '../lib/launch-step';
+import { rowWord } from '../model/cloud';
 import { library, sidebar, tabs, you } from '../model/copy';
 import { BAR, SIDEBAR } from '../model/layout';
 import { usePalette, withAlpha } from '../theme/palette';
@@ -49,7 +54,7 @@ export function Segmented({ mode, onSelect }: { mode: Mode; onSelect: (mode: Mod
               boxShadow: on ? `0 1px 3px ${withAlpha(p.shadowRgb, 0.14)}` : undefined,
             }}
           >
-            <Text style={{ fontSize: 13, fontWeight: on ? '600' : '500', color: p.ink }}>{item.label}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.4} style={{ fontSize: 13, fontWeight: on ? '600' : '500', color: p.ink }}>{item.label}</Text>
           </Pressable>
         );
       })}
@@ -159,7 +164,7 @@ export function Avatar({ name, large }: { name: string; large?: boolean }) {
   const edge = large ? 44 : 28;
   return (
     <View style={{ width: edge, height: edge, borderRadius: edge / 2, backgroundColor: p.mossTint, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ fontSize: large ? 15 : 11, fontWeight: '600', letterSpacing: 0.02 * (large ? 15 : 11), color: p.mossInk }}>{initials(name)}</Text>
+      <Text maxFontSizeMultiplier={1.2} style={{ fontSize: large ? 15 : 11, fontWeight: '600', letterSpacing: 0.02 * (large ? 15 : 11), color: p.mossInk }}>{initials(name)}</Text>
     </View>
   );
 }
@@ -182,6 +187,7 @@ export function Sidebar({ title, author, tree, mode, onMode, onHide, children }:
   const p = usePalette();
   const insets = useInsets();
   const [menu, setMenu] = useState(false);
+  useLaunchStep('space-menu', () => setMenu(true));
   return (
     <View
       testID="sidebar"
@@ -230,8 +236,9 @@ export function Sidebar({ title, author, tree, mode, onMode, onHide, children }:
 /** The author's menu: the library, her voice, the guide and Ajustes, as the Mac draws it. */
 function AuthorMenu({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const p = usePalette();
+  const { status } = useCloud();
   const insets = useInsets();
-  const item = (icon: string, label: string, onPress: () => void) => (
+  const item = (icon: string, label: string, onPress: () => void, word?: string) => (
     <Pressable
       key={label}
       testID={`menu-${icon}`}
@@ -241,6 +248,7 @@ function AuthorMenu({ visible, onClose }: { visible: boolean; onClose: () => voi
     >
       <Icon name={icon} size={20} color={p.moss} />
       <Text style={{ fontSize: 15, color: p.ink }}>{label}</Text>
+      {word ? <Text style={{ marginLeft: 'auto', fontSize: 13, color: p.ink3 }}>{word}</Text> : null}
     </Pressable>
   );
   return (
@@ -271,6 +279,10 @@ function AuthorMenu({ visible, onClose }: { visible: boolean; onClose: () => voi
             router.push({ pathname: '/documento', params: { doc: 'guide' } });
           })}
           <View style={{ height: 1, marginVertical: 4, marginHorizontal: 6, backgroundColor: p.line }} />
+          {item(barView(status)?.icon ?? 'cloud', es.cloud.title, () => {
+            onClose();
+            router.push('/copia');
+          }, rowWord(status).word)}
           {item('settings', you.settings, () => {
             onClose();
             router.push('/ajustes');

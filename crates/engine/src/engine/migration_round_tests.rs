@@ -285,9 +285,10 @@ fn a_work_just_brought_in_goes_on_at_the_next_part_to_publish_and_not_in_one_mad
 -> Test {
     let (_dir, space, engine) = two_episodes_brought_in(1_700_000_000, 1_700_100_000)?;
     let summary = crate::space::summary(&space.join("noria"), &engine.kit).ok_or("a work")?;
+    // E154: Lena's second part is scheduled, so it is approved already: the thread goes on after it.
     assert_eq!(
         summary.following.as_deref(),
-        Some("1 · La llegada › 1 · Lena › Parte (II)")
+        Some("1 · La llegada › 2 · Marta › Parte (II)")
     );
     Ok(())
 }

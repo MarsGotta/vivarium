@@ -14,7 +14,8 @@ test('scene-ledger-2 · a character who says a nickname that is not theirs is a 
   const found = await checked(browser);
   const aliases = byKind(found, 'restrictedAlias');
   assert.equal(aliases.length, 1, JSON.stringify(aliases));
-  assert.equal(aliases[0].badge, 'Quién sabe');
+  // Corrected for E161: the view is «Descubrimientos».
+  assert.equal(aliases[0].badge, 'Descubrimientos');
   assert.equal(aliases[0].quote, 'Ven, Ris');
   assert.equal(aliases[0].said, 'Mara Quill dice «Ris», un apodo de Iris Calloway que no es suyo.');
   assert.equal(aliases[0].fix, 'Qué hacer. Cambia el apodo en esta línea, o añade a Mara Quill a quienes lo usan en la ficha de Iris Calloway.');
@@ -65,4 +66,5 @@ test('scene-ledger-7 · the consistency check reads the warnings and the ledger 
     assert.ok(Array.isArray(story.sceneChecks.storyOrder));
     assert.equal(story.sceneKnowledge.scene.index, 0, 'read_knowledge answered for a scene');
     assert.ok(Array.isArray(story.sceneKnowledge.restrictedNicknames));
+    assert.match(fake.read('claude-root'), /Theo \(roots\/characters\/theo\.md\): does not know yet/);
   }));

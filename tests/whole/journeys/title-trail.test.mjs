@@ -4,11 +4,12 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { sizeViewport } from '../support/design-page.mjs';
 import { mentionSpace, openMentionApp } from '../support/mentions.mjs';
-import { removeSpace } from '../support/space.mjs';
+import { removeSpace, giveViews } from '../support/space.mjs';
 import { eventually, openView, page, pressSpaceCrumb, waitForLibrary } from '../support/ui.mjs';
 
 async function inPart(run) {
   const space = mentionSpace();
+  giveViews(space);
   const app = await openMentionApp(space);
   try {
     await sizeViewport(app.browser, 1440, 900);
@@ -50,7 +51,7 @@ test('trail-1 · the work level returns from the map to the same open part, and 
 
 test('trail-2 · the author space menu at the foot of the lateral opens the library from a work-wide view', () => inPart(async (browser) => {
   await openView(browser, 'Canon');
-  await eventually(() => trail(browser), (shown) => shown.levels[2]?.text === 'Canon', { message: 'the canon crumb' });
+  await eventually(() => trail(browser), (shown) => shown.levels[1]?.text === 'Canon', { message: 'the canon crumb' });
   await pressSpaceCrumb(browser);
   await waitForLibrary(browser, 'Tidewater');
 }));
@@ -58,9 +59,8 @@ test('trail-2 · the author space menu at the foot of the lateral opens the libr
 test('trail-3 · the lateral stays beside every view of the work, and the lateral or the bar marks the one that is open', () => inPart(async (browser) => {
   assert.deepEqual(await marked(browser), [], 'no view is marked while writing');
   for (const view of ['Mapa', 'Cronología', 'Canon', 'Calendario', 'Métricas']) {
-    const entry = view === 'Calendario' ? 'Entregas' : view;
     await openView(browser, view);
-    await eventually(() => marked(browser), (found) => found.includes(entry), { message: `${entry} marked` });
+    await eventually(() => marked(browser), (found) => found.some((row) => row.startsWith(view)), { message: `${view} marked` });
     assert.ok((await page(browser, 'find', 'Ramas', 'navigator')).length > 0, `the lateral is still on screen in ${view}`);
   }
   // Going back to the writing takes the lateral to the branches again.

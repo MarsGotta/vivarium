@@ -64,20 +64,20 @@ const press = (browser, title) => browser.execute((title) => {
 /** She is at the note, in Quién sabe qué: it is on screen, it has the keys, and no Cuaderno is over it. */
 async function atNote(browser, title, message) {
   const note = await eventually(() => named(browser, title), (found) => Boolean(found?.seen && found.focused), { message });
-  assert.match(await crumbs(browser), /Quién sabe qué/, message);
+  assert.match(await crumbs(browser), /Descubrimientos/, message);
   assert.equal(await browser.execute(() => Boolean(document.querySelector('vv-notebook-pane')?.checkVisibility())), false, 'the Cuaderno is not on screen');
   return note;
 }
 
 test('who-knows-1 · «Frases retiradas» opens them under the note, in the same page, and closes them', () => inNotes(async (browser) => {
-  await openView(browser, 'Quién sabe qué');
+  await openView(browser, 'Descubrimientos');
   await eventually(() => notes(browser), (all) => all.length === 3, { message: 'the old notes' });
   assert.deepEqual((await named(browser, 'Lena no pregunta')).open, null, 'a note without phrases has no button');
   assert.equal((await named(browser, 'Theo lo sabe desde el principio')).open, 'false');
   await press(browser, 'Theo lo sabe desde el principio');
   const open = await eventually(() => named(browser, 'Theo lo sabe desde el principio'), (note) => note.phrases.length > 0, { message: 'the phrases under the note' });
   assert.deepEqual([open.open, open.phrases], ['true', PHRASES]);
-  assert.match(await crumbs(browser), /Quién sabe qué/, 'she stays where she was');
+  assert.match(await crumbs(browser), /Descubrimientos/, 'she stays where she was');
   await press(browser, 'Theo lo sabe desde el principio');
   await eventually(() => named(browser, 'Theo lo sabe desde el principio'), (note) => note.open === 'false' && note.phrases.length === 0, { message: 'closed again' });
 }));
@@ -117,7 +117,7 @@ test('who-knows-1 · Salud opens an old note where it is read, also with Quién 
     row?.querySelector('ki-button').shadowRoot.querySelector('button').click();
     return Boolean(row);
   });
-  for (const from of ['the editor', 'Quién sabe qué']) {
+  for (const from of ['the editor', 'Descubrimientos']) {
     await eventually(open, Boolean, { message: 'the note whose link leads nowhere' });
     await browser.switchToWindow(main);
     await atNote(browser, 'Lena no pregunta', `opened from Salud over ${from}`);

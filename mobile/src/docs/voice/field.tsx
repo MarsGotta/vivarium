@@ -28,7 +28,7 @@ function ReadOnly({ blocks, markdown, size, color }: { blocks: readonly Block[];
   return (
     <View style={{ gap: 6 }}>
       {fieldRuns(blocks, markdown).map((runs, at) => (
-        <Text key={at} style={[prose(), { fontSize: size, lineHeight: Math.round(size * 1.5), color }]}>
+        <Text key={at} style={[prose(false), { fontSize: size, lineHeight: Math.round(size * 1.5), color }]}>
           {runs.map((run, index) => (
             <Text key={index} style={{ fontWeight: run.bold ? '700' : undefined, fontStyle: run.italic ? 'italic' : 'normal' }}>
               {run.text}
@@ -95,7 +95,7 @@ export function VoiceField({ label, testID, blocks, markdown, placeholder, size 
           timer.current = setTimeout(() => last.current(), PAUSE_MS);
         }}
         onBlur={() => last.current()}
-        style={[prose(), { fontSize: size, lineHeight: Math.round(size * 1.5), color, padding: 0, textAlignVertical: 'top' }]}
+        style={[prose(false), { fontSize: size, lineHeight: Math.round(size * 1.5), color, padding: 0, textAlignVertical: 'top' }]}
       />
       {notice ? <Text testID={`${testID}-changed`} accessibilityLiveRegion="polite" style={{ marginTop: 6, fontSize: 13, color: p.ink3 }}>{notice}</Text> : null}
     </View>

@@ -8,6 +8,7 @@ import { OutlineEditStore } from '../../../state/outline-edit.store';
 import { OutlineViewsStore } from '../../../state/outline-views.store';
 import { WorkStore } from '../../../state/work.store';
 import { BoardDrag } from './board-drag';
+import { OutlineFound } from './outline-found';
 import { OutlineNarratorTag } from './outline-narrator';
 import { OutlineSummary } from './outline-summary';
 
@@ -20,7 +21,7 @@ import { OutlineSummary } from './outline-summary';
   selector: 'vv-outline-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
-  imports: [OutlineNarratorTag, OutlineSummary],
+  imports: [OutlineNarratorTag, OutlineSummary, OutlineFound],
   template: `
     @if (before()) {
       <div class="dt-drop" aria-hidden="true"></div>
@@ -34,6 +35,7 @@ import { OutlineSummary } from './outline-summary';
         <vv-outline-narrator [outline]="outline()" [unit]="unit()" />
       }
       <vv-outline-summary #said [unit]="unit()" />
+      <vv-outline-found [part]="unit().id" />
       @if (unit().roots.length) {
         <div class="dt-who">
           @for (root of unit().roots; track root.id) {

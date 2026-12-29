@@ -1,19 +1,16 @@
 //! Chat-only reads and proposals. Tool calls can stage a suggestion but cannot save a file.
 
-use std::path::Path;
-
 use rmcp::model::{CallToolResult, JsonObject, Tool, ToolAnnotations};
 use schemars::JsonSchema;
 use serde::Deserialize;
-use vivarium_core::{CommentProse, Document, split};
+use vivarium_core::{CommentProse, Document};
 
 use super::{ChatAnchor, Scope, decision, documents, opens, run::ProseProposal};
 use crate::ai::close::DecisionProposal;
-use crate::ai::tools::{answer, empty_schema, parse, read_tool, refused, schema};
+use crate::ai::tools::{answer, parse, refused, schema};
 use crate::ai::{Vivarium, faults};
 use crate::store;
 
-const READ_OUTLINE: &str = "read_outline";
 const PROPOSE_DOCUMENT: &str = "propose_document";
 const PROPOSE_PROSE: &str = "propose_prose";
 const PROPOSE_DECISION: &str = "propose_decision";
@@ -29,20 +26,11 @@ struct ProseArgs {
     rationale: String,
 }
 
-pub(in crate::ai) fn outline_tool() -> Tool {
-    read_tool(
-        READ_OUTLINE,
-        "Use this to read the work's Outline, the Escaleta.",
-        empty_schema(),
-    )
-}
-
-pub(in crate::ai) fn definitions() -> Option<[Tool; 5]> {
+pub(in crate::ai) fn definitions() -> Option<[Tool; 4]> {
     Some([
-        outline_tool(),
         Tool::new(
             PROPOSE_DOCUMENT,
-            "Use this to offer a change to a root, a branch plan or the Outline: a card that replaces an exact Markdown quote, or changes a text field the kit defines for a root. Read the document first. It waits for the author.",
+            "Use this to offer a change to a root, a branch plan or the Outline: a card that replaces an exact Markdown quote, or changes a text property of a root, named as its page shows it. Read the document first. It waits for the author.",
             schema::<documents::DocumentProposal>()?,
         ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)),
         Tool::new(
@@ -64,7 +52,6 @@ pub(in crate::ai) fn call(server: &Vivarium, name: &str, arguments: JsonObject) 
         return refused("no conversation is open");
     };
     match name {
-        READ_OUTLINE if arguments.is_empty() => read_outline(server, work),
         opens::OPEN_IN_APP => opens::call(server, work, &scope, arguments),
         PROPOSE_DOCUMENT => propose_document(server, work, &scope, arguments),
         PROPOSE_DECISION => propose_decision(server, work, &scope, arguments),
@@ -76,21 +63,6 @@ pub(in crate::ai) fn call(server: &Vivarium, name: &str, arguments: JsonObject) 
             result
         }
         _ => refused("unknown chat tool or arguments"),
-    }
-}
-
-fn read_outline(server: &Vivarium, work: &store::Directory) -> CallToolResult {
-    if documents::label(work, &server.kit, documents::OUTLINE).is_none() {
-        return refused("this work has no Outline");
-    }
-    let bytes = work.read(Path::new(documents::OUTLINE)).ok();
-    match bytes.and_then(|bytes| String::from_utf8(bytes).ok()) {
-        Some(source) => {
-            server.note(["Escaleta".to_owned()]);
-            server.note_file(documents::OUTLINE, &source);
-            answer(split(&source).body)
-        }
-        None => refused("the Outline cannot be read"),
     }
 }
 
@@ -140,7 +112,7 @@ fn propose_decision(
         work,
         (config.as_ref(), &scope.root_types),
         &input,
-        (&day, &staged),
+        ((&day, scope.by()), &staged),
     ) {
         Ok(card) => {
             scope.stage_document(card);

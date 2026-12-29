@@ -5,7 +5,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { chooseFromRootMenu } from '../support/root-actions.mjs';
-import { NORA, inRoots, openRoot } from '../support/roots.mjs';
+import { NORA, editInput, inRoots, openProperty, openRoot } from '../support/roots.mjs';
 import { captionTile, chooseFiles, dialogWords, dragTile, dropFiles, fileOf, inRootsPrepared, pressWords, tiles } from '../support/root-media.mjs';
 import { readFileSync as readFile, writeFileSync } from 'node:fs';
 import { git, snapshot } from '../support/space.mjs';
@@ -251,29 +251,16 @@ test('roots-media-14 · a renamed root with no picture can still get a picture, 
   await eventually(() => avatar(browser), (shown) => shown.loaded === true, { message: 'the picture' });
 }));
 
-test('roots-links-1 · two link changes in a field within the autosave window both reach the file', () => inRootsPrepared((space) => {
+// A text is written in place in the property's detail (P6): what it links is edited as the author wrote it.
+test('roots-links-1 · two edits of a text with links within the autosave window both reach the file', () => inRootsPrepared((space) => {
   const file = path.join(space, NORA);
   writeFileSync(file, readFile(file, 'utf8').replace("x-vivarium-role: 'Vigila el puerto'", "x-vivarium-role: '[Iris](./iris-calloway.md) y [el puerto](../places/harbour.md)'"));
 }, async (browser, space) => {
   await open(browser);
-  const choose = async (link, root) => {
-    await eventually(() => browser.execute((link) => {
-      const buttons = document.querySelectorAll('vv-root-field-value .link-change');
-      if (!buttons[link]) return false;
-      buttons[link].click();
-      return true;
-    }, link), Boolean, { message: `the button of link ${link}` });
-    await eventually(() => browser.execute((root) => {
-      const select = document.querySelector('vv-root-field-value ki-select.link-picker');
-      if (!select) return false;
-      select.value = root;
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-      return true;
-    }, root), Boolean, { message: `the picker of link ${link}` });
-  };
-  await choose(0, 'roots/secrets/letters.md');
-  await choose(1, 'roots/characters/iris-calloway.md');
-  const text = await eventually(() => readFile(path.join(space, NORA), 'utf8'), (source) => source.includes('../secrets/letters.md'), { message: 'the saved field' });
+  await openProperty(browser, 'Papel');
+  await editInput(browser, 'vv-property-panel ki-textarea', '[Las cartas](../secrets/letters.md) y [el puerto](../places/harbour.md)');
+  await editInput(browser, 'vv-property-panel ki-textarea', '[Las cartas](../secrets/letters.md) y [Iris Calloway](iris-calloway.md)');
+  const text = await eventually(() => readFile(path.join(space, NORA), 'utf8'), (source) => source.includes('Iris Calloway'), { message: 'the saved property' });
   assert.match(text, /\[Las cartas\]\(\.\.\/secrets\/letters\.md\) y \[Iris Calloway\]\(iris-calloway\.md\)/, 'both changes are in the file');
   assert.ok(!text.includes('harbour.md'), 'the second link no longer names the place');
 }));

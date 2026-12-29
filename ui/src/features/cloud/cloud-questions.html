@@ -1,0 +1,37 @@
+@for (question of questions(); track question.id) {
+  <section class="question" [class.floating]="floating()" [attr.aria-label]="question.title">
+    <b>{{ question.title }}</b>
+    <p>{{ question.why }}</p>
+    <div class="acts">
+      @if (question.deleted) {
+        <ki-button variant="secondary" size="sm" (click)="answer(question.asked, 'keep')">{{ copy.keep }}</ki-button>
+        <ki-button variant="quaternary" size="sm" (click)="answer(question.asked, 'remove')">{{ copy.remove }}</ki-button>
+      } @else {
+        <ki-button variant="secondary" size="sm" (click)="answer(question.asked, 'theirs')">{{ question.theirs }}</ki-button>
+        <ki-button variant="secondary" size="sm" (click)="answer(question.asked, 'mine')">{{ question.mine }}</ki-button>
+        @if (question.placed) {
+          <ki-button variant="quaternary" size="sm" (click)="differences(question.asked)">{{ copy.differences }}</ki-button>
+        } @else if (question.passages.length > 0) {
+          @if (question.keepsBoth) {
+            <ki-button variant="secondary" size="sm" (click)="answer(question.asked, 'both')">{{ copy.keepBoth }}</ki-button>
+          }
+          <ki-button variant="quaternary" size="sm" [attr.aria-expanded]="shows(question.id)" (click)="toggle(question.id)">{{ shows(question.id) ? copy.hide : copy.differences }}</ki-button>
+        }
+      }
+      @if (floating() && !question.placed) {
+        <ki-button variant="quaternary" size="sm" (click)="cloud.putOff(question.id)">{{ copy.later }}</ki-button>
+      }
+    </div>
+    @if (question.failed) { <p class="failed" role="alert">{{ copy.failed }}</p> }
+    @if (shows(question.id)) {
+      @for (passage of question.passages; track $index) {
+        <dl>
+          <dt>{{ question.here }}</dt>
+          <dd>{{ passage.here }}</dd>
+          <dt>{{ question.there }}</dt>
+          <dd>{{ passage.there }}</dd>
+        </dl>
+      }
+    }
+  </section>
+}

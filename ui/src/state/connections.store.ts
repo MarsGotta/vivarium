@@ -30,7 +30,10 @@ export class ConnectionsStore {
   readonly connection = computed<ClaudeStatus | undefined>(() =>
     this.status.error() ? { kind: 'error' } : this.status.value());
   readonly connected = computed(() => this.connection()?.kind === 'connected');
-  readonly available = computed(() => this.connected() && !this.withoutAi());
+  /** There is an AI to talk to, and she has not chosen to go without one. */
+  readonly available = computed(() => this.anyConnected() && !this.withoutAi());
+  /** Claude is not there. While it is still being looked for, as when the app opens, nothing says that it is missing. */
+  readonly away = computed(() => !this.connected() && this.state() !== 'checking');
 
   constructor() {
     effect((onCleanup) => {

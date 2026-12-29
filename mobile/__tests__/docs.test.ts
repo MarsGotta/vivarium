@@ -176,6 +176,13 @@ describe('Dónde estamos', () => {
   const model = whereModel(where, unitOf(tree) ?? undefined, 'Tidewater', (place) => place.short);
   afterAll(() => pinClock(null));
 
+  it('counts what is approved in the month, and names the whole work, when it comes out together', () => {
+    const view = { ...where, together: true, season: where.season && { ...where.season, whole: 'La obra', published: 7, total: 14 }, week: { parts: 3, days: 30 } };
+    const whole = whereModel(view as typeof where, unitOf(tree) ?? undefined, 'Tidewater', (place) => place.short);
+    expect(whole.together).toBe(true);
+    expect(whole.season?.tally).toMatch(/^7 de 14 \S+ aprobad[ao]s · 3 este mes$/);
+  });
+
   it('names the day and the part that is next, with its words against the usual length', () => {
     expect(model.heading).toBe('Martes 15 de diciembre');
     expect(model.headingShort).toBe('Martes 15');
@@ -200,4 +207,15 @@ describe('Dónde estamos', () => {
   it('takes the first word of what she practises for the row of the iPhone', () => {
     expect(practiceName('**Subtexto en el diálogo (desde el 5 de octubre).** Que no digan.')).toBe('Subtexto');
   });
+});
+
+it('E149 · the Semilla of a work that is no narrative asks what a reader takes away, and who it is for, with what they know first', () => {
+  const zeed = {
+    label: null, title: null, premise: [], question: { text: 'Un pan suyo.', answered: null }, peopleHeading: null, swap: null, decisions: [], notes: [],
+    people: [{ blockId: 'b1', name: 'Quien nunca ha amasado', role: null, thread: 'a', wants: { label: 'Necesita', text: 'Una receta' }, fears: { label: 'Ya sabe', text: 'Encender el horno' } }],
+    links: { outline: null, tone: null, people: 0, peopleLabel: null, peopleRoot: null, peopleIcon: null, watchesDecisions: false },
+  };
+  const model = zeedModel(zeed as never, 0, 0, { title: 'Pan de casa' });
+  expect([model.eyebrow, model.title, model.peopleHeading, model.free]).toEqual(['De qué va', 'Pan de casa', 'Para quién', true]);
+  expect(model.people[0]?.line).toBe('Ya sabe encender el horno Necesita una receta');
 });

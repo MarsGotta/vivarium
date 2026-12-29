@@ -32,7 +32,7 @@ jest.mock('expo-router', () => {
   Tabs.Screen = () => null;
   return {
     useFocusEffect: () => undefined,
-    Tabs, router: { navigate: jest.fn(), replace: jest.fn() }, useSegments: () => ['(shell)', mockRoute] };
+    Tabs, router: { navigate: jest.fn(), replace: jest.fn() }, useSegments: () => ['(shell)', mockRoute], useGlobalSearchParams: () => ({}) };
 });
 jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ reading: { author: 'Autora' } }) }));
 jest.mock('../src/screens/Branches', () => ({ SidebarBranches: () => null }));
@@ -95,7 +95,7 @@ describe('the shell across the breakpoint', () => {
     expect(sidebarMode('escribir')).toBe('ramas');
     expect(sidebarMode('ramas')).toBe('ramas');
     expect(sidebarMode('mapa')).toBe('raices');
-    expect(sidebarMode('entregas')).toBe('cuaderno');
+    expect(sidebarMode('entregas')).toBeNull(); // E167: a view of the Árbol, over the three tabs
     for (const page of ['biblioteca', 'ajustes', 'voz', 'documento', 'tu']) expect(sidebarMode(page)).toBeNull();
   });
 });

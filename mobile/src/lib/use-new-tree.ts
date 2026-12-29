@@ -4,10 +4,12 @@
 // then goes to the Mac with the next sync, as a save does.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { es } from '@ui/copy/es';
-import type { KitChoice, NewTreeOptions, RootDecision, TreeDraft, ZeedField } from '@engine/bindings';
+import type { KitChoice, NewTreeOptions, RootDecision, SpeciesLevel, TreeDraft, ZeedField } from '@engine/bindings';
+import { divisionLevels } from '@ui/rules/divisions';
+import { complete } from '@ui/rules/level-form';
 
 import type { Queued, Standing } from '../model/ai';
-import { createError, discussCall, isEmpty, kitOf, named, newDraft, parseOptions, waitingTurns, withDecision, withField } from '../model/new-tree';
+import { FREE, createError, discussCall, isEmpty, kitOf, named, newDraft, parseOptions, waitingTurns, withDecision, withField } from '../model/new-tree';
 import { useAi } from './ai-context';
 import { useSpace } from './space-context';
 import { notifySaved } from './sync-events';
@@ -29,6 +31,8 @@ export interface NewTreeController {
   readonly name: string;
   readonly setName: (name: string) => void;
   readonly chooseForm: (kitId: string, form: string) => void;
+  /** How a free work is divided, from the outside in. */
+  readonly divide: (levels: readonly SpeciesLevel[]) => void;
   /** The conversation holds turns or roots, which belong to its kit. */
   readonly locked: boolean;
   /** The name, kit and form are chosen: the engine takes the conversation. */
@@ -54,6 +58,14 @@ export interface NewTreeController {
   readonly keep: () => void;
   readonly discardWaiting: (id: string) => void;
   readonly retryWaiting: (id: string) => void;
+}
+
+const bare = ({ id, singular, plural, gender, numbered }: SpeciesLevel): SpeciesLevel => ({ id, singular, plural, gender, numbered });
+
+/** The details with another kind: a free work starts as loose texts, and no other kit takes levels. */
+export function detailsOf({ levels, ...details }: TreeDraft['details'], kitId: string, form: string): TreeDraft['details'] {
+  if (kitId !== FREE) return { ...details, kitId, form };
+  return { ...details, kitId, form, levels: levels ?? divisionLevels('solo').map(bare) };
 }
 
 function useDraftState(tree: TreeSpace | null, resumeId: string | null) {
@@ -137,7 +149,15 @@ export function useNewTree(resumeId: string | null): NewTreeController {
   const chooseForm = useCallback(
     (kitId: string, form: string) => {
       const now = current.current;
-      if (now) persist({ ...now, details: { ...now.details, kitId, form } });
+      if (now) persist({ ...now, details: detailsOf(now.details, kitId, form) });
+    },
+    [persist],
+  );
+
+  const divide = useCallback(
+    (levels: readonly SpeciesLevel[]) => {
+      const now = current.current;
+      if (now) persist({ ...now, details: { ...now.details, levels: levels.map(bare) } });
     },
     [persist],
   );
@@ -209,7 +229,8 @@ export function useNewTree(resumeId: string | null): NewTreeController {
     setName,
     chooseForm,
     locked: (draft?.turns.length ?? 0) > 0 || (draft?.roots.length ?? 0) > 0 || waiting.length > 0,
-    ready: !!kit && named(name) && !!draft?.details.form,
+    divide,
+    ready: !!kit && named(name) && !!draft?.details.form && complete(draft.details.levels ?? []),
     outline: kit && tree ? tree.newTreeOutline(kit.id) : false,
     manual,
     setManual,

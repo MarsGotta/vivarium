@@ -1,0 +1,17 @@
+@for (group of groups(); track group.shown) {
+  <section [attr.data-group]="group.shown ? 'shown' : 'offered'">
+    <h2>{{ group.title }}</h2>
+    @for (row of group.rows; track row.property.name) {
+      <div class="pt-e" [attr.data-name]="row.property.name" [attr.data-on]="row.property.name === store.property() ? '' : null"
+        [attr.data-lifted]="row.property.name === lifted() ? '' : null" (pointerdown)="pressed($event, row.property.name)">
+        <button type="button" class="vv-plain grip" [attr.aria-label]="copy.drag + ' ' + row.property.name" [attr.aria-pressed]="row.property.name === lifted()"><ki-icon name="grip-vertical" /></button>
+        <ki-icon class="kind" [name]="row.mark.icon" />
+        <button type="button" class="vv-plain name" [attr.aria-current]="row.property.name === store.property() ? 'true' : null" (click)="open(row.property.name)"><b>{{ row.property.name }}</b></button>
+        <small>{{ row.property.help }}</small>
+        <em>{{ row.mark.label }}</em>
+      </div>
+    } @empty {
+      <p class="empty">{{ group.empty }}</p>
+    }
+  </section>
+}

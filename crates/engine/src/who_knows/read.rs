@@ -79,7 +79,7 @@ impl Study<'_> {
                         || self.nodes[top].label.clone(),
                         |number| number.to_string(),
                     ),
-                    published: node.published(),
+                    published: node.firm,
                 }
             })
             .collect()
@@ -109,30 +109,42 @@ impl Study<'_> {
     }
 
     fn published(&self, at: Option<usize>, root_draft: bool) -> bool {
-        at.map_or(!root_draft, |at| self.nodes[at].published())
+        at.map_or(!root_draft, |at| self.nodes[at].firm)
     }
 
     /// The sentence the secret keeps for who learnt it in that part.
     fn sentence(&self, secret: &RootSource, who: &str, since: &str) -> Option<String> {
-        let logged = self.log.iter().rev().find(|entry| {
-            entry.root == secret.id
-                && entry.who.as_deref() == Some(who)
-                && entry.since.as_deref() == Some(since)
-        });
-        if let Some(entry) = logged
-            && secret.source.contains(&entry.saved)
-        {
-            return Some(entry.saved.clone());
-        }
-        let from_there = |href: &str| {
-            roots::reference_path(&secret.id, href).is_some_and(|path| path == Path::new(since))
-        };
-        facts(&secret.source)
-            .into_iter()
-            .find(|fact| fact.link.as_ref().is_some_and(|(_, href)| from_there(href)))
-            .map(|fact| fact.text)
+        sentence(self.log, secret, who, since)
     }
+}
 
+/// The sentence the root keeps for who learnt it in the part `since`.
+pub(crate) fn sentence(
+    log: &[Entry],
+    secret: &RootSource,
+    who: &str,
+    since: &str,
+) -> Option<String> {
+    let logged = log.iter().rev().find(|entry| {
+        entry.root == secret.id
+            && entry.who.as_deref() == Some(who)
+            && entry.since.as_deref() == Some(since)
+    });
+    if let Some(entry) = logged
+        && secret.source.contains(&entry.saved)
+    {
+        return Some(entry.saved.clone());
+    }
+    let from_there = |href: &str| {
+        roots::reference_path(&secret.id, href).is_some_and(|path| path == Path::new(since))
+    };
+    facts(&secret.source)
+        .into_iter()
+        .find(|fact| fact.link.as_ref().is_some_and(|(_, href)| from_there(href)))
+        .map(|fact| fact.text)
+}
+
+impl Study<'_> {
     fn cell(
         &self,
         secret: &RootSource,
@@ -205,7 +217,7 @@ fn secrets(study: &Study<'_>) -> Vec<RootSource> {
             study.roots.iter().any(|listed| {
                 listed.id == root.id
                     && (holds(&listed.type_id)
-                        || RootHeader::read(split(&root.source).front)
+                        || RootHeader::read(split(root.seen()).front)
                             .is_some_and(|header| !knowers::entries(&header, KNOWN_BY).is_empty()))
             })
         })
@@ -255,7 +267,7 @@ pub(crate) fn read(study: &Study<'_>, through: Option<&str>, drafts: bool) -> Re
     let found: Vec<(RootSource, Vec<Placed>, bool)> = secrets(study)
         .into_iter()
         .map(|secret| {
-            let header = RootHeader::read(split(&secret.source).front);
+            let header = RootHeader::read(split(secret.seen()).front);
             let entries = header
                 .as_ref()
                 .map_or_else(Vec::new, |header| study.entries(&secret, header));

@@ -19,17 +19,19 @@ To update it: `brew upgrade --cask vivarium`. The app never looks for updates by
 - A minimal editor at the center, with mentions, local spelling, comments, versions and dictation on your Mac.
 - The work's context (characters, places, relationships, secrets, references, or whatever a kind of writing needs) kept as linked notes in [OKF](https://github.com/open-knowledge-format/open-knowledge-format) that form a graph.
 - Search in the whole work, and a notebook of decisions, revisions and notes.
+- Templates for those notes, with properties you add, rename or invent, and values that can hold from one part on.
+- A copy in the cloud, if you want one: private, in your own GitHub account or in another repository of yours, with every version.
 - An AI that chats, comments inside the text and drafts on request, through your own Claude Code or Codex sign-in, and never writes your files. Everything else works without it.
 - Deterministic checks without AI: spelling, typographic norms, craft metrics and project health.
 - Calm by design: no streaks, goals or scores.
 
-It comes with kits for long fiction, short prose and poetry. A kit is data, so another kind of document is another kit.
+It comes with kits for long fiction, short prose, poetry and any other text. A kit is data, copied into each work, so its levels, their names and how the work comes out can be changed.
 
 ## Your works and your privacy
 
-Everything is a plain file in the folder you choose, and stays readable without Vivarium. Nothing leaves your computer except the AI requests you start, which go through your own Claude Code or Codex. There is no account and no telemetry, and Vivarium never reads or keeps your credentials.
+Everything is a plain file in the folder you choose, and stays readable without Vivarium. Nothing leaves your computer except what you start: the AI requests, which go through your own Claude Code or Codex, and the copy in the cloud, if you connect one. There is no Vivarium account and no telemetry. Vivarium never reads or keeps your Claude or Codex credentials, and the key of the copy stays in your Keychain.
 
-An iPhone and iPad app lives in `mobile/` and syncs with your Mac over the local network. It is not published yet.
+An iPhone and iPad app lives in `mobile/` and syncs with your Mac over the local network, or through the copy in the cloud. It is not published yet.
 
 ## How it is built
 

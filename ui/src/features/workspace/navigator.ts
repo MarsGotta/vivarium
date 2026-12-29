@@ -7,6 +7,7 @@ import type { ViewName } from '../../rules/history';
 import { branchHelp, levelsHeading, statusWord } from '../../rules/phrases';
 import { type BranchMenuItem, type RowAction, ancestorsOf, branchMenu, indentOf, neighbour, rowKey } from '../../rules/tree';
 import { ChatStore } from '../../state/chat.store';
+import { CloudStore } from '../../state/cloud.store';
 import { BranchDialogs } from '../../state/branch-dialogs';
 import { CommentsStore } from '../../state/comments.store';
 import { MetricsStore } from '../../state/metrics.store';
@@ -51,6 +52,7 @@ function isAltArrow(event: KeyboardEvent): boolean {
 export class Navigator {
   private readonly root = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly store = inject(WorkStore);
+  private readonly cloud = inject(CloudStore);
   protected readonly copy = es.navigator;
   private readonly views = inject(WorkspaceViews);
   private readonly metrics = inject(MetricsStore);
@@ -119,6 +121,7 @@ export class Navigator {
 
   /** Only the parts say where they stand: the levels above them hold other branches and say nothing. */
   protected word(node: BranchNode): string | null {
+    if (this.cloud.asked().has(`${this.store.work()?.id}/${node.id}`)) return es.cloud.twoVersions;
     return node.container ? null : statusWord(node);
   }
 
@@ -142,6 +145,8 @@ export class Navigator {
   }
 
   protected open(node: BranchNode): void {
+    // Also when it is open already: the question put off about it comes back.
+    this.cloud.bringBack(`${this.store.work()?.id}/${node.id}`);
     void this.store.activate(node).then(() => this.opened.emit());
   }
 

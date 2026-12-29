@@ -274,7 +274,7 @@ export function Tono({ model, work, onDial, onVoice }: { model: ToneModel; work:
           <Text style={{ fontSize: 13, color: p.ink3 }}>{copy.eyebrow}</Text>
           <Text style={{ marginLeft: 'auto', fontSize: 13, color: p.ink3 }}>{model.updated}</Text>
         </View>
-        <Text accessibilityRole="header" style={[prose(), { marginTop: 2, fontSize: 32, lineHeight: 40, color: p.ink }]}>
+        <Text accessibilityRole="header" style={[prose(true, 32), { marginTop: 2, fontSize: 32, lineHeight: 40, color: p.ink }]}>
           {copy.title}
           {work ? <Text style={proseItalic()}>{` ${work}`}</Text> : null}
         </Text>

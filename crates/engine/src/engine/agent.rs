@@ -134,12 +134,35 @@ impl Engine {
         if codex && !kept && !codex_connected {
             return Err(EngineError::Invalid("Codex is not connected".to_owned()));
         }
+        let effort = effort.and_then(|effort| {
+            let routes = agent::space_routes(&layers, codex_connected);
+            self.effort_admitted(
+                effort,
+                model.as_deref(),
+                routes.iter().find(|row| row.task == task)?,
+            )
+        });
         {
             let mut state = lock(&self.state);
             let _files = store::review::lock_at(layers.lock_directory())?;
             agent::choose_model(&mut state.store, &layers, task, (model.as_deref(), effort))?;
         }
         Ok(agent::space_routes(&layers, codex_connected))
+    }
+
+    /// The level to keep for a task that is to run on `model`: the one asked if that model admits it, else the
+    /// closest lower one. She sees it change beside the model she chose.
+    fn effort_admitted(
+        &self,
+        effort: Effort,
+        model: Option<&str>,
+        route: &TaskRoute,
+    ) -> Option<Effort> {
+        let name = model.or(route.default.model.as_deref());
+        let tool = name.map_or(route.by_default, agent::model_provider);
+        let own = agent::word(tool);
+        let known = self.claude.known_models();
+        effort.fitted(tool, known.admitted(tool, name.filter(|name| *name != own)))
     }
 
     /// The open space's folder, once the model choices it kept before have moved to its agent settings.
@@ -162,15 +185,6 @@ impl Engine {
     pub(crate) fn agent_for(&self, model: Model, work: &Directory) -> Agent {
         let routing = Layers::open(work).map(|layers| agent::routing(&layers));
         Agent::new(self.claude.clone(), model).routed(routing.unwrap_or_default())
-    }
-
-    /// The flags of a task for a run with no work and no model of its own: Claude Code's, from the space.
-    pub(crate) fn space_tuning(&self, task: Task) -> Vec<String> {
-        let root = lock(&self.state).root().map(std::path::Path::to_path_buf);
-        root.map_or_else(
-            |_| Vec::new(),
-            |root| self.agent_in_space(Model::Claude, &root).tuning(task),
-        )
     }
 
     /// The same, for a run that has no work, only the space.

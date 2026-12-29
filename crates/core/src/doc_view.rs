@@ -36,8 +36,8 @@ pub use outline_write::{
     set_line_body, set_line_narrator, set_paragraph, swap_sections, write_thread,
 };
 pub use tone::{
-    DIAL_SCALE, NeverRule, ToneDial, ToneHead, ToneList, ToneParts, dial_value, dials_end,
-    is_example, never_rule, set_dial, tone_parts,
+    DIAL_SCALE, NeverRule, ToneDial, ToneHead, ToneList, ToneParts, ToneQuote, dial_value,
+    dials_end, is_example, never_rule, set_dial, tone_parts,
 };
 pub use zeed::{
     DecisionState, Saying, ZeedDecision, ZeedParts, ZeedPerson, ZeedQuestion, ZeedSwap,
@@ -105,6 +105,8 @@ pub struct ToneWords {
     pub yes: Vec<String>,
     /// The lead or heading over the list of what it never does («Nunca»).
     pub never: Vec<String>,
+    /// The heading over the sentences of the work the author keeps as how it sounds («Así suena»).
+    pub quoted: Vec<String>,
     /// The deterministic checks a «nunca» rule may name, each with the words that name it.
     pub checks: Vec<(NeverRule, Vec<String>)>,
 }
@@ -161,6 +163,9 @@ pub struct ZeedWords {
     /// A paragraph among the people that says how they stood in an earlier season opens with one followed by a number
     /// («En la temporada 1 era al revés»): it is the sign between the two people.
     pub swap: Vec<String>,
+    /// A heading over the paragraphs that each say one of the people the work is for («Para quién»): then
+    /// they need no root.
+    pub audience: Vec<String>,
 }
 
 /// A day as the text writes it: the year only when it says one.

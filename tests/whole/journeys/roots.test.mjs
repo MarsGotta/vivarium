@@ -5,12 +5,18 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
 import { fakeClaude } from '../support/claude-review.mjs';
-import { choosePlace, editInput, inRoots, MALFORMED, NORA, openRoot, openRootView, ROOTS } from '../support/roots.mjs';
+import { choosePlace, editInput, inRoots, MALFORMED, NORA, openProperty, openRoot, openRootView, ROOTS } from '../support/roots.mjs';
 import { bytes, frontMatterFields, makeSpace, removeSpace, splitBranch, text } from '../support/space.mjs';
 import { closeWork, eventually, openView, openWork, page, type } from '../support/ui.mjs';
 
 const rows = (browser) => browser.execute(() => [...document.querySelectorAll('.root-row')].map((row) => row.textContent.trim()));
-const role = 'textarea[aria-label="Papel"]';
+// A property is written in its detail (P6, E134).
+const role = 'vv-property-panel ki-textarea';
+const roleText = (browser) => browser.execute((selector) => document.querySelector(selector)?.value ?? null, role);
+const openRole = async (browser) => {
+  await openRoot(browser, 'Nora Vance');
+  await openProperty(browser, 'Papel');
+};
 
 test('roots-1 · roots are grouped in kit order and search matches names and aliases', () => inRoots(async (browser) => {
   const groups = await browser.execute(() => [...document.querySelectorAll('.root-group .group-name')].map((group) => group.textContent.trim()));
@@ -26,12 +32,14 @@ test('roots-1 · roots are grouped in kit order and search matches names and ali
 
 test('roots-2 · a root opens with its kit fields above its free text', () => inRoots(async (browser) => {
   await openRoot(browser, 'Nora Vance');
-  const card = await eventually(() => page(browser, 'shownText', 'editor'), (value) => value.includes('Miró el agua.'), {
+  // The properties are read beside the text: the card is there once the last of them is.
+  const card = await eventually(() => page(browser, 'shownText', 'editor'), (value) => value.includes('Miró el agua.') && value.includes('Vigila el puerto'), {
     message: 'the root prose below its card',
   });
   for (const value of ['Personaje', 'Nora Vance', 'Nora', 'Firme', 'Papel', 'Miró el agua.']) assert.ok(card.includes(value), value);
   assert.ok(card.indexOf('Papel') < card.indexOf('Miró el agua.'));
-  assert.equal(await browser.execute(() => document.querySelector('textarea[aria-label="Papel"]').value), 'Vigila el puerto');
+  // The page shows the properties that say something (E134).
+  assert.ok(card.includes('Vigila el puerto'));
   // A relationship (PropRelacion, fix pass R24 and R70) draws its fields as the page itself: its two people joined by a line with
   // its label, its other names under them and its text below, with no card.
   await openRoot(browser, 'Nora e Iris');
@@ -44,12 +52,17 @@ test('roots-2 · a root opens with its kit fields above its free text', () => in
   assert.equal(await browser.execute(() => document.querySelector('vv-root-pane dl.vv-fields')), null, 'no card on a relationship');
 }));
 
+// Saving a root turns its old fields into properties (brief of P6, «Raíces en OKF»; E134 saves by itself): the comment of a turned
+// line is kept on its own line at the end of the header.
+const turnedNora = (before, value) => before
+  .replace(/x-vivarium-role: .*\n/, '')
+  .replace('x-other-tool: "kept exactly"\n', `x-other-tool: "kept exactly"\nx-vivarium-properties:\n  - name: Papel\n    holds: text\n    values:\n      - value: ${value}\n# keep this comment\n`);
 test('roots-3 · the two-second store save preserves every byte outside the edit', () => inRoots(async (browser, space) => {
-  await openRoot(browser, 'Nora Vance');
+  await openRole(browser);
   const before = text(space, NORA);
   await editInput(browser, role, 'Custodia el puerto');
   assert.equal(text(space, NORA), before);
-  const expected = before.replace("'Vigila el puerto'", "'Custodia el puerto'");
+  const expected = turnedNora(before, 'Custodia el puerto');
   const started = Date.now();
   await eventually(() => text(space, NORA), (source) => source === expected, { message: 'only the role value changed' });
   assert.ok(Date.now() - started >= 1700);
@@ -64,96 +77,84 @@ test('roots-3 · the two-second store save preserves every byte outside the edit
 test('roots-3 · editing a decoded multiline scalar keeps its line break', () => inRoots(async (browser, space) => {
   const before = text(space, NORA).replace("'Vigila el puerto'", '"Primera línea\\nSegunda línea"');
   writeFileSync(path.join(space, NORA), before);
-  await openRoot(browser, 'Nora Vance');
-  const original = await browser.execute((selector) => document.querySelector(selector).value, role);
+  await openRole(browser);
+  const original = await eventually(() => roleText(browser), Boolean, { message: 'what the file says' });
   assert.equal(original, 'Primera línea\nSegunda línea');
   await editInput(browser, role, `${original}.`);
-  const expected = before.replace('"Primera línea\\nSegunda línea"', '"Primera línea\\u000ASegunda línea."');
+  const expected = turnedNora(before, '|-\n          Primera línea\n          Segunda línea.');
   await eventually(() => text(space, NORA), (source) => source === expected, { message: 'the edited scalar still has its newline' });
 }));
 
 test('roots-3 · an outside edit can be reloaded and leaves the workspace usable', () => inRoots(async (browser, space) => {
-  await openRoot(browser, 'Nora Vance');
+  await openRole(browser);
   const outside = text(space, NORA).replace('Vigila el puerto', 'Organiza la guardia');
   writeFileSync(path.join(space, NORA), outside);
   await editInput(browser, role, 'Cuida el puerto');
   const action = 'Descartar mis cambios y recargar';
   await eventually(() => page(browser, 'find', action, 'editor'), (hits) => hits.length > 0, { message: 'conflict offers to reload' });
   await page(browser, 'click', action, 'editor');
-  await eventually(() => browser.execute((selector) => document.querySelector(selector)?.value, role), (value) => value === 'Organiza la guardia', { message: 'the editor reloaded the outside value' });
+  await eventually(() => page(browser, 'shownText', 'editor'), (value) => value.includes('Organiza la guardia'), { message: 'the page reloaded the outside value' });
   await openRoot(browser, 'Iris Calloway');
   assert.equal(text(space, NORA), outside);
 }));
 
-test('roots-3 · the author can edit a structured cell and add a row', () => inRoots(async (browser, space) => {
-  const file = `${ROOTS}/secrets/letters.md`;
-  const before = text(space, file);
+const SECRET = `${ROOTS}/secrets/letters.md`;
+const LATER = 'branches/ep3-harvest-festival/ch-05-iris/part-2.md';
+
+async function openSecret(browser) {
   await editInput(browser, 'ki-input[label="Buscar raíces"]', 'cartas');
   await openRoot(browser, 'Las cartas');
-  await page(browser, 'click', 'Editar Nora Vance', 'editor');
-  const since = '/branches/ep3-harvest-festival/ch-05-iris/part-2.md';
-  await editInput(browser, '.record-form input[name="1"]', since);
-  await page(browser, 'click', 'Guardar', 'editor');
-  const changed = before.replace('since: ../../branches/ep3-harvest-festival/ch-05-iris/part-1.md', `since: "${since}"`);
-  await eventually(() => text(space, file), (source) => source === changed, { message: 'only the chosen cell changed' });
-  await page(browser, 'click', 'Añadir a Quién lo sabe', 'editor');
-  await editInput(browser, '.record-form input[name="0"]', '/roots/characters/iris-calloway.md');
-  await page(browser, 'click', 'Guardar', 'editor');
-  const appended = changed.replace('x-vivarium-unknown-by:', '  - {"who": "/roots/characters/iris-calloway.md"}\nx-vivarium-unknown-by:');
-  await eventually(() => text(space, file), (source) => source === appended, { message: 'only the new record was appended' });
+  await openProperty(browser, 'Quién lo sabe');
+}
+
+/** Picks since when, in the card of one person of «Quién lo sabe». */
+const sinceFor = (browser, person, part) => eventually(() => browser.execute((person, part) => {
+  const card = [...document.querySelectorAll('vv-knows-editor .person')].find((one) => one.querySelector('.name')?.textContent.trim() === person);
+  const menu = card?.querySelector('vv-since-menu ki-menu');
+  if (!menu?.open) {
+    card?.querySelector('vv-since-menu ki-button')?.click();
+    return false;
+  }
+  const item = [...menu.querySelectorAll('ki-menu-item')].find((one) => one.textContent.trim() === part);
+  item?.shadowRoot?.querySelector('[part~=item]')?.click();
+  return Boolean(item);
+}, person, part), Boolean, { message: `since ${part} for ${person}` });
+
+test('roots-3 · changing since when one person knows, and adding another, writes only that (E28, E138)', () => inRoots(async (browser, space) => {
+  await openSecret(browser);
+  await sinceFor(browser, 'Nora Vance', '5 (II)');
+  const changed = await eventually(() => text(space, SECRET), (source) => source.includes(`since: ../../${LATER}`), { message: 'the chosen since' });
+  assert.match(changed, /who: \.\.\/characters\/nora-vance\.md\n +value: knows\n +since: \.\.\/\.\.\/branches\/ep3-harvest-festival\/ch-05-iris\/part-2\.md/);
+  assert.match(changed, /who: \.\.\/characters\/iris-calloway\.md\n +value: not-yet\n(?! +since)/, 'the other one is as it was');
+  await eventually(() => browser.execute(() => {
+    const editor = document.querySelector('vv-knows-editor');
+    const menu = editor?.querySelector(':scope > ki-menu');
+    if (!menu?.open) {
+      [...editor?.querySelectorAll('ki-button') ?? []].find((one) => one.textContent.trim() === 'Alguien más')?.click();
+      return false;
+    }
+    const item = [...menu.querySelectorAll('ki-menu-item')].find((one) => one.textContent.trim() === 'Quien lee');
+    item?.shadowRoot?.querySelector('[part~=item]')?.click();
+    return Boolean(item);
+  }), Boolean, { message: '«Alguien más»' });
+  await eventually(() => text(space, SECRET), (source) => /who: reader\n +value: not-yet/.test(source), { message: 'the added person' });
 }));
 
-test('roots-3 · switching between rows with the same value saves only the edited row', () => inRoots(async (browser, space) => {
-  const file = `${ROOTS}/secrets/letters.md`;
-  const before = text(space, file)
-    .replace(/    since: .*\n/, '    since: always # first\n  - who: ../characters/iris-calloway.md\n    since: always # second\n')
-    .replace('x-vivarium-unknown-by: [../characters/iris-calloway.md]', 'x-vivarium-unknown-by: []');
-  writeFileSync(path.join(space, file), before);
-  await editInput(browser, 'ki-input[label="Buscar raíces"]', 'cartas');
-  await openRoot(browser, 'Las cartas');
-  await page(browser, 'click', 'Editar Nora Vance', 'editor');
-  const cell = '.record-form input[name="1"]';
-  const since = '/branches/ep3-harvest-festival/ch-05-iris/part-2.md';
-  await editInput(browser, cell, since);
-  await page(browser, 'click', 'Editar Iris Calloway', 'editor');
-  const second = await browser.execute((selector) => document.querySelector(selector).value, cell);
-  await page(browser, 'click', 'Guardar', 'editor');
-  assert.equal(second, 'always', 'the second row opens with its own value');
-  await closeWork(browser);
-  assert.equal(text(space, file), before.replace('always # first', `"${since}" # first`));
-}));
-
-// A relationship's members are no longer a row of a card (PropRelacion, fix pass R70), so the structured list edited first is the
-// secret's «Quién no»; the scenario is the same: a pause saves it, opening another root and closing the work flush it.
-test('roots-3 · structured edits save after a pause and flush on navigation and close', () => inRoots(async (browser, space) => {
-  const secret = `${ROOTS}/secrets/letters.md`;
-  const search = 'ki-input[label="Buscar raíces"]';
-  await editInput(browser, search, 'cartas');
-  await openRoot(browser, 'Las cartas');
-  const before = text(space, secret);
-  const place = '/roots/places/harbour.md';
-  const member = '.record-form input[name="0"]';
-  await page(browser, 'click', 'Editar Iris Calloway', 'editor');
+test('roots-3 · typed edits save after a pause and flush on navigation and close', () => inRoots(async (browser, space) => {
+  await openRole(browser);
+  const before = text(space, NORA);
   const started = Date.now();
-  await editInput(browser, member, place);
-  assert.equal(text(space, secret), before, 'typing does not write immediately');
-  const saved = before.replace('[../characters/iris-calloway.md]', `["${place}"]`);
-  await eventually(() => text(space, secret), (source) => source === saved, { message: 'the structured cell saves while the editor is open' });
+  await editInput(browser, role, 'Cuida el faro');
+  assert.equal(text(space, NORA), before, 'typing does not write immediately');
+  await eventually(() => text(space, NORA), (source) => source === turnedNora(before, 'Cuida el faro'), { message: 'saved while the detail is open' });
   assert.ok(Date.now() - started >= 1700);
-
-  const back = '../characters/iris-calloway.md';
-  await editInput(browser, member, back);
-  await editInput(browser, search, 'nora');
-  await openRoot(browser, 'Nora Vance');
-  const flushed = saved.replace(place, back);
-  assert.equal(text(space, secret), flushed, 'opening another root flushes the change');
-
-  await editInput(browser, search, 'cartas');
-  await openRoot(browser, 'Las cartas');
-  await page(browser, 'click', 'Editar Nora Vance', 'editor');
-  await editInput(browser, '.record-form input[name="1"]', 'always');
+  await editInput(browser, role, 'Cuida el muelle');
+  await openRoot(browser, 'Iris Calloway');
+  assert.equal(text(space, NORA), turnedNora(before, 'Cuida el muelle'), 'opening another root flushes the change');
+  await openRole(browser);
+  await editInput(browser, role, 'Cuida la lonja');
   await closeWork(browser);
-  assert.equal(text(space, secret), flushed.replace(/    since: .*/, '    since: "always"'));
+  assert.equal(text(space, NORA), turnedNora(before, 'Cuida la lonja'));
 }));
 
 test('roots-4 · a named Place opens as an OKF draft created by the author', () => inRoots(async (browser, space) => {
@@ -175,7 +176,7 @@ test('roots-4 · a named Place opens as an OKF draft created by the author', () 
     visitors: fields['x-vivarium-visitors'],
     events: fields['x-vivarium-events-here'],
     sources: fields.sources,
-  }, { location: '', atmosphere: '', visitors: '', events: '', sources: '[]' });
+  }, { location: undefined, atmosphere: undefined, visitors: undefined, events: undefined, sources: '[]' }); // E134: born in the new format
   await openRootView(browser, 'Casa de Iris');
   assert.ok((await page(browser, 'shownText', 'editor')).includes('Cómo se siente estar ahí'));
   await eventually(() => page(browser, 'editor'), (editor) => editor.exists, { message: 'the new root editor is ready' });
@@ -194,7 +195,7 @@ test('roots-5 · adding an alias only changes the alias value', () => inRoots(as
     message: 'the alias input to appear',
   });
   await editInput(browser, 'input[aria-label="Alias"]', 'La guardiana', true);
-  await eventually(() => text(space, NORA), (source) => source === before.replace('[Nora]', '[Nora, "La guardiana"]'), { message: 'only the alias entry appended' });
+  await eventually(() => text(space, NORA), (source) => source === turnedNora(before.replace('[Nora]', '[Nora, "La guardiana"]'), 'Vigila el puerto'), { message: 'only the alias entry appended' });
 }));
 
 test('roots-6 · a marked malformed root opens read-only without any write', () => inRoots(async (browser, space) => {
@@ -223,7 +224,8 @@ test('roots-7 · the navigator, card and new-root step show the available action
   assert.match(bar, /Preguntar a la IA/);
   await choosePlace(browser);
   const step = await page(browser, 'shownText', 'editor');
-  assert.match(step, /plantilla de Narrativa larga/);
+  // RaizNueva heads a new root with its template and its state (P6, E134).
+  assert.match(step, /Lugar/);
   assert.match(step, /Cómo se siente estar ahí/);
   // Owner decision of 2026-12-11 (R3): the button the canvas draws is there, disabled until an AI is connected.
   assert.match(step, /Pedir a la IA que la rellene/);
@@ -259,12 +261,12 @@ test('roots-7 · the root card opens its place on the map and asks the AI with t
 test('roots-7 · the root card lists the lines the map draws to it and its context menu offers the map and the AI', () => inRoots(async (browser) => {
   await openRoot(browser, 'Nora Vance');
   const aside = await eventually(() => browser.execute(() => document.querySelector('vv-root-connections')?.innerText ?? ''),
-    (text) => /Enlaces|Relaciones/i.test(text), { message: 'the connections of the root' });
+    (text) => /Conexiones/i.test(text), { message: 'the connections of the root' });
   assert.match(aside, /Nora e Iris|Las cartas|Iris/);
   await browser.execute(() => [...document.querySelectorAll('.root-row')].find((item) => item.textContent.trim() === 'Nora Vance')
     .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
   const menu = await eventually(() => browser.execute(() => document.querySelector('.root-context')?.innerText ?? ''),
-    (text) => text.includes('Ver en el mapa'), { message: 'the root context menu' });
+    (text) => text.includes('Ver en el Mapa'), { message: 'the root context menu' });
   assert.match(menu, /Preguntar a la IA sobre Nora Vance/);
   // Owner decision of 2026-12-11 (R1, R2): the menu offers the new relation and marking the root obsolete, as MenusRaices draws.
   assert.match(menu, /Nueva relación desde Nora Vance…/);

@@ -40,6 +40,8 @@ const CARD = `Según la IA, Iris Calloway está en la escena 2: “${HAND}”`;
 /** The relation page of Nora e Iris, with the AI check asked and its proposal on screen. */
 async function checkedFromRelation(browser, fake) {
   await openRoot(browser, 'Nora e Iris');
+  // P6: the check stands under the whole list of scenes, which the board keeps folded.
+  await showAllScenes(browser);
   await eventually(() => together(browser), (text) => text.includes('Comprobar con IA'), { message: 'the check on the relation page' });
   await press(browser, 'Comprobar con IA', RELATION);
   await eventually(() => within(browser, RELATION), (text) => text.includes('Leerá 3 escenas de 2 partes.'), { message: 'what the check will read' });
@@ -119,6 +121,7 @@ test('presence-5 · a running check can be stopped and leaves nothing behind', (
   const { browser, space, fake } = context;
   withProposals(context);
   await openRoot(browser, 'Nora e Iris');
+  await showAllScenes(browser);
   await eventually(() => together(browser), (text) => text.includes('Comprobar con IA'), { message: 'the check on the relation page' });
   await press(browser, 'Comprobar con IA', RELATION);
   await press(browser, 'Comprobar', RELATION);
@@ -136,6 +139,7 @@ test('presence-6 · without an AI connected the button explains it calmly and no
   const { browser, space } = context;
   const before = part2(space);
   await openRoot(browser, 'Nora e Iris');
+  await showAllScenes(browser);
   await eventually(() => together(browser), (text) => text.includes('Comprobar con IA'), { message: 'the check on the relation page' });
   await press(browser, 'Comprobar con IA', RELATION);
   await press(browser, 'Comprobar', RELATION);
@@ -149,6 +153,7 @@ test('presence-7 · when Codex is chosen for the task it checks at low effort wi
   const { browser, fake } = context;
   const codex = installCodex(fake, 'connected', [], { presence: PROPOSALS });
   await openRoot(browser, 'Nora e Iris');
+  await showAllScenes(browser);
   await eventually(() => together(browser), (text) => text.includes('Comprobar con IA'), { message: 'the check on the relation page' });
   await press(browser, 'Comprobar con IA', RELATION);
   await press(browser, 'Comprobar', RELATION);

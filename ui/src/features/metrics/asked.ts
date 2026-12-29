@@ -3,8 +3,11 @@ import { KiButton, KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { MetricsBoard, Question, SharedName } from '../../engine/bindings';
 import { type PartWords, asideLabel, fewNote, questionText } from '../../rules/metrics-board';
+import type { EarlyName } from '../../rules/discoveries';
 import { BranchDialogs } from '../../state/branch-dialogs';
+import { FoundStore } from '../../state/found.store';
 import { MetricsStore } from '../../state/metrics.store';
+import { WorkStore } from '../../state/work.store';
 
 /** What «La historia» asks her: the names two roots share and the questions the grid raises, to look at or to set aside. */
 @Component({
@@ -22,11 +25,27 @@ export class MetricsAsked {
   readonly shows = output<string>();
   private readonly store = inject(MetricsStore);
   private readonly notices = inject(BranchDialogs);
+  private readonly found = inject(FoundStore);
+  private readonly work = inject(WorkStore);
   protected readonly copy = es.board;
   protected readonly failed = signal(false);
   protected readonly asked = computed(() => this.board().questions.map((question) => ({ question, ...questionText(question, this.board(), this.words()) })));
+  /** What is named before the part that explains it, first: she can put it in order. */
+  protected readonly early = this.found.early;
   protected readonly few = computed(() => fewNote(this.board().columns.length, this.words()));
   protected readonly asideText = computed(() => (this.board().setAside ? asideLabel(this.board().setAside) : null));
+
+  constructor() {
+    this.found.reload();
+  }
+
+  protected openEarly(line: EarlyName): void {
+    void this.work.openBranch(line.part);
+  }
+
+  protected fineEarly(line: EarlyName): Promise<void> {
+    return this.found.fine(line.look);
+  }
 
   protected async fine(question: Question): Promise<void> {
     const kept = await this.store.setAside({ kind: 'question', key: question.key, fact: question.fact });

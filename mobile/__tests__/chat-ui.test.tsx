@@ -2,6 +2,7 @@ import { KimenThemeProvider } from '@kimen/react-native/theme';
 import { tokens as button } from '@kimen/react-native/theme/onmars/ki-button';
 import { tokens as icon } from '@kimen/react-native/theme/onmars/ki-icon';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { cloneElement } from 'react';
 import renderer, { act } from 'react-test-renderer';
 import type { ChatProposal, Conversation } from '@engine/bindings';
 
@@ -67,6 +68,18 @@ describe('the chat sheet', () => {
   beforeEach(() => {
     mockQueue = [];
   });
+  it('E82 · the whole screen writes in a box that holds what it is about, who answers, the microphone and the arrow', () => {
+    const chat = controller();
+    let tree!: renderer.ReactTestRenderer;
+    act(() => void (tree = renderer.create(cloneElement(page(chat), {}, <KimenThemeProvider theme={selectVivariumTheme} groups={[button, icon].map(vivariumGroup)}><ChatBody chat={chat} quoted={null} onClearQuote={() => undefined} wide chip="En: Parte (III)" /></KimenThemeProvider>))));
+    const box = byId(tree, 'chat-box')[0]!;
+    for (const id of ['chat-chip', 'chat-input', 'chat-who', 'chat-dictate', 'chat-send']) expect(box.findAll((node) => node.props.testID === id).length).toBeGreaterThan(0);
+    expect(byId(tree, 'chat-send')[0]!.props.accessibilityState).toEqual({ disabled: true });
+    act(() => byId(tree, 'chat-input')[0]!.props.onChangeText('Otra cosa'));
+    press(tree, 'chat-send');
+    expect(chat.send).toHaveBeenCalledWith('Otra cosa', null);
+  });
+
   it('asks for the conversations again once an answer is in, so that a new one is among the others', () => {
     const load = jest.fn(async () => undefined);
     const tree = draw(controller({ load, running: true }));

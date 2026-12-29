@@ -190,7 +190,7 @@ fn the_author_may_keep_her_text_over_the_one_that_changed_on_disk() -> Tested {
 }
 
 #[test]
-fn a_named_version_is_a_snapshot_under_the_phones_folder_and_a_save_starts_no_git() -> Tested {
+fn a_named_version_is_kept_as_a_version_and_as_a_snapshot_for_the_mac() -> Tested {
     let (dir, space, part) = opened()?;
     let view = space.open_part("tidewater".to_owned(), part.clone())?;
     let (edits, _) = typed(&view.blocks_json, " despacio")?;
@@ -207,16 +207,62 @@ fn a_named_version_is_a_snapshot_under_the_phones_folder_and_a_save_starts_no_gi
         "saved"
     );
     let versions = space.part_versions("tidewater".to_owned(), part.clone())?;
-    assert_eq!(versions.len(), 1);
+    // The one from before she wrote, made when the space was given its history, and the one she named.
+    assert_eq!(versions.len(), 2);
     assert_eq!(versions[0].name, "Versión con nombre: Antes");
+    assert!(dir.path().join(".git").is_dir());
+    let waiting = fs::read_dir(dir.path().join(".vivarium/phone/versions"))?;
     assert!(
-        dir.path()
-            .join(".vivarium/phone/versions")
-            .join(&versions[0].id)
-            .join("manifest.json")
-            .is_file()
+        waiting
+            .filter_map(Result::ok)
+            .any(|entry| entry.path().join("manifest.json").is_file())
     );
-    assert!(!dir.path().join(".git").exists());
+    Ok(())
+}
+
+/// Types `words` into the part as the phone does, and saves it.
+fn add_words(space: &Space, work: &str, part: &str, words: &str) -> Tested {
+    let view = space.open_part(work.to_owned(), part.to_owned())?;
+    let (edits, _) = typed(&view.blocks_json, words)?;
+    space.save_part(
+        work.to_owned(),
+        part.to_owned(),
+        edits,
+        view.revision,
+        false,
+        None,
+    )?;
+    Ok(())
+}
+
+/// The blocks of every version the part keeps, the newest first.
+fn texts_of(
+    space: &Space,
+    work: &str,
+    part: &str,
+) -> Result<Vec<(String, String)>, Box<dyn std::error::Error>> {
+    let mut texts = Vec::new();
+    for version in space.part_versions(work.to_owned(), part.to_owned())? {
+        let blocks = space.version_blocks(work.to_owned(), part.to_owned(), version.id.clone())?;
+        texts.push((version.id, blocks));
+    }
+    Ok(texts)
+}
+
+#[test]
+fn a_version_is_read_and_brought_back_with_the_text_of_now_kept() -> Tested {
+    let (_dir, space, part) = opened()?;
+    let work = "tidewater".to_owned();
+    add_words(&space, &work, &part, " despacio")?;
+    space.save_named_version(work.clone(), part.clone(), "Antes".to_owned())?;
+    let (oldest, before) = texts_of(&space, &work, &part)?.pop().ok_or("no version")?;
+    assert!(!before.contains("despacio"));
+    add_words(&space, &work, &part, " y sin prisa")?;
+    space.restore_version(work.clone(), part.clone(), oldest)?;
+    let now = space.open_part(work.clone(), part.clone())?;
+    assert!(!now.blocks_json.contains("despacio"));
+    let kept = texts_of(&space, &work, &part)?;
+    assert!(kept.iter().any(|(_, text)| text.contains("y sin prisa")));
     Ok(())
 }
 

@@ -51,10 +51,12 @@ const SHARED_HIDDEN: [&str; 4] = [
 ];
 /// The hidden files of one work that travel too, by their name inside the work: the author's own types, where they pinned the
 /// nodes of the map and what they set aside in Métricas.
-const SHARED_IN_WORK: [&str; 3] = [
+const SHARED_IN_WORK: [&str; 4] = [
     crate::kit::WORK_TYPES,
     crate::engine::MAP_PINS,
     crate::metrics_aside::AT,
+    // What the work said when she last marked it as published: any device says what changed since.
+    crate::engine::PUBLICATION_RECORD,
 ];
 
 /// One file as one side holds it: its hash, or none when the side has removed it.
@@ -574,8 +576,17 @@ mod tests {
     #[test]
     fn only_plain_visible_paths_travel() {
         assert!(travels("tidewater/branches/part-1.md"));
+        for own in ["species.md", "templates/cancion.md", "material/marea.md"] {
+            assert!(travels(&format!("tidewater/{own}")), "{own}");
+        }
         assert!(travels("vivarium.yml"));
         assert!(travels(".vivarium/types.json"));
+        // E163: the material travels as any file of a tree; what was taken out stays on its device.
+        assert!(travels("tidewater/material/2026-12-09-1.md"));
+        assert!(travels(
+            "tidewater/material/2026-12-09-1.assets/2026-12-09-1.pdf"
+        ));
+        assert!(!travels("tidewater/.vivarium/removed/2026-12-09-1.md"));
         for own in ["metrics-set-aside", "types", "map-pins"] {
             assert!(travels(&format!("tidewater/.vivarium/{own}.json")), "{own}");
         }

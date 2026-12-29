@@ -482,7 +482,11 @@ fn a_decision_the_close_proposes_becomes_a_notebook_entry_only_when_the_author_a
         "---\nokf_version: \"0.3\"\ntitle: Tidewater\nx-vivarium-kit: long-form-narrative\n---\n",
     )?;
     let work = Directory::open(&run.space.path().join(WORK))?;
-    let write = run.engine.close_decision_writer(&work, PART_1.to_owned());
+    let write = run.engine.close_decision_writer(
+        &work,
+        PART_1.to_owned(),
+        crate::ai::Ran::chosen(crate::settings::Model::Claude),
+    );
     let proposal = barca;
     assert!(
         write(&work, proposal(vec![])).is_err(),

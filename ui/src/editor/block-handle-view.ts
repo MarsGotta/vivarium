@@ -12,6 +12,7 @@ import { isSceneMarker } from '../rules/scenes';
 import { BLOCKS_KEY, patchBlocks, selectedRange } from './block-state';
 import { HandleMenu, formOf } from './block-handle-menu';
 import { type Form, convertBlock } from './block-convert';
+import { toggleRelease } from './work-marks';
 
 /** What the screen that holds the editor says about its blocks. */
 export interface HandleHooks {
@@ -19,6 +20,8 @@ export interface HandleHooks {
   lockedWhy: () => string | null;
   /** Comments on the words that are selected, where the text takes comments. */
   comment?: () => void;
+  /** Whether only the text goes out, in a text whose blocks say what is released; null elsewhere. */
+  release?: () => boolean | null;
   /** Whether the screen that holds the editor has something that uses Esc now (focus mode, a popover of its own). */
   escapeBusy: () => boolean;
   /** Whether the part holds scenes: a scene break is then taken away by joining its scenes, not by deleting a block. */
@@ -231,7 +234,8 @@ export class HandleView {
     for (const [index, { node, pos }] of placed(this.view.state.doc).entries()) {
       const element = this.view.nodeDOM(pos);
       if (!(element instanceof HTMLElement) || node.nodeSize === 0) continue;
-      const box = element.getBoundingClientRect();
+      // A block with a line above it is drawn inside a card: the line is part of the block it speaks of.
+      const box = (element.closest('.vv-work') ?? element).getBoundingClientRect();
       const distance = y < box.top ? box.top - y : y > box.bottom ? y - box.bottom : 0;
       if (distance < nearest) {
         nearest = distance;
@@ -538,7 +542,7 @@ export class HandleView {
   private prepareMenu(): void {
     const range = this.rangeOfPress();
     if (!range || !this.view.editable) return;
-    this.menu.fill(this.scope(), range);
+    this.menu.fill(this.scope(), range, this.index === null ? null : this.view.state.doc.child(this.index));
     this.grip.dataset['open'] = '';
     patchBlocks(this.view, { acting: this.marked(range) });
     // The menu opens by the click or key that follows; when none does, the marks go.
@@ -575,6 +579,7 @@ export class HandleView {
       duplicate: () => scope.duplicate(state, range)?.tr,
       remove: () => this.remove(range, scope),
       root: () => this.keepInRoot(range),
+      release: () => toggleRelease(this.view.state, scope.inside ? this.index! : range.from, this.hooks.release?.() ?? true),
     };
     const tr = form ? this.convert(range, form) : changes[action]?.();
     if (tr) this.view.dispatch(tr);

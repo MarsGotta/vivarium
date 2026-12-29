@@ -1,14 +1,15 @@
 // Raíces: the world of the work. On the iPhone the tab lists it; on the iPad the sidebar does, with the roots under their types.
-import { router, useGlobalSearchParams, useSegments } from 'expo-router';
+import { router, useGlobalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { TextInput, View } from 'react-native';
 import type { RootType } from '@engine/bindings';
 import { es } from '@ui/copy/es';
 
+import { useStep } from '../e2e/steps';
 import { useCatalogue } from '../lib/use-roots';
 import { useSpace } from '../lib/space-context';
 import { roots as copy, tabs } from '../model/copy';
-import { rootsList, type RootsListModel, type TypeRow, type ViewRow } from '../model/roots-list';
+import { rootsList, type RootLine, type RootsListModel, type TypeRow } from '../model/roots-list';
 import { NewRoot } from './NewRoot';
 import { Magnifier } from '../search/magnifier';
 import { NavBar, LargeTitle, PhoneBody, PhoneScreen } from '../shell/phone';
@@ -55,10 +56,9 @@ export function SearchField({ value, onChange, compact, placeholder = copy.searc
   );
 }
 
-/** Where a row of the list leads. */
-function open(workId: string, view: ViewRow['id']): void {
-  const pathname = view === 'map' ? '/mapa' : view === 'chronology' ? '/cronologia' : view === 'knows' ? '/quien-sabe' : '/canon';
-  router.push({ pathname, params: { work: workId } });
+/** «Mapa», the one view Raíces lists: the others are in the Árbol. */
+function openMap(workId: string): void {
+  router.push({ pathname: '/mapa', params: { work: workId } });
 }
 
 export function openRoot(workId: string, rootId: string): void {
@@ -66,11 +66,9 @@ export function openRoot(workId: string, rootId: string): void {
 }
 
 function useRootsList(query: string): { model: RootsListModel | null; workId: string | null; types: readonly RootType[] } {
-  const { catalogue, canon, workId } = useCatalogue();
-  const { reading, current } = useSpace();
-  const view = current && reading ? reading.views[current.id] : undefined;
-  const model = useMemo(() => (catalogue ? rootsList(catalogue, view, canon, query) : null), [catalogue, view, canon, query]);
-  return { model, workId, types: catalogue?.types ?? [] };
+  const { catalogue, workId } = useCatalogue();
+  const model = useMemo(() => (catalogue ? rootsList(catalogue, query) : null), [catalogue, query]);
+  return { model, workId, types: (catalogue?.types ?? []).filter((type) => !type.unlisted) };
 }
 
 /** The iPad's detail while no root is open: the paper, or that there are no trees. */
@@ -99,6 +97,7 @@ export function PhoneRoots() {
   const [query, setQuery] = useState('');
   const { model, workId, types } = useRootsList(query);
   const [adding, setAdding] = useState(false);
+  useStep('new-root', () => setAdding(true));
   return (
     <PhoneScreen testID="raices">
       <NavBar actions={<Magnifier from={{ label: tabs.raices, pathname: '/raices' }} />} />
@@ -111,7 +110,6 @@ export function PhoneRoots() {
           <>
             {model.views.length ? (
               <>
-                <Sec>{copy.views}</Sec>
                 <Group testID="roots-views">
                   {model.views.map((row) => (
                     <Row
@@ -120,7 +118,7 @@ export function PhoneRoots() {
                       title={row.label}
                       meta={row.meta ?? undefined}
                       chevron="right"
-                      onPress={() => open(workId, row.id)}
+                      onPress={() => openMap(workId)}
                       testID={`view-${row.id}`}
                     />
                   ))}
@@ -152,7 +150,7 @@ export function PhoneRoots() {
           </>
         ) : null}
       </PhoneBody>
-      {workId ? <NewRoot key={workId} work={workId} types={types} visible={adding} onClose={() => setAdding(false)} onCreated={(id) => openRoot(workId, id)} /> : null}
+      {workId ? <NewRoot key={workId} work={workId} visible={adding} onClose={() => setAdding(false)} onCreated={(id) => openRoot(workId, id)} /> : null}
     </PhoneScreen>
   );
 }
@@ -167,14 +165,46 @@ export function PhoneType({ type }: { type: string }) {
       <LargeTitle>{row?.label ?? ''}</LargeTitle>
       <PhoneBody>
         {row && workId ? (
-          <Group testID="type-roots">
-            {row.roots.map((root) => (
-              <Row key={root.id} title={root.name} chevron="right" onPress={() => openRoot(workId, root.id)} testID={`root-${root.id}`} />
+          <>
+            {row.loose.length ? <TypeRoots work={workId} roots={row.loose} testID="type-roots" /> : null}
+            {row.groups.map((group) => (
+              <View key={group.id} testID={`group-${group.id}`}>
+                <Sec>{group.name}</Sec>
+                {group.roots.length ? <TypeRoots work={workId} roots={group.roots} testID={`group-roots-${group.id}`} /> : null}
+              </View>
             ))}
-          </Group>
+          </>
         ) : null}
       </PhoneBody>
     </PhoneScreen>
+  );
+}
+
+function TypeRoots({ work, roots, testID }: { work: string; roots: readonly RootLine[]; testID: string }) {
+  return (
+    <Group testID={testID}>
+      {roots.map((root) => (
+        <Row key={root.id} title={root.name} chevron="right" onPress={() => openRoot(work, root.id)} testID={`root-${root.id}`} />
+      ))}
+    </Group>
+  );
+}
+
+/** A type opened in the sidebar: its roots, then each group over its own. */
+function SideRoots({ work, row, current }: { work: string; row: TypeRow; current: string | undefined }) {
+  const line = (root: RootLine, indent: 1 | 2) => (
+    <SideRow key={root.id} indent={indent} title={root.name} current={root.id === current} onPress={() => openRoot(work, root.id)} testID={`root-${root.id}`} />
+  );
+  return (
+    <>
+      {row.loose.map((root) => line(root, 1))}
+      {row.groups.map((group) => (
+        <View key={group.id} testID={`group-${group.id}`}>
+          <SideRow indent={1} title={group.name} />
+          {group.roots.map((root) => line(root, 2))}
+        </View>
+      ))}
+    </>
   );
 }
 
@@ -184,28 +214,16 @@ export function SidebarRoots() {
   const { model, workId } = useRootsList(query);
   const { root: current, type: shownType } = useGlobalSearchParams<{ root?: string; type?: string }>();
   const [toggled, setToggled] = useState<ReadonlyMap<string, boolean>>(new Map());
-  const segment = useSegments().at(-1) ?? '';
-  const here = segment === 'cronologia' ? 'chronology' : segment === 'canon' ? 'canon' : segment === 'quien-sabe' ? 'knows' : '';
+  const [adding, setAdding] = useState(false);
+  useStep('new-root', () => setAdding(true), Boolean(workId));
   if (!workId) return null;
   if (!model) return <Foot>{es.roots.listFailed}</Foot>;
-  // The map is always in the bar over the detail: here it would be said twice.
-  const views = model.views.filter((row) => row.id !== 'map');
   const isOpen = (row: TypeRow): boolean => toggled.get(row.id) ?? (row.open || row.roots.some((item) => item.id === current) || query.trim() !== '');
   return (
     <View testID="sidebar-roots">
       <SearchField value={query} onChange={setQuery} compact />
-      {views.length ? <SideSec>{copy.views}</SideSec> : null}
-      {views.map((row) => (
-        <SideRow
-          key={row.id}
-          icon={row.icon}
-          title={row.label}
-          meta={row.meta ?? undefined}
-          current={here === row.id}
-          onPress={() => open(workId, row.id)}
-          testID={`view-${row.id}`}
-        />
-      ))}
+      <SideRow icon="plus" title={es.templates.newRoot} onPress={() => setAdding(true)} testID="add-root" />
+      <NewRoot key={workId} work={workId} visible={adding} onClose={() => setAdding(false)} onCreated={(id) => openRoot(workId, id)} />
       {model.types.length ? <SideSec>{copy.source}</SideSec> : null}
       {model.types.map((row) => (
         <View key={row.id}>
@@ -217,11 +235,7 @@ export function SidebarRoots() {
             onPress={() => setToggled(new Map(toggled).set(row.id, !isOpen(row)))}
             testID={`type-${row.id}`}
           />
-          {isOpen(row)
-            ? row.roots.map((root) => (
-                <SideRow key={root.id} indent={1} title={root.name} current={root.id === current} onPress={() => openRoot(workId, root.id)} testID={`root-${root.id}`} />
-              ))
-            : null}
+          {isOpen(row) ? <SideRoots work={workId} row={row} current={current} /> : null}
         </View>
       ))}
     </View>

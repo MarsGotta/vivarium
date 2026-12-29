@@ -231,7 +231,8 @@ test('outline-view-9 · the rename in Ajustes de la obra is kept in the work\'s 
       button.click();
       return true;
     }), Boolean, { message: 'outline-view-9: «Guardar el nombre»' });
-    const settings = path.join(space, WORK, '.vivarium/types.json');
+    // E152 (P28): what a tree is told is kept in its `species.md` from then on.
+    const settings = path.join(space, WORK, 'species.md');
     await eventually(() => existsSync(settings) && readFileSync(settings, 'utf8').includes('Mapa de mareas'), Boolean, { timeout: 10_000, message: 'outline-view-9: the name in the work\'s settings' });
     await browser.switchToWindow('main');
     const view = await recorrido(browser, (now) => now.title === 'Mapa de mareas', 'outline-view-9: the Recorrido\'s title');

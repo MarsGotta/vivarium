@@ -20,8 +20,17 @@ const mockNotes: unknown[] = [];
 const mockPush = jest.fn();
 const done = (json: unknown) => ({ tag: 'Done', inner: { json: JSON.stringify(json) } });
 let mockPayload: unknown = mockMetrics;
+let mockSpecies: string | null = null;
+let mockEarly = false;
+const EARLY = {
+  parts: [{ id: 'uno.md', label: '1.2 · Sal' }, { id: 'dos.md', label: '2.1 · Red' }],
+  secrets: [{ name: 'La boya' }],
+  looks: [{ kind: 'namedFirst', secret: 0, who: null, know: 'knows', at: 0, other: 1, key: 'k2', fact: 'f2' }],
+};
 const mockSpace = {
   workMetrics: () => JSON.stringify(mockPayload),
+  species: () => JSON.stringify(mockSpecies ? { id: mockSpecies, own: true } : { id: 'long-form-narrative', own: false }),
+  discoveries: () => JSON.stringify(mockEarly ? EARLY : { parts: [], secrets: [], looks: [] }),
   documentView: () => JSON.stringify({ view: null }),
   rootMentions: () =>
     JSON.stringify({ rows: [{ branchId: 'branches/ep1-first-tide/ch-01-nora/part-1.md', paragraph: 0, start: 0, sentence: 'Simón subió al faro.' }] }),
@@ -81,6 +90,8 @@ beforeEach(() => {
   mockPayload = mockMetrics;
   mockAsides.length = 0;
   mockNotes.length = 0;
+  mockSpecies = null;
+  mockEarly = false;
   mockPush.mockClear();
 });
 
@@ -191,6 +202,28 @@ describe('Métricas on the iPad', () => {
     expect(has(tree, 'metrics-detail')).toBe(true);
     expect(has(tree, 'how-to')).toBe(false);
     expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('E160 · a tree that tells no story asks everything in one card, over its grid, with no column until she picks', () => {
+    mockWidth = 1366;
+    mockSpecies = 'guide';
+    mockEarly = true;
+    const tree = make();
+    expect(has(tree, 'how-to')).toBe(false);
+    expect(has(tree, 'grid-card')).toBe(true);
+    expect(words(tree)).toContain('Toca un cuadro para leer las frases. Cuenta nombres y alias, sin IA.');
+    const card = tree.root.findAll((node) => node.props.testID === 'asked' && String(node.type) === 'View')[0]!;
+    expect(card.findAll((node) => node.props.testID === 'early-k2').length).toBeGreaterThan(0);
+    expect(has(tree, 'named-early')).toBe(false);
+    press(tree, 'named-fine-k2');
+    expect(mockAsides).toEqual([{ kind: 'question', key: 'k2', fact: 'f2' }]);
+  });
+
+  it('E166 · on the iPhone too a tree that tells no story draws the grid, not the strips', () => {
+    mockSpecies = 'guide';
+    const tree = make();
+    expect(has(tree, 'grid-card')).toBe(true);
+    expect(has(tree, 'strips')).toBe(false);
   });
 
   it('a column opens the part’s summary and who appears in it', () => {

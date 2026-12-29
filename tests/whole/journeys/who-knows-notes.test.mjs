@@ -38,7 +38,7 @@ async function inNotes(run) {
 
 test('who-knows-1 · an old note says who it is about and until when, and the list is filtered by who without touching a file', () => inNotes(async ({ browser, space }) => {
   const before = readFileSync(path.join(space, IRIS), 'utf8');
-  await openView(browser, 'Quién sabe qué');
+  await openView(browser, 'Descubrimientos');
   const shown = await eventually(() => view(browser), (text) => text.includes('Nora ya lo sabe'), { message: 'the old notes' });
   assert.match(shown, /Iris no sabe de la carta Quién: Iris · hasta episodio 6/, 'who and until when, from the file');
   assert.equal((await noteTitles(browser)).length, 3, 'the fixture\'s own note and the two');
@@ -62,7 +62,7 @@ test('who-knows-1 · an old note says who it is about and until when, and the li
 }));
 
 test('who-knows-1 · «Quitar» asks first, says the file goes and stays in the versions, and removes it through the store', () => inNotes(async ({ browser, space }) => {
-  await openView(browser, 'Quién sabe qué');
+  await openView(browser, 'Descubrimientos');
   await eventually(() => noteTitles(browser), (titles) => titles.includes('Nora ya lo sabe'), { message: 'the old notes' });
   await browser.execute(() => document.querySelector('vv-who-knows ki-button[aria-label="Quitar la nota «Nora ya lo sabe»"]').click());
   const text = await eventually(() => browser.execute(() => { const dialog = document.querySelector('vv-who-knows ki-dialog[open]'); return dialog ? `${dialog.getAttribute('heading')} ${dialog.innerText}` : ''; }), Boolean, { message: 'the question before removing' });

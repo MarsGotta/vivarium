@@ -66,7 +66,7 @@ export const documents = (browser) => browser.execute(() => [...document.querySe
 
 /** The lines of the open document: who, what and the anchor. */
 export const lines = (browser) => browser.execute(() => [...document.querySelectorAll('vv-canon-reader .row')].map((row) => ({
-  who: row.querySelector('.who').textContent.trim(),
+  who: row.querySelector('.who')?.textContent.trim() ?? '',
   said: row.querySelector('.said').textContent.trim(),
   anchor: row.querySelector('.anchor').textContent.trim(),
   proposal: row.querySelector('.proposal')?.textContent.replace(/\s+/g, ' ').trim() ?? null,
@@ -78,13 +78,26 @@ export const hits = (browser) => browser.execute(() => [...document.querySelecto
   said: hit.querySelector('.said').textContent.trim(),
 })));
 
-/** Hands the page the file the author would choose, as the file input receives it. */
-export function chooseFile(browser, name, content, type) {
-  return browser.execute((fileName, text, mime) => {
-    const input = document.querySelector('vv-canon-list input[type=file]');
+/** Hands the box of «Añadir material» the files the author would choose or drag, as its picker receives them. */
+export async function handFiles(browser, files) {
+  await eventually(() => browser.execute((made) => {
+    const input = document.querySelector('vv-material-add ki-file-upload')?.shadowRoot?.querySelector('input[type=file]');
+    if (!input) return false;
     const transfer = new DataTransfer();
-    transfer.items.add(new File([text], fileName, { type: mime }));
+    for (const [name, base64, mime] of made) {
+      const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+      transfer.items.add(new File([bytes], name, { type: mime }));
+    }
     input.files = transfer.files;
     input.dispatchEvent(new Event('change', { bubbles: true }));
-  }, name, content.toString('utf8'), type);
+    return true;
+  }, files.map(([name, content, type]) => [name, Buffer.from(content).toString('base64'), type])), Boolean, { message: 'the box of added files' });
+}
+
+/** Adds one file as the author does: the box, the file and «Añadir». */
+export async function chooseFile(browser, name, content, type) {
+  await press(browser, 'Añadir material');
+  await handFiles(browser, [[name, content, type]]);
+  await press(browser, 'Añadir', 'vv-material-add');
+  await eventually(() => browser.execute(() => !document.querySelector('vv-material-add')), Boolean, { message: 'the box closing' });
 }

@@ -15,9 +15,9 @@ import { episodeRows, headingOf, reader } from '../src/model/canon';
 import { chipLabel, rangeLine, shortDay, storyBands, tellingGroups, weekdayOf } from '../src/model/chronology';
 import { centres, clampScale, edgeSummary, fitCamera, phoneMap, toneOf, typeChoices, zoomAt } from '../src/model/map';
 import { relationModel } from '../src/model/relation';
-import { rootCard } from '../src/model/root-card';
+import { appearancesOf } from '../src/model/root-card';
 import { attempt, readCatalogue, readTimeline, type RootsReads } from '../src/model/roots-reads';
-import { canonCount, rootsList, typePlural } from '../src/model/roots-list';
+import { rootsList, typePlural } from '../src/model/roots-list';
 import canonDocs from './payloads/roots/canon-documents.json';
 import canonViews from './payloads/roots/canon-documents-view.json';
 import mapAll from './payloads/roots/map-all.json';
@@ -44,11 +44,10 @@ const relationsOf = (id: string) => (relations as unknown as Record<string, Root
 const together = (id: string) => (scenesOf as unknown as Record<string, RelationScenes>)[id] as RelationScenes;
 
 describe('Raíces, the list', () => {
-  const list = rootsList(catalogue, tide, documents);
+  const list = rootsList(catalogue);
 
-  it('draws the views the work has, and the canon counted in episodes', () => {
-    expect(list.views.map((row) => row.id)).toEqual(['map', 'chronology', 'knows', 'canon']);
-    expect(list.views.find((row) => row.id === 'canon')?.meta).toBe('3 episodios');
+  it('E167 · lists the map alone: the other views stand in the Árbol', () => {
+    expect(list.views.map((row) => row.id)).toEqual(['map']);
   });
 
   it('groups the roots by type as the Mac does, with the glyphs of the boards and the people open', () => {
@@ -59,56 +58,21 @@ describe('Raíces, the list', () => {
   });
 
   it('filters by name and alias and drops the views while she searches', () => {
-    const found = rootsList(catalogue, tide, documents, 'vance');
+    const found = rootsList(catalogue, 'vance');
     expect(found.views).toEqual([]);
     expect(found.types).toHaveLength(1);
     expect(found.types[0]?.roots.map((root) => root.name)).toEqual(['Nora']);
   });
 
-  it('names the canon by episodes only when every transcript is a series code', () => {
-    expect(canonCount([])).toBeNull();
-    expect(canonCount([{ title: 'La noche' } as CanonDocument])).toBe('1 documento');
+  it('names a type of root by its plural', () => {
     expect(typePlural(catalogue, catalogue.roots[0] as never)).toBeTruthy();
   });
 });
 
 describe('a root card', () => {
-  const card = (id: string) =>
-    rootCard({
-      view: rootView(id),
-      catalogue,
-      relations: relationsOf(id),
-      scenes: new Map([[NORA_IRIS, together(NORA_IRIS).scenes]]),
-      map,
-      mentions: (mentions as unknown as Record<string, RootMentions>)[id] ?? null,
-      nodes: tide.nodes,
-    });
-
-  it('says who it is: initials, kind and role, and the names it answers to', () => {
-    const nora = card(NORA);
-    expect(nora).toMatchObject({ name: 'Nora', initials: 'N', person: true, back: 'Personajes', tags: ['Nora Vance', 'la recién llegada'] });
-    expect(nora.subtitle).toBe('Personaje · Protagonista; narra los capítulos pares');
-  });
-
-  it('keeps the sources and the role out of its sheet', () => {
-    const labels = card(NORA).fields.map((field) => field.label);
-    expect(labels).toContain('Edad y curso');
-    expect(labels).not.toContain('Fuente');
-    expect(labels).not.toContain('Papel');
-  });
-
-  it('lists its relations with the scenes they share, and its links, never what the scenes only suggest', () => {
-    const lines = card(NORA).connections;
-    expect(lines[0]).toMatchObject({ title: 'Iris', rootId: NORA_IRIS, meta: 'la marea entre ellas' });
-    expect(lines[0]?.detail).toBe(`Relación · ${together(NORA_IRIS).scenes} escenas juntas`);
-    const titles = lines.map((line) => line.title);
-    expect(titles).toContain('Casa de Nora');
-    expect(titles).not.toContain('La maleta');
-    expect(lines.find((line) => line.title === 'Casa de Nora')).toMatchObject({ icon: 'map-pin', meta: 'Lugar' });
-  });
-
+  // The card's sheet and connections come from the root's properties now (E148): those are in root-page.test.tsx.
   it('draws one bar for each episode, as tall as the share of its chapters that name it', () => {
-    const bars = card(NORA).appearances;
+    const bars = appearancesOf(tide.nodes, (mentions as unknown as Record<string, RootMentions>)[NORA] ?? null);
     expect(bars.map((bar) => bar.label)).toEqual(['1', '2', '3', '4']);
     expect(bars.every((bar) => bar.share >= 0 && bar.share <= 1)).toBe(true);
     expect(bars[0]?.share).toBeGreaterThan(0);

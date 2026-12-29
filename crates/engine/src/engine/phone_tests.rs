@@ -165,12 +165,10 @@ fn a_snapshot_is_written_after_the_pause_with_the_changed_files_and_a_manifest()
     phone.type_first("Primera frase, cambiada.")?;
     assert_eq!(phone.engine.version(Moment::AfterPause), Outcome::Nothing);
     assert!(phone.snapshots().is_empty());
-    super::lock(&phone.engine.state).store.finish_pause();
-    let Outcome::Recorded(id) = phone.engine.version(Moment::AfterPause) else {
-        return Err("no snapshot was written after the pause".into());
+    let Outcome::Recorded(id) = phone.engine.version_once_paused() else {
+        return Err("no version was recorded after the pause".into());
     };
-    let folder = phone.root.path().join(".vivarium/phone/versions").join(&id);
-    assert_eq!(phone.snapshots(), std::slice::from_ref(&folder));
+    let [folder] = phone.snapshots().try_into().map_err(|_| "one snapshot")?;
     let manifest = phone.manifest(&folder)?;
     assert_eq!(manifest["name"], "Automática");
     assert_eq!(manifest["automatic"], true);
@@ -184,12 +182,11 @@ fn a_snapshot_is_written_after_the_pause_with_the_changed_files_and_a_manifest()
     assert_eq!(fs::read(folder.join("files/work").join(PART))?, saved);
     // The same text again is no new snapshot.
     phone.type_first("Primera frase, cambiada.")?;
-    super::lock(&phone.engine.state).store.finish_pause();
-    assert_eq!(phone.engine.version(Moment::AfterPause), Outcome::Nothing);
+    assert_eq!(phone.engine.version_once_paused(), Outcome::Nothing);
     assert_eq!(phone.snapshots().len(), 1);
-    // The Versions tab lists it, and reads its bytes back.
+    // The Versions tab lists it over the one the space started with, and reads its bytes back.
     let listed = phone.engine.branch_versions("work", PART)?;
-    assert_eq!(listed.versions.len(), 1);
+    assert_eq!(listed.versions.len(), 2);
     assert_eq!(listed.versions[0].id, id);
     assert!(listed.versions[0].automatic);
     Ok(())
@@ -231,6 +228,12 @@ fn the_close_of_a_part_is_recorded_once() -> Test {
     let root = &phone.engine.root()?;
     let work = store::Directory::open(&root.join("work"))?;
     let paths = [Path::new(PART)];
+    // A close is recorded from its journal, as on the Mac.
+    let journal = root
+        .join("work/.vivarium/close")
+        .join(format!("{PART}.json"));
+    fs::create_dir_all(journal.parent().ok_or("no folder")?)?;
+    fs::write(&journal, "{\"id\":\"close-1\"}")?;
     let first = store::record_close(
         root,
         &work,
@@ -277,11 +280,9 @@ fn the_base_starts_empty_and_a_file_equal_to_it_is_no_change_of_the_phones() -> 
     phone
         .engine
         .save_branch("work", PART, same, &shown.revision, false, None)?;
-    super::lock(&phone.engine.state).store.finish_pause();
-    assert_eq!(phone.engine.version(Moment::AfterPause), Outcome::Nothing);
+    assert_eq!(phone.engine.version_once_paused(), Outcome::Nothing);
     phone.type_first("Otra primera frase.")?;
-    super::lock(&phone.engine.state).store.finish_pause();
-    assert!(phone.engine.version(Moment::AfterPause).is_recorded());
+    assert!(phone.engine.version_once_paused().is_recorded());
     let [snapshot] = phone.snapshots().try_into().map_err(|_| "one snapshot")?;
     assert_eq!(phone.manifest(&snapshot)?["base"], "0123abc");
     Ok(())
@@ -370,6 +371,7 @@ fn a_new_tree() -> super::TreeDraft {
             name: "Las noches largas".to_owned(),
             kit_id: "long-form-narrative".to_owned(),
             form: "serial".to_owned(),
+            levels: None,
         },
         zeed: Zeed {
             premise: "Una farera se queda en el faro.".to_owned(),
@@ -379,6 +381,7 @@ fn a_new_tree() -> super::TreeDraft {
         authored: vec!["premise".to_owned()],
         roots: vec![RootIdeaCard {
             idea: RootIdea {
+                by: None,
                 type_id: "Character".to_owned(),
                 name: "La abuela".to_owned(),
                 description: "Farera jubilada.".to_owned(),
@@ -516,5 +519,48 @@ fn a_version_names_only_the_texts_it_holds() -> Test {
         }
         assert_eq!(found, 1, "the text by its name now, saved first: {turned}");
     }
+    Ok(())
+}
+
+/// A snapshot as a phone without a repository left it.
+fn snapshot_from_before(root: &Path, name: &str, path: &str, text: &str) -> Test {
+    let folder = root.join(".vivarium/phone/versions").join(name);
+    let file = folder.join("files").join(path);
+    fs::create_dir_all(file.parent().ok_or("no folder")?)?;
+    fs::write(&file, text)?;
+    let manifest = serde_json::json!({
+        "id": name, "name": "Automática", "automatic": true, "at": 1_700_000_000, "date": null,
+        "key": null, "base": "", "seq": 1,
+        "files": [{ "path": path, "hash": store::hash(text.as_bytes()) }],
+    });
+    Ok(fs::write(
+        folder.join("manifest.json"),
+        manifest.to_string(),
+    )?)
+}
+
+#[test]
+fn a_phone_with_snapshots_keeps_them_and_saves_a_version_before_anything_changes() -> Test {
+    let root = tempfile::tempdir()?;
+    write_space(root.path())?;
+    let path = format!("work/{PART}");
+    let older = FIRST.replace("Segunda frase.", "Segunda frase de antes.");
+    snapshot_from_before(root.path(), "1700000000-00ff", &path, &older)?;
+    let phone = Phone::on(root)?;
+    let listed = phone.engine.branch_versions("work", PART)?.versions;
+    assert_eq!(listed.len(), 2);
+    assert_eq!(listed[1].id, "1700000000-00ff");
+    let root = phone.engine.root()?;
+    let file = root.join(&path);
+    let read = |id: &str| store::bytes_of(&root, id, &file).ok_or("no bytes");
+    assert_eq!(read(&listed[0].id)?, FIRST.as_bytes());
+    assert_eq!(read(&listed[1].id)?, older.as_bytes());
+    assert_eq!(phone.snapshots().len(), 1, "opening notes nothing to send");
+    // Opening it again records nothing more.
+    phone.engine.open_space(phone.root.path());
+    assert_eq!(
+        phone.engine.branch_versions("work", PART)?.versions.len(),
+        2
+    );
     Ok(())
 }

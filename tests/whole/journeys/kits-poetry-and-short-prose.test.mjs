@@ -47,7 +47,7 @@ async function saved(space, before) {
   return text(space, POEM) === now ? now : text(space, POEM);
 }
 
-test('kits-poetry-and-short-prose-1, -2 · the new tree offers the three kits and a Poemario is created with its own kit and no outline', async () => {
+test('kits-poetry-and-short-prose-1, -2 · the new tree offers its kits and a Poemario is created with its own kit and no outline', async () => {
   const space = makeSpace();
   const session = authorSession();
   let app;
@@ -57,9 +57,13 @@ test('kits-poetry-and-short-prose-1, -2 · the new tree offers the three kits an
     await treeDetails(app.browser, 'Mis orillas');
     const kits = () => app.browser.execute(() => [...document.querySelectorAll('[vv-tree-details] fieldset:nth-of-type(1) .wizard-option')].map((option) => [option.querySelector('strong').textContent.trim(), option.querySelector('.vv-meta').textContent.trim(), option.hasAttribute('disabled'), option.getAttribute('aria-pressed')]));
     assert.deepEqual(await eventually(kits, (list) => list.length > 0, { message: 'the kits of the new tree' }), [
+      // E149: Libre stands first beside the other species.
+      ['Libre', 'Cualquier texto, a tu manera', false, 'false'],
       ['Narrativa larga', 'Novela y ficción por entregas', false, 'true'],
       ['Poemario', 'Poemas sueltos y colecciones de poemas', false, 'false'],
       ['Texto breve', 'Cuentos, relatos, cartas y prosa poética', false, 'false'],
+      // E149: the later species are those of the board (NuevaObraLibre); Libre is already the first.
+      ['Guion', 'Especie que llegará más adelante', true, null],
       ['Escritura técnica', 'Especie que llegará más adelante', true, null],
     ]);
     const forms = () => app.browser.execute(() => [...document.querySelectorAll('[vv-tree-details] fieldset:nth-of-type(2) .wizard-option strong')].map((option) => option.textContent.trim()));
@@ -193,8 +197,8 @@ test('kits-poetry-and-short-prose-7 · a short text opens with its scenes, and �
 });
 
 test('kits-poetry-and-short-prose-8 · a poem has no timeline and no outline to ask for, and its notebook has no ledger of who knows what', () => inPoem(async ({ browser: view }) => {
-  await page(view, 'click', 'Raíces', 'navigator');
-  assert.equal((await page(view, 'find', 'Cronología', 'navigator')).length, 0, 'no timeline in the views of the lateral');
+  // E161 and E167: a poem with no date, nothing anyone knows and no material, which comes out together, has no «Vistas».
+  assert.equal((await page(view, 'find', 'Vistas', 'navigator')).length, 0, 'no line of views in the Árbol');
   assert.ok((await page(view, 'find', 'Mapa', 'titleBar')).length > 0, 'the map is still there');
   await page(view, 'click', 'Ramas', 'navigator');
   await page(view, 'click', 'Añadir rama', 'navigator');
@@ -204,7 +208,7 @@ test('kits-poetry-and-short-prose-8 · a poem has no timeline and no outline to 
   const shown = await openNotebook(view);
   assert.ok(shown.includes('Decisiones'));
   assert.equal((await page(view, 'find', 'Revisiones', 'navigator')).length, 1, 'the page of the revisions is one row of the lateral');
-  assert.ok(!shown.includes('Quién sabe qué'), 'no ledger of who knows what');
+  assert.ok(!shown.includes('Descubrimientos'), 'no ledger of who knows what');
 }));
 
 test('kits-poetry-and-short-prose-9 · an empty tree of the Poemario names what a branch can be in its own words', async () => {

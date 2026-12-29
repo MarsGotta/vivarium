@@ -43,8 +43,14 @@ impl Engine {
             .ok_or_else(|| {
                 EngineError::Invalid("the open branch is not a publishable branch".to_owned())
             })?;
-        let receipt = publication::change_state(store, open, change, base)?;
+        let approved_on = (matches!(change, PublicationChange::Approved)
+            && !crate::kit::installments(&self.work_kit(&work), &work))
+        .then(|| self.today());
+        let receipt = publication::change_state(store, open, change, base, approved_on.as_deref())?;
         *reported = None;
+        if matches!(change, PublicationChange::Approved) {
+            self.firm_on_approval(store, &work, branch_id);
+        }
         Ok(receipt)
     }
 
@@ -159,10 +165,16 @@ impl Engine {
                 files: Vec::new(),
                 failed: Vec::new(),
                 recorded: false,
+                pictures_left: 0,
             });
         };
         let folder = outputs::check_folder(&folder, &work)?;
-        let (files, failed) = outputs::write(&state.store, &folder, branch_id, source)?;
+        let release = crate::kit::release_of(&self.work_kit(&work), &work).goes_out;
+        let outputs::Written {
+            files,
+            failed,
+            pictures_left,
+        } = outputs::write(&state.store, &work, &folder, branch_id, source, release)?;
         let recorded = !files.is_empty()
             && state
                 .store
@@ -180,6 +192,7 @@ impl Engine {
             files,
             failed,
             recorded,
+            pictures_left,
         })
     }
 }

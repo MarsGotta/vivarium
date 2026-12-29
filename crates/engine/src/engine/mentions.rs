@@ -106,7 +106,7 @@ impl Engine {
         };
         self.refresh_mentions(&work, work_id);
         let directory = store::Directory::open(&work)?;
-        let types = self.root_types_for(&work);
+        let types = &self.root_types_for(&work);
         let catalogue = roots::catalogue(&work, types)?;
         let relation = roots::live_id(&directory, root_id)
             .zip(crate::kit::preparation(self.kit_for(&work)))
@@ -300,7 +300,7 @@ impl Engine {
             Err(_) => {
                 let path = self.work(work_id)?;
                 let directory = store::Directory::open(&path)?;
-                HealthIndex::default().query(&directory, self.root_types_for(&path))?
+                HealthIndex::default().query(&directory, &self.root_types_for(&path))?
             }
         };
         let links = self.links_nowhere(work_id, &findings)?;
@@ -407,7 +407,7 @@ impl Engine {
         if let Some(names) = work.and_then(|work| lock(&work.rules).names.clone()) {
             return Ok(names);
         }
-        roots::catalogue(path, self.root_types_for(path))
+        roots::catalogue(path, &self.root_types_for(path))
             .map(|catalogue| Arc::new(RootNames::new(catalogue)))
     }
 
@@ -421,7 +421,7 @@ impl Engine {
         root_id: &str,
     ) -> Result<PreviewRoot, EngineError> {
         let work = self.work(work_id)?;
-        let view = roots::OpenRoot::read(&work, root_id)?.view(self.root_types_for(&work));
+        let view = roots::OpenRoot::read(&work, root_id)?.view(&self.root_types_for(&work));
         let type_label = self
             .root_types_for(&work)
             .iter()
@@ -463,7 +463,7 @@ impl Engine {
         let work = self.work(work_id)?;
         let names = Arc::new(RootNames::new(roots::catalogue(
             &work,
-            self.root_types_for(&work),
+            &self.root_types_for(&work),
         )?));
         let directory = store::Directory::open(&work)?;
         self.save_dismissal(&directory, (work_id, branch_id, revision), names, &mark)?;
@@ -556,6 +556,7 @@ pub(super) struct KeptReads {
     findings: Kept<Vec<crate::HealthFinding>>,
     pub(super) functions: Kept<crate::functions::StoryFunctions>,
     pub(super) setups: Kept<crate::setups::StorySetups>,
+    pub(super) discoveries: Kept<crate::discoveries::Discoveries>,
 }
 
 /// The stamps of a work's Markdown files, by path; a file that could not be stamped has none.

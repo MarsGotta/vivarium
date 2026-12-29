@@ -126,3 +126,17 @@ vv-outline-recorrido .de-nothing { margin-top: 10px; padding: 16px; border: 1px 
 vv-outline-recorrido .de-nothing p { margin: 0 0 8px; }
 vv-outline-strip .de-keys { display: none; margin: 8px 0 0; }
 vv-outline-strip:has(.de-field) .de-keys { display: block; }
+vv-outline-recorrido .de-approved { white-space: nowrap; }
+vv-outline-recorrido .de-knows { align-items: center; }
+vv-outline-recorrido .de-known { padding: 2px 6px; text-align: center; font-size: calc(12px * var(--vv-text-scale, 1)); line-height: calc(16px * var(--vv-text-scale, 1)); color: var(--vv-ink-2); }
+vv-outline-recorrido .de-foot { display: flex; align-items: center; gap: 16px; margin-top: 8px; font-size: calc(12px * var(--vv-text-scale, 1)); color: var(--vv-ink-3); }
+vv-outline-recorrido .de-foot > span { display: inline-flex; align-items: center; gap: 6px; }
+vv-outline-recorrido .de-foot .de-choose { margin-left: auto; padding: 0; color: inherit; font: inherit; }
+vv-outline-recorrido vv-outline-lines-legend .de-chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 8px; }
+vv-outline-recorrido .de-new { flex: 1 1 0; min-width: 132px; min-height: 150px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 1px dashed var(--vv-line-2); border-radius: 10px; color: var(--vv-ink-2); font-size: calc(13px * var(--vv-text-scale, 1)); }
+vv-outline-recorrido .de-new ki-icon { width: 14px; height: 14px; }
+/* In the Índice every full mark says the same: here it is explained. */
+vv-outline-recorrido[data-index] .de-lane .de-mk[data-v="2"],
+vv-outline-recorrido[data-index] .de-foot .de-mk[data-v="2"] { background: var(--vv-moss); }
+vv-outline-recorrido[data-index] .de-lane .de-mk[data-v="1"] { background: var(--vv-ink-4); }
+vv-outline-recorrido[data-index] .de-keys { display: none; }

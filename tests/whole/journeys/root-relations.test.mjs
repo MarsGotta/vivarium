@@ -26,7 +26,9 @@ test('relations-1 · a pair and a label make a relationship root, and the map dr
   assert.equal(readFileSync(path.join(space, file), 'utf8'), [
     '---', 'type: "Relationship"', 'title: "Theo y Nora Vance"', 'x-vivarium-alias: []', 'status: draft',
     'generated: { by: "human:author", at: ' + JSON.stringify(readFileSync(path.join(space, file), 'utf8').match(/at: "([^"]+)"/)[1]) + ' }',
-    'x-vivarium-between:', '  - ../characters/theo.md', '  - ../characters/nora-vance.md', 'x-vivarium-label: "aliados"', 'sources: []', '---', '', '',
+    // E134: a root is born in the format of roots, where a relationship keeps its two sides in «Entre».
+    'x-vivarium-label:', '  - value: aliados', 'sources: []', 'x-vivarium-properties:', '  - name: Entre', '    holds: root', '    values:',
+    '      - value:', '          - ../characters/theo.md', '          - ../characters/nora-vance.md', '---', '', '',
   ].join('\n'));
   await openMap(browser);
   const labels = await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-map .vv-edge-label')].map((label) => label.textContent.trim())),
@@ -48,7 +50,7 @@ test('relations-2 · a node of the map offers the relation with itself chosen, a
     (found) => found.includes('vecinos'), { message: 'the new line on the map the author stayed on' });
   assert.ok(labels.includes('vecinos'));
   assert.ok((await nodes(browser)).includes('Theo'));
-  assert.match(bytes(space, 'tidewater/roots/relationships/theo-e-iris.md').toString(), /x-vivarium-label: "vecinos"/);
+  assert.match(bytes(space, 'tidewater/roots/relationships/theo-e-iris.md').toString(), /x-vivarium-label:\n  - value: vecinos\n/);
 }));
 
 test('relations-3 · the same root on both sides keeps «Crear relación» disabled and writes nothing', () => inRootActions(async ({ browser, space }) => {

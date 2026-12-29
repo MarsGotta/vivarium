@@ -5,7 +5,7 @@ date: 2026-12-08
 
 # Vivarium · v1 scenarios
 
-v1 meets these 114 scenarios. The original writes them in Gherkin in Spanish so they also serve as acceptance tests; this copy translates them to English Gherkin. In parentheses, the screen where they happen (P1–P23, as in [v1-spec.md](v1-spec.md); E59 and E60 happen on every screen of an open work). E61 to E84, and the corrections of E10, E16, E17, E22, E45, E46, E50, E54, E55, E59 and E60, come from the document of 24 December 2026.
+v1 has 175 scenarios. The original writes them in Gherkin in Spanish so they also serve as acceptance tests; this copy translates them to English Gherkin. In parentheses, the screen where they happen (P1–P28, as in [v1-spec.md](v1-spec.md); E59 and E60 happen on every screen of an open work). E61 to E84, and the corrections of E10, E16, E17, E22, E45, E46, E50, E54, E55, E59 and E60, come from the document of 24 December 2026. E115 to E175 and the corrections of E24, E25, E28, E57, E61, E66, E68, E70, E79, E106 and E112 come from the document of 27 December 2026. A note above a scenario says when it does not apply.
 
 Project health needs no scenarios of its own: each P15 check shows up as a notice with its fix and never prevents writing.
 
@@ -61,7 +61,7 @@ Feature: Library and works (P2, P3, P4)
 
   Scenario: E08 Create a work by conversing
     Given an AI is connected
-    When the author creates a new tree with the Long-form narrative Kit and talks about it
+    When the author creates a new tree with the Long-form narrative species and talks about it
     Then the Zeed is written to one side as the conversation goes on
     And the roots they accept are created when they press Create the tree
     And the work appears in the Library with its folder and its first saved version
@@ -72,7 +72,7 @@ Feature: Library and works (P2, P3, P4)
     Then it is created with a blank Zeed to fill in by hand
 
   Scenario: E10 Migrate "Tidewater"
-    Given the author chooses Import a tree and the folder of "Tidewater"
+    Given the author chooses Import tree and the folder of "Tidewater"
     When they accept the plan and the proposals of each group
     Then each profile, relationship and secret in the bible becomes a root
     And each episode, chapter and part becomes a branch
@@ -157,14 +157,14 @@ Feature: Mentions, spelling and metrics (P5, P6, P13)
 Feature: Roots, graph and maps (P6, P12)
 
   Scenario: E24 Create a root by hand
-    When the author creates a root of type Place
-    Then it opens with that type's template from the Long-form narrative Kit
+    When the author creates a root with the Place template
+    Then it opens with the properties that template proposes
 
   Scenario: E25 Rename a character
     Given the manuscript still says "Rose"
     When the author renames the root to "Clara Whitfield"
     Then "Rose" moves to the root's list of former names
-    And Vivarium flags each "Rose" in the text as a continuity comment
+    And Vivarium flags each "Rose" in the text as a Story comment
     And it does not change any word of the text on its own
 
   Scenario: E26 A relationship on the map
@@ -175,7 +175,7 @@ Feature: Roots, graph and maps (P6, P12)
     When the author opens the map of chapter 5
     Then only the roots mentioned in that chapter and their relationships appear
 
-  Scenario: E28 Who knows what at a given moment
+  Scenario: E28 What a person knows in a chapter
     Given the secret "Iris keeps Nora's old messages" says that Nora finds out in part (3 I)
     When the author looks at the map of chapter 2
     Then Nora does not yet appear among those who know it
@@ -344,7 +344,7 @@ Feature: Navigator, listening, norm, craft, deliveries and appearance (P2, P5, P
     And a notice says how many minutes of reading the part has
 
   Scenario: E57 A planned date that passes without notices
-    Given part (II) has a planned date of Friday, December 12
+    Given part (II) has a planned date of Saturday, December 12
     When that date passes without the part being published
     Then the date still looks the same on the branch and in the library
     And Vivarium shows no notice and no countdown
@@ -387,7 +387,7 @@ Feature: The work's documents (P19)
     When the Outline is opened
     Then the Journey shows "You are here" on episode 4
     And below each episode are its chapters, the day before, the threads and the status of its parts
-    And in a work of the Essay Kit the same screen has the name that Kit gives it
+    And in a work of the Essay species the same screen is called Syllabus (Temario)
 
   Scenario: E62 The view comes from the text
     Given the Zeed has a paragraph that starts in bold and carries "(decidido)"
@@ -420,7 +420,7 @@ Feature: Inserting, adding to a root and revisions (P16, P20, P21)
   Scenario: E66 The hyphen writes the dialogue dash
     When the author starts a paragraph of a part with a hyphen
     Then it becomes the dialogue dash and not a list
-    And in a document of the work the same hyphen does start a list
+    And in a document of the work, or in a work in Libre, the same hyphen does start a list
 
   Scenario: E67 A working block is not published
     Given the part has a task list
@@ -429,7 +429,7 @@ Feature: Inserting, adding to a root and revisions (P16, P20, P21)
     And the list stays in the part, marked "Not in what is published"
 
   Scenario: E68 Keep a sentence in a root that exists
-    When the author selects a sentence about the Tidewater boathouse, presses Add to a root and keeps it as a Fact of the card
+    When the author selects a sentence about the Tidewater boathouse, presses Add to a root and keeps it in the property "How it feels to be there"
     Then the card of the boathouse shows the fact with the part as its source
     And as the part is a draft, so is the fact
     And the text of the part does not change
@@ -445,6 +445,7 @@ Feature: Inserting, adding to a root and revisions (P16, P20, P21)
     When the author keeps in it a sentence where it is grey
     Then Vivarium shows both values and asks what to do
     And it does not change the card until the author chooses
+    And if they choose "It changes from 8 (III)", up to that part the boat is still blue
 
   Scenario: E71 A revision writes itself down
     When the author reworks a passage of a published part
@@ -509,6 +510,7 @@ Feature: Trees, right click, the chat enlarged and approving (P2, P4, P5, P7, P2
     Then it goes to Archived without asking and its folder does not move
     And when they press Delete, an alert says what goes with it and offers Archive or Cancel
     And if they confirm, the whole folder goes to the Mac's Trash
+    And with the copy connected, the alert also says that it is taken off the other devices
 
   Scenario: E80 Add a tree from a folder that was found
     Given the author space has a folder that already is a tree and is not in the Library
@@ -677,7 +679,7 @@ Feature: Notes and publishing (P10, P16)
     And from ⋯, beside the name of a conversation, they can keep it in Notes
 
   Scenario: E106 No platform by its name
-    When the author marks a part as published, looks at it in Deliveries or copies the text
+    When the author marks a part as published, looks at it in the Calendar or copies the text
     Then no text names a platform
     And they read that Vivarium does not publish for them, and to come back to mark it
 ```
@@ -718,7 +720,7 @@ Feature: Header image, HTML and PDF, and the detail of the Notebook (P5, P10, P1
 
   Scenario: E112 Save as HTML and PDF
     When the author presses "Save as HTML and PDF…" and chooses a folder
-    Then both are saved with the same text, without the title, scene marks or notes
+    Then both are saved with the same text and its scene breaks, without the title or notes
     And a notice offers Show in the Finder
     And if one fails, it says which, and the other stays saved
 
@@ -732,4 +734,427 @@ Feature: Header image, HTML and PDF, and the detail of the Notebook (P5, P10, P1
     Then its detail and its actions come out on the right and the list does not move
     And pressing another changes the detail; the × closes it
     And on the iPhone a sheet comes up
+```
+
+```gherkin
+Feature: The copy in the cloud (P10, P25)
+
+  Scenario: E115 The scene break is kept on publishing
+    Given the part has two scenes separated by ***, a scene title, a comment and a task list
+    When the author copies the text for publishing or saves it as HTML and PDF
+    Then the *** is between the two scenes in all three cases
+    And the scene title, the comment and the task list do not come out
+
+  Scenario: E116 Connect the copy for the first time
+    Given the work is only on this Mac
+    When the author presses Connect, chooses GitHub and confirms the code in the browser
+    Then Vivarium creates a private copy and uploads the work
+    And they can go on writing while it uploads
+    And Vivarium has not seen their password and has no access to their other projects
+
+  Scenario: E117 Connect somewhere else
+    When the author chooses "Somewhere else" and pastes the address, user and key of an empty repository
+    Then the work is uploaded there
+    And the key stays in the Keychain, not in the work's folder
+    And if the repository already has other things, it says so and touches nothing
+
+  Scenario: E118 Cannot sign in
+    When the code expires, permission is refused or the key is not valid
+    Then they read what happened and can try again
+    And nothing has been uploaded
+
+  Scenario: E119 The folder is in iCloud
+    Given the space's folder is inside iCloud Drive or a Documents folder that iCloud keeps
+    When the author presses Connect
+    Then they read "Your folder is in iCloud" and can move it
+    And the copy is not connected until they move it
+
+  Scenario: E120 The copy runs by itself
+    Given the copy is connected and there is internet
+    When Vivarium saves a version
+    Then it uploads it without the author doing anything
+    And at the bottom, beside "Saved", it says "Copy up to date"
+
+  Scenario: E121 What you wrote on another device arrives
+    Given the author wrote a note on the iPhone and it was uploaded
+    When they open Vivarium on the Mac or come back to it
+    Then the note is in the Notebook
+    And it shows in "Latest changes" with the iPhone and the time, with no notice
+
+  Scenario: E122 Writing without connection
+    Given there is no internet
+    When the author writes and 2 versions are saved
+    Then it says "2 changes to upload", with no notices and no alert colour
+    And when the connection returns they upload by themselves
+
+  Scenario: E123 Changes in different passages
+    Given one paragraph of 8 (III) changed on the iPhone and another on the Mac
+    When both come up to date
+    Then 8 (III) has both changes and nothing is asked
+    And the versions of each device are kept
+
+  Scenario: E124 Two versions of the same passage
+    Given the same paragraph of 8 (III) changed on the iPhone and on the Mac
+    When the Mac brings the iPhone's
+    Then it asks which one to go on with, lets them see the differences and allows keeping both or deciding later
+    And the one not chosen is still in Versions
+    And while deciding they can go on writing
+
+  Scenario: E125 Deleted in one place and changed in another
+    Given the author deleted 9 (I) on the iPad and later changed it on the Mac
+    When they come up to date
+    Then they read "Do you keep 9 (I)?" and the part stays until they answer
+
+  Scenario: E126 See what changed and where
+    When the author presses a change in the list
+    Then on the right they see what was added and removed, with Open
+    And "Your devices" says when each came up to date
+    And on the iPhone the detail rises in a sheet
+
+  Scenario: E127 Delete and recover a tree
+    Given the copy is connected
+    When the author deletes "Cuentos" and confirms
+    Then it is taken off every device
+    And with "Recover the tree", in Copy in the cloud, it returns whole and in the state it had
+    And if something was not in the copy, the alert said so before deleting
+
+  Scenario: E128 Bring the space to another device
+    Given the author opens Vivarium for the first time on another device
+    When they choose "Bring my space", sign in to GitHub and confirm the copy
+    Then their trees, voice, practice guide and the record of what they wrote and what the AI proposed are downloaded
+    And they can enter the Library before it ends
+    And if it is cut off, it goes on where it was
+
+  Scenario: E129 A file that does not fit
+    Given 8 (II) carries a 180 MB video
+    When the work is uploaded
+    Then everything else is uploaded and they read "1 file does not fit in the copy"
+    And on the iPhone, in its place it says "This video is only on your Mac"
+
+  Scenario: E130 The copy asks for something
+    When GitHub asks to sign in again or the copy no longer exists
+    Then at the bottom it says "Copy: check" and the page says what to do
+    And the work is still whole on the device
+
+  Scenario: E131 Disconnect the copy
+    When the author presses Disconnect and confirms
+    Then this device stops uploading and bringing
+    And nothing is deleted, here or on GitHub
+
+  Scenario: E132 The copy on the iPhone and the iPad
+    Given the Mac is off
+    When the author writes on the iPhone with a connection and then opens the iPad
+    Then what they wrote on the iPhone is on the iPad
+    And if they left the iPhone without coverage, it arrives when they open Vivarium on the iPhone again
+```
+
+```gherkin
+Feature: Roots, properties and templates (P6, P26)
+
+  Scenario: E133 Every root carries the same base
+    Given the work has a Character, a Song invented by the author and a blank root
+    When the author opens each
+    Then the three have name and aliases, template, one line, status, connections, source and free text
+    And the three are recognised in the text, appear on the Map and count in Metrics
+
+  Scenario: E134 Fill in a new root
+    When the author creates "Iris's house" with the Place template
+    Then they see empty the properties the template marks, with their help in grey
+    And what they write is saved by itself
+    And the next time they open it, those still empty are not seen and wait in "Add a property"
+
+  Scenario: E135 Add a property of the template
+    Given Theo has no "What is at stake"
+    When the author presses Add a property and chooses it
+    Then the property appears on Theo's card with the caret inside
+    And it is no longer in the list of those missing
+
+  Scenario: E136 Invent a property
+    When the author writes "Boat" in Add a property and it does not exist
+    Then they can create it with what it holds and where: only in Theo or in the Character template
+    And if they choose the template, the other characters do not see or warn of it
+    And if Theo already had "Boat", they could not create another with that name
+
+  Scenario: E137 An invented property connects too
+    Given the author creates "Who sings it" in the Song template, holding another root
+    When they choose Margot
+    Then the Map draws the line between the song and Margot, and it shows on both cards
+    And if they create "Where it plays" holding a moment, the song appears on the Timeline
+
+  Scenario: E138 A value that changes from a part on
+    Given Theo's boat has been blue since always
+    When the author presses "It changes at another moment", writes "A grey boat" and chooses 8 (III)
+    Then the card says "A grey boat" and below "Since 8 (III) · before, a blue boat"
+    And the change shows in "How it changes"
+    And as 8 (III) is a draft, it carries a half circle until it is published
+
+  Scenario: E139 Each part uses what holds at that moment
+    Given Theo's boat is grey since 8 (III)
+    When the author hovers over "Theo" in 3 (I)
+    Then the preview says that his boat is blue
+    And the AI and Review use that value in 3 (I) too, and the grey one from 8 (III)
+    And the chapter Map shows the labels that hold in that chapter
+
+  Scenario: E140 The part of a "Since" no longer exists
+    Given a value of Theo holds since a part that has been deleted
+    When the author opens Theo
+    Then the value is still there and says "Since a part that is no longer there"
+    And they can choose another part or Since always, and Vivarium does not choose for them
+
+  Scenario: E141 Connect two roots without creating another
+    When the author pulls from Nora to June on the Map and writes the label "they avoid each other"
+    Then the line shows on the Map and the connection on both cards
+    And no Relationship root is created
+    And if they press Create its root, the new Relationship keeps the label and its "Since"
+
+  Scenario: E142 "Who knows" in any root
+    Given the author adds "Who knows" to Iris's lantern
+    When they say that Theo suspects it since 8 (III)
+    Then that moment shows in Discoveries, in Moments and in Journey
+    And if they change it from that view, it changes in the root
+
+  Scenario: E143 Change a root's template
+    Given a Character has Age and How they speak written
+    When the author changes it to the Group template
+    Then before changing they see what it gains and what it keeps
+    And Age and How they speak stay in the root with what they said
+    And it can be undone
+
+  Scenario: E144 Edit a template
+    Given 9 characters have Age written
+    When the author removes Age from the Character template
+    Then those 9 keep it as a property of their own
+    And sorting the template's properties changes the order in all its roots
+    And if they create another tree, its Character template is the species' one
+
+  Scenario: E145 Change what a property holds
+    Given 5 characters have "Where they live" written as text
+    When the author changes what it holds to another root
+    Then Vivarium says that 3 link by themselves, because there is a place with that name, and 2 stay as text
+    And nothing changes until they accept
+    And if nobody had it written, it would not ask
+
+  Scenario: E146 Create, duplicate and delete a template
+    When the author creates Suspect with the properties of Character
+    Then it shows in "Yours", and changing Character later does not change Suspect
+    And deleting a template used by 12 roots turns the 12 into blank ones with everything written
+    And if none uses it, it is deleted without asking and can be undone
+
+  Scenario: E147 A root without template
+    Given someone has added by hand a root without type, or with one that does not exist
+    When the author opens it
+    Then it shows as blank, with "We do not know which template it uses" and Choose template
+    And what Vivarium does not know is shown as text and is not erased from the file
+    And Health does not count it as an error
+
+  Scenario: E148 Roots and templates on the iPhone and the iPad
+    When the author taps a property on the iPhone
+    Then its detail rises in a sheet, with "Since" and its source
+    And they can add a property, invent it and edit the templates as on the Mac
+    And on the iPad the detail comes out on the right
+```
+
+```gherkin
+Feature: Any work: species, approving, publishing and verse (P3, P20, P23, P27, P28)
+
+  Scenario: E149 Create a work in Libre
+    When the author creates a tree, chooses Libre, blocks and topics and "All together, when it is ready"
+    Then the AI starts with «Cuéntame de qué va» and asks who it is for and what the reader takes away
+    And the lateral says «Bloques y temas» and the order is called «Índice»
+    And the Tree has no Calendar
+    And on no screen are episode, chapter, scene or character read
+
+  Scenario: E150 Name the levels
+    Given the author chooses their own words and writes «Lección»
+    Then Vivarium proposes «Lecciones» and «la», and both can be corrected
+    And below it reads «Nueva lección», «Aprobar la lección» and «7 de 14 lecciones aprobadas»
+    When they give another level the same name
+    Then it says «Ya hay un nivel «Lección»» and does not let them go on
+
+  Scenario: E151 The species travels with the tree
+    Given a tree was created with an earlier version of Libre
+    When Vivarium is updated
+    Then the names and rules of that tree do not change
+    And if a tree uses a species Vivarium does not know, it opens with the basic words
+    And on saving nothing of that species is changed
+
+  Scenario: E152 Change species in the middle of a work
+    Given "Pan de casa" is in Libre, with 14 topics
+    When the author chooses Change species… and Long-form narrative in the tree's settings
+    Then they read what they gain and keep before accepting
+    And what is written, the levels, the names and the own templates stay the same
+    And what the new Zeed does not ask goes to "Unclassified"
+    And there is a version saved from before
+
+  Scenario: E153 Add and remove a level
+    Given the work has 5 blocks with 14 topics
+    When the author removes the Block level and confirms
+    Then the 14 topics stay in a single list, in the same order
+    And the names of the 5 blocks stay in a note of the Notebook
+    And the last level does not offer to be removed
+
+  Scenario: E154 Approve when the work comes out all together
+    Given topic 3.2 is a draft and a fact of «Pliegue» comes from it
+    When the author presses «Aprobar el tema»
+    Then the topic is approved and the fact becomes firm
+    And the cycle close opens
+    And Mark as published shows nowhere for a topic
+
+  Scenario: E155 Decide what comes out, block by block
+    Given a work in Libre has a table and a task list in the same topic
+    Then the table comes out on publishing and the list does not
+    When the author chooses "Only for me" on the table's handle
+    Then the table stays and carries "Only for me · not in what is published"
+    And in Long-form narrative, "Let it out" on a table makes that one come out and not the others
+
+  Scenario: E156 Publish the whole work
+    Given 7 of 14 topics are approved
+    When the author opens Publish the work… and saves with only what is approved
+    Then the HTML and the PDF carry title, authorship, index and those 7 topics
+    And they carry neither the comments nor the "Only for me" blocks
+    And if one of the two fails, it says which and leaves no half file
+
+  Scenario: E157 Correct after publishing
+    Given the work was marked as published on March 3
+    When the author changes two topics
+    Then the index says "You have changed 2 topics since then" and which
+    And it offers See what changed and Publish again…
+    And the version of March 3 can be read whole
+
+  Scenario: E158 Write a verse
+    When the author inserts a Verse block and writes two stanzas
+    Then each line is a verse and the blank line separates the stanzas
+    And a verse that does not fit wraps with an indent
+    And on publishing the verse breaks are kept
+```
+
+```gherkin
+Feature: What the reader learns, views, dates and material (P8, P13, P17, P18, P22)
+
+  Scenario: E159 What the reader learns
+    Given in "Pan de casa" «Pliegue» is explained in 3.2, which is a draft, and «Autólisis» is explained in no topic
+    When the author opens Discoveries
+    Then Pliegue shows in "Now" and Autólisis in "Not decided where"
+    And the reader shows in the view although there is no root with that name
+
+  Scenario: E160 Name something before explaining it
+    Given «Sal» is explained in 2.2 and already appears in 1.2
+    When the author opens Metrics
+    Then they read that «Sal» appears in 1.2 and is not explained until 2.2
+    And the same shows in Where we are, in Discoveries and on reviewing 1.2, without AI
+    And "It is fine like this" sets it aside in all of them
+
+  Scenario: E161 A view comes out when needed
+    Given no root of the work has a date
+    Then the Timeline does not show in the Tree
+    When the author writes "from February to April" in a moment of «Masa madre»
+    Then the Timeline shows in Views, and a notice says it only once, with See it
+
+  Scenario: E162 Dates that are not a day
+    When the author writes "around 1920" in a property that holds a moment
+    Then Vivarium shows what it understood before saving it
+    And on the Timeline it is drawn with soft edges
+    And the scale moves to years if the other dates are years too
+
+  Scenario: E163 Add material and quote it
+    Given the author adds an interview with a baker
+    When they select a line and press Quote in 3.2
+    Then the quote goes where the caret was, with the name and the minute below
+    And the material says it has been used in 3.2
+    And on publishing, the source comes out only if "Where each quote comes from" is ticked
+```
+
+E164 does not apply: the author decided that material goes up to the copy like everything else, so there is no switch per thing. It is kept here as it was written.
+
+```gherkin
+  Scenario: E164 Material does not leave the device without permission
+    Given the copy in the cloud is connected
+    When the author adds an interview without ticking "Upload it to the copy in the cloud"
+    Then the interview is not uploaded
+    And on the iPhone its quotes are seen and a notice that it is on the Mac
+```
+
+```gherkin
+Feature: Review, devices and views of the Tree (P5, P8, P15, P22)
+
+  Scenario: E165 Review a text that is not fiction
+    When the author presses Review on topic 3.2
+    Then the readings are Content, Writing and Correction
+    And nothing talks about dialogue, characters or scenes
+    And Content warns if the topic contradicts another topic or a root
+
+  Scenario: E166 Any work on the iPhone and the iPad
+    When the author opens "Pan de casa" on the iPhone
+    Then they read the same names as on the Mac
+    And «Aprobar el tema» is in ⋯; on the iPad, in view
+    And from Add material they can take a photo or record an interview
+
+  Scenario: E167 The Tree shows what looks at the whole work
+    Given "Tidewater" comes out in installments and has dates, secrets and material
+    When the author looks at the lateral
+    Then the Tree has Zeed, Tone, Outline, Where we are and one line, Views, with a 4
+    And inside are Timeline, Discoveries, Canon and Calendar
+    And neither Roots nor the Notebook repeat them
+    And in "Pan de casa", which comes out all together, there is no Calendar
+
+  Scenario: E168 Open and fold the Views
+    Given the Views are folded
+    When the author presses "Views"
+    Then they open below, without changing what is in the centre
+    When they open Discoveries and fold them again
+    Then only Discoveries stays in view
+    And on opening the tree again they are as they were left
+
+  Scenario: E169 Decide where someone finds out
+    Given Iris is in "Who knows" of "The old messages" with "Not yet"
+    When the author opens Discoveries
+    Then Iris shows in "Not decided where", with "The reader has been waiting since 2 (I)."
+    When they choose 9 (I) in the panel
+    Then the moment moves to "What is coming", before Theo's in 10 (I)
+    And a notice says "Iris finds out in 9 (I)", with Undo
+    And it is written in "Who knows" of the root
+
+  Scenario: E170 See a secret whole
+    Given in Moments one of "The old messages" is chosen
+    When the author presses "Journey"
+    Then "The old messages" is still chosen, inside "The reader is ahead"
+    And its line goes from episode 1 to the column "Not decided", with the part under each circle
+    And the panel shows its history, with the sentence of each moment and what is left to decide
+
+  Scenario: E171 Know what each one keeps quiet and believes while writing
+    Given Nora and Iris are in 8 (III)
+    When the author opens the Prepare card
+    Then they read what Nora keeps quiet, what Iris believes and suspects, and what both know
+    And they read what is found out in that part
+    And in a guide they read what the reader already knows, what they learn here and what they do not know yet
+
+  Scenario: E172 Mark it from the text or on closing the cycle
+    Given Theo was foreseen to find out about "The old messages" in 10 (I)
+    When the author selects a sentence of 8 (III) and chooses "Someone finds out here", Theo and "Knows"
+    Then they read "You had it foreseen in 10 (I). It moves to 8 (III)."
+    And if they choose "Suspects", what was foreseen stays in 10 (I)
+    When they close the cycle with an AI connected
+    Then each proposal arrives with its sentence and does not count until they accept it
+
+  Scenario: E173 The part moves, is deleted or published
+    Given Theo finds out about "The old messages" in 10 (I)
+    When the author moves 10 (I) on the Board
+    Then the moment goes with it
+    When they delete 10 (I)
+    Then the moment returns to "Not decided where" and says "It was in 10 (I), which you have deleted."
+    When they publish or approve a part with a foreseen moment and no sentence pointed out
+    Then Discoveries asks only once whether they find out there
+
+  Scenario: E174 Something does not fit
+    Given Theo finds out in 8 (IV) and starts to suspect it in 9 (I)
+    When the author opens Discoveries
+    Then at the top "To look at" shows, with "Theo knows it before suspecting it."
+    And it shows without AI, and stops showing on correcting it
+
+  Scenario: E175 Discoveries on the iPhone and the iPad
+    Given the author opens Discoveries on the iPhone
+    When they swipe a moment with no part
+    Then they choose where in a sheet
+    And in Journey each secret is a card with its line vertical
+    And on the iPad the line goes under the name and the detail stays on the right
 ```

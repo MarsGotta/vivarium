@@ -3,20 +3,25 @@ import { KiAlert, KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { Block, MentionRow } from '../../engine/bindings';
 import { dragsFiles, filesOf } from '../../rules/root-media';
-import { replacedLine } from '../../rules/roots';
 import { Engine } from '../../engine/engine.service';
 import { CommentsStore } from '../../state/comments.store';
 import { InsertMenuStore } from '../../state/insert-menu.store';
 import { DrawnViews } from '../drawn';
 import { WorkStore } from '../../state/work.store';
 import { ProseEditor, type ProseEditorOptions } from '../../editor/prose-editor';
+import { RootPropertiesStore } from '../../state/root-properties.store';
 import { RootStore } from '../../state/root.store';
+import { RootPageStore } from '../../state/root-page.store';
+import { PropertyPanel } from './page/property-panel';
+import { RootNotice } from './page/root-notice';
+import { RootProperties } from './page/root-properties';
+import { RootLine } from './page/root-line';
+import { UnknownTemplate } from './page/unknown-template';
+import { UnreadProperties } from './page/unread-properties';
 import { RootCover } from './root-cover';
 import { RootDecision } from './root-decision';
 import { RootHead } from './root-head';
 import { RootConnections } from './root-connections';
-import { RootFieldProposals } from './root-field-proposals';
-import { RootFields } from './root-fields';
 import { RootAside } from './root-aside';
 import { RootMentions } from './root-mentions';
 import { RootTogether } from './root-together';
@@ -30,16 +35,30 @@ import { RootProposals } from './root-proposals';
 import { RootProseHint } from './root-prose-hint';
 import { RootRetired } from './root-retired';
 import { Waits } from '../../shared/waits';
+import { HeldWrites } from './page/held-writes';
 
 @Component({
   selector: 'vv-root-pane',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FunctionStrip, RootCover, RootHead, RootConnections, KiAlert, KiButton, RootAside, RootDecision, RootFieldProposals, RootFields, RootFill, RootGallery, RootMalformed, RootMediaNotice, RootMentions, RootProposals, RootProseHint, RootRetired, Waits],
+  imports: [HeldWrites, FunctionStrip, RootCover, RootHead, RootConnections, KiAlert, KiButton, RootAside, RootDecision, RootFill, RootGallery, RootMalformed, RootMediaNotice, RootMentions, RootProposals, RootProseHint, RootRetired, Waits, PropertyPanel, RootLine, RootNotice, RootProperties, UnknownTemplate, UnreadProperties],
   templateUrl: './root-pane.html',
   styleUrl: './root-pane.css',
 })
 export class RootPane {
   protected readonly roots = inject(RootStore);
+  protected readonly page = inject(RootPageStore);
+  protected readonly pageCopy = es.rootPage.properties;
+  protected readonly selected = computed(() => this.page.selectedRow() !== null);
+  protected readonly unknown = this.page.unknown;
+  /** The root that is open and written, not one being made. */
+  protected readonly written = computed(() => (this.roots.draft() ? null : this.roots.view()));
+  /** A root just made still reads as new (RaizNueva), until she leaves it. */
+  protected readonly fresh = computed(() => this.properties.fresh() !== null && this.properties.fresh() === this.written()?.summary.id);
+  /** A relationship, and a root just made, say where they are named only when something is. */
+  protected readonly mentioned = computed(() => {
+    const named = (!this.relation() && !this.fresh()) || this.renamed() || (this.report.hasValue() && this.report.value().rows.length > 0);
+    return named ? this.written() : null;
+  });
   private readonly engine = inject(Engine);
   private readonly inserts = inject(InsertMenuStore);
   private readonly drawn = inject(DrawnViews);
@@ -82,16 +101,11 @@ export class RootPane {
   protected readonly renamed = computed(() => Boolean(this.roots.view()?.summary.formerNames.length));
   protected readonly copy = es.roots;
   /** The connections column stands beside a saved root that is not a relationship: that one has its own two-person page. */
+  private readonly properties = inject(RootPropertiesStore);
+  /** A root just made still looks new (RaizNueva): nothing stands beside it until she comes back to it. */
   protected readonly rail = computed(() => {
     const view = this.roots.draft() ? null : this.roots.view();
-    return view && !view.summary.malformed && !this.roots.type()?.relation ? view : null;
-  });
-  /** The root's own file and what it replaced, in words: said once, in the column or, on a relationship, under its history. */
-  protected readonly source = computed(() => {
-    const view = this.roots.view();
-    if (!view) return null;
-    const words = es.roots.connections;
-    return { file: view.summary.id, replaced: replacedLine(view.replaces, { ...words.original, replaces: words.replaces }) };
+    return view && !view.summary.malformed && !this.roots.type()?.relation && this.properties.fresh() !== view.summary.id ? view : null;
   });
   private readonly prose = viewChild<ElementRef<HTMLElement>>('prose');
   private readonly togetherOutlet = viewChild('togetherOutlet', { read: ViewContainerRef });

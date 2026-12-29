@@ -10,10 +10,10 @@ use std::{
 
 use serde::Serialize;
 use ts_rs::TS;
-use vivarium_core::{Kit, RootHeader, Status, StoryClock, normalize_name, split};
+use vivarium_core::{Kit, RootHeader, StoryClock, field, normalize_name, split};
 
-use super::timeline_days;
 use super::{MapGroup, Mentions, Scope};
+use super::{timeline_dates, timeline_days};
 use crate::{
     EngineError, RootSummary, TypeInfo,
     kit::{StoryConfig, matches_kit, story},
@@ -58,6 +58,30 @@ pub struct TimelineEvent {
     pub told_in: Vec<usize>,
     /// The day it happens (`YYYY-MM-DD`) when its own words say one, or else the day the episode that tells it begins.
     pub day: Option<String>,
+    /// Its words say it only roughly («hacia»), so it is drawn with soft edges.
+    pub soft: bool,
+    /// How its date reads at each scale of the axis.
+    pub marks: Option<ScaleMarks>,
+}
+
+/// The scales of the axis (P17).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum TimeScale {
+    Days,
+    Months,
+    Years,
+    Centuries,
+}
+
+/// A date as each scale marks it; none where it says nothing that fine or that coarse.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ScaleMarks {
+    pub days: Option<String>,
+    pub months: Option<String>,
+    pub years: Option<String>,
+    pub centuries: Option<String>,
 }
 
 /// A stretch of the story an episode's «Cuándo.» line dates.
@@ -134,6 +158,8 @@ pub struct Timeline {
     pub group_level: Option<TypeInfo>,
     /// Whether the work's kit tells time at all.
     pub supported: bool,
+    /// The scale the dates ask for; none while nothing is dated.
+    pub scale: Option<TimeScale>,
 }
 
 impl Timeline {
@@ -149,13 +175,16 @@ impl Timeline {
             suggested_group: None,
             group_level: None,
             supported: false,
+            scale: None,
         }
     }
 }
 
-pub(crate) fn declarations(config: &ts_rs::Config) -> [String; 7] {
+pub(crate) fn declarations(config: &ts_rs::Config) -> [String; 9] {
     [
         Placement::decl(config),
+        TimeScale::decl(config),
+        ScaleMarks::decl(config),
         ThreadState::decl(config),
         TimelineEvent::decl(config),
         TimelinePart::decl(config),
@@ -186,16 +215,8 @@ pub(crate) fn read_timeline(
     let branches = scan_package(&directory, Some(kit));
     let scope = Scope::new(&branches, Some(kit), group_id, current)?;
     let sources = root_sources(&directory);
-    let tracked: Vec<String> = crate::kit::kit_data(&kit.id)
-        .map(|data| {
-            data.root_types
-                .iter()
-                .filter(|kind| kind.tracks_return)
-                .map(|kind| kind.id.clone())
-                .collect()
-        })
-        .unwrap_or_default();
-    let roots = story_roots(&sources, &config, &tracked);
+    let reads = crate::kit::date_reader(kit);
+    let roots = story_roots(&sources, &config, &tracked_types(&kit.id), &reads);
     let (told, mentioned) = told_in(&directory, cache.as_ref(), &sources, &roots, &scope)?;
     if !directory.is_current() {
         return Err(EngineError::NotFound(work.display().to_string()));
@@ -207,6 +228,11 @@ pub(crate) fn read_timeline(
         &parts,
         &told,
         scope.group.is_none(),
+    );
+    timeline.scale = timeline_dates::place(
+        &mut timeline.events,
+        &config.date_words(&kit.bring_in.retired.months),
+        config.era_label(),
     );
     let shown: Vec<&str> = timeline.parts.iter().map(|part| part.id.as_str()).collect();
     timeline.scenes = crate::story_scenes::study(&directory, kit).timeline_scenes(&shown);
@@ -221,6 +247,19 @@ pub(crate) fn read_timeline(
     timeline.suggested_group = scope.suggested();
     timeline.group_level = scope.level.map(TypeInfo::from);
     Ok(timeline)
+}
+
+/// The kinds of root the kit says track their return.
+fn tracked_types(kit_id: &str) -> Vec<String> {
+    crate::kit::kit_data(kit_id)
+        .map(|data| {
+            data.root_types
+                .iter()
+                .filter(|kind| kind.tracks_return)
+                .map(|kind| kind.id.clone())
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// The branches that name each root, by the root's id.
@@ -238,7 +277,7 @@ fn told_in(
     let names: Vec<_> = sources
         .iter()
         .filter_map(|source| {
-            let header = RootHeader::read(split(&source.source).front)?;
+            let header = RootHeader::read(split(source.seen()).front)?;
             let summary = source.summary(&header);
             (!summary.deprecated).then_some(summary)
         })
@@ -318,11 +357,12 @@ fn story_roots(
     sources: &[crate::roots::RootSource],
     config: &StoryConfig,
     tracked: &[String],
+    reads: &dyn Fn(&str) -> bool,
 ) -> Vec<StoryRoot> {
     sources
         .iter()
         .filter_map(|source| {
-            let header = RootHeader::read(split(&source.source).front)?;
+            let header = RootHeader::read(split(source.seen()).front)?;
             let summary = source.summary(&header);
             if summary.deprecated || summary.malformed {
                 return None;
@@ -332,7 +372,8 @@ fn story_roots(
             } else if summary.type_id == config.thread_type || tracked.contains(&summary.type_id) {
                 Kind::Thread
             } else {
-                return None;
+                let arranged = header.integer(&config.arranged).is_some();
+                placed(&source.source, arranged, reads).then_some(Kind::Event)?
             };
             let text = |key: &str| {
                 header
@@ -343,7 +384,10 @@ fn story_roots(
             };
             Some(StoryRoot {
                 kind,
-                when: text(&config.when),
+                // A year written bare, «1789», is a number to YAML.
+                when: text(&config.when)
+                    .or_else(|| bare_year(&source.source, &config.when))
+                    .or_else(|| moment_of(&source.source)),
                 arranged: header.integer(&config.arranged),
                 state: thread_state(text(&config.thread_state).as_deref(), config),
                 opened: text(&config.thread_opened),
@@ -352,6 +396,27 @@ fn story_roots(
             })
         })
         .collect()
+}
+
+fn bare_year(source: &str, key: &str) -> Option<String> {
+    field(split(source).front, key)
+        .filter(|value| !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_digit()))
+}
+
+/// Whether a root that is no event of the kit is on the timeline: the author arranged it, or its
+/// moment is understood. A moment kept as text alone stays on its page.
+pub(crate) fn placed(source: &str, arranged: bool, reads: &dyn Fn(&str) -> bool) -> bool {
+    arranged || moment_of(source).is_some_and(|words| reads(&words))
+}
+
+/// What the author wrote of the first property that holds a moment, under any name: it puts its
+/// root on the timeline (E137).
+pub(crate) fn moment_of(source: &str) -> Option<String> {
+    vivarium_core::read_properties(split(source).front)
+        .into_iter()
+        .filter(|property| property.holds == vivarium_core::Holds::Moment)
+        .find_map(|property| property.values.first()?.words().first().cloned())
+        .filter(|words| !words.trim().is_empty())
 }
 
 fn thread_state(text: Option<&str>, config: &StoryConfig) -> ThreadState {
@@ -408,7 +473,7 @@ fn telling(scope: &Scope<'_>, told: &BTreeMap<String, BTreeSet<usize>>) -> Vec<P
                 trail: trail(nodes, index).join(" · "),
                 group: group.and_then(|at| owners.iter().position(|owner| *owner == at)),
                 group_label: group.map(|at| nodes[at].label.clone()),
-                draft: nodes[index].saved_status != Some(Status::Stable),
+                draft: !nodes[index].firm,
                 in_scope: scope.includes(index),
             }
         })
@@ -468,10 +533,11 @@ fn compose(
         suggested_group: None,
         group_level: None,
         supported: true,
+        scale: None,
     }
 }
 
-fn sort_in_story_order(events: &mut [TimelineEvent], threads: &mut [TimelineThread]) {
+pub(super) fn sort_in_story_order(events: &mut [TimelineEvent], threads: &mut [TimelineThread]) {
     events.sort_by_cached_key(|event| {
         (
             event.order.is_none(),
@@ -501,9 +567,8 @@ fn shown_part(part: &Part) -> TimelinePart {
 }
 
 fn event(clock: &StoryClock, root: StoryRoot, told_in: Vec<usize>) -> TimelineEvent {
-    let parsed = root
-        .when
-        .as_deref()
+    let words = root.when.as_deref();
+    let parsed = words
         .and_then(|words| clock.parse(words))
         .map(|time| time.order);
     let (placement, order) = match (parsed, root.arranged) {
@@ -518,6 +583,8 @@ fn event(clock: &StoryClock, root: StoryRoot, told_in: Vec<usize>) -> TimelineEv
         order,
         told_in,
         day: None,
+        soft: false,
+        marks: None,
     }
 }
 

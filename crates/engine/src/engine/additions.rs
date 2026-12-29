@@ -25,6 +25,7 @@ const LISTED: usize = 3;
 struct Origin {
     label: Option<String>,
     draft: bool,
+    part: bool,
 }
 
 impl Origin {
@@ -34,6 +35,7 @@ impl Origin {
             label: self.label.as_deref(),
             draft: self.draft,
             from_ai: from.from_ai,
+            part: self.part,
         }
     }
 }
@@ -59,10 +61,12 @@ fn unwritten(composed: Composed, root_id: String, name: String) -> AdditionOutco
             field,
             existing,
             existing_from,
+            since,
         } => AdditionOutcome::Conflict {
             field,
             existing,
             existing_from,
+            since,
         },
         Composed::Saved(field) | Composed::Text(_, field) => AdditionOutcome::Saved {
             root_id,
@@ -99,6 +103,14 @@ pub(super) fn splice(
     Ok(addition)
 }
 
+/// The words to keep: those of the request, or the whole block as the root would link it.
+fn words_kept(block: Option<&str>, request: &AdditionRequest, id: &str) -> String {
+    match (block, &request.source.document) {
+        (Some(block), Some(document)) => rebased(block, document, id),
+        _ => request.text.clone(),
+    }
+}
+
 fn origin(nodes: &[Node], source: &AdditionSource) -> Origin {
     let document = source.document.as_deref();
     let at = document.and_then(|id| nodes.iter().position(|node| node.id == id));
@@ -106,7 +118,8 @@ fn origin(nodes: &[Node], source: &AdditionSource) -> Origin {
         label: at
             .map(|at| tree::short_label(nodes, at))
             .or_else(|| source.title.clone()),
-        draft: at.is_some_and(|at| !nodes[at].published()),
+        draft: at.is_some_and(|at| !nodes[at].firm),
+        part: at.is_some(),
     }
 }
 
@@ -179,7 +192,7 @@ fn whole_block(state: &State, source: &AdditionSource) -> Result<Option<String>,
 
 impl Engine {
     fn addable(&self, work: &Path) -> Result<Vec<RootSummary>, EngineError> {
-        let types = self.root_types_for(work);
+        let types = &self.root_types_for(work);
         Ok(roots::catalogue(work, types)?
             .roots
             .into_iter()
@@ -230,7 +243,7 @@ impl Engine {
     ) -> Result<AdditionTarget, EngineError> {
         let path = self.work(work_id)?;
         let root = roots::OpenRoot::read(&path, root_id)?;
-        let types = self.root_types_for(&path);
+        let types = &self.root_types_for(&path);
         let view = root.view(types);
         let kind = types.iter().find(|kind| kind.id == view.summary.type_id);
         let config = crate::kit::additions(&self.work_kit(&path));
@@ -245,7 +258,7 @@ impl Engine {
             Vec::new()
         };
         Ok(AdditionTarget {
-            fields: fields(root.source(), kind),
+            fields: fields(&roots::seen_file(root.source()), kind),
             learns: (knows && !config.learns_label.is_empty()).then(|| config.learns_label.clone()),
             knowers,
             together: (kind.is_some_and(|kind| kind.relation) && !config.together_label.is_empty())
@@ -282,16 +295,14 @@ impl Engine {
         let work = Directory::open(path)?;
         let root = roots::OpenRoot::read(path, &request.root_id)?;
         let id = root.id().to_owned();
-        let name = root.view(self.root_types_for(path)).summary.name;
-        let text = match (&block, &request.source.document) {
-            (Some(block), Some(document)) => rebased(block, document, &id),
-            _ => request.text.clone(),
-        };
+        let name = root.view(&self.root_types_for(path)).summary.name;
+        let text = words_kept(block.as_deref(), request, &id);
         let composed = self.composed(&work, &root, request, (&text, block.is_some()))?;
         let (next, field) = match composed {
             Composed::Text(next, field) => (next, field),
             other => return Ok(unwritten(other, id, name)),
         };
+        self.keep_if_turning(state, path, &id, (root.source(), &next))?;
         let addition = splice(state, &work, &id, (root.source(), &next))?;
         let ids = (addition.as_str(), id.as_str());
         let entry = Entry::of(
@@ -308,6 +319,23 @@ impl Engine {
         })
     }
 
+    /// Saying since when turns a root, and no root is turned without its version before.
+    fn keep_if_turning(
+        &self,
+        state: &State,
+        path: &Path,
+        id: &str,
+        (before, next): (&str, &str),
+    ) -> Result<(), EngineError> {
+        let space = state.root()?;
+        if roots::turns(before, next) && !self.keep_first(space, path, &[id]) {
+            return Err(EngineError::Invalid(
+                "the version before turning the root could not be kept".to_owned(),
+            ));
+        }
+        Ok(())
+    }
+
     fn composed(
         &self,
         work: &Directory,
@@ -317,7 +345,7 @@ impl Engine {
     ) -> Result<Composed, EngineError> {
         let path = work.path();
         let kit = self.work_kit(path);
-        let types = self.root_types_for(path);
+        let types = &self.root_types_for(path);
         let view = root.view(types);
         let from = origin(&tree::scan_open(work, &kit), &request.source);
         compose(&Kept {
@@ -390,11 +418,12 @@ impl Engine {
         let work = Directory::open(path)?;
         let kind = self.root_type(path, &request.type_id)?;
         let name = request.name.trim().to_owned();
-        let text = self.drafted(&work, kind, request, block.as_deref())?;
-        let root = roots::create_text(&mut state.store, path, kind, None, &name, text.clone())?;
+        let text = self.drafted(&work, &kind, request, block.as_deref())?;
+        let root = roots::create_text(&mut state.store, path, &kind, None, &name, text)?;
         let addition = uuid()?;
         let id = root.id().to_owned();
-        keep_undo(&mut state.store, &work, &addition, &id, (None, &text))?;
+        let written = (None, root.source());
+        keep_undo(&mut state.store, &work, &addition, &id, written)?;
         let saved = alias(request).unwrap_or(&name).to_owned();
         let ids = (addition.as_str(), id.as_str());
         let mut entry = Entry::of(&request.source, ids, (String::new(), saved), None);
@@ -448,7 +477,7 @@ impl Engine {
         // Only what stands under a field of the sheet or a heading of the kit: a footnote under a
         // heading of her own is her text, and stays where she wrote it.
         let kept_under: Vec<String> = root
-            .view(self.root_types_for(&path))
+            .view(&self.root_types_for(&path))
             .fields
             .into_iter()
             .map(|row| row.field.label)
@@ -471,7 +500,7 @@ impl Engine {
                     label: fact.label,
                     quoted: fact.quoted,
                     source: words,
-                    draft: node.is_some_and(|node| !node.published()),
+                    draft: node.is_some_and(|node| !node.firm),
                     document: node.map(|node| node.id.clone()),
                     from_ai: !ai_note.is_empty() && fact.tail.contains(&ai_note),
                 })

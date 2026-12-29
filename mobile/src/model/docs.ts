@@ -130,6 +130,8 @@ export interface DecisionCard {
 }
 
 export interface ZeedModel {
+  /** Not a narrative: its headings and people are a reader's. */
+  readonly free: boolean;
   readonly eyebrow: string | null;
   readonly title: string | null;
   readonly premise: readonly { text: string; root: string | null }[];
@@ -145,8 +147,9 @@ export interface ZeedModel {
   readonly notes: readonly Block[];
 }
 
-function personCard(person: ZeedPersonView): PersonCard {
-  const parts = [person.wants, person.fears].filter((saying): saying is NonNullable<typeof person.wants> => saying !== null);
+function personCard(person: ZeedPersonView, reader: boolean): PersonCard {
+  // Of a reader, what they already know comes first.
+  const parts = (reader ? [person.fears, person.wants] : [person.wants, person.fears]).filter((saying): saying is NonNullable<typeof person.wants> => saying !== null);
   return {
     blockId: person.blockId,
     initials: initialsOf(person.name),
@@ -172,17 +175,20 @@ function decisionCard(decision: ZeedDecisionView, index: number, year: number): 
   };
 }
 
-export function zeedModel(zeed: ZeedView, savedAt: number, now: number): ZeedModel {
+/** A question to answer and protagonists are a narrative's (the Mac's rule): another species says what it is about, what a reader
+ * takes away and who it is for. `free` carries the work's title then. */
+export function zeedModel(zeed: ZeedView, savedAt: number, now: number, free?: { readonly title: string }): ZeedModel {
   const year = calendarOf(now).year;
   const links = zeed.links;
   return {
-    eyebrow: zeed.label,
-    title: zeed.title,
+    free: Boolean(free),
+    eyebrow: zeed.label ?? (free ? es.freeZeed.premise : null),
+    title: zeed.title ?? (free?.title || null),
     premise: zeed.premise,
     question: zeed.question?.text ?? null,
     answered: zeed.question?.answered ?? null,
-    peopleHeading: zeed.peopleHeading ?? es.zeedView.people,
-    people: zeed.people.map(personCard),
+    peopleHeading: free ? es.freeZeed.audience : (zeed.peopleHeading ?? es.zeedView.people),
+    people: zeed.people.map((person) => personCard(person, Boolean(free))),
     swap: zeed.swap?.text ?? null,
     decisionsCount: decisionCount(zeed.decisions),
     decisions: zeed.decisions.map((decision, index) => decisionCard(decision, index, year)),
@@ -342,6 +348,8 @@ export function guideModel(guide: GuideView, author: string, savedAt: number, no
 // ── Dónde estamos ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export interface WhereModel {
+  /** The work comes out together: «La obra» is one bar, counted month by month (LibreDonde). */
+  readonly together: boolean;
   readonly lastClose: string;
   /** «Martes 15 de diciembre» on a tablet, «Martes 15» on a phone. */
   readonly heading: string;
@@ -362,6 +370,8 @@ export interface WhereModel {
     readonly value: number;
     readonly total: number;
     readonly progressLabel: string;
+    /** «7 de 14 temas aprobados · 3 este mes». */
+    readonly tally: string;
     readonly week: string | null;
     readonly pace: string | null;
   } | null;
@@ -395,7 +405,9 @@ export function whereModel(view: WhereWeAreView, unitKind: Parameters<typeof whe
   const part = view.todayPart;
   const weekday = es.when.weekdays[view.today.weekday] ?? '';
   const capital = (text: string): string => `${text.charAt(0).toLocaleUpperCase('es')}${text.slice(1)}`;
+  const month = view.week && view.week.parts > 0 ? `${view.week.parts} ${copy.month.toLocaleLowerCase('es')}` : null;
   return {
+    together: view.together,
     lastClose: lastCloseLine(view.lastClose),
     heading: headingDay(view.today),
     headingShort: `${capital(weekday)} ${view.today.day}`,
@@ -405,11 +417,12 @@ export function whereModel(view: WhereWeAreView, unitKind: Parameters<typeof whe
           heading: season.whole ?? workTitle,
           meta: seasonMeta(season),
           stops: season.stops.map((stop, at) => ({ id: stop.branchId, number: stop.number, shape: STOP_SHAPE[stop.state], reached: at > 0 && stop.state !== 'ahead' })),
-          published: publishedLine(season, unit),
+          published: publishedLine(season, unit, view.together),
+          tally: [publishedLine(season, unit, view.together), month].filter(Boolean).join(' · '),
           outlineId: season.outlineId,
           value: season.published,
           total: season.total,
-          progressLabel: progressLabel(unit),
+          progressLabel: progressLabel(unit, view.together),
           week: view.week ? weekLine(view.week, unit) : null,
           pace: view.forecast ? forecastLine(view.forecast) : null,
         }

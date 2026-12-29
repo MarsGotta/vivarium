@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use vivarium_core::{Contested, JoinSide, Joined, compare_texts, join_texts};
+use vivarium_core::{Contested, JoinSide, Joined};
 
 use super::{ConflictView, SyncChoice, is_text};
 use crate::store::{self, Directory, hash};
@@ -32,10 +32,12 @@ impl Waiting {
         let mac = kept(&held.mac_hash);
         let base = kept(&held.base_hash);
         let joined = match (mac.as_deref().and_then(text_of), text_of(&mine)) {
-            (Some(mac), Some(mine)) => Some(match base.as_deref().and_then(text_of) {
-                Some(base) => join_texts(base, mac, mine),
-                None => compare_texts(mac, mine),
-            }),
+            (Some(mac), Some(mine)) => Some(super::deciding::joined(
+                &held.path,
+                base.as_deref().and_then(text_of),
+                mac,
+                mine,
+            )),
             _ => None,
         };
         Some(Self {

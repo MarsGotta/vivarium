@@ -56,7 +56,8 @@ test('scene-undo-2 · the scene button does nothing when a break already follows
   await eventually(() => markers(space), (count) => count === 2, { timeout: 12_000 });
   await sleep(500);
   const before = text(space, PART_2);
-  await page(browser, 'caret', 0, 'end');
+  // The first block is now the marker of the first scene, and the paragraph is the second.
+  await page(browser, 'caret', 1, 'end');
   await newScene(browser);
   await sleep(1500);
   assert.equal(text(space, PART_2), before, 'a second break was not written');

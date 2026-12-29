@@ -344,8 +344,13 @@ pub struct BranchNode {
     /// How a line names it in short, «8 · Aida (III)», «Víspera · Kelly»: a numbered branch with no title of its own
     /// goes with the label of the branch it sits in.
     pub short: String,
+    /// The same with less room, «8 (III)»: numbers where the levels have them.
+    pub code: String,
     /// What the row says about it.
     pub status: Option<NodeStatus>,
+    /// Whether what it says is settled, so that its facts are firm: published, or approved where the
+    /// work comes out together.
+    pub firm: bool,
     /// Whether it holds other branches.
     pub container: bool,
     /// A draft leaf that can be reordered.
@@ -531,6 +536,12 @@ pub struct WorkView {
     pub story_time: bool,
     /// What the menu that inserts a block says and does in a branch, when the kit says it.
     pub insert: Option<InsertWords>,
+    /// Whether only its text goes out when it is published; else all but lists of tasks, views and forms.
+    pub text_only: bool,
+    /// Whether it comes out in installments, each published on its own; else together, each text approved.
+    pub installments: bool,
+    /// The states in which a text's facts are firm here.
+    pub firm_statuses: Vec<BranchStatus>,
     /// Its branches in tree order.
     pub nodes: Vec<BranchNode>,
     /// The branches the author archived, newest first.
@@ -675,6 +686,11 @@ pub enum RichBlock {
         /// Its text.
         runs: Vec<Run>,
     },
+    /// A stanza of verse: its text holds a newline between one line and the next.
+    Verse {
+        /// Its text.
+        runs: Vec<Run>,
+    },
     /// A heading.
     Heading {
         /// Its level, 1 to 6.
@@ -724,7 +740,7 @@ pub enum RichBlock {
 }
 
 /// One block of a branch's prose.
-#[derive(Debug, Clone, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
@@ -982,6 +998,8 @@ pub struct CopyReceipt {
     pub recorded: bool,
     /// The blocks that stay in Vivarium and were not copied, by kind.
     pub left: Vec<LeftBlock>,
+    /// Whether all of them do go in the HTML and the PDF.
+    pub in_files: bool,
 }
 
 /// The blocks of one kind the copy for publishing left out.
@@ -1414,6 +1432,10 @@ pub struct RootType {
     #[serde(default, skip_serializing)]
     #[ts(skip)]
     pub(crate) notebook: bool,
+    /// Whether the kind is kept for the roots of it, and never offered for a new one.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(optional, as = "Option<bool>")]
+    pub unlisted: bool,
     /// The OKF type name.
     pub id: String,
     /// Singular and plural labels shown in the app.
@@ -1495,6 +1517,18 @@ pub struct RootField {
     #[serde(default, skip_serializing)]
     #[ts(skip)]
     pub(crate) words: Vec<String>,
+    /// The name of the property this field is read as; its label when the kit names none.
+    #[serde(default)]
+    pub(crate) property: Option<String>,
+    /// How the field was written before properties, when it is not plain words: «knowers»,
+    /// «unaware», «members», «uses» or «label».
+    #[serde(default, skip_serializing)]
+    #[ts(skip)]
+    pub(crate) old: Option<String>,
+    /// What the property holds, when the way the field is written does not say it.
+    #[serde(default, skip_serializing)]
+    #[ts(skip)]
+    pub(crate) holds: Option<String>,
 }
 
 /// A kind of document a root field can refer to.
@@ -1712,6 +1746,16 @@ pub struct RootEdits {
     pub confirm: Option<bool>,
 }
 
+impl RootEdits {
+    /// Whether there is anything to save.
+    pub(crate) fn says_something(&self) -> bool {
+        self.blocks.is_some()
+            || !self.fields.is_empty()
+            || !self.records.is_empty()
+            || !self.aliases.is_empty()
+    }
+}
+
 /// The published branch and proposals displayed in its cycle close.
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -1745,6 +1789,22 @@ pub enum CloseKind {
     Practice,
     /// What a character moves in the part, written in the part's own front matter.
     Function,
+    /// Someone who finds something out in the part, written in that root's «Quién lo sabe».
+    Discovery,
+}
+
+/// Who finds out what a discovery proposal is about, and how far.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct FoundOut {
+    /// As the root's header writes the person: a path from the root, or `reader`.
+    pub who: String,
+    /// The person's name; none for who reads.
+    pub name: Option<String>,
+    /// Whether they know it now, rather than only suspect it.
+    pub knows: bool,
+    /// The note that links the sentence to the part.
+    pub note: String,
 }
 
 /// An exact edit proposed for the author to decide.
@@ -1778,6 +1838,12 @@ pub struct CloseProposal {
     /// For a plan proposal, what is still left to decide, as the card shows it.
     #[serde(default)]
     pub note: Option<String>,
+    /// For a discovery proposal, who finds it out.
+    #[serde(default)]
+    pub found: Option<FoundOut>,
+    /// The AI whose run proposed it, as its conversations name it; none in a close that did not keep it.
+    #[serde(default)]
+    pub by: Option<String>,
 }
 
 /// Which of the two voices a change moves.
@@ -1864,6 +1930,9 @@ pub struct VoicePlace {
     pub label: String,
     /// Whether it is published.
     pub published: bool,
+    /// The gender of its level's noun, when it is not published and is firm: approved, in a work
+    /// that comes out together.
+    pub approved: Option<crate::payload::Gender>,
     /// Set when the part no longer says the passage and the author has not chosen to keep it.
     pub moved: Option<VoiceMoved>,
 }
@@ -2286,4 +2355,125 @@ pub enum CloseDecision {
         /// The author's reason in their own words, if provided.
         reason: Option<String>,
     },
+}
+
+/// A text that says something else since the work was published.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct BookChange {
+    pub id: String,
+    pub name: String,
+    /// What is different, paragraph by paragraph; none when no version keeps what was published.
+    pub passages: Option<Vec<crate::OutsidePassage>>,
+}
+
+/// What publishing a whole work would take and leave (P27).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct BookSummary {
+    pub title: String,
+    /// Who wrote it, when the space says its name.
+    pub author: Option<String>,
+    /// What a text of the work is called, one and many, and whether it says «el» or «la».
+    pub noun: String,
+    pub plural: String,
+    pub gender: Gender,
+    pub installments: bool,
+    /// Each group at the top with how many of its texts are finished.
+    pub groups: Vec<BookGroup>,
+    /// The texts that are approved, or published where the work comes out in installments.
+    pub done: u32,
+    pub total: u32,
+    /// The texts with something written that would go out, and those of them still in draft.
+    pub written: u32,
+    pub drafts: u32,
+    pub tables: u32,
+    pub pictures: u32,
+    pub charts: u32,
+    /// The blocks marked «Solo para mí», and the comments still open: they stay.
+    pub only_me: u32,
+    pub comments: u32,
+    /// The day it was last marked as published, and the texts that say something else since.
+    pub published_on: Option<String>,
+    pub changed: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize, TS)]
+pub struct BookGroup {
+    pub name: String,
+    pub done: u32,
+    pub total: u32,
+}
+
+/// What the author chose to take.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize, TS)]
+pub struct BookChoice {
+    /// Everything written, and not only what is finished.
+    pub all: bool,
+    pub front: bool,
+    pub index: bool,
+    pub tables: bool,
+    /// «De dónde sale cada cita»: the material quoted, listed at the end.
+    #[serde(default)]
+    pub sources: bool,
+}
+
+/// Why a file of the work could not be saved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum BookWhy {
+    /// A file Vivarium did not make has that name.
+    Taken,
+    /// There is no room left.
+    Full,
+    /// The folder does not let it be written.
+    Denied,
+    Other,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize, TS)]
+pub struct BookFailure {
+    pub name: String,
+    pub why: BookWhy,
+}
+
+/// What saving the work came to; no folder when none is chosen yet.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct BookReceipt {
+    pub folder: Option<String>,
+    pub files: Vec<String>,
+    pub failed: Vec<BookFailure>,
+    /// The pictures the texts show that the files could not take.
+    pub pictures_left: u32,
+}
+
+/// E162 · what the words of a moment are understood to say, shown before they are saved.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase", tag = "kind")]
+pub enum Understanding {
+    /// A day, month, year, century or span, with whether it is only rough.
+    Date {
+        from: DatePart,
+        to: DatePart,
+        approximate: bool,
+        /// How a year before the era is written, «a. C.».
+        era: String,
+        /// A whole stretch of time was named, a century, rather than a date in it.
+        epoch: bool,
+    },
+    /// The story's own time, «día 3», which the Chronology already places.
+    Story,
+    /// Not understood: kept as text, and left out of the Chronology.
+    Text,
+}
+
+/// As much of a date as was said.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct DatePart {
+    pub year: Option<u32>,
+    pub before_era: bool,
+    pub month: Option<u8>,
+    pub day: Option<u8>,
 }

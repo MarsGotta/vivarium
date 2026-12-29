@@ -42,14 +42,12 @@ function compare(app, drawing, description) {
 }
 
 for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
-  test(`map-edit-7 · the panel of a line and the panel of its words match the drawings in ${appearance}`, async () => {
+  test(`map-edit-7 · the panel of a line matches its drawing, and a new line asks with the dialog of the roots in ${appearance}`, async () => {
     const renderer = await artboardRenderer();
     try {
       const line = (await renderer.render(`${prefix}MapaLinea`)).page;
-      const states = (await renderer.render(`${prefix}EstadosMapaLineas`, { height: 1700 })).page;
       const drawnLine = await line.evaluate(measure, 'aside[aria-label="Línea seleccionada"]');
-      const drawnWords = await states.evaluate(measure, '[role="dialog"][aria-label^="Vincular Casa de Nora"]');
-      assert.ok(drawnLine && drawnWords, 'the drawings hold both panels');
+      assert.ok(drawnLine, 'the drawing holds the panel');
       await inMaps(async (browser) => {
         await sizeViewport(browser, 1440, 900);
         await openMap(browser);
@@ -72,8 +70,8 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
           document.dispatchEvent(new PointerEvent('pointermove', init('Iris')));
           document.dispatchEvent(new PointerEvent('pointerup', init('Iris')));
         });
-        await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-map-link .link'))), Boolean, { message: 'the panel of the words' });
-        compare(await browser.execute(measure, 'vv-map-link .link'), drawnWords, 'The panel of the words of a new line');
+        // The words of a new line are asked by the dialog of MenusRaices, the same as on a root's page (P6).
+        await eventually(() => browser.execute(() => document.querySelector('vv-map-link vv-connect-dialog ki-dialog')?.getAttribute('heading') ?? document.querySelector('vv-map-link ki-dialog')?.heading), (heading) => heading === 'Conectar dos raíces', { message: 'the dialog of the words' });
       }, { appearance });
     } finally {
       await renderer.close();

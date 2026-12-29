@@ -18,8 +18,6 @@ vv-doc-guide-view .bar-icon {
 
 vv-doc-guide-view .reminder {
   margin-left: auto;
-  /* The Vista · Texto control stands at the far end of this line. */
-  padding-right: 152px;
 }
 
 vv-doc-guide-view h1.dg-title {

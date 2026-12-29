@@ -14,8 +14,10 @@ use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 
 use super::chat::ChatStage;
+use super::claude::one_turn::TURN_TIMEOUT;
 use super::claude::{ChatOutput, TOKEN, executable, process};
-use crate::ai::pulse::Pulse;
+use crate::ai::pulse::{Pulse, working};
+use crate::ai::record::Fault;
 use crate::payload::{CodexStatus, ReviewStage};
 
 const STATUS_TIMEOUT: Duration = Duration::from_secs(10);
@@ -36,7 +38,7 @@ impl Codex {
         *self.path.blocking_lock() = Some(folder.as_os_str().to_owned());
     }
 
-    async fn command(&self, stop: &CancellationToken) -> io::Result<Command> {
+    pub(super) async fn command(&self, stop: &CancellationToken) -> io::Result<Command> {
         let mut path = self.path.lock().await;
         if let Some(cached) = path.as_deref()
             && let Some(program) = executable(cached, "codex")
@@ -139,6 +141,18 @@ impl Codex {
         address: SocketAddr,
         token: &str,
         prompt: &str,
+        flags: (&[String], Option<&str>),
+        stop: &CancellationToken,
+    ) -> ReviewStage {
+        let run = self.checked(address, token, prompt, flags, stop);
+        super::record::timed("codex", "task", run).await
+    }
+
+    async fn checked(
+        &self,
+        address: SocketAddr,
+        token: &str,
+        prompt: &str,
         (tuning, instructions): (&[String], Option<&str>),
         stop: &CancellationToken,
     ) -> ReviewStage {
@@ -169,6 +183,62 @@ impl Codex {
 }
 
 impl Codex {
+    /// One turn with no tool server: the same isolated launch, told the shape of its answer. `None` when
+    /// it did not end well; what it says is untrusted.
+    pub(in crate::ai) async fn one_turn(
+        &self,
+        (prompt, schema): (&str, &Value),
+        tuning: &[String],
+        stop: &CancellationToken,
+        fault: &mut Fault,
+    ) -> Option<Value> {
+        let disable = self.disabled_features(stop).await?;
+        let directory = tempfile::Builder::new()
+            .prefix("vivarium-one-turn-")
+            .tempdir_in("/private/tmp")
+            .ok()?;
+        let shape = directory.path().join("schema.json");
+        std::fs::write(&shape, strict(schema.clone()).to_string()).ok()?;
+        let mut command = self.command(stop).await.ok()?;
+        command.current_dir(directory.path());
+        let last = ["--output-schema".to_owned(), shape.to_str()?.to_owned()];
+        command.args(launch(&disable, tuning, last));
+        let mut child = start(command, prompt.to_owned(), stop).await?;
+        let answer = tokio::select! {
+            biased;
+            () = stop.cancelled() => None,
+            () = tokio::time::sleep(TURN_TIMEOUT) => {
+                fault.kind = "timeout";
+                None
+            }
+            answer = self.last_said(&mut child, fault) => answer,
+        };
+        if answer.is_none() {
+            process::terminate(&mut child).await;
+            fault.exit = child.try_wait().ok().flatten().and_then(|exit| exit.code());
+        }
+        serde_json::from_str(&answer?).ok()
+    }
+
+    /// The last message of a turn that ended well.
+    async fn last_said(&self, child: &mut Child, fault: &mut Fault) -> Option<String> {
+        let mut said = String::new();
+        let stage = converse(child, &self.pulse, |output| match output {
+            ChatOutput::Text(text) if text != "\n\n" => text.clone_into(&mut said),
+            _ => {}
+        })
+        .await;
+        if stage == ChatStage::Disconnected {
+            self.expired.store(true, Ordering::Release);
+        }
+        fault.kind = match stage {
+            ChatStage::UsageLimit => "limit",
+            ChatStage::Disconnected => "signed-out",
+            _ => fault.kind,
+        };
+        (stage == ChatStage::Done).then_some(said)
+    }
+
     /// One conversation turn, with the same restrictions as a review: read-only, only Vivarium's
     /// tools, no web, no user config. What it answers is untrusted text for the chat to show.
     pub(in crate::ai) async fn chat(
@@ -230,9 +300,10 @@ async fn converse(
         return ChatStage::Error;
     };
     let mut lines = BufReader::new(stdout).lines();
-    let mut heard = Heard::default();
-    while let Ok(Some(line)) = pulse.over(false, lines.next_line()).await {
+    let (mut heard, mut thinking) = (Heard::default(), false);
+    while let Some(Ok(Some(line))) = pulse.over(thinking, lines.next_line()).await {
         let event: Value = serde_json::from_str(&line).unwrap_or_default();
+        thinking = working(&event, thinking);
         if let Some(stage) = hear(&event, &mut heard, &mut report) {
             return stage;
         }
@@ -255,6 +326,7 @@ struct Heard {
 
 impl Heard {
     fn note(&mut self, message: &Value) {
+        crate::ai::record::agent_error("codex", message.as_str().unwrap_or_default());
         self.limited |= usage_limit(message);
         self.expired |= expired_session(message);
     }
@@ -436,16 +508,33 @@ const BOX_KEYS: [&str; 3] = [
 const TOOL_TIMEOUT: u32 = 180;
 
 /// Vivarium's tool server as the one MCP server of a run.
-fn vivarium_server(address: SocketAddr) -> String {
+pub(crate) fn vivarium_server(address: SocketAddr) -> String {
     format!(
         r#"mcp_servers={{vivarium={{url="http://{address}{}",required=true,bearer_token_env_var="{TOKEN}",default_tools_approval_mode="approve",tool_timeout_sec={TOOL_TIMEOUT}}}}}"#,
         super::server::PATH,
     )
 }
 
+/// The launch of the app server, only to list the models: the login and its storage as a run has them.
+pub(super) fn list_command(mut command: Command) -> Command {
+    command.args([
+        "app-server",
+        "-c",
+        "forced_login_method=chatgpt",
+        "-c",
+        AUTH_STORE,
+    ]);
+    command
+}
+
 /// The launch, with the model flags of the task's duty. The prompt is read from stdin (`-`), so that
 /// nothing of the author's, neither her message nor the layer, is on the command line for `ps` to show.
 fn arguments(mcp: &str, disable: &[String], tuning: &[String]) -> Vec<String> {
+    launch(disable, tuning, ["-c".to_owned(), mcp.to_owned()])
+}
+
+/// The isolated launch, with `last` as what the run is given: Vivarium's tools, or the shape of an answer.
+fn launch(disable: &[String], tuning: &[String], last: [String; 2]) -> Vec<String> {
     let mut arguments: Vec<String> = [
         "exec",
         "--ignore-user-config",
@@ -478,12 +567,8 @@ fn arguments(mcp: &str, disable: &[String], tuning: &[String]) -> Vec<String> {
         arguments.extend(["--disable".to_owned(), feature.clone()]);
     }
     arguments.extend(tuning.iter().cloned());
-    arguments.extend([
-        "-c".to_owned(),
-        mcp.to_owned(),
-        "--".to_owned(),
-        "-".to_owned(),
-    ]);
+    arguments.extend(last);
+    arguments.extend(["--".to_owned(), "-".to_owned()]);
     arguments
 }
 
@@ -507,10 +592,35 @@ fn stdin_text(prompt: &str, layer: Option<&str>) -> String {
     }
 }
 
+/// The schema as the strict form of Codex takes it: every object closed, and asking for all it names.
+fn strict(mut schema: Value) -> Value {
+    match &mut schema {
+        Value::Object(object) => {
+            for value in object.values_mut() {
+                *value = strict(value.take());
+            }
+            if let Some(Value::Object(properties)) = object.get("properties") {
+                let named: Vec<Value> = properties.keys().cloned().map(Value::from).collect();
+                object.insert("required".to_owned(), named.into());
+                object.insert("additionalProperties".to_owned(), false.into());
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                *item = strict(item.take());
+            }
+        }
+        _ => {}
+    }
+    schema
+}
+
 /// Starts the child with `stdin` given to it and its output piped; none when it cannot be started or fed.
 async fn start(mut command: Command, stdin: String, stop: &CancellationToken) -> Option<Child> {
+    command.stderr(Stdio::piped());
     let mut child =
         process::spawn(command.stdin(Stdio::piped()).stdout(Stdio::piped()), stop).ok()?;
+    super::record::overhear("codex", child.stderr.take());
     if feed(&mut child, stdin).is_err() {
         process::terminate(&mut child).await;
         return None;
@@ -557,9 +667,10 @@ async fn finish(child: &mut Child, pulse: &Pulse) -> ReviewStage {
         return ReviewStage::Error;
     };
     let mut lines = BufReader::new(stdout).lines();
-    let mut heard = Heard::default();
-    while let Ok(Some(line)) = pulse.over(false, lines.next_line()).await {
+    let (mut heard, mut thinking) = (Heard::default(), false);
+    while let Some(Ok(Some(line))) = pulse.over(thinking, lines.next_line()).await {
         let event: Value = serde_json::from_str(&line).unwrap_or_default();
+        thinking = working(&event, thinking);
         match event["type"].as_str() {
             Some("turn.completed") => heard.completed = true,
             Some("error") => heard.note(&event["message"]),

@@ -41,7 +41,7 @@ impl MacLink {
     }
 }
 
-fn decoded<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, MobileError> {
+pub(crate) fn decoded<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, MobileError> {
     serde_json::from_str(text).map_err(|error| MobileError::Failed {
         detail: error.to_string(),
     })

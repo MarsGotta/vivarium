@@ -1,6 +1,6 @@
 import { afterEveryRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, linkedSignal, output, resource, signal } from '@angular/core';
 import { es, fill } from '../../copy/es';
-import type { MapGroup, Timeline, TimelineEvent, TimelineThread } from '../../engine/bindings';
+import type { MapGroup, MentionRow, Timeline, TimelineEvent, TimelineThread, TimeScale } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import { timelineLayout } from '../../rules/timeline';
 import { dayLayout, rangeText } from '../../rules/timeline-days';
@@ -13,6 +13,7 @@ import { TimelineCanvas } from './canvas';
 import { TimelineDays } from './days';
 import { TimelineDetail } from './detail';
 import { TimelineEmpty } from './empty';
+import { TimelineMonths } from './months';
 import type { Arrangement, DrawnTimeline, Selection } from './selection';
 
 /** What the chronology had chosen when the author left it. */
@@ -20,13 +21,14 @@ interface Left {
   readonly mode: 'story' | 'telling';
   readonly group: string | null;
   readonly selection: Selection | null;
+  readonly scale: TimeScale | null;
 }
 
 /** Cronología: the story's events in the order they happen, the parts in the order they are told, and the threads the story opens. */
 @Component({
   selector: 'vv-timeline',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TimelineBar, TimelineCanvas, TimelineCards, TimelineDays, TimelineDetail, TimelineEmpty],
+  imports: [TimelineBar, TimelineCanvas, TimelineCards, TimelineDays, TimelineDetail, TimelineEmpty, TimelineMonths],
   providers: [PartNotesStore],
   templateUrl: './timeline.html',
   styleUrl: './timeline.css',
@@ -38,6 +40,8 @@ export class WorkTimeline {
   readonly openRoot = output<string>();
   readonly openPart = output<string>();
   readonly scopeChanged = output<string>();
+  /** A passage that names a root, chosen in its detail. */
+  readonly openMention = output<MentionRow>();
 
   private readonly engine = inject(Engine);
   private readonly notes = inject(PartNotesStore);
@@ -84,9 +88,14 @@ export class WorkTimeline {
     source: () => this.timeline.hasValue() ? this.timeline.value() : null,
     computation: (next, previous) => next ?? previous?.value ?? null,
   });
+  /** A work that tells no time of its own draws what its roots say of the months (LibreCrono). */
+  protected readonly yearly = computed(() => this.view()?.supported === false ? this.view() : null);
   /** The days of the story, or the parts in the order they are told. */
   protected readonly mode = signal<'story' | 'telling'>(this.left?.mode ?? 'story');
   protected readonly selection = signal<Selection | null>(this.left?.selection ?? null);
+  /** The scale the author set by hand; none leaves the one the dates ask for. */
+  protected readonly chosenScale = signal<TimeScale | null>(this.left?.scale ?? null);
+  protected readonly scale = computed(() => this.chosenScale() ?? this.view()?.scale ?? null);
   protected readonly announcement = signal('');
   protected readonly failed = signal(false);
   protected readonly general = computed(() => this.group() === null);
@@ -153,7 +162,7 @@ export class WorkTimeline {
   }
 
   private leave(): void {
-    this.memory.keep('timeline', { mode: this.mode(), group: this.group(), selection: this.selection() } satisfies Left);
+    this.memory.keep('timeline', { mode: this.mode(), group: this.group(), selection: this.selection(), scale: this.chosenScale() } satisfies Left);
   }
 
   protected showScope(id: string | null): void {

@@ -2,10 +2,11 @@
 // first two are the Mac's settings: shown as the Mac last said them, changed through the hub, and what she asked while the Mac is away
 // waits under its row. The other two are this device's look, kept in the space's settings by the desktop's own functions.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import type { Appearance, Font, SpellingEdit, SpellingSettings, Task } from '@engine/bindings';
 import { es } from '@ui/copy/es';
 
+import { useStep } from '../e2e/steps';
 import { useAi } from '../lib/ai-context';
 import { useHub } from '../lib/hub-context';
 import { useLook } from '../lib/look-context';
@@ -24,15 +25,15 @@ import {
   modelsNote,
   parseRoutes,
   spellingPage,
+  parseModelList,
   taskRows,
   type Option,
   type TaskRow,
 } from '../model/settings';
 import { settingsCopy as copy } from '../model/settings-copy';
 import { usePalette } from '../theme/palette';
-import { PROSE_FONT } from '../theme/vivarium-theme';
 import { Icon } from '../ui/Icon';
-import { Btn, Foot, Group, Row, Sec, prose } from '../ui/kit';
+import { Btn, Foot, Group, Row, Sec, prose, faceOf } from '../ui/kit';
 import { AppModal } from '../ui/modal';
 import { useSecondReadingSetting } from '../review/use-second-reading';
 import { Switch } from '../ui/page';
@@ -57,6 +58,7 @@ const Check = () => {
 
 interface ModelsSpace {
   macModels(): string | undefined;
+  macModelList(): string | undefined;
 }
 
 function useMacModels() {
@@ -71,8 +73,19 @@ function useMacModels() {
       return null;
     }
   }, [port]);
+  const readList = useCallback(() => {
+    try {
+      return parseModelList(port?.macModelList?.());
+    } catch {
+      return parseModelList(undefined);
+    }
+  }, [port]);
   const [routes, setRoutes] = useState(read);
-  const reload = useCallback(() => setRoutes(read()), [read]);
+  const [list, setList] = useState(readList);
+  const reload = useCallback(() => {
+    setRoutes(read());
+    setList(readList());
+  }, [read, readList]);
   const fresh = useFresh();
   useEffect(reload, [reload, ...fresh]);
   const connected = link.kind === 'connected';
@@ -92,7 +105,7 @@ function useMacModels() {
     };
   }, [connected, client, reload]);
   useEffect(() => onSent((sent) => (sent.conversationId === 'models' ? reload() : undefined)), [onSent, reload]);
-  return { routes, reload, connected, asking };
+  return { routes, list, reload, connected, asking };
 }
 
 /** Where the choice that the Mac is being told spins until the Mac has it. */
@@ -101,21 +114,29 @@ interface Telling {
   readonly value: string;
 }
 
-function ChoiceGroup({ title, options, value, onChoose, telling, testID }: { title: string; options: readonly Option[]; value: string; onChoose: (value: string) => void; telling: Telling | null; testID: string }) {
+function ChoiceGroup({ title, options, value, onChoose, telling, testID, group = testID }: { title: string; options: readonly Option[]; value: string; onChoose: (value: string) => void; telling: Telling | null; testID: string; group?: string }) {
   const end = (option: Option) => {
-    if (telling?.group === testID && telling.value === option.value) return <WaitMark waiting doing={option.label} />;
+    if (telling?.group === group && telling.value === option.value) return <WaitMark waiting doing={option.label} />;
     return option.value === value ? <Check /> : undefined;
   };
   return (
     <>
       <Sec>{title}</Sec>
-      <Group testID={testID}>
-        {options.map((option) => (
-          <Row key={option.value} title={option.label} trailing={end(option)} current={false} onPress={telling ? undefined : () => onChoose(option.value)} testID={`${testID}-${option.value || 'default'}`} />
-        ))}
-      </Group>
+      {parted(options).map((part, at) => (
+        <Group key={part[0]?.value} testID={at ? `${testID}-earlier` : testID} style={at ? { marginTop: 8 } : undefined}>
+          {part.map((option) => (
+            <Row key={option.value} title={option.label} trailing={end(option)} current={false} onPress={telling ? undefined : () => onChoose(option.value)} testID={`${group}-${option.value || 'default'}`} />
+          ))}
+        </Group>
+      ))}
     </>
   );
+}
+
+/** The options as the sheets they are drawn on: a tool's earlier versions go on one of their own. */
+function parted(options: readonly Option[]): readonly (readonly Option[])[] {
+  const at = options.findIndex((option) => option.ruled);
+  return at < 0 ? [options] : [options.slice(0, at), options.slice(at)];
 }
 
 /** The sheet of one task: the desktop's two selects as two lists, the one it holds now ticked. */
@@ -127,6 +148,7 @@ function TaskSheet({ row, onChoose, onClose }: { row: TaskRow; onChoose: (change
     const told = () => setTelling(null);
     onChoose(change).then(told, told);
   };
+  const pick = (model: string) => tell({ group: 'model', value: model }, { model });
   return (
     <AppModal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View testID="task-sheet" style={{ flex: 1, backgroundColor: p.window }}>
@@ -136,12 +158,15 @@ function TaskSheet({ row, onChoose, onClose }: { row: TaskRow; onChoose: (change
           </Text>
           <Btn small variant="quiet" label={copy.close} onPress={onClose} testID="task-sheet-close" />
         </View>
-        <View style={{ paddingHorizontal: 16 }}>
+        <ScrollView testID="task-sheet-scroll" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }}>
           <Foot style={{ marginHorizontal: 4 }}>{row.hint}</Foot>
-          <ChoiceGroup title={copy.model} options={row.models} value={row.model} onChoose={(model) => tell({ group: 'model', value: model }, { model })} telling={telling} testID="model" />
+          <ChoiceGroup title={copy.model} options={row.models.slice(0, 1)} value={row.model} onChoose={pick} telling={telling} testID="model" />
+          {row.groups.map((models) => (
+            <ChoiceGroup key={models.title} title={models.title} options={models.options} value={row.model} onChoose={pick} telling={telling} testID={`models-${models.title}`} group="model" />
+          ))}
           <ChoiceGroup title={copy.effort} options={row.efforts} value={row.effort} onChoose={(effort) => tell({ group: 'effort', value: effort }, { effort })} telling={telling} testID="effort" />
           {row.note ? <Foot>{row.note}</Foot> : null}
-        </View>
+        </ScrollView>
       </View>
     </AppModal>
   );
@@ -149,9 +174,9 @@ function TaskSheet({ row, onChoose, onClose }: { row: TaskRow; onChoose: (change
 
 export function ModelsPage({ launch }: { launch?: PageLaunch }) {
   const { standing, queue, client, refresh } = useAi();
-  const { routes, reload, connected, asking } = useMacModels();
+  const { routes, list, reload, connected, asking } = useMacModels();
   const [open, setOpen] = useState<Task | null>(null);
-  const rows = routes ? taskRows(routes, queue) : [];
+  const rows = routes ? taskRows(routes, queue, list) : [];
   const choose = useCallback(
     async (row: TaskRow, choice: ModelChoice) => {
       if (!client) return;
@@ -165,6 +190,7 @@ export function ModelsPage({ launch }: { launch?: PageLaunch }) {
     [client, refresh, reload],
   );
   useLaunchChoice(launch, rows, choose);
+  useStep('task', (task) => setOpen(task as Task), rows.length > 0);
   const shown = rows.find((row) => row.task === open) ?? null;
   // While the Mac is asked for the first time there is nothing to say of what it keeps.
   const firstAnswer = asking && routes === null;
@@ -359,8 +385,6 @@ export function AppearancePage({ launch }: { launch?: PageLaunch }) {
   );
 }
 
-const fontFace = (font: Font) => (font === 'literata' ? { fontFamily: PROSE_FONT } : font === 'georgia' ? { fontFamily: 'Georgia' } : {});
-
 export function TextPage({ launch }: { launch?: PageLaunch }) {
   const { text, chooseText, failed } = useLook();
   useLaunchOnce(launch, (value) => {
@@ -375,7 +399,7 @@ export function TextPage({ launch }: { launch?: PageLaunch }) {
           <Row
             key={font}
             title={fontLabel(font)}
-            titleStyle={fontFace(font)}
+            titleStyle={faceOf(font)}
             trailing={font === text.font ? <Check /> : undefined}
             onPress={() => chooseText({ ...text, font })}
             testID={`font-${font}`}

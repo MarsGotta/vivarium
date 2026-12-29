@@ -1,0 +1,36 @@
+<div class="main">
+  <div class="pt">
+    <header>
+      <span class="vv-ini" data-size="lg" aria-hidden="true"><ki-icon [name]="template().icon || 'file'" /></span>
+      <div class="titles">
+        <p class="vv-meta">{{ eyebrow() }}</p>
+        <h1>{{ template().title }}</h1>
+      </div>
+      <ki-icon-button id="vv-template-more" class="more" variant="quaternary" size="sm" [label]="copy.more"><ki-icon name="ellipsis" /></ki-icon-button>
+      <ki-menu anchor="vv-template-more" [label]="copy.more" (ki-select)="chose($event)">
+        <ki-menu-item value="rename">{{ copy.rename }}</ki-menu-item>
+        <ki-menu-item value="duplicate">{{ copy.duplicateMenu }}</ki-menu-item>
+        @if (store.otherTrees().length) {
+          <ki-menu-item value="copy">{{ copy.copyTo }}</ki-menu-item>
+        }
+        @if (resets()) {
+          <ki-menu-item value="reset">{{ resetLabel() }}</ki-menu-item>
+        }
+        <ki-divider />
+        <ki-menu-item value="delete">{{ copy.remove }}</ki-menu-item>
+      </ki-menu>
+    </header>
+    <h2>{{ copy.base }}</h2>
+    <p class="vv-meta">{{ copy.baseKept }}</p>
+    <div class="pt-b">
+      @for (part of copy.baseParts; track part; let at = $index) {
+        <span><ki-icon [name]="baseIcons[at] ?? 'minus'" />{{ part }}</span>
+      }
+    </div>
+    <vv-property-rows [template]="template()" />
+    <button type="button" class="vv-chip add" (click)="add()"><ki-icon name="plus" />{{ copy.addProperty }}</button>
+  </div>
+</div>
+@if (store.detail(); as property) {
+  <vv-property-detail [template]="template()" [property]="property" />
+}

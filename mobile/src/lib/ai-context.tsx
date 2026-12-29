@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { AiClient, type AiSpace, type LinkParts } from '../model/ai-client';
-import { standingOf, type Queued, type Standing } from '../model/ai';
+import { standingOf, whoAnswers, type Queued, type Standing } from '../model/ai';
 import { attemptsFor } from '../model/link';
 import { deviceName, ownKeys, useHub } from './hub-context';
 import { useSpace } from './space-context';
@@ -13,6 +13,8 @@ const RETRY_MS = 8_000;
 
 export interface Ai {
   readonly standing: Standing;
+  /** Who answers, as the whole screen's box names it. */
+  readonly who?: string;
   readonly queue: readonly Queued[];
   /** Null until a space is open. */
   readonly client: AiClient | null;
@@ -95,6 +97,6 @@ export function AiProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const value = useMemo<Ai>(() => ({ standing: standingOf(link, facts), queue, client, refresh, flush, onSent }), [link, facts, queue, client, refresh, flush, onSent]);
+  const value = useMemo<Ai>(() => ({ standing: standingOf(link, facts), who: whoAnswers(facts), queue, client, refresh, flush, onSent }), [link, facts, queue, client, refresh, flush, onSent]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

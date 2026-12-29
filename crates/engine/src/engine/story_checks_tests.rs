@@ -483,7 +483,7 @@ fn read_knowledge_at_a_scene_tells_who_knows_what_by_then() -> Test {
         .ok_or("no cartas")?;
     assert_eq!(fact["knowsByNow"], json!([]));
     assert_eq!(fact["learnsLater"][0]["name"], json!("Nora"));
-    assert_eq!(fact["unaware"], json!(["Iris"]));
+    assert_eq!(fact["notKnownBy"], json!(["Iris"]));
     assert_eq!(early["restrictedNicknames"][0]["alias"], json!("Ris"));
     let late = ask(
         &run,

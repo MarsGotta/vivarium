@@ -36,7 +36,7 @@ export class VoiceProposalPage {
   });
 
   protected open(item: VoicePending, quote: VoiceQuote): void {
-    const place = { workId: item.workId, branchId: item.branchId, label: item.place, published: false, moved: null };
+    const place = { workId: item.workId, branchId: item.branchId, label: item.place, published: false, approved: null, moved: null };
     void this.sentences.go(place, quote.quote);
   }
 

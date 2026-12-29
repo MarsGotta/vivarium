@@ -4,9 +4,10 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import type { AdditionAs, AdditionRoot, RootCatalogue, RootType } from '@engine/bindings';
 import { addToRoot as copy } from '../../../ui/src/copy/add-to-root';
 import { agree, fill } from '../../../ui/src/copy/es';
-import { choices, isName, matching, proposed, type KeepChoice } from '../../../ui/src/rules/add-to-root';
+import { choices, isName, knowersAt, matching, movesLine, proposed, reachedChange, type KeepChoice } from '../../../ui/src/rules/add-to-root';
 
 import { review as words } from '../model/copy';
+import { useSpace } from '../lib/space-context';
 import { SearchField } from '../screens/Roots';
 import { usePalette, withAlpha } from '../theme/palette';
 import { Icon } from '../ui/Icon';
@@ -16,6 +17,7 @@ import { Btn, Card, Foot, Group, IconButton, Row, Sec } from '../ui/kit';
 import type { Gender } from '@engine/bindings';
 import { PhoneSheet } from './frame';
 import type { AdditionController, Asked } from './use-addition';
+import { ByFirstLine } from '../ui/first-line';
 
 interface StepProps {
   readonly ctl: AdditionController;
@@ -44,7 +46,9 @@ function Radio({ on, label, help, onPress, testID }: { on: boolean; label: strin
   const p = usePalette();
   return (
     <Pressable testID={testID} accessibilityRole="radio" accessibilityLabel={help ? `${label}. ${help}` : label} accessibilityState={{ checked: on }} onPress={onPress} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 48, paddingHorizontal: 16, paddingVertical: 10 }}>
-      <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: on ? 7 : 1.5, borderColor: on ? p.moss : p.line2, backgroundColor: p.raised }} />
+      <ByFirstLine line={22}>
+        <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: on ? 7 : 1.5, borderColor: on ? p.moss : p.line2, backgroundColor: p.raised }} />
+      </ByFirstLine>
       <View style={{ flex: 1 }}>
         <Text style={{ fontSize: 16, color: p.ink }}>{label}</Text>
         {help ? <Text style={{ fontSize: 13, color: p.ink3 }}>{help}</Text> : null}
@@ -132,22 +136,26 @@ const lastField = new Map<string, string>();
 
 /** What she has chosen in the second step, with the desktop's proposals to start from. */
 function useKeep(asked: Asked & { step: { name: 'keep' } }) {
-  const { root, target } = asked.step;
+  const { root, target, at } = asked.step;
+  const knowers = knowersAt(target.knowers, at);
   const said = asked.source.words;
   const offered = choices(target, said, false);
   const fields = target.fields;
-  const named = target.knowers.find((one) => [one.name, ...one.aliases, one.name.split(' ')[0] ?? ''].some((name) => name && said.includes(name)));
+  const named = knowers.find((one) => [one.name, ...one.aliases, one.name.split(' ')[0] ?? ''].some((name) => name && said.includes(name)));
   const [choice, setChoice] = useState<KeepChoice>(proposed(offered, false));
   // The one used last for this type, else the first that says nothing yet.
   const [field, setField] = useState((fields.find((one) => one.key === lastField.get(root.typeId)) ?? fields.find((one) => !one.value) ?? fields[0])?.key ?? '');
-  const [who, setWho] = useState((named ?? target.knowers[0])?.id ?? '');
+  const [who, setWho] = useState((named ?? knowers[0])?.id ?? '');
   const [suspects, setSuspects] = useState(false);
   const [text, setText] = useState(said);
   const keep = (): AdditionAs =>
     choice === 'learns' ? { kind: 'learns', who, suspects } : choice === 'field' ? { kind: 'field', key: field } : { kind: choice };
   /** The words as they are, unless she summed them up as a fact of the sheet. */
   const kept = () => (choice === 'field' ? text.trim() : said);
-  return { offered, fields, choice, setChoice, field, setField, who, setWho, suspects, setSuspects, text, setText, keep, kept, root, target };
+  /** «Lo tenías previsto en … Pasa a …», and the moment that is kept when it happens here. */
+  const moves = movesLine(at, root.id, who, suspects);
+  const reached = () => (choice === 'learns' ? reachedChange(at, root.id, { who, suspects, quote: said }) : null);
+  return { offered, fields, choice, setChoice, field, setField, who, setWho, suspects, setSuspects, text, setText, keep, kept, moves, reached, knowers, root };
 }
 
 type KeepState = ReturnType<typeof useKeep>;
@@ -158,26 +166,41 @@ function KeepOptions({ state }: { state: KeepState }) {
   }
   return (
     <>
-      <Picker label={copy.who} value={state.who} options={state.target.knowers.map((one) => ({ id: one.id, label: one.name }))} onPick={state.setWho} testID="add-who" />
+      <Picker label={copy.who} value={state.who} options={state.knowers.map((one) => ({ id: one.id, label: one.name }))} onPick={state.setWho} testID="add-who" />
       <Picker label={copy.certainty} value={state.suspects ? 'suspects' : 'knows'} options={[{ id: 'knows', label: copy.knows }, { id: 'suspects', label: copy.suspects }]} onPick={(id) => state.setSuspects(id === 'suspects')} testID="add-certainty" />
     </>
   );
 }
 
-function sourceLine({ options }: Asked, gender: Gender): string {
+/** Whether the work open here comes out together, where a text is approved and not published. */
+function useTogether(): boolean {
+  const { reading, current } = useSpace();
+  return current ? reading?.views[current.id]?.installments === false : false;
+}
+
+/** What is said of where the words come from, as the work's release has it. */
+function sourceWords(draft: boolean, together: boolean) {
+  if (draft) return together ? copy.fromDraftTogether : copy.fromDraft;
+  return together ? copy.fromApproved : copy.fromPublished;
+}
+
+function sourceLine({ options }: Asked, gender: Gender, together: boolean): string {
   if (!options.source) return '';
-  return fill(agree(options.draft ? copy.fromDraft : copy.fromPublished, gender), { label: options.source });
+  return fill(agree(sourceWords(options.draft, together), gender), { label: options.source });
 }
 
 function Keep({ ctl, asked, gender }: StepProps & { asked: Asked & { step: { name: 'keep' } } }) {
   const state = useKeep(asked);
+  const together = useTogether();
   const labels = labelsOf(asked);
   const { choice, root } = state;
   if (asked.conflict) return <Taken ctl={ctl} asked={asked} state={state} />;
-  const foot = choice === 'learns' ? fill(copy.learnsSince, { label: asked.options.source ?? '' }) : choice === 'alias' ? '' : sourceLine(asked, gender);
+  const foot = choice === 'learns' ? state.moves || fill(copy.learnsSince, { label: asked.options.source ?? '' }) : choice === 'alias' ? '' : sourceLine(asked, gender, together);
   const add = (openIt: boolean) => {
     if (choice === 'field') lastField.set(root.typeId, state.field);
-    ctl.add(state.keep(), state.kept(), openIt);
+    const reached = state.reached();
+    if (reached) ctl.reach(reached, openIt);
+    else ctl.add(state.keep(), state.kept(), openIt);
   };
   return (
     <View testID="add-keep" style={{ flexGrow: 1, gap: 6 }}>
@@ -208,7 +231,7 @@ function Keep({ ctl, asked, gender }: StepProps & { asked: Asked & { step: { nam
 /** The sheet says something else: the two side by side, and nothing is written over without asking. */
 function Taken({ ctl, asked, state }: { ctl: AdditionController; asked: Asked; state: KeepState }) {
   const taken = asked.conflict!;
-  const [answer, setAnswer] = useState<'comment' | 'replace' | 'both'>('comment');
+  const [answer, setAnswer] = useState<'comment' | 'since' | 'replace'>('comment');
   const p = usePalette();
   const said = (title: string, value: string) => (
     <Card>
@@ -223,8 +246,10 @@ function Taken({ ctl, asked, state }: { ctl: AdditionController; asked: Asked; s
       {said(copy.inText, [state.text, asked.options.source].filter(Boolean).join(' · '))}
       <Group>
         <Radio on={answer === 'comment'} label={copy.keepSheet} onPress={() => setAnswer('comment')} testID="add-answer-comment" />
+        {taken.since ? (
+          <Radio on={answer === 'since'} label={fill(copy.changesFrom, { label: taken.since })} help={fill(copy.changesFromHelp, { value: taken.existing })} onPress={() => setAnswer('since')} testID="add-answer-since" />
+        ) : null}
         <Radio on={answer === 'replace'} label={copy.changeSheet} help={copy.changeSheetHelp} onPress={() => setAnswer('replace')} testID="add-answer-replace" />
-        <Radio on={answer === 'both'} label={copy.keepBoth} help={copy.keepBothHelp} onPress={() => setAnswer('both')} testID="add-answer-both" />
       </Group>
       <View style={{ flex: 1 }} />
       <Btn wide label={copy.next} onPress={() => (answer === 'comment' ? ctl.comment() : ctl.add(state.keep(), state.kept(), false, answer))} testID="add-next" />

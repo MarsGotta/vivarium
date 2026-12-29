@@ -16,9 +16,11 @@ import { StatusBar } from 'expo-status-bar';
 import { useMemo } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { CloudProvider } from '../lib/cloud-provider';
 import { AiProvider } from '../lib/ai-context';
 import { HubProvider } from '../lib/hub-context';
 import { LookProvider } from '../lib/look-context';
+import { RecordedErrors } from '../lib/record-boundary';
 import { SearchProvider } from '../lib/search-provider';
 import { SpaceProvider } from '../lib/space-context';
 import { SyncProvider } from '../lib/sync-context';
@@ -38,9 +40,11 @@ export default function Layout() {
   const groups = useMemo(() => [button, icon, progress, spinner].map(vivariumGroup), []);
   if (!loaded) return null;
   return (
+    <RecordedErrors>
     <SafeAreaProvider>
       <KimenThemeProvider theme={selectVivariumTheme} groups={groups}>
         <SpaceProvider>
+          <CloudProvider>
           <HubProvider>
           <SyncProvider>
           <AiProvider>
@@ -56,9 +60,11 @@ export default function Layout() {
           </AiProvider>
           </SyncProvider>
           </HubProvider>
+          </CloudProvider>
         </SpaceProvider>
       </KimenThemeProvider>
     </SafeAreaProvider>
+    </RecordedErrors>
   );
 }
 

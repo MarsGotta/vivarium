@@ -17,14 +17,14 @@ pub(super) fn card(
     work: &Directory,
     (config, types): (Option<&DecisionsConfig>, &[RootType]),
     proposal: &DecisionProposal,
-    (day, open): (&str, &[ChatProposal]),
+    ((day, by), open): ((&str, &str), &[ChatProposal]),
 ) -> Result<ChatProposal, EngineError> {
     let config = config.ok_or_else(|| refused("this work keeps no plot decisions"))?;
     let kind = types
         .iter()
         .find(|kind| kind.id == config.decision_type)
         .ok_or_else(|| refused("this work keeps no plot decisions"))?;
-    let made = crate::decisions::proposed(work, config, kind, proposal, day)?;
+    let made = crate::decisions::proposed(work, config, kind, proposal, (day, by))?;
     let phrases = phrases_of(config, &made.path, &made.text);
     if refused_before(work, config, &phrases) {
         return Err(refused(

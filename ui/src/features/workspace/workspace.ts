@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, Injector, afterNextRender, computed, effect, inject, signal, untracked, viewChild, type WritableSignal } from '@angular/core';
 import { KiIcon, KiIconButton, KiKbd } from '@kimen/angular';
 import { es } from '../../copy/es';
-import type { BranchView, PlaceKind, RevealTarget, ReviewStage } from '../../engine/bindings';
+import type { BranchView, MentionRow, PlaceKind, RevealTarget, ReviewStage } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import { BranchDialogs } from '../../state/branch-dialogs';
 import { AuthorPages } from '../../state/author-pages';
@@ -12,6 +12,7 @@ import { LayoutStore } from '../../state/layout.store';
 import { SpaceStore } from '../../state/space.store';
 import { EditorBridge } from '../../state/editor-bridge';
 import { MetricsStore } from '../../state/metrics.store';
+import { BookRequest } from '../../state/book.store';
 import { NotebookStore } from '../../state/notebook.store';
 import { ShellActions } from '../../state/shell-actions';
 import { DraftStore } from '../../state/draft.store';
@@ -33,8 +34,12 @@ import { searchJourney } from './search-journey';
 import { CommentsStore } from '../../state/comments.store';
 import { ApprovalStore } from '../../state/approval.store';
 import { ViewMemory } from '../../state/view-memory';
+import { WorkViewsStore } from '../../state/work-views.store';
 import { WorkspaceViews } from '../../state/workspace-views';
 import { leaveField, questionOpen } from '../../shared/leave-field';
+import { PLACE_OF_VIEW } from './navigator-places';
+import { TreeSettings } from '../tree-settings';
+import { TreeSettingsRequest } from '../../state/tree-settings.request';
 import { PlaceWait } from './place-wait';
 import { FocusAssistant } from '../chat';
 import { WorkMap } from '../maps';
@@ -45,6 +50,8 @@ import type { PartTarget } from '../../rules/metrics-board';
 import { NotebookPane } from '../notebook';
 import { RootDialogs, RootNameDialog, RootPane } from '../roots';
 import { AuthorPage } from './author-page';
+import { CloudFoot } from '../cloud';
+import { CloudStore } from '../../state/cloud.store';
 import { ColumnHandle } from './column-handle';
 import { ColumnsRoom } from './columns-room';
 import { RootsViews } from './roots-views';
@@ -70,11 +77,14 @@ import { WholeChat } from './whole-chat';
 const NARROW_WINDOW = '(max-width: 1199px)';
 
 /** The workspace of an open work, as SinIA draws it: title bar, navigator, editor, panel and status bar. */
+import { TemplatesStore } from '../../state/templates.store';
+import { TemplateDialogs, TemplatesPage } from '../templates';
+
 @Component({
   selector: 'vv-workspace',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [ListenStore, MetricsStore, DraftStore, ScreenHistory, WorkspaceViews, MapPanel, ViewMemory, SearchStore],
-  imports: [SearchStrip, SearchView, AddToRootHost, WholeChat, FocusAssistant, PlaceWait, AuthorPage, BranchDialog, ColumnHandle, ColumnsRoom, KiIcon, KiIconButton, KiKbd, MetricsPane, Toast, TitleBar, Navigator, EditorPane, Panel, StatusBar, ConflictDialog, PublicationDialogs, NotebookPane, RootPane, RootNameDialog, RootDialogs, WorkMap, WorkTimeline, RootsViews, WorkCalendar, CycleCloseScreen, DraftDialog, DictationPill, OutsideCard],
+  imports: [SearchStrip, SearchView, AddToRootHost, WholeChat, FocusAssistant, PlaceWait, AuthorPage, BranchDialog, ColumnHandle, ColumnsRoom, KiIcon, KiIconButton, KiKbd, MetricsPane, Toast, TitleBar, Navigator, EditorPane, Panel, StatusBar, ConflictDialog, PublicationDialogs, NotebookPane, RootPane, RootNameDialog, RootDialogs, WorkMap, WorkTimeline, RootsViews, WorkCalendar, CycleCloseScreen, DraftDialog, DictationPill, OutsideCard, TemplateDialogs, TemplatesPage, CloudFoot, TreeSettings],
   templateUrl: './workspace.html',
   styleUrl: './workspace.css',
   host: { '(document:keydown)': 'keydown($event)' },
@@ -117,11 +127,24 @@ export class Workspace {
   protected readonly drafts = inject(DraftStore);
   protected readonly chat = inject(ChatStore);
   private readonly views = inject(WorkspaceViews);
+  protected readonly workViews = inject(WorkViewsStore);
+  protected readonly seeCopy = es.navigator.see;
   protected readonly mapOpen = this.views.mapOpen;
   protected readonly mapScope = this.views.mapScope;
   protected readonly timelineOpen = this.views.timelineOpen;
   protected readonly calendarOpen = this.views.calendarOpen;
   private readonly searchOpen = this.views.searchOpen;
+  protected readonly treeSettingsOpen = this.views.treeSettingsOpen;
+  private readonly treeSettings = inject(TreeSettingsRequest);
+  /** The card asked for the settings of the work that has just opened. */
+  private readonly askedSettings = effect(() => {
+    const asked = this.treeSettings.workId();
+    if (!asked || this.store.work()?.id !== asked) return;
+    untracked(() => {
+      this.treeSettings.workId.set(null);
+      void this.openView('tree-settings');
+    });
+  });
   protected readonly timelineScope = this.views.timelineScope;
   protected readonly canonOpen = this.views.canonOpen;
   protected readonly knowledgeOpen = this.views.knowledgeOpen;
@@ -140,6 +163,23 @@ export class Workspace {
   private readonly mapRequested = effect(() => {
     if (this.store.mapRequest() && !untracked(this.mapOpen)) void this.toggleMap();
   });
+  /** «Añadir material…»: the material comes to the centre with its box asked for. */
+  private async addMaterial(): Promise<void> {
+    if (!this.canonOpen()) await this.toggleCanon();
+    this.workViews.adding.set(true);
+  }
+
+  /** «Citar en …»: back to the writing, and the quote goes where the caret was left. */
+  private readonly quoting = effect(() => {
+    const quote = this.store.quoteRequest();
+    if (!quote) return;
+    untracked(() => {
+      this.store.quoteRequest.set(null);
+      this.returnToEditor();
+      setTimeout(() => this.bridge.editor?.insertQuote(quote.words, quote.source, quote.path));
+    });
+  });
+
   /** A root's «Canon» link, or any request for the lines a name speaks, opens the canon view. */
   private readonly canonRequested = effect(() => {
     if (this.store.canonRequest() !== null && !untracked(this.canonOpen)) void this.toggleCanon();
@@ -160,8 +200,13 @@ export class Workspace {
       void this.openAsked(request);
     });
   });
+  private templatesKey(): string | null {
+    const shown = this.store.roots.templates();
+    return shown ? `templates:${shown.editing ?? ''}` : null;
+  }
+  private readonly templates = inject(TemplatesStore);
   /** Whatever opens a branch, a root or the notebook in the centre takes the place of a view that stood there. */
-  private readonly placeKey = computed(() => [this.store.current()?.id, this.store.roots.view()?.summary.id, this.store.roots.notebookOpen(), this.store.roots.draft() !== null].join('|'));
+  private readonly placeKey = computed(() => [this.store.current()?.id, this.store.roots.view()?.summary.id, this.store.roots.notebookOpen(), this.store.roots.draft() !== null, this.templatesKey()].join('|'));
   private readonly placeOpened = effect(() => {
     const key = this.placeKey();
     untracked(() => {
@@ -169,7 +214,9 @@ export class Workspace {
       if (this.chatOpen() && (this.chat.busy() || key === this.under?.key)) return;
       this.closeAuthorPages();
       // The close of the cycle of the very part that opened stays: opening the part is how it was reached.
-      if (this.viewOpen() && !this.closingCurrent()) this.closeViews();
+      // A change of levels leaves no text open: «Ajustes del árbol», where it was asked for, stays.
+      const kept = this.treeSettingsOpen() && !this.store.current();
+      if (this.viewOpen() && !this.closingCurrent() && !kept) this.closeViews();
     });
   });
   protected readonly title = computed(() => (this.authorPage() ? this.space() : this.store.work()?.title ?? ''));
@@ -182,14 +229,19 @@ export class Workspace {
     return status?.kind === 'space' ? status.folder : '';
   });
   private readonly shell = inject(ShellActions);
+  private readonly book = inject(BookRequest);
   /** What the buttons of the title bar do, and the macOS menu with them: both run the same handler. */
   private readonly actions = (() => {
     const when = (): boolean => !this.cycleClose() && !this.publication();
     const owned = [
-      this.shell.register('publish', () => this.openPublish(), () => when() && this.store.current()?.publishable === true && this.store.current()?.status !== 'published'),
+      // The place of «Marcar como publicada» is «Aprobar»'s in a work that comes out together.
+      this.shell.register('publish', () => void this.publishOrApprove(), () => when() && this.canPublishOrApprove()),
       this.shell.register('outputs', () => this.openOutputs(), () => when() && this.store.current()?.publishable === true),
       this.shell.register('close', () => void this.openCycleClose(), () => when() && this.closeTarget() !== null),
       this.shell.register('focus', () => this.enterFocus(), () => when() && !this.focused() && this.store.current() !== null && !this.store.roots.active() && !this.viewOpen()),
+      this.shell.register('addMaterial', () => void this.addMaterial(), () => when() && this.store.work() !== null),
+      this.shell.register('treeSettings', () => void this.openView('tree-settings'), () => when() && this.store.work() !== null),
+      this.shell.register('publishWork', () => this.book.workId.set(this.store.work()?.id ?? null), () => when() && this.store.work() !== null),
       this.shell.register('map', () => void this.toggleMap(), () => !this.publication()),
       this.shell.register('chat', () => this.toggleChat(), () => !this.publication() && this.store.work() !== null),
       this.shell.register('metrics', () => this.toggleMetrics(), () => !this.publication()),
@@ -209,8 +261,8 @@ export class Workspace {
     return view ? this.viewTrail(view) : this.writingTrail();
   });
   /**
-   * The map and the metrics are the bar's own (PropBarra), so the way to them is their name; the others follow the tab of the
-   * lateral that lists them. A chapter one is narrowed to follows its name, and Canon adds the episode open in it.
+   * The map, the metrics and the views of the Árbol stand by their own name (PropBarra). A chapter one is narrowed to follows
+   * its name, and the material adds what is open in it.
    */
   private viewTrail(view: ViewName): readonly string[] {
     const place = this.store.canonPlace();
@@ -218,17 +270,19 @@ export class Workspace {
       case 'map':
         return [this.scoped(es.maps.title, this.mapScope())];
       case 'timeline':
-        return [es.roots.tab, this.scoped(es.timeline.title, this.timelineScope())];
+        return [this.scoped(es.timeline.title, this.timelineScope())];
       case 'canon':
-        return [es.roots.tab, es.canon.crumb, ...(place ? [place] : [])];
+        return [this.workViews.materialName(), ...(place ? [place] : [])];
       case 'knowledge':
-        return [es.roots.tab, es.whoKnows.crumb];
+        return [es.whoKnows.crumb];
       case 'calendar':
-        return [es.notebook.name, es.calendar.title];
+        return [es.calendar.title];
       case 'chat':
         return [es.chat.label];
       case 'search':
         return [es.search.name];
+      case 'tree-settings':
+        return [es.treeSettings.title];
       default:
         return [es.metrics.title];
     }
@@ -294,8 +348,9 @@ export class Workspace {
   private readonly practice = inject(PracticeStore);
   private readonly rules = inject(RulesStore);
   private readonly pages = inject(AuthorPages);
+  private readonly cloud = inject(CloudStore);
   /** One of the author's own pages (voice, practice guide, preferences) stands in the centre: the lateral and the bar stay. */
-  protected readonly authorPage = computed(() => this.voice.open() || this.practice.open() || this.rules.open());
+  protected readonly authorPage = computed(() => this.voice.open() || this.practice.open() || this.rules.open() || this.cloud.open());
   /** Preferencias and Topes belong to Tu voz, and the bar says so. */
   private authorTrail(): readonly string[] {
     return this.rules.open() && !this.practice.open() ? [es.voice.title, this.authorPageName()] : [this.authorPageName()];
@@ -303,6 +358,7 @@ export class Workspace {
 
   /** The name of that page, for the bar. */
   private readonly authorPageName = computed(() => {
+    if (this.cloud.open()) return es.cloud.title;
     if (this.practice.open()) return this.practice.document() === 'practiceLog' ? es.practice.log : es.practice.guide;
     if (this.rules.open()) return this.rules.page() === 'caps' ? es.caps.title : es.preferences.title;
     return es.voice.title;
@@ -338,7 +394,7 @@ export class Workspace {
   }
   private readonly openViewName = computed<ViewName | null>(() => {
     const flags: readonly [boolean, ViewName][] = [
-      [this.mapOpen(), 'map'], [this.timelineOpen(), 'timeline'], [this.canonOpen(), 'canon'], [this.knowledgeOpen(), 'knowledge'], [this.calendarOpen(), 'calendar'], [this.chatOpen(), 'chat'], [this.searchOpen(), 'search'],
+      [this.mapOpen(), 'map'], [this.timelineOpen(), 'timeline'], [this.canonOpen(), 'canon'], [this.knowledgeOpen(), 'knowledge'], [this.calendarOpen(), 'calendar'], [this.chatOpen(), 'chat'], [this.searchOpen(), 'search'], [this.treeSettingsOpen(), 'tree-settings'],
     ];
     const metrics = this.metrics.view();
     return flags.find(([open]) => open)?.[1] ?? (metrics ? (metrics === 'craft' ? 'metrics-craft' : 'metrics-roots') : null);
@@ -348,6 +404,8 @@ export class Workspace {
     const view = this.openViewName();
     if (view) return { kind: 'view', view };
     if (this.store.roots.notebookOpen()) return { kind: 'notebook', section: this.store.roots.notebookSection() };
+    const templates = this.store.roots.templates();
+    if (templates) return { kind: 'templates', id: templates.editing };
     const root = this.store.roots.view()?.summary.id;
     if (root) return { kind: 'root', id: root };
     const branch = this.store.current()?.id;
@@ -388,6 +446,7 @@ export class Workspace {
     // The notebook is a place of its own: the trail must not keep the branch the author came from.
     const roots = this.store.roots;
     if (roots.notebookOpen()) return [es.notebook.name, ...this.notebookSectionTrail()];
+    if (roots.templates()) return [es.roots.tab, es.templates.title, ...(this.templates.edited() ? [this.templates.edited()?.title ?? ''] : [])];
     return roots.view() || roots.draft() ? this.rootTrail() : this.branchTrail();
   }
 
@@ -582,6 +641,7 @@ export class Workspace {
     this.closeViews();
     if (target.kind === 'branch') await this.store.openBranch(target.id);
     else if (target.kind === 'root') await this.store.openMentionRoot(target.id);
+    else if (target.kind === 'templates') await this.templates.open(target.id);
     else await this.store.openNotebook(null, target.section);
     this.search.returned(target);
   }
@@ -594,6 +654,7 @@ export class Workspace {
     else if (view === 'calendar') await this.toggleCalendar();
     else if (view === 'chat') await this.openChat();
     else if (view === 'search') await this.toggleView('search', this.searchOpen);
+    else if (view === 'tree-settings') await this.toggleView('tree-settings', this.treeSettingsOpen);
     else {
       this.toggleMetrics();
       this.metrics.view.set(view === 'metrics-craft' ? 'craft' : 'roots');
@@ -609,6 +670,7 @@ export class Workspace {
     this.calendarOpen.set(false);
     this.chatOpen.set(false);
     this.searchOpen.set(false);
+    this.treeSettingsOpen.set(false);
     this.metrics.view.set(null);
   }
 
@@ -627,7 +689,7 @@ export class Workspace {
     if (roots.active() && current) void this.store.openBranch(current.id);
     else if (!current && this.store.resume()) this.store.follow();
     // A work with no part open yet: the root or the Cuaderno closes, once what was typed in it is saved.
-    else if (!current && (roots.view() !== null || roots.notebookOpen()) && roots.draft() === null) void this.store.enterRoots(async () => roots.leave());
+    else if (!current && (roots.view() !== null || roots.notebookOpen() || roots.templates() !== null) && roots.draft() === null) void this.store.enterRoots(async () => roots.leave());
   }
 
   /**
@@ -670,9 +732,13 @@ export class Workspace {
     void this.engine.revealInFinder(this.revealTarget(workId)).catch(() => undefined);
   }
 
+  private ofWholeWork(): boolean {
+    return this.store.roots.notebookOpen() || this.store.roots.templates() !== null;
+  }
+
   private revealTarget(workId: string): RevealTarget {
     if (this.authorPage()) return { kind: 'space' };
-    if ((this.viewOpen() && !this.cycleClose()) || this.store.roots.notebookOpen()) return { kind: 'work', workId };
+    if ((this.viewOpen() && !this.cycleClose()) || this.ofWholeWork()) return { kind: 'work', workId };
     const root = this.store.roots.view()?.summary.id;
     if (root && this.store.roots.active()) return { kind: 'root', workId, rootId: root };
     const branchId = this.store.current()?.id;
@@ -715,6 +781,14 @@ export class Workspace {
     if (!name) return;
     this.chat.askAboutRoot(name);
     if (!this.panelFolds()) this.panelShown.set(true);
+  }
+
+  /** «Verla», on the notice of the view that appeared. */
+  protected seeView(): void {
+    const notice = this.workViews.notice();
+    if (!notice) return;
+    this.workViews.dismiss();
+    void this.openView(PLACE_OF_VIEW[notice.view]);
   }
 
   /** The lateral's entries for the views: each opens its view in the centre, or stays on it when it is open already. */
@@ -789,6 +863,17 @@ export class Workspace {
     if (this.store.current()?.id === id) this.timelineOpen.set(false);
   }
 
+  protected async openTimelineMention(row: MentionRow): Promise<void> {
+    await this.store.openMentionBranch(row);
+    if (this.store.current()?.id === row.branchId) this.closeViewsForPlace();
+  }
+
+  /** A text that a view names: the views close over it, so that it is what she sees. */
+  protected async openViewPart(id: string): Promise<void> {
+    await this.store.openBranch(id);
+    if (this.store.current()?.id === id) this.closeViewsForPlace();
+  }
+
   protected toggleCanon(): Promise<void> {
     return this.toggleView('canon', this.canonOpen);
   }
@@ -819,6 +904,21 @@ export class Workspace {
   protected async approveFromCalendar(id: string): Promise<void> {
     await this.openCalendarPart(id);
     if (this.store.current()?.id === id && !this.approval.busy()) await this.approval.approve();
+  }
+
+  private canPublishOrApprove(): boolean {
+    const part = this.store.current();
+    if (part?.publishable !== true) return false;
+    return this.store.work()?.installments === true ? part.status !== 'published' : part.status === 'draft';
+  }
+
+  /** What the menu's item does: the publish dialog, or approving the text and then its cycle close, as the title bar's button. */
+  private async publishOrApprove(): Promise<void> {
+    if (this.store.work()?.installments === true) return this.openPublish();
+    const id = this.store.current()?.id;
+    await this.approval.approve();
+    const now = this.store.current();
+    if (now?.id === id && now?.status === 'approved') await this.openCycleClose();
   }
 
   /** The metrics count what is typed and not saved yet, so they open without waiting for a save. */
@@ -899,7 +999,7 @@ export class Workspace {
       view: this.viewUnderChat(),
       notebook: roots.notebookOpen(),
       root: roots.view()?.summary.id ?? null,
-      newRoot: roots.draft() !== null,
+      newRoot: roots.draft() !== null || roots.templates() !== null,
       branch: current,
       document: this.store.work()?.documents.find((document) => document.id === current)?.kind ?? null,
     };
@@ -910,10 +1010,11 @@ export class Workspace {
     const view = this.openViewName();
     const under = this.under?.view;
     const shown = view !== 'chat' ? view : under?.kind === 'view' ? under.view : null;
-    return shown === 'chat' || shown === 'search' ? null : shown;
+    return shown === 'chat' || shown === 'search' || shown === 'tree-settings' ? null : shown;
   }
 
   private authorPageShown(): ShownPage | null {
+    if (this.cloud.open()) return 'cloud';
     if (this.practice.open()) return 'practice';
     if (this.rules.open()) return this.rules.page() === 'caps' ? 'caps' : 'preferences';
     return this.voice.open() ? 'voice' : null;
@@ -947,7 +1048,7 @@ export class Workspace {
   protected openPublish(): void {
     const workId = this.store.work()?.id;
     const branch = this.store.current();
-    if (!workId || !branch?.publishable || this.publication()) return;
+    if (!workId || !branch?.publishable || this.publication() || !this.store.work()?.installments) return;
     this.listen.stop();
     this.store.holdForPublish();
     this.publication.set({ workId, branch, outputsOnly: false });

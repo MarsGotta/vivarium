@@ -6,6 +6,7 @@
 //! again, unless it already put a proposal in her tray, and then what it read is not read again. What a run
 //! proposes only ever waits in her tray.
 
+use crate::trouble_log::Heeded;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak, mpsc};
 use std::thread;
@@ -13,10 +14,10 @@ use std::time::Duration;
 
 use super::{Engine, State, WorkServer, lock};
 use crate::agent::{self, AgentLayer, Group, Layers, Stored, TrayExample, TrayKind, TrayOperation};
-use crate::ai::{lessons, review};
+use crate::ai::{Ran, lessons, review};
 use crate::error::EngineError;
 use crate::payload::ReviewStage;
-use crate::settings::{Model, Task};
+use crate::settings::Task;
 use crate::store::{self, Directory};
 
 /// How long the queue waits for a run to end before it looks again, for the runs that ring no bell.
@@ -115,12 +116,17 @@ struct Handle {
     phone: bool,
     phone_ai: Weak<super::phone_ai::PhoneAi>,
     search: Weak<crate::work_search::Memory>,
+    cloud: Weak<super::cloud::Runtime>,
+    views_seen: Weak<super::ViewsSeen>,
+    book_cancels: Arc<std::sync::atomic::AtomicU64>,
 }
 
 impl Handle {
     fn engine(&self) -> Option<Engine> {
         let (speller, trash) = self.speller.upgrade().zip(self.trash.upgrade())?;
         let (phone_ai, search) = self.phone_ai.upgrade().zip(self.search.upgrade())?;
+        let (cloud, views_seen) = self.cloud.upgrade().zip(self.views_seen.upgrade())?;
+        let (claude, server) = self.claude.upgrade().zip(self.server.upgrade())?;
         Some(Engine {
             state: self.state.upgrade()?,
             mention_work: self.mention_work.upgrade()?,
@@ -130,14 +136,17 @@ impl Handle {
             voice_kind: self.voice_kind.clone(),
             trash,
             speller,
-            server: self.server.upgrade()?,
+            server,
             now: self.now.clone(),
-            claude: self.claude.upgrade()?,
+            claude,
             migrating: self.migrating.upgrade()?,
             space_gate: self.space_gate.upgrade()?,
             phone: self.phone,
             phone_ai,
             search,
+            cloud,
+            views_seen,
+            book_cancels: self.book_cancels.clone(),
         })
     }
 }
@@ -161,6 +170,9 @@ impl Engine {
             phone: self.phone,
             phone_ai: Arc::downgrade(&self.phone_ai),
             search: Arc::downgrade(&self.search),
+            cloud: Arc::downgrade(&self.cloud),
+            views_seen: Arc::downgrade(&self.views_seen),
+            book_cancels: self.book_cancels.clone(),
         }
     }
 
@@ -251,24 +263,13 @@ impl Engine {
             .clone()
             .ok_or_else(|| EngineError::NotFound(work_id.to_owned()))?;
         let work = vivarium.directory().clone();
-        let (groups, read, prompt, origin) = match &lessons {
-            Lessons::Close { branch, groups } => (
-                groups.clone(),
-                Vec::new(),
-                lessons::prompt(groups),
-                format!("Cierre de {branch}"),
-            ),
-            Lessons::Corrections => {
-                let (groups, read) = agent::waiting_corrections(&work);
-                let prompt = lessons::corrections_prompt(&groups);
-                let origin = format!("Correcciones en {}", crate::space::folder_name(work.path()));
-                (groups, read, prompt, origin)
-            }
-        };
+        let (groups, read, prompt, origin) = asked_of(&lessons, &work);
         if groups.is_empty() {
             return Ok(());
         }
         let model = self.model_for_work(Task::Light, &work)?;
+        let note = self.task_note(&work, "preferences", "");
+        let agent = self.agent_for(model, &work).noting(note);
         let audit = lock(&self.state).store.review_integrity(work.clone());
         let (send, _receive) = mpsc::channel();
         let proposed = Arc::new(AtomicBool::new(false));
@@ -277,13 +278,14 @@ impl Engine {
             proposed: proposed.clone(),
             read,
         };
+        let ran = agent.ran();
         server.lessons = Some(lessons::start(
             vivarium,
-            self.agent_for(model, &work),
+            agent,
             lessons::Run {
                 groups,
                 prompt,
-                write: self.tray_writer(&work, origin, model, proposing),
+                write: self.tray_writer(&work, origin, ran, proposing),
                 audit,
                 result: send,
                 after,
@@ -319,12 +321,8 @@ impl Engine {
                 let Ok(_files) = store::review::lock_at(&work) else {
                     return;
                 };
-                drop(agent::corrections_considered(
-                    &mut state.store,
-                    &work,
-                    &read,
-                    &now(),
-                ));
+                agent::corrections_considered(&mut state.store, &work, &read, &now())
+                    .noted("agent", "correction-not-noted");
             }
             let _ = events.send(super::EngineEvent::TrayChanged(work_id));
         })
@@ -338,16 +336,12 @@ impl Engine {
         &self,
         work: &Directory,
         origin: String,
-        model: Model,
+        ran: Ran,
         proposing: Proposing,
     ) -> lessons::Writer {
         let weak = Arc::downgrade(&self.state);
         let work = work.clone();
         let now = self.now.clone();
-        let by = match model {
-            Model::Claude => "ai:claude",
-            Model::Codex => "ai:codex",
-        };
         Box::new(move |asked| {
             let state = weak.upgrade().ok_or_else(missing)?;
             let mut state = lock(&state);
@@ -359,15 +353,17 @@ impl Engine {
                         .to_owned(),
                 ));
             }
-            let item = rule_item(asked, &origin, by, now())?;
+            if super::known_rules(&work).holds(&asked.rule) {
+                return Err(EngineError::Invalid(
+                    "she already has that rule, has it waiting or declined it: propose no other wording of it"
+                        .to_owned(),
+                ));
+            }
+            let item = rule_item(asked, &origin, ran.author(), now())?;
             agent::keep_tray(&mut state.store, &layers, vec![(AgentLayer::Space, item)])?;
             if !proposing.proposed.swap(true, Ordering::AcqRel) {
-                drop(agent::corrections_considered(
-                    &mut state.store,
-                    &work,
-                    &proposing.read,
-                    &now(),
-                ));
+                agent::corrections_considered(&mut state.store, &work, &proposing.read, &now())
+                    .noted("agent", "correction-not-noted");
             }
             Ok(())
         })
@@ -409,4 +405,22 @@ fn rule_item(
 
 fn missing() -> EngineError {
     EngineError::Invalid("the work is no longer open".to_owned())
+}
+
+/// What the run is asked: the groups, the corrections it reads, the prompt and where its rules come from.
+fn asked_of(lessons: &Lessons, work: &Directory) -> (Vec<Group>, Vec<String>, String, String) {
+    match lessons {
+        Lessons::Close { branch, groups } => (
+            groups.clone(),
+            Vec::new(),
+            lessons::prompt(groups),
+            format!("Cierre de {branch}"),
+        ),
+        Lessons::Corrections => {
+            let (groups, read) = agent::waiting_corrections(work);
+            let prompt = lessons::corrections_prompt(&groups);
+            let origin = format!("Correcciones en {}", crate::space::folder_name(work.path()));
+            (groups, read, prompt, origin)
+        }
+    }
 }

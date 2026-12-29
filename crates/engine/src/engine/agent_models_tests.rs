@@ -4,7 +4,7 @@
 use std::fs;
 use std::path::Path;
 
-use super::tool_server_tests::{Test, WORK, opened};
+use super::tool_server_tests::{Run, Test, WORK, opened};
 use crate::EngineError;
 use crate::agent::Effort;
 use crate::settings::{Model, Task};
@@ -83,7 +83,7 @@ fn a_settings_file_that_does_not_validate_leaves_every_task_on_its_defaults() ->
     put(
         run.space.path(),
         FILE,
-        r#"{"version":1,"models":{"chat":{"effort":"max"}}}"#,
+        r#"{"version":1,"models":{"chat":{"effort":"huge"}}}"#,
     )?;
     let chat = run
         .engine
@@ -342,5 +342,80 @@ fn the_eight_tasks_are_one_list_and_consistency_keeps_its_name_in_the_file() -> 
     let kept = fs::read_to_string(run.space.path().join(FILE))?;
     assert!(kept.contains(r#""scene""#), "{kept}");
     assert!(!kept.contains("consistency"), "{kept}");
+    Ok(())
+}
+
+/// A `claude` that only says which models it has: one with four levels and one with none.
+const LISTING: &str = r#"#!/bin/sh
+[ "$1" = -p ] || exit 1
+read -r _
+echo '{"type":"control_response","response":{"request_id":"vivarium-models","response":{"models":[{"value":"claude-opus-4-6","displayName":"Opus 4.6","supportsEffort":true,"supportedEffortLevels":["low","medium","high","max"]},{"value":"claude-haiku-4-5","displayName":"Haiku 4.5"}]}}}'
+"#;
+
+/// Puts the listing `claude` where the run looks for it, and has its list asked.
+fn listed(run: &Run) -> Result<tempfile::TempDir, Box<dyn std::error::Error>> {
+    use std::os::unix::fs::PermissionsExt;
+
+    let tools = tempfile::tempdir()?;
+    for name in ["claude", "codex"] {
+        fs::write(tools.path().join(name), LISTING)?;
+        let allowed = fs::Permissions::from_mode(0o755);
+        fs::set_permissions(tools.path().join(name), allowed)?;
+    }
+    run.engine.claude.claude_found_in(tools.path());
+    run.engine.claude.codex_found_in(tools.path());
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?
+        .block_on(run.engine.model_catalogue());
+    Ok(tools)
+}
+
+/// What Settings keeps for «Cierre de ciclo» when she chooses `model` (none for empty) at `effort`.
+fn kept_effort(run: &Run, model: &str, effort: Effort) -> Result<Option<Effort>, EngineError> {
+    let model = (!model.is_empty()).then(|| model.to_owned());
+    let rows = run
+        .engine
+        .choose_agent_model(Task::Close, model, Some(effort), true)?;
+    Ok(rows
+        .into_iter()
+        .find(|row| row.task == Task::Close)
+        .and_then(|row| row.chosen.effort))
+}
+
+#[test]
+fn before_a_list_the_tool_says_how_far_a_kept_effort_goes() -> Test {
+    let run = opened()?;
+    assert_eq!(kept_effort(&run, "opus", Effort::Ultra)?, Some(Effort::Max));
+    let codex = kept_effort(&run, "codex", Effort::Max)?;
+    assert_eq!(codex, Some(Effort::Xhigh));
+    Ok(())
+}
+
+#[test]
+fn a_change_of_model_takes_the_kept_effort_to_one_the_new_model_admits() -> Test {
+    let run = opened()?;
+    let _tools = listed(&run)?;
+    let opus = kept_effort(&run, "claude-opus-4-6", Effort::Xhigh)?;
+    assert_eq!(opus, Some(Effort::High));
+    let haiku = kept_effort(&run, "claude-haiku-4-5", Effort::High)?;
+    assert_eq!(haiku, None);
+    assert_eq!(kept_effort(&run, "", Effort::Ultra)?, Some(Effort::Max));
+    Ok(())
+}
+
+#[test]
+fn an_effort_written_by_hand_is_fitted_at_launch_by_the_list_known() -> Test {
+    let run = opened()?;
+    let _tools = listed(&run)?;
+    put(
+        run.space.path(),
+        FILE,
+        r#"{"version":1,"models":{"close":{"model":"claude-opus-4-6","effort":"ultra"}}}"#,
+    )?;
+    let work = Directory::open(&run.space.path().join(WORK))?;
+    let agent = run.engine.agent_for(Model::Claude, &work);
+    let expected = flags(&["--model", "claude-opus-4-6", "--effort", "max"]);
+    assert_eq!(agent.tuning(Task::Close), expected);
     Ok(())
 }

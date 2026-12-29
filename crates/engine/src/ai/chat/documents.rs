@@ -1,5 +1,7 @@
 //! Exact replacements in a document body or a kit-defined text field.
 
+use super::named_property;
+use crate::trouble_log::Heeded;
 use std::{io, path::Path};
 
 use schemars::JsonSchema;
@@ -45,13 +47,13 @@ pub(super) fn source(work: &Directory, id: &str) -> io::Result<String> {
 pub(super) struct DocumentProposal {
     /// Root id from list_roots, plan id from list_branches, or outline.md.
     target: String,
-    /// Exact saved Markdown in the body, once only, or the current decoded field value.
+    /// Exact saved Markdown in the body, once only, or the property's value as read_root shows it.
     quote: String,
-    /// Markdown for a body quote, or plain text for a field.
+    /// Markdown for a body quote, or plain text for a property.
     replacement: String,
     /// A short explanation for the author.
     rationale: String,
-    /// For a root text field, its kit-defined YAML key. Omit for a body change.
+    /// The name of a text property of a root, as read_root shows it. Omit for a body change.
     field: Option<String>,
 }
 
@@ -61,13 +63,13 @@ pub(super) fn proposal(
     types: &[RootType],
     input: DocumentProposal,
 ) -> Result<ChatProposal, EngineError> {
-    let mut label = label(work, kit, &input.target)
-        .ok_or_else(|| EngineError::NotFound(input.target.clone()))?;
+    let mut label =
+        label(work, kit, &input.target).ok_or_else(|| no_target(work, &input.target))?;
     let source = source(work, &input.target)?;
     if let Some(key) = &input.field {
         roots::agent_root(work, &input.target).ok_or_else(bad_quote)?;
-        let (_, field) = root_field(types, &source, key).ok_or_else(bad_quote)?;
-        label = format!("{label} · {}", field.label);
+        let property = property_shown(types, &source, (key, &input.quote))?;
+        label = format!("{label} · {property}");
     }
     let proposal = ChatProposal {
         id: random::uuid()?,
@@ -88,6 +90,18 @@ pub(super) fn proposal(
         return Err(bad_quote());
     }
     Ok(proposal)
+}
+
+/// The name the page shows for the text property `key`.
+fn property_shown(
+    types: &[RootType],
+    source: &str,
+    (key, quote): (&str, &str),
+) -> Result<String, EngineError> {
+    match root_field(types, source, key) {
+        Some((_, field)) => Ok(field.label.clone()),
+        None => named_property::name(source, key, quote),
+    }
 }
 
 fn root_field<'a>(
@@ -135,14 +149,29 @@ fn splice(
     let Some(key) = &proposal.field else {
         return replace_body_quote(source, &proposal.quote, replacement).ok_or_else(bad_quote);
     };
-    let (kind, _) = root_field(types, source, key).ok_or_else(bad_quote)?;
+    let Some((kind, _)) = root_field(types, source, key) else {
+        return named_property::splice(source, (key, &proposal.quote), replacement);
+    };
+    // A root in the new format is edited as whoever only knows its fields sees it, so that what
+    // changes lands on its property.
+    let seen_as_it_reads =
+        |seen: &str| splice_field(kind, seen, (key, &proposal.quote), replacement);
+    roots::through_old(source, seen_as_it_reads, bad_quote)
+}
+
+fn splice_field(
+    kind: &RootType,
+    source: &str,
+    (key, quote): (&str, &str),
+    replacement: &str,
+) -> Result<String, EngineError> {
     let parts = split(source);
     let header = RootHeader::read(parts.front).ok_or_else(bad_quote)?;
-    if header.text(key).unwrap_or_default() != proposal.quote || replacement.contains('\0') {
+    if header.text(key).unwrap_or_default() != quote || replacement.contains('\0') {
         return Err(bad_quote());
     }
     let edit = RootFieldEdit {
-        key: key.clone(),
+        key: key.to_owned(),
         value: replacement.to_owned(),
     };
     let front = roots::edit_text(parts.front, Some(kind), &edit)?;
@@ -154,8 +183,11 @@ fn splice(
 fn stands(source: &str, proposal: &ChatProposal) -> bool {
     match (&proposal.kind, &proposal.field) {
         (ChatProposalKind::Decision, _) => false,
-        (_, Some(key)) => RootHeader::read(split(source).front)
-            .is_some_and(|header| header.text(key).unwrap_or_default() == proposal.quote),
+        (_, Some(key)) => {
+            named_property::name(source, key, &proposal.quote).is_ok()
+                || RootHeader::read(split(&roots::seen_file(source)).front)
+                    .is_some_and(|header| header.text(key).unwrap_or_default() == proposal.quote)
+        }
         (_, None) => {
             vivarium_core::tells_its_passage(&proposal.quote)
                 && replace_body_quote(source, &proposal.quote, "").is_some()
@@ -165,8 +197,22 @@ fn stands(source: &str, proposal: &ChatProposal) -> bool {
 
 fn bad_quote() -> EngineError {
     EngineError::Invalid(
-        "the quote must identify one change in the document body or root field".to_owned(),
+        "the quote must be in the text exactly once, copied from the saved body; a property of a root is changed with field, its name, and its value as quote".to_owned(),
     )
+}
+
+/// The documents a card can change.
+const TARGETS: &str =
+    "propose_document changes a root (its text or a text property), a plan, or outline.md";
+
+/// Why a target takes no card: a document that is there is never said to be missing.
+fn no_target(work: &Directory, target: &str) -> EngineError {
+    if work.read(Path::new(target)).is_err() {
+        return EngineError::NotFound(format!("{target}. {TARGETS}"));
+    }
+    EngineError::Invalid(format!(
+        "{target} is there, but no card changes it from here: {TARGETS}; the open part's prose is changed with propose_prose"
+    ))
 }
 
 // The intent precedes the write. If the file changed but the log or status could not be saved,
@@ -300,7 +346,8 @@ impl DocumentDecision<'_> {
         if let (Some(replacement), Some(result)) = (&pending.replacement, &pending.result) {
             if let Err(error) = self.write(proposal, replacement, result) {
                 proposal.pending = None;
-                drop(file.save(self.store, conversation));
+                file.save(self.store, conversation)
+                    .noted("chat", "conversation-not-saved");
                 return Err(error);
             }
             if let Some(pending) = &mut proposal.pending {
@@ -403,14 +450,15 @@ impl DocumentDecision<'_> {
             )
             .map_err(refused)?;
         // Without a pre-image the acceptance stands; it just cannot be taken back.
-        drop(crate::roots::undo::keep(
+        crate::roots::undo::keep(
             self.store,
             self.work,
             &proposal.id,
             &proposal.target,
             &source,
             result,
-        ));
+        )
+        .noted("chat", "undo-not-kept");
         Ok(())
     }
 

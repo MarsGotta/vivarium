@@ -1,65 +1,50 @@
 <main class="who" [attr.aria-label]="copy.title">
   <div class="page">
-    <header>
-      <h1>{{ copy.title }}</h1>
-      <p class="intro">{{ copy.intro }}</p>
+    <header class="top">
+      <div class="titles">
+        <h1>{{ copy.title }}</h1>
+        <p class="intro">{{ page()?.read?.readerOnly ? copy.subReader : copy.sub }}</p>
+      </div>
+      <div class="vv-seg" role="group" [attr.aria-label]="copy.modes">
+        <button type="button" [attr.aria-pressed]="mode() === 'moments'" (click)="look('moments')">{{ copy.moments }}</button>
+        <button type="button" [attr.aria-pressed]="mode() === 'path'" (click)="look('path')">{{ copy.path }}</button>
+      </div>
+      <ki-button variant="secondary" size="sm" (click)="add()"><ki-icon slot="start" name="plus" />{{ copy.add }}</ki-button>
     </header>
-    @if (view.error()) {
-      <p class="vv-meta" role="status">{{ copy.failed }} <ki-button size="sm" variant="secondary" (click)="view.reload()">{{ copy.retry }}</ki-button></p>
-    } @else if (table(); as shown) {
-      @if (!shown.secrets.length) {
-        <ki-empty-state class="empty" icon-name="key-round" [heading]="copy.emptyTitle" role="status">{{ copy.emptyDetail }}</ki-empty-state>
-      } @else {
-        <div class="bar">
-          @if (shown.moment) {
-            <ki-select class="moment vv-quiet-select pill" [label]="copy.moment" size="sm" [value]="shown.moment" (change)="stand($event)">
-              @for (moment of shown.moments; track moment.id) {
-                <ki-option [value]="moment.id">{{ atEnd(moment.label) }}</ki-option>
-              }
-            </ki-select>
-          }
-          <div class="episodes" role="group" [attr.aria-label]="copy.moment">
-            @for (episode of episodes(); track episode.id) {
-              <button type="button" class="episode" [attr.data-v]="episode.tense" [attr.aria-pressed]="episode.tense === 1" (click)="at(episode.last)">{{ episode.label }}</button>
-            }
-          </div>
-          <span class="drafts"><ki-switch size="sm" [checked]="drafts()" [attr.aria-label]="copy.draftsLabel" (change)="count($event)"></ki-switch>{{ copy.drafts }}</span>
-        </div>
-        <div class="table" role="table" [attr.aria-label]="copy.title">
-          <div class="line head" role="row" [style.grid-template-columns]="grid()">
-            <span role="columnheader" [attr.aria-label]="copy.secretColumn"></span>
-            @for (person of columns(); track person.id) {
-              <span class="person" role="columnheader" [attr.title]="person.name"><span class="vv-ini" aria-hidden="true">{{ initials(person.name) }}</span>{{ name(person) }}</span>
-            }
-          </div>
-          @for (secret of shown.secrets; track secret.id) {
-            <div class="line" role="row" [style.grid-template-columns]="grid()">
-              <span class="secret" role="rowheader">{{ secret.name }}<small>{{ secret.summary }}</small></span>
-              @for (person of columns(); track person.id) {
-                @let cell = cellOf(secret, person);
-                <span role="cell">
-                  <vv-knows-cross [cell]="cell" [label]="said(secret, person)" [on]="isOn(secret.id, person.id)"
-                    (pressed)="choose(secret.id, person.id)" />
-                </span>
-              }
-            </div>
+    @if (failed()) {
+      <p class="vv-meta" role="status">{{ empty.failed }} <ki-button size="sm" variant="secondary" (click)="view.reload()">{{ empty.retry }}</ki-button></p>
+    } @else if (page(); as shown) {
+      @if (chips().length) {
+        <div class="chips" role="group" [attr.aria-label]="copy.whose">
+          @for (chip of chips(); track chip.id) {
+            <button type="button" class="vv-chip" [attr.aria-pressed]="whose() === chip.id" (click)="filter(chip.id)">{{ chip.name }}</button>
           }
         </div>
-        <p class="vv-meta legend">
-          <span><span class="vv-sabe" data-s="si"></span>{{ copy.legendKnows }}</span>
-          <span><span class="vv-sabe" data-s="medio"></span>{{ copy.suspects }}</span>
-          <span><span class="vv-sabe" data-s="no"></span>{{ copy.unaware }}</span>
-          <button type="button" class="more" [hidden]="!more()" [attr.aria-expanded]="all()" (click)="all.set(!all())">{{ more() }}</button>
-        </p>
       }
-      @if (shown.notes.length) {
-        <vv-knowledge-notes [workId]="workId()" [notes]="shown.notes" (removed)="view.reload()" />
+      @if (!shown.read.secrets.length) {
+        <ki-empty-state class="empty" icon-name="key-round" [heading]="empty.emptyTitle" role="status">{{ empty.emptyDetail }}</ki-empty-state>
+      } @else if (mode() === 'moments') {
+        <vv-discovery-moments [read]="shown.read" [whose]="whose()" [chosen]="chosenRow()" [unsaved]="unsaved()" (act)="act($event)" />
+      } @else {
+        <vv-discovery-path [read]="shown.read" [whose]="whose()" [chosen]="chosenSecret()" (history)="select({ kind: 'history', secret: $event })"
+          (moment)="select({ kind: 'moment', secret: $event.secret, who: $event.who, fromHistory: true })" (dropped)="drop($event)" />
+      }
+      @if (shown.table.notes.length) {
+        <vv-knowledge-notes [workId]="workId()" [notes]="shown.table.notes" (removed)="view.reload()" />
       }
     } @else {
       <vv-wait shape="grid" [label]="copy.loading" (retry)="view.reload()" />
     }
   </div>
 </main>
-@if (chosen(); as cross) {
-  <vv-knows-detail [workId]="workId()" [chosen]="cross" [moment]="table()?.moment ?? ''" [moments]="table()?.moments ?? []" (changed)="view.reload()" (closed)="close()" />
+@if (page(); as shown) {
+  @if (selection()?.kind === 'add') {
+    <vv-discovery-add [read]="shown.read" [secrets]="secrets()" [people]="shown.table.people" (save)="save($event)" (newRoot)="newRoot()" (closed)="select(null)" />
+  } @else if (selection()) {
+    <vv-discovery-panel [read]="shown.read" [selection]="selection()" [summaries]="shown.summaries" [written]="written()" (save)="save($event)" (go)="going($event)" (chose)="select($event)" />
+  }
 }
+@if (asking(); as at) {
+  <vv-discovery-parts [x]="at.x" [y]="at.y" [title]="at.title" [parts]="at.parts" (chosen)="answered($event)" (dismissed)="asking.set(null)" />
+}
+<vv-toast [text]="notice()?.text ?? null" [action]="notice()?.action ?? null" [second]="notice()?.second ?? null" (acted)="notice()?.act()" (secondActed)="notice.set(null)" />

@@ -10,7 +10,10 @@ export interface LatestScene {
   readonly key: string;
   readonly part: TogetherPart;
   readonly scene: TogetherScene;
+  /** Whether its part is firm: published, or approved where the work comes out together. */
   readonly published: boolean;
+  /** The word for an approved part, which is not «publicada». */
+  readonly approved: string | null;
 }
 
 /**
@@ -29,7 +32,7 @@ export interface LatestScene {
         <span class="scene-line"><button type="button" class="scene-name" [attr.aria-label]="name(row)" (click)="opened.emit(row.scene)">{{ label(row) }}</button>@if (presence(row); as line) { · <span class="vv-meta">{{ line }}</span>}</span>
         <span class="scene-end">
           @if (row.published) {
-            <span class="vv-meta">{{ copy.published }}</span>
+            <span class="vv-meta">{{ row.approved ?? copy.published }}</span>
           } @else {
             <ki-badge size="xs">{{ copy.draftBadge }}</ki-badge>
           }

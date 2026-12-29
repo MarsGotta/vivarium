@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { KiProgress } from '@kimen/angular';
 import { es, fill } from '../../../copy/es';
 import type { SeasonStop, WhereWeAreView } from '../../../engine/bindings';
-import { type Unit, forecastLine, progressLabel, publishedLine, seasonMeta, weekLine } from '../../../rules/where-we-are';
+import { type Unit, forecastLine, monthLine, progressLabel, publishedLine, seasonMeta, weekLine } from '../../../rules/where-we-are';
 import { documentName } from '../../../rules/outline-views';
 import { WorkStore } from '../../../state/work.store';
 
@@ -30,6 +30,7 @@ export class WhereSeason {
   /** «Abrir la escaleta», or the name the kit or the author gives the work's outline (P19). */
   protected readonly openOutlineLabel = computed(() => {
     const name = documentName(this.work.work()?.documents, 'outline');
+    if (name === this.copy.indexName) return this.copy.openIndex;
     return name === es.documents.outline ? this.copy.openOutline : fill(this.copy.openNamedOutline, { name });
   });
 
@@ -39,12 +40,13 @@ export class WhereSeason {
   });
   protected readonly published = computed(() => {
     const season = this.view().season;
-    return season ? publishedLine(season, this.unit()) : '';
+    return season ? publishedLine(season, this.unit(), this.view().together) : '';
   });
-  protected readonly progressLabel = computed(() => progressLabel(this.unit()));
+  protected readonly progressLabel = computed(() => progressLabel(this.unit(), this.view().together));
   protected readonly week = computed(() => {
-    const week = this.view().week;
-    return week ? weekLine(week, this.unit()) : null;
+    const { week, together } = this.view();
+    if (!week) return null;
+    return together ? monthLine(week, this.unit()) : weekLine(week, this.unit());
   });
   protected readonly pace = computed(() => {
     const forecast = this.view().forecast;

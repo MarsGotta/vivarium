@@ -1,3 +1,4 @@
+import { es, fill } from '../copy/es';
 import type { CanonDocumentView, CanonLineView, CanonSceneView, CanonSearchQuery } from '../engine/bindings';
 
 /** One row of a document as it is read: a heading, or a line with the scene it is in. */
@@ -82,6 +83,11 @@ export function canonGroups<T extends { readonly title: string }>(documents: rea
 /** A count with its thousands marked, as Spanish writes them even under ten thousand: «1.373». */
 export function countText(count: number): string {
   return String(count).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+/** «1 línea», «1.373 líneas». */
+export function linesText(count: number): string {
+  return count === 1 ? es.canon.oneLine : fill(es.canon.lines, { count: countText(count) });
 }
 
 /** How much of a document says who speaks, as a share of its lines («0 %» while none does); a dash for an empty one. */

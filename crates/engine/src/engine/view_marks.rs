@@ -5,6 +5,7 @@
 //! The proposals are paragraphs for a document (`crate::paragraph_proposals`): accepting one writes
 //! that block, and only that block, through the store, over the revision it was read at.
 
+use crate::trouble_log::Heeded;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, mpsc};
 
@@ -186,7 +187,8 @@ impl Engine {
         let agent = match &target.work {
             Some(_) => self.agent_for(model, &target.home),
             None => self.agent_in_space(model, target.home.path()),
-        };
+        }
+        .noting(self.task_note(&target.home, "view marks", target.name));
         let audit = lock(&self.state)
             .store
             .review_integrity(target.audit.clone());
@@ -387,7 +389,9 @@ impl Engine {
             branch: &target.file,
             action,
         };
-        let _ = store.append_decision(target.home.path(), &decision);
+        store
+            .append_decision(target.home.path(), &decision)
+            .noted("decisions", "not-written");
     }
 }
 

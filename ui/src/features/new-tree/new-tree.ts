@@ -1,15 +1,18 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, output, signal, viewChild, type ElementRef } from '@angular/core';
-import { KiAlert, KiButton, KiConversation, KiMessage, KiPromptInput, KiTextarea } from '@kimen/angular';
-import { es } from '../../copy/es';
+import { KiAlert, KiButton, KiConversation, KiMessage, KiPromptInput } from '@kimen/angular';
+import { es, fill } from '../../copy/es';
 import type { KitChoice, NewTreeOptions, RootDecision, TreeDraft, TreeReply, Zeed, ZeedField } from '../../engine/bindings';
 import { EngineError } from '../../engine/client';
 import { Engine } from '../../engine/engine.service';
 import { ConnectionsStore } from '../../state/connections.store';
 import { heldForm } from '../../state/held-forms';
+import { ModelsStore } from '../../state/models.store';
 import { SpaceStore } from '../../state/space.store';
 import { DictateButton } from '../dictation';
+import { ManualSeed } from './manual-seed';
 import { TreeDetails } from './tree-details';
 import { NO_TREE, type TreeForm, formOf } from './tree-form';
+import { complete } from '../../rules/level-form';
 import { TreeSeed } from './tree-seed';
 import { TurnActivity } from './turn-activity';
 import { Waits } from '../../shared/waits';
@@ -19,7 +22,7 @@ const blankZeed: Zeed = { premise: '', centralProblem: '', intention: '' };
 @Component({
   selector: 'vv-new-tree',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DictateButton, KiAlert, KiButton, KiConversation, KiMessage, KiPromptInput, KiTextarea, TreeDetails, TreeSeed, TurnActivity, Waits],
+  imports: [DictateButton, KiAlert, KiButton, KiConversation, KiMessage, KiPromptInput, ManualSeed, TreeDetails, TreeSeed, TurnActivity, Waits],
   templateUrl: './new-tree.html',
   styleUrls: ['../../styles/wizard.css', './new-tree.css'],
 })
@@ -53,12 +56,25 @@ export class NewTree {
     return kits.find(({ id }) => id === this.held().kitId) ?? kits[0];
   });
   protected readonly rootTypes = computed(() => this.kit()?.rootTypes ?? []);
-  protected readonly ready = computed(() => !!this.kit() && !!this.name().trim() && !!this.form() && !!this.connections.connection());
+  /** Libre is divided as she says; the other species bring their own way. */
+  protected readonly divides = computed(() => this.kit()?.id === 'free');
+  protected readonly ready = computed(() => !!this.kit() && !!this.name().trim() && !!this.form() && !!this.connections.connection()
+    && (!this.divides() || complete(this.held().levels)));
+  /** The questions she answers by hand with no AI: the species' three, or the usual two. */
+  protected readonly manualFields = computed(() => {
+    const names = this.kit()?.zeed ?? [];
+    return this.fields.slice(0, names.length || 2).map((key, at) => ({ key, label: names[at] ?? this.copy[key] }));
+  });
+  protected readonly division = computed(() => this.held().division);
+  protected readonly levels = computed(() => this.held().levels);
   protected readonly hasZeed = computed(() => {
     const zeed = this.conversation()?.zeed;
     return !!zeed && Object.values(zeed).some((text) => text.trim());
   });
-  protected readonly service = computed(() => this.copy.service.replace('{kit}', this.kit()?.name ?? ''));
+  private readonly models = inject(ModelsStore);
+  private readonly who = computed(() => this.models.namesFor('chat'));
+  protected readonly service = computed(() => fill(this.copy.service, { ...this.who(), kit: this.kit()?.name ?? '' }));
+  protected readonly thinking = computed(() => fill(this.copy.thinking, this.who()));
   private readonly thread = viewChild<ElementRef<HTMLElement>>('thread');
 
   constructor() {
@@ -117,7 +133,8 @@ export class NewTree {
     const options = this.options();
     const kit = this.kit();
     if (!options || !kit || !this.ready()) return;
-    const details = { name: this.name().trim(), kitId: kit.id, form: this.form() };
+    const levels = this.divides() ? this.held().levels.map(({ id, singular, plural, gender, numbered }) => ({ id, singular, plural, gender, numbered })) : undefined;
+    const details = { name: this.name().trim(), kitId: kit.id, form: this.form(), ...(levels ? { levels } : {}) };
     const prior = this.conversation();
     this.change({ conversation: prior ? { ...prior, details } : { id: options.newDraftId, details, turns: [], roots: [], zeed: blankZeed, authored: [] } });
     this.manual.set(!this.connections.available());

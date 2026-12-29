@@ -1,16 +1,21 @@
 //! Tracks connection jobs so quitting can cancel and drain them on the blocking thread.
 
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
 
 use tokio_util::sync::CancellationToken;
 
 use super::Claude;
 use crate::agent::Routing;
+use crate::ai::Ran;
+use crate::ai::catalogue::{ModelCatalogue, Shelves};
 use crate::ai::codex::Codex;
 use crate::engine::lock;
-use crate::payload::{ClaudeStatus, CodexStatus};
+use crate::payload::{ClaudeStatus, CodexStatus, ReviewStage};
 use crate::settings::Model;
 use crate::settings::Task;
+
+/// The place of the fill of a root among what can be stopped by itself.
+const FILL: usize = 2;
 
 #[derive(Default)]
 pub(crate) struct Jobs {
@@ -19,12 +24,14 @@ pub(crate) struct Jobs {
     drained: Condvar,
     pub(crate) claude: Claude,
     pub(in crate::ai) codex: Codex,
+    models: Shelves,
+    stood_in: OnceLock<Box<dyn Fn() + Send + Sync>>,
 }
 
 #[derive(Default)]
 struct Active {
     count: usize,
-    auth: [Option<CancellationToken>; 2],
+    auth: [Option<CancellationToken>; 3],
 }
 
 struct Job {
@@ -38,6 +45,11 @@ impl Jobs {
     pub(crate) fn tell_signs(&self, told: impl Fn() + Clone + Send + Sync + 'static) {
         self.claude.pulse.tell(told.clone());
         self.codex.pulse.tell(told);
+    }
+
+    /// Says who is told that Claude Code does a task the author started because Codex is away.
+    pub(crate) fn tell_stand_in(&self, told: impl Fn() + Send + Sync + 'static) {
+        let _ = self.stood_in.set(Box::new(told));
     }
 
     pub(crate) async fn run(self: &Arc<Self>, auth: Option<bool>) -> ClaudeStatus {
@@ -70,37 +82,50 @@ impl Jobs {
         .unwrap_or(CodexStatus::Error)
     }
 
-    pub(crate) async fn discuss_tree(
-        self: &Arc<Self>,
-        prompt: String,
-        tuning: Vec<String>,
-    ) -> Result<crate::TreeReply, crate::EngineError> {
-        let job = self
-            .register(None)
-            .ok_or_else(|| std::io::Error::other("Claude jobs are closing"))?;
+    /// The models each tool offers. A tool that is asked is waited for when the app quits.
+    pub(crate) async fn model_catalogue(self: &Arc<Self>) -> ModelCatalogue {
+        let Some(job) = self.register(None) else {
+            return ModelCatalogue::default();
+        };
         tokio::spawn(async move {
-            job.jobs
-                .claude
-                .discuss_tree(&prompt, &tuning, &job.cancel)
+            let jobs = &job.jobs;
+            jobs.models
+                .read(&jobs.claude, &jobs.codex, &job.cancel)
                 .await
         })
         .await
-        .map_err(std::io::Error::other)?
+        .unwrap_or_default()
     }
 
-    pub(crate) async fn fill_root(
+    /// The lists the tools have already given: a launch reads them and never asks.
+    pub(crate) fn known_models(&self) -> ModelCatalogue {
+        self.models.known()
+    }
+
+    /// Has a tool's list asked again when it is next needed.
+    pub(crate) fn forget_models(&self, tool: Model) {
+        self.models.forget(tool);
+    }
+
+    /// One turn with no tool, which quitting stops and waits for; the fill of a root can also be stopped
+    /// by itself, and there is one at a time.
+    pub(crate) async fn one_turn<T>(
         self: &Arc<Self>,
-        prompt: String,
-        tuning: Vec<String>,
-    ) -> Result<crate::RootFill, crate::EngineError> {
+        agent: Agent,
+        asked: (String, &'static str),
+    ) -> Result<T, crate::EngineError>
+    where
+        T: serde::de::DeserializeOwned + schemars::JsonSchema + Send + 'static,
+    {
+        let slot = (asked.1 == crate::ai::one_turn::ROOT_FILL).then_some(FILL);
         let job = self
-            .register(None)
+            .register(slot)
             .ok_or_else(|| std::io::Error::other("Claude jobs are closing"))?;
+        let stop = job.cancel.clone();
+        // A dropped IPC request must not drop a running child before it is reaped.
         tokio::spawn(async move {
-            job.jobs
-                .claude
-                .fill_root(&prompt, &tuning, &job.cancel)
-                .await
+            let _job = job;
+            crate::ai::one_turn::ask(agent, asked, stop).await
         })
         .await
         .map_err(std::io::Error::other)?
@@ -124,7 +149,16 @@ impl Jobs {
     }
 
     pub(crate) fn cancel_auth(&self, codex: bool) {
-        if let Some(cancel) = &lock(&self.state).auth[usize::from(codex)] {
+        self.cancel_slot(usize::from(codex));
+    }
+
+    /// Stops the fill of a root that is under way.
+    pub(crate) fn cancel_fill(&self) {
+        self.cancel_slot(FILL);
+    }
+
+    fn cancel_slot(&self, slot: usize) {
+        if let Some(cancel) = &lock(&self.state).auth[slot] {
             cancel.cancel();
         }
     }
@@ -203,7 +237,12 @@ pub(crate) struct Agent {
     jobs: Arc<Jobs>,
     model: Model,
     routing: Routing,
+    ran: Ran,
+    note: Option<Note>,
 }
+
+/// What writes down that a task ended, with how it ended and who did it.
+pub(crate) type Note = Arc<dyn Fn(ReviewStage, &Ran) + Send + Sync>;
 
 impl Agent {
     pub(crate) fn new(jobs: Arc<Jobs>, model: Model) -> Self {
@@ -211,12 +250,20 @@ impl Agent {
             jobs,
             model,
             routing: Routing::default(),
+            ran: Ran::chosen(model),
+            note: None,
         }
     }
 
     /// The same run with the routes of the layers on disk instead of the defaults.
     pub(crate) fn routed(mut self, routing: Routing) -> Self {
         self.routing = routing;
+        self
+    }
+
+    /// The same run with a model of its own for one task.
+    pub(crate) fn naming(mut self, task: Task, name: Option<&str>) -> Self {
+        self.routing = self.routing.naming(task, name);
         self
     }
 
@@ -229,7 +276,65 @@ impl Agent {
     /// The same flags for a run that goes to the other model than the one chosen, as a check does when
     /// the one chosen is not there.
     pub(crate) fn tuning_for(&self, task: Task, model: Model) -> Vec<String> {
-        self.routing.arguments(task, model)
+        let name = self.routing.route(task).model_of(model);
+        let known = self.jobs.known_models();
+        let flags = self
+            .routing
+            .arguments(task, model, known.admitted(model, name));
+        crate::ai::record::asked(&task, &model, &flags);
+        flags
+    }
+
+    /// The same run, written down with `note` when it ends.
+    pub(crate) fn noting(mut self, note: Note) -> Self {
+        self.note = Some(note);
+        self
+    }
+
+    /// Writes down that the run ended at `stage`.
+    pub(crate) fn note(&self, stage: ReviewStage) {
+        if let Some(note) = &self.note {
+            note(stage, &self.ran);
+        }
+    }
+
+    /// Who does the run, known once it starts.
+    pub(crate) fn ran(&self) -> Ran {
+        self.ran.clone()
+    }
+
+    /// The tool that does a task of the team: the one chosen when it is there, Claude Code while Codex is
+    /// away, as Settings shows it. `told` when the author started it and is to know that Claude does it.
+    pub(in crate::ai) async fn settle(
+        &self,
+        stop: &CancellationToken,
+        told: bool,
+    ) -> Result<Model, ReviewStage> {
+        let Some(codex) = self.codex() else {
+            return Ok(Model::Claude);
+        };
+        match codex.status(stop).await {
+            CodexStatus::Connected => Ok(Model::Codex),
+            CodexStatus::Error => Err(ReviewStage::Error),
+            CodexStatus::Missing | CodexStatus::SignedOut | CodexStatus::Expired => {
+                self.ran.by(Model::Claude);
+                crate::ai::record::claude_stands_in();
+                if told {
+                    self.tell_stood_in(stop).await;
+                }
+                Ok(Model::Claude)
+            }
+        }
+    }
+
+    async fn tell_stood_in(&self, stop: &CancellationToken) {
+        let there = matches!(
+            self.jobs.claude.status(stop).await,
+            ClaudeStatus::Connected { .. }
+        );
+        if there && let Some(told) = self.jobs.stood_in.get() {
+            told();
+        }
     }
 
     pub(crate) fn jobs(&self) -> &Jobs {
@@ -251,10 +356,11 @@ impl Agent {
     /// Whether something on this Mac can do the run: the Codex chosen for it, or Claude Code, which also
     /// does it while that Codex is away. Asked before anything is worked out for the run.
     pub(in crate::ai) async fn installed(&self, stop: &CancellationToken) -> bool {
-        if let Some(codex) = self.codex()
-            && codex.installed(stop).await
-        {
-            return true;
+        if let Some(codex) = self.codex() {
+            if codex.installed(stop).await {
+                return true;
+            }
+            crate::ai::record::codex_away();
         }
         self.jobs.claude.installed(stop).await
     }

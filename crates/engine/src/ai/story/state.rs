@@ -154,7 +154,7 @@ fn where_we_are(ctx: &Ctx<'_>, facts: &[BranchFact]) -> Value {
 }
 
 /// Open comments, counted by label and by branch.
-fn open_comments(ctx: &Ctx<'_>, facts: &[BranchFact]) -> Value {
+pub(super) fn open_comments(ctx: &Ctx<'_>, facts: &[BranchFact]) -> Value {
     let mut by_label = BTreeMap::<String, u32>::new();
     let mut by_branch = Vec::new();
     for fact in facts {
@@ -232,15 +232,21 @@ fn goes(finding: &HealthFinding, never: &BTreeSet<String>, names: &BTreeSet<Stri
         | HealthFinding::DictationModelPartial { .. }
         | HealthFinding::IgnoredType { .. }
         | HealthFinding::IndexStale { .. }
-        | HealthFinding::LinksNowhere { .. } => true,
+        | HealthFinding::LinksNowhere { .. }
+        | HealthFinding::OldKeys { .. } => true,
     }
 }
 
-fn health(ctx: &Ctx<'_>) -> Value {
+pub(super) fn health(ctx: &Ctx<'_>) -> Value {
     let found = HealthIndex::default()
         .query(ctx.work, &ctx.host.root_types)
         .unwrap_or_default();
     let names = withheld::names(ctx.work);
+    // Notes that wait in the archive are hers to see, but a tree with them is not one with nothing
+    // marked.
+    let waiting = found
+        .iter()
+        .any(|finding| matches!(finding, HealthFinding::ArchivedRoots { .. }));
     let mut found: Vec<Value> = found
         .iter()
         .filter(|finding| goes(finding, &ctx.never, &names))
@@ -249,7 +255,13 @@ fn health(ctx: &Ctx<'_>) -> Value {
         .collect();
     let count = found.len();
     found.truncate(MAX_LISTED);
-    json!({ "count": count, "findings": found })
+    let mut told = json!({ "count": count, "findings": found });
+    if waiting {
+        told["onlyHers"] = json!(
+            "Notes of the archive wait to be brought into Raíces: only she can see and do it, in the health of the tree in the app."
+        );
+    }
+    told
 }
 
 /// What the story has left open (its threads), and what was planted in one part and has not come

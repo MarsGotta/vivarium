@@ -31,6 +31,13 @@ const mockSync = { now: jest.fn() };
 jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: jest.fn() } }));
 jest.mock('../src/lib/ai-context', () => ({ useAi: () => ({ client: mockClient, standing: mockStanding }) }));
 jest.mock('../src/lib/use-sync', () => ({ useSync: () => mockSync }));
+const mockDiscoveries = {
+  readerOnly: false,
+  people: [{ id: 'nora', name: 'Nora Vance' }, { id: 'iris', name: 'Iris Calloway' }],
+  parts: [{ id: 'a.md', label: '1' }, { id: 'b.md', label: '2' }, { id: 'c.md', label: '3' }],
+};
+const mockSpace = { discoveries: () => JSON.stringify(mockDiscoveries) };
+jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: mockSpace }) }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: () => ({ width: 393, height: 852, scale: 3, fontScale: 1 }),
@@ -136,4 +143,44 @@ it.each(['none', 'away', 'slow', 'version', 'otherSpace'] as const)('says why th
   const tree = await draw();
   expect(mockCalls).toEqual([]);
   expect(text(tree)).toContain(words.standing[standing]);
+});
+
+const finding = {
+  ...prepared.proposals[0]!,
+  id: 'found-1',
+  target: 'cartas.md',
+  title: 'Las cartas',
+  kind: 'discovery' as const,
+  quote: 'Nora abre la caja.',
+  replacement: '',
+  edited: null,
+  status: 'pending' as const,
+  voice: null,
+  found: { who: 'Nora', name: 'Nora Vance', knows: true, note: '' },
+};
+const decisions = () => mockCalls.map((asked) => asked.call.step).filter((step) => step.kind === 'decide');
+
+it('proposes who finds something out with its sentence, and writes what she leaves in the card (E172)', async () => {
+  mockClose = { ...prepared, proposals: [finding] };
+  const tree = await draw();
+  expect(text(tree)).toContain('Nora abre la caja.');
+  expect(text(tree)).toContain('lo sabe desde 2');
+  expect(decisions()).toEqual([]);
+  await press(tree, 'edit-found-1');
+  await press(tree, 'found-who-iris');
+  await press(tree, 'found-part-c.md');
+  await press(tree, 'accept-found-1');
+  const [step] = decisions() as unknown as { choice: { kind: string; edited: string } }[];
+  expect(step!.choice.kind).toBe('accept');
+  expect(JSON.parse(step!.choice.edited)).toEqual({ who: 'iris', knows: true, part: 'c.md', later: true });
+});
+
+it('writes a discovery as it came when she changes nothing, and drops it without writing (E172)', async () => {
+  mockClose = { ...prepared, proposals: [finding] };
+  const tree = await draw();
+  await press(tree, 'accept-found-1');
+  expect(decisions()).toEqual([expect.objectContaining({ choice: { kind: 'accept', edited: null } })]);
+  await press(tree, 'reject-found-1');
+  await press(tree, 'reject-confirm-found-1');
+  expect(decisions()[1]).toEqual(expect.objectContaining({ choice: { kind: 'reject', reason: null } }));
 });

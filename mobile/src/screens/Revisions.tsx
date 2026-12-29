@@ -46,7 +46,7 @@ export function revisionRows(entries: readonly NotebookEntry[], nodes: readonly 
     return {
       entry,
       part: node ? partName(node, nodes) : (entry.aboutName ?? ''),
-      published: node?.status === 'published',
+      published: node?.firm === true,
       reason: wholeLine(entry),
       meta: [dayMonth(entry.date), node ? stateWord(node) : null].filter(Boolean).join(' · '),
     };
@@ -170,7 +170,7 @@ export function Revisions() {
       {rows ? (
         <>
           <PageHead title={notebook.revisions} lead={es.notebook.sections.revision.hint} short={words.shortRevisions} />
-          {rows.length > 0 ? <Filters options={[tab('all', words.all), tab('published', words.published), tab('noReason', words.noReason)]} value={filter} onChange={choose} label={es.notebook.sections.revision.name} /> : null}
+          {rows.length > 0 ? <Filters options={[tab('all', words.all), tab('published', view?.installments === false ? words.approved : words.published), tab('noReason', words.noReason)]} value={filter} onChange={choose} label={es.notebook.sections.revision.name} /> : null}
           {shown.length > 0 ? <EntryList prefix="revision" chosen={chosen.openId} onPress={chosen.pick} lines={lines} /> : <Quiet>{rows.length === 0 ? es.notebook.sections.revision.empty : words.nothing}</Quiet>}
         </>
       ) : read.failed ? (

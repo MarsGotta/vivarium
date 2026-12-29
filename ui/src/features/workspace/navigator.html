@@ -6,7 +6,7 @@
         <ki-icon name="search" aria-hidden="true" /><span>{{ searchCopy.name }}</span><span class="vv-row-meta">{{ searchCopy.keys }}</span>
       </button>
     </div>
-    <vv-navigator-tree (opened)="opened.emit()" />
+    <vv-navigator-tree (opened)="opened.emit()" (view)="view.emit($event)" />
     <vv-navigator-modes [mode]="mode()" (chosen)="mode.set($event)" />
 
     @switch (mode()) {
@@ -83,10 +83,10 @@
         </div>
       }
       @case ('raices') {
-        <vv-navigator-roots (view)="view.emit($event)" (opened)="opened.emit()" />
+        <vv-navigator-roots (opened)="opened.emit()" />
       }
       @case ('cuaderno') {
-        <vv-navigator-notebook (view)="view.emit($event)" (opened)="opened.emit()" />
+        <vv-navigator-notebook (opened)="opened.emit()" />
       }
     }
     <vv-navigator-footer />

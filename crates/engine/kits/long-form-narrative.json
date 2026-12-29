@@ -6,10 +6,12 @@
   "insert": { "group": "Para la historia", "dash": true },
   "openingQuestion": "Cuéntame de qué va. No hace falta que esté claro: con una imagen, un personaje o una pregunta me vale.",
   "defaultForm": "serial",
+  "material": { "name": "Canon", "one": "episodio", "many": "episodios" },
   "introduction": "Un árbol es tu obra entera: sus ramas son los capítulos y sus raíces, todo lo que sabes de ella. Tres datos y a conversar.",
+  "textOnly": true,
   "forms": [
-    { "id": "novel", "topTypes": ["chapter"], "publishes": false, "label": "Novela por capítulos", "description": "Capítulos y partes, se publica al final" },
-    { "id": "serial", "topTypes": ["episode"], "publishes": true, "label": "Serie por entregas", "description": "Episodios, capítulos y partes que se publican" }
+    { "id": "novel", "topTypes": ["chapter"], "publishes": true, "label": "Novela por capítulos", "description": "Capítulos y partes, se publica al final" },
+    { "id": "serial", "topTypes": ["episode"], "publishes": true, "installments": true, "label": "Serie por entregas", "description": "Episodios, capítulos y partes que se publican" }
   ],
   "voice": { "id": "narrative", "name": "Ficción por entregas" },
   "types": [
@@ -22,6 +24,7 @@
     },
     {
       "id": "eve", "label": "Víspera", "noun": "víspera", "plural": "vísperas", "gender": "feminine", "compactLabel": "Víspera",
+      "retired": true,
       "numbering": { "mode": "none", "numerals": "arabic" },
       "publishable": true, "hasScenes": true,
       "children": [],
@@ -160,6 +163,7 @@
       "closed": ["cerrado", "cerrada", "cumplido", "cumplida"],
       "abandoned": ["abandonado", "abandonada"]
     },
+    "dates": {"about": ["hacia", "circa"], "from": ["de", "desde"], "to": ["a", "hasta"], "century": ["siglo"], "beforeEra": ["ac"], "inEra": ["dc"], "fillers": ["de", "del", "el", "en"], "eraLabel": "a. C."},
     "time": {
       "years": ["año", "años"],
       "months": ["mes", "meses"],
@@ -201,7 +205,7 @@
         "id": "knowledge",
         "type": "Knowledge",
         "folder": "knowledge",
-        "label": "Quién sabe qué",
+        "label": "Descubrimientos",
         "hint": "Qué sabe, qué ignora o qué cree cada personaje, y desde cuándo",
         "ledger": true,
         "inRoots": true
@@ -220,7 +224,7 @@
       "proseHint": "Escribe lo que importa de este personaje…",
       "fields": [
         {
-          "key": "x-vivarium-age",
+          "key": "x-vivarium-age", "property": "Edad",
           "label": "Edad y curso",
           "hint": "Qué edad tiene y dónde está en su vida",
           "words": ["edad", "curso", "edad y curso", "edad / curso"]
@@ -232,7 +236,7 @@
           "words": ["rol", "función"]
         },
         {
-          "key": "x-vivarium-appearance",
+          "key": "x-vivarium-appearance", "property": "Cómo es",
           "label": "Aspecto",
           "hint": "Cómo se reconoce",
           "words": ["físico", "apariencia", "descripción física"]
@@ -250,7 +254,7 @@
           "words": ["esconde", "oculta", "lo que esconde", "lo que oculta"]
         },
         {
-          "key": "x-vivarium-alias-used-by",
+          "key": "x-vivarium-alias-used-by", "property": "Apodos que solo usan algunos", "old": "uses",
           "label": "Apodos que solo usan algunos",
           "hint": "Un apodo, quién lo usa y desde dónde. Si lo dice otro personaje, Comprobar te avisa",
           "structured": true,
@@ -278,7 +282,7 @@
       "proseHint": "Escribe lo que importa de esta relación…",
       "fields": [
         {
-          "key": "x-vivarium-between",
+          "key": "x-vivarium-between", "property": "Entre", "old": "members",
           "label": "Entre",
           "hint": "Las raíces que forman la relación",
           "structured": true,
@@ -286,7 +290,7 @@
           "references": ["root"]
         },
         {
-          "key": "x-vivarium-label",
+          "key": "x-vivarium-label", "old": "label",
           "label": "Etiqueta",
           "hint": "Cómo se tratan"
         },
@@ -348,17 +352,17 @@
       "tracksReturn": true,
       "label": "Objeto",
       "plural": "Objetos",
-      "icon": "bookmark",
+      "icon": "package",
       "folder": "objects",
       "proseHint": "Escribe lo que importa de este objeto…",
       "fields": [
         {
-          "key": "x-vivarium-appearance",
+          "key": "x-vivarium-appearance", "property": "Cómo es",
           "label": "Aspecto",
           "hint": "Cómo es y qué lo distingue"
         },
         {
-          "key": "x-vivarium-owner",
+          "key": "x-vivarium-owner", "property": "Quién lo tiene",
           "label": "De quién es",
           "hint": "Quién lo tiene o lo guarda"
         },
@@ -382,13 +386,13 @@
       "metricsRank": 1,
       "label": "Secreto",
       "plural": "Secretos",
-      "icon": "key-round",
-      "avatar": "key-round",
+      "icon": "lock",
+      "avatar": "lock",
       "folder": "secrets",
       "proseHint": "Escribe lo que importa de este secreto…",
       "fields": [
         {
-          "key": "x-vivarium-known-by",
+          "key": "x-vivarium-known-by", "property": "Quién lo sabe", "old": "knowers",
           "label": "Quién lo sabe",
           "hint": "Quién lo sabe y desde dónde",
           "structured": true,
@@ -399,7 +403,7 @@
           "separator": " · desde "
         },
         {
-          "key": "x-vivarium-unknown-by",
+          "key": "x-vivarium-unknown-by", "property": "Quién lo sabe", "old": "unaware",
           "label": "Quién no",
           "hint": "Quién aún no lo sabe",
           "structured": true,
@@ -421,18 +425,18 @@
       "tracksReturn": true,
       "label": "Hilo",
       "plural": "Hilos",
-      "icon": "spool",
+      "icon": "git-branch",
       "navigatorGroup": "Hilos y arcos",
       "folder": "threads",
       "proseHint": "Escribe lo que importa de este hilo…",
       "fields": [
         {
-          "key": "x-vivarium-opened",
+          "key": "x-vivarium-opened", "property": "Qué promete",
           "label": "Qué abre",
           "hint": "Lo que la historia deja abierto y tendrá que cerrar"
         },
         {
-          "key": "x-vivarium-planted",
+          "key": "x-vivarium-planted", "property": "Se planta", "holds": "moment",
           "label": "Dónde se planta",
           "hint": "En qué momento o escena se abre"
         },
@@ -487,19 +491,19 @@
     {
       "id": "Group",
       "mapStyle": "dashed",
-      "label": "Grupo",
-      "plural": "Grupos",
+      "label": "Colectivo",
+      "plural": "Colectivos",
       "icon": "users",
       "folder": "groups",
-      "proseHint": "Escribe lo que importa de este grupo…",
+      "proseHint": "Escribe lo que importa de este colectivo…",
       "fields": [
         {
-          "key": "x-vivarium-members",
+          "key": "x-vivarium-members", "property": "Quién está",
           "label": "Quiénes son",
           "hint": "Los personajes que lo forman. Enlázalos"
         },
         {
-          "key": "x-vivarium-binds",
+          "key": "x-vivarium-binds", "property": "Qué les une",
           "label": "Qué los une",
           "hint": "Lo que comparten o lo que los junta"
         },
@@ -551,7 +555,7 @@
       "proseHint": "Escribe lo que importa de este evento…",
       "fields": [
         {
-          "key": "x-vivarium-when",
+          "key": "x-vivarium-when", "holds": "moment",
           "label": "Cuándo",
           "hint": "Con tus palabras: «día 3 · noche», «otoño del año 2»"
         },
@@ -583,7 +587,7 @@
         { "key": "x-vivarium-decided-by", "label": "Quién lo decidió", "hint": "Tú, quien escribe contigo o quien aprobó el cambio" },
         { "key": "x-vivarium-decision", "label": "Qué se decidió", "hint": "La versión que vale desde ahora, en una frase" },
         { "key": "x-vivarium-replaces", "label": "Qué sustituye", "hint": "La versión anterior, que ya no se cuenta" },
-        { "key": "x-vivarium-retired-phrases", "label": "Frases retiradas", "hint": "Cómo se contaba lo anterior, con tus palabras; Vivarium las busca en la obra", "structured": true, "editable": true },
+        { "key": "x-vivarium-retired-phrases", "holds": "list", "label": "Frases retiradas", "hint": "Cómo se contaba lo anterior, con tus palabras; Vivarium las busca en la obra", "structured": true, "editable": true },
         { "key": "x-vivarium-state", "label": "Estado", "hint": "decidida o retirada: una decisión retirada deja de vigilarse" },
         { "key": "sources", "label": "Fuente", "hint": "De dónde sale este dato", "structured": true, "columns": ["resource"] }
       ]
@@ -593,17 +597,17 @@
       "mapHidden": true,
       "label": "Referencia",
       "plural": "Referencias",
-      "icon": "quote",
+      "icon": "book-open",
       "folder": "references",
       "proseHint": "Escribe lo que importa de esta referencia…",
       "fields": [
         {
-          "key": "x-vivarium-origin",
+          "key": "x-vivarium-origin", "property": "De dónde sale",
           "label": "Origen",
           "hint": "De dónde viene"
         },
         {
-          "key": "x-vivarium-relevance",
+          "key": "x-vivarium-relevance", "property": "Para qué te sirve",
           "label": "Qué aporta",
           "hint": "Para qué sirve en la obra"
         },

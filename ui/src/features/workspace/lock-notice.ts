@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { KiIcon } from '@kimen/angular';
-import { agree, es, fill } from '../../copy/es';
-import { lowerFirst } from '../../rules/phrases';
+import { es } from '../../copy/es';
+import { protectedLine } from '../../rules/lock';
 import { WorkStore } from '../../state/work.store';
 
 /**
@@ -20,15 +20,7 @@ export class LockNotice {
   protected readonly copy = es.lock;
   protected readonly failed = signal(false);
   protected readonly busy = signal(false);
-  protected readonly text = computed(() => {
-    const view = this.store.current();
-    const status = view?.status;
-    if (!view || !status || status === 'draft') return null;
-    // The sentence speaks of the text, which is masculine whatever the part is.
-    const state = status === 'published' ? agree(es.status.published, 'masculine')
-      : agree(status === 'approved' ? es.state.approved : es.state.scheduled, 'masculine');
-    return fill(this.copy.protected, { state: lowerFirst(state) });
-  });
+  protected readonly text = computed(() => protectedLine(this.store.current()?.status));
 
   protected async unlock(): Promise<void> {
     if (this.busy()) return;

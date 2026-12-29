@@ -1,0 +1,40 @@
+<vv-discovery-glances [glances]="glances()" [chosen]="chosen()" (look)="act.emit($event)" />
+@for (group of groups(); track group.id) {
+  <section class="group" [attr.aria-label]="group.title" [attr.data-group]="group.id">
+    @if (group.id === 'past') {
+      <button type="button" class="label" [attr.aria-expanded]="pastOpen()" (click)="pastOpen.set(!pastOpen())"><ki-icon name="chevron-right" />{{ group.title }}</button>
+    } @else {
+      <h2 class="label">{{ group.title }}</h2>
+    }
+    @if (group.id !== 'past' || pastOpen()) {
+      <div class="rows" [class.thread]="group.id === 'past' || group.id === 'coming'">
+        @for (row of group.rows; track row.key) {
+          @let at = over()?.key === row.key ? over() : null;
+          <div class="item" [class.on]="at?.edge === 'on'" [class.above]="at?.edge === 'above'" [class.below]="at?.edge === 'below'">
+            @if (at && at.edge !== 'on') {<span class="falls">{{ falls(at) }}</span>}
+            <button type="button" class="row" data-discovery [attr.aria-current]="chosen() === row.key ? 'true' : null"
+              [attr.draggable]="row.pending" (click)="pick(row, $event)" (keydown)="keys($event, row)" (contextmenu)="showMenu($event, row)"
+              (dragstart)="drag($event, row)" (dragend)="end()" (dragover)="hover($event, row)" (drop)="drop($event, row)">
+              <vv-discovery-row [row]="row" [unsaved]="unsaved() === row.key" />
+            </button>
+            @if (row.gone; as gone) {
+              <button type="button" class="gone" (click)="act.emit({ kind: 'sentence', row: there(row, gone.part) })">{{ gone.go }}</button>
+            }
+            @if (row.pending) {
+              <button type="button" class="more" [attr.aria-label]="copy.options + ': ' + row.title" aria-haspopup="menu" (click)="showMenu($event, row)">⋯</button>
+            }
+          </div>
+        }
+      </div>
+    }
+  </section>
+}
+@if (nothing()) {
+  <p class="vv-meta note" role="status">{{ nothing() }}</p>
+}
+@if (done()) {
+  <p class="vv-meta note">{{ copy.allDone }}</p>
+}
+@if (menu(); as at) {
+  <vv-discovery-menu [x]="at.x" [y]="at.y" [remove]="removeLabel(at.row)" (chosen)="choose($event)" (dismissed)="menu.set(null)" />
+}

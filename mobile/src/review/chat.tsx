@@ -229,14 +229,128 @@ function Waiting({ chat }: { chat: ChatController }) {
 }
 
 /** `.vm-input`: the pill she writes in, with the keyboard's own dictation behind the microphone. */
-function Composer({ hold, initial, quoted, onClear, onSend, running, onStop, onDraft, standing }: { hold: string; initial: string; quoted: Quoted | null; onClear: () => void; onSend: (text: string) => void; running: boolean; onStop: Work; onDraft?: () => void; standing: Standing }) {
+interface ComposerProps {
+  readonly hold: string;
+  readonly initial: string;
+  readonly quoted: Quoted | null;
+  readonly onClear: () => void;
+  readonly onSend: (text: string) => void;
+  readonly running: boolean;
+  readonly onStop: Work;
+  readonly onDraft?: (() => void) | undefined;
+  readonly standing: Standing;
+  /** «En: 8 (III)»: what her question is about. */
+  readonly chip: string | null;
+}
+
+/** «En: …», over what she writes: inside the box on the whole screen, over the pill in the panel. */
+function Chip({ children }: { children: string }) {
+  const p = usePalette();
+  return (
+    <Text testID="chat-chip" style={{ alignSelf: 'flex-start', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden', fontSize: 12, color: p.mossInk, backgroundColor: p.mossTint }}>{children}</Text>
+  );
+}
+
+interface FieldProps {
+  readonly input: React.RefObject<React.ComponentRef<typeof TextInput> | null>;
+  readonly text: string;
+  readonly onText: (text: string) => void;
+  readonly quoted: boolean;
+  readonly running: boolean;
+  readonly onStop: Work;
+  readonly onSend: () => void;
+}
+
+/** `.vm-input`: the pill of the panel and the iPhone, with the keyboard's own dictation behind the microphone. */
+function PillField({ input, text, onText, quoted, running, onStop, onSend }: FieldProps) {
+  const p = usePalette();
+  const ready = text.trim() !== '';
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingLeft: 16, paddingRight: 6, borderRadius: 22, backgroundColor: p.raised, boxShadow: `0 0 0 1px ${p.line2}` }}>
+      <TextInput
+        ref={input}
+        testID="chat-input"
+        accessibilityLabel={words.chatPlaceholder}
+        placeholder={quoted ? words.askSelection : words.chatPlaceholder}
+        placeholderTextColor={p.ink3}
+        value={text}
+        onChangeText={onText}
+        multiline
+        style={{ flex: 1, maxHeight: 110, paddingVertical: 10, fontSize: 16, color: p.ink }}
+      />
+      {running ? (
+        <WaitIcon name="square" size={18} color={p.moss} label={words.stop} work={onStop} testID="chat-stop" />
+      ) : ready ? (
+        <Pressable
+          testID="chat-send"
+          accessibilityRole="button"
+          accessibilityLabel={words.send}
+          onPress={onSend}
+          style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: p.moss }}
+        >
+          <Icon name="arrow-up" size={20} color={p.onAccent} />
+        </Pressable>
+      ) : (
+        <Pressable testID="chat-dictate" accessibilityRole="button" accessibilityLabel={words.dictate} onPress={() => input.current?.focus()} style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="mic" size={22} color={p.moss} />
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+/** `.cv-in`: the box of the whole screen (iPadChatPantalla): what it is about, her words, and under them who answers and how to send. */
+function Box({ input, text, onText, quoted, running, onStop, onSend, chip }: FieldProps & { chip: string | null }) {
+  const p = usePalette();
+  const { who } = useAi();
+  const ready = text.trim() !== '';
+  return (
+    <View testID="chat-box" style={{ gap: 8, paddingTop: 12, paddingBottom: 4, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: p.line2, backgroundColor: p.raised }}>
+      {chip ? <Chip>{chip}</Chip> : null}
+      <TextInput
+        ref={input}
+        testID="chat-input"
+        accessibilityLabel={es.chat.message}
+        placeholder={quoted ? es.chat.askSelection : es.chat.placeholder}
+        placeholderTextColor={p.ink3}
+        value={text}
+        onChangeText={onText}
+        multiline
+        style={{ minHeight: 44, maxHeight: 130, padding: 0, fontSize: 15, lineHeight: 22, color: p.ink }}
+      />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        <Text testID="chat-who" style={{ flex: 1, paddingLeft: 4, fontSize: 13, fontWeight: '600', color: p.ink2 }}>{who}</Text>
+        <Pressable testID="chat-dictate" accessibilityRole="button" accessibilityLabel={words.dictate} onPress={() => input.current?.focus()} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="mic" size={18} color={p.ink2} />
+        </Pressable>
+        {running ? (
+          <WaitIcon name="square" size={18} color={p.moss} label={words.stop} work={onStop} testID="chat-stop" />
+        ) : (
+          <Pressable testID="chat-send" accessibilityRole="button" accessibilityLabel={words.send} accessibilityState={{ disabled: !ready }} disabled={!ready} onPress={onSend} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: p.ink, opacity: ready ? 1 : 0.4 }}>
+              <Icon name="arrow-up" size={18} color={p.paper} />
+            </View>
+          </Pressable>
+        )}
+      </View>
+    </View>
+  );
+}
+
+function Composer({ hold, initial, quoted, onClear, onSend, running, onStop, onDraft, standing, chip }: ComposerProps) {
   const p = usePalette();
   // Held outside the field: the iPhone's sheet and the iPad's column are two views, and a window that changes width draws the other one.
   const [text, setText] = useHeldText(hold, initial);
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const ready = text.trim() !== '';
+  const whole = useContext(Wide);
+  const send = () => {
+    onSend(text);
+    setText('');
+  };
+  const field: FieldProps = { input, text, onText: setText, quoted: quoted !== null, running, onStop, onSend: send };
   return (
     <View style={{ paddingTop: 8 }}>
+      {chip && !whole ? <View style={{ marginBottom: 6 }}><Chip>{chip}</Chip></View> : null}
       {quoted ? (
         <View testID="chat-quote" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6, paddingLeft: 10, borderLeftWidth: 3, borderLeftColor: p.hilo[1] }}>
           <Text numberOfLines={2} style={[prose(false), { flex: 1, fontSize: 14, lineHeight: 20, color: p.ink2 }]}>{quoted.quote}</Text>
@@ -245,39 +359,7 @@ function Composer({ hold, initial, quoted, onClear, onSend, running, onStop, onD
           </Pressable>
         </View>
       ) : null}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingLeft: 16, paddingRight: 6, borderRadius: 22, backgroundColor: p.raised, boxShadow: `0 0 0 1px ${p.line2}` }}>
-        <TextInput
-          ref={input}
-          testID="chat-input"
-          accessibilityLabel={words.chatPlaceholder}
-          placeholder={quoted ? words.askSelection : words.chatPlaceholder}
-          placeholderTextColor={p.ink3}
-          value={text}
-          onChangeText={setText}
-          multiline
-          style={{ flex: 1, maxHeight: 110, paddingVertical: 10, fontSize: 16, color: p.ink }}
-        />
-        {running ? (
-          <WaitIcon name="square" size={18} color={p.moss} label={words.stop} work={onStop} testID="chat-stop" />
-        ) : ready ? (
-          <Pressable
-            testID="chat-send"
-            accessibilityRole="button"
-            accessibilityLabel={words.send}
-            onPress={() => {
-              onSend(text);
-              setText('');
-            }}
-            style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: p.moss }}
-          >
-            <Icon name="arrow-up" size={20} color={p.onAccent} />
-          </Pressable>
-        ) : (
-          <Pressable testID="chat-dictate" accessibilityRole="button" accessibilityLabel={words.dictate} onPress={() => input.current?.focus()} style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="mic" size={22} color={p.moss} />
-          </Pressable>
-        )}
-      </View>
+      {whole ? <Box {...field} chip={chip} /> : <PillField {...field} />}
       {standing === 'ready' && onDraft ? (
         <Pressable testID="chat-draft" accessibilityRole="button" accessibilityLabel={words.askDraft} onPress={onDraft} hitSlop={6} style={{ alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center' }}>
           <Text style={{ fontSize: 14, color: p.moss }}>{words.askDraft}</Text>
@@ -357,9 +439,6 @@ export function ChatBody({ chat, quoted, onClearQuote, onDraft, prefill, hold = 
       <View>
       {own.strip}
       {own.dialogs}
-      {chip ? (
-        <Text testID="chat-chip" style={{ alignSelf: 'flex-start', marginTop: 8, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden', fontSize: 12, color: p.mossInk, backgroundColor: p.mossTint }}>{chip}</Text>
-      ) : null}
       <Composer
         key={prefill ?? 'free'}
         hold={`chat:${hold}:${prefill ?? ''}`}
@@ -371,6 +450,7 @@ export function ChatBody({ chat, quoted, onClearQuote, onDraft, prefill, hold = 
         onSend={(text) => void chat.send(text, quoted)}
         onDraft={onDraft}
         standing={chat.standing}
+        chip={chip}
       />
       </View>
     </View>

@@ -60,7 +60,7 @@ test('project-health-live-2 · everything in order is drawn as Ajustes draws it'
   await eventually(() => health(browser), (shown) => shown.includes('Claude Code responde · Codex con permiso vigente'), { message: 'both answering' });
   const shown = await health(browser);
   // REVISION2 S2, S65: plain words, one status per item (the dictation row says nothing of the index).
-  for (const row of ['Raíces bien formadas Todas tienen su cabecera y su tipo.', 'Conexiones Claude Code responde · Codex con permiso vigente.', 'Dictado Modelo']) {
+  for (const row of ['Raíces bien formadas Todas se leen bien.', 'Conexiones Claude Code responde · Codex con permiso vigente.', 'Dictado Modelo']) {
     assert.ok(shown.includes(row), row);
   }
   assert.equal(fake.saw('claude-run'), false);

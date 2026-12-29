@@ -1,0 +1,80 @@
+:host {
+  display: block;
+}
+
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, min(calc(150px * var(--vv-text-scale, 1)), 40%)) minmax(0, 1fr);
+  gap: 0 12px;
+  margin: 0 -12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: var(--vv-text-ui);
+  line-height: 20px;
+}
+
+.row::before {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 0;
+  height: 1px;
+  background: var(--vv-line);
+}
+
+.row:hover {
+  background: var(--vv-panel);
+}
+
+.row.on {
+  background: var(--vv-raised);
+  box-shadow: 0 0 0 1px var(--vv-line-2);
+}
+
+.row.on::before,
+.row:hover::before,
+.row.on + .row::before,
+.row:hover + .row::before {
+  background: transparent;
+}
+
+.name {
+  align-self: start;
+  justify-self: start;
+  text-align: left;
+  color: var(--vv-ink-3);
+}
+
+.row.on .name {
+  color: var(--vv-ink);
+  font-weight: 600;
+}
+
+.skeletons .vv-sk {
+  height: 12px;
+}
+
+.skeletons .name-bar {
+  width: 90px;
+}
+
+.add {
+  position: relative;
+  margin-top: 8px;
+}
+
+.chip {
+  background: transparent;
+  color: var(--vv-ink-3);
+  padding-left: 0;
+  cursor: pointer;
+}
+
+.pop {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+}

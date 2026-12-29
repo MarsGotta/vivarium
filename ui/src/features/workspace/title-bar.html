@@ -24,8 +24,8 @@
   @if (rootActions() || documentActions()) {
     <div class="root-actions" role="toolbar" [attr.aria-label]="rootActions() ? copy.rootActions : copy.documentActions">
       @if (documentActions()) { <vv-document-modes class="modes" /> }
-      <ki-button variant="quaternary" size="sm" [disabled]="!connections.connected()" [attr.title]="connections.connected() ? null : noAi" (click)="askAi.emit()"><ki-icon slot="start" name="sparkles" />{{ copy.askAi }}</ki-button>
-      @if (!connections.connected()) {<span class="vv-ai-tag">{{ aiTag }}</span>}
+      <ki-button variant="quaternary" size="sm" [disabled]="connections.away()" [attr.title]="connections.away() ? noAi : null" (click)="askAi.emit()"><ki-icon slot="start" name="sparkles" />{{ copy.askAi }}</ki-button>
+      @if (connections.away()) {<span class="vv-ai-tag">{{ aiTag }}</span>}
     </div>
   }
   @if (notebookActions()) {

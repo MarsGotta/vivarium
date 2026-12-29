@@ -63,9 +63,9 @@ export function unitOf(view: Pick<WorkView, 'types'>): TypeInfo | null {
   return publishable.find((kind) => kind.numbering !== 'none') ?? publishable[0] ?? null;
 }
 
-/** How many units the tree has and how many of them are published. */
+/** How many units the tree has and how many of them are done: the firm ones. */
 export function unitCounts(view: WorkView): { done: number; total: number } {
   const unit = unitOf(view);
   const units = view.nodes.filter((node) => node.level.id === unit?.id);
-  return { done: units.filter((node) => node.status === 'published').length, total: units.length };
+  return { done: units.filter((node) => node.firm).length, total: units.length };
 }

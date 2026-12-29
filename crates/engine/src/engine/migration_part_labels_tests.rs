@@ -453,8 +453,9 @@ fn the_sections_of_a_file_of_relationships_are_each_pair_once_and_its_table_is_s
             &debt,
             &[
                 "type: Secret",
-                "x-vivarium-known-by:",
-                "x-vivarium-unknown-by:"
+                "holds: who-knows",
+                "value: knows",
+                "value: not-yet"
             ]
         ),
         "{debt}"
@@ -489,9 +490,9 @@ fn a_cell_that_says_more_than_names_keeps_its_words_and_makes_nobody_know() -> T
     assert!(says(
         &letter,
         &[
-            "  - who: ../characters/lena-vidal.md\n    since: always\n",
-            "  - who: ../characters/saul-roca.md\n    since: always\n",
-            "x-vivarium-unknown-by:\n  - ../characters/marta-beltran.md\n",
+            "- who: ../characters/lena-vidal.md\n        value: knows\n",
+            "- who: ../characters/saul-roca.md\n        value: knows\n",
+            "- who: ../characters/marta-beltran.md\n        value: not-yet\n",
         ]
     ));
     assert!(
@@ -568,8 +569,8 @@ fn the_links_a_root_declares_go_to_the_roots_they_name_and_what_nothing_answers_
     assert!(says(
         &lena,
         &[
-            "x-vivarium-links:\n  - to: \"/roots/characters/saul-roca.md\"\n    label: \"su hermano\"",
-            "to: \"/roots/characters/marta-beltran.md\"\n    label: \"la ve a diario\"",
+            "with: /roots/characters/saul-roca.md\n    labels:\n      - value: su hermano\n",
+            "with: /roots/characters/marta-beltran.md\n    labels:\n      - value: la ve a diario\n",
         ]
     ));
     assert!(!lena.contains("Nadie Conocido"));
@@ -595,8 +596,8 @@ fn a_label_of_the_old_folder_that_lists_people_becomes_their_labelled_links() ->
         says(
             &lena,
             &[
-                "to: \"/roots/characters/saul-roca.md\"\n    label: \"visita\"",
-                "to: \"/roots/characters/marta-beltran.md\"\n    label: \"dueño o dueña\"",
+                "with: /roots/characters/saul-roca.md\n    labels:\n      - value: visita\n",
+                "with: /roots/characters/marta-beltran.md\n    labels:\n      - value: dueño o dueña\n",
             ]
         ),
         "{lena}"
@@ -759,8 +760,9 @@ fn the_rows_of_who_knows_what_become_secret_roots_and_not_notebook_entries() -> 
             &debt,
             &[
                 "type: Secret",
-                "x-vivarium-known-by:",
-                "x-vivarium-unknown-by:"
+                "holds: who-knows",
+                "value: knows",
+                "value: not-yet"
             ]
         ),
         "{debt}"
@@ -788,8 +790,8 @@ fn a_profile_with_a_data_table_fills_its_card_and_keeps_a_second_analysis_table_
         says(
             &lena,
             &[
-                "x-vivarium-age: \"18 años, último curso\"",
-                "x-vivarium-fields:\n  - label: \"Rol\"\n    value: \"Quien busca\"\n  - label: \"Barca\"\n    value: \"La [Gaviota]",
+                "- name: Edad\n    holds: text\n    values:\n      - value: 18 años, último curso\n",
+                "- name: Rol\n    holds: text\n    values:\n      - value: Quien busca\n  - name: Barca\n    holds: text\n    values:\n      - value: La [Gaviota]",
                 "Llegó con la marea.\n\nViste de azul.\n\n## Por dentro\n\nQuiere volver.\n\n| Clave | En Lena |\n| --- | --- |\n| Lo que quiere | Volver a casa |\n| Lo que teme | El mar |\n",
             ]
         ),
@@ -801,8 +803,33 @@ fn a_profile_with_a_data_table_fills_its_card_and_keeps_a_second_analysis_table_
     );
     // The analysis fills no field: its rows are not the card's.
     assert!(
-        !lena.contains("label: \"Lo que quiere\"") && !lena.contains("x-vivarium-desire"),
+        !lena.contains("name: Lo que quiere") && !lena.contains("name: Deseo"),
         "{lena}"
     );
+    Ok(())
+}
+
+#[test]
+fn bringing_a_folder_into_a_space_leaves_the_roots_of_its_other_works_byte_for_byte() -> Test {
+    let kept = [
+        (
+            "otra/index.md",
+            "---\nokf_version: \"0.3\"\ntitle: Otra\n---\n",
+        ),
+        (
+            "otra/roots/characters/turned.md",
+            "---\r\ntype: Character\r\n# hers\r\ntitle: Nora\r\nx-other: {a: 1}\r\nx-vivarium-properties: []\r\n---\r\n\r\nNora mira el agua.\r\n",
+        ),
+        (
+            "otra/roots/characters/old.md",
+            "---\ntype: Character\ntitle: Iris\nx-vivarium-role: Vigía\n---\n\nIris espera.\n",
+        ),
+    ];
+    let mut edits = kept.to_vec();
+    edits.push(("noria/biblia/07-apuntes.md", "# Apuntes\n"));
+    let (_dir, space) = brought(&edits)?;
+    for (path, text) in kept {
+        assert_eq!(fs::read_to_string(space.join(path))?, text, "{path}");
+    }
     Ok(())
 }

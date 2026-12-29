@@ -13,6 +13,7 @@ use super::{
     withheld,
 };
 use crate::payload::RootType;
+use crate::roots::format::{Telling, old_fields_of};
 use crate::store::Directory;
 
 /// How a link that is only a Markdown link in a root's text is called.
@@ -64,14 +65,20 @@ pub(crate) struct RootGraph {
 }
 
 impl RootGraph {
-    /// Reads the graph, with the roots `passage` names; none when the work has moved.
-    pub(crate) fn read(
+    /// Reads the graph, with the roots `passage` names; none when the work has moved. With a
+    /// `telling`, as the work stands at its branch: the labels that hold there, and nobody who only
+    /// comes to know later.
+    pub(crate) fn read_at(
         work: &Directory,
         types: &[RootType],
         label_key: Option<&str>,
         passage: &str,
+        telling: Option<&Telling<'_>>,
     ) -> Option<Self> {
-        let sources = root_sources(work);
+        let mut sources = root_sources(work);
+        if let Some(telling) = telling {
+            sources.iter_mut().for_each(|source| source.tell(telling));
+        }
         let mut graph = Self {
             roots: Vec::new(),
             links: Vec::new(),
@@ -80,7 +87,7 @@ impl RootGraph {
         };
         let mut links = BTreeSet::new();
         for source in &sources {
-            let parts = split(&source.source);
+            let parts = split(source.seen());
             let Some(header) = RootHeader::read(parts.front) else {
                 continue;
             };
@@ -92,6 +99,7 @@ impl RootGraph {
                 work,
                 sources: &sources,
                 from: &source.id,
+                telling,
             };
             from.declared(types, &header, &mut links);
             from.in_text(&header, parts.body, &mut links);
@@ -126,6 +134,21 @@ impl RootGraph {
     }
 }
 
+/// What a link is called: the field's label in the kit, else the property's name, else the key's
+/// own words. Never a key as the file writes it.
+fn named_by(kind: Option<&RootType>, header: &RootHeader<'_>, key: &str) -> String {
+    if let Some(field) = kind.and_then(|kind| kind.fields.iter().find(|field| field.key == key)) {
+        return field.label.clone();
+    }
+    old_fields_of(header.text("type").unwrap_or_default())
+        .iter()
+        .find(|field| field.key == key)
+        .map_or_else(
+            || key.trim_start_matches("x-vivarium-").replace('-', " "),
+            |field| field.name.clone(),
+        )
+}
+
 /// The ids of the roots `passage` names, by their names and aliases.
 pub(crate) fn mentioned_ids(work: &Directory, passage: &str) -> Option<BTreeSet<String>> {
     let found = mentions_in(&root_sources(work), passage);
@@ -147,7 +170,7 @@ pub(super) fn mentions_in(roots: &[RootSource], passage: &str) -> BTreeSet<Strin
 
 fn read_one(source: &RootSource, header: &RootHeader<'_>, label_key: Option<&str>) -> GraphRoot {
     // The body as she wrote it: the words said in place of a header's picture would pass for its first line.
-    let told: Vec<&str> = split(&source.source)
+    let told: Vec<&str> = split(source.seen())
         .body
         .lines()
         .filter(|line| !line.starts_with('#') && !only_shows(line))
@@ -190,6 +213,7 @@ struct Linker<'a> {
     work: &'a Directory,
     sources: &'a [RootSource],
     from: &'a str,
+    telling: Option<&'a Telling<'a>>,
 }
 
 impl Linker<'_> {
@@ -234,15 +258,32 @@ impl Linker<'_> {
                 self.drawn(header, links);
                 continue;
             }
-            let label = kind
-                .and_then(|kind| kind.fields.iter().find(|field| field.key == key))
-                .map_or(key, |field| field.label.as_str());
-            for value in header.values(key) {
+            let label = named_by(kind, header, key);
+            for value in self.holding(header, key) {
                 if let Some(to) = self.target(&value) {
-                    links.insert(self.link(to, label, key));
+                    links.insert(self.link(to, &label, key));
                 }
             }
         }
+    }
+
+    /// What a key holds here. A list of who knows keeps every branch each one knows from, so those
+    /// of a later one are left out.
+    fn holding(&self, header: &RootHeader<'_>, key: &str) -> Vec<String> {
+        let dated = header.records(key, &["who".to_owned(), "since".to_owned()]);
+        let of_people = dated.iter().any(|row| matches!(row.first(), Some(Some(_))));
+        let Some(telling) = self.telling.filter(|_| of_people) else {
+            return header.values(key);
+        };
+        dated
+            .iter()
+            .filter_map(|row| match row.as_slice() {
+                [Some(who), since] => since
+                    .is_none_or(|since| telling.holds(self.from, since))
+                    .then(|| (*who).to_string()),
+                _ => None,
+            })
+            .collect()
     }
 
     fn drawn(&self, header: &RootHeader<'_>, links: &mut BTreeSet<GraphLink>) {

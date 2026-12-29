@@ -75,10 +75,15 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
         await editInput(browser, 'ki-input[label="Nuevo nombre"]', 'Clara Whitfield');
         await confirmName(browser, 'Renombrar');
         await eventually(() => page(browser, 'shownText', 'editor'), (value) => value.includes('El texto todavía dice'));
-        compare(differences, 'root styling', await browser.execute(renamedAppearance), drawnCard);
+        // The page takes the width of the canvas of the six phases (40px at the sides); RaizRenombrar has the older one.
+        compare(differences, 'root styling', await browser.execute(renamedAppearance), drawnCard.map((value) => (value === '28px 32px' ? '28px 40px' : value)));
         // RaizRenombrar lists the alias and the source among the root's fields; the app heads every root as Raiz does.
         const oneHead = 'the app keeps the aliases in the head and the source beside the page, as Raiz draws them';
-        await words('RaizRenombrar', { within: 'main', drawnWithin: 'main', least: 7, but: { Alias: oneHead, Fuente: oneHead } });
+        // RaizRenombrar is an older drawing of the head: the board of now is Raiz, with the name of the template in 12 regular
+        // grey and a chevron (P26), and its former names below it.
+        const nowRaiz = 'RaizRenombrar is an older drawing; the head is the one of Raiz';
+        await words('RaizRenombrar', { within: 'main', drawnWithin: 'main', least: 6,
+          but: { Alias: oneHead, Fuente: oneHead, Personaje: nowRaiz, 'Nombres anteriores': nowRaiz } });
 
         await startGroup(browser);
         compare(differences, 'inline group name', await browser.execute(groupNameAppearance), drawnGroupName);

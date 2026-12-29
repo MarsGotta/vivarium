@@ -15,7 +15,7 @@ impl Engine {
     pub fn peek_root(&self, work_id: &str, id: &str) -> Result<RootView, EngineError> {
         let work = self.work(work_id)?;
         let root = OpenRoot::read(&work, id)?.or_good(|id, now| self.good_text(work_id, id, now));
-        Ok(root.view(self.root_types_for(&work)))
+        Ok(root.view(&self.root_types_for(&work)))
     }
 
     /// Changes fields of a root's card from somewhere other than its page. Every other byte of the file stays.
@@ -45,7 +45,7 @@ impl Engine {
             fields,
             ..RootEdits::default()
         };
-        let types = self.root_types_for(&work);
+        let types = &self.root_types_for(&work);
         let view = root.save(&mut state.store, types, base, changes, None)?;
         if is_open {
             state.open_root = Some(root);

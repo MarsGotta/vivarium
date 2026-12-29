@@ -2,6 +2,7 @@
 //! to the space's and the work's. A file that does not validate is not used, and the author is told;
 //! the layer runs on the defaults instead.
 
+use crate::trouble_log::{Level, Line, note};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
@@ -116,11 +117,23 @@ fn migrate(mut data: Map<String, Value>, ladder: &[Step]) -> Result<Map<String, 
         return Err(Fault::Newer);
     }
     let from = usize::try_from(version).map_err(|_| Fault::Invalid)?;
+    if from < ladder.len() {
+        note_updated(from, ladder.len());
+    }
     for (index, step) in ladder.iter().enumerate().skip(from) {
         step(&mut data);
         data.insert("version".to_owned(), Value::from(index + 1));
     }
     Ok(data)
+}
+
+fn note_updated(from: usize, to: usize) {
+    let line = Line::new("format", "agent-settings");
+    let line = line.num("from", u32::try_from(from).unwrap_or(u32::MAX));
+    note(
+        Level::Info,
+        line.num("to", u32::try_from(to).unwrap_or(u32::MAX)),
+    );
 }
 
 /// Reads the text of a `settings.json`.
@@ -192,7 +205,7 @@ mod tests {
             r#"{"version":1,"surprise":true}"#,
             r#"{"version":"one"}"#,
             r#"{"version":1,"models":{"chat":"two words"}}"#,
-            r#"{"version":1,"models":{"chat":{"effort":"max"}}}"#,
+            r#"{"version":1,"models":{"chat":{"effort":"huge"}}}"#,
             r#"{"version":1,"models":{"chat":{"surprise":1}}}"#,
             r#"{"version":1,"models":{"unknown":"opus"}}"#,
         ] {

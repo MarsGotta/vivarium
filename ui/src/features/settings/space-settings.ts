@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, resource, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, resource, signal } from '@angular/core';
 import { KiButton, KiStatus } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { EngineError } from '../../engine/client';
 import { Engine } from '../../engine/engine.service';
+import { menuWord } from '../../rules/cloud';
 
 /** The «Espacio de autoría» panel of AjustesSecciones.dc.html: where the space is, and a way to open another. */
 @Component({
@@ -25,9 +26,22 @@ export class SpaceSettings {
     loader: () => this.engine.keepsVersions(),
   });
   protected readonly notice = signal<string | null>(null);
+  protected readonly cloudName = es.cloud.title;
+  protected readonly cloudOpen = es.cloud.change_.open;
+  protected readonly cloudState = resource({
+    params: () => this.changed(),
+    loader: () => this.engine.cloudStatus(),
+  });
+  protected readonly cloudWord = computed(() => (this.cloudState.hasValue() ? menuWord(this.cloudState.value()) : ''));
 
   constructor() {
+    void this.engine.onCloudChanged(() => this.cloudState.reload()).catch(() => undefined);
     void this.engine.onSpaceChanged(() => this.changed.update((count) => count + 1)).catch(() => undefined);
+  }
+
+  /** The page of the copy stands in the main window: it is asked to show it. */
+  protected openCloud(): void {
+    void this.engine.openCloudPage().catch(() => this.notice.set(this.copy.spaceFailed));
   }
 
   /** The folders of the space's path, which give way to an ellipsis when the line is short. */

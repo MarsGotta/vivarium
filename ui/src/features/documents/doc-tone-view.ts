@@ -10,6 +10,7 @@ import { WorkStore } from '../../state/work.store';
 import { DocNotes } from './doc-notes';
 import { ToneHeads } from './tone-heads';
 import { ToneDial, ToneLists } from './tone-parts';
+import { ToneQuotes } from './tone-quotes';
 
 /**
  * The Tono's Vista, as DocTono draws it: how the work sounds, its three layers (this work, the author's voice and the craft;
@@ -22,7 +23,7 @@ import { ToneDial, ToneLists } from './tone-parts';
   selector: 'vv-doc-tone-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
-  imports: [KiIcon, KiIconButton, KiTooltip, DocNotes, ToneDial, ToneHeads, ToneLists],
+  imports: [KiIcon, KiIconButton, KiTooltip, DocNotes, ToneDial, ToneHeads, ToneLists, ToneQuotes],
   template: `
     <p class="vv-meta bar">
       <ki-icon class="bar-icon" name="audio-lines" aria-hidden="true" />{{ copy.eyebrow }}
@@ -51,6 +52,7 @@ import { ToneDial, ToneLists } from './tone-parts';
       </section>
     </div>
     <vv-tone-heads [workId]="workId()" [documentId]="documentId()" [tone]="view()" />
+    <vv-tone-quotes [tone]="view()" />
     <vv-tone-lists [tone]="view()" />
     <vv-doc-notes [notes]="view().notes" />
   `,

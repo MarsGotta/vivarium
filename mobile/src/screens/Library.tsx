@@ -36,6 +36,7 @@ import { Detail } from '../shell/wide';
 import { LargeTitle, NavBar, PhoneBody, PhoneScreen } from '../shell/phone';
 import { AddTree } from './AddTree';
 import { LibraryOverlay, type Open } from './library-actions';
+import { useStep } from '../e2e/steps';
 
 type Show = (open: Open | null) => void;
 type Press = { nativeEvent: { pageX: number; pageY: number } };
@@ -230,7 +231,7 @@ function Featured({ work, actions, open, resume, show }: { work: WorkSummary; ac
         <CardHead work={work} show={show} line={treeLine(work, true)} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
           <Pressable testID={`tree-${work.id}`} accessibilityRole="button" accessibilityLabel={[work.title, where].filter(Boolean).join(', ')} onPress={() => open(work.id)} style={{ flex: 1, minWidth: 260, gap: 6 }}>
-            <Text style={[prose(), { fontSize: 28, lineHeight: 36, color: p.ink }]}>{work.title}</Text>
+            <Text style={[prose(true, 28), { fontSize: 28, lineHeight: 36, color: p.ink }]}>{work.title}</Text>
             {where ? <Text style={{ fontSize: 14, lineHeight: 22, color: p.ink2 }}>{where}</Text> : null}
             <Delivery work={work} size={12} />
           </Pressable>
@@ -334,6 +335,8 @@ function useScreen() {
   const { drafts, discard } = useTreeDrafts();
   const line = useFirstCopyLine();
   const toCome = useTreesToCome();
+  useStep('tree-menu', (id) => show({ kind: 'tree', id }));
+  useStep('add-tree', () => setAdding(true));
   return { actions, open, show, tab, setTab, adding, setAdding, drafts, discard, line, toCome };
 }
 
@@ -448,7 +451,7 @@ function WideHead({ screen }: { screen: Screen }) {
       <View style={{ flex: 1, minWidth: 240 }}>
         {/* The phone's own folder is named for what it is: it is not said twice. */}
         {reading?.author === es.library.eyebrow ? null : <Eyebrow>{es.library.eyebrow}</Eyebrow>}
-        <Text accessibilityRole="header" style={[prose(), { marginTop: 4, fontSize: 34, lineHeight: 42, color: p.ink }]}>
+        <Text accessibilityRole="header" style={[prose(true, 34), { marginTop: 4, fontSize: 34, lineHeight: 42, color: p.ink }]}>
           {reading?.author ?? ''}
         </Text>
       </View>

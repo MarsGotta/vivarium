@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, inject, input, viewChild } from '@angular/core';
 import type { OutlineUnit, OutlineView } from '../../../engine/bindings';
-import { shapeOf, unitFoot } from '../../../rules/outline-views';
+import { readingFoot, shapeOf, unitFoot } from '../../../rules/outline-views';
 import { OutlineViewsStore } from '../../../state/outline-views.store';
 import { WorkStore } from '../../../state/work.store';
+import { OutlineFound } from './outline-found';
 import { OutlineNarratorTag } from './outline-narrator';
 import { OutlineSummary } from './outline-summary';
 
@@ -14,13 +15,14 @@ import { OutlineSummary } from './outline-summary';
   selector: 'vv-outline-unit',
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
-  imports: [OutlineNarratorTag, OutlineSummary],
+  imports: [OutlineNarratorTag, OutlineSummary, OutlineFound],
   template: `
     <article class="de-part" tabindex="0" [attr.data-st]="shape()" [attr.data-cur]="unit().current ? '' : null" [attr.data-unit]="unit().id"
       [attr.data-ed]="said.editing() ? '' : null" [attr.data-changed]="changed() ? '' : null" (dblclick)="open()" (keydown)="key($event)">
       <h3>{{ name() }}</h3>
-      <vv-outline-narrator [outline]="outline()" [unit]="unit()" />
+      @if (narrative()) { <vv-outline-narrator [outline]="outline()" [unit]="unit()" /> }
       <vv-outline-summary #said [unit]="unit()" />
+      <vv-outline-found [part]="unit().id" />
       <footer><span class="vv-st" [attr.data-st]="shape()"></span>{{ foot() }}</footer>
     </article>
   `,
@@ -34,7 +36,8 @@ export class OutlineUnitCard {
   protected readonly shape = computed(() => shapeOf(this.unit().state));
   /** The eve by its level's name: who tells it stands in the tag below. */
   protected readonly name = computed(() => (this.unit().eve ? (this.outline().eveType?.label ?? this.unit().title) : this.unit().title));
-  protected readonly foot = computed(() => unitFoot(this.unit(), this.outline()));
+  protected readonly narrative = this.work.narrative;
+  protected readonly foot = computed(() => (this.narrative() ? unitFoot(this.unit(), this.outline()) : readingFoot(this.unit(), this.outline())));
   protected readonly changed = computed(() => this.views.marked().has(this.unit().id));
 
   protected open(): void {

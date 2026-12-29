@@ -27,6 +27,8 @@ export interface RootsReads {
   canonDocuments(workId: string): string;
   canonDocument(workId: string, documentId: string): string;
   canonSearch(workId: string, queryJson: string): string;
+  workViews(workId: string): string;
+  rememberViews(workId: string, open: boolean | undefined, told: boolean): void;
 }
 
 const parse = <T>(json: string): T => JSON.parse(json) as T;

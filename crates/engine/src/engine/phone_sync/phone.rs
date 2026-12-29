@@ -2,6 +2,7 @@
 //! to their new places, writes what the Mac has and removes what it has not, noting each thing before and after, so that a sync cut
 //! anywhere leaves the phone knowing what it holds. A file that is not what both last held was changed by her meanwhile, and stays.
 
+use crate::trouble_log::Heeded;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -128,7 +129,7 @@ impl Engine {
             }
         }
         if touched {
-            drop(store::set_held(root, &held));
+            store::set_held(root, &held).noted("sync", "held-not-saved");
         }
         Self::notes_go_by(root, from, to);
         Self::records_go_by(root, from, to);

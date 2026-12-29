@@ -222,8 +222,8 @@ importers:
         specifier: ^0.4.3
         version: 0.4.3
       '@kimen/react-native':
-        specifier: 0.14.0
-        version: 0.14.0(react-native-svg@15.16.0(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+        specifier: 0.17.0
+        version: 0.17.0(react-native-svg@15.16.0(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       '@ubjs/react-native':
         specifier: 0.31.0-8
         version: 0.31.0-8(@ubjs/core@0.31.0-8)(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))
@@ -383,14 +383,14 @@ importers:
         specifier: 5.3.1
         version: 5.3.1
       '@kimen/angular':
-        specifier: 0.14.0
-        version: 0.14.0(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(@angular/forms@22.3.2(@angular/common@22.3.2(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(@angular/platform-browser@22.3.2(@angular/common@22.3.2(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2)))(rxjs@7.8.2))(rxjs@7.8.2)
+        specifier: 0.17.0
+        version: 0.17.0(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(@angular/forms@22.3.2(@angular/common@22.3.2(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(@angular/platform-browser@22.3.2(@angular/common@22.3.2(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2)))(rxjs@7.8.2))(rxjs@7.8.2)
       '@kimen/elements':
-        specifier: 0.14.0
-        version: 0.14.0
+        specifier: 0.17.0
+        version: 0.17.0
       '@kimen/tokens':
-        specifier: 0.14.0
-        version: 0.14.0
+        specifier: 0.17.0
+        version: 0.17.0
       '@tauri-apps/api':
         specifier: 2.13.0
         version: 2.13.0
@@ -1981,25 +1981,25 @@ packages:
     peerDependencies:
       tslib: '2'
 
-  '@kimen/angular@0.14.0':
-    resolution: {integrity: sha512-LenBkbSFNiVX0ca1e3Vts6q7OSBYyAc3qJ6e8g4bpZ8OhhfLr+t53HxpbAPsPj2jPPFldrcl1sQAmlRU7VQGog==}
+  '@kimen/angular@0.17.0':
+    resolution: {integrity: sha512-4PyEUGOWAS/PigJVr0IjVtJ3G7H3fLWbgmJ1Ry025+WYtMhdCTBcTM6XI6/uSMRM4gH+WniDXzthCu7A6D0wLQ==}
     peerDependencies:
       '@angular/core': ^22.0.0
       '@angular/forms': ^22.0.0
       rxjs: ^7.8.0
 
-  '@kimen/elements@0.14.0':
-    resolution: {integrity: sha512-np/QnXP3FpoNKEiPrPYePE/Xuh1T4e19AJkwEYzROY2VYS2oho3SBoW6G5z+c8vtRedvnzM1yfTO5C2me7yC+A==}
+  '@kimen/elements@0.17.0':
+    resolution: {integrity: sha512-A50HkumqPhvdvgNDeqge148ZjOqEQ+YRZLLoweuQBNQQdtxVD9JAdC5lNNiukofKvcHh7Fip9zwEE5AdYsrW4g==}
 
-  '@kimen/react-native@0.14.0':
-    resolution: {integrity: sha512-wmUi04CwQ9fH00YNVo6bwAQ295LzuJmBAtMese41Zle1U1q/6ktsZZmWlDOAxlvDTeexpw6HdvAJbYh7iU7WXA==}
+  '@kimen/react-native@0.17.0':
+    resolution: {integrity: sha512-SJsrl+4T8XvuSMG9g7cVC3+y2eL2hbgfXPO+aFzo+f8kP15suRZpFE+YG8cshQWEh73/f/kzoNyJ+DGnz8yUNg==}
     peerDependencies:
       react: ^19.2.3
       react-native: '>=0.87.0 <1'
       react-native-svg: ^15.12.0
 
-  '@kimen/tokens@0.14.0':
-    resolution: {integrity: sha512-bOcEQMKTIupqjtYtQx07mxeF9Riqo4DzEl8DNDETg0/q/3CQjtLH8qfvRxUNQnbMrLBBbkEBFVlZ22sm3wiqvw==}
+  '@kimen/tokens@0.17.0':
+    resolution: {integrity: sha512-DOHutcV+dC7J+gX5dfZKaDtIEE/VF9cvNVMwXyAakxv6W9/YMfe07or7UzNq4QGVL0SxkbJ0VNpnlB5ZpVxdMQ==}
     hasBin: true
 
   '@listr2/prompt-adapter-inquirer@4.3.4':
@@ -8560,23 +8560,23 @@ snapshots:
       '@jsonjoy.com/codegen': 17.67.0(tslib@2.9.1)
       tslib: 2.9.1
 
-  '@kimen/angular@0.14.0(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(@angular/forms@22.3.2(@angular/common@22.3.2(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(@angular/platform-browser@22.3.2(@angular/common@22.3.2(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2)))(rxjs@7.8.2))(rxjs@7.8.2)':
+  '@kimen/angular@0.17.0(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(@angular/forms@22.3.2(@angular/common@22.3.2(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(@angular/platform-browser@22.3.2(@angular/common@22.3.2(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2)))(rxjs@7.8.2))(rxjs@7.8.2)':
     dependencies:
       '@angular/core': 22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2)
       '@angular/forms': 22.3.2(@angular/common@22.3.2(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(@angular/platform-browser@22.3.2(@angular/common@22.3.2(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2)))(rxjs@7.8.2)
-      '@kimen/elements': 0.14.0
+      '@kimen/elements': 0.17.0
       rxjs: 7.8.2
       tslib: 2.9.1
 
-  '@kimen/elements@0.14.0': {}
+  '@kimen/elements@0.17.0': {}
 
-  '@kimen/react-native@0.14.0(react-native-svg@15.16.0(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)':
+  '@kimen/react-native@0.17.0(react-native-svg@15.16.0(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)':
     dependencies:
       react: 19.3.0
       react-native: 0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1)
       react-native-svg: 15.16.0(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
 
-  '@kimen/tokens@0.14.0':
+  '@kimen/tokens@0.17.0':
     dependencies:
       '@csstools/css-tokenizer': 4.0.3
       style-dictionary: 5.8.0

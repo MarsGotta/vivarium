@@ -156,6 +156,12 @@ impl Space {
         reviewed(self.engine.publish_info(&work_id, &part_id))
     }
 
+    /// Unlocks the open part's approved, scheduled or published text until the author leaves it (`UnlockReceipt`). The engine
+    /// writes it in the decision log first: it is never granted unrecorded.
+    pub fn unlock_part(&self, work_id: String, part_id: String, date: String) -> Reviewed {
+        reviewed(self.engine.unlock_branch(&work_id, &part_id, &date))
+    }
+
     /// Marks the open part as published, with the words the editor holds, in one write (`PublishReceipt`). Vivarium publishes
     /// nothing: the author does it where they publish and marks it here. `edits_json` is the editor's `BlockEdit[]` when she has typed
     /// since the last save, and `review_json` the `CommentEditState` the editor computed.

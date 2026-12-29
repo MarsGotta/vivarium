@@ -3,6 +3,7 @@ use crate::{
 };
 use ts_rs::{Config, TS};
 
+use crate::ai::catalogue::{ListedModel, ModelCatalogue};
 use crate::comments::{
     Comment, CommentAction, CommentAuthor, CommentCard, CommentEditState, CommentLabel,
     CommentMessage, CommentPlacement, CommentRange, CommentReason, CommentReceipt, CommentStatus,
@@ -15,20 +16,21 @@ use crate::migration::{
     PlanRow, PlannedWork, SpaceName, SpacePlan, UnreadableFile, WorkHow,
 };
 use crate::payload::{
-    AddOption, AddParent, AddedBranch, ApiError, ArchivedBranch, Block, BlockEdit, BranchMove,
-    BranchNode, BranchStatus, BranchView, ClaudeStatus, CloseDecision, CloseKind, CloseProposal,
-    CloseStatus, CodexStatus, CommentCreated, ConsistencyProvider, CopyReceipt, CycleClose,
-    DeletedFile, DeletedKind, DiscussionRequest, DocumentKind, ErrorCode, Follow, GapFrequency,
-    GapSince, Gender, InsertWords, LeftBlock, MovedBranch, NamedOutcome, NodeStatus, NormKind,
-    NormPiece, NormReport, NormSlip, NumberingMode, NumeralStyle, OutsideChange, PlannedReceipt,
-    Preparation, PreparationRoot, PublishInfo, PublishOutcome, PublishReceipt, Resume,
-    ReviewProgress, ReviewReading, ReviewSelection, ReviewStage, RichAlign, RichBlock, RichItem,
-    RichList, RootCatalogue, RootCell, RootContext, RootEdits, RootField, RootFieldEdit, RootGroup,
-    RootRecordEdit, RootReference, RootRelation, RootSummary, RootType, RootValue, RootView, Run,
-    SaveReceipt, SpaceStatus, TreeEdit, TypeInfo, TypeOrigin, VersionInfo, VersionList,
-    VersionText, VoiceChange, VoiceGap, VoiceKindView, VoiceLog, VoicePassage, VoicePending,
-    VoiceSkillReceipt, VoiceToward, VoiceView, WhereWeAre, WorkBlockKind, WorkDocument,
-    WorkSummary, WorkType, WorkTypes, WorkView,
+    AddOption, AddParent, AddedBranch, ApiError, ArchivedBranch, Block, BlockEdit, BookChange,
+    BookChoice, BookFailure, BookGroup, BookReceipt, BookSummary, BookWhy, BranchMove, BranchNode,
+    BranchStatus, BranchView, ClaudeStatus, CloseDecision, CloseKind, CloseProposal, CloseStatus,
+    CodexStatus, CommentCreated, ConsistencyProvider, CopyReceipt, CycleClose, DatePart,
+    DeletedFile, DeletedKind, DiscussionRequest, DocumentKind, ErrorCode, Follow, FoundOut,
+    GapFrequency, GapSince, Gender, InsertWords, LeftBlock, MovedBranch, NamedOutcome, NodeStatus,
+    NormKind, NormPiece, NormReport, NormSlip, NumberingMode, NumeralStyle, OutsideChange,
+    PlannedReceipt, Preparation, PreparationRoot, PublishInfo, PublishOutcome, PublishReceipt,
+    Resume, ReviewProgress, ReviewReading, ReviewSelection, ReviewStage, RichAlign, RichBlock,
+    RichItem, RichList, RootCatalogue, RootCell, RootContext, RootEdits, RootField, RootFieldEdit,
+    RootGroup, RootRecordEdit, RootReference, RootRelation, RootSummary, RootType, RootValue,
+    RootView, Run, SaveReceipt, SpaceStatus, TreeEdit, TypeInfo, TypeOrigin, Understanding,
+    VersionInfo, VersionList, VersionText, VoiceChange, VoiceGap, VoiceKindView, VoiceLog,
+    VoicePassage, VoicePending, VoiceSkillReceipt, VoiceToward, VoiceView, WhereWeAre,
+    WorkBlockKind, WorkDocument, WorkSummary, WorkType, WorkTypes, WorkView,
 };
 use crate::settings::{
     DictationSettings, Font, LayoutSettings, Model, ModelSettings, Task, TaskModel, TextSettings,
@@ -118,8 +120,15 @@ fn declarations(cfg: &Config) -> Vec<String> {
     .chain(style_declarations(cfg))
     .chain(crate::engine::where_we_are_declarations(cfg))
     .chain(hub_declarations(cfg))
-    .chain(search_declarations(cfg))
+    .chain(page_declarations(cfg))
     .collect()
+}
+
+/// The pages that span a work: the search and the views of «Vistas».
+fn page_declarations(cfg: &Config) -> impl Iterator<Item = String> {
+    search_declarations(cfg)
+        .into_iter()
+        .chain(crate::views::declarations(cfg))
 }
 
 /// «Buscar en toda la obra».
@@ -232,7 +241,7 @@ fn style_declarations(cfg: &Config) -> [String; 16] {
     ]
 }
 
-fn branch_declarations(cfg: &Config) -> [String; 39] {
+fn branch_declarations(cfg: &Config) -> [String; 48] {
     [
         RichList::decl(cfg),
         RichAlign::decl(cfg),
@@ -249,6 +258,15 @@ fn branch_declarations(cfg: &Config) -> [String; 39] {
         LeftBlock::decl(cfg),
         WorkBlockKind::decl(cfg),
         InsertWords::decl(cfg),
+        BookChoice::decl(cfg),
+        BookFailure::decl(cfg),
+        BookGroup::decl(cfg),
+        BookReceipt::decl(cfg),
+        DatePart::decl(cfg),
+        Understanding::decl(cfg),
+        BookSummary::decl(cfg),
+        BookChange::decl(cfg),
+        BookWhy::decl(cfg),
         AddParent::decl(cfg),
         AddOption::decl(cfg),
         AddedBranch::decl(cfg),
@@ -291,10 +309,11 @@ fn shell_declarations(cfg: &Config) -> [String; 8] {
     ]
 }
 
-fn close_declarations(cfg: &Config) -> [String; 5] {
+fn close_declarations(cfg: &Config) -> [String; 6] {
     [
         CloseStatus::decl(cfg),
         CloseKind::decl(cfg),
+        FoundOut::decl(cfg),
         CloseDecision::decl(cfg),
         CloseProposal::decl(cfg),
         CycleClose::decl(cfg),
@@ -423,6 +442,31 @@ fn root_declarations(cfg: &Config) -> Vec<String> {
         RootValue::decl(cfg),
         RootView::decl(cfg),
         RootContext::decl(cfg),
+        crate::TemplatePropertyView::decl(cfg),
+        crate::TemplateView::decl(cfg),
+        crate::RootSourceView::decl(cfg),
+        crate::IncomingConnection::decl(cfg),
+        crate::IncomingLink::decl(cfg),
+        crate::IncomingKnowledge::decl(cfg),
+        crate::RootPageData::decl(cfg),
+        crate::UsedProperty::decl(cfg),
+        crate::RemovedProperty::decl(cfg),
+        crate::TemplatePlace::decl(cfg),
+        crate::HoldsPreview::decl(cfg),
+        crate::TemplateSwitch::decl(cfg),
+        crate::SpeciesLevel::decl(cfg),
+        crate::SpeciesView::decl(cfg),
+        crate::PropertyValueView::decl(cfg),
+        crate::PropertyView::decl(cfg),
+        crate::LabelView::decl(cfg),
+        crate::ConnectionView::decl(cfg),
+        crate::RootProperties::decl(cfg),
+        crate::PropertyChange::decl(cfg),
+        crate::MomentView::decl(cfg),
+        crate::PlannedView::decl(cfg),
+        crate::SinceBranch::decl(cfg),
+        crate::TemplatePropertyEdit::decl(cfg),
+        crate::SpeciesEdit::decl(cfg),
         crate::RootMedia::decl(cfg),
         crate::RootMediaItem::decl(cfg),
         crate::RootMediaKind::decl(cfg),
@@ -584,16 +628,30 @@ fn as_interface(decl: &str) -> String {
     }
 }
 
+/// Which model does each task, and what each tool says it offers.
+fn model_declarations(cfg: &Config) -> [String; 6] {
+    [
+        Task::decl(cfg),
+        Model::decl(cfg),
+        TaskModel::decl(cfg),
+        ModelSettings::decl(cfg),
+        ListedModel::decl(cfg),
+        ModelCatalogue::decl(cfg),
+    ]
+}
+
 /// The declarations of the types of the story: its scenes, canon, character functions and setups, and the roots.
 fn story_declarations(cfg: &Config) -> Vec<String> {
     crate::scenes::declarations(cfg)
         .into_iter()
         .chain(crate::canon::declarations(cfg))
+        .chain(crate::material::declarations(cfg))
         .chain(crate::story_scenes::declarations(cfg))
         .chain(crate::functions::declarations(cfg))
         .chain(crate::setups::declarations(cfg))
         .chain(crate::additions::declarations(cfg))
         .chain(crate::who_knows::declarations(cfg))
+        .chain(crate::discoveries::declarations(cfg))
         .chain(crate::roots::declarations(cfg))
         .chain(crate::point_of_view::declarations(cfg))
         .chain(crate::document_views::declarations(cfg))
@@ -601,6 +659,7 @@ fn story_declarations(cfg: &Config) -> Vec<String> {
         .chain(crate::presence::declarations(cfg))
         .chain(crate::paragraph_proposals::declarations(cfg))
         .chain(crate::agent::declarations(cfg))
+        .chain(crate::engine::cloud_declarations(cfg))
         .collect()
 }
 
@@ -615,12 +674,9 @@ pub fn bindings() -> String {
         .chain(map_declarations(&cfg))
         .chain(timeline_declarations(&cfg))
         .chain(story_declarations(&cfg))
+        .chain(model_declarations(&cfg))
         .chain([
             Appearance::decl(&cfg),
-            Task::decl(&cfg),
-            Model::decl(&cfg),
-            TaskModel::decl(&cfg),
-            ModelSettings::decl(&cfg),
             Font::decl(&cfg),
             Width::decl(&cfg),
             TextSettings::decl(&cfg),
@@ -638,6 +694,7 @@ pub fn bindings() -> String {
             SpellingCheck::decl(&cfg),
             ListenSettings::decl(&cfg),
             SpeechVoice::decl(&cfg),
+            crate::trouble_log::ScreenTrouble::decl(&cfg),
             SpeechControl::decl(&cfg),
             SpeechPhase::decl(&cfg),
             SpeechEvent::decl(&cfg),

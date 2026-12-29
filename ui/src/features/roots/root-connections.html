@@ -1,32 +1,31 @@
 <aside class="rail" [attr.aria-label]="label()">
-  @if (shownRelations().length) {
+  <vv-rail-relations [rootId]="rootId()" [name]="name()" />
+  @for (heading of sections(); track heading) {
     <section>
-      <h3>{{ copy.relations }}</h3>
-      @for (line of shownRelations(); track line.relationId) {
-        <a class="link" href="#" (click)="open($event, line.relationId)">
-          <span class="vv-ini">{{ initials(line.other.name) }}</span>
-          <span>{{ line.other.name }}@if (line.note) {<small>{{ line.note }}</small>}</span>
-        </a>
-      }
-      @if (moreRelations()) {
-        <button type="button" class="more" (click)="everyRelation.set(true)">{{ moreText() }}</button>
-      }
+      <h3>{{ heading }}</h3>
+      <vv-root-kept [field]="heading" plain />
     </section>
   }
   @if (knows().length) {
     <section>
       <h3>{{ copy.knows }}</h3>
-      <p class="plain">
-        @for (item of knows(); track item.secret) {
-          <span class="known"><ki-icon name="key-round" aria-hidden="true" /><span>{{ item.secret }}<small>{{ since(item.since) }}</small></span></span>
-        }
-      </p>
+      @for (item of knows(); track item.id) {
+        <div class="known"><span class="vv-sabe" [attr.data-s]="item.dot"></span><span><a href="#" (click)="openRoot($event, item.id)">{{ item.name }}</a> <small>{{ item.said }}</small></span></div>
+      }
+    </section>
+  }
+  @if (changes().length) {
+    <section>
+      <h3>{{ side.changes }}</h3>
+      @for (change of changes(); track change.where + change.text) {
+        <button type="button" class="change" (click)="openChange(change)"><span>{{ change.where }}</span><span>{{ change.text }}</span></button>
+      }
     </section>
   }
   @if (appears(); as text) {
     <section>
       <h3>{{ copy.appears }}</h3>
-      <div class="chapters" role="img" [attr.aria-label]="copy.stripLabel">
+      <div class="chapters" role="img" [attr.aria-label]="stripLabel()">
         @for (cell of strip(); track cell.chapter.id) {
           <span [attr.data-v]="level(cell.state)" [attr.title]="cell.chapter.label"></span>
         }
@@ -34,8 +33,4 @@
       <p class="vv-meta">{{ text }}</p>
     </section>
   }
-  <section>
-    <h3>{{ copy.source }}</h3>
-    <p class="vv-meta source"><span class="file" [attr.title]="rootId()">{{ rootId() }}</span>@if (replaced(); as words) {<span>{{ words }}</span>}</p>
-  </section>
 </aside>

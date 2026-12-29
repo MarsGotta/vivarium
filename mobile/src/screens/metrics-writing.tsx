@@ -8,7 +8,6 @@ import type { AsideChange, BoardColumn, MetricsBoard } from '@engine/bindings';
 
 import { anotherPart } from '../model/metrics';
 import { usePalette } from '../theme/palette';
-import { PROSE_FONT_MEDIUM } from '../theme/vivarium-theme';
 import { Chip, TextAction, useWide } from '../ui/board';
 import { Icon } from '../ui/Icon';
 import { Btn, Sec, prose } from '../ui/kit';
@@ -23,6 +22,8 @@ export interface WritingPorts {
   readonly words: PartWords;
   readonly notes: ReadonlyMap<string, string>;
   readonly setAside: (change: AsideChange) => boolean;
+  /** The work writes dialogue; where it does not, its long sentences are shown instead. */
+  readonly talks?: boolean;
 }
 
 export interface Chosen {
@@ -189,6 +190,27 @@ function Pace({ ports, column, chosen, onBar }: { ports: WritingPorts; column: B
   );
 }
 
+/** «¿Qué frases cuesta seguir?»: the paragraphs with a sentence of more than forty words. */
+function Long({ ports, column }: { ports: WritingPorts; column: BoardColumn }) {
+  const p = usePalette();
+  const hard = column.paragraphs.flatMap((paragraph, at) => (paragraph.long ? [{ at, opening: paragraph.opening }] : []));
+  return (
+    <>
+      <Title>{es.board.longTitle}</Title>
+      <Panel>
+        <Text style={{ marginBottom: 8, fontSize: 13, color: p.ink3 }}>{es.board.longHint}</Text>
+        {hard.length ? null : <Text style={{ fontSize: 15, color: p.ink2 }}>{es.board.noLong}</Text>}
+        {hard.map((found) => (
+          <View key={found.at} testID={`long-${found.at}`} style={{ marginTop: 6, gap: 2 }}>
+            <TextAction label={fill(es.board.paragraphName, { n: String(found.at + 1) })} onPress={() => goPart(ports.work, column.part.id, column.part.name)} />
+            <Text numberOfLines={2} style={[prose(false), { fontSize: 15, lineHeight: 23, color: p.ink2 }]}>{found.opening}</Text>
+          </View>
+        ))}
+      </Panel>
+    </>
+  );
+}
+
 function Talk({ ports, column }: { ports: WritingPorts; column: BoardColumn }) {
   const p = usePalette();
   const share = String(column.spokenShare);
@@ -248,7 +270,7 @@ export function Writing({ ports, chosen, onChosen, tabs, unread }: { ports: Writ
       {wide ? (
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 16, paddingTop: 8 }}>
           <View style={{ flex: 1 }}>
-            <Text accessibilityRole="header" style={{ fontFamily: PROSE_FONT_MEDIUM, fontSize: 28, lineHeight: 36, color: p.ink }}>{fill(es.board.writingTitle, { place: column.part.place })}</Text>
+            <Text accessibilityRole="header" style={[prose(true, 28), { fontSize: 28, lineHeight: 36, color: p.ink }]}>{fill(es.board.writingTitle, { place: column.part.place })}</Text>
             {note ? <Text style={{ fontSize: 14, lineHeight: 22, color: p.ink2 }}>{note}</Text> : null}
           </View>
           {tabs}
@@ -259,7 +281,7 @@ export function Writing({ ports, chosen, onChosen, tabs, unread }: { ports: Writ
       <Pace key={column.part.id} ports={ports} column={column} chosen={chosen} onBar={(bar) => onChosen({ ...chosen, bar: chosen.bar === bar ? null : bar, word: null })} />
       <View style={wide ? { flexDirection: 'row', gap: 32 } : undefined}>
         <View style={wide ? { flex: 1 } : undefined}>
-          <Talk ports={ports} column={column} />
+          {ports.talks === false ? <Long ports={ports} column={column} /> : <Talk ports={ports} column={column} />}
         </View>
         <View style={wide ? { flex: 1 } : undefined}>
           <Repeated ports={ports} column={column} chosen={chosen} onWord={(word) => onChosen({ ...chosen, bar: null, word: chosen.word === word ? null : word })} />

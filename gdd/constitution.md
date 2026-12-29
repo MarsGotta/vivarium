@@ -13,7 +13,7 @@ Vivarium is a macOS desktop app for writing alongside an AI editorial team, with
 - **What the first version achieves (seen):** the author keeps writing their serialized novel inside Vivarium, with everything they use today, without going back to the cloud docs editor or Claude Code. It covers the full cycle of one part, from resuming to closing, with the minimum in each piece. Waiting:
   - publishing from the app;
   - the other kits (poetry, short story, technical writing);
-  - accounts, sync and collaboration;
+  - accounts of Vivarium's own and collaboration;
   - mobile and web.
 - **How we'll know it serves (assumed):** the author writes, checks and publishes whole parts inside Vivarium and closes their cycles there. We stop and rethink if they go back to the old tools for something v1 should cover, or if a single word of their text is lost or changed without their acceptance.
 - **The biggest doubt (seen in research):** whether the editor can keep the author's Markdown byte-stable, since TipTap's Markdown support is not. A second doubt is whether Anthropic's terms allow a local open-source app to drive the author's own Claude Code subscription. Either one turning out wrong would change the plan.
@@ -48,7 +48,7 @@ The author puts a version in use by building the app from `main` and installing 
 
 - **The author's text is never overwritten.** The AI proposes, and prose changes only when the author accepts a proposal or asks for the fix.
 - **Every fact has one source.** The author's Markdown files are the only truth. Anything under `.vivarium/` that can be rebuilt, such as the SQLite index, is a cache.
-- **Everything belongs to the author.** Their folder holds plain Markdown with git underneath, and nothing ties them to Vivarium. Nothing leaves their computer except the AI calls they start, and Vivarium never reads or stores their Claude credentials.
+- **Everything belongs to the author.** Their folder holds plain Markdown with git underneath, and nothing ties them to Vivarium. Nothing leaves their computer except what they start: the AI calls and the copy in the cloud, if they connect one. Vivarium never reads or stores their Claude credentials.
 - **Calm comes first, and what needs no judgment is not done by a model.** There are no word counters, streaks, goals, scores or pressuring notices, except in «Dónde estamos», where the author chose to see the words of today's part against the usual length, the parts published this week, the pace forecast and the buffer. The graph, mentions, spelling, norm rules, metrics and project health are deterministic code.
 - **Vivarium is for any kind of document.** Nothing in the code assumes fiction. What a kind of writing needs comes from its kit, as data.
 - **Dependencies point inward, and there is one write path.** The order is ui → app (Tauri) → engine → core, and the core is pure Rust with no I/O. Every write to the author's folder goes through the engine's `store`.

@@ -137,7 +137,7 @@ The runtime is not chosen (`integrations-findings.md` §7). Whatever runs it:
 ## Logging and privacy
 
 - **Use `tracing`.** Never log prose, root contents, prompts, tokens or file contents. Log ids, paths relative to the author space, and sizes.
-- **Nothing leaves the computer** except the agent calls the author started. No telemetry.
+- **Nothing leaves the computer** except what the author started: the agent calls, and the copy in the cloud, once connected. No telemetry.
 
 ## Lints and size
 

@@ -156,7 +156,7 @@ describe('the AI', () => {
 
 describe('saving', () => {
   it('is said only when it takes more than a second', async () => {
-    const line = (saving: boolean) => <MetaLine status="draft" line="Borrador" save="unsaved" saving={saving} />;
+    const line = (saving: boolean) => <MetaLine state="Borrador" line="Borrador" save="unsaved" saving={saving} />;
     const tree = draw(line(true));
     await wait(SAVING_AFTER - 1);
     expect(texts(tree)).not.toContain(es.waits.saving);

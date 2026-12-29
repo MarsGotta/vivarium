@@ -35,6 +35,7 @@ jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { nav
 const mockReads = {
   voice: () => JSON.stringify(voice),
   macModels: () => JSON.stringify(models),
+  macModelList: () => mockList,
   spellingSettings: () => ({ tag: 'Done', inner: { json: JSON.stringify(spelling) } }),
   changeSpelling: jest.fn(() => ({ tag: 'Done', inner: { json: JSON.stringify(spelling) } })),
   appearance: () => '"system"',
@@ -43,6 +44,8 @@ const mockReads = {
   leaving: () => JSON.stringify(mockLeaving),
   startOver: jest.fn((_stamp: string) => mockEnded),
 };
+// The Mac's lists of models, as the phone keeps them; none until a Mac says them.
+let mockList: string | undefined;
 // What this device holds of the Mac's space, and what is only here.
 let mockLinked: string | undefined;
 const nothing = { files: [] as string[], versions: 0, requests: 0, drafts: 0, records: 0, stamp: 's0' };
@@ -267,6 +270,19 @@ describe('Ajustes › La IA, Escribir', () => {
     await press(tree, 'task-chat');
     await press(tree, 'model-sonnet');
     expect(mockSubmit).toHaveBeenCalledWith(JSON.stringify({ type: 'models', id: '', choice: { task: 'chat', model: 'sonnet', effort: null } }), '');
+  });
+
+  it('offers the models the Mac lists, under each tool, by the tool’s own names', async () => {
+    mockList = JSON.stringify({ claude: [{ id: 'claude-opus-5-5', name: 'Opus 5.5', earlier: true }], codex: [] });
+    const tree = render(393);
+    await press(tree, 'row-models');
+    await press(tree, 'task-chat');
+    expect(words(tree, 'model-claude-opus-5-5')).toBe('Opus 5.5');
+    // The list is long: the sheet of the task scrolls to its end.
+    expect(tree.root.findAll((node) => node.props.testID === 'task-sheet-scroll').length).toBeGreaterThan(0);
+    await press(tree, 'model-claude-opus-5-5');
+    expect(mockSubmit).toHaveBeenLastCalledWith(JSON.stringify({ type: 'models', id: '', choice: { task: 'chat', model: 'claude-opus-5-5', effort: null } }), '');
+    mockList = undefined;
   });
 
   it('shows her choice that waits under its task', () => {

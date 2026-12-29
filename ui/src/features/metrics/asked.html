@@ -15,8 +15,15 @@
   </section>
 }
 
-@if (asked().length || asideText() || !few()) {
+@if (early().length || asked().length || asideText() || !few()) {
   <section class="asked" [attr.aria-label]="copy.toLook">
+    @for (line of early(); track line.look.key) {
+      <div class="question">
+        <span class="said"><b>{{ line.name }}</b>{{ line.rest }}</span>
+        <ki-button variant="quaternary" size="xs" (click)="openEarly(line)">{{ copy.see }}</ki-button>
+        <ki-button variant="quaternary" size="xs" (click)="fineEarly(line)">{{ copy.fine }}</ki-button>
+      </div>
+    }
     @for (item of asked(); track item.question.key) {
       <div class="question">
         <span class="said"><b>{{ item.subject }}</b>{{ item.rest }}</span>
@@ -24,7 +31,7 @@
         <ki-button variant="quaternary" size="xs" (click)="fine(item.question)">{{ copy.fine }}</ki-button>
       </div>
     } @empty {
-      @if (!few()) { <div class="question nothing">{{ copy.nothingMore }}</div> }
+      @if (!few() && !early().length) { <div class="question nothing">{{ copy.nothingMore }}</div> }
     }
     @if (asideText(); as count) {
       <div class="question aside">

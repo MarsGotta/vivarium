@@ -1,7 +1,10 @@
 //! Saved proposals for roots and the work's state, and their decision journal.
 
+mod discovered;
+
+use crate::trouble_log::Heeded;
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     io,
     path::{Path, PathBuf},
 };
@@ -157,6 +160,20 @@ impl Record {
         paths
     }
 
+    /// The proposals it holds now, to tell the ones a run adds.
+    pub(crate) fn ids(&self) -> BTreeSet<String> {
+        let proposals = self.proposals().unwrap_or_default();
+        proposals.iter().map(|one| one.id.clone()).collect()
+    }
+
+    /// Names who proposed what a run added: everything that was not there `before` it.
+    pub(crate) fn sign(&mut self, before: &BTreeSet<String>, by: &str) {
+        let proposals = self.data.iter_mut().flat_map(|data| &mut data.proposals);
+        for added in proposals.filter(|one| !before.contains(&one.id)) {
+            added.by = Some(by.to_owned());
+        }
+    }
+
     pub(crate) fn prepare(&mut self, store: &mut Store) -> Result<(), EngineError> {
         self.initialize()?.prepared = true;
         self.save(store)
@@ -191,6 +208,27 @@ impl Record {
         data.proposals.push(proposal);
         self.save(store)?;
         Ok(id)
+    }
+
+    /// Takes back a proposal of the run that is going on, which saw that it was wrong. Once the run has ended
+    /// they are the author's to decide.
+    pub(crate) fn withdraw(&mut self, store: &mut Store, id: &str) -> Result<String, EngineError> {
+        let unknown = || {
+            EngineError::Invalid("there is no waiting proposal of this run with that id".to_owned())
+        };
+        if self.prepared() || self.data.is_none() {
+            return Err(unknown());
+        }
+        let data = self.data_mut()?;
+        let at = data
+            .proposals
+            .iter()
+            .position(|one| one.id == id && one.status == CloseStatus::Pending)
+            .ok_or_else(unknown)?;
+        data.proposals.remove(at);
+        data.targets.remove(id);
+        self.save(store)?;
+        Ok(id.to_owned())
     }
 
     /// Keeps a change to the plan of the part's episode, quoting an exact passage of its body, with
@@ -232,6 +270,8 @@ impl Record {
             voice: None,
             kind: CloseKind::Plan,
             note: Some(question),
+            found: None,
+            by: None,
         });
         self.save(store)?;
         Ok(id)
@@ -298,6 +338,8 @@ impl Record {
             voice: None,
             kind: CloseKind::Plan,
             note: Some(told),
+            found: None,
+            by: None,
         });
         self.save(store)?;
         Ok(id)
@@ -336,6 +378,8 @@ impl Record {
             voice: None,
             kind: CloseKind::Root,
             note: Some(new.summary.to_owned()),
+            found: None,
+            by: None,
         });
         self.save(store)?;
         Ok(id)
@@ -392,6 +436,8 @@ impl Record {
             voice: None,
             kind: CloseKind::Practice,
             note: None,
+            found: None,
+            by: None,
         });
         self.save(store)?;
         Ok(id)
@@ -430,9 +476,23 @@ impl Record {
             voice: None,
             kind: CloseKind::Function,
             note: None,
+            found: None,
+            by: None,
         });
         self.save(store)?;
         Ok(id)
+    }
+
+    /// Keeps who finds something out in the part, for the author to decide.
+    pub(crate) fn propose_discovery(
+        &mut self,
+        store: &mut Store,
+        work: &Directory,
+        kit: &vivarium_core::Kit,
+        change: &crate::ai::close::DiscoveryProposal,
+    ) -> Result<String, EngineError> {
+        let branch = self.branch.clone();
+        self.discovered(store, work, (&branch, kit), change)
     }
 
     /// Whether `id` is an accepted proposal of the work that can open again.
@@ -527,7 +587,7 @@ impl Record {
             CloseDecision::Accept { edited } => {
                 let target = self.data.as_ref().and_then(|data| data.targets.get(id));
                 Some(accepted_write(
-                    work,
+                    (work, branch),
                     proposal,
                     target,
                     edited.as_deref(),
@@ -695,6 +755,8 @@ fn voice_proposal(
         voice: Some(change),
         kind: CloseKind::Root,
         note: None,
+        found: None,
+        by: None,
     }
 }
 
@@ -724,7 +786,7 @@ fn quotes_exactly(body: &str, quote: &str, cut: Option<&str>) -> bool {
 
 /// What accepting a proposal would write, and the hash of what the file holds now.
 fn accepted_write(
-    work: &Directory,
+    (work, branch): (&Directory, &str),
     proposal: &CloseProposal,
     target: Option<&Target>,
     edited: Option<&str>,
@@ -737,11 +799,18 @@ fn accepted_write(
         }
         (None, CloseKind::Practice) => accepted_practice(work, proposal, edited, day),
         (None, CloseKind::Function) => accepted_function(work, proposal, edited),
+        (None, CloseKind::Discovery) => discovered::accepted(work, branch, proposal, edited),
         (None, _) => accepted_text(work, proposal, target, edited).map(|(text, base)| {
             if proposal.kind != CloseKind::Root || !makes_a_root(&proposal.target) {
-                (text, base)
+                return (text, base);
+            }
+            let text = super::stamp_verified(&text, at);
+            // Only a root the proposal makes is born in the new format. One that is there is converted
+            // by her own saves, which keep a version first.
+            if base.is_none() && proposal.target.starts_with("roots/") {
+                (super::new_format(&text), base)
             } else {
-                (super::stamp_verified(&text, at), base)
+                (text, base)
             }
         }),
     }
@@ -806,14 +875,15 @@ fn keep_pre_image(
         return;
     };
     if store::hash(before.as_bytes()) == base {
-        drop(super::undo::keep(
+        super::undo::keep(
             store,
             work,
             &proposal.id,
             &proposal.target,
             &before,
             &store::hash(text.as_bytes()),
-        ));
+        )
+        .noted("roots", "undo-not-kept");
     }
 }
 
@@ -853,7 +923,7 @@ fn proposal(
     change: Change,
     types: &[RootType],
 ) -> Result<(CloseProposal, Target), EngineError> {
-    let source = source(work, &change.path, false)?;
+    let source = source(work, &change.path, false).map_err(|_| unchangeable(&change.path))?;
     let text = source.as_deref().unwrap_or_default();
     let parts = split(text);
     let is_root = change.path != WHERE_WE_ARE;
@@ -863,7 +933,7 @@ fn proposal(
         note,
         ..
     } = change;
-    let range = quoted_body_range(text, &quote, !is_root).ok_or_else(invalid)?;
+    let range = quoted_body_range(text, &quote, !is_root).ok_or_else(not_quoted)?;
     if quote == replacement || replacement.trim().is_empty() {
         return Err(invalid());
     }
@@ -891,6 +961,8 @@ fn proposal(
             voice: None,
             kind: CloseKind::Root,
             note,
+            found: None,
+            by: None,
         },
         target,
     ))
@@ -1079,7 +1151,7 @@ fn named_roots(
 ) -> (Option<String>, Option<String>) {
     let (mut who, mut arc) = (None, None);
     for source in crate::roots::root_sources(work) {
-        let Some(header) = RootHeader::read(split(&source.source).front) else {
+        let Some(header) = RootHeader::read(split(source.seen()).front) else {
             continue;
         };
         let root = source.summary(&header);
@@ -1140,6 +1212,19 @@ fn new_close() -> io::Result<Proposals> {
         targets: BTreeMap::new(),
         deciding: None,
     })
+}
+
+/// What `propose_change` can change.
+const CHANGEABLE: &str = "propose_change changes the body of a root that exists, or where-we-are.md: it makes no new root and changes no property";
+
+fn unchangeable(path: &str) -> EngineError {
+    EngineError::Invalid(format!("{path} cannot be changed: {CHANGEABLE}"))
+}
+
+fn not_quoted() -> EngineError {
+    EngineError::Invalid(format!(
+        "the quote must be in the body exactly once (all of it, for where-we-are.md): {CHANGEABLE}"
+    ))
 }
 
 fn invalid() -> EngineError {
@@ -1268,6 +1353,8 @@ mod tests {
             voice: None,
             kind,
             note: None,
+            found: None,
+            by: None,
         }
     }
 
@@ -1284,7 +1371,7 @@ mod tests {
             .map_or(0, |start| start - (source.len() - body.len()));
         let target = section_target(body, at).1;
         let (text, _) = accepted_write(
-            &work,
+            (&work, ""),
             &proposal(CloseKind::Plan, "episode.md"),
             Some(&target),
             None,
@@ -1309,9 +1396,16 @@ mod tests {
 
     impl Close {
         fn of(body: &str, changes: &[(&str, &str)]) -> Result<Self, Box<dyn std::error::Error>> {
+            let source = format!("---\ntype: Character\ntitle: Iris\n---\n\n{body}");
+            Self::over(&source, changes)
+        }
+
+        fn over(
+            source: &str,
+            changes: &[(&str, &str)],
+        ) -> Result<Self, Box<dyn std::error::Error>> {
             let folder = tempfile::tempdir()?;
             std::fs::create_dir_all(folder.path().join("roots/characters"))?;
-            let source = format!("---\ntype: Character\ntitle: Iris\n---\n\n{body}");
             std::fs::write(folder.path().join(ROOT), source)?;
             let work = Directory::open(folder.path())?;
             let mut store = super::Store::default();
@@ -1355,6 +1449,23 @@ mod tests {
                 self.text()?.replacen(from, to, 1),
             )
         }
+    }
+
+    #[test]
+    fn e134_accepting_a_close_adds_no_key_to_a_root_that_is_there() -> Test {
+        for front in [
+            "type: Character\r\n# hers\r\ntitle: Iris\r\n",
+            "type: Character\r\ntitle: Iris\r\nx-vivarium-role: Vigía\r\n",
+            "type: Character\r\ntitle: Iris\r\nx-vivarium-properties: []\r\n",
+        ] {
+            let source = format!("---\r\n{front}---\r\n\r\nIris mira el faro.\r\n");
+            let mut close = Close::over(&source, &[("el faro", "la barca")])?;
+            close.accept(0)?;
+            let stamp = "verified: { by: \"human:author\", at: \"2026-12-23\" }\r\n";
+            let wanted = source.replace("el faro", "la barca");
+            assert_eq!(close.text()?.replacen(stamp, "", 1), wanted);
+        }
+        Ok(())
     }
 
     /// Accepting one change of a root changes the text around the others: they are still accepted.
@@ -1418,6 +1529,45 @@ mod tests {
             );
             assert_eq!(close.text()?, left);
         }
+        Ok(())
+    }
+
+    /// The run that sees it was wrong takes its proposal back. Once it has ended, they are hers to decide.
+    #[test]
+    fn a_run_takes_back_only_a_waiting_proposal_and_only_while_it_goes_on() -> Test {
+        let mut close = Close::of(&format!("{} {}\n", FARO.0, BARCA.0), &[FARO, BARCA])?;
+        let mut record = super::Record::read(&close.work, "part.md")?;
+        assert!(record.withdraw(&mut close.store, "another").is_err());
+        record.withdraw(&mut close.store, &close.ids[0])?;
+        let mut left = super::Record::read(&close.work, "part.md")?;
+        assert_eq!(left.ids(), [close.ids[1].clone()].into());
+        close.accept(1)?;
+        left = super::Record::read(&close.work, "part.md")?;
+        assert!(left.withdraw(&mut close.store, &close.ids[1]).is_err());
+        let mut ended = Close::of(&format!("{}\n", FARO.0), &[FARO])?;
+        let mut record = super::Record::read(&ended.work, "part.md")?;
+        record.prepare(&mut ended.store)?;
+        assert!(record.withdraw(&mut ended.store, &ended.ids[0]).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn a_close_names_who_proposed_only_what_its_run_added() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let mut close = Close::of("Nora enciende el faro.", &[("enciende", "apaga")])?;
+        let mut record = super::Record::read(&close.work, "part.md")?;
+        let before = record.ids();
+        let change = super::Change {
+            path: ROOT.to_owned(),
+            quote: "faro".to_owned(),
+            replacement: "farol".to_owned(),
+            note: None,
+        };
+        record.propose(&mut close.store, &close.work, change, &[])?;
+        record.sign(&before, "Codex");
+        let by = record.proposals().unwrap_or_default();
+        let by = by.iter().map(|one| one.by.as_deref()).collect::<Vec<_>>();
+        assert_eq!(by, [None, Some("Codex")]);
         Ok(())
     }
 }

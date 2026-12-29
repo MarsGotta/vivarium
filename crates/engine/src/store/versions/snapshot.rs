@@ -7,8 +7,8 @@ use std::path::Path;
 
 use super::named::recorded;
 use super::{
-    Git, Head, IndexLock, Prepared, SavedFile, Scratch, base_tree, changes_of, commit, inside,
-    own_path, stage_changes, tree_of,
+    Git, Head, IndexLock, Prepared, SavedFile, Scratch, base_tree, changes_of, commit, in_turn,
+    inside, own_path, stage_changes, tree_of,
 };
 use crate::store::hash;
 
@@ -57,7 +57,7 @@ pub(crate) fn record_snapshot(
     if let Some(saved) = recorded(&git, &Head::read(&git)?, &marker)? {
         return Some(saved);
     }
-    let lock = IndexLock::new(&git)?;
+    let lock = in_turn(|| IndexLock::new(&git))?;
     let version = prepare(&git, root, subject, &marker, date, scope, files)?;
     version.publish(&git, lock, |_| {}, true)
 }

@@ -1,0 +1,36 @@
+:host {
+  display: block;
+}
+
+.end {
+  margin-left: auto;
+}
+
+.search {
+  display: block;
+  margin: 0 16px 8px;
+}
+
+.list {
+  max-height: 264px;
+  overflow: auto;
+}
+
+.list button,
+.vv-ar-new button {
+  width: 100%;
+  cursor: pointer;
+}
+
+.none {
+  padding: 6px 8px;
+  color: var(--vv-ink-2);
+}
+
+p {
+  margin: 6px 0 0;
+}
+
+ki-input {
+  display: block;
+}

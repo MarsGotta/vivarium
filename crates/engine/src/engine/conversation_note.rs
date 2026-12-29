@@ -131,7 +131,7 @@ fn spoken(speaker: &str, text: String) -> Spoken {
 }
 
 /// The name of the AI that answered, or the chat's word for it when the turn does not say which it was.
-fn ai_name(turn: &ChatTurn) -> &'static str {
+pub(crate) fn ai_name(turn: &ChatTurn) -> &'static str {
     match turn.model.as_deref() {
         Some(model) if model.starts_with("claude") => vivarium_core::CLAUDE,
         Some(model) if model.starts_with("codex") || model.starts_with("gpt") => {

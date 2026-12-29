@@ -53,7 +53,7 @@ function Focus({ item, onSettle }: { item: PracticeModel; onSettle: (blockId: st
   return (
     <View testID="practice-now" style={{ flex: wide ? 1.4 : undefined, gap: 8, padding: wide ? 20 : 14, paddingHorizontal: wide ? 22 : 16, borderRadius: 14, backgroundColor: p.mossWash, boxShadow: `0 0 0 1px ${withAlpha(p.mossRgb, 0.14)}` }}>
       <Text style={{ fontSize: 11, fontWeight: '600', letterSpacing: 0.44, textTransform: 'uppercase', color: p.moss }}>{item.eyebrow}</Text>
-      <Text accessibilityRole="header" style={[prose(), { fontSize: wide ? 26 : 23, lineHeight: wide ? 32 : 29, color: p.ink }]}>{item.title}</Text>
+      <Text accessibilityRole="header" style={[prose(true, wide ? 26 : 23), { fontSize: wide ? 26 : 23, lineHeight: wide ? 32 : 29, color: p.ink }]}>{item.title}</Text>
       <Text style={[prose(false), { fontSize: wide ? 16 : 15, lineHeight: wide ? 24 : 22, color: p.inkSoft }]}>{item.text}</Text>
       {item.not || item.so ? (
         <View style={{ flexDirection: 'row', gap: wide ? 8 : 6, marginTop: 4 }}>
@@ -160,7 +160,7 @@ export function Guia({ model, onSettle, onCheck }: GuiaProps) {
         <Text style={{ fontSize: 13, color: p.ink3 }}>{model.space}</Text>
         <Text style={{ marginLeft: 'auto', fontSize: 13, color: p.ink3 }}>{copy.reminder}</Text>
       </View>
-      <Text accessibilityRole="header" style={[prose(), { marginTop: 2, fontSize: 32, lineHeight: 40, color: p.ink }]}>{copy.title}</Text>
+      <Text accessibilityRole="header" style={[prose(true, 32), { marginTop: 2, fontSize: 32, lineHeight: 40, color: p.ink }]}>{copy.title}</Text>
       <View style={{ marginTop: 14, flexDirection: 'row', gap: 16, alignItems: 'stretch' }}>
         {model.main ? <Focus item={model.main} onSettle={onSettle} /> : null}
         <View style={{ flex: 1, gap: 12 }}>

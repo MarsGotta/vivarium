@@ -36,6 +36,9 @@ export class ModelsStore {
     return this.known()?.tasks.find((entry) => entry.task === task)?.model ?? null;
   }
 
+  /** The model the chat task names, when it names one of its tool's. */
+  readonly chatName = computed(() => this.known()?.tasks.find((entry) => entry.task === 'chat')?.name ?? null);
+
   /** Who does a task, as the author is told: the model, and the program of theirs that runs it. */
   namesFor(task: Task): { model: string; agent: string } {
     const model = this.modelOf(task) ?? 'claude';

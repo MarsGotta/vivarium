@@ -1,8 +1,12 @@
 // The one typed client of the engine: the only place that calls `invoke` or listens to an engine event.
 import { invoke } from '@tauri-apps/api/core';
-import { emit, listen } from '@tauri-apps/api/event';
+import { emit as tauriEmit, listen as tauriListen, type EventCallback, type UnlistenFn } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import type { EditAction, LookUpIn, PasteOffer, WordEntry } from './bindings';
+import { noticed } from './noticed';
+import type {
+  ScreenTrouble,
+  CloudAnswer, CloudChangeDetail, CloudConnect, CloudDay, CloudDeletedTree, CloudFile, CloudOutcome, CloudStatus, Discoveries, DiscoveryChange,
+  DiscoveryReceipt, GithubCopies, GithubCreate, GithubPage, GithubSignIn, EditAction, LookUpIn, PasteOffer, WordEntry, SpeciesEdit, SpeciesLevel } from './bindings';
 import type {
   AdditionOptions,
   AdditionOutcome,
@@ -12,8 +16,18 @@ import type {
   NewRootRequest,
   PartAddition,
   RootFact,
+  PropertyChange,
+  RootProperties,
+  RootPageData,
+  UsedProperty,
+  RemovedProperty,
+  TemplateView,
+  SpeciesView,
+  TemplatePropertyEdit,
+  TemplateSwitch,
+  HoldsPreview,
+  TemplatePlace,
   WhoKnows,
-  KnowsState,
   DecisionMark, Deliveries, DeliveryMove, MarkedEntry, Undoable,
   OutlineMoveCheck,
   OutlineChange,
@@ -57,6 +71,7 @@ import type {
   Appearance,
   DictationSettings,
   LastReading,
+  ModelCatalogue,
   ModelSettings,
   TextSettings,
   LayoutSettings,
@@ -105,7 +120,8 @@ import type {
   CycleClose,
   CanonDocument,
   CanonDocumentView,
-  CanonImport,
+  MaterialPreview,
+  MaterialUse,
   CanonSearch,
   CanonSearchQuery,
   CommentAction,
@@ -132,6 +148,11 @@ import type {
   Timeline,
   Calendar,
   OutputsReceipt,
+  BookChoice,
+  BookReceipt,
+  BookChange,
+  BookSummary,
+  Understanding,
   PublicationChange,
   StateReceipt,
   UnlockReceipt,
@@ -213,6 +234,7 @@ import type {
   WorkMetrics,
   AsideChange,
   WorkView,
+  WorkViews,
 } from './bindings';
 import type { DocumentViewAction, DocumentViewData, DocumentViewReceipt } from './bindings';
 import type { WhereWeAreView } from './bindings';
@@ -245,12 +267,25 @@ function toEngineError(raw: unknown): EngineError {
   return new EngineError('io', raw instanceof Error ? raw.message : String(raw));
 }
 
-async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
-  try {
-    return await invoke<T>(command, args);
-  } catch (raw) {
-    throw toEngineError(raw);
-  }
+/** Hands a line to the record of errors. When even that fails there is nowhere left to say it. */
+function noteTrouble(trouble: ScreenTrouble): void {
+  void invoke('note_trouble', { trouble })?.catch(() => undefined);
+}
+
+const noticing = { tell: noteTrouble, refusal: toEngineError };
+
+function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+  return noticed(command, args, () => invoke<T>(command, args), noticing);
+}
+
+/** As `listen` of Tauri: a screen that could not be subscribed would hear nothing, and the record says so. */
+function listen<T>(event: string, handler: EventCallback<T>): Promise<UnlistenFn> {
+  return noticed(`listen:${event}`, undefined, () => tauriListen<T>(event, handler), noticing);
+}
+
+/** As `emit` of Tauri, noticed the same way: what one window says to another. */
+function emit(event: string, payload?: unknown): Promise<void> {
+  return noticed(`emit:${event}`, undefined, () => tauriEmit(event, payload), noticing);
 }
 
 /**
@@ -270,21 +305,14 @@ async function importAttachment(workId: string | null, owner: string, name: stri
 async function sendFile(command: 'import_media' | 'import_attachment', file: { workId: string | null; owner: string; name: string }, bytes: Uint8Array): Promise<string> {
   const { workId, owner, name } = file;
   const headers = { 'x-vivarium-owner': encodeURIComponent(owner), 'x-vivarium-name': encodeURIComponent(name) };
-  try {
-    return await invoke<string>(command, bytes, { headers: workId ? { ...headers, 'x-vivarium-work': encodeURIComponent(workId) } : headers });
-  } catch (raw) {
-    throw toEngineError(raw);
-  }
+  const sent = workId ? { ...headers, 'x-vivarium-work': encodeURIComponent(workId) } : headers;
+  return noticed(command, { workId, owner }, () => invoke<string>(command, bytes, { headers: sent }), noticing);
 }
 
 /** Hands the engine the bytes of a picture for a part's header: copied in beside the part, in its folder of pictures. Resolves with its path relative to the part. */
 async function importPartCover(workId: string, partId: string, name: string, bytes: Uint8Array): Promise<string> {
   const headers = { 'x-vivarium-work': encodeURIComponent(workId), 'x-vivarium-owner': encodeURIComponent(partId), 'x-vivarium-name': encodeURIComponent(name) };
-  try {
-    return await invoke<string>('import_part_cover', bytes, { headers });
-  } catch (raw) {
-    throw toEngineError(raw);
-  }
+  return noticed('import_part_cover', { workId, partId }, () => invoke<string>('import_part_cover', bytes, { headers }), noticing);
 }
 
 // Keep Stop, Pause and Speak in order even when their IPC replies are asynchronous.
@@ -305,6 +333,7 @@ export interface HandedForm {
 }
 
 export const client = {
+  noteTrouble,
   importMedia,
   importAttachment,
   importPartCover,
@@ -320,6 +349,7 @@ export const client = {
   spellingSettings: (edit: SpellingEdit | null = null) => call<SpellingSettings>('spelling_settings', { edit }),
   /** An agent at work, whichever it is, has given a sign of life. */
   onAgentHeard: (handler: () => void): Promise<() => void> => listen('agent-heard', () => handler()),
+  onClaudeStandsIn: (handler: () => void): Promise<() => void> => listen('claude-stands-in', () => handler()),
   onSpellingSettingsChanged: (handler: () => void): Promise<() => void> => listen('spelling-settings-changed', () => handler()),
   spellingSuggestions: (word: string) => call<string[]>('spelling_suggestions', { word }),
   ignoreSpelling: (workId: string, edit: IgnoreEdit) => call<IgnoredWords>('ignore_spelling', { workId, edit }),
@@ -343,8 +373,6 @@ export const client = {
   rootFacts: (workId: string, rootId: string) => call<RootFact[]>('root_facts', { workId, rootId }),
   // «Quién sabe qué».
   whoKnows: (workId: string, through: string | null, drafts: boolean) => call<WhoKnows>('who_knows', { workId, through, drafts }),
-  setKnows: (workId: string, cross: { secret: string; who: string; moment: string }, state: KnowsState) =>
-    call<AdditionOutcome | null>('set_knows', { workId, ...cross, state }),
   // The work in reading order for the Escaleta, and the words of its text that name a branch.
   outlineStructure: (workId: string) => call<OutlineStructure>('outline_structure', { workId }),
   outlineReferences: (workId: string, texts: string[]) =>
@@ -398,6 +426,7 @@ export const client = {
   claudeSetup: () => call<void>('claude_setup'),
   codexConnection: (login: boolean) => call<CodexStatus>('codex_connection', { login }),
   cancelCodexLogin: () => call<void>('cancel_codex_login'),
+  stopFill: () => call<void>('stop_fill'),
   startReadings: (workId: string, branchId: string, request: ReadingRequest) =>
     call<void>('start_readings', { workId, branchId, request }),
   // Which readings the author last chose; with `next`, the choice from now on.
@@ -427,6 +456,7 @@ export const client = {
   deleteAgentMemory: (workId: string | null, layer: AgentLayer, slug: string) => call<void>('delete_agent_memory', { workId, layer, slug }),
   /** The model and the effort of each kind of task in the author space, with the defaults. */
   agentModels: () => call<TaskRoute[]>('agent_models'),
+  modelCatalogue: () => call<ModelCatalogue>('model_catalogue'),
   chooseAgentModel: (task: Task, model: string | null, effort: Effort | null) =>
     call<TaskRoute[]>('choose_agent_model', { task, model, effort }),
   /** What waits in the review tray «Por revisar». */
@@ -549,7 +579,18 @@ export const client = {
   canonDocument: (workId: string, document: string) => call<CanonDocumentView>('canon_document', { workId, document }),
   canonSearch: (workId: string, query: CanonSearchQuery) => call<CanonSearch>('canon_search', { workId, query }),
   rootCanon: (workId: string, rootId: string) => call<CanonSearch>('root_canon', { workId, rootId }),
-  importCanon: (workId: string, name: string, bytes: readonly number[]) => call<CanonImport>('import_canon', { workId, name, bytes }),
+  previewMaterial: (name: string, bytes: readonly number[]) => call<MaterialPreview>('preview_material', { name, bytes }),
+  addMaterial: (workId: string, name: string, bytes: readonly number[]) => call<string>('add_material', { workId, name, bytes }),
+  addMaterialPictures: (workId: string, title: string, files: readonly (readonly [string, readonly number[]])[]) =>
+    call<string>('add_material_pictures', { workId, title, files }),
+  addMaterialLink: (workId: string, link: string) => call<string>('add_material_link', { workId, link }),
+  keepMaterialAgain: (workId: string, id: string) => call<boolean>('keep_material_again', { workId, id }),
+  underlineMaterial: (workId: string, id: string, line: string, on: boolean) => call<void>('underline_material', { workId, id, line, on }),
+  materialUsage: (workId: string, id: string) => call<MaterialUse[]>('material_usage', { workId, id }),
+  removeMaterial: (workId: string, id: string) => call<void>('remove_material', { workId, id }),
+  restoreMaterial: (workId: string, id: string) => call<void>('restore_material', { workId, id }),
+  materialPage: (workId: string, id: string, page: number) => call<string>('material_page', { workId, id, page }),
+  openMaterialPage: (workId: string, id: string) => call<void>('open_material_page', { workId, id }),
   confirmCanonLine: (workId: string, line: { readonly document: string; readonly line: string; readonly speaker: string | null; readonly addressee: string | null }) =>
     call<CanonDocumentView>('confirm_canon_line', { workId, ...line }),
   dismissCanonProposal: (workId: string, document: string, line: string) =>
@@ -573,6 +614,9 @@ export const client = {
   branchMentions: (workId: string, branchId: string, paragraphs: readonly MentionParagraph[]) =>
     call<MentionMark[]>('branch_mentions', { workId, branchId, paragraphs }),
   mentionPreview: (workId: string, rootId: string) => call<PreviewRoot>('mention_preview', { workId, rootId }),
+  discoveries: (workId: string) => call<Discoveries>('discoveries', { workId }),
+  changeDiscovery: (workId: string, rootId: string, change: DiscoveryChange) =>
+    call<DiscoveryReceipt>('change_discovery', { workId, rootId, change }),
   setMetricsAside: (workId: string, change: AsideChange) => call<void>('set_metrics_aside', { workId, change }),
   workMetrics: (workId: string, draft: MetricsDraft | null): Promise<WorkMetrics> => call<WorkMetrics>('work_metrics', { workId, draft }),
   projectHealth: (workId: string): Promise<HealthFinding[]> => call<HealthFinding[]>('project_health', { workId }),
@@ -598,7 +642,6 @@ export const client = {
   relationScenes: (workId: string, rootId: string) => call<RelationScenes>('relation_scenes', { workId, rootId }),
   dismissMention: (workId: string, branchId: string, revision: string, mark: MentionMark) =>
     call<void>('dismiss_mention', { workId, branchId, revision, mark }),
-  previewRoot: (workId: string, typeId: string, name: string, groupId: string | null) => call<string>('preview_root', { workId, typeId, name, groupId }),
   createRoot: (workId: string, typeId: string, name: string, groupId: string | null) => call<RootView>('create_root', { workId, typeId, name, groupId }),
   renameRoot: (workId: string, rootId: string, base: string, name: string) => call<RootView>('rename_root', { workId, rootId, base, name }),
   createRelation: (workId: string, first: string, second: string, label: string) =>
@@ -615,6 +658,39 @@ export const client = {
   reactivateRoot: (workId: string, rootId: string, base: string) => call<RootView>('reactivate_root', { workId, rootId, base }),
   setRootType: (workId: string, rootId: string, base: string, typeId: string) =>
     call<RootView>('set_root_type', { workId, rootId, base, typeId }),
+  addTemplateProperty: (workId: string, id: string, edit: TemplatePropertyEdit) => call<void>('add_template_property', { workId, id, edit }),
+  createConnectionRoot: (workId: string, rootId: string, base: string, withRoot: string) =>
+    call<NewRelation>('create_connection_root', { workId, rootId, base, with: withRoot }),
+  rootProperties: (workId: string, rootId: string) => call<RootProperties>('root_properties', { workId, rootId }),
+  changeRootProperty: (workId: string, rootId: string, base: string, change: PropertyChange) =>
+    call<RootProperties>('change_root_property', { workId, rootId, base, change }),
+  rootPage: (workId: string, rootId: string) => call<RootPageData>('root_page', { workId, rootId }),
+  usedProperties: (workId: string) => call<UsedProperty[]>('used_properties', { workId }),
+  describeRoot: (workId: string, rootId: string, base: string, words: string) =>
+    call<string>('describe_root', { workId, rootId, base, words }),
+  removeRootProperty: (workId: string, rootId: string, base: string, name: string) =>
+    call<RemovedProperty>('remove_root_property', { workId, rootId, base, name }),
+  undoRootRemoval: (workId: string, undo: string) => call<void>('undo_root_removal', { workId, undo }),
+  templates: (workId: string) => call<TemplateView[]>('templates', { workId }),
+  species: (workId: string) => call<SpeciesView>('species', { workId }),
+  createTemplate: (workId: string, title: string, group: string, from: string | null) =>
+    call<string>('create_template', { workId, title, group, from }),
+  renameTemplate: (workId: string, id: string, title: string, group: string) => call<void>('rename_template', { workId, id, title, group }),
+  arrangeTemplate: (workId: string, id: string, places: TemplatePlace[]) => call<void>('arrange_template', { workId, id, places }),
+  changeTemplateProperty: (workId: string, id: string, name: string, edit: TemplatePropertyEdit) =>
+    call<number>('change_template_property', { workId, id, name, edit }),
+  removeTemplateProperty: (workId: string, id: string, name: string) => call<void>('remove_template_property', { workId, id, name }),
+  previewTemplateHolds: (workId: string, id: string, name: string, holds: string) =>
+    call<HoldsPreview>('preview_template_holds', { workId, id, name, holds }),
+  changeTemplateHolds: (workId: string, id: string, name: string, holds: string) =>
+    call<void>('change_template_holds', { workId, id, name, holds }),
+  deleteTemplate: (workId: string, id: string) => call<number>('delete_template', { workId, id }),
+  resetTemplate: (workId: string, id: string) => call<void>('reset_template', { workId, id }),
+  copyTemplate: (workId: string, id: string, toWorkId: string) => call<void>('copy_template', { workId, id, toWorkId }),
+  undoTemplateChange: (workId: string) => call<void>('undo_template_change', { workId }),
+  previewRootTemplate: (workId: string, rootId: string, id: string) =>
+    call<TemplateSwitch>('preview_root_template', { workId, rootId, id }),
+  changeRootTemplate: (workId: string, rootId: string, id: string) => call<void>('change_root_template', { workId, rootId, id }),
   fillRoot: (workId: string, typeId: string, name: string) => call<RootFill>('fill_root', { workId, typeId, name }),
   rootProposals: (workId: string, rootId: string) => call<RootProposals>('root_proposals', { workId, rootId }),
   rootKnowledge: (workId: string, rootId: string) => call<RootKnowledge[]>('root_knowledge', { workId, rootId }),
@@ -660,6 +736,10 @@ export const client = {
     call<TreeEdit>('set_branch_type', { workId, branchId, typeId }),
   /** The types the work's branches may have, the kit's and its own. */
   workTypes: (workId: string) => call<WorkTypes>('work_types', { workId }),
+  setSpecies: (workId: string, edit: SpeciesEdit) => call<SpeciesView>('set_species', { workId, edit }),
+  undoLevel: (workId: string) => call<SpeciesView>('undo_level', { workId }),
+  addLevel: (workId: string, level: SpeciesLevel) => call<SpeciesView>('add_level', { workId, level }),
+  removeLevel: (workId: string, levelId: string, noteTitle: string) => call<SpeciesView>('remove_level', { workId, levelId, noteTitle }),
   saveWorkType: (workId: string, info: TypeInfo) => call<WorkTypes>('save_work_type', { workId, info }),
   removeWorkType: (workId: string, typeId: string) => call<WorkTypes>('remove_work_type', { workId, typeId }),
   restoreBranch: (workId: string, branchId: string) => call<TreeEdit>('restore_branch', { workId, branchId }),
@@ -682,7 +762,7 @@ export const client = {
   /** The tree of a work as its folder is now. */
   treeOnDisk: (workId: string) => call<TreeEdit>('tree_on_disk', { workId }),
   /** Tells the macOS menu which of its actions the screen can do now. */
-  setMenuState: (enabled: string[]) => call<void>('set_menu_state', { enabled }),
+  setMenuState: (enabled: string[], words: Record<string, string>) => call<void>('set_menu_state', { enabled, words }),
   /** The items of the macOS menu with whether each is available now. */
   menuState: () => call<[string, boolean][]>('menu_state'),
   /** Calls `handler` with the action the author chose in the macOS menu. Returns how to stop. */
@@ -700,8 +780,6 @@ export const client = {
   branchPreparation: (workId: string, branchId: string) =>
     call<Preparation | null>('branch_preparation', { workId, branchId }),
   addBranch: (workId: string, parentId: string | null, level: string | null) => call<AddedBranch>('add_branch', { workId, parentId, level }),
-  // When the open branch's file last changed, and the versions that changed it, newest first.
-  rootVersions: (workId: string, rootId: string) => call<VersionList>('root_versions', { workId, rootId }),
   stillTyping: () => call<void>('still_typing', {}),
   branchVersions: (workId: string, branchId: string) => call<VersionList>('branch_versions', { workId, branchId }),
   // A version of the open branch as blocks, to be read without editing.
@@ -848,6 +926,11 @@ export const client = {
   unlockBranch: (workId: string, branchId: string) => call<UnlockReceipt>('unlock_branch', { workId, branchId }),
   /** The approved, scheduled and published parts with their days, from their front matter. */
   workCalendar: (workId: string) => call<Calendar>('work_calendar', { workId }),
+  /** The views of «Vistas» that have something to show, and what the work remembers of them on this Mac. */
+  workViews: (workId: string) => call<WorkViews>('work_views', { workId }),
+  /** Keeps whether «Vistas» stands open (`null` leaves it), and that the view that appeared was told. */
+  rememberRoute: (workId: string, route: boolean) => call<void>('remember_route', { workId, route }),
+  rememberViews: (workId: string, open: boolean | null, told: boolean) => call<void>('remember_views', { workId, open, told }),
   /** The publishable parts as Entregas shows them, in the order they are published. */
   deliveries: (workId: string) => call<Deliveries>('deliveries', { workId }),
   /** Days, approvals and publications from Entregas: all of them or none, with what takes them back. */
@@ -866,6 +949,18 @@ export const client = {
   /** Writes the HTML and the PDF of the saved, open part to the outputs folder. */
   writeOutputs: (workId: string, branchId: string, revision: string) =>
     call<OutputsReceipt>('write_outputs', { workId, branchId, revision }),
+  /** What publishing the whole work would take and leave. */
+  bookSummary: (workId: string) => call<BookSummary>('book_summary', { workId }),
+  bookChanges: (workId: string) => call<BookChange[]>('book_changes', { workId }),
+  /** Writes the HTML and the PDF of the whole work to the outputs folder. */
+  saveBook: (workId: string, choice: BookChoice) => call<BookReceipt>('save_book', { workId, choice }),
+  /** Stops the saving under way, which then writes nothing. */
+  cancelBook: () => call<void>('cancel_book'),
+  /** What the words of a moment are understood to say, for a property that holds one; nothing for any other. */
+  understandDate: (workId: string, key: string, text: string) => call<Understanding | null>('understand_date', { workId, key, text }),
+  understandMoment: (workId: string, text: string) => call<Understanding | null>('understand_moment', { workId, text }),
+  /** Records that the author published the work today. */
+  markBookPublished: (workId: string) => call<void>('mark_book_published', { workId }),
   /** Opens the Settings window beside this one, or brings it to the front when it is open. */
   openSettings: () => call<void>('open_settings'),
   openWorkId: () => call<string | null>('open_work_id'),
@@ -896,6 +991,37 @@ export const client = {
   changeSpace: (folder: string) => call<SpaceStatus>('change_space', { folder }),
   /** Calls `handler` each time another folder becomes the author space. Returns how to stop. */
   onSpaceChanged: (handler: () => void): Promise<() => void> => listen('space-changed', () => handler()),
+  /** «Copia en la nube» (P25). */
+  cloudStatus: () => call<CloudStatus>('cloud_status'),
+  cloudDeviceName: () => call<string>('cloud_device_name'),
+  connectCloud: (request: CloudConnect) => call<CloudOutcome>('connect_cloud', { request }),
+  findCloudCopy: (request: CloudConnect) => call<CloudOutcome>('find_cloud_copy', { request }),
+  bringCloudSpace: (request: CloudConnect) => call<CloudOutcome>('bring_cloud_space', { request }),
+  stopBringing: () => call<void>('stop_bringing'),
+  catchUpCloud: () => call<void>('catch_up_cloud'),
+  disconnectCloud: () => call<CloudStatus>('disconnect_cloud'),
+  answerCloudQuestion: (id: string, answer: CloudAnswer) => call<CloudStatus>('answer_cloud_question', { id, answer }),
+  undoCloudAnswer: (id: string) => call<CloudStatus>('undo_cloud_answer', { id }),
+  cloudChanges: () => call<CloudDay[]>('cloud_changes'),
+  cloudChange: (id: string, path: string) => call<CloudChangeDetail>('cloud_change', { id, path }),
+  cloudDeletedTrees: () => call<CloudDeletedTree[]>('cloud_deleted_trees'),
+  recoverTree: (folder: string) => call<void>('recover_tree', { folder }),
+  cloudWouldLose: (workId: string) => call<CloudFile[]>('cloud_would_lose', { workId }),
+  moveSpaceOutOfIcloud: (destination: string) => call<void>('move_space_out_of_icloud', { destination }),
+  onCloudChanged: (handler: () => void): Promise<() => void> => listen('cloud-changed', () => handler()),
+  onCloudArrived: (handler: (device: string, paths: string[]) => void): Promise<() => void> =>
+    listen<[string, string[]]>('cloud-arrived', (event) => handler(...event.payload)),
+  /** The window of Ajustes asks the main one for the page of the copy. */
+  githubSignIn: () => call<GithubSignIn>('github_sign_in'),
+  startGithubSignIn: () => call<GithubSignIn>('start_github_sign_in'),
+  cancelGithubSignIn: () => call<GithubSignIn>('cancel_github_sign_in'),
+  openGithubPage: (page: GithubPage) => call<void>('open_github_page', { page }),
+  createGithubCopy: (request: GithubCreate) => call<CloudOutcome>('create_github_copy', { request }),
+  githubCopies: () => call<GithubCopies>('github_copies'),
+  onGithubSignIn: (handler: (state: GithubSignIn) => void): Promise<() => void> =>
+    listen<GithubSignIn>('github-sign-in', (event) => handler(event.payload)),
+  openCloudPage: () => emit('open-cloud'),
+  onOpenCloudPage: (handler: () => void): Promise<() => void> => listen('open-cloud', () => handler()),
   publishInfo: (workId: string, branchId: string) => call<PublishInfo>('publish_info', { workId, branchId }),
   publishBranch: (workId: string, branchId: string, target: { edits: readonly BlockEdit[] | null; base: string; review: CommentEditState | null }) =>
     call<PublishReceipt>('publish_branch', { workId, branchId, blocks: target.edits, base: target.base, review: target.review }),

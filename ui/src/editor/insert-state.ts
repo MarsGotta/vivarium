@@ -2,13 +2,16 @@
 // step of a view of the roots. Plain state over ProseMirror's; insert-menu.ts wires it to the keys and the screen.
 import { type EditorState, PluginKey } from '@tiptap/pm/state';
 import { PARAGRAPH } from '../rules/blocks';
-import { type InsertContext, type InsertMenu, type Named, insertMenu, namesMenu, rowsOf } from '../rules/insert';
+import { type InsertContext, type InsertMenu, type Named, inOneLine, insertMenu, namesMenu, rowsOf } from '../rules/insert';
+import { TABLE_CELL, TABLE_HEADER } from '../rules/rich';
 
 export interface Trigger {
   readonly kind: 'block' | 'root' | 'part';
   readonly from: number;
   readonly to: number;
   readonly query: string;
+  /** Whether it is typed in a cell of a table, which is one line. */
+  readonly cell: boolean;
 }
 
 /** A type of root the author can see in a view: its name, how many there are and its icon. */
@@ -46,7 +49,8 @@ export function triggerAt(state: EditorState): Trigger | null {
     const found = pattern.exec(before);
     if (!found) continue;
     const query = found[1] ?? '';
-    return { kind, from: $from.pos - query.length - mark, to: $from.pos, query };
+    const around = $from.depth > 1 ? $from.node(-1).type.name : '';
+    return { kind, from: $from.pos - query.length - mark, to: $from.pos, query, cell: around === TABLE_CELL || around === TABLE_HEADER };
   }
   return null;
 }
@@ -73,7 +77,7 @@ export type MenuMeta = { readonly move: number } | { readonly dismiss: true } | 
 /** The rows for a trigger, or null when it opens nothing here. */
 export function menuFor(trigger: Trigger, source: InsertSource): InsertMenu | null {
   const context = source.context();
-  if (trigger.kind === 'block') return insertMenu(trigger.query, context);
+  if (trigger.kind === 'block') return insertMenu(trigger.query, trigger.cell ? inOneLine(context) : context);
   if (trigger.kind === 'root') return context.without.has('mention') ? null : namesMenu(trigger.query, source.roots(), !context.without.has('root'));
   return context.without.has('part') ? null : namesMenu(trigger.query, source.parts(), false);
 }

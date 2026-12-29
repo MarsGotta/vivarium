@@ -47,6 +47,6 @@ impl Engine {
         let work = self.work(work_id)?;
         let directory = store::Directory::open(&work)?;
         let kit = self.work_kit(&work);
-        Ok(setups::read(&directory, &kit, self.root_types_for(&work)))
+        Ok(setups::read(&directory, &kit, &self.root_types_for(&work)))
     }
 }

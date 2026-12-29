@@ -168,7 +168,7 @@ fn closed_entry(run: &Run, made: &str) -> Result<String, Box<dyn Error>> {
         &config,
         kind,
         &proposal,
-        "2026-12-09T12:00:00Z",
+        ("2026-12-09T12:00:00Z", "ai:claude"),
     );
     fs::write(run.space.path().join(WORK).join(DECISION_FILE), made)?;
     Ok(crate::roots::stamp_verified(
@@ -362,7 +362,7 @@ fn proposed_rule(run: &Run, times: usize) -> Test {
     let write = run.engine.tray_writer(
         &work(run)?,
         "Correcciones en tidewater".to_owned(),
-        crate::settings::Model::Claude,
+        crate::ai::Ran::chosen(crate::settings::Model::Claude),
         super::queue::Proposing::default(),
     );
     for _ in 0..times {
@@ -392,7 +392,8 @@ fn written_with_her_words(run: &Run, edited: &str) -> Test {
 #[test]
 fn a_rule_the_run_proposes_waits_in_her_tray_and_is_written_only_when_she_accepts() -> Test {
     let run = narrative()?;
-    proposed_rule(&run, 2)?;
+    proposed_rule(&run, 1)?;
+    assert!(proposed_rule(&run, 1).is_err(), "it already waits");
     let items = run.engine.tray(Some(WORK))?;
     assert_eq!(items.len(), 1, "the same rule waits once");
     let item = &items[0];
@@ -694,7 +695,7 @@ fn a_preference_run_that_already_proposed_is_not_run_again_over_the_same_correct
     let write = run.engine.tray_writer(
         &work,
         "Correcciones en tidewater".to_owned(),
-        crate::settings::Model::Claude,
+        crate::ai::Ran::chosen(crate::settings::Model::Claude),
         super::queue::Proposing {
             proposed: proposed.clone(),
             read,

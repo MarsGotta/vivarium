@@ -325,7 +325,9 @@ fn commit_to_main_ref(space: &Space, count: usize) -> Tested {
 /// An editor plugin or a script: an ordinary commit of an empty change on the checked-out branch.
 fn commit_on_the_branch(space: &Space, count: usize) -> Tested {
     let subject = format!("outside {count}");
-    for _ in 0..200 {
+    // By time and not by tries: a loaded computer can lose many turns in a row, and none is a lost commit.
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while std::time::Instant::now() < until {
         if space.try_git(&["commit", "-q", "--allow-empty", "-m", &subject]) {
             return Ok(());
         }

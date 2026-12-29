@@ -106,6 +106,7 @@ impl Engine {
         take: impl FnOnce(&Path) -> io::Result<PathBuf>,
     ) -> Result<SpaceStatus, EngineError> {
         self.leave_tree(id)?;
+        self.keep_for_the_copy();
         let tree = Directory::open(&self.work(id)?)?;
         let texts = whole_tree::texts(&tree)?;
         lock(&self.state).store.keep_copies(&tree, &texts);
@@ -122,6 +123,7 @@ impl Engine {
         let status = self.library_status(&mut state, &root);
         drop(state);
         self.version(Moment::Now);
+        self.keep_for_the_copy();
         Ok(status)
     }
 

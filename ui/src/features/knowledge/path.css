@@ -1,0 +1,296 @@
+:host {
+  display: block;
+  overflow-x: auto;
+}
+
+:host(vv-discovery-line) {
+  overflow: visible;
+}
+
+.axis,
+.line {
+  display: grid;
+  grid-template-columns: 262px minmax(0, 1fr);
+  column-gap: 16px;
+  box-sizing: border-box;
+}
+
+.axis {
+  padding: 0 14px;
+  margin-top: 20px;
+}
+
+.ticks {
+  position: relative;
+  height: 18px;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--vv-ink-3);
+}
+
+.ticks span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.ticks .today {
+  font-weight: 600;
+  color: var(--vv-moss-ink);
+}
+
+.band {
+  margin: 18px 14px 4px;
+}
+
+.band h2 {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--vv-ink-2);
+}
+
+.band p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--vv-ink-3);
+}
+
+.line {
+  align-items: center;
+  padding: 12px 14px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  overflow: clip;
+}
+
+.line[aria-current="true"] {
+  background: var(--vv-raised);
+  border-color: var(--vv-line);
+}
+
+.head {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  color: var(--vv-ink);
+}
+
+.line[aria-current] .head {
+  position: relative;
+  z-index: 1;
+}
+
+.name {
+  display: block;
+  font-family: var(--vv-font-prose);
+  font-size: 18px;
+  line-height: 25px;
+  font-weight: 500;
+}
+
+.said {
+  display: block;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--vv-ink-3);
+}
+
+.track {
+  position: relative;
+  height: 52px;
+}
+
+.stations {
+  position: relative;
+  margin-top: 4px;
+}
+
+.stations section {
+  position: relative;
+}
+
+.behind {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 262px minmax(0, 1fr);
+  column-gap: 16px;
+  padding: 0 15px;
+  box-sizing: border-box;
+}
+
+.behind .track {
+  height: auto;
+}
+
+.behind .today-band {
+  top: 0;
+  bottom: 0;
+  border-radius: 6px;
+}
+
+.line .today-band {
+  visibility: hidden;
+}
+
+.line[aria-current="true"] .today-band {
+  visibility: visible;
+}
+
+.today-band {
+  position: absolute;
+  top: -60px;
+  bottom: -60px;
+  width: 40px;
+  transform: translateX(-50%);
+  background: var(--vv-moss-wash);
+}
+
+.stretch {
+  position: absolute;
+  top: 15px;
+  height: 2px;
+  background: var(--vv-moss-4);
+}
+
+.stretch.ahead {
+  background: repeating-linear-gradient(90deg, var(--vv-line-2) 0 3px, transparent 3px 8px);
+}
+
+.slot {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 48px;
+  transform: translateX(-50%);
+}
+
+.mark {
+  position: absolute;
+  top: 2px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 11px;
+  line-height: 15px;
+  white-space: nowrap;
+  color: var(--vv-ink-3);
+}
+
+.mark > span {
+  white-space: pre;
+  text-align: center;
+}
+
+.mark.ask > span:last-child {
+  font-weight: 600;
+  color: var(--vv-moss-ink);
+}
+
+.circles {
+  display: flex;
+}
+
+.vv-ini.small {
+  width: 24px;
+  height: 24px;
+  font-size: 10px;
+  box-shadow: 0 0 0 2px var(--vv-paper);
+}
+
+.vv-ini + .vv-ini {
+  margin-left: -4px;
+}
+
+.vv-ini[data-f] {
+  box-sizing: border-box;
+  background: var(--vv-paper);
+  border: 1.5px solid var(--vv-line-2);
+  color: var(--vv-ink-2);
+}
+
+.vv-ini[data-f="sin"] {
+  border-style: dashed;
+}
+
+.vv-ini ki-icon {
+  width: 13px;
+  height: 13px;
+}
+
+.closed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 24px 14px 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--vv-ink-2);
+}
+
+.closed ki-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.closed[aria-expanded="true"] ki-icon {
+  transform: rotate(90deg);
+}
+
+.dot {
+  display: block;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  margin: 6px 0;
+  border-radius: 50%;
+  background: var(--vv-moss);
+}
+
+.dot[data-dot="used"] {
+  background: var(--vv-moss-4);
+}
+
+.dot[data-dot="named"] {
+  background: var(--vv-paper);
+  border: 2px solid var(--vv-warn);
+}
+
+.dot[data-dot="planned"] {
+  background: var(--vv-paper);
+  border: 1.5px solid var(--vv-line-2);
+}
+
+.dot[data-dot="ask"] {
+  background: var(--vv-paper);
+  border: 1.5px dashed var(--vv-line-2);
+}
+
+/* In a long work the names stay while the columns pass under them. */
+.long .head,
+:host-context(.long) .head {
+  position: sticky;
+  left: 15px;
+  z-index: 2;
+  background: var(--vv-paper);
+}
+
+:host-context(.long) .line[aria-current="true"] .head {
+  position: sticky;
+  background: var(--vv-raised);
+}

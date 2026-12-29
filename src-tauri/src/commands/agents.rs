@@ -6,7 +6,7 @@ use vivarium_engine::{
     AgentContext, AgentDocument, AgentDocumentView, AgentLayer, ChatAction, ChatRequest,
     ClaudeStatus, CloseDecision, CodexStatus, Conversation, ConversationChange, CycleClose,
     DiscussionRequest, DraftAction, DraftState, Effort, Engine, EngineError, LastReading,
-    MarkedEntry, MemoryView, Model, OutsidePassage, ReadingRequest, ReviewStage,
+    MarkedEntry, MemoryView, Model, ModelCatalogue, OutsidePassage, ReadingRequest, ReviewStage,
     SecondReadingRequest, SecondReadingRun, SecondReadingSkip, SecondReadingState,
     SecondReadingTrigger, Task, TaskRoute, TrayDecision, TrayItem, UndoScope,
 };
@@ -53,17 +53,20 @@ area! {
     delete_agent_memory,
     agent_models,
     choose_agent_model,
+    model_catalogue,
     tray,
     decide_tray,
 }
 
 #[tauri::command]
 async fn claude_status(engine: State<'_, Engine>) -> Reply<ClaudeStatus> {
+    engine.forget_model_list(Model::Claude);
     Ok(engine.claude_status().await)
 }
 
 #[tauri::command]
 async fn claude_auth(engine: State<'_, Engine>, sign_in: bool) -> Reply<ClaudeStatus> {
+    engine.forget_model_list(Model::Claude);
     Ok(engine.claude_auth(sign_in).await)
 }
 
@@ -79,6 +82,7 @@ async fn claude_setup(engine: State<'_, Engine>) -> Reply<()> {
 
 #[tauri::command]
 async fn codex_connection(engine: State<'_, Engine>, login: bool) -> Reply<CodexStatus> {
+    engine.forget_model_list(Model::Codex);
     Ok(engine.codex_connection(login).await)
 }
 
@@ -522,6 +526,12 @@ async fn choose_agent_model(
         engine.choose_agent_model(task, model, effort, codex)
     })
     .await
+}
+
+/// The models each tool offers on this Mac, to choose among.
+#[tauri::command]
+async fn model_catalogue(engine: State<'_, Engine>) -> Reply<ModelCatalogue> {
+    Ok(engine.model_catalogue().await)
 }
 
 /// What waits in the review tray «Por revisar».

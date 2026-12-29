@@ -1,5 +1,6 @@
 // The words of pictures, sounds and films in documents. Re-exported by `es.ts`: every string is read as `es.media.<key>`.
 import type { ErrorCode } from '../engine/bindings';
+import { say } from './words';
 
 export const mediaCopy = {
   media: {
@@ -17,9 +18,7 @@ export const mediaCopy = {
     filmMissing: 'No se encuentra el archivo de vídeo.',
     openImage: 'Ver la imagen: {alt}',
     openImageNoAlt: 'Ver la imagen',
-    viewerLabel: 'Visor de imágenes',
     closeViewer: 'Cerrar el visor',
-    playFilm: 'Reproducir el vídeo',
     play: 'Reproducir',
     pause: 'Pausar',
     seek: 'Posición del audio',
@@ -64,7 +63,7 @@ export const mediaCopy = {
     find: 'Buscarla',
     menuAdd: 'Añadir imagen de cabecera…',
     menuChange: 'Cambiar imagen de cabecera…',
-    publishLine: 'Imagen de cabecera: súbela donde publiques, al principio de la parte',
+    get publishLine() { return say('Imagen de cabecera: súbela donde publiques, al principio [=unit:del|de la] {=unit}'); },
     /** What the notice of a copy calls the header image it left out. */
     leftOut: 'la imagen de cabecera',
   },

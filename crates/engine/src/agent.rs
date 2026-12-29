@@ -12,6 +12,7 @@ mod clean;
 mod closing;
 mod corrections;
 mod documents;
+mod effort;
 mod events;
 mod key_order;
 mod layers;
@@ -27,8 +28,9 @@ mod tray;
 
 pub use assemble::{AgentNotice, NoticeKind, Origin, Piece, PieceId, SentContext};
 pub use documents::{AgentDocument, AgentDocumentView};
+pub use effort::Effort;
 pub use memory::{AgentLayer, MemoryEntry, MemoryKind, MemoryStatus, MemoryView};
-pub use models::{Effort, ModelRoute, TaskRoute};
+pub use models::{ModelRoute, TaskRoute};
 pub use panel::AgentContext;
 pub use tray::{TrayDecision, TrayExample, TrayItem, TrayKind, TrayOffer, TrayOperation};
 
@@ -47,8 +49,10 @@ pub(crate) use memory::{entries, read_memory};
 pub(crate) use model_choice::{
     adopt as adopt_models, choose as choose_model, routing, space_models, space_routes, work_models,
 };
-pub(crate) use models::{RawModels, Routing, provider as model_provider};
-pub(crate) use records::{Decided, Entry, Verdict, close_records, decided, journal, journal_tells};
+pub(crate) use models::{RawModels, Routing, name_ok, provider as model_provider, word};
+pub(crate) use records::{
+    Decided, Entry, Verdict, close_records, decided, journal, journal_tells, outcomes,
+};
 pub(crate) use search::{conversation_hits, memory_hits};
 pub(crate) use stage::{Context, New, Provenance, Refusal, Target, elsewhere, stage};
 pub(crate) use tray::{

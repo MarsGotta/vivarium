@@ -23,6 +23,6 @@ export async function typeKeys(browser, words, gap = 40) {
 }
 
 /** The groups every text has after the ones of its own. */
-export const TEXT = ['Texto', 'Título 1', 'Título 2', 'Título 3', 'Título 4', 'Lista', 'Lista numerada', 'Lista de tareas', 'Desplegable', 'Cita', 'Aviso destacado', 'Tabla'];
+export const TEXT = ['Texto', 'Título 1', 'Título 2', 'Título 3', 'Título 4', 'Lista', 'Lista numerada', 'Lista de tareas', 'Desplegable', 'Cita', 'Verso', 'Aviso destacado', 'Tabla'];
 export const MEDIA = ['Imagen', 'Galería', 'Vídeo', 'Audio', 'Archivo', 'Enlace con vista previa', 'Código'];
 export const DATA = ['Vista de raíces', 'Gráfica de barras', 'Gráfica horizontal', 'Gráfica de líneas', 'Gráfica de anillo', 'Cifra', 'Diagrama', 'Ficha para rellenar', 'Fecha'];

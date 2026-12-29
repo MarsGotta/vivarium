@@ -1,0 +1,160 @@
+:host {
+  display: contents;
+}
+
+:host(.vv-window) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 12px 0 18px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--vv-line);
+}
+
+.crumb-home {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  color: var(--vv-ink);
+  cursor: default;
+}
+
+.crumb-separator {
+  color: var(--vv-ink-3);
+}
+
+.crumb-here {
+  color: var(--vv-ink-2);
+}
+
+.grow {
+  flex: 1 1 auto;
+}
+
+.body {
+  flex: 1 1 auto;
+  display: flex;
+  min-height: 0;
+  height: 100%;
+  background: var(--vv-paper);
+  position: relative;
+}
+
+main {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: auto;
+}
+
+.column {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 32px 32px 60px;
+}
+
+h1 {
+  margin: 0 0 6px;
+  font-family: var(--vv-font-prose);
+  font-size: 30px;
+  line-height: 38px;
+  font-weight: 500;
+}
+
+h2 {
+  margin: 30px 0 6px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.lead {
+  margin: 0;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--vv-ink-2);
+}
+
+.intro {
+  margin: 0;
+  max-width: 560px;
+  font-size: 15px;
+  line-height: 24px;
+  color: var(--vv-ink-2);
+}
+
+.points {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--vv-ink-2);
+}
+
+.points li {
+  display: flex;
+  gap: 10px;
+}
+
+.points ki-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 3px;
+  color: var(--vv-moss);
+}
+
+.start {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.devices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin: 0;
+  padding: 12px 0 0;
+  list-style: none;
+  border-top: 1px solid var(--vv-line);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.devices li {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: 0 10px;
+}
+
+.devices ki-icon {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  color: var(--vv-ink-3);
+}
+
+.devices b {
+  font-weight: 600;
+}
+
+.devices small {
+  grid-column: 2;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--vv-ink-3);
+}

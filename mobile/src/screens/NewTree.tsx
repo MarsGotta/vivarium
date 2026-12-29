@@ -9,11 +9,12 @@ import { KeyboardAvoidingView, Pressable, ScrollView, Text, View, useWindowDimen
 import { es } from '@ui/copy/es';
 
 import { useNewTree, type NewTreeController } from '../lib/use-new-tree';
+import { useLaunchStep } from '../lib/launch-step';
 import { useSpace } from '../lib/space-context';
 import type { Work } from '../lib/use-wait';
 import { standingLine } from '../model/ai';
 import { shellFor } from '../model/layout';
-import { changedFields, formChips, hasZeed, liveRoots, sideRows, summary, threadTurns } from '../model/new-tree';
+import { FREE, changedFields, formChips, hasZeed, liveRoots, sideRows, summary, threadTurns } from '../model/new-tree';
 import { newTreeWords as words } from '../model/new-tree-copy';
 import type { Outcome } from '../model/waits';
 import { usePalette } from '../theme/palette';
@@ -23,6 +24,7 @@ import { Lines } from '../ui/skeletons';
 import { AnswerWait, WaitButton } from '../ui/waits';
 import { Bubble, Composer, Kinds, KindsGaps, NameField, RootIdea, SeedSheet, StartCard, Turn, Waiting, ZeedFields } from './new-tree-parts';
 import { PairingSheet } from './PairingSheet';
+import { FreeTree } from './tree/free-tree';
 import { useInsets } from '../ui/insets';
 import { holdText } from '../lib/held-text';
 
@@ -45,6 +47,7 @@ function Opening({ ctl }: { ctl: NewTreeController }) {
       <Bubble>{words.kindAsk}</Bubble>
       {ctl.options || ctl.error ? <Kinds chips={formChips(ctl.options?.kits ?? [], chosen, ctl.locked)} onChoose={ctl.chooseForm} /> : <KindsGaps />}
       <NameField value={ctl.name} onChange={ctl.setName} />
+      {ctl.kit?.id === FREE ? <FreeTree ctl={ctl} kit={ctl.kit} /> : null}
       {ctl.kit ? <Bubble testID="tree-opening">{ctl.kit.openingQuestion}</Bubble> : null}
     </>
   );
@@ -150,6 +153,7 @@ function useScreen() {
     leave();
   };
   useLaunch(params, ctl, leave);
+  useLaunchStep('free', () => ctl.chooseForm('free', 'together'), ctl.kit !== null);
   return { ctl, sheet, setSheet, pairing, setPairing, focus, create, cancel };
 }
 
@@ -188,10 +192,10 @@ function PhoneNewTree({ screen }: { screen: Screen }) {
       <View style={{ height: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}>
         <View style={{ flex: 1, alignItems: 'flex-start' }}>
           <Pressable testID="tree-cancel" accessibilityRole="button" accessibilityLabel={es.newTree.cancel} onPress={screen.cancel} style={{ minHeight: 44, justifyContent: 'center' }}>
-            <Text style={{ fontSize: 17, color: p.moss }}>{es.newTree.cancel}</Text>
+            <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 17, color: p.moss }}>{es.newTree.cancel}</Text>
           </Pressable>
         </View>
-        <Text accessibilityRole="header" style={{ fontSize: 17, fontWeight: '600', color: p.ink }}>{es.newTree.title}</Text>
+        <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ fontSize: 17, fontWeight: '600', color: p.ink }}>{es.newTree.title}</Text>
         <View style={{ flex: 1 }} />
       </View>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
@@ -251,10 +255,10 @@ function WideNewTree({ screen }: { screen: Screen }) {
     <View testID="new-tree" style={{ flex: 1, backgroundColor: p.window, paddingTop: insets.top }}>
       <View style={{ height: 50, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12 }}>
         <Pressable testID="tree-cancel" accessibilityRole="button" accessibilityLabel={es.newTree.cancel} onPress={screen.cancel} style={{ minHeight: 44, paddingHorizontal: 8, justifyContent: 'center' }}>
-          <Text style={{ fontSize: 17, color: p.moss }}>{es.newTree.cancel}</Text>
+          <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 17, color: p.moss }}>{es.newTree.cancel}</Text>
         </Pressable>
         <View style={{ flex: 1 }} />
-        <Text accessibilityRole="header" style={{ fontSize: 17, fontWeight: '600', color: p.ink }}>{es.newTree.title}</Text>
+        <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ fontSize: 17, fontWeight: '600', color: p.ink }}>{es.newTree.title}</Text>
         <View style={{ flex: 1 }} />
         <View style={{ width: 80 }} />
       </View>

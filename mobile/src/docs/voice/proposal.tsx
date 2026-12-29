@@ -12,6 +12,7 @@ import type { Standing } from '../../model/ai';
 import { usePalette } from '../../theme/palette';
 import { Btn, prose } from '../../ui/kit';
 import { card, Label } from './trait';
+import { ByFirstLine } from '../../ui/first-line';
 
 const copy = es.voice.proposal;
 
@@ -51,7 +52,7 @@ function Quote({ quote, place }: { quote: VoiceQuote; place: string }) {
   const parts = voiceExample(quote.quote, quote.cut);
   return (
     <View style={{ marginBottom: 8, padding: 12, borderRadius: 12, backgroundColor: p.mossWash }}>
-      <Text style={[prose(), { fontSize: 15, lineHeight: 22, color: p.ink }]}>
+      <Text style={[prose(false), { fontSize: 15, lineHeight: 22, color: p.ink }]}>
         {parts.before}
         {parts.cut ? <Text style={{ textDecorationLine: 'line-through', color: p.ink3 }}>{parts.cut}</Text> : null}
         {parts.after}
@@ -63,7 +64,7 @@ function Quote({ quote, place }: { quote: VoiceQuote; place: string }) {
 
 function Would({ item, editing, edited, onEdit }: { item: VoicePending; editing: boolean; edited: { name: string; how: string }; onEdit: (next: { name: string; how: string }) => void }) {
   const p = usePalette();
-  const input = [prose(), { fontSize: 16, lineHeight: 23, color: p.ink, padding: 8, borderRadius: 8, backgroundColor: p.sunk }];
+  const input = [prose(false), { fontSize: 16, lineHeight: 23, color: p.ink, padding: 8, borderRadius: 8, backgroundColor: p.sunk }];
   return (
     <>
       <Label>{item.toward === 'current' ? copy.wouldSay : copy.toGap}</Label>
@@ -78,7 +79,7 @@ function Would({ item, editing, edited, onEdit }: { item: VoicePending; editing:
         ) : (
           <>
             <Text style={{ fontSize: 16, fontWeight: '600', color: p.ink }}>{markdownLine(item.text)}</Text>
-            {item.how ? <Text style={[prose(), { fontSize: 15, lineHeight: 22, color: p.ink2 }]}>{markdownLine(item.how)}</Text> : null}
+            {item.how ? <Text style={[prose(false), { fontSize: 15, lineHeight: 22, color: p.ink2 }]}>{markdownLine(item.how)}</Text> : null}
           </>
         )}
       </View>
@@ -99,7 +100,9 @@ function Reasons({ item, onReject, onBack, busy }: { item: VoicePending; onRejec
       <Label>{copy.whyNot}</Label>
       {options.map((option) => (
         <Pressable key={option.value} testID={`reason-${option.value}`} accessibilityRole="radio" accessibilityState={{ checked: reason === option.value }} onPress={() => setReason(option.value)} style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: reason === option.value ? 6 : 1.5, borderColor: reason === option.value ? p.moss : p.line2 }} />
+          <ByFirstLine line={22}>
+            <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: reason === option.value ? 6 : 1.5, borderColor: reason === option.value ? p.moss : p.line2 }} />
+          </ByFirstLine>
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 15, color: p.ink }}>{option.label}</Text>
             {option.hint ? <Text style={{ fontSize: 13, color: p.ink3 }}>{option.hint}</Text> : null}
@@ -139,14 +142,14 @@ export function ProposalPage({ item, standing, busy, failed, onDecide }: Proposa
   return (
     <View testID="voice-proposal">
       <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.ink3 }}>{fill(copy.from, { agent: item.agent ?? es.voice.title, where: where(item) })}</Text>
-      <Text accessibilityRole="header" style={[prose(), { marginHorizontal: 4, marginTop: 4, fontSize: 24, color: p.ink }]}>{item.replaces ? copy.changed : copy.one}</Text>
+      <Text accessibilityRole="header" style={[prose(true, 24), { marginHorizontal: 4, marginTop: 4, fontSize: 24, color: p.ink }]}>{item.replaces ? copy.changed : copy.one}</Text>
       {item.towardDeclared ? <Text style={{ marginHorizontal: 4, marginTop: 4, fontSize: 14, color: p.ink2 }}>{copy.toward}</Text> : null}
       {item.replaces ? (
         <>
           <Label>{copy.says}</Label>
           <View style={card(p)}>
             <Text style={{ fontSize: 16, fontWeight: '600', color: p.ink }}>{markdownLine(item.replaces)}</Text>
-            <Text style={[prose(), { fontSize: 15, lineHeight: 22, color: p.ink2 }]}>{markdownLine(item.replacedHow)}</Text>
+            <Text style={[prose(false), { fontSize: 15, lineHeight: 22, color: p.ink2 }]}>{markdownLine(item.replacedHow)}</Text>
           </View>
         </>
       ) : null}

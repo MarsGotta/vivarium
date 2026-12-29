@@ -46,7 +46,7 @@ impl Engine {
         let source = self.view_source(&work, work_id, document_id)?;
         let kit = self.work_kit(&work);
         let words = kit::view_words(&kit);
-        let catalogue = roots::catalogue(&work, self.root_types_for(&work))?;
+        let catalogue = roots::catalogue(&work, &self.root_types_for(&work))?;
         let names = names_of(&catalogue);
         let threads = threads(&work, &kit);
         let context = ViewContext {

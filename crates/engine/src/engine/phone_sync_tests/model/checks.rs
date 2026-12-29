@@ -58,11 +58,8 @@ impl Life {
 
     fn check_hidden(&self) -> Test {
         let (phone, mac) = (&self.world.phone, &self.world.mac);
-        let own = [
-            phone.path(".git"),
-            phone.path(".vivarium/agent"),
-            mac.path(".vivarium/phone"),
-        ];
+        // The phone keeps a repository of its own, so only the rest is told apart by where it is.
+        let own = [phone.path(".vivarium/agent"), mac.path(".vivarium/phone")];
         match own.iter().find(|path| path.exists()) {
             Some(path) => Err(fail("hidden", format!("{} travelled", path.display()))),
             None => Ok(()),

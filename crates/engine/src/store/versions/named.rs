@@ -8,7 +8,7 @@ use std::{
 
 use super::{
     Entry, Git, Head, IndexLock, Prepared, SavedFile, Scratch, base_tree, changes_of, commit,
-    inside, stage_changes, text, tree_of,
+    in_turn, inside, stage_changes, text, tree_of,
 };
 use crate::payload::CloseStatus;
 use crate::store::{
@@ -41,7 +41,7 @@ pub(crate) fn record_close(
     if recover_close(&git, &owner, &marker)? {
         return Some(false);
     }
-    let lock = IndexLock::named(&git, owner)?;
+    let lock = in_turn(|| IndexLock::named(&git, owner.clone()))?;
     let version = CloseVersion {
         paths,
         branch,
@@ -224,6 +224,19 @@ pub(super) fn automatic_path(root: &Path, git: &Git, path: &str, file: &SavedFil
         .ok()
         .and_then(|work| pending_at(git, &work, relative, None))
         == Some(false)
+}
+
+/// Whether a saved file goes into a version by itself. A connected space's copy must also hear that a tree left: with its folder
+/// gone, no close of it can hold that back.
+pub(super) fn recorded_by_itself(root: &Path, git: &Git, path: &str, file: &SavedFile) -> bool {
+    let left = |work: &str| {
+        file.is_removal()
+            && crate::store::cloud::settings(root).is_some()
+            && fs::symlink_metadata(root.join(work))
+                .is_err_and(|error| error.kind() == io::ErrorKind::NotFound)
+    };
+    path.split_once('/').is_some_and(|(work, _)| left(work))
+        || automatic_path(root, git, path, file)
 }
 
 /// Hold publication until a named version, even before an agent has proposed anything.

@@ -2,6 +2,7 @@
 // list of paired devices with «Quitar». The phone is a foreign TLS client (support/phone.mjs); nothing here reads a credential.
 import assert from 'node:assert/strict';
 import { createHash, X509Certificate } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createConnection } from 'node:net';
 import { test } from 'node:test';
@@ -12,6 +13,9 @@ import { makeReviewSpace } from '../support/review-comments.mjs';
 import { openSection } from '../support/settings.mjs';
 import { removeSpace } from '../support/space.mjs';
 import { eventually, waitForLibrary } from '../support/ui.mjs';
+
+/** The version of the talk between the devices, as this build says it. */
+const PROTOCOL = Number(/PROTOCOL: u32 = (\d+);/.exec(readFileSync(new URL('../../../crates/engine/src/hub/wire.rs', import.meta.url), 'utf8'))?.[1]);
 
 async function withConnections(run) {
   const space = makeReviewSpace();
@@ -128,7 +132,7 @@ test('hub-2 · a phone with the token is only recorded when the author says «Co
   assert.deepEqual(listed.rows[0].buttons, ['Quitar']);
 
   const hello = await exchange(phone, where, { type: 'hello' });
-  assert.deepEqual([hello.type, hello.protocol, hello.name], ['hello', 9, payload.name]);
+  assert.deepEqual([hello.type, hello.protocol, hello.name], ['hello', PROTOCOL, payload.name]);
   assert.equal(typeof hello.claude, 'boolean');
   assert.equal(await exchange(makePhone('Tarde'), where, { type: 'pair', token: payload.token, name: 'Tarde' }), null, 'the token was spent');
 

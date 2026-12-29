@@ -18,10 +18,12 @@ interface Props {
   /** Left out where only the reading says it: the name of a root. */
   readonly title?: string;
   readonly paper?: boolean;
+  /** Where the way back says it goes: Raíces, unless the page is one of the Árbol's. */
+  readonly from?: string;
   readonly gaps: ReactNode;
 }
 
-function Frame({ testID, title = '', paper = false, gaps }: Props) {
+function Frame({ testID, title = '', paper = false, from = tabs.raices, gaps }: Props) {
   const { width } = useWindowDimensions();
   if (shellFor(width) === 'sidebar') {
     return (
@@ -33,7 +35,7 @@ function Frame({ testID, title = '', paper = false, gaps }: Props) {
   }
   return (
     <PhoneScreen testID={testID} paper={paper}>
-      <NavBar back={{ label: tabs.raices, onPress: () => router.back() }} title={title ? <BarTitle>{title}</BarTitle> : undefined} />
+      <NavBar back={{ label: from, onPress: () => router.back() }} title={title ? <BarTitle>{title}</BarTitle> : undefined} />
       <PhoneBody>{gaps}</PhoneBody>
     </PhoneScreen>
   );

@@ -142,19 +142,16 @@ async fn told_each_way(space: &Space, path: &Path, name: &str, whole: &Value) ->
     Ok(())
 }
 
-/// E96, on a device that keeps no version to fall back on: a part or a whole group whose file is damaged or
-/// shut is told by a name she can find, and nothing else is lost with it.
+/// E96: a part or a whole group whose file is damaged or shut is told by the name its last version gives it,
+/// and nothing else is lost with it.
 #[tokio::test]
 async fn a_part_or_a_group_that_cannot_be_read_is_told_and_takes_nothing_with_it() -> Tested {
     let (dir, space) = opened()?;
     let branches = dir.path().join("tidewater/branches");
     let cases = [
-        ("ep4-the-storm/ch-08-nora/part-2.md", "Capítulo 8 · part-2"),
-        (
-            "ep4-the-storm/ch-08-nora/branch.md",
-            "4 · El temporal · ch-08-nora",
-        ),
-        ("ep4-the-storm/branch.md", "ep4-the-storm"),
+        ("ep4-the-storm/ch-08-nora/part-2.md", "Capítulo 8 (II)"),
+        ("ep4-the-storm/ch-08-nora/branch.md", "Capítulo 8"),
+        ("ep4-the-storm/branch.md", "4 · El temporal"),
     ];
     let whole = searched(&space, "iris").await?["counts"]["branches"].clone();
     for (file, name) in cases {

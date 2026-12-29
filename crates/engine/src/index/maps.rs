@@ -6,7 +6,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
-use vivarium_core::{Kit, Knowledge, Status, knowledge_at, split};
+use vivarium_core::{Kit, Knowledge, knowledge_at, split};
 
 use super::{
     Edge, Mentions, Pairs,
@@ -15,25 +15,30 @@ use super::{
 use crate::{
     EngineError, RootSummary, RootType, TypeInfo,
     kit::matches_kit,
-    roots::RootNames,
+    roots::{RootNames, Telling},
     store::{Directory, index::Cache},
-    tree::{Node, scan_package, trail},
+    tree::{Locations, Node, scan_package, trail},
 };
 
 mod declared;
 mod edges;
 mod knowledge;
 mod timeline;
+mod timeline_dates;
 mod timeline_days;
-use declared::{Declared, Root, read_declared};
+use declared::{Declared, Root, read_declared, read_declared_at};
 pub(crate) use declared::{alias_lines, known_lines};
 pub(crate) use edges::read_edge;
 pub use edges::{EdgeEnd, EdgeOrigin, EdgeOriginKind, MapEdgeDetail};
-pub(crate) use knowledge::read_knowledge;
+pub(crate) use knowledge::{read_knowledge, read_knowledge_sides};
 pub use timeline::{
-    Placement, ThreadState, Timeline, TimelineEpisode, TimelineEvent, TimelinePart, TimelineThread,
+    Placement, ScaleMarks, ThreadState, TimeScale, Timeline, TimelineEpisode, TimelineEvent,
+    TimelinePart, TimelineThread,
 };
-pub(crate) use timeline::{declarations as timeline_declarations, read_timeline};
+pub(crate) use timeline::{
+    declarations as timeline_declarations, moment_of, placed, read_timeline,
+};
+pub(crate) use timeline_days::first_dated;
 
 /// A map scope supplied by the work's kit and tree.
 #[derive(Serialize, TS)]
@@ -207,9 +212,16 @@ pub(crate) fn read_map(
         .is_some_and(|source| matches_kit(split(&source).front, kit))
         .then_some(kit);
     let cache = Cache::open(space, &directory);
-    let declared = read_declared(&directory, cache.as_ref());
     let branches = scan_package(&directory, kit);
     let scope = Scope::new(&branches, kit, group_id, current)?;
+    let declared = match group_id {
+        Some(_) => {
+            let locations = Locations::read(&directory)?;
+            let telling = Telling::new(&branches, &locations, scope.through);
+            read_declared_at(&directory, &telling)
+        }
+        None => read_declared(&directory, cache.as_ref()),
+    };
     let appearances = Appearances::read(
         directory.clone(),
         cache.as_ref(),
@@ -302,10 +314,7 @@ impl<'a> Scope<'a> {
                 trail: trail(self.branches, index).join(" · "),
                 parent_label: node.parent.map(|at| self.branches[at].label.clone()),
                 draft: self.branches.iter().enumerate().any(|(at, branch)| {
-                    self.owners[at] == Some(index)
-                        && branch
-                            .saved_status
-                            .is_some_and(|status| !status.is_published())
+                    self.owners[at] == Some(index) && branch.saved_status.is_some() && !branch.firm
                 }),
                 has_mentions: mentioned.contains(&index),
             })

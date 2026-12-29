@@ -199,7 +199,7 @@ async fn decline_voice(engine: State<'_, Engine>, text: String) -> Reply<()> {
 /// Starts the current voice from a document the author chooses; `false` when they choose none.
 #[tauri::command]
 async fn bring_voice(app: AppHandle, engine: State<'_, Engine>, kind: String) -> Reply<bool> {
-    let picked = author_folder::pick_document(&app, "VIVARIUM_DEBUG_PICK_VOICE")
+    let picked = author_folder::pick_document(&app, "PICK_VOICE")
         .await
         .map_err(|error| EngineError::Io(error.to_string()).to_api())?;
     let Some(source) = picked else {
@@ -390,7 +390,7 @@ async fn export_voice_skill(
         .download_dir()
         .ok()
         .and_then(|path| path.into_os_string().into_string().ok());
-    let picked = author_folder::pick_save(&app, "VIVARIUM_DEBUG_SAVE_SKILL", "SKILL.md", downloads)
+    let picked = author_folder::pick_save(&app, "SAVE_SKILL", "SKILL.md", downloads)
         .await
         .map_err(|error| EngineError::Io(error.to_string()).to_api())?;
     let Some(target) = picked else {

@@ -342,7 +342,7 @@
      "hint": "La versión anterior, que ya no se cuenta"
     },
     {
-     "key": "x-vivarium-retired-phrases",
+     "key": "x-vivarium-retired-phrases", "holds": "list",
      "label": "Frases retiradas",
      "hint": "Cómo se contaba lo anterior, con tus palabras; Vivarium las busca en la obra",
      "structured": true,

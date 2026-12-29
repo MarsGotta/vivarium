@@ -45,10 +45,12 @@ describe('the kinds she chooses from', () => {
       'Un poema',
       'Un texto',
       'Colección de textos',
+      // E149 (P28): a script is the fifth species, still to come.
+      'Guion',
       'Escritura técnica',
     ]);
     expect(chips.filter((chip) => chip.pressed).map((chip) => chip.label)).toEqual(['Serie por entregas']);
-    expect(chips.filter((chip) => chip.disabled).map((chip) => chip.label)).toEqual(['Escritura técnica']);
+    expect(chips.filter((chip) => chip.disabled).map((chip) => chip.label)).toEqual(['Guion', 'Escritura técnica']);
   });
 
   it('keeps a conversation that holds turns or roots in its kit', () => {

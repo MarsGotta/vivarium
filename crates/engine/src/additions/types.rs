@@ -97,8 +97,11 @@ pub enum AdditionAs {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum Resolution {
+    /// It was a mistake: what the field says is changed altogether.
     Replace,
     Both,
+    /// It changes from the part the words come from: until there, what it says still holds.
+    Since,
 }
 
 /// Keeps words in a root that exists.
@@ -149,6 +152,8 @@ pub enum AdditionOutcome {
         existing: String,
         /// Where what it says comes from, when its footnote tells.
         existing_from: Option<String>,
+        /// The part it can change from, «8 (III)», when the words come from one.
+        since: Option<String>,
     },
 }
 

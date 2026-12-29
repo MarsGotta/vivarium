@@ -22,22 +22,21 @@ test('sheet-1 · the values of the table at the top of a root fill its fields, r
     await openWork(browser);
     await page(browser, 'click', 'Raíces', 'navigator');
     await openRoot(browser, 'Lena');
-    const card = await eventually(() => page(browser, 'shownText', 'editor'), (text) => text.includes('Edad y curso'), { message: 'the filled fields' });
+    const card = await eventually(() => page(browser, 'shownText', 'editor'), (text) => text.includes('Quien busca') && text.includes('Edad'), { message: 'the filled properties' });
     assert.ok(card.includes('18 años, último curso'));
     assert.ok(card.includes('Que Nora se quede'));
-    // The header's own value wins and stays editable; the table's value shows as text, with no field to type in.
-    assert.equal(await browser.execute(() => document.querySelector('textarea[aria-label="Papel"]').value), 'Quien busca');
-    assert.equal(await browser.execute(() => document.querySelector('textarea[aria-label="Edad y curso"]')), null);
-    // What is still empty waits under «Añadir un campo».
-    assert.ok(card.includes('Añadir un campo'));
-    assert.equal(await browser.execute(() => document.querySelector('textarea[aria-label="Aspecto"]')), null);
-    await page(browser, 'click', 'Añadir un campo', 'editor');
-    await page(browser, 'click', 'Aspecto', 'editor');
-    await eventually(() => browser.execute(() => Boolean(document.querySelector('textarea[aria-label="Aspecto"]'))), Boolean, { message: 'the field the author asked for' });
-    assert.equal(readFileSync(path.join(space, LENA), 'utf8'), SOURCE, 'opening and asking for a field writes nothing');
+    // The header's own value wins and is a property she can open; the table's value shows as text, with no detail to write in.
+    const names = () => browser.execute(() => [...document.querySelectorAll('vv-property-list button.name')].map((one) => one.textContent.trim()));
+    assert.ok((await names()).includes('Papel') && card.includes('Quien busca'));
+    assert.ok(!(await names()).includes('Edad'), 'read from the table: nothing to open');
+    // What is still empty waits under «Añadir una propiedad» (E134, E135).
+    assert.ok(card.includes('Añadir una propiedad'));
+    assert.ok(!(await names()).includes('Aspecto'));
+    assert.equal(readFileSync(path.join(space, LENA), 'utf8'), SOURCE, 'opening writes nothing');
     // The column of connections is beside the text.
     const rail = await browser.execute(() => document.querySelector('vv-root-connections')?.innerText ?? '');
-    assert.match(rail, /fuente/i);
+    assert.match(rail, /Conexiones/);
+    assert.doesNotMatch(rail, /Fuente/, 'E133: the right column names no file');
   } finally {
     try {
       await app?.close();

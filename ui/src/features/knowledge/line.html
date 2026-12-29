@@ -1,0 +1,22 @@
+  <div class="line" [attr.data-secret]="line().secret" [attr.aria-current]="chosen() ? 'true' : null">
+    <button type="button" class="head" data-discovery (click)="history.emit(line().secret)">
+      <span class="name">{{ line().name }}</span>
+      @if (line().said) {<span class="said">{{ line().said }}</span>}
+      @if (line().unnamed) {<span class="said">{{ line().unnamed }}</span>}
+    </button>
+    <div class="track" (dragover)="hover($event)">
+      @if (here() >= 0) {<span class="today-band" [style.left]="x(here())" aria-hidden="true"></span>}
+      @if (line().told; as told) {<span class="stretch" [style]="span(told)" aria-hidden="true"></span>}
+      @if (line().coming; as coming) {<span class="stretch ahead" [style]="span(coming)" aria-hidden="true"></span>}
+      @for (column of columns(); track column) {
+        <span class="slot" [style.left]="x(column)" (dragover)="hover($event)" (drop)="drop($event, column)" aria-hidden="true"></span>
+      }
+      @for (mark of line().marks; track mark.column) {
+        <button type="button" class="mark" [style.left]="x(mark.column)" [class.pending]="mark.pending" [class.ask]="mark.column === count()" [attr.aria-label]="label(mark)"
+          [attr.draggable]="mark.pending" (click)="open($event, mark)" (keydown)="keys($event)" (dragstart)="drag($event, mark)">
+          <vv-discovery-mark [mark]="mark" />
+          <span>{{ mark.label }}</span>
+        </button>
+      }
+    </div>
+  </div>

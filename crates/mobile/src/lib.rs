@@ -8,8 +8,8 @@ use std::path::Path;
 use std::sync::mpsc;
 
 use vivarium_engine::{
-    BlockEdit, BranchStatus, CanonSearchQuery, CommentEditState, Engine, EngineError, NamedOutcome,
-    SpaceStatus,
+    BlockEdit, BranchStatus, CanonSearchQuery, CommentEditState, Engine, EngineError, EngineEvent,
+    NamedOutcome, SpaceStatus,
 };
 
 mod additions;
@@ -17,30 +17,38 @@ mod ai;
 mod board;
 mod bring_in;
 mod clock;
+mod cloud;
 mod cover;
 mod link;
+mod material;
+mod record;
 mod sync;
 
 pub use ai::MacLink;
 pub use bring_in::bring_in_progress;
 pub use clock::zone_at;
+pub use cloud::PhoneKeys;
 pub use link::{
     DeviceIdentity, LinkError, LinkedMac, MacStatus, check_pairing_code, confirmation_digits,
     hello_mac, new_device_identity, pair_with_mac,
 };
+pub use record::{note_trouble, open_record, record_copy, record_in_front};
 pub use sync::sync_progress;
 
 uniffi::setup_scaffolding!();
 
+mod discoveries;
 mod docs;
 mod library;
 mod new_tree;
 mod notebook;
 mod notes;
+mod pages;
 mod review;
 mod search;
 mod settings;
 mod spelling;
+mod tree;
 
 pub use docs::ViewChange;
 pub use review::Reviewed;
@@ -173,6 +181,10 @@ pub struct PartView {
     pub locked: bool,
     /// An approved part that was changed since: it is a draft again until she says.
     pub reopened: bool,
+    /// Who tells it, by name, when the work's data names someone: its own choice or the one of the branch it sits in.
+    pub narrator: Option<String>,
+    /// The day it came out, as `YYYY-MM-DD`, when its file holds one.
+    pub published_on: Option<String>,
     /// The blocks the editor is shown (`Block[]`), as JSON.
     pub blocks_json: String,
     /// The words of its prose.
@@ -236,10 +248,22 @@ fn status_word(status: Option<BranchStatus>) -> &'static str {
     }
 }
 
+impl Space {
+    /// Who tells a branch, by name; none when the work names nobody, or when that cannot be read.
+    fn narrator(&self, work_id: &str, part_id: &str) -> Option<String> {
+        let said = self.engine.branch_point_of_view(work_id, part_id).ok()?;
+        said.tells.map(|root| root.name)
+    }
+}
+
 /// An author space opened on this device. The engine keeps its versions as files and starts no process.
 #[derive(uniffi::Object)]
 pub struct Space {
     engine: Engine,
+    /// The folder the space was opened at: where the one of the copy is brought to.
+    folder: String,
+    /// What the engine tells on its own: the phone asks for what matters of it, and lets the rest go.
+    inbox: std::sync::Mutex<mpsc::Receiver<EngineEvent>>,
     /// The work the engine watches the roots of for mentions: it is opened for that once, not at every typing pause.
     mentioning: std::sync::Mutex<Option<String>>,
 }
@@ -252,12 +276,14 @@ impl Space {
     /// When the engine cannot start or the folder is not an author space.
     #[uniffi::constructor]
     pub fn open(folder: String) -> Result<Self, MobileError> {
-        let (events, _inbox) = mpsc::channel();
+        let (events, inbox) = mpsc::channel();
         let engine = Engine::start_on_phone(events, clock::iso_now)?;
         engine.open_space(Path::new(&folder));
         match engine.space_status() {
             SpaceStatus::Space { .. } => Ok(Self {
                 engine,
+                folder,
+                inbox: std::sync::Mutex::new(inbox),
                 mentioning: std::sync::Mutex::new(None),
             }),
             _ => Err(MobileError::NotASpace),
@@ -362,6 +388,21 @@ impl Space {
         )
     }
 
+    /// The views of «Vistas» that have something to show, as the desktop's `work_views` returns them, as JSON (`WorkViews`).
+    pub fn work_views(&self, work_id: String) -> Result<String, MobileError> {
+        json(&self.engine.work_views(&work_id)?)
+    }
+
+    /// Keeps whether «Vistas» stands open, and that the view that appeared was told, on this device.
+    pub fn remember_views(
+        &self,
+        work_id: String,
+        open: Option<bool>,
+        told: bool,
+    ) -> Result<(), MobileError> {
+        Ok(self.engine.remember_views(&work_id, open, told)?)
+    }
+
     /// The canon documents of a work as the desktop's `canon_documents` returns them, as JSON (`CanonDocument[]`). The canon stays in
     /// the work's own folder on this device; nothing here publishes or copies it.
     pub fn canon_documents(&self, work_id: String) -> Result<String, MobileError> {
@@ -462,6 +503,8 @@ impl Space {
             status: status_word(view.status).to_owned(),
             locked: view.locked,
             reopened: view.reopened,
+            narrator: self.narrator(&work_id, &part_id),
+            published_on: view.published_on.clone(),
             blocks_json: json(&view.blocks)?,
             words,
             reading_minutes: view.reading_minutes,
@@ -582,6 +625,34 @@ impl Space {
                 automatic: version.automatic,
             })
             .collect())
+    }
+
+    /// What a version of the part holds, as the editor's blocks (`Block[]`), as JSON. Nothing is written.
+    pub fn version_blocks(
+        &self,
+        work_id: String,
+        part_id: String,
+        version_id: String,
+    ) -> Result<String, MobileError> {
+        json(
+            &self
+                .engine
+                .version_text(&work_id, &part_id, &version_id)?
+                .blocks,
+        )
+    }
+
+    /// Puts a version back into the part that is open, as the Mac does: the text of now goes into a version first, and no
+    /// version is lost.
+    pub fn restore_version(
+        &self,
+        work_id: String,
+        part_id: String,
+        version_id: String,
+    ) -> Result<(), MobileError> {
+        self.engine
+            .restore_version(&work_id, &part_id, &version_id)?;
+        Ok(())
     }
 
     /// The Mac's commit the phone last received; empty while there is no Mac yet.

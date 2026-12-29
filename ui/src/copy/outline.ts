@@ -14,7 +14,6 @@ export const outlineCopy = {
     rows: 'Ramas de {label}',
     rowsLoose: 'Ramas sueltas',
     resume: 'Sigues en',
-    resumeHere: 'Sigues en esta rama',
     pointOfView: 'Punto de vista: {name}',
     words: '{words} palabras',
     linkTip: '⌘ clic para abrir {label}',

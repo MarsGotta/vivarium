@@ -40,7 +40,8 @@ impl Stream {
     }
 
     pub(super) async fn next(&mut self) -> Option<Value> {
-        while let Ok(Some(line)) = self.pulse.over(self.halfway, self.lines.next_line()).await {
+        while let Some(Ok(Some(line))) = self.pulse.over(self.halfway, self.lines.next_line()).await
+        {
             #[cfg(debug_assertions)]
             super::debug_log(&format!("stdout {line}"));
             if let Ok(value) = serde_json::from_str(&line) {
@@ -49,10 +50,6 @@ impl Stream {
             }
         }
         None
-    }
-
-    pub(super) async fn init(&mut self) -> bool {
-        matches!(self.initialized().await, Init::Ready(_))
     }
 
     pub(super) async fn initialized(&mut self) -> Init {
@@ -285,6 +282,10 @@ const CONTEXT_READS: &[&str] = &[
     "read_work_document",
     "read_knowledge",
     "read_decisions",
+    "read_tree",
+    "read_discoveries",
+    "read_comments",
+    "read_marks",
     "read_notebook",
     "read_craft_metrics",
     "read_timeline",
@@ -319,7 +320,9 @@ const CLOSE_PROPOSALS: &[&str] = &[
     "propose_plan",
     "propose_decision",
     "propose_function",
+    "propose_discovery",
     "propose_practice_entry",
+    "withdraw_proposal",
     "propose_attribution",
     "propose_presence",
     "propose_preference",

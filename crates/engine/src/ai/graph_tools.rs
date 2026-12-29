@@ -143,7 +143,8 @@ fn graph(server: &Vivarium, work: &Directory, passage: &str) -> Result<RootGraph
         (None, None) => &[],
     };
     let label = crate::kit::preparation(&server.kit).map(|config| config.relationship_label);
-    RootGraph::read(work, types, label.as_deref(), passage)
+    let at = story::run_branch(server);
+    story::read_graph(work, &server.kit, (types, label.as_deref()), passage, at)
         .ok_or_else(|| "the open work has moved".to_owned())
 }
 

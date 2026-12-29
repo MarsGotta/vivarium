@@ -1,16 +1,14 @@
-<div class="root-path vv-meta">
-  <span class="path-line">
-    @if (roots.preview.hasValue()) {
-      {{ copy.path }} <span>{{ roots.preview.value() }}</span>
+@if (stands()) {
+  <div class="root-path vv-meta">
+    <span>{{ saved }}</span>
+    @if (step() === 'running') {
+      <vv-thinking line stoppable [says]="copy.fill.running" (stopped)="roots.stopFill()" />
+    } @else {
+      @if (step() === 'failed') {
+        <span role="status">{{ copy.fill.failed }}</span>
+      }
+      <ki-button variant="quaternary" size="sm" [disabled]="!canFill()" [attr.title]="canFill() ? null : copy.fill.needsAi" (click)="fill()">{{ copy.fill.ask }}</ki-button>
+      @if (!connections.available()) {<span class="vv-ai-tag">{{ aiTag }}</span>}
     }
-  </span>
-  @if (step() === 'running') {
-    <vv-thinking line stoppable [says]="copy.fill.running" (stopped)="roots.stopFill()" />
-  } @else {
-    @if (step() === 'failed') {
-      <span role="status">{{ copy.fill.failed }}</span>
-    }
-    <ki-button variant="quaternary" size="sm" [disabled]="!canFill()" [attr.title]="canFill() ? null : copy.fill.needsAi" (click)="roots.askFill()">{{ copy.fill.ask }}</ki-button>
-    @if (!connections.available()) {<span class="vv-ai-tag">{{ aiTag }}</span>}
-  }
-</div>
+  </div>
+}

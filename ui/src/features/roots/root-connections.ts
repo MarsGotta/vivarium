@@ -1,12 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, resource, signal } from '@angular/core';
-import { KiIcon } from '@kimen/angular';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { es, fill } from '../../copy/es';
 import type { RootMentions } from '../../engine/bindings';
-import { Engine } from '../../engine/engine.service';
-import { chapterStrip, initials, knownBy, mentionTally, placesLine, type Presence, relationLabel } from '../../rules/connections';
-import { replacedLine } from '../../rules/roots';
+import { chapterStrip, mentionTally, placesLine, type Presence } from '../../rules/connections';
+import { type Change, changesOf, knownBy } from '../../rules/root-page';
+import { RootPageStore } from '../../state/root-page.store';
 import { RootStore } from '../../state/root.store';
 import { WorkStore } from '../../state/work.store';
+import { RailRelations } from './page/rail-relations';
+import { RootKept } from './root-kept';
 
 /**
  * The column of connections of a root's page (PropPersonaje): its relations (with whom, their label and how many scenes), what it
@@ -15,7 +16,7 @@ import { WorkStore } from '../../state/work.store';
 @Component({
   selector: 'vv-root-connections',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon],
+  imports: [RailRelations, RootKept],
   templateUrl: './root-connections.html',
   styleUrl: './root-connections.css',
 })
@@ -24,57 +25,39 @@ export class RootConnections {
   readonly name = input.required<string>();
   /** The occurrences of the root's name, when they are read already. */
   readonly mentions = input<RootMentions | null>(null);
-  private readonly engine = inject(Engine);
   private readonly work = inject(WorkStore);
   private readonly roots = inject(RootStore);
+  private readonly page = inject(RootPageStore);
+  protected readonly side = es.rootPage.side;
   protected readonly copy = es.roots.connections;
-  protected readonly initials = initials;
+  protected readonly stripLabel = computed(() => (this.work.work()?.installments === false ? this.copy.stripLabelTogether : this.copy.stripLabel));
 
-  /** The relationships the root belongs to, read from their files: the rail never waits for the map. */
-  private readonly related = resource({
-    params: () => {
-      const work = this.work.work()?.id;
-      return work ? { work, root: this.rootId() } : undefined;
-    },
-    loader: ({ params }) => this.engine.rootRelations(params.work, params.root),
+  /** «Cómo cambia»: everything that holds from a branch on, in the order of the work. */
+  protected readonly changes = computed<Change[]>(() => changesOf({
+    root: this.rootId(),
+    properties: this.page.data()?.properties ?? [],
+    connections: this.page.connections().flatMap((one) => {
+      const name = this.page.catalogue().find((root) => root.id === one.other)?.name;
+      return name ? [{ file: one.file, name, labels: one.labels }] : [];
+    }),
+    knows: this.page.page()?.knows ?? [],
+    nodes: this.page.nodes(),
+    roots: this.page.catalogue(),
+  }));
+  /** The sections of the text that keep facts and are no property of the root («Citas guardadas»). */
+  protected readonly sections = computed(() => {
+    const own = new Set(this.page.rows().map((row) => this.page.headingOf(row.property.name)));
+    const kept = this.roots.kept.hasValue() ? this.roots.kept.value() : [];
+    return [...new Set(kept.map((fact) => fact.heading).filter((heading) => heading && !own.has(heading)))];
   });
-  private readonly knowledge = resource({
-    params: () => (this.person() && this.work.work()?.id ? { work: this.work.work()?.id ?? '', root: this.rootId() } : undefined),
-    loader: ({ params }) => this.engine.knowledgeView(params.work),
-  });
-  /** Whether the root is somebody who is in the scenes: it is the one that knows things. */
-  protected readonly person = computed(() => this.roots.type()?.relationMember === true);
-  private readonly names = computed(() => new Map((this.roots.catalogue.hasValue() ? this.roots.catalogue.value().roots : []).map((root) => [root.id, root.name] as const)));
-  private readonly relations = computed(() => (this.related.hasValue() ? this.related.value() : []).map((item) => ({
-    relationId: item.relationId,
-    other: { id: item.otherId, name: this.names().get(item.otherId) ?? item.otherId },
-    label: item.label,
-  })));
-  /** Whether the author asked to see every relation, past the first three. */
-  protected readonly everyRelation = signal(false);
-  private readonly shownLines = computed(() => (this.everyRelation() ? this.relations() : this.relations().slice(0, 3)));
-  /** How many scenes each shown relationship has, counted as its own page counts them. */
-  private readonly scenes = resource({
-    params: () => {
-      const work = this.work.work()?.id;
-      const ids = this.shownLines().map((line) => line.relationId);
-      const plans = (this.work.work()?.nodes ?? []).filter((node) => node.level.holdsPlan).map((node) => node.id);
-      return work && ids.length ? { work, ids, plans } : undefined;
-    },
-    loader: async ({ params }) => new Map(await Promise.all(params.ids.map(async (id) => {
-      const found = await this.engine.relationScenes(params.work, id).catch(() => null);
-      // Scenes only, as the relation's own link counts them: an episode's plan names its people but holds no scene.
-      const plans = new Set(params.plans);
-      const count = found ? found.parts.filter((part) => !plans.has(part.branchId)).reduce((all, part) => all + part.scenes.filter((scene) => !scene.setAside).length, 0) : null;
-      return [id, count] as const;
-    }))),
-  });
-  protected readonly shownRelations = computed(() => {
-    const counts = this.scenes.hasValue() ? this.scenes.value() : new Map<string, number | null>();
-    return this.shownLines().map((line) => ({ ...line, note: this.note(relationLabel(line.label, this.names().get(line.relationId)), counts.get(line.relationId) ?? null) }));
-  });
-  protected readonly moreRelations = computed(() => (this.everyRelation() ? 0 : Math.max(0, this.relations().length - 3)));
-  protected readonly knows = computed(() => (this.knowledge.hasValue() ? knownBy(this.knowledge.value().rows, this.name()) : []));
+
+  /** «Sabe»: what it knows or suspects now, and since when. */
+  protected readonly knows = computed(() => knownBy(this.rootId(), this.page.page()?.knows ?? [], this.page.nodes(), this.page.catalogue()));
+
+  protected openChange(change: Change): void {
+    if (change.property) this.page.select(change.property);
+  }
+
   private readonly nodes = computed(() => this.work.work()?.nodes ?? []);
   private readonly branchIds = computed(() => (this.mentions()?.rows ?? []).map((row) => row.branchId));
   protected readonly strip = computed(() => chapterStrip(this.nodes(), new Set(this.branchIds())));
@@ -82,33 +65,19 @@ export class RootConnections {
     const mentions = this.mentions();
     if (!mentions?.rows.length) return null;
     const tally = mentionTally(this.nodes(), this.branchIds(), this.copy.plan);
-    const line = fill(this.copy.appearsIn, { count: String(tally.count), places: placesLine(tally.places, this.copy.and) });
-    return tally.last ? `${line} · ${fill(this.copy.last, { label: tally.last })}` : line;
+    const line = fill(tally.count === 1 ? this.copy.appearsOnce : this.copy.appearsIn, { count: String(tally.count), places: placesLine(tally.places, this.copy.and) });
+    const last = this.nodes().find((node) => node.label === tally.last || node.short === tally.last)?.code ?? tally.last;
+    return last ? `${line} · ${fill(this.copy.last, { label: last })}` : line;
   });
-  /** What the root replaced, in a plain sentence under its own file: «Sustituye a la ficha 04 de la biblia y a su nota del grafo.» */
-  protected readonly replaced = computed(() => replacedLine(this.roots.view()?.replaces ?? [], { ...this.copy.original, replaces: this.copy.replaces }));
   protected readonly label = computed(() => fill(this.copy.title, { name: this.name() }));
-  protected readonly moreText = computed(() => fill(this.copy.more, { count: String(this.moreRelations()) }));
-
-  /** «lo que no se dicen · 38 escenas»: the relationship's label and its scenes, whichever it has. */
-  private note(label: string | null, scenes: number | null): string | null {
-    const together = es.together;
-    const count = scenes ? fill(scenes === 1 ? together.sceneOne : together.sceneMany, { count: String(scenes) }) : null;
-    const words = label ?? this.copy.noLabel;
-    return count ? fill(this.copy.withScenes, { label: words, scenes: count }) : words;
-  }
 
   /** How dark a cell of the strip is: 2 when what it holds is published, 1 for drafts only, 0 for nothing. */
   protected level(state: Presence): number {
     return state === 'published' ? 2 : state === 'draft' ? 1 : 0;
   }
 
-  protected open(event: Event, id: string): void {
+  protected openRoot(event: Event, id: string): void {
     event.preventDefault();
     void this.work.openMentionRoot(id);
-  }
-
-  protected since(since: string | null): string {
-    return since ? fill(this.copy.since, { where: since }) : this.copy.always;
   }
 }

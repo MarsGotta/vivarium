@@ -254,7 +254,7 @@ async function textSizes(browser) {
   await eventually(() => browser.execute(() => !document.querySelector('.focus-mode')), Boolean, { message: 'focus mode left' });
   await page(browser, 'click', 'Raíces', 'navigator');
   await openRoot(browser, 'Nora Vance');
-  Object.assign(read, { root: await size('.root-prose .ProseMirror > p'), rootTitle: await size('vv-root-head .title, vv-root-head h1'), field: await size('.root-fields dd'), label: await size('.root-fields dt') });
+  Object.assign(read, { root: await size('.root-prose .ProseMirror > p'), rootTitle: await size('vv-root-head .title, vv-root-head h1'), field: await size('vv-property-list .value'), label: await size('vv-property-list .name') });
   await openNotes(browser);
   await openRowOf(browser, 'Ideas sueltas');
   Object.assign(read, { note: await size('vv-note-view .ProseMirror > p'), noteTitle: await size('vv-note-view .title') });

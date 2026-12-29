@@ -52,6 +52,16 @@ export function stepTitle(slips: readonly Slip[], at: number): string {
   });
 }
 
+/** How many words make a sentence hard to follow. */
+export const LONG_SENTENCE = 40;
+
+/** «1 frase de más de 40 palabras», or nothing when there is none. */
+export function longLine(lengths: readonly number[]): string {
+  const count = lengths.filter((length) => length > LONG_SENTENCE).length;
+  if (!count) return '';
+  return fill(count === 1 ? es.norm.longOne : es.norm.longLine, { count: String(count), words: String(LONG_SENTENCE) });
+}
+
 /** Why a slip is one, in a sentence: «El diálogo se abre con raya, no con guion.». */
 export function whyLine(slip: Slip): string {
   if (slip.kind === 'spelling') return es.norm.why.spelling;

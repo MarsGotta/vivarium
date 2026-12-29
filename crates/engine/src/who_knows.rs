@@ -6,7 +6,7 @@ mod read;
 mod types;
 
 pub(crate) use change::{Change, changed};
-pub(crate) use read::{Study, read};
+pub(crate) use read::{Study, read, sentence};
 pub(crate) use types::declarations;
 pub use types::{
     KnowsCell, KnowsMoment, KnowsPerson, KnowsSecret, KnowsState, LaterKnows, WhoKnows,

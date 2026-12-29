@@ -8,6 +8,7 @@ use super::tool_server_tests::{PART_1, PART_2, Run, Test, WORK, opened};
 use crate::additions::{
     AdditionAs, AdditionOutcome, AdditionRequest, AdditionSource, NewRootRequest, Resolution,
 };
+use crate::discoveries::{DiscoveryChange, Stands};
 use crate::index::MapKnowledge;
 use crate::who_knows::{KnowsCell, KnowsState};
 
@@ -199,6 +200,47 @@ fn e70_changing_the_sheet_replaces_the_value_and_keeping_both_adds_it() -> Test 
     Ok(())
 }
 
+/// Theo's root already in the new format, saying the boat is blue.
+const THEO_NEW: &str = "---\ntype: Character\ntitle: Theo Marlow\nx-vivarium-properties:\n  - name: Barca\n    holds: text\n    values:\n      - value: Una chalupa azul\n---\n";
+
+fn changes_from(text: &str) -> Test {
+    let run = set_up()?;
+    fs::write(run.space.path().join(WORK).join(THEO), text)?;
+    let mut asked = barca();
+    let outcome = run.engine.add_to_root(WORK, &asked)?;
+    assert!(
+        matches!(&outcome, AdditionOutcome::Conflict { existing, since: Some(_), .. } if existing == "Una chalupa azul"),
+        "{outcome:?}"
+    );
+    assert_eq!(read(&run, THEO)?, text);
+    asked.resolution = Some(Resolution::Since);
+    let id = keep(&run, &asked)?;
+    let written = read(&run, THEO)?;
+    let held = "      - value: Una chalupa azul\n      - value: Una chalupa gris\n        since: ../../branches/";
+    assert!(written.contains(held), "{written}");
+    run.engine.undo_addition(WORK, &id)?;
+    assert_eq!(read(&run, THEO)?, text);
+    Ok(())
+}
+
+#[test]
+fn e70_changes_from_keeps_what_it_said_until_that_part_in_either_format() -> Test {
+    changes_from(THEO_TEXT)?;
+    changes_from(THEO_NEW)
+}
+
+#[test]
+fn e70_a_mistake_is_changed_altogether_in_a_converted_root() -> Test {
+    let run = set_up()?;
+    fs::write(run.space.path().join(WORK).join(THEO), THEO_NEW)?;
+    let mut asked = barca();
+    asked.resolution = Some(Resolution::Replace);
+    keep(&run, &asked)?;
+    let written = read(&run, THEO)?;
+    assert_eq!(written, THEO_NEW.replace("chalupa azul", "chalupa gris"));
+    Ok(())
+}
+
 /// What the table says of Theo and the letters at the end of `part`.
 fn theo_at(run: &Run, part: &str, drafts: bool) -> Made<KnowsCell> {
     let table = run.engine.who_knows(WORK, Some(part), drafts)?;
@@ -246,16 +288,24 @@ fn the_table_draws_a_suspicion_from_its_part_on_and_only_with_drafts() -> Test {
     Ok(())
 }
 
+/// What «Descubrimientos» says when someone is put at a stage at the end of the second part.
+fn stand(who: &str, state: Option<Stands>) -> DiscoveryChange {
+    DiscoveryChange::Stand {
+        who: who.to_owned(),
+        state,
+        part: PART_2.to_owned(),
+    }
+}
+
 #[test]
 fn saying_someone_knows_is_written_in_the_secret_and_can_be_undone() -> Test {
     let run = theo_suspects()?;
     let before = read(&run, SECRET)?;
     let changed = run
         .engine
-        .set_knows(WORK, (SECRET, THEO), PART_2, KnowsState::Knows)?
-        .ok_or("unchanged")?;
+        .change_discovery(WORK, SECRET, &stand(THEO, Some(Stands::Knows)))?;
     assert_eq!(theo_at(&run, PART_2, true)?.state, KnowsState::Knows);
-    run.engine.undo_addition(WORK, &added(changed)?)?;
+    run.engine.undo_addition(WORK, &changed.undo)?;
     assert_eq!(read(&run, SECRET)?, before);
     Ok(())
 }
@@ -270,7 +320,7 @@ fn e46_two_entries_of_one_person_read_as_suspecting_and_then_knowing() -> Test {
     assert_eq!(theo_at(&run, PART_1, true)?.state, KnowsState::Suspects);
     assert_eq!(theo_at(&run, PART_2, true)?.state, KnowsState::Knows);
     run.engine
-        .set_knows(WORK, (SECRET, THEO), PART_2, KnowsState::Unaware)?;
+        .change_discovery(WORK, SECRET, &stand(THEO, None))?;
     assert_eq!(theo_at(&run, PART_2, true)?.state, KnowsState::Unaware);
     Ok(())
 }

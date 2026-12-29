@@ -132,11 +132,14 @@ mod mac {
         unsafe { msg_send![window, standardWindowButton: index] }
     }
 
-    unsafe fn content_height(window: *mut AnyObject) -> f64 {
+    /// The bounds of what the window holds; nothing while it is closing, when it has let go of its content.
+    unsafe fn content_bounds(window: *mut AnyObject) -> Option<NSRect> {
         unsafe {
             let content: *mut AnyObject = msg_send![window, contentView];
-            let bounds: NSRect = msg_send![content, bounds];
-            bounds.size.height
+            if content.is_null() {
+                return None;
+            }
+            Some(msg_send![content, bounds])
         }
     }
 
@@ -161,7 +164,11 @@ mod mac {
             if window.is_null() {
                 return;
             }
-            let strip: *mut AnyObject = msg_send![button(window, 0), superview];
+            let close = button(window, 0);
+            if close.is_null() {
+                return;
+            }
+            let strip: *mut AnyObject = msg_send![close, superview];
             let container: *mut AnyObject = msg_send![strip, superview];
             let center: *mut AnyObject = msg_send![class!(NSNotificationCenter), defaultCenter];
             let name = NSString::from_str("NSViewFrameDidChangeNotification");
@@ -202,6 +209,24 @@ mod mac {
         PLACING.with(|placing| placing.set(false));
     }
 
+    /// Makes the container of the title bar as high as the drawn one.
+    unsafe fn raise_bar(container: *mut AnyObject) {
+        unsafe {
+            if container.is_null() {
+                return;
+            }
+            let outer: *mut AnyObject = msg_send![container, superview];
+            if outer.is_null() {
+                return;
+            }
+            let outer_bounds: NSRect = msg_send![outer, bounds];
+            let mut frame: NSRect = msg_send![container, frame];
+            frame.size.height = BAR_HEIGHT;
+            frame.origin.y = outer_bounds.size.height - BAR_HEIGHT;
+            let _: () = msg_send![container, setFrame: frame];
+        }
+    }
+
     fn place_now(window: *mut AnyObject) {
         // SAFETY: see `button`.
         unsafe {
@@ -216,18 +241,11 @@ mod mac {
             if strip.is_null() {
                 return;
             }
-            let container: *mut AnyObject = msg_send![strip, superview];
-            if !container.is_null() {
-                let outer: *mut AnyObject = msg_send![container, superview];
-                if !outer.is_null() {
-                    let outer_bounds: NSRect = msg_send![outer, bounds];
-                    let mut frame: NSRect = msg_send![container, frame];
-                    frame.size.height = BAR_HEIGHT;
-                    frame.origin.y = outer_bounds.size.height - BAR_HEIGHT;
-                    let _: () = msg_send![container, setFrame: frame];
-                }
-            }
-            let height = content_height(window);
+            let Some(content) = content_bounds(window) else {
+                return;
+            };
+            raise_bar(msg_send![strip, superview]);
+            let height = content.size.height;
             for (index, view) in [close, minimize, zoom].into_iter().enumerate() {
                 let (x, from_top) = drawn_centre(index);
                 let centre_in_window = NSPoint::new(x, height - from_top);
@@ -250,8 +268,7 @@ mod mac {
             if window.is_null() {
                 return None;
             }
-            let content: *mut AnyObject = msg_send![window, contentView];
-            let bounds: NSRect = msg_send![content, bounds];
+            let bounds = content_bounds(window)?;
             let height = bounds.size.height;
             let mut buttons = Vec::new();
             for (index, name) in NAMES.into_iter().enumerate() {

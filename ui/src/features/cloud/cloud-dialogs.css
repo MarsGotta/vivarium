@@ -1,0 +1,95 @@
+:host {
+  display: contents;
+}
+
+ki-dialog.connect {
+  --ki-dialog-min-width: 480px;
+  --ki-dialog-max-width: 480px;
+}
+
+ki-dialog.sends {
+  --ki-dialog-min-width: 440px;
+  --ki-dialog-max-width: 440px;
+}
+
+p {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--vv-ink-2);
+}
+
+.options,
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 14px 16px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  box-shadow: 0 0 0 2px var(--vv-moss);
+  background: var(--vv-moss-wash);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--vv-ink-2);
+  text-align: left;
+}
+
+.option[aria-pressed='false'] {
+  border-color: var(--vv-line-2);
+  box-shadow: none;
+  background: transparent;
+}
+
+.option b {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--vv-ink);
+}
+
+.option ki-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--vv-moss);
+}
+
+.group {
+  margin: 12px 0 0;
+  font-weight: 600;
+  color: var(--vv-ink);
+}
+
+.line {
+  display: flex;
+  gap: 10px;
+  padding: 3px 0;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.line ki-icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  margin-top: 3px;
+}
+
+.yes {
+  color: var(--vv-moss);
+}
+
+.no {
+  color: var(--vv-ink-3);
+}

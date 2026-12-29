@@ -7,7 +7,7 @@ import { waitForText } from '../support/claude-review.mjs';
 import { accept, pending, reopen, withClose } from '../support/cycle-close.mjs';
 import { pressReview, waitForResult } from '../support/norm.mjs';
 import {
-  authorFiles, changeCount, decisionText, DECISION, FIRST, inDecisions, IRIS, listedPlaces, openDecision,
+  askForChanges, authorFiles, changeCount, decisionText, DECISION, FIRST, inDecisions, IRIS, listedPlaces, openDecision,
   OUTLINE, PART_1, PART_2, pressChange,
 } from '../support/plot-decisions.mjs';
 import { openEntry, pressWhenReady, writeDecision } from '../support/notebook.mjs';
@@ -98,7 +98,7 @@ test('decisions-4 · a place of the decision opens at the paragraph that tells t
 test('decisions-5, decisions-6, decisions-7 · the changes are proposed apart and decided one by one', () => inDecisions(async ({ browser, space, claude }) => {
   const before = authorFiles(space);
   await openDecision(browser);
-  await page(browser, 'click', 'Proponer los cambios', 'editor');
+  await askForChanges(browser);
   await eventually(() => changeCount(browser), (count) => count === 4, { message: 'four proposed changes', timeout: 30_000 });
   assert.match(await decisionText(browser), /0 aceptados de 4/);
   assert.equal(snapshotDiff(before, authorFiles(space)), '', 'a proposal writes nothing');

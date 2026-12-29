@@ -5,7 +5,10 @@ export const newTreeWords = {
   /** What the button is doing while the tree is made, for a screen reader. */
   creating: 'Creando el árbol',
   /** `.vm-msg`: the question above the kinds. */
-  kindAsk: '¿Qué especie es? Decide cómo se ordena la obra y cómo se revisa.',
+  kindAsk: '¿Qué especie es? Decide cómo se nombra la obra, qué te propongo y qué sale al publicar.',
+  /** A free work is asked how it divides and how it comes out, as turns of the same conversation (NuevoArbolLibre). */
+  divideAsk: '¿Cómo la vas a dividir?',
+  releaseAsk: '¿Sale todo junto o por entregas?',
   /** `.vm-input`. */
   placeholder: 'Escribe o dicta…',
   dictate: 'Dictar',

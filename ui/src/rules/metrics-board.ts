@@ -43,12 +43,18 @@ export interface Asked {
   readonly rest: string;
 }
 
+/** A numbered part is told by its number alone (LibreMetricas): «1.2», not «1.2 · Agua y sal». */
+function shortPlace(board: MetricsBoard, column: number | null): string {
+  const whole = column === null ? '' : board.columns[column]?.part.place ?? '';
+  return /^\d+(\.\d+)+(?= · )/.exec(whole)?.[0] ?? whole;
+}
+
 export function questionText(question: Question, board: MetricsBoard, words: PartWords): Asked {
   const names = question.roots.map((root) => root.name);
   if (question.kind === 'apart') {
     return { subject: pairName(names[0] ?? '', names[1] ?? ''), rest: es.board.apart };
   }
-  const place = question.column === null ? '' : board.columns[question.column]?.part.place ?? '';
+  const place = shortPlace(board, question.column);
   const rest = question.kind === 'gone' ? es.board.gone : es.board.once;
   return { subject: names[0] ?? '', rest: fill(rest, { place, count: String(question.missed), plural: nounFor(words, question.missed) }) };
 }

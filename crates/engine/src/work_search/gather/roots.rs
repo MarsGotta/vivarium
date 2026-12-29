@@ -41,7 +41,7 @@ fn name_order(doc: &Doc) -> (String, String) {
 }
 
 fn is_decision(root: &OpenRoot, keys: &DecisionsConfig) -> bool {
-    RootHeader::read(split(root.source()).front)
+    RootHeader::read(&crate::roots::seen(split(root.source()).front))
         .is_some_and(|header| header.text("type") == Some(keys.decision_type.as_str()))
 }
 

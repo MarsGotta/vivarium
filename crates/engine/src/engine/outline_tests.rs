@@ -197,8 +197,9 @@ fn rows_say_their_type_status_day_and_words_and_a_chapter_sums_its_parts() -> Te
 fn a_section_whose_units_are_all_published_is_published_and_the_one_with_the_resume_is_marked()
 -> Test {
     let (engine, root) = space("resume", &serial())?;
+    // E154: the work goes on at a draft, never at an approved text.
     set_time(
-        &root.join("work/branches/ep2/ch-2/part-1.md"),
+        &root.join("work/branches/ep2/ch-2/part-2.md"),
         1_800_000_000,
     )?;
     let structure = engine.outline_structure("work")?;
@@ -213,7 +214,7 @@ fn a_section_whose_units_are_all_published_is_published_and_the_one_with_the_res
         .filter(|row| row.resume)
         .map(|row| row.label.as_str())
         .collect();
-    assert_eq!(marked, ["Parte (I)"]);
+    assert_eq!(marked, ["Parte (II)"]);
     Ok(())
 }
 

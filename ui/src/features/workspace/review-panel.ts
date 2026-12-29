@@ -12,6 +12,7 @@ import { PresenceCheck } from '../presence';
 import { ReviewNow } from './review-now';
 import { ReviewReadings } from './review-readings';
 import { StyleFindings } from './style-findings';
+import { NamedEarly } from '../../shared/named-early';
 
 /**
  * «Revisar» (Revisar.dc.html): one panel beside the part. Above, what Vivarium sees by itself, at once; below, the readings the AI
@@ -20,7 +21,7 @@ import { StyleFindings } from './style-findings';
 @Component({
   selector: 'vv-review-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon, KiIconButton, GuideChecklist, PresenceCheck, ReviewNow, ReviewReadings, StyleFindings],
+  imports: [NamedEarly, KiIcon, KiIconButton, GuideChecklist, PresenceCheck, ReviewNow, ReviewReadings, StyleFindings],
   templateUrl: './review-panel.html',
   styleUrl: './review-panel.css',
 })
@@ -35,7 +36,10 @@ export class ReviewPanel {
   /** «Revisar la parte (III)». */
   protected readonly title = computed(() => {
     const part = this.store.current();
-    return part ? fill(es.review.title, { article: agree(es.review.article, part.level.gender), branch: part.reference }) : es.review.action;
+    if (!part) return es.review.action;
+    // Outside a narrative the panel names the text by its number alone.
+    const branch = this.store.narrative() ? part.reference : part.reference.replace(/([\d)]) «.*»$/, '$1');
+    return fill(es.review.title, { article: agree(es.review.article, part.level.gender), branch });
   });
   protected readonly publishable = computed(() => this.store.current()?.publishable === true);
   protected readonly presenceScope = computed<PresenceScope | null>(() => {
@@ -45,8 +49,10 @@ export class ReviewPanel {
   /** When it was last read, how much has changed since and that nothing blocks; a published part has nothing left to publish. */
   protected readonly foot = computed(() => {
     const last = this.reading.lastRead();
-    const said = last && !this.reading.upToDate() && !this.reading.active() ? [lastReadLine(last, Date.now() / 1000)] : [];
-    return [...said, ...(this.store.current()?.status === 'published' ? [] : [es.review.nothingBlocks])].join(' ');
+    const stale = last && !this.reading.upToDate() ? lastReadLine(last, Date.now() / 1000) : '';
+    const line = last ? stale : es.review.unread;
+    const said = line && !this.reading.active() ? [line] : [];
+    return [...said, ...(this.store.current()?.status === 'published' ? [] : [this.store.work()?.installments ? es.review.nothingBlocks : es.review.nothingBlocksTogether])].join(' ');
   });
 
   private readonly ticks = signal(0);

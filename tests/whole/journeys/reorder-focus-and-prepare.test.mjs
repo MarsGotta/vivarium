@@ -186,17 +186,19 @@ test('order-6 · show local plan, practice, and root context on an unfinished br
     assert.equal(await card(), null, 'nothing of Preparar is open until the author asks');
     await openBar();
     assert.deepEqual(await browser.execute(() => [...document.querySelectorAll('aside[aria-label="Panel"] [role="tab"]')].map((tab) => tab.textContent.trim())), ['Chat', 'Comentarios'], 'the panel has no Preparar tab');
-    const noraKnows = (value) => value?.split('\n').some((line) => line.includes('Nora Vance') && line.includes('sabe de Las cartas'));
+    // Corrected for E171: who knows what is said as what is found out in the part, no longer per person of the cast.
+    const noraKnows = (value) => value?.replace(/\s+/g, ' ').includes('Nora se entera Las cartas');
     const prepared = await eventually(card, noraKnows);
-    for (const copy of ['Plan del episodio', 'El pueblo prepara', 'Quién sale', 'Nora Vance', 'Iris Calloway', 'sabe de Las cartas', 'no sabe de Las cartas', 'Practicar', 'Subtexto en el diálogo.']) {
+    for (const copy of ['El pueblo prepara', 'Quién sale', 'Nora Vance', 'Iris Calloway', 'En esta parte se descubre', 'Practicar', 'Subtexto en el diálogo.']) {
       assert.ok(prepared.toLocaleLowerCase('es').includes(copy.toLocaleLowerCase('es')), copy);
     }
-    // The three sections stack at full height instead of sitting in three squeezed columns.
+    // Corrected for E171 and the board Preparar: the plan is one grey line with no «Plan del episodio» box, then the rows.
+    // The sections stack at full height instead of sitting in three squeezed columns.
     const stacked = await browser.execute(() => {
-      const [plan, cast, practice] = ['.plan-section', '.cast-section', '.practice-section'].map((query) => document.querySelector(`vv-prepare-panel ${query}`).getBoundingClientRect());
-      return plan.bottom <= cast.top + 1 && cast.bottom <= practice.top + 1 && plan.left === cast.left && cast.left === practice.left;
+      const boxes = ['.plan-section', '.scene-section', '.cast-section', '.practice-section'].map((query) => document.querySelector(`vv-prepare-panel ${query}`).getBoundingClientRect());
+      return boxes.every((box, at) => at === 0 || (boxes[at - 1].bottom <= box.top + 1 && box.left === boxes[0].left));
     });
-    assert.equal(stacked, true, 'plan, cast and practice are stacked');
+    assert.equal(stacked, true, 'plan, what is found out, cast and practice are stacked');
     // The card follows the open part: a published part keeps no card, and Preparar then has nothing to say.
     await openMentionBranch(browser, 'Parte (I)');
     await eventually(bar, (value) => value == null);

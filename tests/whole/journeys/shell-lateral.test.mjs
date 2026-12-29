@@ -11,12 +11,13 @@ import { sizeViewport } from '../support/design-page.mjs';
 import { openPart2 as openPart } from '../support/norm.mjs';
 import { launchApp } from '../support/app.mjs';
 import { storyApp, storySpace } from '../support/scene-story.mjs';
-import { makeSpace, removeSpace } from '../support/space.mjs';
+import { makeSpace, removeSpace, giveViews } from '../support/space.mjs';
 import { ROOTS } from '../support/roots.mjs';
 import { eventually, openView, openWork, page, typeAtEnd } from '../support/ui.mjs';
 
-async function inPart(run) {
+async function inPart(run, prepare = () => undefined) {
   const space = makeSpace();
+  prepare(space);
   const app = await launchApp(space);
   try {
     await sizeViewport(app.browser, 1440, 900);
@@ -54,20 +55,20 @@ test('shell-lateral-1 · E59: the map opens in the centre from the bar, the late
 }));
 
 test('shell-lateral-2 · every view opens in the centre with the lateral beside it, and the bar keeps «Mapa» and «Métricas» and no other destination', () => inPart(async (browser) => {
-  for (const [view, within] of [['Mapa', 'vv-map'], ['Cronología', 'vv-timeline'], ['Canon', 'vv-canon'], ['Entregas', 'vv-calendar'], ['Métricas', 'vv-metrics-pane']]) {
+  for (const [view, within] of [['Mapa', 'vv-map'], ['Cronología', 'vv-timeline'], ['Canon', 'vv-canon'], ['Calendario', 'vv-calendar'], ['Métricas', 'vv-metrics-pane']]) {
     await openView(browser, view);
     await eventually(() => browser.execute((tag) => Boolean(document.querySelector(tag)?.getClientRects().length), within), Boolean, { message: `${view} in the centre` });
     assert.ok(await lateralShown(browser), `the lateral is beside ${view}`);
     const { buttons } = await bar(browser);
     for (const destination of ['Mapa', 'Métricas']) assert.ok(buttons.includes(destination), `the bar keeps «${destination}» on ${view}`);
-    for (const destination of ['Cronología', 'Canon', 'Calendario', 'Entregas']) assert.ok(!buttons.includes(destination), `the bar has no «${destination}» on ${view}`);
+    for (const destination of ['Cronología', 'Canon', 'Calendario']) assert.ok(!buttons.includes(destination), `the bar has no «${destination}» on ${view}`);
     for (const action of ['Revisar', 'Borrador', 'Marcar como publicada']) assert.ok(!buttons.includes(action), `the actions of a part are not on ${view}`);
   }
   // Choosing a part in the lateral gives the centre back to the writing, with the part's actions in the bar.
   await page(browser, 'click', 'Ramas', 'navigator');
   await page(browser, 'click', 'Parte (II)', 'navigator');
   await eventually(() => bar(browser), (shown) => shown.buttons.includes('Revisar') && shown.buttons.includes('Marcar como publicada'), { message: 'the actions of the part' });
-}));
+}, giveViews));
 
 test('shell-lateral-3 · the panel has Chat and Comentarios only, and the versions take it for a while with a way back', () => inPart(async (browser) => {
   const tabs = () => browser.execute(() => [...document.querySelectorAll('aside[aria-label="Panel"] [role="tab"]')].map((tab) => tab.textContent.trim()));
@@ -222,7 +223,7 @@ test('shell-lateral-9 · S37: the types of Raíces stand on the board\'s 29 px p
     await browser.execute(() => [...document.querySelectorAll('nav .group-toggle')].find((toggle) => toggle.textContent.includes('Hilos y arcos')).click());
     const rows = await eventually(() => browser.execute(() => [...document.querySelectorAll('nav [role="group"][aria-label="Hilos y arcos"] .root-row')]
       .map((row) => [row.textContent.trim(), [...row.querySelectorAll('ki-icon')].find((icon) => !icon.closest('.vv-grip'))?.name])), (list) => list.length === 2, { message: 'the thread and the arc under one heading' });
-    assert.deepEqual(rows.map(([, icon]) => icon).sort(), ['route', 'spool'], `each row keeps its own type's icon: ${JSON.stringify(rows)}`);
+    assert.deepEqual(rows.map(([, icon]) => icon).sort(), ['git-branch', 'route'], `each row keeps its own type's icon: ${JSON.stringify(rows)}`);
   } finally {
     await app.close();
     removeSpace(space);
@@ -245,7 +246,7 @@ test('shell-lateral-8 · S8: in a narrow window the bar folds the middle levels 
   assert.match(trail.fold, /Episodio 3/, 'the folded levels are named in its tooltip');
 }));
 
-// backlog lateral-views-snap and review X1: the list does not snap, so «Vistas» is never forced over a lone «Canon», and a row scrolled into view
+// backlog lateral-views-snap and review X1: the list does not snap, and a row scrolled into view
 // (even the last) ends where it was put: whole, below the headings and above the foot of the lateral.
 test('shell-lateral-11 · the last rows of Raíces, scrolled into view, end fully visible above the foot of the lateral', async () => {
   const space = makeSpace({ additions: [['roots', ROOTS]] });

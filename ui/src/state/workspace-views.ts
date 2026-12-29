@@ -14,6 +14,8 @@ export class WorkspaceViews {
   readonly canonOpen = signal(false);
   readonly knowledgeOpen = signal(false);
   readonly calendarOpen = signal(false);
+  /** «Ajustes del árbol». */
+  readonly treeSettingsOpen = signal(false);
   /** «Buscar en toda la obra». */
   readonly searchOpen = signal(false);
   /**

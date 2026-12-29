@@ -126,10 +126,24 @@ impl<'a> Space<'a> {
             .entry(path.to_owned())
             .or_insert_with(|| {
                 let source = String::from_utf8(directory.read(path).ok()?).ok()?;
-                Some(heading_anchors(split(&source).body))
+                let body = split(&source).body;
+                let mut anchors = heading_anchors(body);
+                // A line of a transcript or of the material is linked by its own anchor.
+                anchors.extend(line_anchors(body));
+                Some(anchors)
             })
             .as_deref()
     }
+}
+
+/// The `l0004` of every line that ends in `^l0004`.
+fn line_anchors(body: &str) -> impl Iterator<Item = String> + '_ {
+    body.lines().filter_map(|line| {
+        let (_, anchor) = line.trim_end().rsplit_once(" ^")?;
+        let digits = anchor.strip_prefix('l')?;
+        (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
+            .then(|| anchor.to_owned())
+    })
 }
 
 /// Every file of the space that has a link leading nowhere, by path.
@@ -265,7 +279,7 @@ fn file_problem(
     heading: Option<String>,
 ) -> Option<LinkProblemKind> {
     let Some((path, is_dir)) = known.locate(path) else {
-        return Some(LinkProblemKind::MissingFile);
+        return (!crate::material::names_a_thing(path)).then_some(LinkProblemKind::MissingFile);
     };
     let heading = heading?;
     if is_dir || path.extension().is_none_or(|extension| extension != "md") {

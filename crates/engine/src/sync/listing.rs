@@ -259,9 +259,9 @@ pub(crate) fn spelling(space: &Directory, path: &str) -> Spelling {
 }
 
 /// Whether nothing is at `path` written so: it is gone, or it is one of `files` by now, in another case.
-pub(crate) fn left_its_place(
+pub(crate) fn left_its_place<T>(
     space: &Directory,
-    files: &BTreeMap<String, Found>,
+    files: &BTreeMap<String, T>,
     path: &str,
 ) -> bool {
     match spelling(space, path) {

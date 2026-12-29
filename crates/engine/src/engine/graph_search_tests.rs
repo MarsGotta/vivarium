@@ -51,7 +51,11 @@ impl Tidewater {
         Ok(made)
     }
 
-    fn path(&self, relative: &str) -> PathBuf {
+    pub(super) fn engine(&self) -> &Engine {
+        &self.engine
+    }
+
+    pub(super) fn path(&self, relative: &str) -> PathBuf {
         self.space.path().join(WORK).join(relative)
     }
 
@@ -83,6 +87,17 @@ impl Tidewater {
 
     pub(super) fn review(&self, branch: &str) -> Result<Vivarium, Box<dyn std::error::Error>> {
         Ok(self.server()?.reviewing(branch).ok_or("no review")?)
+    }
+
+    pub(super) fn discussion(&self, branch: &str) -> Result<Vivarium, Box<dyn std::error::Error>> {
+        let comment = serde_json::from_value(serde_json::json!({ "id": "c1", "author": "author",
+            "label": "voz", "root": "roots/objects/campana.md", "quote": "campana", "prefix": "",
+            "suffix": "", "rationale": "Corto.", "proposal": null, "status": "open",
+            "reason": null, "createdAt": "2026-12-09T12:00:00Z" }))?;
+        Ok(self
+            .server()?
+            .discussing(branch, comment)
+            .ok_or("no discussion")?)
     }
 }
 

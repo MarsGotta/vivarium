@@ -15,6 +15,9 @@
   }
   @if (published()) {
     <vv-action-button icon="clipboard-copy" variant="quaternary" [label]="copy.copyShort" [run]="copyPart" [told]="true" />
+  } @else if (approveName(); as name) {
+    <span class="sep" aria-hidden="true"></span>
+    <ki-button variant="primary" size="sm" class="cycle-mark" (click)="approve()">{{ name }}</ki-button>
   } @else if (showMarkPublished()) {
     <span class="sep" aria-hidden="true"></span>
     <ki-button variant="primary" size="sm" class="cycle-mark" (click)="markPublished()">{{ normCopy.mark }}</ki-button>

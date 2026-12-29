@@ -43,6 +43,7 @@ const delivery = async ({ browser }) => {
 
 // The folder's own name stands where the board writes «lia-montero», so the question's heading is not one of the shared words.
 boards('library-9 · the question about versions and the next delivery', unversioned, [
-  { board: 'EstadosBiblioteca', cell: 'Primera vez · dónde viven los árboles', within: 'vv-library .versions', least: 3 },
+  // The board in design/ still names git in the question; the canvas of 28 December does not, so only the two buttons are shared.
+  { board: 'EstadosBiblioteca', cell: 'Primera vez · dónde viven los árboles', within: 'vv-library .versions', least: 2 },
   { go: delivery },
 ]);

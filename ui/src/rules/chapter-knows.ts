@@ -1,6 +1,5 @@
-import type { KnowsState, MapNode, WhoKnows } from '../engine/bindings';
+import type { KnowsPerson, KnowsState, MapNode, WhoKnows } from '../engine/bindings';
 import { initials } from './connections';
-import { shortName } from './who-knows';
 
 /** What someone knows, suspects or does not know of one secret when the chapter ends. */
 export interface ChapterFact {
@@ -39,4 +38,10 @@ export function chapterKnowledge(nodes: readonly MapNode[], table: WhoKnows, ins
     }).sort((a, b) => ORDER[a.state] - ORDER[b.state]);
     return [{ id: person.id, name: shortName(person, table.people), initials: initials(person.name), facts }];
   });
+}
+
+/** The first name alone, unless two people share it. */
+function shortName(person: KnowsPerson, people: readonly KnowsPerson[]): string {
+  const first = person.name.split(' ')[0] ?? person.name;
+  return people.filter((one) => one.name.split(' ')[0] === first).length > 1 ? person.name : first;
 }

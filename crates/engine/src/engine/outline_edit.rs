@@ -104,7 +104,7 @@ impl Engine {
         let config = kit::outline(&kit, kit::work_form(&work).as_deref())
             .ok_or_else(|| EngineError::Invalid("the work's kit has no outline".to_owned()))?;
         let words = kit::view_words(&kit);
-        let catalogue = crate::roots::catalogue(&work, self.root_types_for(&work))?;
+        let catalogue = crate::roots::catalogue(&work, &self.root_types_for(&work))?;
         let open = state
             .open
             .as_ref()

@@ -131,7 +131,7 @@ export function MenuRows<T extends string>({ rows, onPick }: { rows: readonly Ch
       style={({ pressed }) => ({ minHeight: 46, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: index ? 1 : 0, borderTopColor: p.line, backgroundColor: pressed ? p.sunk : 'transparent' })}
     >
       <Icon name={row.icon} size={18} color={p.ink} />
-      <Text style={{ fontSize: 17, color: p.ink }}>{row.label}</Text>
+      <Text maxFontSizeMultiplier={1.4} style={{ fontSize: 17, color: p.ink }}>{row.label}</Text>
     </Pressable>
   ));
 }

@@ -338,8 +338,28 @@ fn mac_state(world: &World) -> Result<(Files, String, String), Box<dyn std::erro
     Ok((
         files(root)?,
         git(root, &["rev-parse", "HEAD"])?,
-        git(root, &["status", "--porcelain"])?,
+        // Every run leaves its line in the journal, which is not hers: see `journalled`.
+        git(
+            root,
+            &["status", "--porcelain", "--", ".", ":(exclude).vivarium"],
+        )?,
     ))
+}
+
+/// Her files and their history are as they were, and the journal says who took the turn.
+fn assert_only_journalled(world: &World, before: &(Files, String, String)) -> Tested {
+    assert_eq!(&mac_state(world)?, before, "the Mac wrote nothing");
+    assert!(journalled(world.mac_space.path())?.contains("· new tree\n"));
+    Ok(())
+}
+
+/// What the space's journal holds.
+fn journalled(root: &Path) -> Result<String, Box<dyn std::error::Error>> {
+    let mut text = String::new();
+    for entry in std::fs::read_dir(root.join(".vivarium/agent/journal"))? {
+        text.push_str(&std::fs::read_to_string(entry?.path())?);
+    }
+    Ok(text)
 }
 
 /// Keeps her idea for the Mac, as the screen does when she sends it.
@@ -375,8 +395,7 @@ async fn a_turn_asked_on_the_phone_is_answered_by_the_mac_and_written_nowhere_bu
         "the turn left the queue once the Mac answered it"
     );
     assert_the_reply_was_taken(&world)?;
-    assert_eq!(mac_state(&world)?, before, "the Mac wrote nothing");
-    Ok(())
+    assert_only_journalled(&world, &before)
 }
 
 /// No Mac answers: both turns wait, and the conversation holds none of them yet.

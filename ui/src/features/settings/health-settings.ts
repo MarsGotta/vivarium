@@ -177,7 +177,7 @@ export class HealthSettings {
             ? { kind: 'branch', workId, branchId: finding.id } : { kind: 'work', workId }) };
         break;
       default:
-        break;
+        this.oldKeysRow(row, workId, finding);
     }
     return row;
   }
@@ -201,6 +201,12 @@ export class HealthSettings {
       { label: es.outsideFiles.reveal, run: () => this.engine.revealInFinder(outsideTarget(finding, workId)) },
       { label: es.outsideFiles.useGood, run: () => this.fix(() => this.outside.takeBack({ ...finding, change: 'unreadable' })) },
     ];
+  }
+
+  /** Data left in the old format is only seen on its root. */
+  private oldKeysRow(row: Check, workId: string, finding: HealthFinding): void {
+    if (finding.kind !== 'oldKeys') return;
+    row.action = { label: this.health_.open, run: () => this.engine.showRootInMain(workId, finding.rootId) };
   }
 
   /** A broken link the author can edit asks which root it should lead to; one she cannot opens its root. */

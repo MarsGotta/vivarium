@@ -3,7 +3,7 @@
 import { createContext, useContext } from 'react';
 import { useWindowDimensions } from 'react-native';
 
-import { barWords, panelPlacement } from '../model/layout';
+import { barWords, panelPlacement, partBar, type PartBar } from '../model/layout';
 
 export interface Side {
   /** The route of the shell that is open. */
@@ -31,4 +31,10 @@ export function usePanelPlacement(): 'beside' | 'over' {
 export function useBarWords(panel = false): boolean {
   const { width } = useWindowDimensions();
   return barWords(width, useSide().shown, panel);
+}
+
+/** What the bar over a part has room for; `column` is whether anything is open at the right. */
+export function usePartBar(column: boolean, approve?: string): PartBar {
+  const { width } = useWindowDimensions();
+  return partBar(width, useSide().shown, column, approve);
 }

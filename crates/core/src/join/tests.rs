@@ -614,3 +614,82 @@ fn the_stamp_adds_no_question_to_the_one_her_words_ask() {
     assert_eq!(asked.len(), 1);
     assert!(asked[0].1.contains("Del móvil."), "{asked:?}");
 }
+
+#[test]
+fn e123_two_changes_to_two_properties_of_one_list_join() {
+    let base = "---\ntype: Character\nitems:\n  - name: Coat\n    value: blue\n  - name: Boat\n    value: none\n---\n\nText.\n";
+    let ours = base.replace("none", "Gull");
+    let theirs = base.replace("blue", "grey");
+    let joined = join_by_property(base, &ours, &theirs);
+    assert!(joined.passages().is_empty(), "{:?}", joined.passages());
+    let text = joined.settled(JoinSide::Theirs);
+    assert!(text.contains("grey") && text.contains("Gull"), "{text}");
+}
+
+#[test]
+fn e123_one_property_changed_twice_is_the_only_one_asked() {
+    let base = "---\nitems:\n  - name: Coat\n    value: blue\n  - name: Boat\n    value: none\n---\n\nText.\n";
+    let ours = base.replace("blue", "red");
+    let theirs = base.replace("blue", "grey").replace("none", "Gull");
+    let joined = join_by_property(base, &ours, &theirs);
+    assert_eq!(joined.passages().len(), 1);
+    let text = joined.settled(JoinSide::Ours);
+    assert!(text.contains("red") && text.contains("Gull") && !text.contains("grey"));
+}
+
+#[test]
+fn e124_both_passages_stay_one_after_the_other() {
+    let base = "One.\n\nTwo.\n\nThree.\n";
+    let joined = join_texts(
+        base,
+        &base.replace("Two.", "Ours."),
+        &base.replace("Two.", "Theirs."),
+    );
+    assert_eq!(
+        joined.settled_both(),
+        "One.\n\nOurs.\n\nTheirs.\n\nThree.\n"
+    );
+}
+
+#[test]
+fn e132_a_side_that_holds_a_version_of_the_others_starts_from_it() {
+    let edited = |to: &str| BASE.replace("Uno.", to);
+    let (first, second) = (edited("Nora."), edited("Iris."));
+    let past = [("1".to_owned(), first.clone())];
+    let found = later_base(BASE, [(&second, &past), (&first, &[])]);
+    assert_eq!(found, past.first());
+    let elsewhere = first.replace("Tres.", "Theo.");
+    let found = later_base(BASE, [(&second, &past), (&elsewhere, &[])]);
+    assert_eq!(found, past.first());
+    let found = later_base(BASE, [(&elsewhere, &[]), (&second, &past)]);
+    assert_eq!(found, past.first());
+}
+
+#[test]
+fn e132_what_neither_holds_or_one_wrote_over_is_no_start() {
+    let edited = |to: &str| BASE.replace("Uno.", to);
+    let past = [("1".to_owned(), edited("Nora."))];
+    let (ours, theirs) = (edited("Iris."), edited("Lena."));
+    assert_eq!(later_base(BASE, [(&ours, &past), (&theirs, &[])]), None);
+    let unchanged = [("2".to_owned(), BASE.to_owned())];
+    assert_eq!(later_base(BASE, [(&ours, &unchanged), (BASE, &[])]), None);
+}
+
+#[test]
+fn a_passage_is_found_where_it_stands_after_more_was_written() {
+    let joined = join_texts("a\n\nb\n\nc\n", "a\n\nb here\n\nc\n", "a\n\nb there\n\nc\n");
+    let at = |current: &str| {
+        let placed = joined.places_in(current).remove(0);
+        (current[placed.range].to_owned(), placed.written)
+    };
+    assert_eq!(at("a\n\nb here\n\nc\n"), ("b here\n".to_owned(), false));
+    assert_eq!(
+        at("new\n\na\n\nb here\n\nc\nmore\n"),
+        ("b here\n".to_owned(), false)
+    );
+    assert_eq!(
+        at("a\n\nb here, and on\n\nc\n"),
+        ("b here, and on\n".to_owned(), true)
+    );
+    assert!(at("a\n\nc\n").1);
+}

@@ -16,17 +16,29 @@ use crate::error::EditError;
 use crate::inline::{Place, apply_in, write_new_in};
 use crate::rich::{
     Align, CodeStyle, DetailsStyle, Item, List, ListKind, ListStyle, MAX_DEPTH, Node, QuoteStyle,
-    Table, Text, notice_of, parse, summary_source,
+    Table, Text, notice_of, opens_task, parse, summary_source,
 };
 
 /// The most items or rows told apart one by one before a block counts as rewritten.
 const MAX_DIFFERENCES: usize = 600;
 
-/// The block as source, with `eol` between its lines.
+/// The block as source, with `eol` between its lines. Markdown has no way to write some of the empty
+/// lines the editor holds while the author is writing (the one Enter opens inside a quote, an item with
+/// nothing in it under another): those are left out until they say something, as an empty paragraph is.
+/// When the style the file had does not suit what the block says now, it is written in the usual one.
 ///
 /// # Errors
 /// When the block cannot be written so that it reads back as the editor holds it.
 pub(crate) fn write(node: &Node, old: Option<&Node>, eol: &str) -> Result<String, EditError> {
+    let said = with_words(node);
+    exactly(node, old, eol)
+        .or_else(|_| exactly(&said, old, eol))
+        .or_else(|_| exactly(node, None, eol))
+        .or_else(|_| exactly(&said, None, eol))
+}
+
+/// The block as source, when it reads back as `node`.
+fn exactly(node: &Node, old: Option<&Node>, eol: &str) -> Result<String, EditError> {
     let text = lines_of(node, old, 0)?.join(eol);
     match parse(&text) {
         Some(read) if read == *node => Ok(text),
@@ -34,23 +46,74 @@ pub(crate) fn write(node: &Node, old: Option<&Node>, eol: &str) -> Result<String
     }
 }
 
+/// Whether a block says nothing: no words, no code, no box of a task.
+pub(crate) fn says_nothing(node: &Node) -> bool {
+    match node {
+        Node::Paragraph(text) => text.runs.iter().all(|run| run.text.is_empty()),
+        Node::List(list) => list.items.iter().all(is_hollow),
+        Node::Quote {
+            notice, content, ..
+        } => notice.is_none() && content.iter().all(says_nothing),
+        _ => false,
+    }
+}
+
+fn is_hollow(item: &Item) -> bool {
+    item.checked.is_none() && item.content.iter().all(says_nothing)
+}
+
+/// The block without the lines inside it that say nothing.
+pub(crate) fn with_words(node: &Node) -> Node {
+    let mut node = node.clone();
+    match &mut node {
+        Node::List(list) => {
+            list.items.retain(|item| !is_hollow(item));
+            for item in &mut list.items {
+                item.content = item_with_words(&item.content);
+            }
+        }
+        Node::Quote { content, .. } => {
+            *content = all_with_words(content);
+            // A quote with nothing in it is its mark alone, which reads as one empty line.
+            if content.is_empty() {
+                content.push(empty_line());
+            }
+        }
+        Node::Details { content, .. } => *content = all_with_words(content),
+        _ => {}
+    }
+    node
+}
+
+fn all_with_words(nodes: &[Node]) -> Vec<Node> {
+    nodes
+        .iter()
+        .filter(|node| !says_nothing(node))
+        .map(with_words)
+        .collect()
+}
+
+/// What an item holds, which always opens with a paragraph, said or not.
+fn item_with_words(content: &[Node]) -> Vec<Node> {
+    let mut kept = all_with_words(content);
+    if !matches!(kept.first(), Some(Node::Paragraph(_))) {
+        kept.insert(0, empty_line());
+    }
+    kept
+}
+
+fn empty_line() -> Node {
+    Node::Paragraph(Text::new(Vec::new()))
+}
+
 fn lines_of(node: &Node, old: Option<&Node>, depth: usize) -> Result<Vec<String>, EditError> {
     if depth > MAX_DEPTH {
         return Err(EditError::NotRepresentable);
     }
     match node {
-        Node::Paragraph(text) => {
-            let old_text = match old {
-                Some(Node::Paragraph(text)) => Some(text),
-                _ => None,
-            };
-            Ok(leaf(text, old_text, Place::Paragraph)?
-                .split('\n')
-                .map(str::to_owned)
-                .collect())
-        }
+        Node::Paragraph(text) => paragraph_lines(text, old),
         Node::Heading { level, text, .. } => heading_lines(*level, text, old),
-        Node::List(list) => list_lines(list, old, depth),
+        Node::List(list) => list_lines(list, &list_style(list, old_list(old), None), old, depth),
         Node::Quote {
             notice, content, ..
         } => quote_lines((notice.as_deref(), content), old, depth),
@@ -58,8 +121,20 @@ fn lines_of(node: &Node, old: Option<&Node>, depth: usize) -> Result<Vec<String>
             summary, content, ..
         } => details_lines((summary, content), old, depth),
         Node::Table(table) => table_lines(table, old),
+        Node::Verse(text) => verse_lines(text, old),
         Node::Code { info, text, .. } => Ok(code_lines(info, text, old)),
     }
+}
+
+fn paragraph_lines(text: &Text, old: Option<&Node>) -> Result<Vec<String>, EditError> {
+    let old_text = match old {
+        Some(Node::Paragraph(text)) => Some(text),
+        _ => None,
+    };
+    Ok(leaf(text, old_text, Place::Paragraph)?
+        .split('\n')
+        .map(str::to_owned)
+        .collect())
 }
 
 /// The source of a text: the old source when the text did not change, the old source spliced when it
@@ -73,6 +148,25 @@ fn leaf(text: &Text, old: Option<&Text>, place: Place) -> Result<String, EditErr
         Some((_, src)) => apply_in(src, &text.runs, place),
         None => write_new_in(&text.runs, place),
     }
+}
+
+/// The lines of a stanza, each but the last ended with the hard break that makes it a verse.
+fn verse_lines(text: &Text, old: Option<&Node>) -> Result<Vec<String>, EditError> {
+    let old_text = match old {
+        Some(Node::Verse(text)) => Some(text),
+        _ => None,
+    };
+    let written = leaf(text, old_text, Place::Verse)?;
+    let mut lines: Vec<String> = written.split('\n').map(str::to_owned).collect();
+    // One line alone is closed by its own `\`: without it the file would hold a paragraph.
+    let inner = lines
+        .len()
+        .saturating_sub(1)
+        .max(usize::from(lines.len() == 1));
+    for line in lines.iter_mut().take(inner) {
+        line.push('\\');
+    }
+    Ok(lines)
 }
 
 fn single_line(text: &str) -> String {
@@ -158,7 +252,22 @@ fn old_list(old: Option<&Node>) -> Option<&List> {
     }
 }
 
-fn list_style(list: &List, old: Option<&List>) -> ListStyle {
+/// How a list is written: as the file had it, with another marker when it is the one of the list
+/// straight `above` it, which would take its items for its own.
+fn list_style(list: &List, old: Option<&List>, above: Option<char>) -> ListStyle {
+    let mut style = own_style(list, old);
+    if above == Some(style.marker) {
+        style.marker = match style.marker {
+            '-' => '*',
+            '.' => ')',
+            ')' => '.',
+            _ => '-',
+        };
+    }
+    style
+}
+
+fn own_style(list: &List, old: Option<&List>) -> ListStyle {
     let canonical = ListStyle {
         indent: 0,
         marker: if list.kind == ListKind::Ordered {
@@ -194,17 +303,20 @@ fn item_prefix(list: &List, style: &ListStyle, index: usize) -> String {
     format!("{lead}{}{gap}", style.marker)
 }
 
-fn list_lines(list: &List, old: Option<&Node>, depth: usize) -> Result<Vec<String>, EditError> {
-    let old = old_list(old);
-    let style = list_style(list, old);
-    let before: &[Item] = old.map_or(&[], |o| &o.items);
+fn list_lines(
+    list: &List,
+    style: &ListStyle,
+    old: Option<&Node>,
+    depth: usize,
+) -> Result<Vec<String>, EditError> {
+    let before: &[Item] = old_list(old).map_or(&[], |o| &o.items);
     let pairs = align(before, &list.items);
     let mut out = Vec::new();
     for (index, item) in list.items.iter().enumerate() {
         if index > 0 && style.loose {
             out.push(String::new());
         }
-        let prefix = item_prefix(list, &style, index);
+        let prefix = item_prefix(list, style, index);
         let counterpart = pairs[index].map(|k| &before[k]);
         out.extend(item_lines(
             item,
@@ -242,9 +354,7 @@ fn item_lines(
     if body.is_empty() {
         body.push(String::new());
     }
-    if let Some(task) = task_box(item, old) {
-        body[0] = format!("{task}{}", body[0]);
-    }
+    open_item(&mut body, task_box(item, old));
     let pad = " ".repeat(prefix.len());
     let mut lines = vec![format!("{prefix}{}", body[0]).trim_end().to_owned()];
     lines.extend(body[1..].iter().map(|line| {
@@ -257,6 +367,32 @@ fn item_lines(
     Ok(lines)
 }
 
+/// Makes the first line of an item read as what it is, with its box or without one.
+fn open_item(body: &mut Vec<String>, task: Option<String>) {
+    match task {
+        Some(task) => body[0] = format!("{task}{}", body[0]),
+        // Words that look like the box of a task are words here.
+        None if opens_task(&body[0]) => body[0].insert(0, '\\'),
+        // What follows an empty first line goes straight under the marker: past a blank line it is outside the item.
+        None if body.len() > 1 && body[0].is_empty() && body[1].is_empty() => {
+            body.remove(1);
+        }
+        None => {}
+    }
+}
+
+/// Whether a block may stand right under a paragraph: a list, unless its first marker is alone on its
+/// line, which would be read as more of the paragraph.
+fn goes_straight_under(node: &Node) -> bool {
+    let Node::List(list) = node else {
+        return false;
+    };
+    list.items.first().is_none_or(|item| {
+        let bare = item.checked.is_none() && item.content.first().is_none_or(says_nothing);
+        !bare || is_hollow(item)
+    })
+}
+
 /// The lines of blocks that follow one another inside an item or a quote: a blank line between two,
 /// except before a list nested in a tight item.
 fn blocks_lines(
@@ -265,14 +401,22 @@ fn blocks_lines(
     (loose, depth): (bool, usize),
 ) -> Result<Vec<String>, EditError> {
     let mut out = Vec::new();
+    let mut above = None;
     for (index, node) in nodes.iter().enumerate() {
         let counterpart = old
             .and_then(|nodes| nodes.get(index))
             .filter(|o| discriminant(*o) == discriminant(node));
-        if index > 0 && (loose || !matches!(node, Node::List(_))) {
+        if index > 0 && (loose || !goes_straight_under(node)) {
             out.push(String::new());
         }
-        out.extend(lines_of(node, counterpart, depth)?);
+        if let Node::List(list) = node {
+            let style = list_style(list, old_list(counterpart), above);
+            above = Some(style.marker);
+            out.extend(list_lines(list, &style, counterpart, depth)?);
+        } else {
+            above = None;
+            out.extend(lines_of(node, counterpart, depth)?);
+        }
     }
     Ok(out)
 }

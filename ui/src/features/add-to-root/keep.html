@@ -25,7 +25,7 @@
       </label>
     }
     @if (choice() === 'learns') {
-      <span class="vv-meta">{{ since() }}</span>
+      <span class="vv-meta">{{ moves() || since() }}</span>
     } @else if (choice() !== 'alias') {
       <vv-source-line [label]="options().source" [draft]="options().draft" />
     }

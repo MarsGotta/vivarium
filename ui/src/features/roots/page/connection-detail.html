@@ -1,0 +1,31 @@
+<ki-dialog open [heading]="title()" (ki-close)="closed.emit()">
+  <div class="title" aria-hidden="true">
+    <vv-root-mark [rootId]="rootId()" [name]="name()" />
+    <span class="line"></span>
+    <vv-root-mark [rootId]="other().id" [name]="other().name" />
+    <span class="root-title">{{ title() }}</span>
+  </div>
+  @for (one of plain(); track $index) {
+    <dl>
+      @for (given of one.labels; track $index) {
+        <div><dt>{{ copy.label }}</dt><dd>{{ given.label }}</dd></div>
+        <div><dt>{{ copy.popoverValid }}</dt><dd>{{ given.since }}</dd></div>
+      }
+      @if ($last && scenes(); as count) {
+        <div><dt>{{ copy.together }}</dt><dd>{{ count }}</dd></div>
+      }
+    </dl>
+    @if (!relationId()) {
+      <p class="more">{{ copy.more }}</p>
+    }
+    <div class="buttons">
+      @if (relationId(); as relation) {
+        <ki-button variant="secondary" size="sm" (click)="opened.emit(relation)">{{ words.openRoot }}</ki-button>
+      } @else {
+        <ki-button variant="secondary" size="sm" (click)="made.emit(one)">{{ copy.makeRoot }}</ki-button>
+      }
+      <ki-button variant="quaternary" size="sm" (click)="changed.emit(one)">{{ changeWords }}</ki-button>
+      <ki-button variant="quaternary" size="sm" (click)="removed.emit(one)">{{ copy.disconnect }}</ki-button>
+    </div>
+  }
+</ki-dialog>

@@ -1,6 +1,7 @@
 //! What publishing a part does to what was added from it: the footnotes stop saying «draft», and a
 //! root born from it stops being one.
 
+use crate::trouble_log::Heeded;
 use std::path::Path;
 
 use vivarium_core::{Document, Fact, RootHeader, facts, split, without_note_word};
@@ -67,6 +68,8 @@ pub(crate) fn firm(store: &mut Store, work: &Directory, branch: &str, config: &A
         };
         let base = store::hash(root.source.as_bytes());
         // The publication stands either way: the draft word is only for who reads the file.
-        let _ = store.write_inside(work, Path::new(&root.id), next.as_bytes(), &base);
+        store
+            .write_inside(work, Path::new(&root.id), next.as_bytes(), &base)
+            .noted("roots", "firm-mark-not-written");
     }
 }

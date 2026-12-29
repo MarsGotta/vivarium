@@ -15,13 +15,13 @@ import { useRead } from '../lib/use-read';
 import { useWork } from '../lib/use-work';
 import { today } from '../model/clock';
 import { dayHeading, dayLabel, kindOf, monthTitle, monthWeeks, shiftMonth, type Cell } from '../model/deliveries';
+import { tabs } from '../model/copy';
 import { notebook } from '../model/notebook-copy';
 import { SidePanel } from '../review/frame';
 import { usePalette } from '../theme/palette';
-import { PROSE_FONT_MEDIUM } from '../theme/vivarium-theme';
 import { useReadsFirst } from '../review/use-second-reading';
 import { BoardDetail, NoticeBar, TextAction, useNotice, useWide } from '../ui/board';
-import { Btn, Group, IconButton, Sec } from '../ui/kit';
+import { Btn, Group, IconButton, Sec, prose } from '../ui/kit';
 import { Page, Quiet, Seg } from '../ui/page';
 import { DeliveriesGaps } from '../ui/skeletons';
 import { DeliveryDetail, type DetailPorts } from './delivery-detail';
@@ -465,7 +465,7 @@ export function Deliveries() {
     <Page
       testID="deliveries"
       title={notebook.deliveries}
-      back={{ label: notebook.back, onPress: () => router.navigate('/cuaderno') }}
+      back={{ label: tabs.ramas, onPress: () => router.navigate('/ramas') }}
       max={860}
       paper
       panel={column}
@@ -481,7 +481,7 @@ export function Deliveries() {
           <>
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 16, paddingTop: 8 }}>
               <View style={{ flex: 1 }}>
-                <Text accessibilityRole="header" style={{ fontFamily: PROSE_FONT_MEDIUM, fontSize: 28, lineHeight: 36, color: p.ink }}>{notebook.deliveries}</Text>
+                <Text accessibilityRole="header" style={[prose(true, 28), { fontSize: 28, lineHeight: 36, color: p.ink }]}>{notebook.deliveries}</Text>
                 <Text testID="delivery-sentence" style={{ fontSize: 14, lineHeight: 22, color: p.ink2 }}>{next}</Text>
               </View>
               <View style={{ width: 150 }}>

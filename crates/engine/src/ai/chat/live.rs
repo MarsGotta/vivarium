@@ -81,6 +81,7 @@ mod tests {
             title: "Chat".to_owned(),
             updated_at: "2026-12-13T10:00:00Z".to_owned(),
             model: None,
+            model_name: None,
             pinned: false,
             turns,
         }

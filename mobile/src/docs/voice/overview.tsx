@@ -73,7 +73,7 @@ function Passage({ passage, year, onNote, onRemove, onReplace, onKeep }: { passa
   return (
     <View style={{ marginBottom: 8, padding: 12, borderRadius: 12, backgroundColor: p.mossWash }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-        <Text style={[prose(), { flex: 1, fontSize: 15, lineHeight: 22, color: p.ink }]}>{passage.text}</Text>
+        <Text style={[prose(false), { flex: 1, fontSize: 15, lineHeight: 22, color: p.ink }]}>{passage.text}</Text>
         <IconButton name="x" label={copy.removeFromIdeal} color={p.ink3} onPress={onRemove} testID="passage-remove" />
       </View>
       <TextInput testID="passage-note" accessibilityLabel={copy.noteLabel} placeholder={copy.notePlaceholder} placeholderTextColor={p.ink3} value={note} onChangeText={setNote} onBlur={commit} onSubmitEditing={commit} style={{ minHeight: 36, padding: 0, fontSize: 14, color: p.ink2 }} />
@@ -134,7 +134,7 @@ export function Distance({ kind, many }: { kind: VoiceKindView; many: boolean })
         <View key={at} testID="gap" style={[card(p), { marginBottom: 8, gap: 4 }]}>
           <Text style={{ fontSize: 15, fontWeight: '600', color: p.ink }}>{gap.title}</Text>
           {gap.before || gap.cut ? (
-            <Text style={[prose(), { fontSize: 15, lineHeight: 22, color: p.ink2 }]}>
+            <Text style={[prose(false), { fontSize: 15, lineHeight: 22, color: p.ink2 }]}>
               {gap.before}
               {gap.cut ? <Text style={{ textDecorationLine: 'line-through', color: p.ink3 }}>{gap.cut}</Text> : null}
               {gap.after}

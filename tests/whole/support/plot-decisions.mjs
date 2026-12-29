@@ -70,3 +70,13 @@ export function pressChange(browser, label, target) {
 }
 
 export const changeCount = (browser) => browser.execute(() => document.querySelectorAll('vv-root-decision vv-decision-change').length);
+
+/** Asks for the changes of the decision, once its button can be pressed: it waits for the check that Claude answers. */
+export async function askForChanges(browser) {
+  const ready = () => browser.execute(() => {
+    const button = document.querySelector('vv-root-decision .propose ki-button');
+    return Boolean(button) && !button.disabled;
+  });
+  await eventually(ready, Boolean, { message: 'the button that asks for the changes' });
+  await page(browser, 'click', 'Proponer los cambios', 'editor');
+}

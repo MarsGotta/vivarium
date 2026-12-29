@@ -1,13 +1,15 @@
 <section>
   <h2>{{ title() }}</h2>
   @if (hint(); as note) { <span class="vv-meta">{{ note }}</span> }
-  <div class="dialect">
-    <ki-select class="field" size="sm" [label]="copy.dialectLabel" [value]="dialect()" (change)="chooseDialect($event)">
-      @for (word of dialects; track word) {
-        <ki-option [value]="word">{{ dialectLabel(word) }}</ki-option>
-      }
-    </ki-select>
-  </div>
+  @if (talks()) {
+    <div class="dialect">
+      <ki-select class="field" size="sm" [label]="copy.dialectLabel" [value]="dialect()" (change)="chooseDialect($event)">
+        @for (word of dialects; track word) {
+          <ki-option [value]="word">{{ dialectLabel(word) }}</ki-option>
+        }
+      </ki-select>
+    </div>
+  }
   <div class="rows" role="group" [attr.aria-label]="heading()">
     @for (row of rows(); track row.id) {
       <div class="cap-row">

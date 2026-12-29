@@ -21,7 +21,7 @@ type Entry = readonly [id: InsertId, icon: string, key?: string];
 const group = (name: InsertGroup, published: ReadonlySet<InsertId>, entries: readonly Entry[]): InsertItem[] =>
   entries.map(([id, icon, key]) => ({ id, group: name, icon, published: published.has(id), ...(key ? { key } : {}) }));
 
-const PUBLISHED: ReadonlySet<InsertId> = new Set(['scene', 'mention', 'text', 'h1', 'h2', 'h3', 'h4', 'bullet', 'ordered', 'quote', 'rule', 'date', 'draft', 'dictate']);
+const PUBLISHED: ReadonlySet<InsertId> = new Set(['scene', 'mention', 'text', 'h1', 'h2', 'h3', 'h4', 'bullet', 'ordered', 'quote', 'verse', 'rule', 'date', 'draft', 'dictate']);
 
 /** Every block, in the order the menu offers them. */
 export const INSERT_ITEMS: readonly InsertItem[] = [
@@ -43,6 +43,7 @@ export const INSERT_ITEMS: readonly InsertItem[] = [
     ['task', 'list-todo', '[]'],
     ['details', 'list-collapse'],
     ['quote', 'text-quote', '>'],
+    ['verse', 'feather'],
     ['notice', 'info', '!'],
     ['table', 'table', '|'],
     ['rule', 'minus', '---'],
@@ -102,6 +103,15 @@ export const DOCUMENT: InsertContext = {
   connected: false,
   recent: [],
 };
+
+/** What a line of words can hold: a cell of a table takes nothing else. */
+const IN_A_LINE: ReadonlySet<InsertId> = new Set(['mention', 'root', 'part', 'comment', 'date', 'ask', 'dictate']);
+
+/** What is offered in a text that is one line. */
+export function inOneLine(context: InsertContext): InsertContext {
+  const blocks = INSERT_ITEMS.map((item) => item.id).filter((id) => !IN_A_LINE.has(id));
+  return { ...context, without: new Set([...context.without, ...blocks]) };
+}
 
 /** One row of the menu. */
 export interface InsertRow {

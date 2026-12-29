@@ -3,13 +3,13 @@
 mod maps;
 pub use maps::{
     EdgeEnd, EdgeOrigin, EdgeOriginKind, KnowledgeFact, MapEdge, MapEdgeDetail, MapEdgeKind,
-    MapFact, MapGroup, MapKnowledge, MapNode, MapView, Placement, RootKnowledge, ThreadState,
-    Timeline, TimelineEpisode, TimelineEvent, TimelinePart, TimelineThread,
+    MapFact, MapGroup, MapKnowledge, MapNode, MapView, Placement, RootKnowledge, ScaleMarks,
+    ThreadState, TimeScale, Timeline, TimelineEpisode, TimelineEvent, TimelinePart, TimelineThread,
 };
-pub(crate) use maps::{alias_lines, known_lines, read_edge};
+pub(crate) use maps::{alias_lines, first_dated, known_lines, moment_of, placed, read_edge};
 pub(crate) use maps::{
-    declarations as map_declarations, read_knowledge, read_map, read_timeline,
-    timeline_declarations,
+    declarations as map_declarations, read_knowledge, read_knowledge_sides, read_map,
+    read_timeline, timeline_declarations,
 };
 mod health;
 mod metrics;

@@ -2,6 +2,7 @@
 //! context by the other model when it is connected, and written to the part's history. It is the kit's readings one
 //! after another, and it leaves comments and nothing else.
 
+use crate::trouble_log::Heeded;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -279,21 +280,23 @@ impl Engine {
             };
             let (reason, comments) = held.outcome();
             let date = now();
-            let _ = store.append_decision(
-                work.path(),
-                &Decision {
-                    date: date.get(..10).unwrap_or(&date),
-                    branch: &key.1,
-                    action: action(&Entry {
-                        trigger: held.asked.trigger,
-                        writer: held.asked.writer,
-                        reader: Some(held.asked.reader),
-                        comments,
-                        reason,
-                        revision: &held.text.revision,
-                    }),
-                },
-            );
+            store
+                .append_decision(
+                    work.path(),
+                    &Decision {
+                        date: date.get(..10).unwrap_or(&date),
+                        branch: &key.1,
+                        action: action(&Entry {
+                            trigger: held.asked.trigger,
+                            writer: held.asked.writer,
+                            reader: Some(held.asked.reader),
+                            comments,
+                            reason,
+                            revision: &held.text.revision,
+                        }),
+                    },
+                )
+                .noted("decisions", "not-written");
         })
     }
 

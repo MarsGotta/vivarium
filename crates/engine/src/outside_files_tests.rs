@@ -17,34 +17,30 @@ struct Folder {
     watched: Watched,
 }
 
+fn put(folder: &Path, path: &str, text: &str) -> std::io::Result<()> {
+    let path = folder.join(path);
+    fs::create_dir_all(path.parent().unwrap_or(&path))?;
+    fs::write(path, text)
+}
+
 impl Folder {
     fn new() -> Result<Self, Box<dyn std::error::Error>> {
         let dir = tempfile::tempdir()?;
         let work = Directory::open(&dir.path().canonicalize()?)?;
-        let mut folder = Self {
-            dir,
-            watched: Watched::new("tidewater", work, None),
-        };
-        folder.put(PART, "---\ntype: Branch\n---\nLlovía.\n")?;
-        folder.put(NORA, NORA_TEXT)?;
-        folder.look();
-        Ok(folder)
+        put(dir.path(), PART, "---\ntype: Branch\n---\nLlovía.\n")?;
+        put(dir.path(), NORA, NORA_TEXT)?;
+        let mut watched = Watched::new("tidewater", work, None);
+        watched.begin(None, |_, _| false);
+        Ok(Self { dir, watched })
     }
 
     fn put(&self, path: &str, text: &str) -> std::io::Result<()> {
-        let path = self.dir.path().join(path);
-        fs::create_dir_all(path.parent().unwrap_or(&path))?;
-        fs::write(path, text)
+        put(self.dir.path(), path, text)
     }
 
     fn look(&mut self) {
         let now = texts_now(&self.watched.work);
-        if self.watched.is_new() {
-            self.watched
-                .begin(FirstLook { now, kept: None }, |_, _| false);
-        } else {
-            self.watched.compare(&now);
-        }
+        self.watched.compare(&now);
     }
 
     /// What is told once the folder has been quiet.
@@ -239,11 +235,7 @@ fn what_changed_while_vivarium_was_closed_is_told_at_the_first_look() -> Test {
     ]);
     let begun = |since: SystemTime, ours: bool| {
         let mut watched = Watched::new("tidewater", folder.watched.work.clone(), Some(since));
-        let look = FirstLook {
-            now: texts_now(&watched.work),
-            kept: Some(kept.clone()),
-        };
-        watched.begin(look, |_, _| ours);
+        watched.begin(Some(kept.clone()), |_, _| ours);
         watched.moved_at = watched.moved_at.and_then(|at| at.checked_sub(QUIET));
         let told = watched.settled(false);
         told.into_iter().map(|one| one.kind).collect::<Vec<_>>()

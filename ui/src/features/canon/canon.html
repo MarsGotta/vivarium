@@ -1,38 +1,33 @@
-<main class="canon" [attr.aria-label]="copy.label">
-  <vv-canon-list class="documents" [documents]="documents.hasValue() ? documents.value() : []" [opened]="opened()"
-    [notice]="notice()" [failed]="importFailed()" (open)="open($event)" (imported)="importFile($event)" />
+<main class="canon" [class.material]="ofMaterial()" [attr.aria-label]="label()">
+  <vv-canon-list class="documents" [documents]="documents.hasValue() ? documents.value() : []" [opened]="opened()" [name]="views.materialName()"
+    (open)="open($event)" (add)="adding.set(true)" />
   <section class="reading">
     @if (documents.error()) {
       <p class="message" role="status">{{ copy.failed }} <ki-button size="sm" variant="secondary" (click)="documents.reload()">{{ copy.retry }}</ki-button></p>
     } @else if (!documents.hasValue()) {
       <vv-wait shape="log" [label]="copy.loading" (retry)="documents.reload()" />
     } @else if (!documents.value().length) {
-      <ki-empty-state class="message empty" icon-name="library" [heading]="copy.emptyTitle" role="status">{{ copy.emptyDetail }}</ki-empty-state>
+      <ki-empty-state class="message empty" icon-name="library" [heading]="copy.emptyTitle" role="status">{{ material.emptyDetail }}
+        <ki-button slot="actions" variant="primary" size="sm" (click)="adding.set(true)"><ki-icon slot="start" name="plus" />{{ material.add }}</ki-button>
+      </ki-empty-state>
     } @else {
       @if (document.hasValue()) {
-        <header class="head">
-          <div class="names">
-            <p class="vv-meta">{{ header() }}</p>
-            <h1>{{ heading() }}</h1>
-          </div>
-          @if (noAi() !== null) {<span class="vv-ai-tag">{{ aiTag }}</span>}
-          <ki-button variant="quaternary" size="sm" [disabled]="versionsOpen()" (click)="versionsOpen.set(true)">
-            <ki-icon slot="start" name="history" />{{ copy.versions.open }}
-          </ki-button>
-          <ki-button variant="secondary" size="sm" [attr.title]="noAi()" [disabled]="noAi() !== null" [waits]="attributing()" (click)="attribute()">
-            <ki-icon slot="start" name="sparkles" />{{ attributing() ? copy.attributing : copy.attribute }}
-          </ki-button>
-        </header>
+        <vv-canon-head [header]="header()" [heading]="heading()" [kind]="kind()" [thing]="isThing()" [noAi]="noAi()" [aiTag]="aiTag"
+          [attributing]="attributing()" [unattributed]="unattributed()" [versionsOpen]="versionsOpen()" (versions)="versionsOpen.set(true)" (attribute)="attribute()"
+          (openPage)="openPage()" (keepAgain)="keepAgain()" />
       }
       @if (versionsOpen() && opened(); as id) {
         <vv-canon-versions [workId]="workId()" [document]="id" (closed)="versionsOpen.set(false)" (restored)="restored()" />
       } @else {
-      <vv-canon-finder [query]="query()" [count]="resultCount()" (asked)="ask($event)" (cleared)="clear()" />
+      <vv-canon-finder [query]="query()" [count]="resultCount()" [kind]="kind()" [speakers]="speakers()" (asked)="ask($event)" (cleared)="clear()" />
+      @for (note of notes(); track note) { <p class="vv-meta note" role="status">{{ note }}</p> }
       @if (query(); as asked) {
         <vv-canon-results [search]="results.hasValue() ? results.value() : null" [failed]="!!results.error()" (open)="openLine($event)" />
+      } @else if (pictures().length) {
+        <div class="picture">@for (address of pictures(); track address) { <img [src]="address" [alt]="heading()" /> }</div>
       } @else if (document.hasValue()) {
-        <vv-canon-reader [view]="document.value()" [focus]="focus()" [saveFailed]="saveFailed()"
-          [attributeMessage]="attributeMessage()" (confirm)="confirm($event)" (dismiss)="dismiss($event)" />
+        <vv-canon-reader [view]="document.value()" [workId]="workId()" [cite]="citeName()" [focus]="focus()" [saveFailed]="saveFailed()"
+          [attributeMessage]="attributeMessage()" (confirm)="confirm($event)" (dismiss)="dismiss($event)" (acted)="lineAction($event)" />
       } @else if (document.error()) {
         <p class="message" role="status">{{ copy.failed }}</p>
       } @else {
@@ -41,4 +36,14 @@
       }
     }
   </section>
+  @if (isThing() && detail() && document.hasValue()) {
+    <vv-material-used [workId]="workId()" [view]="document.value()" [revision]="revisions()" (openUse)="openUse($event)"
+      (join)="join($event.name, $event.element)" (removed)="removed($event)" (closed)="detail.set(false)" />
+  }
 </main>
+@if (adding()) {
+  <vv-material-add [workId]="workId()" (added)="added($event)" (closed)="adding.set(false)" />
+}
+@if (gone(); as done) {
+  <vv-toast [text]="done.text" [action]="done.undo ? material.undo : null" (acted)="takeBack()" />
+}

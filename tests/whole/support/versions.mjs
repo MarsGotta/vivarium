@@ -254,9 +254,9 @@ export function versionsHelpers() {
     rows() {
       return items().map(rowOf);
     },
-    // Presses the row whose primary text is `primary`, as an author clicking it would.
+    // Presses the row whose primary text is `primary`, or the row at that place, as an author clicking it would.
     clickRow(primary) {
-      const item = items().find((candidate) => rowOf(candidate).primary === primary);
+      const item = typeof primary === 'number' ? items()[primary] : items().find((candidate) => rowOf(candidate).primary === primary);
       if (!item) throw new Error(`the panel lists no row "${primary}": ${items().map((i) => rowOf(i).primary).join(' | ')}`);
       const surface = (item.shadowRoot && item.shadowRoot.querySelector('[part="item"]')) || item;
       const r = surface.getBoundingClientRect();

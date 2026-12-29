@@ -1,0 +1,52 @@
+@if (view(); as state) {
+  <div class="state" role="status" [attr.data-quiet]="state.quiet ? '' : null">
+    <ki-icon [name]="state.icon" aria-hidden="true" />
+    <div class="said">
+      <b>{{ state.title }}</b>
+      <small>{{ state.detail }}</small>
+      @if (progress(); as done) {
+        <ki-progress size="sm" [value]="done.done" [max]="done.total || 1" [label]="copy.connectFlow.uploading" />
+      }
+      <small role="alert" [hidden]="!moveFailed()">{{ copy.state.moveFailed }}</small>
+    </div>
+    @if (state.wayOut === null || state.wayOut === 'retry' || state.wayOut === 'goOn') {
+      <ki-button variant="secondary" size="sm" [loading]="cloud.status().state.type === 'catchingUp'" (click)="cloud.catchUp()">{{ state.wayOut === 'goOn' ? copy.bring.resume : state.wayOut === 'retry' ? copy.state.retry : copy.catchUp }}</ki-button>
+    }
+    @if (cloud.connected() && !cloud.status().cut) {
+      <ki-icon-button id="cloud-more" variant="quaternary" size="sm" [label]="copy.more" aria-haspopup="menu"><ki-icon name="ellipsis" /></ki-icon-button>
+      <ki-menu anchor="cloud-more" placement="bottom-end" [label]="copy.more" (ki-select)="selected($event)">
+        <ki-menu-group [label]="account()">
+          <ki-menu-item value="sends">{{ copy.sends.title }}</ki-menu-item>
+          @if (cloud.status().github) { <ki-menu-item value="view">{{ copy.viewCopy }}</ki-menu-item> }
+          <ki-menu-item value="change">{{ copy.change }}</ki-menu-item>
+        </ki-menu-group>
+        <ki-divider />
+        <ki-menu-item value="disconnect">{{ copy.disconnect }}</ki-menu-item>
+      </ki-menu>
+    }
+    <div class="outs">
+        @switch (state.wayOut) {
+          @case ('signIn') { <ki-button variant="primary" size="sm" (click)="wayOut('signIn')">{{ copy.state.enter }}</ki-button> }
+          @case ('gone') {
+            <ki-button variant="secondary" size="sm" (click)="wayOut('gone')">{{ copy.state.another }}</ki-button>
+            <ki-button variant="quaternary" size="sm" (click)="wayOut('find')">{{ copy.state.find }}</ki-button>
+          }
+          @case ('icloud') {
+            <ki-button variant="primary" size="sm" [loading]="busy()" (click)="move(false)">{{ copy.state.move }}</ki-button>
+            <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="move(true)">{{ copy.state.choose }}</ki-button>
+          }
+        }
+    </div>
+  </div>
+}
+@for (big of leftOut(); track big.title) {
+  <div class="state" data-quiet>
+    <ki-icon name="file-x" aria-hidden="true" />
+    <div class="said">
+      <b>{{ big.title }}</b>
+      @for (file of big.files; track file.path) {
+        <small>{{ file.why }} <ki-button variant="ghost" size="xs" (click)="reveal(file.path)">{{ copy.reveal }}</ki-button></small>
+      }
+    </div>
+  </div>
+}

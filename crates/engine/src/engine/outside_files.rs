@@ -1,6 +1,7 @@
 //! Watches every text of the open work for what other programs do to it, keeps versions of it, follows a text that changed place, and
 //! tells the app once. The open part is reloaded by its own watcher, which does not wait.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, Weak};
@@ -20,11 +21,12 @@ use crate::decisions::PlaceKind;
 use crate::error::EngineError;
 use crate::index::HealthFinding;
 pub(super) use crate::outside_files::Watched;
-use crate::outside_files::{FirstLook, OutsideFile, OutsideNotice, Turned};
+use crate::outside_files::{OutsideFile, OutsideNotice, Turned};
 use crate::payload::TreeEdit;
 use crate::roots;
 use crate::store::{self, Directory, Moment, Texts};
 use crate::tree;
+use crate::trouble_log::{Level, Line, note};
 
 /// How often the folder is looked at.
 const LOOK: Duration = Duration::from_secs(1);
@@ -102,6 +104,9 @@ fn watch(
         if turned.is_empty() {
             continue;
         }
+        let count = u32::try_from(turned.len()).unwrap_or(u32::MAX);
+        let line = Line::new("files", "changed-outside").id("work", &work.work_id);
+        note(Level::Info, line.num("files", count));
         let notice = settle(&state, (recording, events), now, &work, turned);
         if notice.is_some_and(|notice| events.send(EngineEvent::OutsideFiles(notice)).is_err()) {
             return;
@@ -112,10 +117,9 @@ fn watch(
 /// Looks at the folder, without holding the engine while it does, and says what is ready to be told.
 fn look(state: &Mutex<State>, work: &Work) -> Vec<Turned> {
     let now = store::texts_now(&work.work);
-    let first = work.fresh.then(|| FirstLook {
-        now: now.clone(),
-        kept: store::texts_in_versions(work.space.path(), &work.work_id),
-    });
+    let first = work
+        .fresh
+        .then(|| store::texts_in_versions(work.space.path(), &work.work_id));
     lock(state).outside_files(&work.work_id, &now, first)
 }
 
@@ -161,15 +165,45 @@ fn keep_together(
         return keeps;
     };
     let mut files: Vec<(PathBuf, Option<Vec<u8>>)> = Vec::new();
-    for one in turned {
+    for one in turned.iter().filter(|one| !has_its_version(work, one)) {
         files.extend(one.was.clone().map(|was| (was, None)));
         files.push((one.path.clone(), one.after.clone()));
     }
-    let recorded = store::record_together(work.space.path(), &work.work, &files, OUTSIDE, &now());
-    if recorded.is_some() {
+    let record = |files: &[_], subject| {
+        store::record_together(work.space.path(), &work.work, files, subject, &now()).is_some()
+    };
+    let theirs = record(&files, OUTSIDE);
+    // What Vivarium did since is what the last version says.
+    let since = record(&as_they_are(&work.work, turned), store::AUTOMATIC);
+    if theirs || since {
         let _ = events.send(EngineEvent::VersionsChanged);
     }
     keeps
+}
+
+/// Whether what another program left in a text that Vivarium changed since is in a version already, or was nothing to keep.
+fn has_its_version(work: &Work, one: &Turned) -> bool {
+    let Some(theirs) = &one.after else {
+        return one.overtaken;
+    };
+    let place = format!("{}/{}", work.work_id, one.path.display());
+    one.overtaken
+        && store::text_known(work.space.path(), "HEAD", &[&place], &store::hash(theirs)).is_some()
+}
+
+/// What the texts that Vivarium changed since hold now, or none for the ones it removed.
+fn as_they_are(work: &Directory, turned: &[Turned]) -> Vec<(PathBuf, Option<Vec<u8>>)> {
+    turned
+        .iter()
+        .filter(|one| one.overtaken)
+        .flat_map(|one| one.was.iter().chain([&one.path]))
+        .filter_map(|path| {
+            let there = store::text_stamp(&work.path().join(path)).is_some();
+            let bytes = work.read(path).ok();
+            // One that is there and cannot be read now says nothing.
+            (bytes.is_some() == there).then(|| (path.clone(), bytes))
+        })
+        .collect()
 }
 
 /// When the last of the texts changed, in seconds since 1970.
@@ -188,13 +222,17 @@ fn last_change(work: &Directory, files: &[OutsideFile]) -> u32 {
 }
 
 /// The changes as the app tells them, leaving out the files that are no text of the author's: what a folder says of itself, and the
-/// ones that only say where another is.
+/// ones that only say where another is. Neither is one that Vivarium removed or made again since: there is nothing of it to look at.
 fn told(work: &Directory, state: &mut State, turned: Vec<Turned>) -> Vec<OutsideFile> {
     let Some(watched) = &mut state.outside else {
         return Vec::new();
     };
     let mut files = Vec::new();
-    for one in turned {
+    let undone = |one: &Turned| {
+        let there = store::text_stamp(&work.path().join(&one.path)).is_some();
+        one.overtaken && there != one.after.is_some()
+    };
+    for one in turned.into_iter().filter(|one| !undone(one)) {
         let text = one.after.as_ref().or(one.before.as_ref());
         let source = String::from_utf8_lossy(text.map_or(&[][..], Vec::as_slice)).into_owned();
         let header = RootHeader::read(split(&source).front);
@@ -245,12 +283,13 @@ impl State {
         })
     }
 
-    /// Takes in a look at the folder of `work_id`, and what Vivarium did meanwhile.
+    /// Takes in a look at the folder of `work_id`, and what Vivarium did meanwhile. `first` is what the last version has of it, at the
+    /// first look.
     fn outside_files(
         &mut self,
         work_id: &str,
         now: &Texts,
-        first: Option<FirstLook>,
+        first: Option<Option<BTreeMap<PathBuf, Vec<u8>>>>,
     ) -> Vec<Turned> {
         let done = self.store.own_since();
         let writing = self.store.typed_within(WRITING);
@@ -261,12 +300,14 @@ impl State {
         else {
             return Vec::new();
         };
+        // What Vivarium wrote since the folder was looked at makes that look old: the next one compares.
+        let old = !done.is_empty();
         watched.did(done);
-        match first {
-            Some(first) if watched.is_new() => {
-                watched.begin(first, |path, bytes| store.wrote_these(path, bytes));
+        if !old {
+            if let Some(kept) = first.filter(|_| watched.is_new()) {
+                watched.begin(kept, |path, bytes| store.wrote_these(path, bytes));
             }
-            _ => watched.compare(now),
+            watched.compare(now);
         }
         watched.settled(writing)
     }
@@ -363,7 +404,7 @@ impl Engine {
         let (before, now) = (text(before)?, text(now)?);
         let header = RootHeader::read(split(&now).front);
         let type_id = header.as_ref().and_then(|header| header.text("type"));
-        let kinds = self.root_types_for(&work);
+        let kinds = &self.root_types_for(&work);
         let kind = kinds.iter().find(|kind| Some(kind.id.as_str()) == type_id);
         let label = |key: &str| {
             kind.and_then(|kind| kind.fields.iter().find(|field| field.key == key))

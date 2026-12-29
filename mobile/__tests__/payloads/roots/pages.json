@@ -1,0 +1,758 @@
+{
+ "properties": {
+  "revision": "a2e795e768b48f5d0ab379f3c678ad99b5de21fa48738cc998bebf2532a537bf",
+  "properties": [
+   {
+    "name": "Edad",
+    "holds": "text",
+    "values": [
+     {
+      "words": [
+       "19 años"
+      ],
+      "since": null,
+      "source": null,
+      "of": null,
+      "who": null,
+      "understood": null,
+      "planned": null,
+      "believes": null,
+      "branch": null
+     }
+    ],
+    "options": []
+   },
+   {
+    "name": "Papel",
+    "holds": "text",
+    "values": [
+     {
+      "words": [
+       "Protagonista; narra los capítulos pares"
+      ],
+      "since": null,
+      "source": null,
+      "of": null,
+      "who": null,
+      "understood": null,
+      "planned": null,
+      "believes": null,
+      "branch": null
+     }
+    ],
+    "options": []
+   },
+   {
+    "name": "Qué quiere",
+    "holds": "text",
+    "values": [
+     {
+      "words": [
+       "Que nadie lea las cartas."
+      ],
+      "since": null,
+      "source": null,
+      "of": null,
+      "who": null,
+      "understood": null,
+      "planned": null,
+      "believes": null,
+      "branch": null
+     }
+    ],
+    "options": []
+   },
+   {
+    "name": "Qué esconde",
+    "holds": "text",
+    "values": [
+     {
+      "words": [
+       "Que el puerto tenga razón sobre ella."
+      ],
+      "since": null,
+      "source": null,
+      "of": null,
+      "who": null,
+      "understood": null,
+      "planned": null,
+      "believes": null,
+      "branch": null
+     }
+    ],
+    "options": []
+   }
+  ],
+  "connections": [],
+  "label": [],
+  "unread": [],
+  "template": "Character",
+  "unknownTemplate": false
+ },
+ "page": {
+  "description": "",
+  "sources": [],
+  "incoming": [],
+  "linkedFrom": [
+   {
+    "from": "roots/relationships/nora-e-iris.md",
+    "property": "Entre"
+   },
+   {
+    "from": "roots/relationships/nora-y-marta.md",
+    "property": "Entre"
+   }
+  ],
+  "knows": [
+   {
+    "from": "roots/secrets/quien-escribio-las-cartas.md",
+    "values": [
+     {
+      "words": [
+       "knows"
+      ],
+      "since": "../../branches/ep2-the-crier/ch-03-nora/part-1.md",
+      "source": null,
+      "of": null,
+      "who": "../characters/nora.md",
+      "understood": null,
+      "planned": null,
+      "believes": null,
+      "branch": null
+     }
+    ]
+   }
+  ]
+ },
+ "used": [
+  {
+   "name": "Cuándo",
+   "holds": "moment"
+  },
+  {
+   "name": "Cómo debería cerrarse",
+   "holds": "text"
+  },
+  {
+   "name": "Dónde está",
+   "holds": "text"
+  },
+  {
+   "name": "Edad",
+   "holds": "text"
+  },
+  {
+   "name": "Entre",
+   "holds": "root"
+  },
+  {
+   "name": "Estado",
+   "holds": "text"
+  },
+  {
+   "name": "Papel",
+   "holds": "text"
+  },
+  {
+   "name": "Quién lo sabe",
+   "holds": "who-knows"
+  },
+  {
+   "name": "Quién lo tiene",
+   "holds": "text"
+  },
+  {
+   "name": "Qué esconde",
+   "holds": "text"
+  },
+  {
+   "name": "Qué promete",
+   "holds": "text"
+  },
+  {
+   "name": "Qué quiere",
+   "holds": "text"
+  },
+  {
+   "name": "Se planta",
+   "holds": "moment"
+  }
+ ],
+ "templates": [
+  {
+   "id": "Character",
+   "title": "Personaje",
+   "group": "Personajes",
+   "icon": "user",
+   "properties": [
+    {
+     "name": "Qué quiere",
+     "holds": "text",
+     "help": "Lo que persigue, y por qué",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": true
+    },
+    {
+     "name": "Qué se juega",
+     "holds": "text",
+     "help": "Qué pierde si no lo consigue",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": false
+    },
+    {
+     "name": "Qué esconde",
+     "holds": "root",
+     "help": "Un secreto suyo",
+     "accepts": [
+      "Secret"
+     ],
+     "options": [],
+     "howMany": "many",
+     "shownAtCreation": true
+    },
+    {
+     "name": "Papel",
+     "holds": "text",
+     "help": "Qué hace en la historia",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": false
+    },
+    {
+     "name": "Edad",
+     "holds": "text",
+     "help": "Años, curso, nacimiento",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": true
+    },
+    {
+     "name": "Cómo es",
+     "holds": "text",
+     "help": "Rasgos que no deben cambiar: pelo, altura, una cicatriz",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": true
+    },
+    {
+     "name": "Siempre y nunca",
+     "holds": "list",
+     "help": "«Nunca lleva paraguas.» «Siempre llega antes.»",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": false
+    },
+    {
+     "name": "Cómo habla",
+     "holds": "text",
+     "help": "Palabras suyas, y las que nunca diría",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": true
+    },
+    {
+     "name": "Dónde vive",
+     "holds": "root",
+     "help": "Su casa, su cuarto",
+     "accepts": [
+      "Place"
+     ],
+     "options": [],
+     "howMany": "one",
+     "shownAtCreation": false
+    }
+   ],
+   "uses": 5,
+   "shipped": true,
+   "changed": false
+  },
+  {
+   "id": "Place",
+   "title": "Lugar",
+   "group": "Lugares",
+   "icon": "map-pin",
+   "properties": [
+    {
+     "name": "Dónde está",
+     "holds": "text",
+     "help": "Barrio, ciudad, a cuánto de los demás lugares",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": true
+    },
+    {
+     "name": "Cómo se siente estar ahí",
+     "holds": "text",
+     "help": "Luz, olor, ruido. Lo que notaría alguien al entrar",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": true
+    },
+    {
+     "name": "Cómo es por dentro",
+     "holds": "text",
+     "help": "Puertas, pisos, qué queda a la izquierda",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": true
+    },
+    {
+     "name": "Qué permite o impide",
+     "holds": "text",
+     "help": "«Desde la cocina se oye todo.»",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": true
+    },
+    {
+     "name": "Quién va",
+     "holds": "root",
+     "help": "Quién suele estar",
+     "accepts": [
+      "Character"
+     ],
+     "options": [],
+     "howMany": "many",
+     "shownAtCreation": true
+    },
+    {
+     "name": "Qué significa",
+     "holds": "text-per-root",
+     "help": "Qué es para cada uno",
+     "accepts": [
+      "Character"
+     ],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": false
+    },
+    {
+     "name": "Qué ha pasado aquí",
+     "holds": "list",
+     "help": "Escenas y hechos",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": false
+    }
+   ],
+   "uses": 5,
+   "shipped": true,
+   "changed": false
+  },
+  {
+   "id": "Object",
+   "title": "Objeto",
+   "group": "Objetos",
+   "icon": "package",
+   "properties": [
+    {
+     "name": "Cómo es",
+     "holds": "text",
+     "help": "Color, tamaño, una marca que lo distinga",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": true
+    },
+    {
+     "name": "Quién lo tiene",
+     "holds": "root",
+     "help": "Quién lo lleva ahora",
+     "accepts": [
+      "Character"
+     ],
+     "options": [],
+     "howMany": "one",
+     "shownAtCreation": true
+    },
+    {
+     "name": "Dónde está",
+     "holds": "root",
+     "help": "Si no lo lleva nadie",
+     "accepts": [
+      "Place"
+     ],
+     "options": [],
+     "howMany": "one",
+     "shownAtCreation": false
+    },
+    {
+     "name": "Para qué está",
+     "holds": "text",
+     "help": "Qué hace en la historia",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": true
+    },
+    {
+     "name": "Qué significa",
+     "holds": "text",
+     "help": "Qué quiere decir cada vez que sale",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": true
+    }
+   ],
+   "uses": 2,
+   "shipped": true,
+   "changed": false
+  },
+  {
+   "id": "Relationship",
+   "title": "Relación",
+   "group": "Relaciones",
+   "icon": "link-2",
+   "properties": [
+    {
+     "name": "Entre",
+     "holds": "root",
+     "help": "Las raíces que une",
+     "accepts": [],
+     "options": [],
+     "howMany": "two",
+     "shownAtCreation": true
+    },
+    {
+     "name": "Lo que siente",
+     "holds": "text-per-root",
+     "help": "Cómo la vive cada una",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": true
+    },
+    {
+     "name": "Cómo lo nombra",
+     "holds": "text-per-root",
+     "help": "Qué palabra usa cada una",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": true
+    },
+    {
+     "name": "Su frontera",
+     "holds": "text-per-root",
+     "help": "Lo que no va a permitir",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": false
+    },
+    {
+     "name": "Qué se callan",
+     "holds": "text",
+     "help": "Lo que ninguna dice",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": true
+    },
+    {
+     "name": "Cómo se tratan",
+     "holds": "text",
+     "help": "A solas y con gente",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": false
+    }
+   ],
+   "uses": 2,
+   "shipped": true,
+   "changed": false
+  },
+  {
+   "id": "Secret",
+   "title": "Secreto",
+   "group": "Secretos",
+   "icon": "lock",
+   "properties": [
+    {
+     "name": "Quién lo sabe",
+     "holds": "who-knows",
+     "help": "Quién, y desde qué parte",
+     "accepts": [
+      "Character"
+     ],
+     "options": [],
+     "howMany": "many",
+     "shownAtCreation": true
+    },
+    {
+     "name": "Qué pasa si se sabe",
+     "holds": "text",
+     "help": "Lo que rompe",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": true
+    },
+    {
+     "name": "Pistas",
+     "holds": "list",
+     "help": "Lo que ya has dejado caer",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": false
+    }
+   ],
+   "uses": 1,
+   "shipped": true,
+   "changed": false
+  },
+  {
+   "id": "Event",
+   "title": "Evento",
+   "group": "Eventos",
+   "icon": "calendar",
+   "properties": [
+    {
+     "name": "Cuándo",
+     "holds": "moment",
+     "help": "Un día o una parte",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": true
+    },
+    {
+     "name": "Dónde",
+     "holds": "root",
+     "help": "El sitio",
+     "accepts": [
+      "Place"
+     ],
+     "options": [],
+     "howMany": "one",
+     "shownAtCreation": true
+    },
+    {
+     "name": "Quién estaba",
+     "holds": "root",
+     "help": "Quién lo vio",
+     "accepts": [
+      "Character"
+     ],
+     "options": [],
+     "howMany": "many",
+     "shownAtCreation": true
+    },
+    {
+     "name": "Qué cambia después",
+     "holds": "text",
+     "help": "Lo que ya no puede ser igual",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": true
+    }
+   ],
+   "uses": 2,
+   "shipped": true,
+   "changed": false
+  },
+  {
+   "id": "Thread",
+   "title": "Hilo",
+   "group": "Hilos y arcos",
+   "icon": "git-branch",
+   "properties": [
+    {
+     "name": "Qué promete",
+     "holds": "text",
+     "help": "La pregunta que abre",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": true
+    },
+    {
+     "name": "Se planta",
+     "holds": "moment",
+     "help": "Dónde empieza",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": true
+    },
+    {
+     "name": "Se cumple",
+     "holds": "moment",
+     "help": "Dónde se contesta",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": true
+    },
+    {
+     "name": "Quién lo lleva",
+     "holds": "root",
+     "help": "De quién es",
+     "accepts": [
+      "Character"
+     ],
+     "options": [],
+     "howMany": "many",
+     "shownAtCreation": true
+    }
+   ],
+   "uses": 2,
+   "shipped": true,
+   "changed": false
+  },
+  {
+   "id": "Group",
+   "title": "Colectivo",
+   "group": "Colectivos",
+   "icon": "users",
+   "properties": [
+    {
+     "name": "Quién está",
+     "holds": "root",
+     "help": "Una familia, un equipo, un pueblo",
+     "accepts": [
+      "Character"
+     ],
+     "options": [],
+     "howMany": "many",
+     "shownAtCreation": true
+    },
+    {
+     "name": "Qué les une",
+     "holds": "text",
+     "help": "Lo que tienen en común",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": true
+    },
+    {
+     "name": "Qué quiere",
+     "holds": "text",
+     "help": "Lo que persigue junto",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": true
+    },
+    {
+     "name": "Sus normas",
+     "holds": "list",
+     "help": "Lo que se hace y lo que no",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": false
+    }
+   ],
+   "uses": 0,
+   "shipped": true,
+   "changed": false
+  },
+  {
+   "id": "Reference",
+   "title": "Referencia",
+   "group": "Referencias",
+   "icon": "book-open",
+   "properties": [
+    {
+     "name": "De dónde sale",
+     "holds": "text",
+     "help": "Libro y página, dirección o persona",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": true
+    },
+    {
+     "name": "Para qué te sirve",
+     "holds": "text",
+     "help": "Qué te da para la obra",
+     "accepts": [],
+     "options": [],
+     "howMany": null,
+     "shownAtCreation": true
+    }
+   ],
+   "uses": 0,
+   "shipped": true,
+   "changed": false
+  }
+ ],
+ "species": {
+  "id": "long-form-narrative",
+  "title": "Narrativa larga",
+  "levels": [
+   {
+    "id": "episode",
+    "singular": "Episodio",
+    "plural": "episodios",
+    "gender": "masculine",
+    "numbered": true
+   },
+   {
+    "id": "eve",
+    "singular": "Víspera",
+    "plural": "vísperas",
+    "gender": "feminine",
+    "numbered": false
+   },
+   {
+    "id": "chapter",
+    "singular": "Capítulo",
+    "plural": "capítulos",
+    "gender": "masculine",
+    "numbered": true
+   },
+   {
+    "id": "part",
+    "singular": "Parte",
+    "plural": "partes",
+    "gender": "feminine",
+    "numbered": true
+   }
+  ],
+  "numbers": "3.2",
+  "outlineName": "Escaleta",
+  "materialName": "Material",
+  "released": "installments",
+  "firmAt": "publish",
+  "goesOut": "text",
+  "dash": "dialogue",
+  "zeed": [
+   "La pregunta",
+   "Quién la lleva",
+   "Lo que se guarda para el final"
+  ],
+  "tone": [
+   "Distancia",
+   "Lo dicho y lo callado",
+   "Ritmo",
+   "Humor"
+  ],
+  "readings": [
+   "Historia",
+   "Escritura",
+   "Corrección"
+  ],
+  "own": false
+ }
+}

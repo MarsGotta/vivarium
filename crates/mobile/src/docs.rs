@@ -145,6 +145,8 @@ pub(crate) fn open_guide(space: &Space) -> Result<PartView, MobileError> {
         status: "none".to_owned(),
         locked: false,
         reopened: false,
+        narrator: None,
+        published_on: None,
         blocks_json: json(&view.blocks)?,
         words,
         reading_minutes: words.div_ceil(200).max(1),

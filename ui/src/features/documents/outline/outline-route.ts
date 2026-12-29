@@ -6,6 +6,7 @@ import { stationTip } from '../../../rules/outline-edit';
 import { type Shape, capitalized, reached, shapeOf, stateWord, stopDay, visibleLines } from '../../../rules/outline-views';
 import { Tip } from '../../../shared/tip';
 import { OutlineViewsStore } from '../../../state/outline-views.store';
+import { WorkStore } from '../../../state/work.store';
 import { gridColumns, selectedStation } from './outline-shared';
 
 /** The three shapes of the legend, in the order of the kit's state words. */
@@ -22,6 +23,7 @@ const SHAPES: readonly Shape[] = ['pub', 'bor', 'no'];
   encapsulation: ViewEncapsulation.None,
   imports: [KiIcon, Tip],
   template: `
+    @if (narrative()) {
     <div class="de-card-head">
       <h2 class="vv-doc-h2">{{ copy.recorrido }}</h2>
       <div class="de-legend">
@@ -41,6 +43,7 @@ const SHAPES: readonly Shape[] = ['pub', 'bor', 'no'];
         }
       </div>
     </div>
+    }
     <div class="de-grid de-stops" [style.grid-template-columns]="columns()">
       <div class="de-lbl"><b>{{ plural() }}</b>{{ outline().axisHint }}</div>
       @for (station of outline().stations; track station.id; let at = $index; let last = $last) {
@@ -48,12 +51,12 @@ const SHAPES: readonly Shape[] = ['pub', 'bor', 'no'];
           [attr.data-l]="at > 0 && at <= reached() ? 'on' : 'off'" [attr.data-r]="at < reached() ? 'on' : 'off'"
           [attr.data-station]="station.id" [attr.aria-label]="label(station)" [attr.aria-pressed]="selected()?.id === station.id"
           [vvTip]="tips()[at] ?? null" (click)="open(station)">
-          @if (outline().here === at) {
+          @if (narrative() && outline().here === at) {
             <span class="de-here">{{ copy.here }}</span>
           }
           <span class="de-dot" [attr.data-st]="shape(station)">{{ station.number ?? at + 1 }}</span>
           <span class="de-ename">{{ station.name }}</span>
-          <span class="de-edate">{{ day(station) }}</span>
+          @if (narrative()) { <span class="de-edate">{{ day(station) }}</span> }
         </button>
       }
     </div>
@@ -67,6 +70,7 @@ export class OutlineRoute {
   protected readonly copy = es.outlineViews;
   protected readonly shapes = SHAPES;
   private readonly views = inject(OutlineViewsStore);
+  protected readonly narrative = inject(WorkStore).narrative;
   protected readonly columns = computed(() => gridColumns(this.outline()));
   protected readonly reached = computed(() => reached(this.outline()));
   protected readonly selected = computed(() => selectedStation(this.outline(), this.views.station(this.workId())));

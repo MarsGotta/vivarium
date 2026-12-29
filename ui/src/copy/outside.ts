@@ -1,6 +1,7 @@
 // What the author reads when another program changed her files (E16, CambiosFuera). Re-exported by `es.ts`: every string is read
 // as `es.outside.<key>` and `es.outsideFiles.<key>`.
 import type { ByGender } from './gender';
+import { say } from './words';
 
 export const outsideCopy = {
   /** The only case that asks: she has text unsaved in the file the other program changed. «La» is the version. */
@@ -71,7 +72,7 @@ export const outsideCopy = {
     /** What a text of the work is, when its kind has no word of its own in the kit. */
     nouns: { root: 'raíz', document: 'documento', entry: 'entrada', file: 'archivo' },
     /** The fields of a part's header, in words; any other is `otherField`. */
-    fields: { title: 'Título', description: 'Resumen', tags: 'Etiquetas', 'x-vivarium-planned': 'Día previsto', 'x-vivarium-day': 'Fecha en la historia' },
+    fields: { title: 'Título', description: 'Resumen', tags: 'Etiquetas', 'x-vivarium-planned': 'Día previsto', get 'x-vivarium-day'() { return say('Fecha en [=story:el|la] {=story}'); } },
     otherField: 'Otro dato',
     /** The documents of the work as a sentence names them; one with a name of the author's own goes between quotes. */
     documents: { zeed: 'la Semilla', tone: 'el Tono', outline: 'la Escaleta', whereWeAre: '«Dónde estamos»' },

@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, resource, signal } from '@angular/core';
-import { KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { PresenceScope, TogetherPart, TogetherScene } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import { chaptersOf, episodeDots, type Presence, sceneTally, spokenList } from '../../rules/connections';
+import { approvedWord } from '../../rules/phrases';
 import { RootStore } from '../../state/root.store';
 import { PresenceCheck } from '../presence';
 import { type SaidChoice } from './root-scene-detail';
@@ -35,13 +35,14 @@ function latestThree(newest: readonly LatestScene[], parents: ReadonlyMap<string
 @Component({
   selector: 'vv-root-together',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, PresenceCheck, TogetherLatest, TogetherList, Wait],
+  imports: [PresenceCheck, TogetherLatest, TogetherList, Wait],
   templateUrl: './root-together.html',
   styleUrl: './root-together.css',
 })
 export class RootTogether {
   private readonly work = inject(WorkStore);
   protected readonly copy = es.together;
+  protected readonly stripLabel = computed(() => (this.work.work()?.installments === false ? this.copy.stripLabelTogether : this.copy.stripLabel));
   private readonly engine = inject(Engine);
   protected readonly roots = inject(RootStore);
   /** Asked only for a relationship, once its work and root are open. */
@@ -73,9 +74,9 @@ export class RootTogether {
   private readonly nodes = computed(() => this.work.work()?.nodes ?? []);
   protected readonly episodes = computed(() => episodeDots(this.nodes(), new Set((this.data()?.parts ?? []).map((part) => part.branchId))));
   protected readonly latest = computed<LatestScene[]>(() => {
-    const published = new Map(this.nodes().map((node) => [node.id, node.status === 'published'] as const));
+    const nodes = new Map(this.nodes().map((node) => [node.id, node] as const));
     const rows = (this.data()?.parts ?? []).flatMap((part) => part.scenes.map((scene) => ({
-      key: `${part.branchId}-${scene.number}`, part, scene, published: published.get(part.branchId) === true,
+      key: `${part.branchId}-${scene.number}`, part, scene, published: nodes.get(part.branchId)?.firm === true, approved: approvedWord(nodes.get(part.branchId)),
     })));
     const counted = rows.filter((row) => !row.scene.setAside).reverse();
     // The scenes of the chapters the strip draws come first; a plan's or an eve's only when the chapters hold fewer than three.
@@ -119,11 +120,6 @@ export class RootTogether {
     return view ? { kind: 'relation', root: view.summary.id } : null;
   });
   protected readonly shown = computed(() => Boolean(this.roots.type()?.relation) && !this.roots.draft());
-
-  protected readonly empty = computed(() => {
-    const [first, second] = this.data()?.members ?? [];
-    return fill(this.copy.empty, { first: first?.name ?? '', second: second?.name ?? '' });
-  });
 
   /**
    * «38 escenas en 14 capítulos», in the unit the strip draws: the scenes in its chapters and how many chapters hold them, the dots
@@ -174,14 +170,6 @@ export class RootTogether {
 
   protected open(scene: TogetherScene): void {
     void this.work.openMentionBranch(scene.row);
-  }
-
-  protected memberLabel(name: string): string {
-    return fill(es.mentions.openNamed, { name });
-  }
-
-  protected openMember(id: string): void {
-    void this.work.openMentionRoot(id);
   }
 
   /** The canon, with the lines of the pair's first person: the scenes of before, which the work keeps there and never lists as links. */

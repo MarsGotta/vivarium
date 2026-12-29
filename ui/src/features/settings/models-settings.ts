@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject, output } from '@angular/core';
-import { KiOption, KiSelect, KiSwitch } from '@kimen/angular';
+import { KiDivider, KiOption, KiOptionGroup, KiSelect, KiSwitch } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import type { Task, TaskRoute } from '../../engine/bindings';
-import { BY_DEFAULT, EFFORT_CHOICES, chosen, modelOptions, shown } from '../../rules/task-models';
+import type { Effort, Task, TaskRoute } from '../../engine/bindings';
+import { BY_DEFAULT, EFFORT_CHOICES, type ModelGroup, chosen, modelGroups, nameOf, routeEfforts, shown } from '../../rules/task-models';
 import { AgentModelsStore } from '../../state/agent-models.store';
+import { ModelListStore } from '../../state/model-list.store';
 import { SecondReadingStore } from '../../state/second-reading.store';
 import { HealthSettings } from './health-settings';
 import { Wait } from '../../shared/wait';
@@ -15,23 +16,24 @@ import { Wait } from '../../shared/wait';
 @Component({
   selector: 'vv-models-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HealthSettings, KiOption, KiSelect, KiSwitch, Wait],
+  imports: [HealthSettings, KiDivider, KiOption, KiOptionGroup, KiSelect, KiSwitch, Wait],
   templateUrl: './models-settings.html',
   styleUrl: './models-settings.css',
 })
 export class ModelsSettings {
   protected readonly models = inject(AgentModelsStore);
   protected readonly reading = inject(SecondReadingStore);
+  private readonly offered = inject(ModelListStore);
   protected readonly readingCopy = es.secondReading;
   protected readonly copy = es.settings;
   protected readonly tasks = es.taskModels;
-  protected readonly efforts = EFFORT_CHOICES;
   protected readonly byDefault = BY_DEFAULT;
   /** The health asks for the Connections section. */
   readonly connect = output();
 
   constructor() {
     this.models.refresh();
+    void this.offered.load();
     void this.reading.loadSetting();
   }
 
@@ -47,9 +49,10 @@ export class ModelsSettings {
     return fill(this.tasks.effort, { task: this.tasks.tasks[task] });
   }
 
-  /** The models a row offers: Claude and its aliases, Codex where it can run the task now, and what the file holds by hand. */
-  protected options(route: TaskRoute): string[] {
-    return modelOptions(route.away ? null : route.chosen.model, route.offers.includes('codex'));
+  /** What a row offers: each tool's models, Codex where it can run the task now, and what the file holds by hand. */
+  protected groups(route: TaskRoute): ModelGroup[] {
+    const held = route.away ? null : route.chosen.model;
+    return modelGroups(held, route.offers.includes('codex'), this.offered.list(), this.tasks.models);
   }
 
   /** What the model select holds: Claude while the Codex the file asks for is away, as the runs go. */
@@ -57,8 +60,13 @@ export class ModelsSettings {
     return route.away ? 'claude' : shown(route.chosen.model, route.default.model);
   }
 
+  protected efforts(route: TaskRoute): Effort[] {
+    return routeEfforts(route, this.offered.list());
+  }
+
+  /** What the effort select holds: «Predeterminado» for a model that takes none. */
   protected effortOf(route: TaskRoute): string {
-    return shown(route.chosen.effort, route.default.effort);
+    return this.efforts(route).length ? shown(route.chosen.effort, route.default.effort) : BY_DEFAULT;
   }
 
   /** «Predeterminado», with the model the task runs on when nothing is chosen. */
@@ -67,12 +75,12 @@ export class ModelsSettings {
   }
 
   protected defaultEffort(route: TaskRoute): string {
-    const effort = route.default.effort;
+    const effort = this.efforts(route).length ? route.default.effort : null;
     return effort ? fill(this.tasks.byDefaultWith, { value: this.tasks.efforts[effort] }) : this.tasks.byDefault;
   }
 
-  protected modelName(model: string): string {
-    return (this.tasks.models as Record<string, string>)[model] ?? model;
+  private modelName(model: string): string {
+    return nameOf(model, this.offered.list(), this.tasks.models);
   }
 
   protected chooseModel(route: TaskRoute, event: Event): void {

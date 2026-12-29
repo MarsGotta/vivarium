@@ -33,7 +33,7 @@ const NOTICE_MS = 10_000;
     @if (line(); as message) {
       <span class="hint" role="status">{{ message }}</span>
     }
-    <vv-toast [text]="saved() ? copy.done : null" icon="check" [action]="copy.reveal" (acted)="reveal()" />
+    <vv-toast [text]="saved()" icon="check" [action]="copy.reveal" (acted)="reveal()" />
   `,
   styles: `
     :host { display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 20px; }
@@ -54,7 +54,7 @@ export class OutputsSave {
   protected readonly copy = es.outputs;
   protected readonly failure = signal<string | null>(null);
   protected readonly line = signal<string | null>(null);
-  protected readonly saved = signal(false);
+  protected readonly saved = signal<string | null>(null);
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
@@ -65,7 +65,7 @@ export class OutputsSave {
     if (this.busy()) return;
     this.busy.set(true);
     this.line.set(null);
-    this.saved.set(false);
+    this.saved.set(null);
     const branch = this.branch();
     const outcome = outputsOutcome(branch, await this.store.saveOutputs(this.workId(), branch.id, ask));
     this.busy.set(false);
@@ -76,8 +76,8 @@ export class OutputsSave {
     clearTimeout(this.timer);
     this.failure.set(outcome.kind === 'failed' ? outcome.text : null);
     this.line.set(outcome.kind === 'line' ? outcome.text : null);
-    this.saved.set(outcome.kind === 'saved');
-    if (outcome.kind === 'saved') this.timer = setTimeout(() => this.saved.set(false), NOTICE_MS);
+    this.saved.set(outcome.kind === 'saved' ? outcome.text : null);
+    if (outcome.kind === 'saved') this.timer = setTimeout(() => this.saved.set(null), NOTICE_MS);
   }
 
   protected reveal(): void {

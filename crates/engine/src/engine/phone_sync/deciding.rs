@@ -6,13 +6,16 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 
-use vivarium_core::{compare_texts, join_texts};
+use vivarium_core::{Joined, Past, compare_texts, join_texts, later_base};
 
 use super::super::Engine;
 use super::matching::{At, Item};
 use super::{Inbox, inbox_file, is_text};
+use crate::roots;
 use crate::store::{self, Directory, Planned, hash};
-use crate::sync::{Agreed, Conflict, Found, LeftOut, Listing, Moved, left_its_place, moved_path};
+use crate::sync::{
+    Agreed, Conflict, Found, LeftOut, Listing, Moved, Snapshot, left_its_place, moved_path,
+};
 
 /// One thing the Mac does to its files.
 pub(super) enum Doing {
@@ -74,6 +77,8 @@ pub(super) struct Deciding<'a> {
     pub(super) renames: &'a [(String, String)],
     pub(super) mac: &'a BTreeMap<String, Found>,
     pub(super) listing: &'a Listing,
+    /// The phone's versions the Mac has not recorded, oldest first.
+    pub(super) snapshots: &'a [Snapshot],
     /// The texts of the files that are not where they were, by their hash, once one was looked for.
     pub(super) behind: &'a OnceCell<BTreeMap<String, Vec<u8>>>,
 }
@@ -313,6 +318,37 @@ impl Deciding<'_> {
         Ok(outcome)
     }
 
+    /// What the file said in the phone's versions, newest first.
+    fn phone_past(&self, path: &str) -> Vec<Past> {
+        let states = self.snapshots.iter().rev().flat_map(|taken| &taken.files);
+        states
+            .filter(|state| state.path == path)
+            .filter_map(|state| {
+                let hash = state.hash.as_ref()?;
+                let bytes = self.inbox.get(hash).ok()?;
+                Some((hash.clone(), String::from_utf8((*bytes).clone()).ok()?))
+            })
+            .collect()
+    }
+
+    /// The texts joined over a later version one of them already holds of the other's, when there is one: what reached a side
+    /// through the copy is not its own news.
+    fn over_later(
+        &self,
+        (mac, phone): (&str, &str),
+        base: &str,
+        [ours, theirs]: [&str; 2],
+        joined: Joined,
+    ) -> Joined {
+        let path = mac;
+        let mac = store::past_states(self.root, self.commit, mac);
+        let phone = self.phone_past(phone);
+        match later_base(base, [(theirs, &phone), (ours, &mac)]) {
+            Some((_, later)) => self::joined(path, Some(later), ours, theirs),
+            None => joined,
+        }
+    }
+
     /// Joins the text each wrote, or says what waits for the author.
     fn joined(
         &self,
@@ -345,9 +381,13 @@ impl Deciding<'_> {
                 String::from_utf8(bytes).ok().map(|text| (base, text))
             })
             .filter(|(_, text)| is_text(text.as_bytes()));
-        let joined = match &both {
-            Some((_, text)) => join_texts(text, ours, theirs),
-            None => compare_texts(ours, theirs),
+        let base_text = both.as_ref().map(|(_, text)| text.as_str());
+        let joined = joined(&mac.path, base_text, ours, theirs);
+        let joined = match base_text {
+            Some(text) if joined.whole().is_none() => {
+                self.over_later((&mac.path, &phone.path), text, [ours, theirs], joined)
+            }
+            _ => joined,
         };
         if let Some(whole) = joined.whole() {
             return Ok(Ok(Arc::new(whole.into_bytes())));
@@ -359,5 +399,18 @@ impl Deciding<'_> {
             conflict.base_hash = kept.is_ok().then(|| base.hash.clone());
         }
         Ok(Err(conflict))
+    }
+}
+
+/// Both sides of a text joined, a root's in one format.
+pub(super) fn joined(path: &str, base: Option<&str>, ours: &str, theirs: &str) -> Joined {
+    let [base, mine, other] = roots::alike(path, [base, Some(ours), Some(theirs)]);
+    let (ours, theirs) = (
+        mine.as_deref().unwrap_or(ours),
+        other.as_deref().unwrap_or(theirs),
+    );
+    match base {
+        Some(base) => join_texts(&base, ours, theirs),
+        None => compare_texts(ours, theirs),
     }
 }

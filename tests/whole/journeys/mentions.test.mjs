@@ -50,7 +50,7 @@ test('mentions-1 and mentions-2 · a name and alias open the root, while other w
   await openRootView(browser, 'Nora Vance');
   const mentions = await showMentions(browser, 'Nora Vance');
   // mentions-1: the chapter branch itself also contains the declared alias. Fix pass S49: each row names its part in short.
-  assert.equal(mentions.rows.filter((row) => row.includes('Capítulo 5')).length, 3);
+  assert.equal(mentions.rows.filter((row) => /^\s*(5 \(|Capítulo 5)/.test(row)).length, 3);
   assert.ok(!mentions.rows.some((row) => row.includes('Vance y Noral')));
 });
 
@@ -107,7 +107,7 @@ test('mentions-3 and mentions-6 · a dismissal survives a restart and cache rebu
   const remaining = await eventually(() => marks(browser), (items) => items.length === 3);
   assert.deepEqual(remaining, initial.filter((item) => item !== 'el papel'));
   const listed = await showMentions(browser, 'La nota');
-  assert.deepEqual(listed.rows.filter((row) => row.includes('Capítulo 5')).map((row) => row.trim().split('(II)')[1].trim()), ['El papel estaba seco.']);
+  assert.deepEqual(listed.rows.filter((row) => row.includes('5 (II)')).map((row) => row.trim().split('(II)')[1].trim()), ['El papel estaba seco.']);
   assert.ok(existsSync(path.join(space.space, INDEX)));
   await closeWork(browser);
   const tracked = git(space.space, 'ls-tree', '-r', '--name-only', 'HEAD').split('\n');
@@ -161,7 +161,7 @@ test('mentions-4 and mentions-5 · live typing adds the latest occurrence and it
   assert.equal(after.rows.length, before.rows.length + 1);
   // mentions-5: the episode's own prose counts, and its location is outside the chapters. Fix pass S45 and S49: the page says one
   // tally «N en 3 capítulos», and each row names its part in short so it never wraps.
-  assert.match(after.summary, /^por nombre y alias · \d+ en 3 capítulos y 1 plan$/, 'fix pass T3: the episode\'s own text is said apart');
+  assert.match(after.summary, /^\d+ en 3 capítulos y 1 plan$/, 'fix pass T3: the episode\'s own text is said apart');
   assert.match(after.rows[0], /6 \(III\).*Nora volvió\./s);
   await browser.execute(() => document.querySelector('.root-mentions a').click());
   await eventually(() => page(browser, 'editor'), (editor) => editor.title === 'Parte (III)');

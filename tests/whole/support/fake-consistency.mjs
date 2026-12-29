@@ -88,8 +88,8 @@ async function check() {
   if (cli === 'claude') log({ type: 'system', subtype: 'init', mcp_servers: [{ name: 'vivarium', status: 'connected' }] });
   const tools = await mcp('tools/list');
   assert.deepEqual(tools.tools.map(({ name }) => name).sort(),
-    ['begin_lens', 'list_branches', 'list_roots', 'list_scenes', 'list_skills', 'propose_comment', 'query_graph', 'read_branch', 'read_canon', 'read_character_functions', 'read_craft_metrics',
-      'read_decisions', 'read_knowledge', 'read_memory', 'read_more', 'read_notebook', 'read_preferences', 'read_root', 'read_scene', 'read_scene_checks', 'read_setups', 'read_skill', 'read_story_state', 'read_style', 'read_task_context', 'read_timeline', 'read_voice', 'read_where_we_are', 'read_work_document', 'search_canon', 'search_conversations', 'search_memory', 'search_work']);
+    ['begin_lens', 'list_branches', 'list_roots', 'list_scenes', 'list_skills', 'propose_comment', 'query_graph', 'read_branch', 'read_canon', 'read_character_functions', 'read_comments', 'read_craft_metrics',
+      'read_decisions', 'read_discoveries', 'read_knowledge', 'read_marks', 'read_memory', 'read_more', 'read_notebook', 'read_preferences', 'read_root', 'read_scene', 'read_scene_checks', 'read_setups', 'read_skill', 'read_story_state', 'read_style', 'read_task_context', 'read_timeline', 'read_tree', 'read_voice', 'read_where_we_are', 'read_work_document', 'search_canon', 'search_conversations', 'search_memory', 'search_work']);
   if (config.failure === 'hold' || (config.hold && cli === 'claude')) await untilReleased();
   const branch = prompt.match(/branch id "([^"]+)"/)[1];
   let uses = 0;
@@ -141,7 +141,9 @@ async function check() {
   const sceneKnowledge = JSON.parse(await call('read_knowledge', { branch, index: 0 }));
   writeFileSync(file(`${cli}-story`), JSON.stringify({ state, knowledge, timeline, sceneChecks, sceneKnowledge }));
   assert.ok((await call('read_branch', { branch })).includes(config.text));
-  assert.ok((await call('read_root', { root: config.root })).includes(config.evidence));
+  const root = await call('read_root', { root: config.root });
+  writeFileSync(file(`${cli}-root`), root);
+  assert.ok(root.includes(config.told ?? config.evidence));
   const { branches } = JSON.parse(await call('list_branches'));
   assert.ok(branches.some(({ id, status }) => id === config.published && status === 'stable'));
   assert.match(await call('read_branch', { branch: config.published }), /Iris dejó el farol/);

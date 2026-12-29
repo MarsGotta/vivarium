@@ -3,8 +3,8 @@
 use super::{Reply, blocking};
 use tauri::State;
 use vivarium_engine::{
-    AdditionOptions, AdditionOutcome, AdditionRequest, AdditionSource, AdditionTarget, Engine,
-    KnowsState, NewRootRequest, PartAddition, RootFact, WhoKnows,
+    AdditionOptions, AdditionOutcome, AdditionRequest, AdditionSource, AdditionTarget, Discoveries,
+    DiscoveryChange, DiscoveryReceipt, Engine, NewRootRequest, PartAddition, RootFact, WhoKnows,
 };
 
 area! {
@@ -15,7 +15,8 @@ area! {
     undo_addition,
     part_additions,
     who_knows,
-    set_knows,
+    discoveries,
+    change_discovery,
     root_facts,
 }
 
@@ -98,25 +99,28 @@ async fn who_knows(
 }
 
 #[tauri::command]
-async fn set_knows(
-    engine: State<'_, Engine>,
-    work_id: String,
-    secret: String,
-    who: String,
-    moment: String,
-    state: KnowsState,
-) -> Reply<Option<AdditionOutcome>> {
-    blocking(&engine, move |engine| {
-        engine.set_knows(&work_id, (&secret, &who), &moment, state)
-    })
-    .await
-}
-
-#[tauri::command]
 async fn root_facts(
     engine: State<'_, Engine>,
     work_id: String,
     root_id: String,
 ) -> Reply<Vec<RootFact>> {
     blocking(&engine, move |engine| engine.root_facts(&work_id, &root_id)).await
+}
+
+#[tauri::command]
+async fn discoveries(engine: State<'_, Engine>, work_id: String) -> Reply<Discoveries> {
+    blocking(&engine, move |engine| engine.discoveries(&work_id)).await
+}
+
+#[tauri::command]
+async fn change_discovery(
+    engine: State<'_, Engine>,
+    work_id: String,
+    root_id: String,
+    change: DiscoveryChange,
+) -> Reply<DiscoveryReceipt> {
+    blocking(&engine, move |engine| {
+        engine.change_discovery(&work_id, &root_id, &change)
+    })
+    .await
 }

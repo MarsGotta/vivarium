@@ -3,7 +3,8 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
-import type { Answer, FromEditor, Question, Scheme, SpellingTarget, ToEditor } from '../../editor-web/protocol';
+import type { Answer, FromEditor, HeldBlock, Question, Scheme, SpellingTarget, ToEditor } from '../../editor-web/protocol';
+import type { VersionChoice } from '../../editor-web/versions';
 import type { CommentEditState } from '@engine/bindings';
 import { EDITOR_HTML } from '../generated/editor-html';
 import { useLook } from '../lib/look-context';
@@ -26,6 +27,10 @@ interface Props {
   /** What text these blocks are: new blocks of the same one are followed, keeping the caret, and another's are loaded. */
   readonly doc?: string;
   readonly verse?: boolean;
+  /** What the text is to its work; nothing for a document, whose blocks are not marked. */
+  readonly part?: PartOfWork | undefined;
+  /** She held a block of a part. */
+  readonly onBlockMenu?: (block: HeldBlock) => void;
   readonly scheme: Scheme;
   readonly backgroundColor: string;
   readonly onLoaded?: (blocks: number) => void;
@@ -48,6 +53,18 @@ interface Props {
   /** The page's process was ended and its text is gone: the screen gives `blocks` as the file holds them now. */
   readonly onLost?: () => void;
   readonly testID?: string;
+  /** The two versions of each passage to draw in the text, or none. */
+  readonly versions?: Versions | null;
+  /** What she pressed under them, or that the text does not hold what they say. */
+  readonly onVersion?: (choice: VersionChoice | 'refused') => void;
+}
+
+/** The boxes of a question and their words, as the page takes them. */
+export type Versions = Omit<Extract<ToEditor, { type: 'versions' }>, 'type'>;
+
+export interface PartOfWork {
+  readonly textOnly: boolean;
+  readonly dash: boolean;
 }
 
 /** Something asked of the page, waiting for its answer. */
@@ -57,7 +74,7 @@ interface Waiting<T> {
 }
 
 export const EditorView = forwardRef<EditorHandle, Props>(function EditorView(props, ref) {
-  const { blocks, doc, verse = false, scheme, backgroundColor, onLoaded, onEdit, onEdits, onFocus, onLeaf, onSpellEdited, onSpellMenu, onSelected, onError, onLost, editable = true, testID } = props;
+  const { blocks, doc, verse = false, part, onBlockMenu, scheme, backgroundColor, onLoaded, onEdit, onEdits, onFocus, onLeaf, onSpellEdited, onSpellMenu, onSelected, onError, onLost, editable = true, testID, versions = null, onVersion } = props;
   const web = useRef<WebView<object>>(null);
   const ready = useRef(false);
   const queue = useRef<ToEditor[]>([]);
@@ -66,8 +83,8 @@ export const EditorView = forwardRef<EditorHandle, Props>(function EditorView(pr
   const counter = useRef(0);
   const loads = useRef<Waiting<void>[]>([]);
   const { text } = useLook();
-  const latest = useRef({ blocks, verse, scheme, text });
-  latest.current = { blocks, verse, scheme, text };
+  const latest = useRef({ blocks, verse, scheme, text, part, versions });
+  latest.current = { blocks, verse, scheme, text, part, versions };
 
   const send = useCallback((message: ToEditor) => {
     if (!ready.current) queue.current.push(message);
@@ -102,6 +119,10 @@ export const EditorView = forwardRef<EditorHandle, Props>(function EditorView(pr
   useEffect(() => send({ type: 'scheme', scheme }), [scheme, send]);
   useEffect(() => send({ type: 'text', text }), [text, send]);
   useEffect(() => send({ type: 'editable', editable }), [editable, send]);
+  const isPart = part !== undefined;
+  const textOnly = part?.textOnly ?? true;
+  const dash = part?.dash ?? false;
+  useEffect(() => send({ type: 'release', part: isPart, textOnly, dash }), [isPart, textOnly, dash, send]);
   const held = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!blocks) return;
@@ -109,6 +130,13 @@ export const EditorView = forwardRef<EditorHandle, Props>(function EditorView(pr
     held.current = doc;
     send(same ? { type: 'follow', blocks: [...blocks] } : { type: 'load', blocks: [...blocks], verse });
   }, [blocks, doc, verse, send]);
+  // After the blocks: a text that changed takes the boxes away, and they are put back over it.
+  const drawn = useRef(false);
+  useEffect(() => {
+    if (!versions && !drawn.current) return;
+    drawn.current = versions !== null;
+    send({ type: 'versions', ...(versions ?? { places: [], words: { pick: '', both: '', later: '' } }) });
+  }, [versions, blocks, send]);
 
   const onMessage = useCallback(
     (event: WebViewMessageEvent) => {
@@ -120,8 +148,11 @@ export const EditorView = forwardRef<EditorHandle, Props>(function EditorView(pr
           // What was asked before the page was there goes now, in order; the scheme first so the first paint is right.
           const first: ToEditor[] = [{ type: 'scheme', scheme: latest.current.scheme }, { type: 'text', text: latest.current.text }];
           if (latest.current.blocks) first.push({ type: 'load', blocks: [...latest.current.blocks], verse: latest.current.verse });
-          const rest = queue.current.filter((m) => m.type !== 'scheme' && m.type !== 'text' && m.type !== 'load' && m.type !== 'follow');
+          const rest = queue.current.filter((m) => m.type !== 'scheme' && m.type !== 'text' && m.type !== 'load' && m.type !== 'follow' && m.type !== 'versions');
           queue.current = [];
+          // The page says nothing of the work it was in before it was lost.
+          if (latest.current.part) first.push({ type: 'release', part: true, ...latest.current.part });
+          if (latest.current.versions) first.push({ type: 'versions', ...latest.current.versions });
           for (const m of [...first, ...rest]) web.current?.injectJavaScript(scriptFor(m));
           break;
         }
@@ -147,6 +178,9 @@ export const EditorView = forwardRef<EditorHandle, Props>(function EditorView(pr
         case 'leaf':
           onLeaf?.(message.id);
           break;
+        case 'blockMenu':
+          onBlockMenu?.(message.block);
+          break;
         case 'spellEdited':
           onSpellEdited?.(message.whole);
           break;
@@ -156,6 +190,9 @@ export const EditorView = forwardRef<EditorHandle, Props>(function EditorView(pr
         case 'spellMenu':
           onSpellMenu?.(message.target);
           break;
+        case 'version':
+          onVersion?.(message.choice);
+          break;
         case 'error':
           onError?.(message.message);
           break;
@@ -164,7 +201,7 @@ export const EditorView = forwardRef<EditorHandle, Props>(function EditorView(pr
           break;
       }
     },
-    [onEdit, onEdits, onFocus, onLeaf, onSpellEdited, onSpellMenu, onSelected, onError, onLoaded],
+    [onEdit, onEdits, onFocus, onLeaf, onBlockMenu, onSpellEdited, onSpellMenu, onSelected, onError, onLoaded, onVersion],
   );
 
   /** The process is gone: nothing asked of it will be answered, and nothing waiting to be sent to it is about its next page. */

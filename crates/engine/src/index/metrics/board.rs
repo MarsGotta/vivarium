@@ -30,6 +30,8 @@ pub struct PartParagraph {
     pub(crate) block: usize,
     /// The words of its sentences, on average.
     pub(crate) words: usize,
+    /// How many of its sentences are longer than forty words.
+    pub(crate) long: usize,
     pub(crate) spoken: bool,
     pub(crate) opening: String,
 }
@@ -61,6 +63,7 @@ impl From<PartSound> for Sound {
                 .map(|found| PartParagraph {
                     block: found.block,
                     words: found.words,
+                    long: found.long,
                     spoken: found.spoken,
                     opening: found.opening,
                 })
@@ -123,6 +126,8 @@ pub struct BoardPart {
 pub struct BoardColumn {
     pub(crate) part: BoardPart,
     pub(crate) status: Option<BranchStatus>,
+    /// Whether what it says is settled: published, or approved where the work comes out together.
+    pub(crate) firm: bool,
     pub(crate) minutes: usize,
     pub(crate) paragraphs: Vec<PartParagraph>,
     /// The stretches of paragraphs that sound the same, as positions from 0 in `paragraphs`.
@@ -339,6 +344,7 @@ fn column(nodes: &[Node], part: PartRead, aside: &Aside) -> BoardColumn {
         words: listed(part.sound.words, aside),
         part: part_of,
         status: part.status,
+        firm: nodes[part.index].firm,
         minutes: part.minutes,
         paragraphs,
     }

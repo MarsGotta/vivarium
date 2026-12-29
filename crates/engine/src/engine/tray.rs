@@ -4,13 +4,18 @@
 //! suggestion over and over, a small run that proposes a preference. Nothing here writes what guides a
 //! later turn: the author's accept does.
 
+use crate::trouble_log::Heeded;
 use std::sync::{Arc, Mutex, Weak};
 
 use super::queue::Lessons;
 use super::{Engine, EngineEvent, lock};
 use crate::agent::{self, AgentLayer, TrayDecision, TrayItem, TrayOffer};
+use crate::ai::claude::Agent;
+use crate::ai::{Note, Ran};
 use crate::error::EngineError;
+use crate::settings::Model;
 use crate::store::{self, Directory, Moment};
+use std::path::Path;
 
 impl Engine {
     /// What waits in the author's review tray, the work's first. With no work, the space's alone.
@@ -139,8 +144,9 @@ impl Engine {
             unknown: &[],
             archive: false,
             ended: "",
+            ran: None,
         };
-        drop(agent::journal(store, work, &entry));
+        agent::journal(store, work, &entry).noted("agent", "journal-not-written");
     }
 
     /// A part closed outside a named version, as the tests close one: its journal entry, then what follows.
@@ -186,7 +192,7 @@ impl Engine {
             };
             if events.close_audit {
                 let found = agent::audit_memories(&layers, work, (branch, &now));
-                drop(agent::keep_tray(&mut state.store, &layers, found));
+                agent::keep_tray(&mut state.store, &layers, found).noted("agent", "tray-not-kept");
             }
             let groups = agent::rejections(work, branch, events.after);
             (agent::offer_tray(&mut state.store, &layers), groups)
@@ -214,7 +220,9 @@ impl Engine {
         target: &crate::ai::review::ReviewTarget,
         work: &Directory,
     ) -> crate::ai::review::RunJournal {
-        let what = if target.second_reading.is_some() {
+        let what = if target.discussion.is_some() {
+            "reply"
+        } else if target.second_reading.is_some() {
             "second reading"
         } else if target.copyedit {
             "copy-editing"
@@ -225,7 +233,7 @@ impl Engine {
         };
         let (state, work, now) = (Arc::downgrade(&self.state), work.clone(), self.now.clone());
         let branch = target.branch_id.clone();
-        Arc::new(move |stage, comments| {
+        Arc::new(move |stage, comments, ran| {
             // A run that never reached an agent (none installed, signed out, no tools) was no task.
             if never_ran(stage) {
                 return;
@@ -237,7 +245,39 @@ impl Engine {
                 &work,
                 &now(),
                 (what, &branch, left.as_slice(), &ended),
+                ran,
             );
+        })
+    }
+
+    /// An agent for a task in `work` that the journal knows as `what`.
+    pub(super) fn noted_agent(&self, model: Model, work: &Directory, what: &'static str) -> Agent {
+        let note = self.task_note(work, what, "");
+        self.agent_for(model, work).noting(note)
+    }
+
+    /// The same for a task that has no work, only the space.
+    pub(super) fn noted_in_space(
+        &self,
+        model: Model,
+        space: &Path,
+        what: &'static str,
+    ) -> Result<Agent, EngineError> {
+        let note = self.task_note(&Directory::open(space)?, what, "");
+        Ok(self.agent_in_space(model, space).noting(note))
+    }
+
+    /// What writes down that a task other than a reading ended: what it was, the part it was about and
+    /// who did it.
+    pub(super) fn task_note(&self, work: &Directory, what: &'static str, branch: &str) -> Note {
+        let (state, work, now) = (Arc::downgrade(&self.state), work.clone(), self.now.clone());
+        let branch = branch.to_owned();
+        Arc::new(move |stage, ran| {
+            if never_ran(stage) {
+                return;
+            }
+            let ended = ended_of(stage);
+            journal_task(&state, &work, &now(), (what, &branch, &[], &ended), ran);
         })
     }
 
@@ -284,6 +324,7 @@ pub(super) fn journal_task(
     work: &Directory,
     at: &str,
     (what, branch, proposals, ended): (&str, &str, &[String], &str),
+    ran: &Ran,
 ) {
     let Some(state) = state.upgrade() else {
         return;
@@ -303,6 +344,7 @@ pub(super) fn journal_task(
         unknown: &[],
         archive: false,
         ended,
+        ran: Some(ran),
     };
-    drop(agent::journal(&mut state.store, work, &entry));
+    agent::journal(&mut state.store, work, &entry).noted("agent", "journal-not-written");
 }

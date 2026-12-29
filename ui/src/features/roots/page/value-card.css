@@ -1,0 +1,37 @@
+:host {
+  padding: 12px;
+  border: 1px solid var(--vv-line);
+  border-radius: 12px;
+  background: var(--vv-raised);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+:host(.earlier) {
+  background: transparent;
+  color: var(--vv-ink-2);
+  --vv-value-color: var(--vv-ink-2);
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: calc(12px * var(--vv-text-scale, 1));
+  color: var(--vv-ink-3);
+}
+
+.draft {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.from {
+  margin-left: auto;
+  color: var(--vv-moss);
+  text-decoration: none;
+}
+

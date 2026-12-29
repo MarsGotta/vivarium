@@ -1,5 +1,6 @@
 // The publication state of a part, its calendar and its outputs. Re-exported by `es.ts`: every string is still read as `es.<namespace>.<key>`.
 import type { ByGender } from './gender';
+import { say } from './words';
 
 export const publicationCopy = {
   state: {
@@ -27,19 +28,17 @@ export const publicationCopy = {
     failed: 'No se ha podido guardar el estado.',
   },
   lock: {
-    approved: '{Label} está {state}: su texto está bloqueado.',
-    scheduled: '{Label} está {state}: su texto está bloqueado.',
     published: '{Label} ya está {state}: su texto está bloqueado.',
     hint: 'Desbloquéalo si quieres cambiarlo. Queda anotado en el registro.',
     protected: 'El texto {state} está protegido.',
     unlock: 'Editar igualmente',
-    unlocked: 'Texto desbloqueado. Queda anotado en el registro.',
     failed: 'No se ha podido desbloquear: no se ha podido anotar.',
     region: 'Texto bloqueado',
   },
   calendar: {
-    title: 'Entregas',
-    heading: 'Entregas',
+    intro: 'Cuándo sale cada {noun}.',
+    title: 'Calendario',
+    heading: 'Calendario',
     planned: { masculine: 'Previsto', feminine: 'Prevista' } satisfies ByGender,
     /** The sentence under the heading: what is out this month, then what comes next. */
     outOne: '1 {noun} {published} este mes.',
@@ -101,7 +100,6 @@ export const publicationCopy = {
     again: 'Aprobar otra vez',
     seeChanges: 'Ver qué cambió',
     copy: 'Copiar para publicar',
-    copying: 'Preparando el texto',
     copied: 'Copiado',
     copyFailed: 'No se ha podido copiar.',
     open: 'Abrir {the} {noun}',
@@ -182,7 +180,7 @@ export const publicationCopy = {
     title: 'Preparar HTML y PDF',
     close: 'Cerrar',
     button: 'Guardar en HTML y PDF…',
-    hint: 'Un HTML para pegar donde publiques y un PDF para leer en el móvil, con el mismo texto, sin título, sin marcas de escena y sin notas.',
+    get hint() { return say('Un HTML para pegar donde publiques y un PDF para leer en el móvil, con el mismo texto y sus cambios de {=scene}, sin título y sin notas.'); },
     done: 'HTML y PDF guardados',
     reveal: 'Mostrar en el Finder',
     retry: 'Volver a intentarlo',

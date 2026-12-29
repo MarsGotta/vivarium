@@ -1,8 +1,8 @@
-import { Injectable, computed, inject, resource, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, resource, signal, untracked } from '@angular/core';
 import type { ProseEditor } from '../editor/prose-editor';
 import { es } from '../copy/es';
 import { mediaCopy, mediaRefusal } from '../copy/media';
-import type { Block, NewRelation, RootContext, RootMediaEdit, RootProposals, RootEdits, RootFieldEdit, RootFill, RootRecordEdit, RootSummary, RootType, RootValue, RootView } from '../engine/bindings';
+import type { Block, NewRelation, PropertyChange, RootContext, RootEdits, RootFieldEdit, RootFill, RootMediaEdit, RootProposals, RootSummary, RootType, RootView } from '../engine/bindings';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { type SaveResult, SaveScheduler, WINDOW_TIMERS } from '../rules/autosave';
@@ -11,20 +11,8 @@ import { newBlockId } from '../rules/ids';
 import { reorderSiblings } from '../rules/roots';
 import { bytesOf } from '../engine/media-bytes';
 import { heldForm } from './held-forms';
-
-export interface RootRecordTarget {
-  readonly rootId: string;
-  readonly key: string;
-  readonly row: number;
-}
-
-function sameRow(left: RootRecordEdit, right: Pick<RootRecordEdit, 'key' | 'row'>): boolean {
-  return left.key === right.key && left.row === right.row;
-}
-
-function hasValues(record: RootRecordEdit): boolean {
-  return record.values.some((value) => value !== null);
-}
+import { type RootSeen, verdict } from '../rules/root-writes';
+import { RootPropertiesStore, type RootWrite, stale } from './root-properties.store';
 
 /** The root being created: its type, its group, and the name it was begun with when she came from a word of her text. */
 export interface NewRootStart {
@@ -57,15 +45,13 @@ export type FillState =
 @Injectable({ providedIn: 'root' })
 export class RootStore {
   private readonly engine = inject(Engine);
+  private readonly properties = inject(RootPropertiesStore);
   private readonly workId = signal<string | null>(null);
   /** A root is on its way to the centre. */
   readonly opening = signal(false);
   private readonly scheduler = new SaveScheduler(() => this.save(), WINDOW_TIMERS);
   private readonly fields = signal(new Map<string, string>());
   private readonly aliases = signal<string[]>([]);
-  private readonly records = signal<RootRecordEdit[]>([]);
-  private readonly editingRecord = signal<RootRecordTarget | null>(null);
-  private savingRecords: RootRecordEdit[] = [];
   private proseSerial = 0;
   private savedProse = 0;
   /** What waits to be saved is the AI's proposal she created the root with: saving it confirms the root. */
@@ -125,23 +111,15 @@ export class RootStore {
   readonly notebookEntry = signal<string | null>(null);
   /** The section the Cuaderno shows by itself (`decision`, `revision`); none shows every section of the kit. */
   readonly notebookSection = signal<string | null>(null);
-  readonly active = computed(() => this.draft() !== null || this.view() !== null || this.notebookOpen());
+  /** The templates stand where a root does: their list, or the editor of one (P26). */
+  readonly templates = signal<{ readonly editing: string | null } | null>(null);
+  readonly active = computed(() => this.draft() !== null || this.view() !== null || this.notebookOpen() || this.templates() !== null);
   readonly type = computed(() => {
     const view = this.view();
     return this.draft() ?? (this.catalogue.hasValue() ? this.catalogue.value().types : []).find((kind) => kind.id === view?.summary.typeId) ?? null;
   });
   readonly busy = signal(false);
-  readonly recordTarget = this.editingRecord.asReadonly();
   readonly name = computed(() => this.newRoot().name);
-  readonly preview = resource({
-    params: () => {
-      const work = this.workId();
-      const type = this.draft()?.id;
-      const name = this.name().trim();
-      return work && type && name ? { work, type, name, group: this.start()?.group ?? null } : undefined;
-    },
-    loader: ({ params }) => this.engine.previewRoot(params.work, params.type, params.name, params.group),
-  });
   readonly kitName = signal('');
   readonly issue = signal<'open' | 'create' | 'conflict' | 'save' | 'move' | null>(null);
   readonly unsaved = signal(false);
@@ -150,6 +128,19 @@ export class RootStore {
   /** Why a picture or a file was not added, in one calm line; none while all goes well. */
   readonly mediaNotice = signal<string | null>(null);
   readonly displayedAliases = computed(() => [...new Set([...(this.view()?.summary.aliases ?? []), ...this.aliases()])]);
+
+  /** What the open root says about itself is read again whenever its file changes. */
+  private readonly followed = effect(() => {
+    const work = this.workId();
+    const view = this.view();
+    if (!work || !view || view.summary.malformed) return;
+    const { id } = view.summary;
+    const at = view.revision;
+    untracked(() => {
+      this.properties.follow(id);
+      void this.properties.load(work, id, at).catch(() => this.issue.set('open'));
+    });
+  });
 
   setWork(id: string | null, kit = ''): void {
     this.leave();
@@ -164,8 +155,8 @@ export class RootStore {
     this.scheduler.reset();
     this.fields.set(new Map());
     this.aliases.set([]);
-    this.records.set([]);
-    this.editingRecord.set(null);
+    this.properties.drop();
+    this.properties.fresh.set(null);
     this.aliasRequest.set(null);
     this.savedProse = this.proseSerial;
     this.confirming = false;
@@ -177,6 +168,7 @@ export class RootStore {
     this.view.set(null);
     this.loaded.set(null);
     this.notebookOpen.set(false);
+    this.templates.set(null);
     this.notebookEntry.set(null);
     this.notebookSection.set(null);
     this.mediaNotice.set(null);
@@ -189,6 +181,12 @@ export class RootStore {
     // A note asked for by its file opens on the page of Notas, where notes are written.
     this.notebookSection.set(section ?? (entry?.startsWith('notebook/notes/') ? 'note' : null));
     this.notebookOpen.set(true);
+  }
+
+  /** Shows the templates in place of the editor: the list, or the one named. */
+  openTemplates(editing: string | null): void {
+    this.leave();
+    this.templates.set({ editing });
   }
 
   async open(id: string): Promise<void> {
@@ -267,11 +265,83 @@ export class RootStore {
     }
   }
 
+  /** Makes a root without leaving the open one, which stays the one the engine saves. */
+  async makeQuietly(typeId: string, name: string): Promise<string | null> {
+    const workId = this.workId();
+    const open = this.view()?.summary.id;
+    if (!workId || !name || !(await this.flush())) return null;
+    try {
+      const made = await this.engine.createRoot(workId, typeId, name, null);
+      this.catalogue.reload();
+      if (open) await this.engine.openRoot(workId, open);
+      return made.summary.id;
+    } catch {
+      this.issue.set('create');
+      return null;
+    }
+  }
+
+  /** A change to another root's file, from this root's page: the engine is left on the open one again. */
+  async changeElsewhere(rootId: string, change: PropertyChange): Promise<boolean> {
+    const workId = this.workId();
+    if (!workId || !(await this.flush())) return false;
+    try {
+      await this.changeFresh(workId, rootId, change);
+      await this.readAgain(workId);
+      return true;
+    } catch (error) {
+      this.refused(error);
+      return false;
+    }
+  }
+
+  /**
+   * Writes on another root's file. Refused because it moved on in between, it is done again once, while the piece it touches
+   * is still as it was read.
+   */
+  private async changeFresh(workId: string, rootId: string, change: PropertyChange): Promise<void> {
+    const read = async (): Promise<RootSeen> => ({ data: await this.engine.rootProperties(workId, rootId), description: '' });
+    const had = await read();
+    try {
+      await this.engine.changeRootProperty(workId, rootId, had.data.revision, change);
+    } catch (error) {
+      if (!stale(error)) throw error;
+      const now = await read();
+      const found = verdict(change, had, now);
+      if (found === 'clash') throw error;
+      if (found === 'apply') await this.engine.changeRootProperty(workId, rootId, now.data.revision, change);
+    }
+  }
+
+  /** The open root, when there is one, may say what another file now writes. */
+  private async readAgain(workId: string): Promise<void> {
+    const view = this.view();
+    if (!view) return;
+    await this.engine.openRoot(workId, view.summary.id);
+    await this.properties.load(workId, view.summary.id, view.revision);
+  }
+
+  /** The relationship made of a connection one of the two files writes; answers its id. */
+  async rootOfConnection(file: string, withRoot: string): Promise<string | null> {
+    const workId = this.workId();
+    if (!workId || !(await this.flush())) return null;
+    try {
+      const { revision } = await this.engine.rootProperties(workId, file);
+      const made = await this.engine.createConnectionRoot(workId, file, revision, withRoot);
+      this.catalogue.reload();
+      return made.view.summary.id;
+    } catch {
+      this.issue.set('create');
+      return null;
+    }
+  }
+
   /** The root is made: its form has done its work, and its page takes its place. */
   private showNew(view: RootView): void {
     this.newRoot.drop();
     this.updateCatalogue(view.summary);
     this.show(view);
+    this.properties.fresh.set(view.summary.id);
   }
 
   /**
@@ -556,8 +626,9 @@ export class RootStore {
     this.fillState.set({ step, fill });
   }
 
-  /** Stops waiting for the AI; its reply, when it comes, is ignored. */
+  /** Stops the AI, and ignores a reply that was already on its way. */
   stopFill(): void {
+    void this.engine.stopFill().catch(() => undefined);
     this.fillRun += 1;
     this.fillState.set({ step: 'idle' });
   }
@@ -606,93 +677,26 @@ export class RootStore {
   }
 
   private show(view: RootView): void {
+    // The same root read again keeps the changes that still wait, to be written over what it says now.
+    const waiting = this.view()?.summary.id === view.summary.id ? this.properties.take() : null;
     this.leave();
     this.known.update((now) => new Map(now).set(view.summary.id, view.context));
     this.view.set(view);
     this.loaded.set(view.unreadable === null ? view.blocks : null);
-  }
-
-  fieldText(value: RootValue): string {
-    if (value.own !== null) return this.ownText(value, value.own);
-    return this.fields().get(value.field.key) ?? value.values[0] ?? '';
-  }
-
-  /** One of the author's own fields, as she is changing it: the value of her row of the list. */
-  private ownText(value: RootValue, row: number): string {
-    const pending = this.records().find((record) => sameRow(record, { key: value.field.key, row }));
-    return pending?.values[1] ?? value.values[0] ?? '';
-  }
-
-  /** A change to one of the author's own fields: only the value of her row, never its name. */
-  changeOwn(value: RootValue, text: string): void {
-    const rootId = this.view()?.summary.id;
-    const row = value.own;
-    if (!rootId || row === null || !value.editable) return;
-    const next = text === (value.values[0] ?? '') ? null : text;
-    this.setRecord({ rootId, key: value.field.key, row }, { key: value.field.key, row, values: [null, next] });
+    if (!waiting?.writes.length) return;
+    this.properties.restore(waiting);
     this.edited();
   }
 
-  /** Whether a field holds something of hers that is not saved yet. */
-  changed(key: string): boolean {
-    return this.fields().has(key);
-  }
-
+  /** A change to one field of the kit, saved by itself: the label the head of a relationship sets. */
   changeField(key: string, value: string): void {
     this.fields.update((fields) => new Map(fields).set(key, value));
     this.edited();
   }
 
-  openRecord(key: string, row: number): void {
-    const rootId = this.view()?.summary.id;
-    const target = this.recordTarget();
-    if (!rootId || this.busy() || (target?.key === key && target.row === row)) return;
-    this.editingRecord.set({ rootId, key, row });
-  }
-
-  closeRecord(target: RootRecordTarget, discard = false): void {
-    if (!this.isEditing(target)) return;
-    if (discard) this.setRecord(target, this.savingRecords.find((record) => sameRow(record, target)));
-    this.editingRecord.set(null);
-  }
-
-  recordText(target: RootRecordTarget, column: number, saved: string | null | undefined): string {
-    const pending = this.records().find((record) => sameRow(record, target));
-    return pending?.values[column] ?? saved ?? '';
-  }
-
-  changeRecord(target: RootRecordTarget, column: number, value: string): void {
-    if (!this.isEditing(target)) return;
-    const field = this.view()?.fields.find((field) => field.field.key === target.key);
-    if (!field) return;
-    const row = field.records[target.row];
-    if (row ? row[column]?.editable : field.editable && target.row === field.records.length) {
-      this.changeRecordCell(target, field, column, value);
-    }
-  }
-
-  private changeRecordCell(target: RootRecordTarget, field: RootValue, column: number, value: string): void {
-    const saved = field.records[target.row]?.[column]?.value ?? '';
-    const pending = this.records().find((record) => sameRow(record, target));
-    const saving = this.savingRecords.find((record) => sameRow(record, target));
-    const values = pending?.values.slice() ?? Array<string | null>(Math.max(1, field.field.columns.length)).fill(null);
-    // Keep an edit back to the original value if the in-flight save is about to replace it.
-    const next = value === saved && saving?.values[column] == null ? null : value;
-    if (next === values[column]) return;
-    values[column] = next;
-    this.setRecord(target, { key: target.key, row: target.row, values });
-    this.edited();
-  }
-
-  private isEditing(target: RootRecordTarget): boolean {
-    return !this.busy() && this.recordTarget() === target && this.view()?.summary.id === target.rootId;
-  }
-
-  private setRecord(target: RootRecordTarget, edit: RootRecordEdit | undefined): void {
-    this.records.update((records) => {
-      const others = records.filter((record) => !sameRow(record, target));
-      return edit && hasValues(edit) ? [...others, edit] : others;
-    });
+  /** What she typed for a field and the file does not hold yet, when the AI's proposal could not be saved with the new root. */
+  pendingField(key: string): string | undefined {
+    return this.fields().get(key);
   }
 
   addAlias(alias: string): void {
@@ -705,6 +709,22 @@ export class RootStore {
   changeProse(): void {
     this.proseSerial += 1;
     this.edited();
+  }
+
+  /** A change to what the open root says of itself. `now` writes it at once; otherwise it waits for a pause in the typing. */
+  change(write: RootWrite, now = true): Promise<boolean> {
+    if (!this.view()) return Promise.resolve(false);
+    this.properties.push(write);
+    this.edited();
+    return now ? this.flush() : Promise.resolve(true);
+  }
+
+  /** The open root's file has another revision after a change made beside its text: the page stays as it is. */
+  revise(rootId: string, revision: string): void {
+    const view = this.view();
+    if (view?.summary.id !== rootId || view.revision === revision) return;
+    this.view.set({ ...view, revision, summary: { ...view.summary, revision } });
+    this.catalogue.reload();
   }
 
   async flush(): Promise<boolean> {
@@ -720,48 +740,76 @@ export class RootStore {
   private async save(): Promise<SaveResult> {
     const workId = this.workId();
     const view = this.view();
-    const editor = this.editor;
-    if (!workId || !view || !editor) return 'failed';
-    const serial = this.proseSerial;
-    const blocks = serial === this.savedProse ? null : editor.edits();
-    const fields = this.fields();
-    const aliases = this.aliases();
-    const records = this.records();
-    if (!blocks && fields.size + aliases.length + records.length === 0) {
+    if (!workId || !view) return 'failed';
+    const own = this.ownPending();
+    if (!own && !this.properties.pending) {
       this.unsaved.set(false);
       return 'saved';
     }
-    this.savingRecords = records;
     this.saving.set(true);
     try {
-      const changes: RootEdits = { blocks, fields: [...fields].map(([key, value]) => ({ key, value })), aliases, records, ...(this.confirming ? { confirm: true } : {}) };
-      const saved = await this.engine.saveRoot(workId, view.summary.id, view.revision, changes);
-      if (blocks) editor.acknowledge(blocks);
-      this.savedProse = serial;
-      this.confirming = false;
-      this.acceptRecords(records);
-      this.accept(saved, fields, aliases);
+      if (own && !(await this.writeText(workId, view))) return 'failed';
+      await this.writeProperties(workId, view.summary.id);
       return 'saved';
     } catch (error) {
       return this.refused(error);
     } finally {
-      this.savingRecords = [];
       this.saving.set(false);
     }
   }
 
-  private acceptRecords(sent: RootRecordEdit[]): void {
-    this.records.update((current) => current.map((record) => {
-      const saved = sent.find((edit) => sameRow(edit, record));
-      if (!saved) return record;
-      const values = record.values.map((value, column) => value === saved.values[column] ? null : value);
-      return { ...record, values };
-    }).filter(hasValues));
+  /** A property or a connection is written without the text's editor, which may not stand yet on a page just opened. */
+  private async writeText(workId: string, view: RootView): Promise<boolean> {
+    const editor = this.editor;
+    if (!editor) return false;
+    await this.writeOwn(workId, view, editor);
+    return true;
+  }
+
+  /** The text, the fields of the kit and the other names, as `save_root` takes them. */
+  private async writeOwn(workId: string, view: RootView, editor: ProseEditor): Promise<void> {
+    const serial = this.proseSerial;
+    const blocks = serial === this.savedProse ? null : editor.edits();
+    const fields = this.fields();
+    const aliases = this.aliases();
+    const changes: RootEdits = { blocks, fields: [...fields].map(([key, value]) => ({ key, value })), aliases, records: [], ...(this.confirming ? { confirm: true } : {}) };
+    const saved = await this.engine.saveRoot(workId, view.summary.id, view.revision, changes);
+    if (blocks) editor.acknowledge(blocks);
+    this.savedProse = serial;
+    this.confirming = false;
+    this.accept(saved, fields, aliases);
+  }
+
+  private async writeProperties(workId: string, rootId: string): Promise<void> {
+    const base = this.view();
+    if (!this.properties.pending || base?.summary.id !== rootId) return;
+    const { revision, movedOn } = await this.properties.write(workId, rootId, base.revision);
+    if (!movedOn) return this.revise(rootId, revision);
+    await this.takeFile(workId, rootId);
+  }
+
+  /**
+   * The file had changed under the page: the page takes it as it is now. With words of hers still unsaved it keeps its own, and
+   * saving them says so.
+   */
+  async takeFile(workId: string, rootId: string): Promise<void> {
+    if (this.ownPending()) return;
+    const view = await this.engine.openRoot(workId, rootId);
+    if (this.view()?.summary.id !== rootId || this.ownPending()) return;
+    this.view.set(view);
+    this.loaded.set(view.unreadable === null ? view.blocks : null);
+    this.catalogue.reload();
+  }
+
+  /** Whether her text, the kit's fields or the other names wait to be saved. */
+  private ownPending(): boolean {
+    return this.proseSerial !== this.savedProse || this.fields().size > 0 || this.aliases().length > 0;
   }
 
   private refused(error: unknown): SaveResult {
     const conflict = error instanceof EngineError && error.code === 'externalEditConflict';
     this.issue.set(conflict ? 'conflict' : 'save');
+    if (conflict) this.properties.keepInSight();
     return conflict ? 'conflict' : 'failed';
   }
 
@@ -771,7 +819,7 @@ export class RootStore {
     this.aliases.update((current) => current.filter((alias) => !aliases.includes(alias)));
     this.updateCatalogue(view.summary);
     this.issue.set(null);
-    this.unsaved.set(this.proseSerial !== this.savedProse || this.fields().size > 0 || this.aliases().length > 0 || this.records().length > 0);
+    this.unsaved.set(this.proseSerial !== this.savedProse || this.fields().size > 0 || this.aliases().length > 0);
   }
 
   private updateCatalogue(root: RootSummary, oldId = root.id): void {

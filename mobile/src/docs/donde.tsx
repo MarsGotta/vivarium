@@ -1,6 +1,8 @@
 // P19 Dónde estamos: the day, the part that is next, the run of the work, the calendar, what came out and was decided, and what is
 // pending. The engine computes every value on the author's clock; this only names it. «Seguir escribiendo» opens the part; nothing here
 // is edited, and the paragraphs the view does not use stay under «Sin clasificar».
+import { discoveries } from '@ui/copy/discoveries';
+import type { EarlyName } from '@ui/rules/discoveries';
 import { KiButton } from '@kimen/react-native/ki-button';
 import { Pressable, Text, View } from 'react-native';
 
@@ -9,12 +11,15 @@ import { usePalette, withAlpha } from '../theme/palette';
 import { Icon } from '../ui/Icon';
 import { Btn, Eyebrow, Foot, Sec, prose } from '../ui/kit';
 import { DocHead, H1, Notes, Wrap, useWide } from './chrome';
+import { titleCap } from '../ui/title-cap';
 import { es } from '@ui/copy/es';
 
 const copy = es.whereView;
 
 export interface DondeProps {
   readonly model: WhereModel;
+  /** What a part names before it is explained (E160). */
+  readonly early?: readonly EarlyName[];
   readonly onWrite: (branchId: string) => void;
   readonly onOutline: (outlineId: string) => void;
   readonly onDecisions: () => void;
@@ -27,7 +32,7 @@ function Next({ model, onWrite }: { model: NonNullable<WhereModel['today']>; onW
   return (
     <View testID="where-next" style={{ flex: wide ? 1 : undefined, gap: 6, padding: wide ? 20 : 14, paddingHorizontal: wide ? 22 : 16, borderRadius: 14, backgroundColor: p.mossWash, boxShadow: `0 0 0 1px ${withAlpha(p.mossRgb, 0.14)}` }}>
       <Eyebrow color={p.moss}>{copy.next}</Eyebrow>
-      <Text accessibilityRole="header" style={[prose(), { fontSize: wide ? 26 : 24, lineHeight: wide ? 32 : 30, color: p.ink }]}>{model.title}</Text>
+      <Text accessibilityRole="header" style={[prose(true, wide ? 26 : 24), { fontSize: wide ? 26 : 24, lineHeight: wide ? 32 : 30, color: p.ink }]}>{model.title}</Text>
       {model.line ? <Text style={[prose(false), { fontSize: wide ? 16 : 15, lineHeight: wide ? 24 : 22, color: p.inkSoft }]}>{model.line}</Text> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: wide ? 14 : 6 }}>
         {wide ? (
@@ -87,6 +92,22 @@ function Season({ season, onOutline }: { season: NonNullable<WhereModel['season'
   );
 }
 
+/** «La obra · bloque 3 de 5» of a work that comes out together: a bar and how much of it is approved (LibreDonde). */
+function Whole({ season }: { season: NonNullable<WhereModel['season']> }) {
+  const p = usePalette();
+  return (
+    <View testID="where-whole">
+      <Sec more={season.meta ?? undefined}>{season.heading}</Sec>
+      <View style={{ backgroundColor: p.raised, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 16, gap: 8 }}>
+        <View accessibilityRole="progressbar" accessibilityLabel={season.progressLabel} accessibilityValue={{ min: 0, max: season.total, now: season.value }} style={{ height: 5, borderRadius: 3, backgroundColor: p.line, overflow: 'hidden' }}>
+          <View style={{ width: `${season.total ? (season.value / season.total) * 100 : 0}%`, height: 5, backgroundColor: p.ink }} />
+        </View>
+        <Text style={{ fontSize: 13, lineHeight: 18, color: p.ink3 }}>{season.tally}</Text>
+      </View>
+    </View>
+  );
+}
+
 function Figure({ label, value }: { label: string; value: string }) {
   const p = usePalette();
   return (
@@ -107,7 +128,7 @@ function Strip({ plan }: { plan: NonNullable<WhereModel['plan']> }) {
         const today = day.state === 'hoy';
         return (
           <View key={day.key} accessibilityLabel={day.title} style={{ flex: 1, alignItems: 'center', gap: 3, paddingTop: 6, paddingBottom: wide ? 8 : 6, borderRadius: 8, backgroundColor: today ? p.mossTint : 'transparent' }}>
-            <Text style={{ fontSize: 10, color: p.ink4 }}>{day.letter}</Text>
+            <Text style={{ fontSize: 10, color: p.ink3 }}>{day.letter}</Text>
             <Text style={{ fontSize: wide ? 12 : 13, fontWeight: today ? '600' : '500', color: today ? p.mossInk : p.ink2, fontVariant: ['tabular-nums'] }}>{day.day}</Text>
             <View style={{ width: 10, height: 10, borderRadius: 5, borderWidth: today ? 2 : 1.5, borderColor: day.state === 'pub' || today ? p.moss : p.ink4, borderStyle: day.state === 'skip' ? 'dashed' : 'solid', backgroundColor: day.state === 'pub' ? p.moss : 'transparent' }} />
           </View>
@@ -160,26 +181,36 @@ interface PendingRow {
   readonly onPress?: () => void;
 }
 
-function pendingRows(model: WhereModel, onDecisions: () => void, onPractice: () => void): PendingRow[] {
+/** What is named before the part that explains it, as Descubrimientos finds it. */
+function earlyRows(early: readonly EarlyName[], open: (part: string) => void): PendingRow[] {
+  const [first] = early;
+  if (!first) return [];
+  return [{ key: 'early', icon: 'lightbulb', title: discoveries.early, line: first.whole, short: String(early.length), count: early.length, onPress: () => open(first.part) }];
+}
+
+function pendingRows(model: WhereModel, early: readonly PendingRow[], onDecisions: () => void, onPractice: () => void): PendingRow[] {
   const { decisions, threads, practice } = model.pending;
   return [
     ...(decisions ? [{ key: 'decisions', icon: 'flag', title: decisions.title, line: decisions.line, short: String(decisions.count), count: decisions.count, onPress: onDecisions }] : []),
+    ...early,
     // Its root is a page of Raíces, which is not drawn yet: the row says what is open and waits.
     ...(threads ? [{ key: 'threads', icon: 'git-branch', title: threads.title, line: threads.line, short: String(threads.count), count: threads.count }] : []),
     ...(practice ? [{ key: 'practice', icon: 'target', title: practice.title, line: practice.line, short: practice.short, count: null, onPress: onPractice }] : []),
   ];
 }
 
-export function Donde({ model, onWrite, onOutline, onDecisions, onPractice }: DondeProps) {
+export function Donde({ model, early = [], onWrite, onOutline, onDecisions, onPractice }: DondeProps) {
   const p = usePalette();
   const wide = useWide();
-  const rows = pendingRows(model, onDecisions, onPractice);
-  if (!wide) {
-    return (
-      <View testID="donde">
+  const rows = pendingRows(model, earlyRows(early, onWrite), onDecisions, onPractice);
+  // A work that comes out together is one column on the tablet too, as iPadLibreDonde draws it.
+  if (!wide || model.together) {
+    const column = (
+      <View testID="donde" style={wide ? { width: '100%', maxWidth: 660, alignSelf: 'center' } : undefined}>
         <DocHead icon="map-pin">{`${es.documentPage.eyebrow.whereWeAre}`}</DocHead>
         <H1>{model.headingShort}</H1>
         {model.today ? <Next model={model.today} onWrite={onWrite} /> : null}
+        {model.together && model.season ? <Whole season={model.season} /> : null}
         {model.plan ? (
           <>
             <Sec more={model.plan.bufferShort}>{model.plan.heading}</Sec>
@@ -208,6 +239,7 @@ export function Donde({ model, onWrite, onOutline, onDecisions, onPractice }: Do
         <Notes notes={model.notes} />
       </View>
     );
+    return wide ? <Wrap max={700}>{column}</Wrap> : column;
   }
   return (
     <Wrap max={1040}>
@@ -216,7 +248,7 @@ export function Donde({ model, onWrite, onOutline, onDecisions, onPractice }: Do
         <Text style={{ fontSize: 13, color: p.ink3 }}>{es.documentPage.eyebrow.whereWeAre}</Text>
         <Text style={{ marginLeft: 'auto', fontSize: 13, color: p.ink3 }}>{model.lastClose}</Text>
       </View>
-      <Text accessibilityRole="header" style={[prose(), { marginTop: 2, fontSize: 32, lineHeight: 40, color: p.ink }]}>{model.heading}</Text>
+      <Text accessibilityRole="header" maxFontSizeMultiplier={titleCap(32)} style={[prose(true, 32), { marginTop: 2, fontSize: 32, lineHeight: 40, color: p.ink }]}>{model.heading}</Text>
       {model.today || model.season ? (
         <View style={{ marginTop: 14, flexDirection: 'row', gap: 16, alignItems: 'stretch' }}>
           {model.today ? <Next model={model.today} onWrite={onWrite} /> : null}

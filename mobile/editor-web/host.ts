@@ -1,8 +1,10 @@
 // The desktop's editor, run as it is, in a page the phone's WebView shows. No Angular and no Tauri: `ProseEditor` is plain
 // TypeScript over TipTap. This file is the whole of what the phone adds around it: the messages of `protocol.ts`, and a
 // pause that tells the screen when to save. It holds no Markdown and never parses or writes any.
+import { actOnBlock, heldBlock, watchHold } from './blocks';
 import { PHONE_DRAWERS } from './drawn';
 import { showFound } from './found';
+import { versionScreen } from './versions';
 import { ProseEditor } from '../../ui/src/editor/prose-editor';
 import { MentionLedger } from '../../ui/src/rules/mention-ledger';
 import { applyText } from '../../ui/src/rules/text';
@@ -32,11 +34,17 @@ export function createEditorHost(element: HTMLElement, post: (message: FromEdito
     post({ type: 'edits', request, edits: editor.edits(), typed: editor.typedCount(), review: editor.reviewEdits() });
   };
   let selected = false;
+  /** What the text is to its work, as the screen says; a note and a document are no part. */
+  const release = { part: false, textOnly: true, dash: false };
+  let editable = true;
   const editor: ProseEditor = new ProseEditor({
     element,
     label: 'Texto de la parte',
     placeholder: 'Escribe aquí…',
     drawers: PHONE_DRAWERS,
+    part: () => release.part,
+    textOnly: () => release.textOnly,
+    dash: () => release.part && release.dash,
     onEdit: () => {
       post({ type: 'edit', typed: editor.typedCount() });
       if (timer !== null) clearTimeout(timer);
@@ -55,6 +63,7 @@ export function createEditorHost(element: HTMLElement, post: (message: FromEdito
     onComment: (id) => post({ type: 'leaf', id }),
     // The handles and drag of blocks are the desktop's pointer tools; the phone has none of them yet.
     blocks: false,
+    mediaBoxes: true,
     // The check itself is the screen's (it asks the engine); the page tells when the text moved, and where the menu of a word opens.
     // A finger has no right click, so pressing a marked word opens it.
     spelling: {
@@ -69,6 +78,10 @@ export function createEditorHost(element: HTMLElement, post: (message: FromEdito
   const dom = editor.dom();
   dom.addEventListener('focusin', () => post({ type: 'focus', focused: true }));
   dom.addEventListener('focusout', () => post({ type: 'focus', focused: false }));
+  watchHold(dom, (index) => {
+    const block = release.part && editable ? heldBlock(editor, index, release.textOnly) : null;
+    if (block) post({ type: 'blockMenu', block });
+  });
 
   const receive = (message: ToEditor): void => {
     try {
@@ -104,6 +117,7 @@ export function createEditorHost(element: HTMLElement, post: (message: FromEdito
           editor.focusCaret();
           break;
         case 'editable':
+          editable = message.editable;
           editor.setEditable(message.editable);
           break;
         case 'bold':
@@ -113,8 +127,22 @@ export function createEditorHost(element: HTMLElement, post: (message: FromEdito
         case 'insert':
           editor.insertDictation(message.text);
           break;
+        case 'release':
+          Object.assign(release, { part: message.part, textOnly: message.textOnly, dash: message.dash });
+          // The marks are drawn anew: nothing of the text changes.
+          editor.change(editor.held().tr);
+          break;
+        case 'blockAct':
+          actOnBlock(editor, message.act, message.index, release.textOnly);
+          break;
         case 'block':
           editor.insertChosen(message.id, NO_HOOKS);
+          break;
+        case 'quote':
+          editor.insertQuote(message.words, message.source, message.href);
+          break;
+        case 'elsewhere':
+          sayElsewhere(dom, message.names, message.words);
           break;
         case 'link':
           editor.insertLink(message.label, message.href);
@@ -156,6 +184,10 @@ export function createEditorHost(element: HTMLElement, post: (message: FromEdito
         case 'found':
           showFound(dom, message.mark);
           break;
+        case 'versions':
+          if (message.places.length === 0) editor.hideVersions();
+          else if (!editor.showVersions(message.places, versionScreen(message.words, (choice) => post({ type: 'version', choice })))) post({ type: 'version', choice: 'refused' });
+          break;
         case 'spellGo': {
           const target = editor.revealSpelled(message.index);
           if (target) post({ type: 'spellMenu', target });
@@ -178,6 +210,13 @@ export function createEditorHost(element: HTMLElement, post: (message: FromEdito
       editor.destroy();
     },
   };
+}
+
+/** The box of a file that is not here says where it is, in place of the file's name. */
+function sayElsewhere(dom: HTMLElement, names: readonly string[], words: string): void {
+  for (const name of dom.querySelectorAll('figure[data-kind="video"] .vv-media-missing span')) {
+    if (names.includes(name.textContent ?? '')) name.textContent = words;
+  }
 }
 
 /** What the last spelling request collected, and whether the text has moved since: positions are only good for the text they were read in. */

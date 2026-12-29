@@ -1,0 +1,45 @@
+/* The column on the right of the templates, as Plantillas and PlantillaEditar draw it. */
+.rz-a {
+  flex: 0 0 340px;
+  box-sizing: border-box;
+  border-left: 1px solid var(--vv-line);
+  background: var(--vv-window);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  overflow: auto;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.head > ki-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--vv-moss);
+}
+
+.head h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.end {
+  margin-left: auto;
+}
+
+.foot {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

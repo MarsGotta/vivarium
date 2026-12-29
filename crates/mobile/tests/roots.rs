@@ -134,12 +134,14 @@ fn it_reads_the_roots_without_changing_a_file() -> Tested {
                 .iter()
                 .any(|(other, text)| other == path && text != bytes)
         })
+        .map(|(path, _)| path)
         .collect();
-    assert!(changed.is_empty());
+    assert!(changed.is_empty(), "{changed:?}");
     Ok(())
 }
 
-/// Every file of the author's folder with its bytes, but what the engine keeps for itself under `.vivarium/`.
+/// Every file of the author's folder with its bytes, but what the engine keeps for itself under `.vivarium/` and the repository of
+/// the versions, whose own rules leave the cache out.
 fn listing(root: &Path) -> Result<Listing, Box<dyn std::error::Error>> {
     let mut found = Vec::new();
     let mut pending = vec![root.to_path_buf()];
@@ -148,7 +150,7 @@ fn listing(root: &Path) -> Result<Listing, Box<dyn std::error::Error>> {
             let entry = entry?;
             let path = entry.path();
             if entry.file_type()?.is_dir() {
-                if entry.file_name() != ".vivarium" {
+                if entry.file_name() != ".vivarium" && entry.file_name() != ".git" {
                     pending.push(path);
                 }
             } else {
@@ -171,5 +173,50 @@ fn it_creates_a_root_of_the_kit_as_a_file_of_its_own() -> Tested {
     let id = made["summary"]["id"].as_str().ok_or("no id")?;
     assert_eq!(made["summary"]["name"], "Bruno");
     assert!(dir.path().join("tidewater").join(id).is_file());
+    Ok(())
+}
+
+fn plant(file: &Path, text: &str) -> Tested {
+    fs::create_dir_all(file.parent().ok_or("no folder")?)?;
+    Ok(fs::write(file, text)?)
+}
+
+fn take_back(space: &Space, receipt: &serde_json::Value) -> Tested {
+    let undo = receipt["undo"].as_str().ok_or("no undo")?;
+    Ok(space.undo_addition("tidewater".to_owned(), undo.to_owned())?)
+}
+
+fn shows_the_secret(space: &Space, name: &str) -> Result<bool, Box<dyn std::error::Error>> {
+    let read = json(&space.discoveries("tidewater".to_owned())?)?;
+    let secrets = read["secrets"].as_array().ok_or("no secrets")?;
+    Ok(secrets.iter().any(|one| one["name"] == name))
+}
+
+#[test]
+fn saying_on_the_phone_that_someone_finds_out_ends_what_was_planned() -> Tested {
+    let (dir, space) = open()?;
+    let file = dir.path().join("tidewater/roots/secrets/llave.md");
+    let part = "branches/ep3-harvest-festival/ch-05-iris/part-3.md";
+    let planned = format!(
+        "---\ntype: Secret\ntitle: La llave\nx-vivarium-properties:\n  - name: Quién lo sabe\n    holds: who-knows\n    values:\n      - {{ who: ../characters/nora.md, value: not-yet, planned: {{ value: knows, in: ../../{part} }} }}\n---\n"
+    );
+    plant(&file, &planned)?;
+    assert!(shows_the_secret(&space, "La llave")?);
+
+    let reached = format!(
+        r#"{{"kind":"reached","who":"roots/characters/nora.md","know":"knows","part":"{part}","quote":null,"property":"Quién lo sabe"}}"#
+    );
+    let receipt = json(&space.change_discovery(
+        "tidewater".to_owned(),
+        "roots/secrets/llave.md".to_owned(),
+        reached,
+    )?)?;
+    let after = fs::read_to_string(&file)?;
+    assert!(
+        after.contains("value: knows") && !after.contains("planned"),
+        "{after}"
+    );
+    take_back(&space, &receipt)?;
+    assert_eq!(fs::read_to_string(&file)?, planned);
     Ok(())
 }

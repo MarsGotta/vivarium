@@ -2,7 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { KiDivider, KiIcon, KiMenu, KiMenuItem } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { Engine } from '../../engine/engine.service';
+import { menuWord } from '../../rules/cloud';
 import { AuthorPages } from '../../state/author-pages';
+import { CloudStore } from '../../state/cloud.store';
 import { SpaceStore } from '../../state/space.store';
 import { WorkStore } from '../../state/work.store';
 
@@ -22,7 +24,10 @@ export class NavigatorFooter {
   private readonly space = inject(SpaceStore);
   private readonly pages = inject(AuthorPages);
   private readonly work = inject(WorkStore);
+  private readonly cloud = inject(CloudStore);
   protected readonly copy = es.navigator;
+  protected readonly cloudName = es.cloud.title;
+  protected readonly cloudWord = computed(() => menuWord(this.cloud.status()));
   protected readonly label = es.navigator.footerLabel;
   protected readonly voiceName = es.library.voice;
   protected readonly settingsName = es.library.settings;
@@ -40,6 +45,7 @@ export class NavigatorFooter {
     if (value === 'library') void this.openLibrary();
     else if (value === 'voice') void this.openVoice();
     else if (value === 'guide') void this.openGuide();
+    else if (value === 'cloud') void this.openCloud();
     else if (value === 'settings') void this.engine.openSettings();
   }
 
@@ -53,6 +59,11 @@ export class NavigatorFooter {
   private async openVoice(): Promise<void> {
     if (!await this.work.flushPending()) return;
     await this.pages.showVoice();
+  }
+
+  private async openCloud(): Promise<void> {
+    if (!await this.work.flushPending()) return;
+    await this.pages.showCloud();
   }
 
   /** The guide opens in the centre too, written in the editor of every document. */

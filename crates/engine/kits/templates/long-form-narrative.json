@@ -1,0 +1,357 @@
+{
+  "Character": [
+    {
+      "name": "Qué quiere",
+      "holds": "text",
+      "help": "Lo que persigue, y por qué",
+      "shownAtCreation": true
+    },
+    {
+      "name": "Qué se juega",
+      "holds": "text",
+      "help": "Qué pierde si no lo consigue",
+      "shownAtCreation": false
+    },
+    {
+      "name": "Qué esconde",
+      "holds": "root",
+      "help": "Un secreto suyo",
+      "shownAtCreation": true,
+      "accepts": [
+        "Secret"
+      ],
+      "howMany": "many"
+    },
+    {
+      "name": "Papel",
+      "holds": "text",
+      "help": "Qué hace en la historia",
+      "shownAtCreation": false
+    },
+    {
+      "name": "Edad",
+      "holds": "text",
+      "help": "Años, curso, nacimiento",
+      "shownAtCreation": true
+    },
+    {
+      "name": "Cómo es",
+      "holds": "text",
+      "help": "Rasgos que no deben cambiar: pelo, altura, una cicatriz",
+      "shownAtCreation": true
+    },
+    {
+      "name": "Siempre y nunca",
+      "holds": "list",
+      "help": "«Nunca lleva paraguas.» «Siempre llega antes.»",
+      "shownAtCreation": false
+    },
+    {
+      "name": "Cómo habla",
+      "holds": "text",
+      "help": "Palabras suyas, y las que nunca diría",
+      "shownAtCreation": true
+    },
+    {
+      "name": "Dónde vive",
+      "holds": "root",
+      "help": "Su casa, su cuarto",
+      "shownAtCreation": false,
+      "accepts": [
+        "Place"
+      ],
+      "howMany": "one"
+    }
+  ],
+  "Place": [
+    {
+      "name": "Dónde está",
+      "holds": "text",
+      "help": "Barrio, ciudad, a cuánto de los demás lugares",
+      "shownAtCreation": true
+    },
+    {
+      "name": "Cómo se siente estar ahí",
+      "holds": "text",
+      "help": "Luz, olor, ruido. Lo que notaría alguien al entrar",
+      "shownAtCreation": true
+    },
+    {
+      "name": "Cómo es por dentro",
+      "holds": "text",
+      "help": "Puertas, pisos, qué queda a la izquierda",
+      "shownAtCreation": true
+    },
+    {
+      "name": "Qué permite o impide",
+      "holds": "text",
+      "help": "«Desde la cocina se oye todo.»",
+      "shownAtCreation": true
+    },
+    {
+      "name": "Quién va",
+      "holds": "root",
+      "help": "Quién suele estar",
+      "shownAtCreation": true,
+      "accepts": [
+        "Character"
+      ],
+      "howMany": "many"
+    },
+    {
+      "name": "Qué significa",
+      "holds": "text-per-root",
+      "help": "Qué es para cada uno",
+      "shownAtCreation": false,
+      "accepts": [
+        "Character"
+      ]
+    },
+    {
+      "name": "Qué ha pasado aquí",
+      "holds": "list",
+      "help": "Escenas y hechos",
+      "shownAtCreation": false
+    }
+  ],
+  "Object": [
+    {
+      "name": "Cómo es",
+      "holds": "text",
+      "help": "Color, tamaño, una marca que lo distinga",
+      "shownAtCreation": true
+    },
+    {
+      "name": "Quién lo tiene",
+      "holds": "root",
+      "help": "Quién lo lleva ahora",
+      "shownAtCreation": true,
+      "accepts": [
+        "Character"
+      ],
+      "howMany": "one"
+    },
+    {
+      "name": "Dónde está",
+      "holds": "root",
+      "help": "Si no lo lleva nadie",
+      "shownAtCreation": false,
+      "accepts": [
+        "Place"
+      ],
+      "howMany": "one"
+    },
+    {
+      "name": "Para qué está",
+      "holds": "text",
+      "help": "Qué hace en la historia",
+      "shownAtCreation": true
+    },
+    {
+      "name": "Qué significa",
+      "holds": "text",
+      "help": "Qué quiere decir cada vez que sale",
+      "shownAtCreation": true
+    }
+  ],
+  "Relationship": [
+    {
+      "name": "Entre",
+      "holds": "root",
+      "help": "Las raíces que une",
+      "shownAtCreation": true,
+      "accepts": [],
+      "howMany": "two"
+    },
+    {
+      "name": "Lo que siente",
+      "holds": "text-per-root",
+      "help": "Cómo la vive cada una",
+      "shownAtCreation": true
+    },
+    {
+      "name": "Cómo lo nombra",
+      "holds": "text-per-root",
+      "help": "Qué palabra usa cada una",
+      "shownAtCreation": true
+    },
+    {
+      "name": "Su frontera",
+      "holds": "text-per-root",
+      "help": "Lo que no va a permitir",
+      "shownAtCreation": false
+    },
+    {
+      "name": "Qué se callan",
+      "holds": "text",
+      "help": "Lo que ninguna dice",
+      "shownAtCreation": true
+    },
+    {
+      "name": "Cómo se tratan",
+      "holds": "text",
+      "help": "A solas y con gente",
+      "shownAtCreation": false
+    }
+  ],
+  "Secret": [
+    {
+      "name": "Quién lo sabe",
+      "holds": "who-knows",
+      "help": "Quién, y desde qué parte",
+      "shownAtCreation": true,
+      "accepts": [
+        "Character"
+      ],
+      "howMany": "many"
+    },
+    {
+      "name": "Qué pasa si se sabe",
+      "holds": "text",
+      "help": "Lo que rompe",
+      "shownAtCreation": true
+    },
+    {
+      "name": "Pistas",
+      "holds": "list",
+      "help": "Lo que ya has dejado caer",
+      "shownAtCreation": false
+    }
+  ],
+  "Event": [
+    {
+      "name": "Cuándo",
+      "holds": "moment",
+      "help": "Un día o una parte",
+      "shownAtCreation": true
+    },
+    {
+      "name": "Dónde",
+      "holds": "root",
+      "help": "El sitio",
+      "shownAtCreation": true,
+      "accepts": [
+        "Place"
+      ],
+      "howMany": "one"
+    },
+    {
+      "name": "Quién estaba",
+      "holds": "root",
+      "help": "Quién lo vio",
+      "shownAtCreation": true,
+      "accepts": [
+        "Character"
+      ],
+      "howMany": "many"
+    },
+    {
+      "name": "Qué cambia después",
+      "holds": "text",
+      "help": "Lo que ya no puede ser igual",
+      "shownAtCreation": true
+    }
+  ],
+  "Thread": [
+    {
+      "name": "Qué promete",
+      "holds": "text",
+      "help": "La pregunta que abre",
+      "shownAtCreation": true
+    },
+    {
+      "name": "Se planta",
+      "holds": "moment",
+      "help": "Dónde empieza",
+      "shownAtCreation": true
+    },
+    {
+      "name": "Se cumple",
+      "holds": "moment",
+      "help": "Dónde se contesta",
+      "shownAtCreation": true
+    },
+    {
+      "name": "Quién lo lleva",
+      "holds": "root",
+      "help": "De quién es",
+      "shownAtCreation": true,
+      "accepts": [
+        "Character"
+      ],
+      "howMany": "many"
+    }
+  ],
+  "Group": [
+    {
+      "name": "Quién está",
+      "holds": "root",
+      "help": "Una familia, un equipo, un pueblo",
+      "shownAtCreation": true,
+      "accepts": [
+        "Character"
+      ],
+      "howMany": "many"
+    },
+    {
+      "name": "Qué les une",
+      "holds": "text",
+      "help": "Lo que tienen en común",
+      "shownAtCreation": true
+    },
+    {
+      "name": "Qué quiere",
+      "holds": "text",
+      "help": "Lo que persigue junto",
+      "shownAtCreation": true
+    },
+    {
+      "name": "Sus normas",
+      "holds": "list",
+      "help": "Lo que se hace y lo que no",
+      "shownAtCreation": false
+    }
+  ],
+  "Reference": [
+    {
+      "name": "De dónde sale",
+      "holds": "text",
+      "help": "Libro y página, dirección o persona",
+      "shownAtCreation": true
+    },
+    {
+      "name": "Para qué te sirve",
+      "holds": "text",
+      "help": "Qué te da para la obra",
+      "shownAtCreation": true
+    }
+  ],
+  "Motif": [
+    {
+      "name": "Qué carga",
+      "holds": "text",
+      "help": "",
+      "shownAtCreation": true
+    },
+    {
+      "name": "Dónde vuelve",
+      "holds": "list",
+      "help": "",
+      "shownAtCreation": true
+    }
+  ],
+  "Arc": [
+    {
+      "name": "Dónde se anuncia",
+      "holds": "text",
+      "help": "",
+      "shownAtCreation": true
+    },
+    {
+      "name": "Estado",
+      "holds": "text",
+      "help": "",
+      "shownAtCreation": true
+    }
+  ]
+}

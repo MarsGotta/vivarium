@@ -10,7 +10,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--vv-s4);
-  padding: var(--vv-s3) var(--vv-s3) var(--vv-s4);
+  padding: 2px 14px var(--vv-s4);
   font-family: var(--vv-font-ui);
   font-size: var(--vv-text-ui);
   line-height: var(--vv-s5);
@@ -65,7 +65,18 @@ strong {
   border-radius: 4px;
 }
 
-/* Kimen's Markdown takes the card's face and size: the plan and the practice read as the rest of the card. */
+/* The sections of the card are titled as its rows are: in ink, not as an eyebrow. */
+.cast-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--vv-ink);
+}
+
+.excerpt {
+  color: var(--vv-ink-3);
+}
+
+/* Kimen's Markdown takes the card's face and size: the plan read as the rest of the card. */
 ki-markdown {
   align-self: stretch;
   --ki-typography-family-body: var(--vv-font-ui);

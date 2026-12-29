@@ -1,4 +1,8 @@
-import type { AdditionRoot, AdditionTarget } from '../engine/bindings';
+import { discoveries as words } from '../copy/discoveries';
+import { fill } from '../copy/es';
+import type { AdditionRoot, AdditionTarget, Discoveries, DiscoveryChange } from '../engine/bindings';
+import { READER } from './discoveries';
+import { planned } from './discoveries-panel';
 
 /** How the words are to be kept in a root. */
 export type KeepChoice = 'learns' | 'together' | 'alias' | 'field' | 'quote';
@@ -51,4 +55,42 @@ export function beside(anchor: { top: number; left: number; bottom: number }, vi
   const left = Math.max(8, Math.min(anchor.left, view.width - width - 8));
   const below = view.height - anchor.bottom >= room || anchor.top < room;
   return below ? { left, top: Math.max(8, Math.min(anchor.bottom + 8, view.height - room)), bottom: null } : { left, top: null, bottom: view.height - anchor.top + 8 };
+}
+
+/** The part a chosen sentence is in, among those of the work's moments: where someone can be said to find it out. */
+export interface LearnedAt {
+  readonly read: Discoveries;
+  readonly id: string;
+  readonly label: string;
+}
+
+export function learnedAt(read: Discoveries | null, document: string): LearnedAt | null {
+  const part = read?.parts.find((one) => one.id === document);
+  return read && part ? { read, id: part.id, label: part.label } : null;
+}
+
+/** Those who can find it out there: who reads first, then the work's people. */
+export function knowersAt(people: readonly AdditionRoot[], at: LearnedAt | null): readonly AdditionRoot[] {
+  return at ? [{ id: READER, name: words.reader, typeId: '', aliases: [] }, ...people] : people;
+}
+
+/** What was planned for who is chosen, on this root. */
+function expected(at: LearnedAt, rootId: string, who: string) {
+  const secret = at.read.secrets.find((one) => one.id === rootId);
+  return secret ? planned(secret, who)?.planned : undefined;
+}
+
+/** «Lo tenías previsto en 10 (I). Pasa a 8 (III).»; suspecting leaves it where it was, so it says nothing. */
+export function movesLine(at: LearnedAt | null, rootId: string, who: string, suspects: boolean): string {
+  const from = at && !suspects ? expected(at, rootId, who)?.at : null;
+  return at && from != null ? fill(words.moves, { from: at.read.parts[from]?.label ?? '', to: at.label }) : '';
+}
+
+/**
+ * The moment that happens here, with its sentence: for who reads, and for whoever had it planned. None for anyone else, whose
+ * knowing is added as any other words are.
+ */
+export function reachedChange(at: LearnedAt | null, rootId: string, said: { who: string; suspects: boolean; quote: string }): DiscoveryChange | null {
+  if (!at || (said.who !== READER && !expected(at, rootId, said.who))) return null;
+  return { kind: 'reached', who: said.who, know: said.suspects ? 'suspects' : 'knows', part: at.id, quote: said.quote, property: words.property };
 }

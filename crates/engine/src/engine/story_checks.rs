@@ -30,7 +30,7 @@ impl Engine {
         Ok(story_scenes::warnings(
             &directory,
             &kit,
-            self.root_types_for(&work),
+            &self.root_types_for(&work),
             Some(branch_id),
         ))
     }
@@ -51,7 +51,7 @@ impl Engine {
         story_scenes::suggestions_for(
             &directory,
             &kit,
-            self.root_types_for(&work),
+            &self.root_types_for(&work),
             branch_id,
             scene as usize,
         )

@@ -215,7 +215,7 @@ fn followed(
     let mut characters = Vec::new();
     let mut arcs = Vec::new();
     for source in root_sources(work) {
-        let Some(header) = RootHeader::read(split(&source.source).front) else {
+        let Some(header) = RootHeader::read(split(source.seen()).front) else {
             continue;
         };
         let summary = source.summary(&header);

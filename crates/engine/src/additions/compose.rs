@@ -1,5 +1,8 @@
 //! The new text of a root for what the author adds to it: only the lines the addition needs change.
 
+use vivarium_core::{
+    Data, Holds, PropertyValue, add_property, mark_new, properties_of, put_value, read_front,
+};
 use vivarium_core::{Document, Fact, NewFact, RootHeader, add_fact, facts, replace_fact, split};
 
 use super::href;
@@ -8,7 +11,7 @@ use crate::error::EngineError;
 use crate::kit::AdditionsConfig;
 use crate::knowers::{self, KNOWN_BY, SUSPECTS};
 use crate::payload::{RootField, RootType};
-use crate::roots::{OWN_FIELDS, sheet_value, template};
+use crate::roots::{self, OWN_FIELDS, sheet_value, template};
 
 /// Where the words come from.
 pub(crate) struct Source<'a> {
@@ -17,6 +20,8 @@ pub(crate) struct Source<'a> {
     pub(crate) label: Option<&'a str>,
     pub(crate) draft: bool,
     pub(crate) from_ai: bool,
+    /// Whether the document is a part of the work, from which a fact can change.
+    pub(crate) part: bool,
 }
 
 impl Source<'_> {
@@ -59,12 +64,50 @@ pub(crate) enum Composed {
         field: String,
         existing: String,
         existing_from: Option<String>,
+        since: Option<String>,
     },
     /// Already there: nothing is written.
     Saved(String),
 }
 
 pub(crate) fn compose(kept: &Kept<'_>) -> Result<Composed, EngineError> {
+    if kept.resolution != Some(Resolution::Since) {
+        return compose_in_either(kept);
+    }
+    // What the field says now is asked first; saying since when is written in the new format.
+    let asked = Kept {
+        resolution: None,
+        ..*kept
+    };
+    match compose_in_either(&asked)? {
+        Composed::Conflict {
+            field, existing, ..
+        } => since(kept, &field, &existing),
+        other => Ok(other),
+    }
+}
+
+/// Composes over the old fields, as a root in either format reads.
+fn compose_in_either(kept: &Kept<'_>) -> Result<Composed, EngineError> {
+    let seen = crate::roots::seen_file(kept.file);
+    if *seen == *kept.file {
+        return compose_fields(kept);
+    }
+    Ok(
+        match compose_fields(&Kept {
+            file: &seen,
+            ..*kept
+        })? {
+            Composed::Text(next, field) => Composed::Text(
+                crate::roots::through_old(kept.file, |_| Ok(next), unreadable)?,
+                field,
+            ),
+            other => other,
+        },
+    )
+}
+
+fn compose_fields(kept: &Kept<'_>) -> Result<Composed, EngineError> {
     match kept.keep {
         AdditionAs::Alias => alias(kept),
         AdditionAs::Field { key } => field(kept, key),
@@ -244,6 +287,11 @@ fn field(kept: &Kept<'_>, key: &str) -> Result<Composed, EngineError> {
     match (&held.value, kept.resolution) {
         (Some(existing), None) if single => Ok(Composed::Conflict {
             existing: existing.clone(),
+            since: kept
+                .from
+                .label
+                .filter(|_| kept.from.part)
+                .map(str::to_owned),
             existing_from: held.from,
             field: held.label,
         }),
@@ -279,6 +327,44 @@ fn replace(kept: &Kept<'_>, held: Held) -> Result<Composed, EngineError> {
     Ok(match next {
         Some(next) => Composed::Text(next, held.label),
         None => under(kept, &held.label, false),
+    })
+}
+
+/// The words hold from their part on, and what the field said until there. Only the new format
+/// says since when, so the root is turned.
+fn since(kept: &Kept<'_>, name: &str, existing: &str) -> Result<Composed, EngineError> {
+    let part = kept
+        .from
+        .document
+        .filter(|_| kept.from.part)
+        .ok_or_else(|| EngineError::Invalid("the words come from no part".to_owned()))?;
+    let file = roots::turned(kept.file);
+    let mut front = mark_new(split(&file).front);
+    front = add_property(&front, name, &Holds::Text).unwrap_or(front);
+    let said = |value: &str, since: Option<String>| PropertyValue {
+        value: Data::text(&value.split_whitespace().collect::<Vec<_>>().join(" ")),
+        since,
+        source: None,
+        of: None,
+        who: None,
+        planned: None,
+        believes: None,
+        extra: Vec::new(),
+    };
+    if unsaid(&front, name) {
+        front = put_value(&front, name, &said(existing, None)).ok_or_else(unreadable)?;
+    }
+    let from = Some(href(kept.root_id, part));
+    front = put_value(&front, name, &said(kept.text, from)).ok_or_else(unreadable)?;
+    Ok(Composed::Text(with_front(&file, &front), name.to_owned()))
+}
+
+/// Whether the property says nothing yet: what the field said was in the text.
+fn unsaid(front: &str, name: &str) -> bool {
+    read_front(front).is_some_and(|data| {
+        properties_of(&data)
+            .iter()
+            .any(|one| same(&one.name, name) && one.values.is_empty())
     })
 }
 

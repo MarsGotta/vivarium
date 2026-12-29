@@ -115,10 +115,14 @@
       "typed": true,
       "publishable": true,
       "headless": false,
-      "folder": false
+      "folder": false,
+      "firm": false
     }
   ],
   "archived": [],
   "documents": [],
-  "keepsVersions": false
+  "keepsVersions": false,
+  "firmStatuses": [
+    "published"
+  ]
 }

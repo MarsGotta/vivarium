@@ -2,9 +2,9 @@
 // dictionary and the norm rules, the look of the app and of her text. The choices are the desktop's own (`@ui/rules/task-models`, the
 // themes, fonts and sizes of its Apariencia) and the words are its copy; this file only turns the engine's payloads, and what waits for
 // the Mac, into what the screens draw. Pure, so Jest runs it without the phone.
-import type { Appearance, Effort, Font, NormKind, OutlineView, SpellingSettings, Task, TaskRoute, TextSettings } from '@engine/bindings';
+import type { Appearance, Effort, Font, ModelCatalogue, NormKind, OutlineView, SpellingSettings, Task, TaskRoute, TextSettings } from '@engine/bindings';
 import { es, fill } from '@ui/copy/es';
-import { BY_DEFAULT, EFFORT_CHOICES, chosen, modelOptions, shown } from '@ui/rules/task-models';
+import { BY_DEFAULT, EFFORT_CHOICES, NO_MODELS, chosen, modelGroups, nameOf, routeEfforts, shown } from '@ui/rules/task-models';
 
 import { ai } from './copy';
 import { waitingWord, type Queued, type Standing } from './ai';
@@ -84,6 +84,19 @@ export function parseRoutes(text: string | null | undefined): TaskRoute[] | null
 export interface Option {
   readonly value: string;
   readonly label: string;
+  /** The first of a tool's earlier versions, parted from the present ones. */
+  readonly ruled?: boolean | undefined;
+}
+
+/** The models the Mac says each tool offers; none from a Mac that does not say, and what is offered is what was. */
+export function parseModelList(text: string | null | undefined): ModelCatalogue {
+  const value = (text ? JSON.parse(text) : null) as Partial<ModelCatalogue> | null;
+  return Array.isArray(value?.claude) && Array.isArray(value.codex) ? { ...value, claude: value.claude, codex: value.codex } : NO_MODELS;
+}
+
+export interface OptionGroup {
+  readonly title: string;
+  readonly options: readonly Option[];
 }
 
 export interface TaskRow {
@@ -93,7 +106,9 @@ export interface TaskRow {
   /** What the model select holds, as the desktop's: `''` is «Predeterminado». */
   readonly model: string;
   readonly effort: string;
+  /** «Predeterminado» and every model, as one list; `groups` is the same without the first, under each tool. */
   readonly models: readonly Option[];
+  readonly groups: readonly OptionGroup[];
   readonly efforts: readonly Option[];
   /** The row's quiet word: «Predeterminado», or «Opus · Alto». */
   readonly meta: string;
@@ -101,10 +116,6 @@ export interface TaskRow {
   readonly waiting: Queued | null;
   readonly note: string | null;
   readonly route: TaskRoute;
-}
-
-function modelName(model: string): string {
-  return (tasks.models as Record<string, string>)[model] ?? model;
 }
 
 function effortName(effort: string): string {
@@ -116,25 +127,29 @@ function modelOf(route: TaskRoute): string {
   return route.away ? 'claude' : shown(route.chosen.model, route.default.model);
 }
 
-function effortOf(route: TaskRoute): string {
-  return shown(route.chosen.effort, route.default.effort);
+function effortOf(route: TaskRoute, list: ModelCatalogue): string {
+  return routeEfforts(route, list).length ? shown(route.chosen.effort, route.default.effort) : BY_DEFAULT;
 }
 
-function modelChoices(route: TaskRoute): Option[] {
-  const byDefault = fill(tasks.byDefaultWith, { value: modelName(route.default.model ?? route.byDefault) });
-  const options = modelOptions(route.away ? null : route.chosen.model, route.offers.includes('codex'));
-  return [{ value: BY_DEFAULT, label: byDefault }, ...options.map((option) => ({ value: option, label: modelName(option) }))];
+function groupsOf(route: TaskRoute, list: ModelCatalogue): OptionGroup[] {
+  const held = route.away ? null : route.chosen.model;
+  return modelGroups(held, route.offers.includes('codex'), list, tasks.models).map((group) => ({ title: group.label, options: group.choices }));
 }
 
-function effortChoices(route: TaskRoute): Option[] {
-  const effort = route.default.effort;
+function byDefaultModel(route: TaskRoute, list: ModelCatalogue): Option {
+  return { value: BY_DEFAULT, label: fill(tasks.byDefaultWith, { value: nameOf(route.default.model ?? route.byDefault, list, tasks.models) }) };
+}
+
+function effortChoices(route: TaskRoute, list: ModelCatalogue): Option[] {
+  const levels = routeEfforts(route, list);
+  const effort = levels.length ? route.default.effort : null;
   const byDefault = effort ? fill(tasks.byDefaultWith, { value: effortName(effort) }) : tasks.byDefault;
-  return [{ value: BY_DEFAULT, label: byDefault }, ...EFFORT_CHOICES.map((option) => ({ value: option, label: effortName(option) }))];
+  return [{ value: BY_DEFAULT, label: byDefault }, ...levels.map((option) => ({ value: option, label: effortName(option) }))];
 }
 
 /** «Predeterminado», «Opus», «Opus · Alto» or «Predeterminado · Alto». */
-function choiceWords(model: string, effort: string): string {
-  const first = model === BY_DEFAULT ? tasks.byDefault : modelName(model);
+function choiceWords(model: string, effort: string, list: ModelCatalogue): string {
+  const first = model === BY_DEFAULT ? tasks.byDefault : nameOf(model, list, tasks.models);
   return effort === BY_DEFAULT ? first : `${first} · ${effortName(effort)}`;
 }
 
@@ -148,27 +163,31 @@ function queueWord(item: Queued): string {
   return item.state === 'refused' ? ai.refused : waitingWord(item);
 }
 
-export function taskRows(routes: readonly TaskRoute[], queue: readonly Queued[]): TaskRow[] {
-  return routes.map((route) => {
-    const waiting = waitingChoice(queue, route.task);
-    const asked = waiting?.call?.choice;
-    const note = asked ? fill(copy.asked, { choice: choiceWords(asked.model ?? BY_DEFAULT, asked.effort ?? BY_DEFAULT), state: queueWord(waiting) }) : null;
-    const model = modelOf(route);
-    const effort = effortOf(route);
-    return {
-      task: route.task,
-      name: tasks.tasks[route.task],
-      hint: tasks.taskHints[route.task],
-      model,
-      effort,
-      models: modelChoices(route),
-      efforts: effortChoices(route),
-      meta: choiceWords(model, effort),
-      waiting,
-      note,
-      route,
-    };
-  });
+function taskRow(route: TaskRoute, queue: readonly Queued[], list: ModelCatalogue): TaskRow {
+  const waiting = waitingChoice(queue, route.task);
+  const asked = waiting?.call?.choice;
+  const note = asked ? fill(copy.asked, { choice: choiceWords(asked.model ?? BY_DEFAULT, asked.effort ?? BY_DEFAULT, list), state: queueWord(waiting) }) : null;
+  const model = modelOf(route);
+  const effort = effortOf(route, list);
+  const groups = groupsOf(route, list);
+  return {
+    task: route.task,
+    name: tasks.tasks[route.task],
+    hint: tasks.taskHints[route.task],
+    model,
+    effort,
+    models: [byDefaultModel(route, list), ...groups.flatMap((group) => group.options)],
+    groups,
+    efforts: effortChoices(route, list),
+    meta: choiceWords(model, effort, list),
+    waiting,
+    note,
+    route,
+  };
+}
+
+export function taskRows(routes: readonly TaskRoute[], queue: readonly Queued[], list: ModelCatalogue = NO_MODELS): TaskRow[] {
+  return routes.map((route) => taskRow(route, queue, list));
 }
 
 /** The whole route she asks for when she changes one half of it, as the desktop's store keeps the other half. */

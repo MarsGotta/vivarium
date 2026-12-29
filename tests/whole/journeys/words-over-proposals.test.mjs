@@ -16,7 +16,7 @@ import { answer, askToClose, KEEP_WRITING, questionShown, stillOpen, waitForQues
 import { authorSession, click, existingSpace, treeDetails, typeIn, welcome } from '../support/new-tree.mjs';
 import { openNotebook } from '../support/notebook.mjs';
 import { PART_2 } from '../support/paths.mjs';
-import { changeCount, inDecisions, openDecision, pressChange } from '../support/plot-decisions.mjs';
+import { askForChanges, changeCount, inDecisions, openDecision, pressChange } from '../support/plot-decisions.mjs';
 import { makeReviewSpace, openComments, reviewComment, seedComments } from '../support/review-comments.mjs';
 import { inRootActions } from '../support/root-actions.mjs';
 import { choosePlace, openRoot } from '../support/roots.mjs';
@@ -117,7 +117,7 @@ test('a proposal of the close she is editing is there when she opens the close a
 test('a change a decision asks for, half edited, is there when she comes back to the decision', () => inDecisions(async ({ browser }) => {
   const box = 'vv-decision-change ki-textarea';
   await openDecision(browser);
-  await page(browser, 'click', 'Proponer los cambios', 'editor');
+  await askForChanges(browser);
   await eventually(() => changeCount(browser), (count) => count === 4, { message: 'four proposed changes', timeout: 30_000 });
   await pressChange(browser, 'Editar', 'Nora esperaba sola, sin decir nada.');
   await eventually(() => wordsIn(browser, box), (value) => value !== null, { message: 'the text of the change' });

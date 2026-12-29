@@ -113,13 +113,13 @@ fn the_archive_notes_of_a_type_the_kit_has_are_one_proposal_and_nothing_else_is(
     assert_eq!(
         seen,
         [
-            (GROUP, "Grupo", false, Some("Grupo")),
+            (GROUP, "Colectivo", false, Some("Grupo")),
             (MOTIF, "Motivo", false, Some("Motivo")),
             (TAKEN, "Personaje", true, Some("Personaje")),
             (CANONICAL, "Motivo", false, None),
         ]
     );
-    assert_eq!(found.kinds, ["grupos", "motivos", "personajes"]);
+    assert_eq!(found.kinds, ["colectivos", "motivos", "personajes"]);
     let group = &found.notes[0];
     assert_eq!(group.to, "roots/groups/las-gaviotas.md");
     assert!(group.preview.contains("type: \"Group\"") && !group.preview.contains("Siempre llegan"));
@@ -378,4 +378,24 @@ fn git_in(space: &Path, args: &[&str]) -> Result<String, Box<dyn Error>> {
         String::from_utf8_lossy(&out.stderr)
     );
     Ok(String::from_utf8(out.stdout)?)
+}
+
+#[test]
+fn e134_a_note_brought_back_keeps_its_bytes_in_either_format() -> Test {
+    let (_space, engine, work) = archived()?;
+    let new = "---\r\ntype: Motif\r\n# hers\r\ntitle: La red\r\nx-other: {a: 1}\r\nx-vivarium-properties: []\r\n---\r\n\r\nSe remienda.\r\n";
+    let old = "---\r\ntype: Motif\r\n# hers\r\ntitle: El ancla\r\nx-vivarium-role: Peso\r\n---\r\n\r\nAguanta.\r\n";
+    put(&work, "archive/notas/la-red.md", new)?;
+    put(&work, "archive/notas/el-ancla.md", old)?;
+    let found = proposal(&engine)?.ok_or("no proposal")?;
+    engine.bring_archived_roots(WORK, &found.fingerprint)?;
+    assert_eq!(
+        fs::read_to_string(work.join("roots/motifs/la-red.md"))?,
+        new
+    );
+    assert_eq!(
+        fs::read_to_string(work.join("roots/motifs/el-ancla.md"))?,
+        old
+    );
+    Ok(())
 }

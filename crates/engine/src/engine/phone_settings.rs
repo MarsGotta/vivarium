@@ -20,6 +20,8 @@ use crate::store::{self, Directory};
 
 /// What the phone last heard from the Mac about the models of the tasks: the Mac's `TaskRoute[]`, as it answered.
 const MAC_MODELS: &str = ".vivarium/phone/mac-models.json";
+/// And the models each tool offers on the Mac (`ModelCatalogue`), or null when it did not say.
+const MAC_MODEL_LIST: &str = ".vivarium/phone/mac-model-list.json";
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The Mac
@@ -35,10 +37,14 @@ impl Engine {
         }
     }
 
-    /// Whether Codex is connected on this Mac, as its own Ajustes asks: the routes and the choices depend on it.
-    fn codex_here(&self) -> bool {
+    /// Asks one of the engine's questions that waits for a tool. The hub answers on a thread of its own
+    /// runtime's pool; the question gets a runtime of its own, as the app's command has.
+    fn waited<F>(&self, ask: impl FnOnce(Engine) -> F + Send) -> Option<F::Output>
+    where
+        F: Future,
+        F::Output: Send,
+    {
         let engine = self.clone();
-        // The hub answers on a thread of its own runtime's pool; the question gets a runtime of its own, as the app's command has.
         std::thread::scope(|scope| {
             scope
                 .spawn(move || {
@@ -46,13 +52,18 @@ impl Engine {
                         .enable_all()
                         .build()
                         .ok()?;
-                    Some(runtime.block_on(engine.codex_connection(false)))
+                    Some(runtime.block_on(ask(engine)))
                 })
                 .join()
         })
         .ok()
         .flatten()
-        .is_some_and(|status| status == crate::CodexStatus::Connected)
+    }
+
+    /// Whether Codex is connected on this Mac, as its own Ajustes asks: the routes and the choices depend on it.
+    fn codex_here(&self) -> bool {
+        let status = self.waited(async |engine| engine.codex_connection(false).await);
+        status == Some(crate::CodexStatus::Connected)
     }
 
     /// Changes the model or the effort of a task as the desktop's Ajustes does, once for each request, or says how they are.
@@ -62,6 +73,9 @@ impl Engine {
         id: &str,
         choice: Option<ModelChoice>,
     ) -> AiReply {
+        // Asked before the lock: a tool that does not answer must not hold the other requests.
+        let catalogue = self.waited(async |engine| engine.model_catalogue().await);
+        let catalogue = serde_json::to_value(catalogue).unwrap_or_default();
         let _starting = guard(&self.phone_ai.starting);
         // A request the Mac already carried out is not carried out again: she may have changed it on the Mac since.
         let asked = choice.filter(|_| seen(context.folder, id).is_none());
@@ -73,7 +87,7 @@ impl Engine {
             None => self.agent_models(codex),
         };
         match result.map(|routes| json(&routes)) {
-            Ok(Ok(routes)) => AiReply::Models { routes },
+            Ok(Ok(routes)) => AiReply::Models { routes, catalogue },
             Ok(Err(reply)) => reply,
             Err(error) => refusal(&error),
         }
@@ -123,18 +137,19 @@ impl Engine {
         }
         // What cannot be written is shown as it was before: the next answer brings it again.
         let _ = match reply {
-            AiReply::Models { routes } => self.keep_mac_models(routes),
+            AiReply::Models { routes, catalogue } => self
+                .keep_mac_file(MAC_MODELS, routes)
+                .and_then(|()| self.keep_mac_file(MAC_MODEL_LIST, catalogue)),
             AiReply::Spelling { settings } => self.keep_mac_spelling(settings),
             _ => Ok(()),
         };
     }
 
-    fn keep_mac_models(&self, routes: &serde_json::Value) -> Result<(), EngineError> {
+    fn keep_mac_file(&self, file: &str, value: &serde_json::Value) -> Result<(), EngineError> {
         let root = self.root()?;
         let space = Directory::open(&root)?;
-        let path = Path::new(MAC_MODELS);
-        let bytes =
-            serde_json::to_vec_pretty(routes).map_err(|e| EngineError::Io(e.to_string()))?;
+        let path = Path::new(file);
+        let bytes = serde_json::to_vec_pretty(value).map_err(|e| EngineError::Io(e.to_string()))?;
         let held = space.read(path).ok();
         if held.as_deref() == Some(bytes.as_slice()) {
             return Ok(());
@@ -180,11 +195,24 @@ impl Engine {
     /// # Errors
     /// When the app was not launched on a space.
     pub fn mac_models(&self) -> Result<Option<serde_json::Value>, EngineError> {
+        self.mac_file(MAC_MODELS)
+    }
+
+    /// The models each tool offers on the Mac, as it last said (`ModelCatalogue`), or none when it has not.
+    ///
+    /// # Errors
+    /// When the app was not launched on a space.
+    pub fn mac_model_list(&self) -> Result<Option<serde_json::Value>, EngineError> {
+        self.mac_file(MAC_MODEL_LIST)
+    }
+
+    fn mac_file(&self, file: &str) -> Result<Option<serde_json::Value>, EngineError> {
         let space = Directory::open(&self.root()?)?;
         Ok(space
-            .read(Path::new(MAC_MODELS))
+            .read(Path::new(file))
             .ok()
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok()))
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .filter(|value: &serde_json::Value| !value.is_null()))
     }
 
     /// A change of hers to the dictionary or the norm rules, made on the phone: kept at once through the store, so the phone's own

@@ -13,23 +13,24 @@ import { eventually, page } from '../support/ui.mjs';
 
 const authorFiles = (space) => Object.fromEntries(Object.entries(snapshot(space)).filter(([file]) => !file.includes('/.vivarium/')));
 
-test('canon-1 · a transcript is imported as a canon document, the original is kept as it came and nothing else changes', () => inCanon(async (browser, space) => {
+// E163 moved what is added to material/: the transcripts already in canon/ stay, and a new one is a thing of the material.
+test('canon-1 · E163 · a transcript is added as material, the original is kept as it came and nothing else changes', () => inCanon(async (browser, space) => {
   await openCanon(browser);
   const before = authorFiles(space);
   await chooseFile(browser, 'Cena en el faro.html', transcript(), 'text/html');
-  await eventually(() => documents(browser), (names) => names.length === 2, { message: 'the imported document' });
-  const added = snapshotDiff(before, authorFiles(space));
-  assert.match(added, /added tidewater\/canon\/cena-en-el-faro\.md/);
-  assert.match(added, /added tidewater\/canon\/originals\/cena-en-el-faro\.html/);
-  assert.equal(added.split('\n').length, 2, 'only the document and its original are new');
-  assert.deepEqual(readFileSync(path.join(space, 'tidewater/canon/originals/cena-en-el-faro.html')), transcript());
-  const made = text(space, 'tidewater/canon/cena-en-el-faro.md');
-  assert.match(made, /^type: canon$/m);
+  await eventually(() => documents(browser), (names) => names.length === 2, { message: 'the added transcript' });
+  const added = snapshotDiff(before, authorFiles(space)).split('\n').filter((line) => !line.endsWith('/'));
+  const document = added.map((line) => line.match(/^added (tidewater\/material\/[0-9-]+\.md)$/)?.[1]).find(Boolean);
+  assert.ok(document, added.join('\n'));
+  const original = document.replace(/\.md$/, '.assets/') + path.basename(document, '.md') + '.html';
+  assert.deepEqual(added.map((line) => line.replace('added ', '')).sort(), [original, document].sort(), 'only the thing and its file are new');
+  assert.deepEqual(readFileSync(path.join(space, original)), transcript());
+  const made = text(space, document);
+  assert.match(made, /^type: Material$/m);
   assert.match(made, /\*\*NORA\*\*: Te dejé la llave en el muelle\. \^l0001/);
   assert.match(made, /\*\*IRIS\*\* → \*\*NORA\*\*: ¿Qué llave\? Yo no he visto ninguna\. \^l0002/);
   assert.match(made, /^La marea subía despacio y nadie contestó\. \^l0003$/m);
-  assert.match(made, /^### Sección 2 \^s002$/m);
-  const shown = await lines(browser);
+  const shown = await eventually(() => lines(browser), (rows) => rows.length === 5, { message: 'the added lines' });
   assert.equal(shown[2].who, '¿Quién?');
 }));
 
@@ -166,7 +167,7 @@ test('canon-9 · a long transcript scrolls to its line 1000 while the search and
     probe.remove();
     return { titles: on.map((item) => item.querySelector('.title').textContent.trim()), current: on.map((item) => item.getAttribute('aria-current')), same };
   });
-  assert.deepEqual(marked.titles, ['larga']);
+  assert.deepEqual(marked.titles, ['Larga']);
   assert.deepEqual(marked.current, ['page']);
   assert.deepEqual(marked.same, { background: true, color: true, weight: true });
   await browser.execute(() => document.querySelector('vv-canon-list .document:not([aria-current])').click());

@@ -73,7 +73,7 @@ export class RevisionsPage {
     const all = this.all();
     return [
       { filter: 'all' as const, label: fill(this.copy.all, { count: String(all.length) }) },
-      { filter: 'published' as const, label: fill(this.copy.published, { count: String(all.filter((row) => row.published).length) }) },
+      { filter: 'published' as const, label: fill(this.work.work()?.installments === false ? this.copy.approved : this.copy.published, { count: String(all.filter((row) => row.published).length) }) },
       { filter: 'noReason' as const, label: fill(this.copy.noReason, { count: String(all.filter((row) => row.reason === '').length) }) },
     ];
   });
@@ -84,7 +84,7 @@ export class RevisionsPage {
 
   private row(entry: NotebookEntry): Row {
     const node = this.work.work()?.nodes.find((candidate) => candidate.id === entry.about);
-    const published = node?.status === 'published';
+    const published = node?.firm === true;
     return {
       entry, published, reason: wholeLine(entry),
       meta: [entry.date ? shortDay(entry.date) : null, node ? stateWord(node) : null].filter(Boolean).join(' · '),

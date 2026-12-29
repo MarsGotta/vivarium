@@ -1,0 +1,18 @@
+:host {
+  display: grid;
+  gap: var(--vv-s2);
+  justify-items: start;
+  margin-top: var(--vv-s1);
+}
+
+.people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vv-s1);
+}
+
+.what {
+  display: flex;
+  align-items: center;
+  gap: var(--vv-s2);
+}

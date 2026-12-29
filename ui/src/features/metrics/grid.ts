@@ -68,7 +68,7 @@ export class MetricsGrid {
 
   private tip(at: number, line: string): TipText {
     const column = this.board().columns[at];
-    const draft = column && column.status !== 'published' ? this.copy.draftMark : '';
+    const draft = column && !column.firm ? this.copy.draftMark : '';
     return { title: column?.part.name ?? '', body: this.notes.note(column?.part.id ?? '')?.line ?? '', foot: [line, draft].filter(Boolean).join(' · ') };
   }
 

@@ -15,22 +15,27 @@ use crate::style::{ResourceCard, caps_of, report};
 const MAX_ITEMS: usize = 30;
 const TEXT_CHARS: usize = 240;
 
-pub(super) fn caps_json(caps: &Caps) -> Value {
-    json!({
+/// The caps as a run reads them; a work with no dialogue has no dialect of one.
+pub(super) fn caps_json(caps: &Caps, talks: bool) -> Value {
+    let mut said = json!({
         "meanSentenceWordsMax": caps.sentence_mean,
         "comparisonsComoMax": caps.comparisons,
         "chainedYMax": caps.chained,
         "forbidden": caps.forbidden,
         "limitsPerPart": caps.limits.iter().map(|(word, most)| json!({ "word": word, "most": most })).collect::<Vec<_>>(),
         "traitsFollowed": caps.traits.iter().map(|item| json!({ "name": item.name, "terms": item.terms })).collect::<Vec<_>>(),
-        "dialogueDialect": caps.dialect.map(|dialect| dialect.id()),
-    })
+    });
+    if talks {
+        said["dialogueDialect"] = json!(caps.dialect.map(|dialect| dialect.id()));
+    }
+    said
 }
 
 pub(super) fn read_style(ctx: &Ctx<'_>, branch: Option<String>) -> Result<Value, String> {
     let caps = caps_of(&ctx.space, ctx.work.path());
+    let talks = crate::kit::talks(&ctx.server.kit, ctx.work.path());
     let Some(branch) = branch else {
-        return Ok(json!({ "caps": caps_json(&caps) }));
+        return Ok(json!({ "caps": caps_json(&caps, talks) }));
     };
     if super::run_branch(ctx.server).is_some_and(|scoped| scoped != branch) {
         return Err("read_style reads the branch this run is about".to_owned());
@@ -48,16 +53,21 @@ pub(super) fn read_style(ctx: &Ctx<'_>, branch: Option<String>) -> Result<Value,
         &branch,
     )
     .map_err(|error| error.to_string())?;
-    Ok(json!({
-        "caps": caps_json(&caps),
+    let mut said = json!({
+        "caps": caps_json(&caps, talks),
         "pastTheCaps": listed(&found.cards, |card| json!({
             "cap": card.kind, "paragraph": card.paragraph, "quote": clip(&card.quote, TEXT_CHARS).0,
             "term": card.term, "count": card.count, "limit": card.limit })),
-        "dialogueFormsOutsideTheDialect": listed(&found.dialect_slips, |slip| json!({
-            "paragraph": slip.paragraph, "line": clip(&slip.quote, TEXT_CHARS).0,
-            "form": slip.form, "family": slip.kind, "neutral": slip.suggestion })),
         "repeatedAcrossParts": listed(&found.resources, |item| resource_json(ctx, item)),
-    }))
+    });
+    if talks {
+        said["dialogueFormsOutsideTheDialect"] = listed(&found.dialect_slips, |slip| {
+            json!({ "paragraph": slip.paragraph, "line": clip(&slip.quote, TEXT_CHARS).0,
+                "form": slip.form, "family": slip.kind, "neutral": slip.suggestion })
+        })
+        .into();
+    }
+    Ok(said)
 }
 
 fn listed<T>(items: &[T], one: impl Fn(&T) -> Value) -> Vec<Value> {

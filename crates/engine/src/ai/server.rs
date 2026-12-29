@@ -70,6 +70,7 @@ impl Vivarium {
         now: Now,
         write: CommentWriter,
     ) -> Option<Self> {
+        let tools = offer(&kit, tools::all(false)?)?;
         Some(Self {
             directory,
             work,
@@ -77,7 +78,7 @@ impl Vivarium {
             events,
             now,
             write,
-            tools: offer(tools::all(false)?)?,
+            tools,
             scope: None,
             chat: None,
             close: None,
@@ -106,11 +107,14 @@ impl Vivarium {
 
     pub(super) fn for_review(mut self, scope: Arc<Scope>) -> Option<Self> {
         self.desk = Arc::default();
-        self.tools = offer(if scope.discussion.is_some() {
-            tools::discussion_tools()?
-        } else {
-            tools::all(true)?
-        })?;
+        self.tools = offer(
+            &self.kit,
+            if scope.discussion.is_some() {
+                tools::discussion_tools()?
+            } else {
+                tools::all(true)?
+            },
+        )?;
         self.scope = Some(scope);
         Some(self)
     }
@@ -118,6 +122,26 @@ impl Vivarium {
     /// The server as a review of one branch sees it, for the tests of what a run may read.
     #[cfg(test)]
     pub(crate) fn reviewing(self, branch: &str) -> Option<Self> {
+        self.reviewed(branch, None)
+    }
+
+    /// The server as the run that answers in the thread of `comment` sees it.
+    #[cfg(test)]
+    pub(crate) fn discussing(
+        self,
+        branch: &str,
+        comment: crate::comments::Comment,
+    ) -> Option<Self> {
+        let thread = super::review::Discussion::new(comment, Box::new(|_, _| Ok(())));
+        self.reviewed(branch, Some(Arc::new(thread)))
+    }
+
+    #[cfg(test)]
+    fn reviewed(
+        self,
+        branch: &str,
+        discussion: Option<Arc<super::review::Discussion>>,
+    ) -> Option<Self> {
         let target = super::review::ReviewTarget {
             consistency: false,
             work_id: String::new(),
@@ -125,7 +149,7 @@ impl Vivarium {
             body_revision: String::new(),
             selection: None,
             lenses: Vec::new(),
-            discussion: None,
+            discussion,
             skip_commented: false,
             copyedit: false,
             reading: None,
@@ -147,7 +171,7 @@ impl Vivarium {
     /// the tools answer for.
     pub(super) fn for_chat_slot(mut self, slot: chat::Slot) -> Option<Self> {
         let scope = slot.get();
-        self.tools = offer(tools::for_chat(scope.drafting, scope.prepare)?)?;
+        self.tools = offer(&self.kit, tools::for_chat(scope.drafting, scope.prepare)?)?;
         self.desk = slot.desk();
         self.chat = Some(slot);
         Some(self)
@@ -223,7 +247,7 @@ impl Vivarium {
     pub(super) fn for_close(mut self, scope: Arc<super::close::Scope>) -> Option<Self> {
         self.desk = Arc::default();
         self.close = Some(scope);
-        self.tools = offer(tools::for_close()?)?;
+        self.tools = offer(&self.kit, tools::for_close()?)?;
         Some(self)
     }
 
@@ -232,42 +256,42 @@ impl Vivarium {
         self.desk = Arc::default();
         self.close = Some(scope);
         self.propagating = true;
-        self.tools = offer(tools::for_propagation()?)?;
+        self.tools = offer(&self.kit, tools::for_propagation()?)?;
         Some(self)
     }
 
     pub(super) fn for_migration(mut self, scope: Arc<super::migration::Scope>) -> Option<Self> {
         self.desk = Arc::default();
         self.migration = Some(scope);
-        self.tools = offer(tools::for_migration()?)?;
+        self.tools = offer(&self.kit, tools::for_migration()?)?;
         Some(self)
     }
 
     pub(super) fn for_canon(mut self, scope: Arc<super::canon::Scope>) -> Option<Self> {
         self.desk = Arc::default();
         self.canon = Some(scope);
-        self.tools = offer(tools::for_canon()?)?;
+        self.tools = offer(&self.kit, tools::for_canon()?)?;
         Some(self)
     }
 
     pub(super) fn for_presence(mut self, scope: Arc<super::presence::Scope>) -> Option<Self> {
         self.desk = Arc::default();
         self.presence = Some(scope);
-        self.tools = offer(tools::for_presence()?)?;
+        self.tools = offer(&self.kit, tools::for_presence()?)?;
         Some(self)
     }
 
     pub(super) fn for_lessons(mut self, scope: Arc<super::lessons::Scope>) -> Option<Self> {
         self.desk = Arc::default();
         self.lessons = Some(scope);
-        self.tools = offer(tools::for_lessons()?)?;
+        self.tools = offer(&self.kit, tools::for_lessons()?)?;
         Some(self)
     }
 
     /// A run on one document of the author's that proposes the marks its view recognises.
     pub(super) fn for_view_marks(mut self, scope: Arc<super::view_marks::Scope>) -> Option<Self> {
         self.desk = Arc::default();
-        self.tools = offer(super::view_marks::tools(&scope.ask)?)?;
+        self.tools = offer(&self.kit, super::view_marks::tools(&scope.ask)?)?;
         self.view_marks = Some(scope);
         Some(self)
     }
@@ -466,7 +490,7 @@ impl Vivarium {
     }
 
     /// Whether this run may call the tool `name`.
-    pub(super) fn offers(&self, name: &str) -> bool {
+    pub(crate) fn offers(&self, name: &str) -> bool {
         self.tools.iter().any(|tool| tool.name == name)
     }
 
@@ -499,18 +523,15 @@ impl Vivarium {
         self.desk.has(receipt) || self.chat().is_some_and(|chat| chat.was_given(receipt))
     }
 
-    fn run_tool(&self, name: &str, arguments: rmcp::model::JsonObject) -> CallToolResult {
+    fn run_tool(&self, name: &str, mut arguments: rmcp::model::JsonObject) -> CallToolResult {
         if !self.offers(name) {
             return tools::refused(format!("there is no tool called {name}"));
         }
         if name == desk::READ_MORE {
             return self.read_more(arguments);
         }
-        if let Some(missing) = needs::missing(self, name, &arguments) {
-            if let Some(chat) = self.chat() {
-                chat.tool_called(name, false);
-            }
-            return tools::refused(missing);
+        if let Some(refusal) = self.not_yet(name, &mut arguments) {
+            return refusal;
         }
         let read_target = self.scope.as_ref().is_some_and(|scope| {
             name == "read_branch"
@@ -539,6 +560,23 @@ impl Vivarium {
         handed.receipts.push(Receipt::read(name));
         handed.archive = archive;
         self.hand_over(result, handed)
+    }
+
+    /// Why the call cannot be made yet, after a name in it was taken for its id: the reads a proposal
+    /// needs are looked for by id.
+    fn not_yet(
+        &self,
+        name: &str,
+        arguments: &mut rmcp::model::JsonObject,
+    ) -> Option<CallToolResult> {
+        if let Err(which) = super::named::resolve(self, name, arguments) {
+            return Some(tools::refused(which));
+        }
+        let missing = needs::missing(self, name, arguments)?;
+        if let Some(chat) = self.chat() {
+            chat.tool_called(name, false);
+        }
+        Some(tools::refused(missing))
     }
 
     /// The answer as the model gets it: whole when it fits, and its first page when it does not. What it
@@ -596,8 +634,24 @@ impl Vivarium {
     }
 }
 
-/// The tools a run is offered, with the one that goes on with a long answer.
-fn offer(mut tools: Vec<Tool>) -> Option<Arc<Vec<Tool>>> {
+/// The reads that only a tree that tells a story can answer.
+const STORY_READS: [&str; 7] = [
+    "list_scenes",
+    "read_scene",
+    "read_scene_checks",
+    "read_timeline",
+    "read_setups",
+    "read_character_functions",
+    "propose_function",
+];
+
+/// The tools a run is offered in a tree of this kit, with the one that goes on with a long answer.
+/// The run that checks who is in a scene is only made where there are scenes, and keeps its reads.
+fn offer(kit: &Kit, mut tools: Vec<Tool>) -> Option<Arc<Vec<Tool>>> {
+    let presence = tools.iter().any(|tool| tool.name == "propose_presence");
+    if !presence && crate::kit::story(kit).is_none() {
+        tools.retain(|tool| !STORY_READS.contains(&tool.name.as_ref()));
+    }
     tools.push(desk::definition()?);
     Some(Arc::new(tools))
 }
@@ -688,9 +742,16 @@ impl ServerHandler for Vivarium {
         }
         let server = self.clone();
         let name = request.name.to_string();
+        let called = name.clone();
         let arguments = request.arguments.unwrap_or_default();
         // The tools read the author's files and write through the store: off the async threads.
         let answer = tokio::task::spawn_blocking(move || server.run_tool(&name, arguments)).await;
+        if answer
+            .as_ref()
+            .map_or(true, |result| result.is_error == Some(true))
+        {
+            super::record::refused(&called);
+        }
         Ok(match answer {
             Ok(result) => result,
             Err(error) => CallToolResult::error(vec![ContentBlock::text(format!(

@@ -1,10 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { KiEmptyState, KiIcon, KiMarkdown } from '@kimen/angular';
-import { es, fill } from '../../copy/es';
+import { es } from '../../copy/es';
+import { markdownLine } from '../../rules/markdown';
 import type { PreparationRoot } from '../../engine/bindings';
 import { castOf, namesList, partNames, planExcerpt, practiceLine, shortName } from '../../rules/preparation';
 import { PreparationStore } from '../../state/preparation.store';
 import { WorkStore } from '../../state/work.store';
+import { PreparePractice } from './prepare-practice';
+import { PrepareScene } from './prepare-scene';
 
 /**
  * The unfolded Preparar card: three short blocks in the interface's face. The plan in one or two sentences (the whole plan
@@ -14,7 +17,7 @@ import { WorkStore } from '../../state/work.store';
 @Component({
   selector: 'vv-prepare-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiEmptyState, KiIcon, KiMarkdown],
+  imports: [KiEmptyState, KiIcon, KiMarkdown, PreparePractice, PrepareScene],
   templateUrl: './prepare-panel.html',
   styleUrl: './prepare-panel.css',
 })
@@ -33,6 +36,10 @@ export class PreparePanel {
   protected readonly detailed = computed(() => this.cast().some((root) => root.detail));
   protected readonly castDetail = signal(false);
   protected readonly practice = computed(() => practiceLine(this.context()?.practice_now, this.context()?.practice));
+  /** The grey line under the title: what the plan asks of this part. What to practise stays under the rows (P5). */
+  protected readonly said = computed(() => this.excerpt());
+  /** «Ver el plan entero» only when the plan says more than that line. */
+  protected readonly longer = computed(() => markdownLine(this.context()?.plan ?? '').length > this.excerpt().length);
   protected readonly empty = computed(() => !this.context()?.plan && !this.practice() && this.cast().length === 0);
 
   /** A name and what is known of it at this part, as one line. */
@@ -41,10 +48,6 @@ export class PreparePanel {
   }
 
   private details(root: PreparationRoot): string {
-    return [
-      ...root.relationships,
-      ...root.knows.map((fact) => fill(this.copy.knows, { fact })),
-      ...root.unaware.map((fact) => fill(this.copy.unaware, { fact })),
-    ].join(es.titleBar.crumbSeparator);
+    return root.relationships.join(es.titleBar.crumbSeparator);
   }
 }

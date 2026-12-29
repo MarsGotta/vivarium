@@ -88,7 +88,7 @@ fn root_gone(front: &str, sources: &[roots::RootSource]) -> Option<&'static str>
     let root = field(front, "root")?;
     match sources.iter().find(|source| source.id == root) {
         None => Some(GONE),
-        Some(source) => RootHeader::read(split(&source.source).front)
+        Some(source) => RootHeader::read(split(source.seen()).front)
             .is_some_and(|header| header.status() == "deprecated")
             .then_some(OBSOLETE),
     }

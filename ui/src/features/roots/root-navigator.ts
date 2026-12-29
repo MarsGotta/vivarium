@@ -4,6 +4,8 @@ import { es, fill } from '../../copy/es';
 import { ChatStore } from '../../state/chat.store';
 import type { RootContext, RootSummary, RootType } from '../../engine/bindings';
 import { rootGroups } from '../../rules/roots';
+import { TemplatesStore } from '../../state/templates.store';
+import { NewRootMenu, type MenuStep } from './new-root-menu';
 import { WorkStore } from '../../state/work.store';
 import { RootContextItems } from './root-context-items';
 import { RootTree } from './root-tree';
@@ -25,7 +27,7 @@ interface ContextMenu {
 @Component({
   selector: 'vv-root-navigator',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon, KiIconButton, KiInput, KiTooltip, RootContextItems, RootTree, Wait],
+  imports: [NewRootMenu, KiIcon, KiIconButton, KiInput, KiTooltip, RootContextItems, RootTree, Wait],
   templateUrl: './root-navigator.html',
   styleUrl: './root-navigator.css',
   host: {
@@ -42,11 +44,11 @@ export class RootNavigator {
   protected readonly copy = es.roots;
   protected readonly query = signal('');
   protected readonly groupDraft = signal<string | null>(null);
-  protected readonly menu = signal<'add' | 'group' | null>(null);
+  protected readonly menu = signal<MenuStep | null>(null);
   protected readonly context = signal<ContextMenu | null>(null);
-  protected readonly kit = computed(() => this.roots.kitName());
   protected readonly catalogue = computed(() => this.roots.catalogue.hasValue() ? this.roots.catalogue.value() : undefined);
-  protected readonly groups = computed(() => rootGroups(this.catalogue(), this.query(), this.copy.other, this.groupDraft()));
+  private readonly templates = inject(TemplatesStore);
+  protected readonly groups = computed(() => rootGroups(this.catalogue(), this.query(), es.templates.without, this.groupDraft()));
 
   protected search(event: Event): void {
     if (event.target instanceof HTMLElement && 'value' in event.target && typeof event.target.value === 'string') {
@@ -63,8 +65,8 @@ export class RootNavigator {
   protected readonly menuTop = signal(0);
   protected readonly menuLeft = signal(0);
 
-  /** Whether the «+» that adds a root is there: the kit has root types to offer. */
-  readonly canAdd = computed(() => (this.catalogue()?.types?.length ?? 0) > 0);
+  /** Whether the «+» that adds a root is there: a blank one can always be made. */
+  readonly canAdd = computed(() => this.catalogue() !== undefined);
 
   /** Opens the menu of new roots from outside, as «Nueva raíz…» of the macOS menu asks. */
   openAddMenu(): void {
@@ -83,14 +85,20 @@ export class RootNavigator {
     this.showMenu('add');
   }
 
-  protected showMenu(menu: 'add' | 'group'): void {
+  protected showMenu(menu: MenuStep): void {
     this.menu.set(menu);
     this.focusMenu();
   }
 
-  protected choose(kind: RootType): void {
-    if (this.menu() === 'group') this.newGroup(kind.id);
-    else this.prepare(kind, null);
+  /** A new root of a template, or a blank one. */
+  protected make(templateId: string): void {
+    const kind = this.templates.kind(templateId);
+    if (kind) this.prepare(kind, null);
+  }
+
+  protected editTemplates(): void {
+    this.closeMenu();
+    void this.templates.open(null);
   }
 
   protected prepare(kind: RootType, groupId: string | null): void {

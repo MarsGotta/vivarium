@@ -37,6 +37,8 @@ fn close_scope(branch: &str, readable: Vec<String>) -> Arc<close::Scope> {
         decision: Box::new(|_, _| no()),
         readable,
         function: Box::new(|_, _| no()),
+        discovery: Box::new(|_, _| no()),
+        withdraw: Box::new(|_, _| no()),
     })
 }
 
@@ -162,7 +164,7 @@ fn marking(base: &Vivarium, ask: Ask, document: String) -> Option<Vivarium> {
 /// What the run called `name` is asked, for the runs whose words a function of their own builds.
 pub(crate) fn prompts(name: &str, branch: &str) -> String {
     match name {
-        "close" => close::prompt(&close_scope(branch, Vec::new()), ""),
+        "close" => close::prompt(&close_scope(branch, Vec::new()), true, ""),
         "lessons" => format!(
             "{}\n{}",
             lessons::prompt(&[]),

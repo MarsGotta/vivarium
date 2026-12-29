@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { pressRead, readHistory, showComments, waitForNotice, waitForRead, waitForText } from '../support/claude-review.mjs';
 import { openConnections, openPart2, withConsistency } from '../support/consistency.mjs';
+import { panel as discoveryPanel } from '../support/discoveries.mjs';
 import { commentHighlights, LEAVES } from '../support/review-comments.mjs';
 import { snapshot, text } from '../support/space.mjs';
 import { closeWork, eventually, page } from '../support/ui.mjs';
@@ -55,7 +56,15 @@ for (const [kind, codex, failure, agent, notice] of [
       const authored = (files) => Object.fromEntries(Object.entries(files).filter(([file]) => !file.includes('.vivarium')));
       assert.deepEqual(authored(snapshot(fake.space)), authored(before));
       await showComments(browser);
+      if (kind === 'knowledge') {
+        // Someone who speaks too soon: the card leads to «Descubrimientos», on what it speaks of (board EstadosDescubrimientos, 27 December 2026).
+        await waitForText(browser, 'Ver en Descubrimientos', 'panel');
+        await page(browser, 'click', 'Ver en Descubrimientos', 'panel');
+        await eventually(() => discoveryPanel(browser), (shown) => shown.includes(fake.story.name), { message: 'the view on what the comment speaks of' });
+        return;
+      }
       // The Prepare card of reorder-focus-and-prepare names the same root in the editor: press the one in the panel (consistency-3 is unchanged).
+      await waitForText(browser, fake.story.name, 'panel');
       await page(browser, 'click', fake.story.name, 'panel');
       await eventually(() => browser.execute(() => document.querySelector('vv-root-pane')?.innerText ?? ''),
         (root) => root.includes(fake.story.name), { message: `open root ${fake.story.name}` });

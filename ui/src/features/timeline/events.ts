@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, effect, ElementRef, inject, input, output, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, ElementRef, inject, input, output, signal, untracked, computed } from '@angular/core';
 import { KiIcon } from '@kimen/angular';
 import { es } from '../../copy/es';
-import type { TimelineEvent } from '../../engine/bindings';
+import type { TimeScale, TimelineEvent } from '../../engine/bindings';
 import { dropBefore, EVENT_Y, stepBefore, type PlacedEvent, type TimelineLayout } from '../../rules/timeline';
+import { scaleMarks } from '../../rules/time-scale';
 import type { TimelineTips } from '../../rules/timeline-tips';
 import { Opens } from '../../shared/opens';
 import { Tip } from '../../shared/tip';
@@ -27,6 +28,9 @@ export class TimelineEvents {
   readonly layout = input.required<TimelineLayout>();
   readonly selection = input<Selection | null>(null);
   readonly general = input.required<boolean>();
+  /** The scale the author chose for the marks; the one the dates ask for when she chose none. */
+  readonly scale = input<TimeScale | null>(null);
+  protected readonly ticks = computed(() => scaleMarks(this.layout().events.map((item) => item.event), this.scale()));
   readonly tips = input.required<TimelineTips>();
   readonly picked = output<Selection>();
   readonly openRoot = output<string>();

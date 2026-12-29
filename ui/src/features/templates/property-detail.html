@@ -1,0 +1,40 @@
+<aside class="rz-a" [attr.aria-label]="property().name">
+  <div class="head">
+    <ki-icon [name]="icon()" />
+    <h2>{{ property().name }}</h2>
+    <ki-icon-button class="end" variant="quaternary" size="xs" [label]="copy.close" (click)="store.property.set(null)"><ki-icon name="x" /></ki-icon-button>
+  </div>
+  <ki-input class="named" size="sm" [label]="copy.name" [value]="property().name" (focusout)="rename($event)" (keydown.enter)="rename($event)" />
+  <vv-holds-chips [holds]="property().holds" (picked)="holds($event)" />
+  @if (takesRoots()) {
+    <div>
+      <ki-select class="accepts" size="sm" [label]="copy.accepts" [value]="accepted()" (change)="accept($event)">
+        <ki-option value="">{{ copy.anyRoot }}</ki-option>
+        @if (several(); as names) {
+          <ki-option [value]="severalValue">{{ names }}</ki-option>
+        }
+        @for (one of store.templates(); track one.id) {
+          <ki-option [value]="one.id">{{ one.group }}</ki-option>
+        }
+      </ki-select>
+      <div class="vv-seg" role="group" [attr.aria-label]="copy.howMany">
+        <button type="button" [attr.aria-pressed]="property().howMany === 'one'" (click)="howMany('one')">{{ copy.one }}</button>
+        <button type="button" [attr.aria-pressed]="property().howMany === 'many'" (click)="howMany('many')">{{ copy.many }}</button>
+      </div>
+    </div>
+  }
+  @if (property().holds === 'option') {
+    <ki-textarea class="options" [label]="copy.options" [placeholder]="copy.optionsHint" [rows]="3" [value]="property().options.join('\n')" (focusout)="options($event)" />
+  }
+  <div>
+    <ki-input class="help" size="sm" [label]="copy.help" [value]="property().help" (focusout)="help($event)" (keydown.enter)="help($event)" />
+    <p class="vv-meta note">{{ copy.helpNote }}</p>
+  </div>
+  <div class="switch">
+    <span>{{ copy.seenAtCreation }}</span>
+    <ki-switch size="sm" [checked]="property().shownAtCreation" [attr.aria-label]="copy.seenAtCreation" (change)="seen()"></ki-switch>
+  </div>
+  <div class="foot">
+    <ki-button variant="quaternary" size="sm" (click)="remove()">{{ copy.removeProperty }}</ki-button>
+  </div>
+</aside>

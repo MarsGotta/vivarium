@@ -23,6 +23,26 @@ export interface LaunchPlan {
   readonly steps?: readonly string[];
   /** The conversations the Mac answers with, for the pictures of the chat: there is no Mac in them. */
   readonly talks?: readonly unknown[];
+  /** What the copy answers, by the name of the engine's method, as the JSON it would send. */
+  readonly cloud?: Readonly<Record<string, string>>;
+  /** Stands a made-up device where the microphone is, in this state. */
+  readonly record?: 'live' | 'denied' | 'unwritten' | 'kept';
+  /** Shows the Welcome over the page. */
+  readonly welcome?: boolean;
+  /** Two files of the work the real module of the device is asked about, in `device.json`. */
+  readonly probe?: { readonly pdf: string; readonly sound: string };
+}
+
+const RECORDS = ['live', 'denied', 'unwritten', 'kept'];
+
+/** What the plan asks of the states a hand cannot bring a simulator to. */
+function states({ cloud, record, welcome, probe }: Record<string, unknown>): LaunchPlan {
+  return {
+    ...(cloud !== null && typeof cloud === 'object' ? { cloud: cloud as Record<string, string> } : {}),
+    ...(RECORDS.includes(record as string) ? { record: record as LaunchPlan['record'] } : {}),
+    ...(welcome === true ? { welcome } : {}),
+    ...(probe !== null && typeof probe === 'object' ? { probe: probe as LaunchPlan['probe'] } : {}),
+  };
 }
 
 const isStep = (value: unknown): value is NoteStep => {
@@ -54,6 +74,7 @@ export function parsePlan(text: string): LaunchPlan {
       ...(search !== null && typeof search === 'object' ? { search: search as SearchSteps } : {}),
       ...(Array.isArray(steps) && steps.every((step) => typeof step === 'string') ? { steps } : {}),
       ...(Array.isArray(talks) ? { talks } : {}),
+      ...states(value as Record<string, unknown>),
     };
   } catch {
     return {};

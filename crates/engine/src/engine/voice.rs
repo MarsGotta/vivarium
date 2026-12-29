@@ -135,10 +135,11 @@ impl Engine {
     ) -> Option<Vec<(usize, u32)>> {
         let owners = tree::group_owners(nodes);
         let mut chapters: Vec<(usize, u32)> = Vec::new();
-        for (index, node) in nodes.iter().enumerate().filter(|(_, node)| {
-            kit.is_publishable(&node.level.id)
-                && node.saved_status == Some(vivarium_core::Status::Stable)
-        }) {
+        for (index, node) in nodes
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| kit.is_publishable(&node.level.id) && node.firm)
+        {
             let source = std::fs::read_to_string(folder.join(&node.id)).ok()?;
             let count = u32::try_from(vivarium_core::occurrences(split(&source).body, cut)).ok()?;
             // A text that no group holds is its own group: nothing aborts for lacking a parent.
@@ -534,6 +535,7 @@ impl Engine {
         &self,
         work: &store::Directory,
         branch: String,
+        ran: ai::Ran,
     ) -> ai::close::VoiceWriter {
         let weak = std::sync::Arc::downgrade(&self.state);
         let this = self.clone();
@@ -545,7 +547,7 @@ impl Engine {
             if !work.is_current() {
                 return Err(missing());
             }
-            this.propose_voice_change(&mut state, work, &work_path, &branch, proposal)
+            this.propose_voice_change(&mut state, work, &work_path, (&branch, &ran), proposal)
         })
     }
 
@@ -554,7 +556,7 @@ impl Engine {
         state: &mut super::State,
         work: &store::Directory,
         work_path: &Path,
-        branch: &str,
+        (branch, ran): (&str, &ai::Ran),
         proposal: ai::close::VoiceProposal,
     ) -> Result<String, EngineError> {
         let root = state.root()?.to_path_buf();
@@ -575,7 +577,7 @@ impl Engine {
             toward,
             kind: kind.id.clone(),
             kind_name: kind.name.clone(),
-            ..self.proposed_change(state, work_path, branch, &proposal)?
+            ..self.proposed_change(work_path, (branch, ran), &proposal)?
         };
         crate::roots::proposals::Record::read(work, branch)?.propose_voice(
             &mut state.store,
@@ -590,9 +592,8 @@ impl Engine {
     /// What a proposal says beside its words: where it comes from and who makes it.
     fn proposed_change(
         &self,
-        state: &super::State,
         work_path: &Path,
-        branch: &str,
+        (branch, ran): (&str, &ai::Ran),
         proposal: &ai::close::VoiceProposal,
     ) -> Result<VoiceChange, EngineError> {
         let (title, place) = self.origin(work_path, &work_id(work_path), branch)?;
@@ -610,7 +611,7 @@ impl Engine {
             how: proposal.how.clone().filter(|how| !how.trim().is_empty()),
             replaces: proposal.replaces.clone(),
             also: also.collect(),
-            agent: Some(self.close_agent_name(state, work_path)?),
+            agent: Some(ran.signature().to_owned()),
         })
     }
 
@@ -895,8 +896,9 @@ impl Parts<'_> {
             work_id: crate::space::folder_name(&work),
             branch_id: node.id.clone(),
             label: place(nodes, index),
-            published: kit.is_publishable(&node.level.id)
-                && node.saved_status == Some(vivarium_core::Status::Stable),
+            published: kit.is_publishable(&node.level.id) && node.published(),
+            approved: (kit.is_publishable(&node.level.id) && node.firm && !node.published())
+                .then(|| crate::payload::TypeInfo::from(&node.level).gender),
             moved: moved(&file, &source, text).filter(|_| !self.kept.iter().any(|k| k == text)),
         })
     }
@@ -1014,18 +1016,5 @@ impl Waiting<'_> {
             || (String::new(), false),
             |found| (found.item.how, found.item.change && declared),
         )
-    }
-}
-
-impl Engine {
-    /// Who the close of this work runs on, by the name the author knows it by.
-    fn close_agent_name(&self, state: &super::State, work: &Path) -> Result<String, EngineError> {
-        let work = Directory::open(work)?;
-        let model = self.model_in_work(state.root()?, Some(&work), crate::Task::Close, None)?;
-        Ok(match model {
-            crate::settings::Model::Claude => "Claude",
-            crate::settings::Model::Codex => "Codex",
-        }
-        .to_owned())
     }
 }

@@ -1,0 +1,19 @@
+<vv-side class="detail" [heading]="root().name" [icon]="root().icon" [label]="root().name" (closed)="closed.emit()" (went)="openRoot.emit(root().id)">
+  @if (dates().length) {
+    <dl class="vv-fields">
+      @for (date of dates(); track date.name) { <dt>{{ date.name }}</dt><dd>{{ date.written }}</dd> }
+    </dl>
+  }
+  @if (passages().length) {
+    <div>
+      <span class="vv-ar-lab">{{ copy.whereSaid }}</span>
+      @for (passage of passages(); track $index) {
+        <p class="quote">{{ passage.row.sentence }} <a href="#" (click)="open($event, passage.row)">{{ passage.link }}</a></p>
+      }
+    </div>
+  }
+  @if (root().monthly) {
+    <p class="differs">{{ differs() }}</p>
+  }
+  <div class="actions"><ki-button variant="secondary" size="sm" (click)="openRoot.emit(root().id)">{{ copy.openRoot }}</ki-button></div>
+</vv-side>

@@ -4,6 +4,7 @@
       <ki-icon name="chart-column" aria-hidden="true" />
       <h1>{{ copy.emptyTitle }}</h1>
       <p>{{ emptyDetail() }}</p>
+      <vv-named-early />
       @if (data.board.unwritten.length) {
         <ki-button variant="secondary" size="sm" (click)="write()">{{ writeFirst() }}</ki-button>
       }

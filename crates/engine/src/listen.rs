@@ -1,3 +1,4 @@
+use crate::trouble_log::Heeded;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -98,7 +99,9 @@ pub(crate) fn settings(
     }
     Ok(data
         .remove("listen")
-        .and_then(|value| serde_json::from_value::<ListenSettings>(value).ok())
+        .and_then(|value| {
+            serde_json::from_value::<ListenSettings>(value).noted("settings", "listen-unreadable")
+        })
         .filter(|settings| (0.75..=1.5).contains(&settings.speed))
         .unwrap_or_default())
 }

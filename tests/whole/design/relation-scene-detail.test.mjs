@@ -114,7 +114,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       const board = await renderer.render(`${prefix}EstadosEscena`, { height: 1180 });
       const drawn = await board.page.evaluate(measureNotes, true);
       await inNotes(appearance, async (browser) => {
-        await openView(browser, 'Quién sabe qué');
+        await openView(browser, 'Descubrimientos');
         await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-who-knows .note-list li .note-actions'))), Boolean, { message: 'the old notes' });
         compare(await browser.execute(measureNotes, false), drawn, 'The old notes');
       });

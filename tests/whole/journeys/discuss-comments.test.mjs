@@ -82,6 +82,8 @@ test('discuss-1 and discuss-5 · a reply updates the original card and the next 
   assert.equal(leaves(space)[0].proposal, UPDATED);
   assert.deepEqual(bytes(space, PART_2), before);
 
+  // «Aceptar» is off until the answer is on the card.
+  await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-comment-card ki-button')].some((button) => button.textContent.trim() === 'Aceptar' && !button.disabled)), Boolean, { message: 'the card can be accepted' });
   await click(browser, 'Aceptar');
   await eventually(() => leaves(space)[0].status, (status) => status === 'accepted', { message: 'the accepted revision' });
   assert.equal(text(space, PART_2), before.toString().replace(QUOTE, UPDATED));

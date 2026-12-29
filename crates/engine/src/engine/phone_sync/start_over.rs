@@ -2,6 +2,7 @@
 //! one takes its place: the next sync is a first copy of the space the Mac has open. Nothing is asked of the Mac and nothing is taken
 //! off it. Before she decides she is told what is only on the phone, and what is deleted is what she was told.
 
+use crate::trouble_log::Heeded;
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -125,7 +126,7 @@ impl Engine {
         match store::start_over(&root) {
             // What cannot be deleted now is deleted when a space is opened here again.
             Ok(()) => {
-                drop(store::clear_aside(&root));
+                store::clear_aside(&root).noted("space", "old-copy-not-deleted");
                 Ok(StartedOver::Done)
             }
             Err(error) => {

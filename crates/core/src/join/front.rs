@@ -1,7 +1,7 @@
 //! The front matter joined by its keys: two changes to different keys join though they are lines next to each other, and a value is
 //! never made of half of one side's and half of the other's.
 
-use super::{Piece, both, lines_of, pick};
+use super::{Piece, both, items, lines_of, pick};
 
 /// The key a note keeps the moment of its last edit under.
 const EDITED: &str = "x-vivarium-edited";
@@ -22,14 +22,14 @@ struct Front<'a> {
     last: &'a str,
 }
 
-pub(super) fn join(base: Head<'_>, ours: Head<'_>, theirs: Head<'_>) -> Vec<Piece> {
+pub(super) fn join(base: Head<'_>, ours: Head<'_>, theirs: Head<'_>, by_items: bool) -> Vec<Piece> {
     let mark = pick(base.0, ours.0, theirs.0).unwrap_or_else(|| ours.0.max(theirs.0));
     let mut out = vec![Piece::Same(mark.to_owned())];
     let read = (read(base.1), read(ours.1), read(theirs.1));
     match (pick(base.1, ours.1, theirs.1), read) {
         (Some(front), _) => out.push(Piece::Same(front.to_owned())),
         (None, (Some(base), Some(ours), Some(theirs))) => {
-            out.extend(by_keys(&base, &ours, &theirs));
+            out.extend(by_keys(&base, &ours, &theirs, by_items));
         }
         (None, _) => out.push(both(
             base.1.to_owned(),
@@ -95,7 +95,7 @@ fn later<'a>(one: &'a str, other: &'a str) -> &'a str {
     std::cmp::max_by_key(one, other, |line| (moment(line), *line))
 }
 
-fn by_keys(base: &Front<'_>, ours: &Front<'_>, theirs: &Front<'_>) -> Vec<Piece> {
+fn by_keys(base: &Front<'_>, ours: &Front<'_>, theirs: &Front<'_>, by_items: bool) -> Vec<Piece> {
     let line = |values: [&str; 3]| {
         let [base, ours, theirs] = values;
         Piece::Same(
@@ -107,20 +107,29 @@ fn by_keys(base: &Front<'_>, ours: &Front<'_>, theirs: &Front<'_>) -> Vec<Piece>
     let mut out = vec![line([base.first, ours.first, theirs.first])];
     for key in order(&base.keys(), &ours.keys(), &theirs.keys()) {
         let (b, o, t) = (base.text(key), ours.text(key), theirs.text(key));
-        out.push(match pick(b, o, t) {
-            Some(text) => Piece::Same(text.to_owned()),
+        match pick(b, o, t) {
+            Some(text) => out.push(Piece::Same(text.to_owned())),
             // When it was last edited is not something she is asked: the later of the two stays.
-            None if key == EDITED => Piece::Same(later(o, t).to_owned()),
-            None => both(b.to_owned(), o.to_owned(), t.to_owned()),
-        });
+            None if key == EDITED => out.push(Piece::Same(later(o, t).to_owned())),
+            None => out.extend(both_changed([b, o, t], by_items)),
+        }
     }
     out.push(line([base.last, ours.last, theirs.last]));
     out
 }
 
+/// A key both changed: thing by thing when it lists named ones and that is asked, else whole.
+fn both_changed(texts: [&str; 3], by_items: bool) -> Vec<Piece> {
+    let by_item = by_items.then(|| items::join(texts)).flatten();
+    by_item.unwrap_or_else(|| {
+        let [base, ours, theirs] = texts.map(str::to_owned);
+        vec![both(base, ours, theirs)]
+    })
+}
+
 /// The keys of the three in the order the joined front matter has them: the one a side gave them, with the keys the other added after
 /// the one each follows there.
-fn order<'a>(base: &[&'a str], ours: &[&'a str], theirs: &[&'a str]) -> Vec<&'a str> {
+pub(super) fn order<'a>(base: &[&'a str], ours: &[&'a str], theirs: &[&'a str]) -> Vec<&'a str> {
     let kept = |side: &[&'a str]| -> Vec<&'a str> {
         side.iter()
             .copied()

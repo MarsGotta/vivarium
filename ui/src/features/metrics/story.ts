@@ -9,6 +9,7 @@ import { MetricsGrid } from './grid';
 import { MetricsSide } from './side';
 import { MetricsTabs } from './tabs';
 import { MetricsUnread } from './unread';
+import { NamedEarly } from '../../shared/named-early';
 
 /** What «La historia» had chosen when the author left it. */
 interface Left {
@@ -20,7 +21,7 @@ interface Left {
 @Component({
   selector: 'vv-metrics-story',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiEmptyState, MetricsAsked, MetricsGrid, MetricsSide, MetricsTabs, MetricsUnread],
+  imports: [NamedEarly, KiEmptyState, MetricsAsked, MetricsGrid, MetricsSide, MetricsTabs, MetricsUnread],
   templateUrl: './story.html',
   styleUrl: './story.css',
 })

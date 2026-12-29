@@ -17,6 +17,8 @@
     <div class="centre" [hidden]="viewOpen()">
       @if (store.roots.notebookOpen()) {
         <vv-notebook-pane />
+      } @else if (store.roots.templates()) {
+        <vv-templates-page />
       } @else if (store.roots.active()) {
         <vv-root-pane />
       } @else {
@@ -39,20 +41,21 @@
       }
       @if (timelineOpen()) {
         <vv-timeline [workId]="work.id" [current]="store.current()?.id ?? null"
-          (openRoot)="openViewRoot($event)" (openPart)="openTimelinePart($event)" (scopeChanged)="timelineScope.set($event)" />
+          (openRoot)="openViewRoot($event)" (openPart)="openTimelinePart($event)" (openMention)="openTimelineMention($event)" (scopeChanged)="timelineScope.set($event)" />
       }
-      <vv-roots-views [workId]="work.id" [canon]="canonOpen()" [knowledge]="knowledgeOpen()" />
+      <vv-roots-views [workId]="work.id" [canon]="canonOpen()" [knowledge]="knowledgeOpen()" (openRoot)="openViewRoot($event)" (openPart)="openViewPart($event)" />
     }
     @if (cycleClose(); as target) {
       <vv-cycle-close [workId]="target.workId" [branch]="target.branch" [justPublished]="target.justPublished" [run]="runClose"
         (closed)="cycleClose.set(null)" (ready)="closeReady.set($event)" />
     }
+    <vv-tree-settings [hidden]="!treeSettingsOpen()" />
     <vv-whole-chat (leave)="leaveChat()" />
     <vv-search-view (opened)="search.opened($event)" />
     <vv-calendar [workId]="calendarWork()" [hidden]="!calendarOpen()" (openPart)="openCalendarPart($event)" (openChanges)="openCalendarChanges($event)" (approve)="approveFromCalendar($event)" />
     </div>
     <!-- What other programs changed is told over the foot of the centre, whatever stands there; in focus mode it waits. -->
-    <div class="outside" [hidden]="focused()"><vv-outside-card (openText)="openOutside($event)" (openList)="listOutside()" /></div>
+    <div class="outside" [hidden]="focused()"><vv-cloud-foot [hidden]="viewOpen()" /><vv-outside-card (openText)="openOutside($event)" (openList)="listOutside()" /></div>
     <!-- The panel stands beside the editor, the resume included (owner decision 2026-12-11), and beside the map, which puts the detail of what is chosen there (PropModelo). The other places open without it until the author opens it. -->
     @if (panelAllowed()) {
       <vv-column-handle column="panel" [hidden]="!panelOpen()" />
@@ -79,6 +82,8 @@
   <vv-root-dialog [dialog]="dialog" />
 }
 <vv-add-to-root />
+<vv-template-dialogs />
+<vv-toast [text]="workViews.notice()?.text ?? null" [action]="workViews.notice() ? seeCopy : null" (acted)="seeView()" />
 <vv-toast [text]="approval.notice()?.text ?? null" [icon]="approval.notice()?.icon ?? null" [action]="approval.notice()?.action ?? null" (acted)="approval.notice()?.act?.()" />
 <vv-toast [text]="branchDialogs.notice()?.text ?? null" [action]="branchDialogs.notice()?.action ?? null"
   (acted)="branchDialogs.notice()?.undo?.(); branchDialogs.dismiss()" />

@@ -1,0 +1,144 @@
+//! The phone's git: libgit2 in the app, over the space's own repository. An iOS app cannot start a `git`, so what the store asks of
+//! the Mac's is answered here, command by command and in the same words: the rules above it (nothing rewritten, forced or lost,
+//! what a version holds, how two histories join) are one code for both.
+
+mod index;
+mod log;
+mod net;
+mod objects;
+mod refs;
+
+use std::path::Path;
+
+use git2::{Oid, Repository, RepositoryOpenFlags, Signature, Time};
+
+use super::git::Writing;
+
+pub(super) use net::talk;
+
+/// The repository at `root` itself, never one around it.
+fn open(root: &Path) -> Option<Repository> {
+    let none: [&Path; 0] = [];
+    Repository::open_ext(root, RepositoryOpenFlags::NO_SEARCH, none).ok()
+}
+
+/// A command as it is asked: the settings git takes before it say nothing here.
+struct Asked<'a> {
+    repo: Repository,
+    root: &'a Path,
+    args: &'a [&'a str],
+    paths: &'a [&'a str],
+    writing: Writing<'a>,
+}
+
+impl Asked<'_> {
+    fn has(&self, flag: &str) -> bool {
+        self.args.contains(&flag)
+    }
+
+    /// The arguments that are not flags.
+    fn words(&self) -> Vec<&str> {
+        self.args
+            .iter()
+            .copied()
+            .filter(|arg| !arg.starts_with('-') || *arg == "--empty")
+            .collect()
+    }
+
+    fn input(&self) -> &[u8] {
+        self.writing.input.unwrap_or_default()
+    }
+
+    fn commit_of(&self, rev: &str) -> Option<Oid> {
+        let object = self.repo.revparse_single(rev).ok()?;
+        Some(object.peel_to_commit().ok()?.id())
+    }
+}
+
+fn line(text: impl std::fmt::Display) -> Vec<u8> {
+    format!("{text}\n").into_bytes()
+}
+
+/// Answers a git command about the space at `root`: what git would print, or none where git would refuse.
+pub(super) fn run(
+    root: &Path,
+    args: &[&str],
+    paths: &[&str],
+    writing: Writing<'_>,
+) -> Option<Vec<u8>> {
+    let mut args = args;
+    while let ["-c", _, rest @ ..] = args {
+        args = rest;
+    }
+    let (command, args) = args.split_first()?;
+    // Some callers name their paths among the arguments, after `--`.
+    let split = args.iter().position(|arg| *arg == "--");
+    let (args, paths) = match split {
+        Some(at) => (&args[..at], &args[at + 1..]),
+        None => (args, paths),
+    };
+    let asked = Asked {
+        repo: open(root)?,
+        root,
+        args,
+        paths,
+        writing,
+    };
+    answer(command, &asked)
+}
+
+fn answer(command: &str, asked: &Asked<'_>) -> Option<Vec<u8>> {
+    match command {
+        "log" | "rev-list" | "diff-tree" => log::answer(command, asked),
+        "read-tree" | "update-index" | "write-tree" | "ls-files" | "check-ignore" => {
+            index::answer(command, asked)
+        }
+        "ls-tree" | "cat-file" | "hash-object" | "mktree" | "commit-tree" => {
+            objects::answer(command, asked)
+        }
+        _ => refs::answer(command, asked),
+    }
+}
+
+pub(super) use objects::blobs;
+pub(super) use refs::{advance, init, missing_ref};
+
+/// Who a version is recorded under and when: what the command says, or now on this device's clock.
+fn signature<'a>(writing: &Writing<'_>, author: (&str, &str)) -> Option<Signature<'a>> {
+    let (name, email) = writing
+        .identity
+        .map_or(author, |who| (who.name.as_str(), who.email.as_str()));
+    match writing.date.and_then(time_of) {
+        Some(at) => Signature::new(name, email, &at).ok(),
+        None => Signature::now(name, email).ok(),
+    }
+}
+
+/// A date as the store writes them: `@seconds +0100`, `seconds +0100` or `2026-12-27T10:00:00+01:00`.
+fn time_of(date: &str) -> Option<Time> {
+    if let Some((seconds, zone)) = date.trim_start_matches('@').split_once(' ') {
+        return Some(Time::new(seconds.parse().ok()?, minutes(zone)?));
+    }
+    let seconds = vivarium_core::instant_of(date)?;
+    let zone = date.get(19..).unwrap_or_default();
+    let zone = zone.trim_start_matches(|ch: char| ch == '.' || ch.is_ascii_digit());
+    Some(Time::new(seconds, minutes(zone).unwrap_or(0)))
+}
+
+/// `+01:00`, `-0230` or `Z` as minutes.
+fn minutes(zone: &str) -> Option<i32> {
+    if zone == "Z" {
+        return Some(0);
+    }
+    let sign = match zone.chars().next()? {
+        '+' => 1,
+        '-' => -1,
+        _ => return None,
+    };
+    let digits: String = zone.chars().filter(char::is_ascii_digit).collect();
+    let value: i32 = digits.parse().ok()?;
+    Some(sign * (value / 100 * 60 + value % 100))
+}
+
+#[cfg(test)]
+mod tests;

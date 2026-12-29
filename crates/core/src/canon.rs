@@ -5,6 +5,7 @@
 //! A canon line is one paragraph ending in its anchor: `**NAME** → **OTHER**: words ^l0001`, or the
 //! words alone when nobody is marked. Anchors never change once made, so a reference to a line lasts.
 
+pub mod material;
 mod search;
 mod transcript;
 
@@ -91,6 +92,8 @@ pub struct Line {
     pub addressee: Option<String>,
     /// What is said.
     pub text: String,
+    /// When it is said, in a thing of the material: «03:14».
+    pub time: Option<String>,
     /// Its line in the file, from 1.
     pub at: usize,
 }
@@ -98,6 +101,8 @@ pub struct Line {
 /// A canon document read.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Canon {
+    /// Whether it is a thing of the material, whose lines may open with their time and escape their marks.
+    timed: bool,
     /// Its title.
     pub title: String,
     /// Where it came from, as the author's folder names it.
@@ -266,8 +271,13 @@ fn anchored(paragraph: &str, kind: char) -> Option<(&str, &str)> {
 /// Reads a canon document.
 #[must_use]
 pub fn parse(source: &str) -> Canon {
+    read_document(source, false)
+}
+
+fn read_document(source: &str, timed: bool) -> Canon {
     let parts = split(source);
     let mut canon = Canon {
+        timed,
         title: field(parts.front, "title").unwrap_or_default(),
         source: field(parts.front, "source"),
         ..Canon::default()
@@ -283,10 +293,17 @@ pub fn parse(source: &str) -> Canon {
 
 impl Canon {
     fn read(&mut self, text: &str, at: usize) {
-        if let Some(scene) = heading(text) {
+        if let Some(mut scene) = heading(text) {
+            if self.timed {
+                scene.title = material::unescape(&scene.title);
+            }
             self.add_scene(scene);
         } else if let Some(line) = line(text, at, self.scenes.len().checked_sub(1)) {
-            self.lines.push(line);
+            self.lines.push(if self.timed {
+                material::read_line(line, text)
+            } else {
+                line
+            });
         } else if let Some(title) = text.strip_prefix("# ").filter(|_| self.title.is_empty()) {
             title.trim().clone_into(&mut self.title);
         }
@@ -324,6 +341,7 @@ fn line(text: &str, at: usize, scene: Option<usize>) -> Option<Line> {
         speaker,
         addressee,
         text: unescape_start(words).to_owned(),
+        time: None,
         at,
     })
 }

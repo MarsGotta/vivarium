@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { es, fill } from '../../copy/es';
 import type { IndexedCraft } from '../../engine/bindings';
 import { repeated } from '../../rules/metrics';
-import { rhythmLine } from '../../rules/norm';
+import { longLine, rhythmLine } from '../../rules/norm';
 import { MetricsStore } from '../../state/metrics.store';
+import { WorkStore } from '../../state/work.store';
 
 const MAX_BARS = 24;
 
-/** The craft of the part (Revisar): the rhythm of its sentences, how much is dialogue and what repeats most, with the way to Métricas. */
+/** The craft of the part (Revisar): the rhythm of its sentences, how much is dialogue (in a work that has none, how many sentences are long) and what repeats most, with the way to Métricas. */
 @Component({
   selector: 'vv-craft-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -18,6 +19,7 @@ export class CraftCard {
   readonly craft = input.required<IndexedCraft | null>();
   protected readonly copy = es.norm;
   private readonly metrics = inject(MetricsStore);
+  private readonly work = inject(WorkStore);
 
   /** The sentence lengths as at most one bar each, in percent of the longest; a long part is sampled evenly. */
   protected readonly bars = computed(() => {
@@ -33,10 +35,15 @@ export class CraftCard {
     const words = repeated(craft?.crutch ?? [], craft?.repeats ?? []).map(({ word, count }) => fill(es.metrics.repetition, { word, count: String(count) }));
     return [
       rhythmLine(craft?.rhythm.flat() ?? []),
-      fill(this.copy.dialogueLine, { n: String(craft?.dialogue ?? 0) }),
+      this.speech(craft),
       ...(words.length ? [fill(this.copy.repeatsLine, { words: words.join(', ') })] : []),
-    ].join(es.titleBar.crumbSeparator);
+    ].filter(Boolean).join(es.titleBar.crumbSeparator);
   });
+
+  /** How much of it is dialogue; in a work that writes none, the sentences that are hard to follow. */
+  private speech(craft: IndexedCraft | null): string {
+    return this.work.talks() ? fill(this.copy.dialogueLine, { n: String(craft?.dialogue ?? 0) }) : longLine(craft?.rhythm.flat() ?? []);
+  }
 
   protected openCraft(event: Event): void {
     event.preventDefault();

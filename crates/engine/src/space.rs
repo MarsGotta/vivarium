@@ -1,5 +1,6 @@
 //! The author space: a folder with `vivarium.yml` at its root, the works inside it and its settings.
 
+use crate::trouble_log::Heeded;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -156,6 +157,13 @@ pub(crate) fn works(root: &Path, kit: &Kit) -> Vec<WorkSummary> {
         .collect()
 }
 
+/// The title of the tree whose `index.md` this is, empty when it has none; none when it is no tree's.
+pub(crate) fn tree_title(source: &str) -> Option<String> {
+    let front = split(source).front;
+    field(front, "okf_version")?;
+    Some(field(front, "title").unwrap_or_default())
+}
+
 /// The work in `folder`, read with the kit its `index.md` names, or else with `default`.
 pub(crate) fn summary(folder: &Path, default: &Kit) -> Option<WorkSummary> {
     let id = folder_name(folder);
@@ -168,7 +176,7 @@ pub(crate) fn summary(folder: &Path, default: &Kit) -> Option<WorkSummary> {
     if id == crate::voice::FOLDER && crate::voice::is_voice_index(&source) {
         return None;
     }
-    let named = crate::kit::by_front(front).map(|data| &data.kit);
+    let named = crate::kit::of_work(folder).map(|data| &data.kit);
     let kit = named.unwrap_or(default);
     let kit_name = named.map(|kit| kit.name.clone());
     let form = field(front, "x-vivarium-form");
@@ -453,7 +461,9 @@ pub(crate) fn appearance(
     }
     Ok(data
         .remove("appearance")
-        .and_then(|value| serde_json::from_value::<Appearance>(value).ok())
+        .and_then(|value| {
+            serde_json::from_value::<Appearance>(value).noted("settings", "appearance-unreadable")
+        })
         .unwrap_or_default())
 }
 

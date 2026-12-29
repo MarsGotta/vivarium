@@ -1,5 +1,6 @@
 // Plain TypeScript, no framework: what the root pages say about how a root connects to the rest of the work.
-import type { BranchNode, LedgerRow, MapView } from '../engine/bindings';
+import { es, fill } from '../copy/es';
+import type { BranchNode, LedgerRow, MapEdgeDetail, MapView, RelationScenes } from '../engine/bindings';
 
 /** Whether a chapter (or episode) has something in it that is published, only drafts, or nothing. */
 export type Presence = 'published' | 'draft' | 'none';
@@ -26,8 +27,8 @@ export function chaptersOf(nodes: readonly BranchNode[]): BranchNode[] {
 function stateOf(nodes: readonly BranchNode[], hit: ReadonlySet<string>, chapter: BranchNode): Presence {
   const parts = nodes.filter((node) => node.parentId === chapter.id && !node.container && hit.has(node.id));
   if (!parts.length) return 'none';
-  // Published as soon as one of the parts that hold it is, the rule Métricas has: one count of published chapters on every screen.
-  return parts.some((part) => part.status === 'published') ? 'published' : 'draft';
+  // Published (or approved where the work comes out together) as soon as one of the parts that hold it is, the rule Métricas has: one count of published chapters on every screen.
+  return parts.some((part) => part.firm) ? 'published' : 'draft';
 }
 
 /** One cell per chapter, in reading order: where the given branches are, and whether all of them are published. */
@@ -144,6 +145,20 @@ export function sceneTally(nodes: readonly BranchNode[], parts: readonly { reado
     }
   }
   return { inside, chapters: lit.size, outside: [...outside] };
+}
+
+/** «23, en 6 capítulos»: the scenes a relationship keeps, counted as its page and the Map count them; none to say without any. */
+export function togetherSaid(found: RelationScenes, nodes: readonly BranchNode[]): string | null {
+  const counts = found.parts.map((part) => ({ branchId: part.branchId, count: part.scenes.filter((scene) => !scene.setAside).length }));
+  const tally = sceneTally(nodes, counts, es.roots.connections.plan);
+  if (!tally.chapters) return found.scenes ? String(found.scenes) : null;
+  const group = tally.chapters === 1 ? found.noun : found.plural;
+  return fill(es.maps.edge.togetherValue, { count: String(tally.inside), groups: String(tally.chapters), group });
+}
+
+/** Scenes in common mean something between two people; a link to a place has none to count. */
+export function sharedSaid(found: MapEdgeDetail): string | null {
+  return found.first.person && found.second.person && found.scenes ? String(found.scenes) : null;
 }
 
 export interface EpisodeDots {

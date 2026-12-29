@@ -13,8 +13,8 @@
           <ki-icon-button variant="quaternary" size="xs" [label]="help.kitLabel"><ki-icon name="circle-help" /></ki-icon-button>
         </ki-tooltip>
       </legend>
-      <div class="wizard-options">
-        @for (choice of kits(); track choice.id) {
+      <div class="wizard-options species">
+        @for (choice of ordered(); track choice.id) {
           <button type="button" class="wizard-option" [attr.aria-pressed]="choice.id === kind.id" (click)="kitChosen.emit(choice)">
             <strong>{{ choice.name }}</strong><span class="vv-meta">{{ choice.description }}</span>
           </button>
@@ -24,8 +24,20 @@
         }
       </div>
     </fieldset>
+    @if (kind.id === 'free') {
+      <fieldset>
+        <legend>{{ ways.heading }}</legend>
+        <div class="divisions">
+          @for (way of divisions; track way) {
+            <button type="button" class="division" [attr.aria-pressed]="division() === way" (click)="divide(way)">{{ ways[way] }}</button>
+          }
+        </div>
+        <vv-level-rows [headed]="false" [addLabel]="ways.addLevel" [levels]="levels()" (changed)="divided.emit({ levels: $event })" (added)="divided.emit({ levels: above() })"
+          (removed)="divided.emit({ levels: without($event) })" />
+      </fieldset>
+    }
     <fieldset>
-      <legend>{{ copy.form }}</legend>
+      <legend>{{ kind.id === 'free' ? ways.released : copy.form }}</legend>
       <div class="wizard-options">
         @for (choice of kind.forms; track choice.id) {
           <button type="button" class="wizard-option" [attr.aria-pressed]="form() === choice.id" (click)="form.set(choice.id)">

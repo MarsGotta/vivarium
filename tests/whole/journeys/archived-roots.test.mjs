@@ -31,7 +31,7 @@ test('roots-9 · the archive notes of a type the kit has are one proposal in Sal
   inMaps(async (browser, space) => {
     const motif = readFileSync(path.join(space, MOTIF), 'utf8');
     const said = await openHealth(browser);
-    assert.match(said.replace(/\s+/g, ' '), /2 notas del archivo son grupos o motivos\. ¿Traerlas a Raíces\?/);
+    assert.match(said.replace(/\s+/g, ' '), /2 notas del archivo son colectivos o motivos\. ¿Traerlas a Raíces\?/);
     await eventually(() => press(browser, 'Ver'), Boolean, { message: 'the proposal opened' });
     const open = await eventually(() => region(browser), (now) => now.includes('Las gaviotas') && now.includes('La sal'), { message: 'the titles' });
     assert.match(open, /Traer a Raíces/);

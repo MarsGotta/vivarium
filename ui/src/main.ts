@@ -1,9 +1,11 @@
 import { bootstrapApplication } from '@angular/platform-browser';
 import './kimen';
+import './state/words';
 import { client } from './engine/client';
 import { App } from './app/app';
 import { appConfig } from './app/app.config';
 import { es } from './copy/es';
+import { unexpected } from './rules/trouble';
 import { Settings } from './features/settings';
 import { dropSplash } from './shared/splash';
 
@@ -14,10 +16,15 @@ if (root === Settings) dropSplash(document);
 const splashWord = document.querySelector('#vv-splash p');
 if (splashWord) splashWord.textContent = es.starting;
 
-void bootstrapApplication(root, appConfig).catch((error: unknown) => console.error(error));
+void bootstrapApplication(root, appConfig).catch((error: unknown) => {
+  client.noteTrouble(unexpected('error', error));
+  console.error(error);
+});
 
 // In full screen macOS hides the window's three buttons, so the room the title bars leave for them goes too.
-void client.onFullScreen((full) => document.documentElement.classList.toggle('vv-full-screen', full)).catch(() => undefined);
+void client
+  .onFullScreen((full) => document.documentElement.classList.toggle('vv-full-screen', full))
+  .catch((error: unknown) => client.noteTrouble(unexpected('promise', error)));
 
 // What the page does not take, it refuses, so that the window never leaves the app to show a dropped link or a followed one.
 // Files dragged from Finder reach the text and the roots as the page's own drop events (the window does not take them for the app), so

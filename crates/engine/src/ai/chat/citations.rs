@@ -347,7 +347,10 @@ impl Corpus {
             corpus.file(work, (ChatPlaceKind::Document, file, name.to_owned()));
         }
         for document in canon::documents(work) {
-            let id = format!("{}/{}", vivarium_core::CANON_FOLDER, document.id);
+            let Ok(path) = canon::path_of(&document.id) else {
+                continue;
+            };
+            let id = path.to_string_lossy().into_owned();
             corpus.file(work, (ChatPlaceKind::Document, &id, document.title));
         }
         corpus

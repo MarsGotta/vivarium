@@ -1,0 +1,22 @@
+<div class="grid head" aria-hidden="true">
+  <span></span>
+  <span class="ticks">
+    @for (tick of axis().ticks; track $index) { <span class="tick" [attr.data-now]="tick.now ? '' : null">{{ tick.label }}</span> }
+  </span>
+</div>
+@for (item of drawn(); track item.row.id) {
+  <button type="button" class="vv-plain grid row" [attr.data-root]="item.row.name" [attr.aria-pressed]="picked() === item.row.id"
+    [attr.aria-label]="item.row.name + ', ' + item.said" (click)="chosen.emit(item.row.id)">
+    <b>{{ item.row.name }}</b>
+    @if (item.bars.length) {
+      <span class="track">
+        @for (bar of item.bars; track $index) {
+          <span class="bar" [attr.data-tone]="tone(bar.ink)" [class.about]="bar.season.soft" [attr.title]="bar.season.property + ': ' + bar.season.written"
+            [style.grid-row]="bar.lane" [style.margin-left]="'calc(' + bar.left * 100 + '% + 2px)'" [style.width]="'calc(' + bar.width * 100 + '% - 4px)'">{{ bar.season.property }}</span>
+        }
+      </span>
+    } @else {
+      <span class="said">{{ item.said }}</span>
+    }
+  </button>
+}

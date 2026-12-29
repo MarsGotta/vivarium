@@ -4,6 +4,7 @@ import { type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { usePalette, type Palette } from '../theme/palette';
+import { Icon } from './Icon';
 import { prose } from './kit';
 import { WaitMark } from './waits';
 
@@ -14,7 +15,7 @@ export function tone(p: Palette, at: number): { ink: string; fill: string } {
 }
 
 /** `.vv-ini`: a round avatar with the letters of a name, in a tone or in the moss tint. */
-export function Ini({ text, size = 28, toneAt, ring, testID }: { text: string; size?: number; toneAt?: number; ring?: string; testID?: string }) {
+export function Ini({ text, icon, size = 28, toneAt, ring, testID }: { text: string; /** The mark of a kind that has one, in the place of the letters. */ icon?: string | null; size?: number; toneAt?: number; ring?: string; testID?: string }) {
   const p = usePalette();
   const colours = toneAt === undefined ? { ink: p.mossInk, fill: p.mossTint } : tone(p, toneAt);
   const font = size >= 64 ? 22 : size >= 44 ? 15 : 11;
@@ -32,7 +33,9 @@ export function Ini({ text, size = 28, toneAt, ring, testID }: { text: string; s
         borderColor: ring,
       }}
     >
-      <Text style={{ fontSize: font, fontWeight: '600', letterSpacing: font * 0.02, color: colours.ink }}>{text}</Text>
+      {icon ? <Icon name={icon} size={Math.round(size * 0.4)} color={colours.ink} /> : (
+        <Text maxFontSizeMultiplier={1.2} style={{ fontSize: font, fontWeight: '600', letterSpacing: font * 0.02, color: colours.ink }}>{text}</Text>
+      )}
     </View>
   );
 }
@@ -44,7 +47,7 @@ export function Hero({ initials, name, line, toneAt, said }: { /** The name as i
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 4, marginHorizontal: 4, marginBottom: 14 }}>
       <Ini text={initials} size={64} toneAt={toneAt} />
       <View style={{ flex: 1 }}>
-        <Text accessibilityRole="header" style={[prose(), { fontSize: 28, lineHeight: 34, color: p.ink }]}>
+        <Text accessibilityRole="header" style={[prose(true, 28), { fontSize: 28, lineHeight: 34, color: p.ink }]}>
           {said ?? name}
         </Text>
         <Text style={{ marginTop: 2, fontSize: 14, lineHeight: 20, color: p.ink3 }}>{line}</Text>
@@ -125,7 +128,7 @@ export function TextButton({ label, onPress, disabled, busy = false, testID }: {
       style={{ minHeight: 44, paddingHorizontal: 8, justifyContent: 'center', opacity: off && !busy ? 0.4 : 1 }}
     >
       <WaitMark waiting={busy} doing={label}>
-        <Text style={{ fontSize: 17, fontWeight: '600', color: p.moss }}>{label}</Text>
+        <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 17, fontWeight: '600', color: p.moss }}>{label}</Text>
       </WaitMark>
     </Pressable>
   );
@@ -135,7 +138,7 @@ export function TextButton({ label, onPress, disabled, busy = false, testID }: {
 export function BarTitle({ children }: { children: string }) {
   const p = usePalette();
   return (
-    <Text accessibilityRole="header" numberOfLines={1} style={{ fontSize: 17, fontWeight: '600', color: p.ink }}>
+    <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ fontSize: 17, fontWeight: '600', color: p.ink }}>
       {children}
     </Text>
   );
@@ -184,7 +187,7 @@ export function Seg<T extends string>({
               boxShadow: on ? `0 1px 3px rgba(${p.shadowRgb}, 0.14)` : undefined,
             }}
           >
-            <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: on ? '600' : '500', color: p.ink }}>
+            <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.4} style={{ fontSize: 13, fontWeight: on ? '600' : '500', color: p.ink }}>
               {option.label}
             </Text>
           </Pressable>

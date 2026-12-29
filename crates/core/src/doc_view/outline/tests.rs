@@ -330,3 +330,24 @@ fn a_heading_of_a_branch_with_nothing_under_it_is_no_note() {
 
     assert_eq!(noted, ["Lo que queda"]);
 }
+
+/// E149: in a tree of another species the Índice names each text by its title, of one word too.
+#[test]
+fn a_line_led_by_a_title_of_one_word_is_the_line_of_that_text() {
+    let mut nodes = vec![
+        node("bloque", Some(1), false, None),
+        node("tema", None, false, Some(0)),
+    ];
+    nodes[0].title = Some("El horno".to_owned());
+    nodes[1].title = Some("Vapor".to_owned());
+    let document = Document::parse("## El horno\n\n**Vapor.** Una bandeja con agua.\n".to_owned());
+    let blocks = view_blocks(&document, &words(), &names());
+    let read = outline_text(&document, &blocks, &words(), &names(), &nodes, &[]);
+    assert_eq!(
+        read.lines
+            .iter()
+            .map(|line| line.target)
+            .collect::<Vec<_>>(),
+        [1]
+    );
+}

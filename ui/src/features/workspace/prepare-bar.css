@@ -51,10 +51,15 @@
   outline-offset: 2px;
 }
 
-/* Unfolded, the card grows under its line and the text goes on beneath it. */
+/* Unfolded, it is one card: the line is its title and the text goes on beneath it. */
+.prepare-bar[aria-expanded="true"] {
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+}
+
 .unfolded {
-  margin-top: 6px;
   border: 1px solid var(--vv-line);
-  border-radius: 8px;
+  border-top: 0;
+  border-radius: 0 0 12px 12px;
   background: var(--vv-panel);
 }

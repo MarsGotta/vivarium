@@ -32,12 +32,12 @@ const queued = (over: Partial<Queued> = {}): Queued => ({
 });
 
 const document = (over: Partial<CanonDocumentView['lines'][number]> = {}): CanonDocumentView => ({
-  document: { id: 't1e6.md', title: 'T1E6', source: null, lines: 3, attributed: 2, scenes: 1, proposed: 0 },
+  document: { id: 't1e6.md', title: 'T1E6', source: null, lines: 3, attributed: 2, scenes: 1, proposed: 0, kind: null, added: null, origin: null, media: null, pictures: [], minutes: null, pages: null, underlined: [] },
   scenes: [{ id: 's001', title: 'Episodio 6', level: 2, episode: null }],
   lines: [
-    { id: 'l0001', scene: 0, speaker: 'IRIS', addressee: null, text: '¿Te vas a quedar ahí toda la noche?', proposal: null },
-    { id: 'l0002', scene: 0, speaker: 'NORA', addressee: 'IRIS', text: 'Solo hasta que se vaya el autobús.', proposal: null },
-    { id: 'l0003', scene: 0, speaker: null, addressee: null, text: 'Vale. Pues entonces me quedo contigo.', proposal: null, ...over },
+    { id: 'l0001', scene: 0, speaker: 'IRIS', addressee: null, text: '¿Te vas a quedar ahí toda la noche?', time: null, proposal: null },
+    { id: 'l0002', scene: 0, speaker: 'NORA', addressee: 'IRIS', text: 'Solo hasta que se vaya el autobús.', time: null, proposal: null },
+    { id: 'l0003', scene: 0, speaker: null, addressee: null, text: 'Vale. Pues entonces me quedo contigo.', time: null, proposal: null, ...over },
   ],
 });
 

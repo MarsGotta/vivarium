@@ -12,20 +12,22 @@
     @if (context()?.moves_unread) {
       <p class="vv-meta" role="status">{{ copy.movesUnread }}</p>
     }
-    @if (context()?.plan; as plan) {
+    @if (said() || context()?.plan) {
       <section class="plan-section">
-        <h2 class="vv-eyebrow">{{ context()?.plan_label }}</h2>
         @if (wholePlan()) {
-          <ki-markdown class="plan" [srcText]="plan" [streaming]="false" />
-        } @else {
-          <p class="excerpt">{{ excerpt() }}</p>
+          <ki-markdown class="plan" [srcText]="context()?.plan ?? ''" [streaming]="false" />
+        } @else if (said()) {
+          <p class="excerpt">{{ said() }}</p>
         }
-        <button type="button" class="link" [attr.aria-expanded]="wholePlan()" (click)="wholePlan.set(!wholePlan())">{{ wholePlan() ? copy.shortPlan : copy.wholePlan }}</button>
+        @if (longer()) {
+          <button type="button" class="link" [attr.aria-expanded]="wholePlan()" (click)="wholePlan.set(!wholePlan())">{{ wholePlan() ? copy.shortPlan : copy.wholePlan }}</button>
+        }
       </section>
     }
+    <vv-prepare-scene />
     @if (cast().length) {
       <section class="cast-section">
-        <h2 class="vv-eyebrow">{{ copy.castTitle }}</h2>
+        <h2 class="cast-title">{{ copy.castTitle }}</h2>
         @if (castDetail()) {
           @for (root of cast(); track root.name) {
             <p class="who"><strong>{{ root.name }}</strong>{{ root.detail ? ' · ' + root.detail : '' }}</p>
@@ -38,11 +40,6 @@
         }
       </section>
     }
-    @if (practice(); as line) {
-      <section class="practice-section">
-        <h2 class="vv-eyebrow">{{ copy.practice }}</h2>
-        <ki-markdown class="practice" [srcText]="context()?.practice_now ?? line" [streaming]="false" />
-      </section>
-    }
+    <vv-prepare-practice [line]="practice()" [now]="context()?.practice_now ?? null" />
   </div>
 }

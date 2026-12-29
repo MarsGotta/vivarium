@@ -365,7 +365,7 @@
    "proseHint": "Escribe lo que importa de esta relación…",
    "fields": [
     {
-     "key": "x-vivarium-between",
+     "key": "x-vivarium-between", "old": "members",
      "label": "Entre",
      "hint": "Las raíces que forman la relación",
      "structured": true,
@@ -375,7 +375,7 @@
      ]
     },
     {
-     "key": "x-vivarium-label",
+     "key": "x-vivarium-label", "old": "label",
      "label": "Etiqueta",
      "hint": "Cómo se tratan"
     },
@@ -421,7 +421,7 @@
      "hint": "La versión anterior, que ya no se cuenta"
     },
     {
-     "key": "x-vivarium-retired-phrases",
+     "key": "x-vivarium-retired-phrases", "holds": "list",
      "label": "Frases retiradas",
      "hint": "Cómo se contaba lo anterior, con tus palabras; Vivarium las busca en la obra",
      "structured": true,

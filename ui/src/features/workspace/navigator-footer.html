@@ -6,6 +6,7 @@
     <ki-menu-item value="library"><ki-icon slot="start" name="library" />{{ copy.libraryItem }}</ki-menu-item>
     <ki-menu-item value="voice"><ki-icon slot="start" name="feather" />{{ voiceName }}</ki-menu-item>
     <ki-menu-item value="guide" [attr.title]="hint"><ki-icon slot="start" name="notebook-pen" />{{ guide }}</ki-menu-item>
+    <ki-menu-item value="cloud"><ki-icon slot="start" name="cloud" />{{ cloudName }}@if (cloudWord(); as word) { <span slot="end" class="vv-meta">{{ word }}</span> }</ki-menu-item>
     <ki-divider />
     <ki-menu-item value="settings"><ki-icon slot="start" name="settings" />{{ settingsName }}</ki-menu-item>
   </ki-menu>

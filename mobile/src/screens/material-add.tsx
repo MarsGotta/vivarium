@@ -1,0 +1,234 @@
+// «Añadir material» (P18): a file, a link, photos the device has or one it takes now, and an interview recorded here. The file a
+// picker left is read by the engine; the text of a PDF is read by the device.
+import { es, fill } from '@ui/copy/es';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Text, TextInput, View } from 'react-native';
+
+import { deviceName } from '../lib/cloud-context';
+import { deviceModule } from '../lib/device';
+import { useLaunchStep } from '../lib/launch-step';
+import { type Kept } from '../lib/recordings';
+import { useSpace } from '../lib/space-context';
+import { pathOfUri } from '../model/bring-in';
+import { headerImage } from '../model/copy';
+import { pickedName } from '../model/cover';
+import { materialRows, recordCopy } from '../model/record-copy';
+import { usePalette } from '../theme/palette';
+import { Btn, Group, IconButton, Row } from '../ui/kit';
+import { Sheet, SheetHead } from '../ui/sheet';
+import { MaterialRecord } from './material-record';
+
+const words = es.material;
+
+interface Chosen {
+  readonly path: string;
+  readonly name: string;
+  readonly picture: boolean;
+}
+
+const PICTURE = /\.(jpe?g|png|gif|webp|heic)$/i;
+
+// The pickers are loaded when she asks for one: Ramas holds the way here, and draws without them.
+const fileSystem = () => require('expo-file-system') as typeof import('expo-file-system');
+const imagePicker = () => require('expo-image-picker') as typeof import('expo-image-picker');
+
+const chosen = (uri: string, name?: string | null): Chosen => {
+  const file = pickedName(uri, name);
+  return { path: pathOfUri(uri), name: file, picture: PICTURE.test(file) };
+};
+
+async function fromFiles(): Promise<Chosen[]> {
+  const out = await fileSystem().File.pickFileAsync();
+  return out.canceled ? [] : [chosen(out.result.uri, out.result.name)];
+}
+
+// A picture is written again as it is taken in, so that nothing of where it was taken goes with it into the work.
+const REWRITTEN = 0.9;
+
+async function fromPhotos(): Promise<Chosen[]> {
+  const ImagePicker = imagePicker();
+  const out = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, exif: false, quality: REWRITTEN, preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible });
+  return out.canceled ? [] : out.assets.map((asset) => chosen(asset.uri, asset.fileName));
+}
+
+/** A photo taken now, or null when she has not given the camera. */
+async function fromCamera(): Promise<Chosen[] | null> {
+  const ImagePicker = imagePicker();
+  if (!(await ImagePicker.requestCameraPermissionsAsync()).granted) return null;
+  const out = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], exif: false, quality: REWRITTEN });
+  return out.canceled ? [] : out.assets.map((asset) => chosen(asset.uri, asset.fileName));
+}
+
+/** Writes what she chose or pasted into the material of a work, and answers its id. */
+async function write(space: NonNullable<ReturnType<typeof useSpace>['space']>, work: string, { link, title, files }: { link: string; title: string; files: readonly Chosen[] }): Promise<string> {
+  if (link.trim()) return space.addMaterialLink(work, link.trim());
+  const [first] = files;
+  if (files.length > 1 && files.every((file) => file.picture)) return space.addMaterialPictures(work, title.trim() || first!.name, files.map((file) => file.name), files.map((file) => file.path));
+  const ending = /\.[^.]+$/.exec(first!.name)?.[0] ?? '';
+  // A PDF that cannot be read, or asks for a password, goes without its text and the engine says so.
+  const pages = ending.toLowerCase() === '.pdf' ? ((await deviceModule()?.pdfPages(first!.path)) ?? undefined) : undefined;
+  return space.addMaterialFile(work, title.trim() ? `${title.trim()}${ending}` : first!.name, first!.path, pages);
+}
+
+/** What she has chosen or pasted, and adding it to the material of the open work. */
+function useAdding(onClose: () => void) {
+  const { space, current, reload } = useSpace();
+  const [files, setFiles] = useState<readonly Chosen[]>([]);
+  const [link, setLink] = useState('');
+  const [title, setTitle] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [unreadable, setUnreadable] = useState<string | null>(null);
+  const work = current?.id;
+
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const pick = async (from: () => Promise<Chosen[] | null>, failed: string | null = null) => {
+    setUnreadable(null);
+    setProblem(null);
+    const picked = await from().catch(() => {
+      setProblem(failed);
+      return [];
+    });
+    if (picked === null) return setProblem(fill(headerImage.cameraDenied, { device: deviceName() }));
+    if (picked.length === 0) return;
+    setFiles(picked);
+    setTitle(picked.length === 1 ? picked[0]!.name.replace(/\.[^.]+$/, '') : '');
+    setLink('');
+  };
+
+  const add = async () => {
+    if (!work || !space) return;
+    setBusy(true);
+    try {
+      const id = await write(space, work, { link, title, files });
+      reload();
+      onClose();
+      router.push({ pathname: '/canon', params: { work, doc: id } });
+    } catch {
+      setUnreadable(link.trim() || (files[0]?.name ?? ''));
+      setBusy(false);
+    }
+  };
+
+  return {
+    files, link, title, busy, unreadable, problem,
+    ready: !busy && (link.trim() !== '' || files.length > 0),
+    pickFiles: () => void pick(fromFiles),
+    pickPhotos: () => void pick(fromPhotos),
+    takePhoto: () => void pick(fromCamera, recordCopy.noPhoto),
+    setLink,
+    setTitle,
+    takeOut: (name: string) => setFiles((was) => was.filter((file) => file.name !== name)),
+    clear: () => {
+      setFiles([]);
+      setLink('');
+      setTitle('');
+      setUnreadable(null);
+      setProblem(null);
+    },
+    add: () => void add(),
+  };
+}
+
+function Field({ value, onChange, label, testID, url }: { value: string; onChange: (text: string) => void; label: string; testID: string; url?: boolean }) {
+  const p = usePalette();
+  return (
+    <TextInput
+      testID={testID}
+      accessibilityLabel={label}
+      placeholder={url ? 'https://' : label}
+      placeholderTextColor={p.ink3}
+      value={value}
+      onChangeText={onChange}
+      autoCapitalize={url ? 'none' : 'sentences'}
+      autoCorrect={!url}
+      keyboardType={url ? 'url' : 'default'}
+      style={{ minHeight: 44, marginTop: 10, paddingHorizontal: 16, borderRadius: 12, backgroundColor: p.raised, fontSize: 17, color: p.ink }}
+    />
+  );
+}
+
+type Way = 'menu' | 'link' | 'photo';
+
+/** The four ways in, each with its line. A photo asks next whether it is taken now or already there. */
+function Ways({ form, onWay, onRecord }: { form: ReturnType<typeof useAdding>; onWay: (way: Way) => void; onRecord: () => void }) {
+  return (
+    <Group>
+      <Row icon="folder" title={materialRows.file} detail={materialRows.fileWhat} onPress={form.pickFiles} testID="material-file" />
+      <Row icon="link-2" title={materialRows.link} detail={materialRows.linkWhat} onPress={() => onWay('link')} testID="material-link-way" />
+      <Row icon="camera" title={materialRows.photo} onPress={() => onWay('photo')} testID="material-photo-way" />
+      <Row icon="mic" title={recordCopy.record} detail={recordCopy.onDevice} onPress={onRecord} testID="material-record-start" />
+    </Group>
+  );
+}
+
+/** What she chose or pastes, asked only once there is something to add. */
+function Asked({ form, way }: { form: ReturnType<typeof useAdding>; way: Way }) {
+  const p = usePalette();
+  if (form.files.length) {
+    return (
+      <>
+        <Group testID="material-chosen">
+          {form.files.map((file) => (
+            <Row key={file.name} title={file.name} trailing={<IconButton name="x" label={fill(words.takeOut, { name: file.name })} color={p.ink2} onPress={() => form.takeOut(file.name)} />} />
+          ))}
+        </Group>
+        <Field testID="material-name" label={words.name} value={form.title} onChange={form.setTitle} />
+      </>
+    );
+  }
+  if (way === 'photo') {
+    return (
+      <Group>
+        <Row icon="camera" title={headerImage.camera} onPress={form.takePhoto} testID="material-camera" />
+        <Row icon="image" title={headerImage.photos} onPress={form.pickPhotos} testID="material-photos" />
+      </Group>
+    );
+  }
+  return (
+    <>
+      <Field testID="material-link" url label={words.kinds.web} value={form.link} onChange={form.setLink} />
+      <Text style={{ marginTop: 6, marginHorizontal: 16, fontSize: 13, lineHeight: 18, color: p.ink3 }}>{words.offline}</Text>
+    </>
+  );
+}
+
+/** What could not be done, said under what she was asking. */
+function Problems({ form }: { form: ReturnType<typeof useAdding> }) {
+  const p = usePalette();
+  return (
+    <>
+      {form.problem !== null ? <Text testID="material-problem" style={{ marginTop: 10, marginHorizontal: 4, fontSize: 13, lineHeight: 18, color: p.ink2 }}>{form.problem}</Text> : null}
+      {form.unreadable !== null ? (
+        <View testID="material-unreadable" style={{ marginTop: 10, marginHorizontal: 4 }}>
+          <Text style={{ fontSize: 15, fontWeight: '600', color: p.ink }}>{fill(words.unreadableTitle, { name: form.unreadable })}</Text>
+          <Text style={{ fontSize: 13, lineHeight: 18, color: p.ink2 }}>{words.unreadable}</Text>
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+/** `before` is a recording left from another time, to keep from here. */
+export function MaterialAdd({ onClose, before = null }: { onClose: () => void; before?: Kept | null }) {
+  const { current } = useSpace();
+  const form = useAdding(onClose);
+  const [recording, setRecording] = useState(before !== null);
+  const [way, setWay] = useState<Way>('menu');
+  useLaunchStep('record', () => setRecording(true));
+  if (recording && current) return <MaterialRecord work={current.id} before={before} onClose={onClose} />;
+  const asking = form.files.length > 0 || way !== 'menu';
+  const back = () => {
+    form.clear();
+    setWay('menu');
+  };
+  return (
+    <Sheet window onClose={onClose} testID="material-add">
+      <SheetHead title={words.add} onClose={onClose} back={asking ? back : undefined} testID="material-add" />
+      {asking ? <Asked form={form} way={way} /> : <Ways form={form} onWay={setWay} onRecord={() => setRecording(true)} />}
+      <Problems form={form} />
+      {form.files.length || way === 'link' ? <Btn wide label={words.confirm} disabled={!form.ready} onPress={form.add} testID="material-confirm" style={{ marginTop: 14 }} /> : null}
+    </Sheet>
+  );
+}

@@ -5,7 +5,7 @@ import { fill } from '../../copy/es';
 import { Focus } from './focus';
 import type { AdditionAs, AdditionOptions, AdditionOutcome, AdditionRoot, AdditionTarget, Resolution } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
-import { type KeepChoice, choices, proposed } from '../../rules/add-to-root';
+import { type KeepChoice, choices, knowersAt, learnedAt, movesLine, proposed, reachedChange } from '../../rules/add-to-root';
 import type { OpenAddition } from '../../state/add-to-root.store';
 import { AddToRoot } from '../../state/add-to-root.store';
 import { CommentsStore } from '../../state/comments.store';
@@ -64,7 +64,14 @@ export class KeepStep {
     // The one used last for this type, else the first that says nothing yet, so that ↵ ↵ asks nothing.
     return (fields.find((field) => field.key === last) ?? fields.find((field) => !field.value) ?? fields[0])?.key ?? '';
   });
-  protected readonly knowers = computed(() => this.loaded()?.knowers ?? []);
+  private readonly discoveries = resource({
+    params: () => this.workId(),
+    loader: ({ params }) => this.engine.discoveries(params).catch(() => null),
+  });
+  /** The part the sentence is in, among those of the work's moments. */
+  private readonly open = computed(() => learnedAt(this.discoveries.hasValue() ? this.discoveries.value() : null, this.request().source.document ?? ''));
+  protected readonly knowers = computed(() => knowersAt(this.loaded()?.knowers ?? [], this.open()));
+  protected readonly moves = computed(() => movesLine(this.open(), this.root().id, this.who(), this.suspects()));
   protected readonly who = linkedSignal(() => {
     const words = this.request().source.words;
     const named = this.knowers().find((one) => [one.name, ...one.aliases, one.name.split(' ')[0] ?? ''].some((name) => name && words.includes(name)));
@@ -75,14 +82,17 @@ export class KeepStep {
   protected readonly conflict = signal<Conflict | null>(null);
   /** Leaving a comment needs the selection of the open part. */
   protected readonly canComment = computed(() => Boolean(this.bridge.editor?.commentSelection()) && !this.block() && !this.request().source.fromAi);
-  protected readonly answer = linkedSignal<Answer>(() => (this.canComment() ? 'comment' : 'replace'));
+  protected readonly answer = linkedSignal<Answer>(() => (this.canComment() ? 'comment' : this.conflict()?.since ? 'since' : 'replace'));
   protected readonly answers = computed(() => {
-    const all: { value: Answer; label: string; help: string }[] = [
-      { value: 'comment', label: copy.keepSheet, help: '' },
-      { value: 'replace', label: copy.changeSheet, help: copy.changeSheetHelp },
-      { value: 'both', label: copy.keepBoth, help: copy.keepBothHelp },
-    ];
-    return this.canComment() ? all : all.slice(1);
+    const conflict = this.conflict();
+    const all: { value: Answer; label: string; help: string }[] = [];
+    if (this.canComment()) all.push({ value: 'comment', label: copy.keepSheet, help: '' });
+    if (conflict?.since) {
+      const help = fill(copy.changesFromHelp, { value: conflict.existing });
+      all.push({ value: 'since', label: fill(copy.changesFrom, { label: conflict.since }), help });
+    }
+    all.push({ value: 'replace', label: copy.changeSheet, help: copy.changeSheetHelp });
+    return all;
   });
   protected readonly labels = computed(() => {
     const target = this.loaded();
@@ -129,6 +139,7 @@ export class KeepStep {
     this.busy.set(true);
     this.failed.set(false);
     try {
+      if (await this.reached(open)) return;
       const outcome = await this.engine.addToRoot(this.workId(), {
         source: this.request().source, rootId: this.root().id, keep: this.keep(), text: this.kept(), resolution,
       });
@@ -143,6 +154,17 @@ export class KeepStep {
     }
   }
 
+  /** A moment that happens here is kept by «Descubrimientos»' own writer. */
+  private async reached(open: boolean): Promise<boolean> {
+    const root = this.root();
+    const said = { who: this.who(), suspects: this.suspects(), quote: this.request().source.words };
+    const change = this.choice() === 'learns' ? reachedChange(this.open(), root.id, said) : null;
+    if (!change) return false;
+    const receipt = await this.engine.changeDiscovery(this.workId(), root.id, change);
+    this.added.emit({ outcome: { kind: 'added', id: receipt.undo, rootId: root.id, name: root.name }, open });
+    return true;
+  }
+
   private answered(outcome: AdditionOutcome, open: boolean): void {
     if (outcome.kind === 'added') this.added.emit({ outcome, open });
     else if (outcome.kind === 'conflict') this.conflict.set(outcome);
@@ -152,7 +174,7 @@ export class KeepStep {
     }
   }
 
-  /** «Seguir»: leave the sheet and comment the sentence, change the sheet or keep both. */
+  /** «Seguir»: leave the sheet and comment the sentence, change it from this part on, or change it altogether. */
   protected resolve(): void {
     const answer = this.answer();
     if (answer !== 'comment') {

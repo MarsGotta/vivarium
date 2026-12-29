@@ -1,47 +1,76 @@
 //! The HTML file of a part: its blocks, ready to paste on a website.
 
+use crate::outputs::chart::{drawing, svg};
+use crate::outputs::picture::{PictureData, Pictures, base64};
+use crate::outputs::verse_lines;
 use crate::publishing::escape_html;
 use crate::{OutputBlock, Run};
 
 /// The HTML file of a part: its blocks, ready to paste on a website.
 #[must_use]
 pub fn html_output(blocks: &[OutputBlock]) -> String {
+    html_output_with(blocks, &Pictures::new())
+}
+
+/// The same file with the pictures it names inside it.
+#[must_use]
+pub fn html_output_with(blocks: &[OutputBlock], pictures: &Pictures) -> String {
     let mut html = String::from(
         "<!DOCTYPE html>\n<html lang=\"es\">\n<head><meta charset=\"utf-8\"></head>\n<body>\n",
     );
     for block in blocks {
-        write_block(block, &mut html);
+        write_block(block, pictures, &mut html);
     }
     html.push_str("</body>\n</html>\n");
     html
 }
 
-fn write_block(block: &OutputBlock, html: &mut String) {
+fn write_quote(blocks: &[OutputBlock], pictures: &Pictures, html: &mut String) {
+    html.push_str("<blockquote>\n");
+    for inner in blocks {
+        write_block(inner, pictures, html);
+    }
+    html.push_str("</blockquote>\n");
+}
+
+pub(super) fn write_block(block: &OutputBlock, pictures: &Pictures, html: &mut String) {
     match block {
+        OutputBlock::Picture { path, alt } => write_picture(pictures.get(path), alt, html),
+        OutputBlock::Chart(text) => write_chart(text, html),
         OutputBlock::Rule => html.push_str("<hr>\n"),
         OutputBlock::Paragraph(runs) => write_element("p", runs, html),
         OutputBlock::Heading { level, runs } => {
             write_element(&format!("h{}", (*level).clamp(1, 6)), runs, html);
         }
-        OutputBlock::Quote(blocks) => {
-            html.push_str("<blockquote>\n");
-            for inner in blocks {
-                write_block(inner, html);
-            }
-            html.push_str("</blockquote>\n");
-        }
+        OutputBlock::Quote(blocks) => write_quote(blocks, pictures, html),
         OutputBlock::List {
             ordered,
             start,
             items,
-        } => write_list(*ordered, *start, items, html),
+        } => write_list(*ordered, *start, items, pictures, html),
         OutputBlock::Table { header, rows } => write_table(header, rows, html),
+        OutputBlock::Verse(runs) => write_verse(runs, html),
         OutputBlock::Code(text) => {
             html.push_str("<pre><code>");
             escape_code(text, html);
             html.push_str("</code></pre>\n");
         }
     }
+}
+
+/// A stanza: a line of its own for each verse, so that what is pasted keeps them, and one too wide
+/// folds with an indent.
+fn write_verse(runs: &[Run], html: &mut String) {
+    html.push_str("<div class=\"verse\" style=\"margin:1em 0\">\n");
+    for line in verse_lines(runs) {
+        html.push_str("<div style=\"padding-left:2em;text-indent:-2em;white-space:pre-wrap\">");
+        if line.is_empty() {
+            html.push_str("<br>");
+        }
+        write_runs(&line, html);
+        html.push_str("</div>\n");
+    }
+    html.push_str("</div>\n");
 }
 
 fn write_element(tag: &str, runs: &[Run], html: &mut String) {
@@ -55,7 +84,47 @@ fn write_inline(tag: &str, runs: &[Run], html: &mut String) {
     html.push_str(&format!("</{tag}>"));
 }
 
-fn write_list(ordered: bool, start: u32, items: &[Vec<OutputBlock>], html: &mut String) {
+/// A picture inside the file; one whose bytes are not there leaves what is said of it.
+fn write_picture(picture: Option<&PictureData>, alt: &str, html: &mut String) {
+    let Some(picture) = picture else {
+        if !alt.is_empty() {
+            write_element("p", &[Run::plain(alt)], html);
+        }
+        return;
+    };
+    html.push_str(&format!(
+        "<p><img src=\"data:{};base64,{}\" alt=\"",
+        picture.kind.mime(),
+        base64(&picture.data)
+    ));
+    escape_attribute(alt, html);
+    html.push_str("\" style=\"max-width:100%\"></p>\n");
+}
+
+fn write_chart(text: &str, html: &mut String) {
+    match drawing(text) {
+        Some(drawing) => html.push_str(&svg(&drawing, escaped)),
+        None => {
+            html.push_str("<pre><code>");
+            escape_code(text, html);
+            html.push_str("</code></pre>\n");
+        }
+    }
+}
+
+fn escaped(text: &str) -> String {
+    let mut html = String::new();
+    escape_html(text, &mut html);
+    html
+}
+
+fn write_list(
+    ordered: bool,
+    start: u32,
+    items: &[Vec<OutputBlock>],
+    pictures: &Pictures,
+    html: &mut String,
+) {
     let tag = if ordered { "ol" } else { "ul" };
     if ordered && start != 1 {
         html.push_str(&format!("<ol start=\"{start}\">\n"));
@@ -75,7 +144,7 @@ fn write_list(ordered: bool, start: u32, items: &[Vec<OutputBlock>], html: &mut 
             html.push('\n');
         }
         for block in rest {
-            write_block(block, html);
+            write_block(block, pictures, html);
         }
         html.push_str("</li>\n");
     }

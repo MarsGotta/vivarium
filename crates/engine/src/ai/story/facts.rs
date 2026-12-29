@@ -28,8 +28,9 @@ pub(super) struct BranchFact {
 }
 
 impl BranchFact {
+    /// What the tools call `published`: published, or approved where the work comes out together.
     pub(super) fn published(&self) -> bool {
-        self.node.saved_status == Some(Status::Stable)
+        self.node.firm
     }
 
     /// Whether this is the container that only holds a plan: its file is the plan of what is inside, so
@@ -182,7 +183,7 @@ pub(in crate::ai) fn parts_naming(ctx: &Ctx<'_>, id: &str) -> Vec<Value> {
     tree::scan_open(ctx.work, &ctx.server.kit)
         .iter()
         .filter(|node| named.contains(&node.id))
-        .map(|node| json!({ "id": node.id, "label": node.label, "published": node.published() }))
+        .map(|node| json!({ "id": node.id, "label": node.label, "published": node.firm }))
         .collect()
 }
 

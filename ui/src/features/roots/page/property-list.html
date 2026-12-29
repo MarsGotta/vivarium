@@ -1,0 +1,41 @@
+<div class="rows">
+  @if (loading()) {
+    <div class="skeletons" role="status" [attr.aria-label]="copy.loading">
+      @for (width of [80, 60, 72, 44]; track width) {
+        <div class="row"><span class="vv-sk name-bar"></span><span class="vv-sk long" [style.width.%]="width"></span></div>
+      }
+    </div>
+  }
+  @for (row of rows(); track row.property.name) {
+    <div class="row" [class.on]="selected(row)" [attr.data-row]="row.property.name">
+      <button type="button" class="vv-plain name" [attr.aria-current]="selected(row)">{{ row.property.name }}</button>
+      <div class="value">
+        @if (pending(row.property.name); as typed) {
+          <span class="vv-add">{{ typed }}</span>
+        } @else {
+          <vv-property-value [row]="row" />
+        }
+        <vv-root-kept [field]="page.headingOf(row.property.name)" />
+        @if (fieldOf(row.property.name); as field) {
+          <vv-root-proposals [rootId]="rootId()" [field]="field" />
+        }
+      </div>
+    </div>
+  }
+  @for (one of page.sheet(); track one.name) {
+    <div class="row">
+      <span class="name">{{ one.name }}</span>
+      <div class="value">{{ one.words }}</div>
+    </div>
+  }
+</div>
+@if (!loading()) {
+  <div class="add">
+    <button type="button" class="vv-chip chip" aria-haspopup="dialog" [attr.aria-expanded]="adding()" (click)="adding.set(!adding())">
+      <ki-icon name="plus" />{{ copy.add }}
+    </button>
+    @if (adding()) {
+      <div class="pop"><vv-add-property (closed)="adding.set(false)" /></div>
+    }
+  </div>
+}

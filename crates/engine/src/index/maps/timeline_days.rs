@@ -87,6 +87,46 @@ fn outline_when(outline: &str, label: &str) -> Option<String> {
     vivarium_core::when_line(&outline[start..end]).map(str::to_owned)
 }
 
+/// The label of the first branch whose «Cuándo.» says a day, or that has a scene saying when, as the chronology reads them:
+/// what gives that view something to show when no root has a date of its own.
+pub(crate) fn first_dated(
+    directory: &Directory,
+    nodes: &[Node],
+    months: &[String],
+) -> Option<String> {
+    let outline = Outline::read(outline_text(directory), nodes);
+    (0..nodes.len())
+        .find(|&at| {
+            when_of(directory, &outline, nodes, at)
+                .is_some_and(|said| !vivarium_core::story_days(&said, months, None).is_empty())
+                || has_dated_scene(directory, &nodes[at])
+        })
+        .map(|at| nodes[at].label.clone())
+}
+
+/// Whether some scene of the branch's text says when it happens. The text is read as scenes only when it could.
+fn has_dated_scene(directory: &Directory, node: &Node) -> bool {
+    directory
+        .read(Path::new(&node.id))
+        .ok()
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+        .filter(|text| text.contains("when:"))
+        .is_some_and(|text| {
+            vivarium_core::Document::parse(text)
+                .scenes()
+                .iter()
+                .any(|scene| scene.meta.when.is_some())
+        })
+}
+
+fn outline_text(directory: &Directory) -> String {
+    directory
+        .read(Path::new("outline.md"))
+        .ok()
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+        .unwrap_or_default()
+}
+
 /// The episodes dated so far, in reading order, with the branch each one is.
 struct Dated {
     episodes: Vec<(usize, TimelineEpisode)>,
@@ -141,14 +181,7 @@ pub(super) fn date(
     nodes: &[Node],
     months: &[String],
 ) {
-    let outline = Outline::read(
-        directory
-            .read(Path::new("outline.md"))
-            .ok()
-            .and_then(|bytes| String::from_utf8(bytes).ok())
-            .unwrap_or_default(),
-        nodes,
-    );
+    let outline = Outline::read(outline_text(directory), nodes);
     let mut dated = Dated {
         episodes: Vec::new(),
     };

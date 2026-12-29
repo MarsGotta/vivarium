@@ -1,0 +1,90 @@
+@switch (connect.step()) {
+  @case ('where') {
+    <ki-dialog open class="vv-dlg connect" [heading]="copy.connectFlow.where" (ki-close)="connect.close()">
+      <p class="vv-eyebrow">{{ step(1) }}</p>
+      <p>{{ copy.connectFlow.whereWhy }}</p>
+      <div class="options" role="group" [attr.aria-label]="copy.connectFlow.whereLabel">
+        @for (place of places(); track place.id) {
+          <button type="button" class="vv-plain option" [attr.data-place]="place.id" [attr.aria-pressed]="connect.place() === place.id" (click)="connect.place.set(place.id)">
+            <ki-icon [name]="place.icon" aria-hidden="true" /><span><b>{{ place.title }}</b>{{ place.why }}</span>
+          </button>
+        }
+      </div>
+      <div slot="footer" class="vv-dlg-f">
+        <ki-button class="start" variant="quaternary" size="sm" (click)="connect.sends.set(true)">{{ copy.sends.title }}</ki-button>
+        <ki-button variant="secondary" size="sm" (click)="connect.close()">{{ copy.connectFlow.cancel }}</ki-button>
+        <ki-button variant="primary" size="sm" (click)="connect.next()">{{ copy.connectFlow.next }}</ki-button>
+      </div>
+    </ki-dialog>
+  }
+  @case ('github') {
+    <ki-dialog open class="vv-dlg connect" [heading]="copy.github.title" (ki-close)="connect.close()">
+      <p class="vv-eyebrow">{{ step(2) }}</p>
+      <vv-cloud-sign-in />
+      <p role="alert" [hidden]="!connect.refusalWords()">{{ connect.refusalWords() }}</p>
+      <div slot="footer" class="vv-dlg-f">
+        <ki-button variant="quaternary" size="sm" (click)="connect.go('where')">{{ copy.connectFlow.back }}</ki-button>
+        @if (connect.refusalWords()) {
+          <ki-button variant="primary" size="sm" [loading]="connect.busy()" (click)="connect.create()">{{ copy.github.again }}</ki-button>
+        }
+      </div>
+    </ki-dialog>
+  }
+  @case ('address') {
+    <ki-dialog open class="vv-dlg connect" [heading]="copy.connectFlow.address" (ki-close)="connect.close()">
+      <form (submit)="$event.preventDefault(); connect.connect()" (keydown.enter)="$event.preventDefault(); connect.connect()">
+        <p class="vv-eyebrow">{{ step(2) }}</p>
+        <p>{{ copy.connectFlow.addressWhy }}</p>
+        <div class="fields">
+          <ki-input #address autofocus placeholder="https://" [label]="copy.connectFlow.addressLabel" [helpText]="copy.connectFlow.addressHelp"
+            [value]="connect.address()" [customError]="connect.refusalWords() ?? ''" (input)="connect.address.set(address.value)" />
+          <ki-input #user [label]="copy.connectFlow.user" [value]="connect.user()" (input)="connect.user.set(user.value)" />
+          <ki-input #key type="password" [label]="copy.connectFlow.key" [helpText]="copy.connectFlow.keyHelp" [value]="connect.key()" (input)="connect.key.set(key.value)" />
+        </div>
+      </form>
+      <div slot="footer" class="vv-dlg-f">
+        <ki-button variant="quaternary" size="sm" (click)="connect.go('where')">{{ copy.connectFlow.back }}</ki-button>
+        <ki-button variant="primary" size="sm" [disabled]="!connect.address().trim()" [loading]="connect.busy()" (click)="connect.connect()">{{ copy.connectFlow.connect }}</ki-button>
+      </div>
+    </ki-dialog>
+  }
+  @case ('uploading') {
+    <ki-dialog open class="vv-dlg connect" [heading]="copy.connectFlow.uploading" (ki-close)="connect.close()">
+      <p class="vv-eyebrow">{{ step(3) }}</p>
+      <p>{{ copy.connectFlow.uploadingWhy }}</p>
+      <ki-progress [value]="sent()" [max]="all()" [label]="copy.connectFlow.uploading" />
+      <p class="vv-meta">{{ counted() }}</p>
+      <div slot="footer" class="vv-dlg-f">
+        <ki-button variant="primary" size="sm" autofocus (click)="connect.close()">{{ copy.connectFlow.keepWriting }}</ki-button>
+      </div>
+    </ki-dialog>
+  }
+  @case ('exists') {
+    @if (existing(); as found) {
+      <ki-dialog open class="vv-dlg connect" [heading]="found.title" (ki-close)="connect.close()">
+        <p>{{ found.body }}</p>
+        <div slot="footer" class="vv-dlg-f">
+          <ki-button variant="secondary" size="sm" (click)="another()">{{ copy.existing.other }}</ki-button>
+          <ki-button variant="primary" size="sm" [loading]="connect.busy()" (click)="connect.join()">{{ copy.existing.join }}</ki-button>
+        </div>
+      </ki-dialog>
+    }
+  }
+  @case ('notEmpty') {
+    <ki-dialog open class="vv-dlg connect" [heading]="copy.refusal.notEmpty" (ki-close)="connect.close()">
+      <p>{{ copy.refusal.notEmptyWhy }}</p>
+      <div slot="footer" class="vv-dlg-f">
+        <ki-button variant="primary" size="sm" autofocus (click)="another()">{{ connect.place() === 'github' ? copy.existing.other : copy.refusal.changeAddress }}</ki-button>
+      </div>
+    </ki-dialog>
+  }
+  @case ('noAccess') {
+    <ki-dialog open class="vv-dlg connect" [heading]="copy.github.install" (ki-close)="connect.close()">
+      <p>{{ connect.accessWords() }}</p>
+      <div slot="footer" class="vv-dlg-f">
+        <ki-button variant="secondary" size="sm" [loading]="connect.busy()" (click)="connect.create()">{{ copy.github.again }}</ki-button>
+        <ki-button variant="primary" size="sm" (click)="github.open('access')">{{ copy.github.open }}</ki-button>
+      </div>
+    </ki-dialog>
+  }
+}

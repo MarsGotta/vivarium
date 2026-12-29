@@ -1,14 +1,15 @@
 // Plain TypeScript, no framework: the places the author has been in an open work, so that «Atrás» can walk back through them.
 
 /** A view of the work that stands in place of the writing row. */
-export type ViewName = 'map' | 'timeline' | 'canon' | 'knowledge' | 'calendar' | 'metrics-roots' | 'metrics-craft' | 'chat' | 'search';
+export type ViewName = 'map' | 'timeline' | 'canon' | 'knowledge' | 'calendar' | 'metrics-roots' | 'metrics-craft' | 'chat' | 'search' | 'tree-settings';
 
 /** One screen of the work: a view, a branch in the editor, a root's page or the notebook. */
 export type Place =
   | { readonly kind: 'view'; readonly view: ViewName }
   | { readonly kind: 'branch'; readonly id: string }
   | { readonly kind: 'root'; readonly id: string }
-  | { readonly kind: 'notebook'; readonly section: string | null };
+  | { readonly kind: 'notebook'; readonly section: string | null }
+  | { readonly kind: 'templates'; readonly id: string | null };
 
 /** The most places kept: the oldest go first. */
 export const REMEMBERED = 40;

@@ -32,7 +32,7 @@ export class CommentMenu {
     const card = this.card();
     switch (value) {
       case 'go': this.store.select(card.comment.id); break;
-      case 'copy': void navigator.clipboard?.writeText(card.comment.quote).catch(() => undefined); break;
+      case 'copy': void navigator.clipboard?.writeText(card.comment.quote).catch(reportError); break;
       case 'resolve': this.store.resolve(card); break;
       case 'delete': this.asking.set(true); break;
     }

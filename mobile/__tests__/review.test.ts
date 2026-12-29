@@ -113,7 +113,7 @@ describe('Revisar, al momento', () => {
 
   it('E64: shows the four notices at once, and offers to fix them in one press or one by one', () => {
     const steps = nowSteps({ spelled, slips }, new Set());
-    expect(nowModel({ steps, misspelled: 1, names: 0, warnings: 0 })).toEqual({ spelling: '1 falta', marks: '3 avisos', names: 'en orden', clear: false, fix: 'Arreglar los 4', oneByOne: true });
+    expect(nowModel({ steps, misspelled: 1, names: 0, warnings: 0 })).toEqual({ spelling: '1 falta', marks: '3 avisos', names: 'en orden', early: 'en orden', clear: false, fix: 'Arreglar los 4', oneByOne: true });
     expect(nowModel({ steps: [], misspelled: 0, names: 0, warnings: 0 })).toMatchObject({ clear: true, fix: null, oneByOne: false });
   });
 
@@ -168,8 +168,9 @@ describe('Revisar, que la lea la IA', () => {
     expect(upToDate(last, ['story', 'proof'], offered, 'feminine', now)).toBeNull();
     expect(readLabel('Parte', 'feminine', false)).toBe('Leer la parte');
     expect(readLabel('Parte', 'feminine', true)).toBe('Leer la selección');
-    expect(footLine(null, false, false, now)).toBe('Lo que encuentre llega como comentarios. Nada bloquea: publicas cuando quieras.');
-    expect(footLine(null, false, true, now)).toBe('Lo que encuentre llega como comentarios.');
+    expect(footLine(null, false, false, now)).toBe('Lo que encuentre llega como comentarios. Todavía no lo ha leído nadie. Nada bloquea: publicas cuando quieras.');
+    expect(footLine(null, false, false, now, true)).toBe('Lo que encuentre llega como comentarios. Todavía no lo ha leído nadie. Nada bloquea: apruebas cuando quieras.');
+    expect(footLine(null, true, true, now)).toBe('Lo que encuentre llega como comentarios.');
   });
 
   it('E45, E46: the comments of the story reading are named Historia, and hers «Tuyo»', () => {

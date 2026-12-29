@@ -231,7 +231,7 @@ fn fact_at(
     Some(json!({
         "id": fact.fact, "name": name_of(&fact.fact), "namedInThisScene": named,
         "knowsByNow": knows_now, "learnsLater": learns_later,
-        "unaware": fact.unaware.iter().map(|who| name_of(who)).collect::<Vec<_>>(),
+        "notKnownBy": fact.unaware.iter().map(|who| name_of(who)).collect::<Vec<_>>(),
     }))
 }
 

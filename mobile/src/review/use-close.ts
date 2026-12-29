@@ -6,6 +6,7 @@ import type { CloseDecision } from '@engine/bindings';
 import { es } from '@ui/copy/es';
 
 import { useAi } from '../lib/ai-context';
+import { useLaunchStep } from '../lib/launch-step';
 import { useSync } from '../lib/use-sync';
 import { refusalText } from '../model/ai';
 import { newRequestId } from '../model/ai-client';
@@ -44,6 +45,8 @@ export function useClose({ visible, work, part, saver }: Place) {
   const [trouble, setTrouble] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [round, setRound] = useState(0);
+  // A screenshot launch puts a close on the screen without a Mac to prepare it.
+  useLaunchStep('close-state', (value) => setAnswer(JSON.parse(value) as CloseReply));
   const away = closeAway(standing);
   const here = visible && away === null ? `${work}/${part}` : null;
   const place = useRef(here);

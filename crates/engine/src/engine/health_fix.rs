@@ -214,7 +214,7 @@ impl Engine {
             crate::archived_roots::bring(
                 &mut state.store,
                 &directory,
-                self.root_types_for(&work),
+                &self.root_types_for(&work),
                 fingerprint,
             )?
         };
@@ -240,7 +240,7 @@ impl Engine {
         crate::archived_roots::decline(
             &mut state.store,
             &directory,
-            self.root_types_for(&work),
+            &self.root_types_for(&work),
             fingerprint,
         )
     }

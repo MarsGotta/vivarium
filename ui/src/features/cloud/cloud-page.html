@@ -1,0 +1,53 @@
+@if (!framed()) {
+  <header class="bar" data-tauri-drag-region>
+    <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
+    <ki-icon-button variant="quaternary" size="sm" [label]="copy.back" (click)="cloud.hide()"><ki-icon name="chevron-left" /></ki-icon-button>
+    <button type="button" class="crumb-home" [attr.aria-label]="author()" (click)="cloud.hide()">{{ author() }}</button>
+    <span class="crumb-separator">/</span>
+    <span class="crumb-here">{{ copy.title }}</span>
+    <div class="grow" data-tauri-drag-region></div>
+  </header>
+}
+<div class="body">
+  <main>
+    <div class="column">
+      <h1>{{ copy.title }}</h1>
+      @if (cloud.connected()) {
+        <p class="lead">{{ copy.lead }}</p>
+      } @else {
+        <p class="intro">{{ copy.intro }}</p>
+        <ul class="points">
+          <li><ki-icon name="cloud-upload" aria-hidden="true" />{{ copy.alone }}</li>
+          <li><ki-icon name="lock" aria-hidden="true" />{{ copy.private }}</li>
+          <li><ki-icon name="wifi-off" aria-hidden="true" />{{ copy.offline }}</li>
+        </ul>
+        <div class="start">
+          <ki-button variant="primary" (click)="connect.start()">{{ copy.connect }}</ki-button>
+          <span class="vv-meta">{{ github.available() ? copy.needsGithub : copy.needs }}</span>
+        </div>
+      }
+      <vv-cloud-state />
+      <vv-cloud-questions />
+      @if (cloud.failed()) { <p class="vv-meta" role="alert">{{ copy.question.failed }}</p> }
+      @if (cloud.connected() && devices().length > 0) {
+        <h2>{{ copy.devices }}</h2>
+        <ul class="devices">
+          @for (device of devices(); track device.id) {
+            <li>
+              <ki-icon [name]="icon(device.name, device.here)" aria-hidden="true" />
+              <b>{{ device.here ? copy.thisMac : device.name }}</b>
+              <small>{{ caughtUp(device) }}</small>
+            </li>
+          }
+        </ul>
+      }
+      <h2>{{ cloud.connected() ? copy.changes : copy.changesHere }}</h2>
+      <vv-cloud-changes [groups]="groups()" [selected]="selected()?.key ?? null" (picked)="pick($event)" (opened)="opener.open($event)" />
+    </div>
+  </main>
+  @if (selected(); as row) {
+    <vv-cloud-detail [row]="row" (closed)="close()" />
+  }
+</div>
+<vv-cloud-dialogs />
+<vv-toast [text]="cloud.notice()" icon="check" />

@@ -4,6 +4,7 @@
 mod author_folder;
 mod clipboard;
 mod clock;
+mod cloud_keys;
 mod commands;
 #[cfg(debug_assertions)]
 mod debug_window;
@@ -14,6 +15,8 @@ mod hub;
 mod media;
 mod menu;
 mod navigation;
+mod pdf;
+mod record;
 mod settings_window;
 mod shell;
 mod speech;
@@ -33,7 +36,9 @@ const VERSIONS_CHANGED_EVENT: &str = "versions-changed";
 const APPEARANCE_CHANGED_EVENT: &str = "appearance-changed";
 
 fn main() {
+    record::open();
     if let Err(error) = run() {
+        record::start_failed(&error.to_string());
         eprintln!("Vivarium could not start: {error}");
         std::process::exit(1);
     }
@@ -45,6 +50,28 @@ fn manage_services(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error
     app.manage(dictation::Dictation::new(&data));
     let hub = hub::open(app.handle(), &data, &app.state::<Engine>())?;
     app.manage(hub);
+    Ok(())
+}
+
+/// What the app prepares before its window is used.
+fn set_up(
+    app: &mut tauri::App,
+    inbox: mpsc::Receiver<EngineEvent>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    author_folder::restore(app.handle())?;
+    start_cloud(app.handle())?;
+    // The fixed layer of a run waits in the app's cache, not in a shared temporary folder.
+    app.state::<Engine>()
+        .set_cache_dir(&app.path().app_cache_dir()?);
+    hand_speller(app.handle());
+    hand_trash(app.handle());
+    forward(app.handle().clone(), inbox);
+    manage_services(app)?;
+    let window = app
+        .get_webview_window("main")
+        .ok_or("the main window does not exist")?;
+    shell::prepare(&window)?;
+    menu::install(app.handle())?;
     Ok(())
 }
 
@@ -69,20 +96,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg_attr(not(debug_assertions), allow(unused_mut))]
     let mut app = builder
         .setup(move |app| {
-            author_folder::restore(app.handle())?;
-            // The fixed layer of a run waits in the app's cache, not in a shared temporary folder.
-            app.state::<Engine>()
-                .set_cache_dir(&app.path().app_cache_dir()?);
-            hand_speller(app.handle());
-            hand_trash(app.handle());
-            forward(app.handle().clone(), inbox);
-            manage_services(app)?;
-            let window = app
-                .get_webview_window("main")
-                .ok_or("the main window does not exist")?;
-            shell::prepare(&window)?;
-            menu::install(app.handle())?;
-            Ok(())
+            set_up(app, inbox).inspect_err(|error| record::start_failed(&error.to_string()))
         })
         .on_window_event(shell::on_window_event)
         .invoke_handler(commands::handler())
@@ -95,6 +109,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     debug_window::app(&mut app);
     app.run(|app, event| shell::on_run_event(app, &event));
     Ok(())
+}
+
+/// Hands the engine the Keychain and starts the turns with the copy in the cloud.
+fn start_cloud(app: &tauri::AppHandle) -> std::io::Result<()> {
+    let engine = app.state::<Engine>();
+    cloud_keys::hand(&engine);
+    engine.start_cloud()
 }
 
 /// Hands the engine the Mac's Trash, for a paired phone that asks to eliminate a tree.
@@ -169,12 +190,31 @@ fn editorial(handle: &tauri::AppHandle, event: EngineEvent) {
     }
 }
 
+/// The events of the copy in the cloud.
+fn forward_cloud(handle: &tauri::AppHandle, event: EngineEvent) {
+    match event {
+        EngineEvent::CloudChanged => {
+            let _ = handle.emit("cloud-changed", ());
+        }
+        EngineEvent::GithubSignIn(state) => {
+            let _ = handle.emit("github-sign-in", state);
+        }
+        EngineEvent::CloudArrived { device, paths } => {
+            let _ = handle.emit("cloud-arrived", (device, paths));
+        }
+        _ => {}
+    }
+}
+
 /// The events about the author's settings and saved versions.
 fn forward_settings(handle: &tauri::AppHandle, event: EngineEvent) {
     match event {
         EngineEvent::VersionsChanged => {
             let _ = handle.emit(VERSIONS_CHANGED_EVENT, ());
         }
+        event @ (EngineEvent::CloudChanged
+        | EngineEvent::GithubSignIn(_)
+        | EngineEvent::CloudArrived { .. }) => forward_cloud(handle, event),
         EngineEvent::AppearanceChanged(appearance) => {
             let _ = handle.emit(APPEARANCE_CHANGED_EVENT, appearance);
         }
@@ -183,6 +223,9 @@ fn forward_settings(handle: &tauri::AppHandle, event: EngineEvent) {
         }
         EngineEvent::SpaceChanged => {
             let _ = handle.emit("space-changed", ());
+        }
+        EngineEvent::ClaudeStandsIn => {
+            let _ = handle.emit("claude-stands-in", ());
         }
         EngineEvent::AgentHeard => {
             let _ = handle.emit("agent-heard", ());

@@ -11,6 +11,7 @@
 //! The phone's half keeps what it last agreed (`.vivarium/phone/notes-base.json`: each part's note ids with the hash of each record)
 //! and the notes that wait for her (`.vivarium/phone/note-conflicts.json`), neither of which travels.
 
+use crate::trouble_log::Heeded;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -560,7 +561,7 @@ impl Engine {
     pub(super) fn agree_on_notes(&self, root: &Path, path: &str, notes: &BTreeMap<String, String>) {
         let mut all = bases(root);
         all.insert(path.to_owned(), notes.clone());
-        drop(set_bases(root, &all));
+        set_bases(root, &all).noted("device", "note-bases-not-saved");
     }
 
     /// What the phone keeps of a part's notes goes by the place the part has now.
@@ -568,7 +569,7 @@ impl Engine {
         let mut all = bases(root);
         if all.keys().any(|path| moved_path(path, from, to).is_some()) {
             rekey(&mut all, from, to);
-            drop(set_bases(root, &all));
+            set_bases(root, &all).noted("device", "note-bases-not-saved");
         }
         let (mut waiting, mut touched) = (held(root), false);
         for item in &mut waiting {
@@ -577,7 +578,7 @@ impl Engine {
             }
         }
         if touched {
-            drop(set_held(root, &waiting));
+            set_held(root, &waiting).noted("device", "held-notes-not-saved");
         }
     }
 

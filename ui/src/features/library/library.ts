@@ -37,6 +37,7 @@ export class Library {
   private readonly engine = inject(Engine);
   private readonly destroy = inject(DestroyRef);
   protected readonly voice = inject(VoiceStore);
+  protected readonly cloudName = es.cloud.title;
   protected readonly pages = inject(AuthorPages);
   protected readonly copy = es.library;
   protected readonly connections = inject(ConnectionsStore);

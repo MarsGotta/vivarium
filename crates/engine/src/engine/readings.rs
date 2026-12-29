@@ -3,6 +3,7 @@
 //! part's history when a whole part was read and what it held then, so that «desde entonces has cambiado 2 párrafos»
 //! can be told.
 
+use crate::trouble_log::Heeded;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -65,11 +66,13 @@ impl Engine {
     pub(super) fn work_readings(&self, work: &Path) -> Vec<ReviewReading> {
         let lenses = self.work_review_lenses(work);
         let offered = |id: &String| lenses.iter().any(|criterion| criterion.lens.id == *id);
+        let others = self.other_units(work);
         crate::kit::of_work(work)
             .map(|data| data.readings.clone())
             .unwrap_or_default()
             .into_iter()
             .map(|mut reading| {
+                reading.about = reading.about.replace("{others}", &others);
                 reading.lenses.retain(offered);
                 reading.labels = lenses
                     .iter()
@@ -85,6 +88,18 @@ impl Engine {
             })
             .filter(|reading| !reading.lenses.is_empty())
             .collect()
+    }
+
+    /// «otros temas», «otras secciones»: the other texts of the work, in the words of its levels.
+    fn other_units(&self, work: &Path) -> String {
+        let kit = self.work_kit(work);
+        match kit.publishable_type() {
+            Some(kind) if kind.gender == vivarium_core::Gender::Feminine => {
+                format!("otras {}", kind.plural)
+            }
+            Some(kind) => format!("otros {}", kind.plural),
+            None => "otros textos".to_owned(),
+        }
     }
 
     /// Starts the readings of the open part, or of a passage of it, one after another over the text it has
@@ -240,8 +255,8 @@ impl Engine {
     ) -> RunJournal {
         let (state, now) = (Arc::downgrade(&self.state), self.now.clone());
         let (work, branch) = (work.clone(), branch.to_owned());
-        Arc::new(move |stage, comments| {
-            journal(stage, comments);
+        Arc::new(move |stage, comments, ran| {
+            journal(stage, comments, ran);
             let Some(state) = state.upgrade().filter(|_| stage == ReviewStage::Done) else {
                 return;
             };
@@ -251,19 +266,23 @@ impl Engine {
             };
             let at = now();
             // The comments are kept already: a log that cannot take the line loses only when it was read.
-            let _ = state.store.append_decision(
-                work.path(),
-                &Decision {
-                    date: at.get(..10).unwrap_or(&at),
-                    branch: &branch,
-                    action: Action::Reading {
-                        reading: &reading,
-                        at: &at,
-                        comments,
-                        paragraphs: &marks,
+            state
+                .store
+                .append_decision(
+                    work.path(),
+                    &Decision {
+                        date: at.get(..10).unwrap_or(&at),
+                        branch: &branch,
+                        action: Action::Reading {
+                            reading: &reading,
+                            tool: crate::second_reading::model_id(ran.tool()),
+                            at: &at,
+                            comments,
+                            paragraphs: &marks,
+                        },
                     },
-                },
-            );
+                )
+                .noted("decisions", "not-written");
         })
     }
 }

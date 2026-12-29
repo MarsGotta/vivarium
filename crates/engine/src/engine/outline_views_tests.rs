@@ -715,6 +715,12 @@ fn a_poemario_draws_its_index_with_collections_poems_and_motifs() -> Test {
     Ok(())
 }
 
+fn species_file(run: &Run) -> Fallible<String> {
+    Ok(fs::read_to_string(
+        run.space.path().join(WORK).join("species.md"),
+    )?)
+}
+
 fn settings(run: &Run) -> Fallible<String> {
     Ok(fs::read_to_string(
         run.space.path().join(WORK).join(".vivarium/types.json"),
@@ -733,10 +739,11 @@ fn the_author_renames_the_outline_and_every_screen_reads_the_name() -> Test {
         (named.name.as_str(), named.kit_name.as_str()),
         ("Mapa de mareas", "Escaleta")
     );
+    // The settings of the tree live in species.md (formato-2, section 4).
+    let written = species_file(&run)?;
     assert!(
-        settings(&run)?.contains("\"name\": \"Mapa de mareas\""),
-        "{}",
-        settings(&run)?
+        written.contains("x-vivarium-outline-name: Mapa de mareas"),
+        "{written}"
     );
     assert_eq!(outline_of(&run)?.0.name, "Mapa de mareas");
     let work = run.engine.open_work(WORK)?;
@@ -759,17 +766,17 @@ fn an_empty_name_gives_back_the_kits_and_a_long_one_is_refused() -> Test {
             .is_err()
     );
     assert!(
-        settings(&run)?.contains("Mapa de mareas"),
+        species_file(&run)?.contains("Mapa de mareas"),
         "a refused name changes nothing"
     );
     let back = run.engine.set_outline_name(WORK, None)?;
     assert_eq!(back.name, "Escaleta");
-    assert!(!settings(&run)?.contains("Mapa"));
+    assert!(!species_file(&run)?.contains("Mapa"));
     Ok(())
 }
 
 #[test]
-fn the_name_and_the_works_types_keep_each_other_in_the_settings_file() -> Test {
+fn the_name_and_the_works_types_keep_each_other() -> Test {
     let run = serial()?;
     let types = run.engine.work_types(WORK)?.types;
     let part = types
@@ -788,7 +795,7 @@ fn the_name_and_the_works_types_keep_each_other_in_the_settings_file() -> Test {
     );
     run.engine.save_work_type(WORK, &part.info)?;
     assert!(
-        settings(&run)?.contains("Mapa de mareas"),
+        species_file(&run)?.contains("Mapa de mareas"),
         "saving a type kept the name"
     );
     Ok(())

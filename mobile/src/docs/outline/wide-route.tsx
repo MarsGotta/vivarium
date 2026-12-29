@@ -14,6 +14,7 @@ import { usePalette, withAlpha } from '../../theme/palette';
 import { Icon } from '../../ui/Icon';
 import { Btn, prose, proseItalic } from '../../ui/kit';
 import { H1, Pov, StateDot, toneOf } from '../chrome';
+import { FoundLines } from './found';
 import { Cap, capText, NarratorChoice, Squares, StopDot, SummaryEditor } from './parts';
 
 const copy = es.outlineViews;
@@ -49,7 +50,7 @@ function Head({ view, onTouch }: Pick<WideRouteProps, 'view' | 'onTouch'>) {
     <View style={{ flexDirection: 'row', gap: 24, alignItems: 'flex-start' }}>
       <View style={{ flex: 1 }}>
         <H1>{view.name}</H1>
-        <Text style={[prose(), { marginHorizontal: 4, fontSize: 16, lineHeight: 26, color: p.ink2 }]}>
+        <Text style={[prose(false), { marginHorizontal: 4, fontSize: 16, lineHeight: 26, color: p.ink2 }]}>
           {view.premise.map((part, at) => (
             <Text key={at} style={part.italic ? proseItalic() : undefined}>
               {part.text}
@@ -233,10 +234,11 @@ function PartCard({ unit, props }: { unit: OutlineUnit; props: WideRouteProps })
           <SummaryEditor unit={unit} size={13} onSave={(text) => props.onSummary(unit.id, text)} onDone={() => onEdit(null)} />
         ) : (
           <Pressable accessibilityRole="button" accessibilityLabel={fill(copy.editSummary, { unit: unit.title })} onPress={() => onEdit(unit.id)} testID={`summary-${unit.id}`} style={{ flex: 1, minHeight: 44 }}>
-            <Text style={[prose(), { fontSize: 13, lineHeight: 19, color: said ? p.ink2 : p.ink3 }]}>{said || copy.summaryPlaceholder}</Text>
+            <Text style={[prose(false), { fontSize: 13, lineHeight: 19, color: said ? p.ink2 : p.ink3 }]}>{said || copy.summaryPlaceholder}</Text>
           </Pressable>
         )}
       </View>
+      <FoundLines branch={unit.id} size={12} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <StateDot shape={shapeOf(unit.state)} />
         <Text style={{ fontSize: 11, color: p.ink3 }}>{unitFoot(unit, view)}</Text>
@@ -268,7 +270,7 @@ function Strip(props: WideRouteProps & { current: OutlineStation }) {
       </View>
       {station.units.length === 0 ? (
         <View style={{ alignItems: 'flex-start', gap: 8 }}>
-          <Text style={[prose(), { fontSize: 16, color: p.ink2 }]}>{copy.firstUnitQuestion}</Text>
+          <Text style={[prose(false), { fontSize: 16, color: p.ink2 }]}>{copy.firstUnitQuestion}</Text>
           <Btn small variant="secondary" label={addUnitLabel(view)} onPress={() => props.onAdd(endOf(station), null)} testID="first-unit" />
         </View>
       ) : (

@@ -1,0 +1,14 @@
+// «Compartir el registro de errores»: one text file with every line kept, through iOS's own sheet.
+import { Share } from 'react-native';
+
+import { unexpected } from '@ui/rules/trouble';
+import { fileUri } from '../model/cover';
+import { noteTrouble } from './record';
+
+export function shareRecord(): void {
+  // Asked for on the press: the screen is drawn without the engine or the device's folders.
+  const bridge = require('vivarium-bridge') as typeof import('vivarium-bridge');
+  const { prepareDeviceFolder } = require('./space') as typeof import('./space');
+  const file = bridge.recordCopy(prepareDeviceFolder());
+  if (file) void Share.share({ url: fileUri(file) }).catch((error: unknown) => noteTrouble(unexpected('promise', error)));
+}

@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
 import { pngBase64, silence } from '../support/media.mjs';
-import { NORA, ROOTS, openRoot } from '../support/roots.mjs';
+import { NORA, ROOTS, belowHeader, openRoot } from '../support/roots.mjs';
 import { makeSpace, removeSpace, snapshot, text } from '../support/space.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { spaceWith } from '../support/work-documents.mjs';
@@ -117,7 +117,9 @@ test('media-5 media-6 media-10 media-13 · a root shows its picture, sound and m
       input.dispatchEvent(new Event('input', { bubbles: true }));
     });
     const saved = await eventually(() => text(space, NORA), (now) => now !== before, { timeout: 10_000, message: 'the root saved with its new description' });
-    assert.equal(saved, before.replace('![Nora en la ventana, kasa](', '![Nora en la ventana]('));
+    // The first change of a root also turns its header into the new format; the text keeps every other byte.
+    assert.equal(belowHeader(saved), belowHeader(before).replace('![Nora en la ventana, kasa](', '![Nora en la ventana]('));
+    assert.match(saved, /^x-vivarium-properties:\n  - name: Papel\n    holds: text\n    values:\n      - value: Vigila el puerto$/m);
 
     // A click on the picture opens it in a viewer, and Escape closes it.
     await browser.execute(() => document.querySelector('.vv-media-open').click());

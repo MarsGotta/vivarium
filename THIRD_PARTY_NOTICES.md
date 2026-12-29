@@ -50,6 +50,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## libgit2, in the iPhone and iPad app
+
+The phone and tablet app keeps its versions with [libgit2](https://libgit2.org), Copyright the libgit2 contributors, built from the source inside the Rust crate `libgit2-sys` and linked into the app, through the crate `git2` (both crates MIT or Apache-2.0). libgit2 itself is licensed under the GNU General Public License version 2 **with a linking exception**, which allows linking the compiled library into a program under another license; a change to libgit2's own files stays under the GPL. Vivarium does not change them. The full text is the `COPYING` file of [libgit2](https://github.com/libgit2/libgit2/blob/main/COPYING). The desktop app does not include it: it runs the computer's `git`.
+
 ## Rust crates
 
 Every crate in the app's dependency tree is checked against the licenses allowed in `gdd/checks/deny-app.toml` (permissive licenses and file-level MPL-2.0). A crate under any other license fails the form gate until someone has read it.

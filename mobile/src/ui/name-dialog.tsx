@@ -9,7 +9,7 @@ import { Btn, prose } from './kit';
 import { Dialog } from './sheet';
 
 /** `save` answers why the name could not be changed, or nothing once it is; the dialog closes then, and only then. */
-export function NameDialog({ title, label, from, save, close }: { title: string; label: string; from: string; save: (name: string) => string | null | Promise<string | null>; close: () => void }) {
+export function NameDialog({ title, label, from, save, close, confirm = es.bringIn.save }: { title: string; label: string; from: string; save: (name: string) => string | null | Promise<string | null>; close: () => void; confirm?: string }) {
   const p = usePalette();
   const [name, setName] = useState(from);
   const [why, setWhy] = useState<string | null>(null);
@@ -41,7 +41,7 @@ export function NameDialog({ title, label, from, save, close }: { title: string;
       ) : null}
       <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
         <Btn small variant="quiet" label={es.bringIn.cancel} onPress={close} testID="rename-cancel" />
-        <Btn small label={es.bringIn.save} onPress={send} testID="rename-save" />
+        <Btn small label={confirm} onPress={send} testID="rename-save" />
       </View>
     </Dialog>
   );

@@ -50,12 +50,9 @@
   font-weight: 400;
   position: fixed;
   width: 246px;
+  max-height: calc(100vh - 80px);
+  overflow: auto;
   z-index: 4;
-}
-
-.root-menu ki-icon {
-  width: 14px;
-  height: 14px;
 }
 
 .vv-mi:focus-visible {

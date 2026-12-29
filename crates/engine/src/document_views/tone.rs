@@ -71,6 +71,18 @@ pub struct ToneListView {
     pub items: Vec<ToneRuleView>,
 }
 
+/// A sentence of the work kept as how it sounds.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ToneQuoteView {
+    /// Its paragraph.
+    pub block_id: String,
+    /// The sentence.
+    pub text: String,
+    /// The text it comes from.
+    pub from: Option<String>,
+}
+
 /// The Tono as its view draws it.
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -87,16 +99,19 @@ pub struct ToneView {
     pub yes: Option<ToneListView>,
     /// What it never does, each with what Revisar finds of it.
     pub never: Option<ToneListView>,
+    /// The sentences of the work kept as how it sounds.
+    pub quotes: Vec<ToneQuoteView>,
     /// What the view does not recognise, as the author wrote it.
     pub notes: Vec<Block>,
 }
 
-pub(super) fn declarations(config: &ts_rs::Config) -> [String; 5] {
+pub(super) fn declarations(config: &ts_rs::Config) -> [String; 6] {
     [
         ToneDialView::decl(config),
         ToneHeadView::decl(config),
         ToneRuleView::decl(config),
         ToneListView::decl(config),
+        ToneQuoteView::decl(config),
         ToneView::decl(config),
     ]
 }
@@ -148,6 +163,17 @@ pub(crate) fn tone(
                 vivarium_core::never_rule(rule, words).and_then(|rule| (facts.found)(&rule))
             })
         }),
+        quotes: parts
+            .quotes
+            .iter()
+            .filter_map(|quote| {
+                Some(ToneQuoteView {
+                    block_id: id(quote.index)?,
+                    text: quote.text.clone(),
+                    from: quote.from.clone(),
+                })
+            })
+            .collect(),
         notes: notes(document, &parts.notes),
     }
 }

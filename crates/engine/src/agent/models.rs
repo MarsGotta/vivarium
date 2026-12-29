@@ -8,31 +8,13 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use super::Effort;
 use crate::settings::{Model, Task};
 
 /// The most characters a model name may have.
 const NAME_LIMIT: usize = 80;
 /// The most models a route may fall back to.
 const FALLBACK_LIMIT: usize = 4;
-
-/// How much a model thinks before it answers.
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "lowercase")]
-pub enum Effort {
-    Low,
-    Medium,
-    High,
-}
-
-impl Effort {
-    fn word(self) -> &'static str {
-        match self {
-            Effort::Low => "low",
-            Effort::Medium => "medium",
-            Effort::High => "high",
-        }
-    }
-}
 
 /// What a route says in a file: a model alone, or the model, the effort and the models to fall back to.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
@@ -201,10 +183,22 @@ impl ModelRoute {
         self
     }
 
+    /// The model of the route that reaches `tool`: a name of the other one never does.
+    pub(crate) fn model_of(&self, tool: Model) -> Option<&str> {
+        self.model.as_deref().filter(|name| match tool {
+            Model::Claude => claude_name(name),
+            Model::Codex => !claude_name(name) && names_a_model(name),
+        })
+    }
+
+    fn effort_of(&self, tool: Model, admitted: Option<&[Effort]>) -> Option<Effort> {
+        self.effort.and_then(|effort| effort.fitted(tool, admitted))
+    }
+
     /// Claude Code's flags: the model, the effort and the models to fall back to. A name that is not
     /// Claude's is Codex's and never reaches Claude Code.
-    fn claude_arguments(&self) -> Vec<String> {
-        let model = self.model.as_deref().filter(|name| claude_name(name));
+    fn claude_arguments(&self, admitted: Option<&[Effort]>) -> Vec<String> {
+        let model = self.model_of(Model::Claude);
         let fallback: Vec<&str> = self
             .fallback
             .iter()
@@ -218,7 +212,7 @@ impl ModelRoute {
         if !fallback.is_empty() {
             arguments.extend(["--fallback-model".to_owned(), fallback.join(",")]);
         }
-        if let Some(effort) = self.effort {
+        if let Some(effort) = self.effort_of(Model::Claude, admitted) {
             arguments.extend(["--effort".to_owned(), effort.word().to_owned()]);
         }
         arguments
@@ -226,16 +220,12 @@ impl ModelRoute {
 
     /// Codex's flags: the model and the reasoning effort. Codex has no fallback, and a name that is
     /// Claude's never reaches it.
-    fn codex_arguments(&self) -> Vec<String> {
+    fn codex_arguments(&self, admitted: Option<&[Effort]>) -> Vec<String> {
         let mut arguments = Vec::new();
-        if let Some(model) = self
-            .model
-            .as_deref()
-            .filter(|name| !claude_name(name) && names_a_model(name))
-        {
+        if let Some(model) = self.model_of(Model::Codex) {
             arguments.extend(["-m".to_owned(), model.to_owned()]);
         }
-        if let Some(effort) = self.effort {
+        if let Some(effort) = self.effort_of(Model::Codex, admitted) {
             arguments.extend([
                 "-c".to_owned(),
                 format!(r#"model_reasoning_effort="{}""#, effort.word()),
@@ -272,17 +262,30 @@ impl Routing {
         Self(Task::ALL.map(|task| self.0[task.index()].clone().over(layer.of(task))))
     }
 
+    /// These routes with `name` as the model of a task, when there is one: a conversation's own choice.
+    pub(crate) fn naming(mut self, task: Task, name: Option<&str>) -> Self {
+        if let Some(name) = name {
+            self.0[task.index()].model = Some(name.to_owned());
+        }
+        self
+    }
+
     pub(crate) fn route(&self, task: Task) -> &ModelRoute {
         &self.0[task.index()]
     }
 
     /// The flags that go to `model` for a task of this task. Every task asks for its tuning here and
     /// nowhere else.
-    pub(crate) fn arguments(&self, task: Task, model: Model) -> Vec<String> {
+    pub(crate) fn arguments(
+        &self,
+        task: Task,
+        model: Model,
+        admitted: Option<&[Effort]>,
+    ) -> Vec<String> {
         let route = self.route(task);
         match model {
-            Model::Claude => route.claude_arguments(),
-            Model::Codex => route.codex_arguments(),
+            Model::Claude => route.claude_arguments(admitted),
+            Model::Codex => route.codex_arguments(admitted),
         }
     }
 }
@@ -336,7 +339,7 @@ mod tests {
     }
 
     fn launch(routing: &Routing, task: Task, model: Model) -> Vec<String> {
-        routing.arguments(task, model)
+        routing.arguments(task, model, None)
     }
 
     #[test]
@@ -512,6 +515,56 @@ mod tests {
         assert_eq!(space.provider(Task::Draft), Some(Model::Codex));
         assert_eq!(space.provider(Task::Close), Some(Model::Codex));
         assert_eq!(space.provider(Task::Chat), None);
+    }
+
+    #[test]
+    fn a_conversations_model_takes_the_place_of_the_routes_and_reaches_its_tool() {
+        let routing = Routing::default().over(&models(
+            r#"{"chat":{"model":"opus","effort":"high","fallback":["sonnet"]}}"#,
+        ));
+        let earlier = routing.clone().naming(Task::Chat, Some("claude-opus-5-5"));
+        assert_eq!(
+            launch(&earlier, Task::Chat, Model::Claude),
+            [
+                "--model",
+                "claude-opus-5-5",
+                "--fallback-model",
+                "sonnet",
+                "--effort",
+                "high"
+            ]
+        );
+        let codex = routing.clone().naming(Task::Chat, Some("gpt-6-sol"));
+        assert_eq!(
+            launch(&codex, Task::Chat, Model::Codex)[..2],
+            ["-m", "gpt-6-sol"]
+        );
+        // The tool's own choice: no model is named, whatever the route says.
+        let own = routing.clone().naming(Task::Chat, Some("claude"));
+        assert!(!launch(&own, Task::Chat, Model::Claude).contains(&"--model".to_owned()));
+        assert_eq!(routing.clone().naming(Task::Chat, None), routing);
+    }
+
+    #[test]
+    fn the_effort_is_fitted_to_the_tool_and_the_model_that_really_run() {
+        let routing = Routing::default().over(&models(
+            r#"{"chat":{"model":"codex","effort":"ultra"},"close":{"model":"claude-opus-4-6","effort":"xhigh"}}"#,
+        ));
+        // A conversation moved to Claude answers a task that was on Codex.
+        let moved = routing.clone().naming(Task::Chat, Some("claude"));
+        assert_eq!(
+            launch(&moved, Task::Chat, Model::Claude),
+            ["--effort", "max"]
+        );
+        assert_eq!(
+            launch(&routing, Task::Chat, Model::Codex),
+            ["-c", r#"model_reasoning_effort="xhigh""#]
+        );
+        let opus = [Effort::Low, Effort::Medium, Effort::High, Effort::Max];
+        let known = routing.arguments(Task::Close, Model::Claude, Some(&opus));
+        assert_eq!(known, ["--model", "claude-opus-4-6", "--effort", "high"]);
+        let none = routing.arguments(Task::Close, Model::Claude, Some(&[]));
+        assert_eq!(none, ["--model", "claude-opus-4-6"]);
     }
 
     #[test]

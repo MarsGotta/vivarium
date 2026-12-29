@@ -14,8 +14,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use vivarium_core::{
-    BranchInfo, Kit, NodeType, NumberingInput, Status, new_branch_file, next_order, numbers,
-    order_cmp, read_branch_header, recognize, split, yaml_text,
+    BranchInfo, Kit, NodeType, NumberingInput, NumberingMode, Numerals, Status, new_branch_file,
+    next_order, numbers, order_cmp, read_branch_header, recognize, split, yaml_text,
 };
 
 use crate::error::EngineError;
@@ -43,11 +43,18 @@ pub(crate) struct Node {
     /// Its number, when its type numbers: counted from where it stands, or the one it kept when it
     /// was published.
     pub(crate) number: Option<u32>,
+    /// The number of the branch it is counted inside, when the work writes numbers as «3.2».
+    pub(crate) within: Option<String>,
+    /// Whether its file holds no text yet.
+    pub(crate) blank: bool,
     /// The title the author gave it: its name, a title of its own or a label of its own.
     pub(crate) title: Option<String>,
     /// What the navigator and every view call it: its number and title, or what its type generates.
     pub(crate) label: String,
     pub(crate) saved_status: Option<Status>,
+    /// Whether what it says is settled ([`Status::is_firm`]); in a work that comes out together, also a
+    /// branch with no text of its own whose branches all are.
+    pub(crate) firm: bool,
     pub(crate) shown: Option<NodeStatus>,
     pub(crate) planned: Option<String>,
     /// The day it was published, from its front matter.
@@ -87,6 +94,14 @@ impl Node {
         self.saved_status == Some(Status::Stable)
     }
 
+    /// Whether it is behind the author: approved, scheduled or published.
+    pub(crate) fn done(&self) -> bool {
+        matches!(
+            self.saved_status,
+            Some(Status::Approved | Status::Scheduled | Status::Stable)
+        )
+    }
+
     /// Whether it is published and numbered: its place cannot change without changing a label that
     /// readers already have.
     pub(crate) fn fixed(&self) -> bool {
@@ -95,7 +110,30 @@ impl Node {
 
     /// The number as it is written, apart from its title: «7», «II».
     pub(crate) fn number_text(&self) -> Option<String> {
-        self.number.map(|number| self.level.number_text(number))
+        self.number.map(|number| {
+            let own = self.level.number_text(number);
+            match &self.within {
+                Some(within) => format!("{within}.{own}"),
+                None => own,
+            }
+        })
+    }
+
+    /// «3.2», the number that already says which branch holds it: all a narrow place needs.
+    pub(crate) fn dotted_number(&self) -> Option<String> {
+        self.within.as_ref().and_then(|_| self.number_text())
+    }
+
+    /// Its level and its number, for a branch with no title: «Parte (II)», «Tema 2.1».
+    fn numbered_label(&self, number: u32) -> String {
+        match self.within {
+            Some(_) => format!(
+                "{} {}",
+                self.level.label,
+                self.number_text().unwrap_or_default()
+            ),
+            None => self.level.label_for(number),
+        }
     }
 
     /// How a button or a heading says it in a sentence: the label its type generates in lower case («parte
@@ -104,7 +142,7 @@ impl Node {
     pub(crate) fn spoken(&self) -> String {
         let named = match self.number {
             Some(number) => {
-                let label = self.level.label_for(number);
+                let label = self.numbered_label(number);
                 let mut chars = label.chars();
                 chars.next().map_or_else(String::new, |first| {
                     first.to_lowercase().chain(chars).collect()
@@ -169,6 +207,8 @@ struct Entry {
     title: Option<String>,
     /// A folder with no `branch.md` of its own: it shows as a group with no type, and has no file to read or write.
     headless: bool,
+    /// Whether its file holds no text.
+    blank: bool,
 }
 
 /// Whether a name is no branch: a hidden one, one that is not a plain name, or the folder where a file keeps its pictures (`part-2.assets`).
@@ -312,8 +352,23 @@ impl Scan<'_> {
     fn nodes(&self) -> Vec<Node> {
         let mut out = Vec::new();
         self.scan_dir(&self.work.join("branches"), None, &mut out);
+        settle(&mut out, self.installments());
         finish(&mut out);
+        if self
+            .kit
+            .is_some_and(|kit| kit.id == crate::species_kit::FREE_KIT)
+        {
+            number_within(&mut out);
+        }
         out
+    }
+
+    fn installments(&self) -> bool {
+        match self.kit {
+            Some(kit) => crate::kit::installments(kit, self.work),
+            None => crate::kit::species_word(self.work, "x-vivarium-released")
+                .is_none_or(|word| word == "installments"),
+        }
     }
 
     fn scan_dir(&self, dir: &Path, parent: Option<usize>, out: &mut Vec<Node>) {
@@ -434,7 +489,11 @@ impl Scan<'_> {
             (path, None)
         };
         let (info, title, headless) = self.entry_info(&file, &name, dir.is_some())?;
+        let blank = self
+            .source_of(&file)
+            .is_none_or(|source| split(&source).body.trim().is_empty());
         Some(Entry {
+            blank,
             name,
             file,
             dir,
@@ -537,9 +596,12 @@ fn node(
         label: String::new(),
         title: None,
         number: None,
+        within: None,
+        blank: entry.blank,
         level,
         order: entry.info.order,
         saved_status: entry.info.status,
+        firm: false,
         shown: entry.info.status.map(file_status),
         planned: entry.info.planned,
         published_on: entry.info.published_on,
@@ -552,6 +614,46 @@ fn node(
         },
         headless: entry.headless,
     })
+}
+
+/// Says which branches are firm, the ones inside first: a branch comes before what it holds.
+fn settle(nodes: &mut [Node], installments: bool) {
+    let mut inside: Vec<Option<bool>> = vec![None; nodes.len()];
+    for at in (0..nodes.len()).rev() {
+        let node = &mut nodes[at];
+        let own = node
+            .saved_status
+            .is_some_and(|status| status.is_firm(installments));
+        let held = !installments && node.blank && inside[at] == Some(true);
+        node.firm = own || held;
+        if let Some(up) = node.parent {
+            inside[up] = Some(inside[up].unwrap_or(true) && node.firm);
+        }
+    }
+}
+
+/// Writes each number with the one of the branch it is counted inside, «3.2», and leaves a text nobody
+/// has written yet with no state. A branch comes after the one that holds it, so that one is done.
+fn number_within(nodes: &mut [Node]) {
+    for at in 0..nodes.len() {
+        // Only a number counted afresh inside its parent says the parent's: a chapter that runs through the
+        // whole work, or a part written «(II)», is read by itself.
+        let numbering = &nodes[at].level.numbering;
+        let afresh =
+            numbering.mode == NumberingMode::Siblings && numbering.numerals == Numerals::Arabic;
+        nodes[at].within = nodes[at]
+            .number
+            .filter(|_| afresh)
+            .and(nodes[at].parent)
+            .and_then(|up| nodes[up].number_text());
+        nodes[at].label = display_label(&nodes[at]);
+        if nodes[at].blank
+            && nodes[at].saved_status == Some(Status::Draft)
+            && nodes[at].dir.is_none()
+        {
+            nodes[at].shown = None;
+        }
+    }
 }
 
 /// Works out each branch's number, its title and its label, once the whole tree is known: a number
@@ -585,6 +687,8 @@ fn finish(nodes: &mut [Node]) {
     for (node, number) in nodes.iter_mut().zip(counted) {
         node.number = number;
         node.title = free_title(node);
+    }
+    for node in nodes {
         node.label = display_label(node);
     }
 }
@@ -610,7 +714,7 @@ fn free_title(node: &Node) -> Option<String> {
 fn display_label(node: &Node) -> String {
     match (node.number, &node.title) {
         (Some(_), Some(title)) => format!("{} · {title}", node.number_text().unwrap_or_default()),
-        (Some(number), None) => node.level.label_for(number),
+        (Some(number), None) => node.numbered_label(number),
         (None, Some(title)) => title.clone(),
         (None, None) if !node.typed => if node.dir.is_some() {
             GROUP_LABEL
@@ -703,62 +807,99 @@ pub(crate) fn resolve(work: &Path, id: &str) -> Option<PathBuf> {
     path.starts_with(work).then_some(path)
 }
 
-/// The branch the author last worked on, with when. One that is published is behind them: it is the answer
-/// only when nothing is left to publish.
+/// Where the work goes on, with when: where the author is writing. That is the draft she touched last, a text
+/// that is written and neither approved, scheduled nor published; with no draft, the first text after the last
+/// she finished that is not finished, then the first one left behind. A finished one is the answer only when
+/// nothing is left to write.
 ///
 /// In a work a bring-in wrote, the files' times say nothing: the bring-in writes them one after
-/// another. There it is the branch the author's own last version wrote in (a version a bring-in made
-/// does not count), or one written in since the bring-in was versioned and not yet in a version of its
-/// own. Elsewhere it is the file that changed last. When nothing says, or several
-/// files share the latest moment, it is the first branch that is not published after the last one
-/// that is, the first left behind, or the last one when all are published. None when the work has no branch.
+/// another. There a draft was touched by the author's own last version (a version a bring-in made
+/// does not count), or written in since the bring-in was versioned and not yet in a version of its
+/// own. Elsewhere it is the file that changed last. When nothing says, or several drafts share the
+/// latest moment, it is the next one in reading order. None when the work has no branch.
 pub(crate) fn last_changed(work: &Path, nodes: &[Node], kit: &Kit) -> Option<(usize, u32)> {
     let resumable = resumable(nodes, kit);
-    let files: Vec<(usize, PathBuf, store::Stamp)> = nodes
+    let files = stamped(work, nodes, &resumable);
+    let drafts: Vec<_> = files
+        .iter()
+        .filter(|(at, ..)| !nodes[*at].blank && !nodes[*at].done())
+        .cloned()
+        .collect();
+    if drafts.is_empty() {
+        let next = after_published(nodes, kit)?;
+        let when = files.iter().find(|(at, ..)| *at == next);
+        return Some((next, when.map_or(0, |(.., stamp)| stamp.seconds())));
+    }
+    let brought = brought_in(work);
+    let said = match &brought {
+        Some((history, folder)) => last_written(history, folder, nodes, &drafts),
+        // Files that share the newest moment say nothing, whatever they hold.
+        None => latest_file(&files).and_then(|_| latest_file(&drafts)),
+    };
+    // A bring-in wrote every file at once: with nothing written since, the next one to publish is the answer.
+    said.or_else(|| {
+        if brought.is_some() {
+            let next = after_published(nodes, kit)?;
+            let when = files.iter().find(|(at, ..)| *at == next);
+            return Some((next, when.map_or(0, |(.., stamp)| stamp.seconds())));
+        }
+        // Several share the latest moment: the first draft after what is already out, else the first one.
+        let out = nodes.iter().rposition(Node::published);
+        let next = drafts
+            .iter()
+            .find(|(at, ..)| out.is_none_or(|last| *at > last))
+            .or(drafts.first())?;
+        Some((next.0, next.2.seconds()))
+    })
+}
+
+type Stamped = (usize, PathBuf, store::Stamp);
+
+fn stamped(work: &Path, nodes: &[Node], wanted: &[bool]) -> Vec<Stamped> {
+    nodes
         .iter()
         .enumerate()
-        .filter(|(at, _)| resumable[*at])
+        .filter(|(at, _)| wanted[*at])
         .filter_map(|(at, node)| {
             let file = resolve(work, &node.id)?;
             let stamp = store::Stamp::of(&file).ok()?;
             Some((at, file, stamp))
         })
-        .collect();
-    let brought_in = work
-        .parent()
-        .zip(work.file_name().and_then(|name| name.to_str()))
-        .and_then(|(root, folder)| {
-            let history = store::authorship(root, folder)?;
-            history.brought_in?;
-            Some((history, folder))
-        });
-    let found = match brought_in {
-        Some((history, folder)) => {
-            let texts: Vec<store::Text> = files
-                .iter()
-                .map(|(at, file, stamp)| store::Text {
-                    path: format!("{folder}/{}", nodes[*at].id),
-                    file: file.clone(),
-                    changed: stamp.seconds(),
-                })
-                .collect();
-            let written = history.last_written(&texts);
-            written.map(|(text, when)| (files[text].0, when))
-        }
-        None => latest_file(&files),
-    };
-    found.or_else(|| {
-        let next = after_published(nodes, kit)?;
-        let when = files.iter().find(|(at, ..)| *at == next);
-        Some((next, when.map_or(0, |(.., stamp)| stamp.seconds())))
-    })
+        .collect()
 }
 
-/// The branches the thread can be picked up at: the texts still to publish, whatever their type; when every
+/// What a bring-in left of this work's history, with its folder, when one wrote it.
+fn brought_in(work: &Path) -> Option<(store::Authorship, &str)> {
+    let folder = work.file_name()?.to_str()?;
+    let history = store::authorship(work.parent()?, folder)?;
+    history.brought_in?;
+    Some((history, folder))
+}
+
+/// The one of these the author's own last version wrote in, or one written since and not yet in a version.
+fn last_written(
+    history: &store::Authorship,
+    folder: &str,
+    nodes: &[Node],
+    files: &[Stamped],
+) -> Option<(usize, u32)> {
+    let texts: Vec<store::Text> = files
+        .iter()
+        .map(|(at, file, stamp)| store::Text {
+            path: format!("{folder}/{}", nodes[*at].id),
+            file: file.clone(),
+            changed: stamp.seconds(),
+        })
+        .collect();
+    let written = history.last_written(&texts);
+    written.map(|(text, when)| (files[text].0, when))
+}
+
+/// The branches the thread can be picked up at: the texts that are not firm yet, whatever their type; when every
 /// one is published, those of a publishable type; and, when the work publishes nothing, any text.
 fn resumable(nodes: &[Node], kit: &Kit) -> Vec<bool> {
     let tiers: [fn(&Node, &Kit) -> bool; 3] = [
-        |node, kit| kit.is_publishable(&node.level.id) && !node.published(),
+        |node, kit| kit.is_publishable(&node.level.id) && !node.firm,
         |node, kit| kit.is_publishable(&node.level.id),
         |_, _| true,
     ];
@@ -785,8 +926,8 @@ fn latest_file(files: &[(usize, PathBuf, store::Stamp)]) -> Option<(usize, u32)>
     tied.next().is_none().then_some((*at, stamp.seconds()))
 }
 
-/// The next unit to publish, in reading order: the first one after the last that is published; else the
-/// first one that was left behind; and the last unit when every one is published.
+/// The next unit to write, in reading order: the first one after the last that is done that is not done; else
+/// the first one that was left behind; and the last unit when every one is done.
 ///
 /// What counts as a unit goes by the type's flag and never by depth: the nodes of a publishable type,
 /// numbered or not, and when the work publishes nothing, its text leaves.
@@ -806,11 +947,12 @@ fn after_published(nodes: &[Node], kit: &Kit) -> Option<usize> {
         .collect();
     let next = units
         .iter()
-        .rposition(|&at| nodes[at].published())
+        .rposition(|&at| nodes[at].done())
         .map_or(0, |last| last + 1);
-    units
-        .get(next)
-        .or_else(|| units.iter().find(|&&at| !nodes[at].published()))
+    units[next..]
+        .iter()
+        .find(|&&at| !nodes[at].done())
+        .or_else(|| units.iter().find(|&&at| !nodes[at].done()))
         .or(units.last())
         .copied()
 }
@@ -892,6 +1034,24 @@ pub(crate) fn short_label(nodes: &[Node], index: usize) -> String {
             format!("{} {}", nodes[parent].label, node.compact_label())
         }
         _ => node.label.clone(),
+    }
+}
+
+/// How the page of a root names the branch at `index` where it has little room: «8 (III)» for a
+/// part written in roman numerals inside a numbered branch, «3.2» for a number that carries its
+/// holder's, and its short name otherwise.
+pub(crate) fn code_label(nodes: &[Node], index: usize) -> String {
+    let node = &nodes[index];
+    if let Some(dotted) = node.dotted_number() {
+        return dotted;
+    }
+    let group = node.parent.and_then(|parent| nodes[parent].number_text());
+    let (Some(group), Some(number)) = (group, node.number) else {
+        return short_label(nodes, index);
+    };
+    match node.level.numbering.numerals {
+        Numerals::RomanParenthesized => format!("{group} ({})", node.level.number_text(number)),
+        Numerals::Arabic => short_label(nodes, index),
     }
 }
 

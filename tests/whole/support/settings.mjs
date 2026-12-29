@@ -171,7 +171,7 @@ export async function chooseSkillMode(browser, skill, mode) {
  * Ajustes › Conexiones, then back in the main window.
  */
 export async function openConnectionsScreen(browser) {
-  await openSection(browser, 'Conexiones', 'Vivarium nunca lee ni guarda tus credenciales');
+  await openSection(browser, 'Conexiones', 'Vivarium nunca lee ni guarda las credenciales');
   await browser.execute(() => [...document.querySelectorAll('vv-connections-settings ki-button')]
     .find((button) => button.textContent.includes('Ver las conexiones')).click());
   await browser.switchToWindow('main');

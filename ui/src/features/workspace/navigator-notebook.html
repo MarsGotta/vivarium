@@ -18,7 +18,4 @@
       <span class="vv-count">{{ count }}</span>
     }
   </button>
-  <button type="button" class="vv-row vv-row-link" data-view="calendar" [attr.aria-current]="views.calendarOpen() ? 'page' : null" (click)="view.emit('calendar')">
-    <ki-icon name="calendar-days" aria-hidden="true" />{{ copy.deliveries }}
-  </button>
 </div>

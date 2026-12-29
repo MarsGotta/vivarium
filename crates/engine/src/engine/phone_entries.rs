@@ -9,6 +9,7 @@
 //! document as the Mac reads it, proposals beside their lines, and a decision is written by the Mac into the document, whose new
 //! text reaches the phone by the next sync. Nothing here applies model text on the phone.
 
+use crate::trouble_log::Heeded;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Condvar, Mutex};
 
@@ -251,7 +252,8 @@ impl Engine {
             && self.phone
         {
             // The answer is kept as a setting of her space; when it cannot be written, Tu voz goes on showing the last one.
-            let _ = self.set_voice_polish(*polish);
+            self.set_voice_polish(*polish)
+                .noted("device", "voice-setting-not-saved");
         }
     }
 

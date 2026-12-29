@@ -20,7 +20,7 @@ use crate::blocks::{
     fence_open, hard_break_inside, indent, is_bullet, is_definition, is_heading, is_html,
     is_ordered, is_setext, is_table_row, is_thematic, starts_block,
 };
-use crate::inline::{Run, normalize, parse_runs};
+use crate::inline::{Run, normalize, parse_runs, parse_runs_in};
 
 /// A value that takes no part in comparing two blocks: the style a block was written in.
 #[derive(Debug, Clone, Default)]
@@ -231,6 +231,9 @@ pub enum Node {
     },
     /// A table.
     Table(Table),
+    /// A stanza of verse: a paragraph whose lines end in a hard break (`\`). Its text holds a
+    /// newline between one line and the next.
+    Verse(Text),
     /// A fenced code block.
     Code {
         /// The language, or whatever follows the fence.
@@ -396,7 +399,8 @@ fn interrupts_at_top(row: &str) -> bool {
             || (is_thematic(rest) && !is_setext(row)))
 }
 
-fn paragraph(rows: &[&str], at: usize, top: bool) -> Option<(Node, usize)> {
+/// Where the paragraph that starts at `at` ends, or nothing when a block is stuck to it.
+fn paragraph_end(rows: &[&str], at: usize, top: bool) -> Option<usize> {
     let mut end = at + 1;
     while end < rows.len()
         && !blank(rows[end])
@@ -409,15 +413,56 @@ fn paragraph(rows: &[&str], at: usize, top: bool) -> Option<(Node, usize)> {
         }
         end += 1;
     }
+    Some(end)
+}
+
+fn paragraph(rows: &[&str], at: usize, top: bool) -> Option<(Node, usize)> {
+    let end = paragraph_end(rows, at, top)?;
     let lines = &rows[at..end];
-    if hard_break_inside(lines) {
-        return None;
+    if hard_break_inside(lines) || (top && is_lone_verse(lines)) {
+        return verse(lines).map(|node| (node, end - at));
     }
     let mut text: Vec<&str> = lines.to_vec();
     text[0] = text[0].trim_start_matches([' ', '\t']);
     let last = text.len() - 1;
     text[last] = text[last].trim_end_matches([' ', '\t']);
     Some((Node::Paragraph(Text::from_src(text.join("\n"))), end - at))
+}
+
+/// A stanza of one line: the line itself ends in `\`, which is how it is told from a paragraph.
+pub(crate) fn is_lone_verse(lines: &[&str]) -> bool {
+    let [line] = lines else {
+        return false;
+    };
+    let line = line.trim_end_matches([' ', '\t']);
+    ends_broken(line) && !line[..line.len() - 1].trim().is_empty()
+}
+
+/// The stanza that `lines` are, when each but the last ends in a hard break written as `\`. A
+/// paragraph broken with two spaces stays as the file wrote it.
+fn verse(lines: &[&str]) -> Option<Node> {
+    let (last, inner) = lines.split_last()?;
+    let mut text = Vec::with_capacity(lines.len());
+    for row in inner {
+        text.push(ends_broken(row).then(|| &row[..row.len() - 1])?);
+    }
+    let last = last.trim_end_matches([' ', '\t']);
+    // Alone, the line's own `\` says it is verse and is none of its words.
+    text.push(if is_lone_verse(lines) {
+        &last[..last.len() - 1]
+    } else {
+        last
+    });
+    let src = text.join("\n");
+    Some(Node::Verse(Text {
+        runs: parse_runs_in(&src, true),
+        src: Some(src),
+    }))
+}
+
+/// Whether a line ends in a backslash that is not itself escaped.
+pub(crate) fn ends_broken(row: &str) -> bool {
+    row.chars().rev().take_while(|c| *c == '\\').count() % 2 == 1
 }
 
 // ── Headings ────────────────────────────────────────────────────────────────────────────────────
@@ -766,6 +811,10 @@ fn parse_item(taken: &Taken) -> Option<Item> {
             .map(|row| unindent(row, marker.column)),
     );
     let mut content = parse_blocks(&inner, taken.depth + 1)?;
+    // A marker alone on its line is an item with nothing written yet, whatever nests under it.
+    if blank(inner[0]) && !matches!(content.first(), Some(Node::Paragraph(_))) {
+        content.insert(0, Node::Paragraph(Text::from_src(String::new())));
+    }
     let Some(Node::Paragraph(first)) = content.first_mut() else {
         return None;
     };
@@ -779,6 +828,11 @@ fn parse_item(taken: &Taken) -> Option<Item> {
             task,
         }),
     })
+}
+
+/// Whether a line opens with what [`take_task`] takes for the box of a task.
+pub(crate) fn opens_task(line: &str) -> bool {
+    take_task(&mut Text::from_src(line.to_owned())).0.is_some()
 }
 
 /// Takes `[ ] ` or `[x] ` off the front of an item's first paragraph.
@@ -999,6 +1053,7 @@ pub(crate) fn without_source(node: &Node) -> Node {
             style: Quiet::default(),
         },
         Node::Table(table) => Node::Table(table_without_source(table)),
+        Node::Verse(text) => Node::Verse(Text::new(text.runs.clone())),
         Node::Code { info, text, .. } => Node::Code {
             info: info.clone(),
             text: text.clone(),

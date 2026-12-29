@@ -92,14 +92,12 @@ fn a_label_says_what_a_file_is_and_nothing_else_the_names_say_decides_it() -> Te
     assert!(barca.contains("type: Relationship\n"));
     assert!(!files.contains_key("noria/roots/relationships/lo-de-la-barca.md"));
     assert!(barca.contains(
-        "x-vivarium-between:\n  - ../characters/lena-vidal.md\n  - ../characters/saul-roca.md\n"
+        "- value:\n          - ../characters/lena-vidal.md\n          - ../characters/saul-roca.md\n"
     ));
     assert!(barca.contains("Lo que se hundió entre los dos."));
     let deuda = text(&files, "noria/roots/secrets/la-deuda-de-la-barca.md")?;
-    assert!(deuda.contains(
-        "x-vivarium-known-by:\n  - who: ../characters/lena-vidal.md\n    since: always\n"
-    ));
-    assert!(deuda.contains("x-vivarium-unknown-by:\n  - ../characters/marta-beltran.md\n  - ../characters/saul-roca.md\n"));
+    assert!(deuda.contains("- who: ../characters/lena-vidal.md\n        value: knows\n"));
+    assert!(deuda.contains("- who: ../characters/marta-beltran.md\n        value: not-yet\n      - who: ../characters/saul-roca.md\n        value: not-yet\n"));
     assert!(!deuda.contains("not-known-by"));
     // A place with its aliases.
     let faro = text(&files, "noria/roots/places/el-faro.md")?;
@@ -131,7 +129,7 @@ fn a_pair_of_known_characters_is_a_relationship_and_its_file_is_that_relationshi
     let pair = text(&files, "noria/roots/relationships/lena-y-saul.md")?;
     assert!(pair.contains("Dos hermanos que se quieren"));
     assert!(pair.contains(
-        "x-vivarium-between:\n  - ../characters/lena-vidal.md\n  - ../characters/saul-roca.md\n"
+        "- value:\n          - ../characters/lena-vidal.md\n          - ../characters/saul-roca.md\n"
     ));
     // «Lena y Marta», a section of the cast.
     assert!(relations.contains(&"lena-y-marta.md".to_owned()));
@@ -160,7 +158,7 @@ fn a_section_marker_says_what_its_section_is() -> Test {
             && gemelos.contains("Dos nombres para una misma historia.")
     );
     assert!(gemelos.contains(
-        "x-vivarium-between:\n  - ../characters/lena-vidal.md\n  - ../characters/marta-beltran.md\n"
+        "- value:\n          - ../characters/lena-vidal.md\n          - ../characters/marta-beltran.md\n"
     ));
     assert!(roots(&files, "references").contains(&"lo-que-ha-pasado.md".to_owned()));
     // «ignorar»: the section makes no root, but the original is archived whole.

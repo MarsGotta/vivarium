@@ -1,0 +1,58 @@
+<div class="vv-ar" role="dialog" [attr.aria-label]="creating() ? copy.newTitle : copy.add" (keydown.escape)="closed.emit()">
+  @if (!creating()) {
+    <div class="vv-ar-h">{{ copy.add }}
+      <ki-icon-button class="end" variant="quaternary" size="xs" [label]="copy.close" (click)="closed.emit()"><ki-icon name="x" /></ki-icon-button>
+    </div>
+    <ki-input #search class="search" size="sm" [label]="copy.search" [labelHidden]="true" [placeholder]="copy.search" [value]="query()" (input)="typed($event)">
+      <ki-icon slot="start" name="search" />
+    </ki-input>
+    <div class="vv-ar-l list">
+      @if (fromTemplate().length) {
+        <div class="vv-ar-g">{{ fromTemplateLabel() }}</div>
+        @for (item of fromTemplate(); track item.name) {
+          <button type="button" class="vv-ar-i" (click)="take(item.name, item.holds)"><ki-icon [name]="item.kind.icon" /><span>{{ item.name }}</span><small>{{ item.kind.label }}</small></button>
+        }
+      }
+      @if (fromOthers().length) {
+        <div class="vv-ar-g">{{ copy.fromOthers }}</div>
+        @for (item of fromOthers(); track item.name) {
+          <button type="button" class="vv-ar-i" (click)="take(item.name, item.holds)"><ki-icon [name]="item.kind.icon" /><span>{{ item.name }}</span><small>{{ item.kind.label }}</small></button>
+        }
+      }
+      @if (!fromTemplate().length && !fromOthers().length) {
+        <div class="none">{{ copy.none }}</div>
+      }
+    </div>
+    <div class="vv-ar-new">
+      @if (taken(); as name) {
+        <button type="button" class="vv-ar-i" (click)="go(name)"><ki-icon name="arrow-right" /><span>{{ goLabel(name) }}</span></button>
+      } @else {
+        <button type="button" class="vv-ar-i" (click)="newOne()"><ki-icon name="plus" /><span>{{ createLabel() }}</span></button>
+      }
+    </div>
+  } @else {
+    <div class="vv-ar-h">
+      <ki-icon-button variant="quaternary" size="xs" [label]="copy.back" (click)="creating.set(false)"><ki-icon name="chevron-left" /></ki-icon-button>
+      {{ copy.newTitle }}
+      <ki-icon-button class="end" variant="quaternary" size="xs" [label]="copy.close" (click)="closed.emit()"><ki-icon name="x" /></ki-icon-button>
+    </div>
+    <div class="vv-ar-b">
+      <div>
+        <ki-input #search size="sm" [label]="copy.name" [value]="query()" (input)="typed($event)" (keydown.enter)="create()" />
+        @if (taken(); as name) {
+          <p class="vv-meta" role="status">{{ takenLine(name) }}</p>
+        }
+      </div>
+      <vv-holds-chips [holds]="holds()" (picked)="pick($event)" />
+      <vv-add-where [(where)]="where" />
+    </div>
+    <div class="vv-ar-f">
+      @if (taken(); as name) {
+        <ki-button variant="secondary" size="sm" (click)="go(name)">{{ goLabel(name) }}</ki-button>
+      } @else {
+        <ki-button variant="primary" size="sm" [disabled]="!query().trim()" (click)="create()">{{ copy.confirmAdd }}</ki-button>
+      }
+      <ki-button variant="quaternary" size="sm" (click)="closed.emit()">{{ copy.cancel }}</ki-button>
+    </div>
+  }
+</div>

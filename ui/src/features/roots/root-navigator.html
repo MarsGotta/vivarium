@@ -2,14 +2,13 @@
   <ki-input type="search" size="sm" labelHidden [attr.label]="copy.search" [label]="copy.search" [placeholder]="copy.searchHint" (input)="search($event)">
     <ki-icon slot="start" name="search" />
   </ki-input>
-  <ng-content select="[before]" />
   <div class="root-nav-head vv-side-h">
     <span>{{ copy.heading }}</span>
     <ki-tooltip [label]="copy.definition" placement="bottom">
       <ki-icon-button variant="quaternary" size="xs" [label]="copy.help"><ki-icon name="circle-help" /></ki-icon-button>
     </ki-tooltip>
     <span class="grow"></span>
-    @if (catalogue()?.types?.length) {
+    @if (canAdd()) {
       <ki-tooltip [label]="copy.addTip" placement="bottom">
         <ki-icon-button class="root-add" variant="quaternary" size="xs" [attr.label]="copy.add" [label]="copy.add" [expanded]="menu() !== null" (click)="toggleMenu()">
           <ki-icon name="plus" />
@@ -17,21 +16,8 @@
       </ki-tooltip>
     }
     @if (menu(); as step) {
-      <div class="vv-menu root-menu" role="menu" tabindex="-1" [attr.aria-label]="step === 'add' ? copy.menu : copy.newGroup"
-        [style.left.px]="menuLeft()" [style.top.px]="menuTop()" (keydown)="moveFocus($event, '.vv-mi')">
-        <div class="vv-menu-label">{{ step === 'add' ? copy.kitLabel : copy.newGroup }}@if (step === 'add' && kit()) { · {{ kit() }}}</div>
-        @for (kind of catalogue()?.types; track kind.id) {
-          <button type="button" class="vv-mi" role="menuitem" (click)="choose(kind)">
-            <ki-icon [name]="kind.icon" aria-hidden="true" />{{ step === 'add' ? kind.label : kind.plural }}
-          </button>
-        }
-        @if (step === 'add') {
-          <div class="vv-sep"></div>
-          <button type="button" class="vv-mi" role="menuitem" aria-haspopup="menu" (click)="showMenu('group')">
-            <ki-icon name="folder-plus" aria-hidden="true" />{{ copy.groupMenu }}
-          </button>
-        }
-      </div>
+      <vv-new-root-menu class="vv-menu root-menu" role="menu" tabindex="-1" [step]="step" [style.left.px]="menuLeft()" [style.top.px]="menuTop()"
+        (keydown)="moveFocus($event, '.vv-mi')" (stepped)="showMenu($event)" (chosen)="make($event)" (grouped)="newGroup($event)" (edit)="editTemplates()" />
     }
   </div>
   @if (roots.catalogue.isLoading()) {

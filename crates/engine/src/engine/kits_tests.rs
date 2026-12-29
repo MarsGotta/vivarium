@@ -34,6 +34,7 @@ fn draft(kit: &str, form: &str, name: &str, roots: &[(&str, &str)]) -> TreeDraft
             name: name.to_owned(),
             kit_id: kit.to_owned(),
             form: form.to_owned(),
+            levels: None,
         },
         zeed: Zeed {
             premise: "Una premisa.".to_owned(),
@@ -46,6 +47,7 @@ fn draft(kit: &str, form: &str, name: &str, roots: &[(&str, &str)]) -> TreeDraft
             .iter()
             .map(|(type_id, root)| RootIdeaCard {
                 idea: RootIdea {
+                    by: None,
                     type_id: (*type_id).to_owned(),
                     name: (*root).to_owned(),
                     description: "Una descripción.".to_owned(),
@@ -105,12 +107,18 @@ fn lens_ids(data: &crate::kit::KitData) -> Vec<&str> {
 }
 
 #[test]
-fn the_app_ships_three_kits_and_each_loads() -> Test {
+fn e149_the_app_ships_free_beside_the_other_kits_and_each_loads() -> Test {
     let kits = crate::kit::registry();
     let ids: Vec<&str> = kits.iter().map(|data| data.kit.id.as_str()).collect();
-    assert_eq!(ids, ["long-form-narrative", "poetry", "short-prose"]);
+    assert_eq!(
+        ids,
+        ["long-form-narrative", "poetry", "short-prose", "free"]
+    );
     let names: Vec<&str> = kits.iter().map(|data| data.kit.name.as_str()).collect();
-    assert_eq!(names, ["Narrativa larga", "Poemario", "Texto breve"]);
+    assert_eq!(
+        names,
+        ["Narrativa larga", "Poemario", "Texto breve", "Libre"]
+    );
     assert_eq!(crate::kit::default_kit()?.kit.id, "long-form-narrative");
     Ok(())
 }
@@ -268,6 +276,7 @@ fn the_new_work_screen_offers_every_kit_with_its_name_description_and_forms() ->
                 "Texto breve",
                 "Cuentos, relatos, cartas y prosa poética"
             ),
+            ("free", "Libre", "Cualquier texto, a tu manera"),
         ]
     );
     for kit in &options.kits {

@@ -2,6 +2,7 @@
 //! goes back to being written and says why, unless she only put a misspelt word right; a published one has
 //! what was redone noted.
 
+use crate::trouble_log::Heeded;
 use std::path::Path;
 
 use vivarium_core::{Status, changed_prose, corrected_words, split};
@@ -172,7 +173,7 @@ impl Engine {
             from,
             to: open.document.source(),
         };
-        drop(rewrites::record(store, &folder, &keys, &redone));
+        rewrites::record(store, &folder, &keys, &redone).noted("agent", "rewrite-not-recorded");
     }
 }
 

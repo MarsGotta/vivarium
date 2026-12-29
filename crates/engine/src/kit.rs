@@ -5,19 +5,21 @@ use std::{borrow::Cow, fs, path::Path, sync::OnceLock};
 
 use serde::Deserialize;
 use vivarium_core::{
-    BibleHint, BringIn, Gender, GraphType, Kit, LegacyMark, NodeType, Numbering, NumberingMode,
-    Numerals, RetiredWords, StoryVocabulary, split, yaml_text,
+    BibleHint, BringIn, DateWords, Gender, GoesOut, GraphType, Kit, LegacyMark, NodeType,
+    Numbering, NumberingMode, Numerals, RetiredWords, StoryVocabulary, split, yaml_text,
 };
+use vivarium_core::{StoryClock, read_date};
 
 use crate::comments::CommentLabel;
 use crate::error::EngineError;
 use crate::payload::{ReviewLens, ReviewReading, RootType};
 
 /// The kits Vivarium ships, as data: the first is the one a work without a kit is read as.
-const KIT_SOURCES: [&str; 3] = [
+const KIT_SOURCES: [&str; 4] = [
     include_str!("../kits/long-form-narrative.json"),
     include_str!("../kits/poetry.json"),
     include_str!("../kits/short-prose.json"),
+    include_str!("../kits/free.json"),
 ];
 
 pub(crate) fn matches_kit(front: &str, kit: &Kit) -> bool {
@@ -101,6 +103,23 @@ pub(crate) struct StoryConfig {
     pub(crate) thread_closes: String,
     pub(crate) states: ThreadStates,
     time: TimeWords,
+    /// The words a date that need not be a day is written with (E162).
+    #[serde(default)]
+    dates: DatesFile,
+}
+
+#[derive(Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct DatesFile {
+    about: Vec<String>,
+    from: Vec<String>,
+    to: Vec<String>,
+    century: Vec<String>,
+    before_era: Vec<String>,
+    in_era: Vec<String>,
+    fillers: Vec<String>,
+    /// How a year before the era is written back, «a. C.».
+    era_label: String,
 }
 
 /// The words that say a thread is closed or given up; any other state is open.
@@ -124,6 +143,25 @@ struct TimeWords {
 }
 
 impl StoryConfig {
+    /// The words a date is read with; the months are the kit's.
+    pub(crate) fn date_words(&self, months: &[String]) -> DateWords {
+        let dates = self.dates.clone();
+        DateWords {
+            months: months.to_vec(),
+            about: dates.about,
+            from: dates.from,
+            to: dates.to,
+            century: dates.century,
+            before_era: dates.before_era,
+            in_era: dates.in_era,
+            fillers: dates.fillers,
+        }
+    }
+
+    pub(crate) fn era_label(&self) -> &str {
+        &self.dates.era_label
+    }
+
     pub(crate) fn vocabulary(&self) -> StoryVocabulary {
         let time = self.time.clone();
         StoryVocabulary {
@@ -292,6 +330,7 @@ struct ToneViewFile {
     example: Vec<String>,
     yes: Vec<String>,
     never: Vec<String>,
+    quoted: Vec<String>,
     checks: ChecksFile,
 }
 
@@ -358,6 +397,7 @@ struct ZeedViewFile {
     wants: Vec<String>,
     fears: Vec<String>,
     swap: Vec<String>,
+    audience: Vec<String>,
 }
 
 /// The words the views of a kit's documents read, with the kit's months.
@@ -383,6 +423,7 @@ pub(crate) fn view_words(kit: &Kit) -> vivarium_core::ViewWords {
             wants: zeed.wants,
             fears: zeed.fears,
             swap: zeed.swap,
+            audience: zeed.audience,
         },
         outline: vivarium_core::OutlineWords {
             turning: views.outline.turning,
@@ -409,6 +450,7 @@ fn tone_words(tone: ToneViewFile) -> vivarium_core::ToneWords {
         example: tone.example,
         yes: tone.yes,
         never: tone.never,
+        quoted: tone.quoted,
         checks: tone.checks.rules(),
     }
 }
@@ -481,7 +523,46 @@ pub(crate) fn outline(kit: &Kit, form: Option<&str>) -> Option<OutlineConfig> {
             object.insert(key, value);
         }
     }
-    serde_json::from_value(base).ok()
+    let mut outline: OutlineConfig = serde_json::from_value(base).ok()?;
+    // A work whose levels are not the ones the kit's outline is drawn with gets its own.
+    if kit.id == crate::species_kit::FREE_KIT || !reachable(kit, &outline.stations) {
+        divided(&mut outline, kit);
+    }
+    Some(outline)
+}
+
+/// Whether a branch of this type can be reached from the ones the work starts with.
+fn reachable(kit: &Kit, wanted: &str) -> bool {
+    let mut seen: Vec<&String> = kit.top_types.iter().collect();
+    let mut at = 0;
+    while let Some(id) = seen.get(at).copied() {
+        let children = kit.node_type(id).map_or(&[][..], |kind| &kind.children);
+        for child in children {
+            if !seen.contains(&child) {
+                seen.push(child);
+            }
+        }
+        at += 1;
+    }
+    seen.iter().any(|id| *id == wanted)
+}
+
+/// A free work's outline has its own levels: the outer one are its stations, the inner its units.
+fn divided(outline: &mut OutlineConfig, kit: &Kit) {
+    let Some(first) = kit.top_types.first() else {
+        return;
+    };
+    outline.stations.clone_from(first);
+    let mut unit = first;
+    let mut seen = vec![first];
+    while let Some(child) = kit.node_type(unit).and_then(|kind| kind.children.first()) {
+        if seen.contains(&child) {
+            break;
+        }
+        seen.push(child);
+        unit = child;
+    }
+    outline.unit.clone_from(unit);
 }
 
 /// The form the work's `index.md` names, when it names one.
@@ -492,6 +573,30 @@ pub(crate) fn work_form(work: &Path) -> Option<String> {
 
 pub(crate) fn story(kit: &Kit) -> Option<StoryConfig> {
     file_of(kit)?.story.clone()
+}
+
+/// The calendar a kit reads moments with, and its months: its own, or the default kit's when it
+/// has none.
+pub(crate) fn calendar(kit: &Kit) -> Option<(StoryConfig, Vec<String>)> {
+    let own = story(kit).map(|config| (config, kit.bring_in.retired.months.clone()));
+    own.or_else(|| {
+        let base = &default_kit().ok()?.kit;
+        Some((story(base)?, base.bring_in.retired.months.clone()))
+    })
+}
+
+/// Whether the words say a moment Vivarium understands, as «Se entiende» reads it. A kit with no
+/// calendar of its own reads them as the default one does.
+pub(crate) fn date_reader(kit: &Kit) -> impl Fn(&str) -> bool {
+    let reader = calendar(kit).map(|(config, months)| {
+        let clock = StoryClock::new(&config.vocabulary());
+        (clock, config.date_words(&months))
+    });
+    move |text| {
+        reader.as_ref().is_some_and(|(clock, words)| {
+            clock.parse(text).is_some() || read_date(text, words).is_some()
+        })
+    }
 }
 
 /// How the kit writes scenes: the scene break it gives a part and the kinds of scene it names.
@@ -620,6 +725,20 @@ pub(crate) fn insert_words(kit: &Kit) -> Option<crate::payload::InsertWords> {
     file_of(kit)?.insert.clone()
 }
 
+/// The same, with what the work itself says a hyphen does.
+pub(crate) fn work_insert_words(kit: &Kit, work: &Path) -> Option<crate::payload::InsertWords> {
+    let mut words = insert_words(kit)?;
+    if let Some(dash) = species_word(work, "x-vivarium-dash") {
+        words.dash = dash == "dialogue";
+    }
+    Some(words)
+}
+
+/// Whether the work writes dialogue, a hyphen being its dash: what is told about dialogue is told only then.
+pub(crate) fn talks(kit: &Kit, work: &Path) -> bool {
+    work_insert_words(kit, work).is_none_or(|words| words.dash)
+}
+
 pub(crate) fn preparation(kit: &Kit) -> Option<PreparationConfig> {
     Some(file_of(kit)?.preparation.clone())
 }
@@ -632,10 +751,17 @@ struct KitFile {
     opening_question: String,
     default_form: String,
     forms: Vec<FormFile>,
+    #[serde(default)]
+    material: Option<MaterialWords>,
+    /// Whether only the text of a work of this kit goes out, or all but lists of tasks, views and forms.
+    #[serde(default)]
+    text_only: bool,
     id: String,
     name: String,
     types: Vec<TypeFile>,
     root_types: Vec<RootType>,
+    #[serde(default)]
+    proposes_templates: Option<bool>,
     preparation: PreparationConfig,
     #[serde(default)]
     additions: AdditionsConfig,
@@ -864,6 +990,10 @@ pub(crate) struct KitData {
     pub(crate) review_lenses: Vec<ReviewCriterion>,
     pub(crate) readings: Vec<ReviewReading>,
     pub(crate) voice: VoiceKind,
+    /// The types it no longer offers.
+    pub(crate) retired: Vec<String>,
+    /// Whether its kinds of root are templates of a new work.
+    pub(crate) proposes_templates: bool,
 }
 
 #[derive(Clone, Deserialize)]
@@ -884,6 +1014,17 @@ struct FormFile {
     choice: crate::WorkForm,
     top_types: Vec<String>,
     publishes: bool,
+    /// Whether the work comes out in installments, one publication after another: only then has it a calendar.
+    #[serde(default)]
+    installments: bool,
+}
+
+/// What a kit's works call the material they keep from before it was called «Material», and what one of its transcripts is.
+#[derive(Clone, Deserialize)]
+pub(crate) struct MaterialWords {
+    pub(crate) name: String,
+    pub(crate) one: String,
+    pub(crate) many: String,
 }
 
 /// A type as the kit file, or a work's own file of types, writes it.
@@ -917,6 +1058,9 @@ pub(crate) struct TypeFile {
     pub(crate) bring_in_words: Vec<String>,
     #[serde(default)]
     pub(crate) legacy: Option<LegacyFile>,
+    /// A type the kit no longer offers: only a work that has it keeps it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) retired: bool,
 }
 
 #[derive(Clone, Deserialize, serde::Serialize)]
@@ -975,6 +1119,12 @@ pub(crate) fn new_tree_choices() -> Result<Vec<crate::KitChoice>, EngineError> {
             default_form: file.default_form.clone(),
             forms: file.forms.iter().map(|form| form.choice.clone()).collect(),
             root_types: file.root_types.clone(),
+            zeed: crate::engine::zeed_names(&file.id),
+            dash: if file.insert.as_ref().is_some_and(|words| words.dash) {
+                "dialogue".to_owned()
+            } else {
+                "list".to_owned()
+            },
         })
         .collect())
 }
@@ -986,10 +1136,52 @@ pub(crate) fn by_front(front: &str) -> Option<&'static KitData> {
 }
 
 /// The kit of the work at `work`, when its `index.md` names one Vivarium knows.
+///
+/// The one place where a work gets its kit: a work with a `species.md` that names another species
+/// is read with that species' criteria, readings, templates and pages, and keeps its own branches.
 pub(crate) fn of_work(work: &Path) -> Option<&'static KitData> {
     let source = fs::read_to_string(work.join("index.md")).ok()?;
-    by_front(split(&source).front)
+    let named = by_front(split(&source).front)?;
+    let species = crate::species_kit::own_species(work).map(|species| species.id);
+    let turned = species.and_then(|species| {
+        changed()
+            .iter()
+            .find(|(from, data)| *from == named.kit.id && data.kit.id == species)
+    });
+    Some(turned.map_or(named, |(_, data)| data))
 }
+
+/// The kits of a work whose species is no longer the one it was started as: what the species is, with
+/// the types of branch and of root the work already had. Libre proposes no templates.
+fn changed() -> &'static [(String, KitData)] {
+    static CHANGED: OnceLock<Vec<(String, KitData)>> = OnceLock::new();
+    CHANGED.get_or_init(|| {
+        let species = [crate::species_kit::FREE_KIT, NARRATIVE_KIT];
+        let pairs = registry().iter().flat_map(|from| {
+            let others = species.iter().filter(move |id| **id != from.kit.id);
+            others.filter_map(move |id| Some((from, kit_data(id)?)))
+        });
+        pairs
+            .map(|(from, to)| (from.kit.id.clone(), turned(from, to)))
+            .collect()
+    })
+}
+
+fn turned(from: &KitData, to: &KitData) -> KitData {
+    let mut data = to.clone();
+    let had = |id: &str| from.kit.types.iter().any(|kind| kind.id == id);
+    data.kit.types.retain(|kind| !had(&kind.id));
+    data.kit.types.extend(from.kit.types.iter().cloned());
+    data.kit.top_types.clone_from(&from.kit.top_types);
+    let known = |id: &str| to.root_types.iter().any(|kind| kind.id == id);
+    let kept = from.root_types.iter().filter(|kind| !known(&kind.id));
+    data.root_types.extend(kept.cloned());
+    data.retired.clone_from(&from.retired);
+    data.voice = from.voice.clone();
+    data
+}
+
+const NARRATIVE_KIT: &str = "long-form-narrative";
 
 /// The kit with identifier `id`.
 pub(crate) fn kit_data(id: &str) -> Option<&'static KitData> {
@@ -1003,10 +1195,14 @@ pub(crate) fn for_work<'a>(kit: &'a Kit, work: &Path) -> Cow<'a, Kit> {
         .as_deref()
         .and_then(|source| yaml_text(split(source).front, "x-vivarium-form"));
     let shaped = form.map_or(Cow::Borrowed(kit), |form| for_form(kit, &form));
-    match fs::read(work.join(WORK_TYPES)) {
+    let typed = match fs::read(work.join(WORK_TYPES)) {
         Ok(bytes) => Cow::Owned(with_work_types(&shaped, &bytes)),
         Err(_) => shaped,
+    };
+    if work.join(crate::templates::SPECIES).exists() {
+        return Cow::Owned(crate::species_kit::shaped(typed.into_owned(), work));
     }
+    typed
 }
 
 /// Where a work keeps the types it added to the kit's or changed in them: plain JSON under `.vivarium/`.
@@ -1087,6 +1283,7 @@ pub(crate) fn type_file(kind: &NodeType) -> TypeFile {
             file_prefix: legacy.file_prefix.clone(),
             labelled_order: legacy.labelled_order,
         }),
+        retired: false,
     }
 }
 
@@ -1113,6 +1310,32 @@ pub(crate) fn form_name(kit: &str, form: &str) -> Option<String> {
         .map(|choice| choice.choice.label.clone())
 }
 
+/// Whether the work comes out in installments: what its `species.md` says, or else the form it was made with.
+pub(crate) fn installments(kit: &Kit, work: &Path) -> bool {
+    if let Some(said) = species_word(work, "x-vivarium-released") {
+        return said == "installments";
+    }
+    let Some(file) = file_of(kit) else {
+        return false;
+    };
+    let form = work_form(work).unwrap_or_else(|| file.default_form.clone());
+    file.forms
+        .iter()
+        .any(|choice| choice.choice.id == form && choice.installments)
+}
+
+/// A word the work's `species.md` says of itself, when it has one.
+pub(crate) fn species_word(work: &Path, key: &str) -> Option<String> {
+    let source = fs::read_to_string(work.join("species.md")).ok()?;
+    let word = yaml_text(split(&source).front, key)?.trim().to_owned();
+    (!word.is_empty()).then_some(word)
+}
+
+/// The words of the material a kit's earlier works keep.
+pub(crate) fn material_words(kit: &Kit) -> Option<&'static MaterialWords> {
+    file_of(kit)?.material.as_ref()
+}
+
 /// The kit as a form shapes it: the types it suggests at the top, and whether the work publishes
 /// node by node. The form never removes a type: every node of the work keeps the type it says.
 pub(crate) fn for_form<'a>(kit: &'a Kit, form: &str) -> Cow<'a, Kit> {
@@ -1130,6 +1353,42 @@ pub(crate) fn for_form<'a>(kit: &'a Kit, form: &str) -> Cow<'a, Kit> {
         }
     }
     Cow::Owned(shaped)
+}
+
+/// How a work is released: what its species says, which today is its kit and its form.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Release {
+    /// It comes out in installments, each published on its own; else together, each text approved.
+    pub(crate) installments: bool,
+    /// What goes out, block by block.
+    pub(crate) goes_out: GoesOut,
+}
+
+/// What decides how the work at `work`, of the kit `kit`, is released.
+pub(crate) fn release_of(kit: &Kit, work: &Path) -> Release {
+    let Some(file) = file_of(kit) else {
+        return Release::default();
+    };
+    let form = work_form(work).unwrap_or_else(|| file.default_form.clone());
+    let installments = file
+        .forms
+        .iter()
+        .any(|known| known.choice.id == form && known.installments);
+    let goes_out = if file.text_only {
+        GoesOut::Text
+    } else {
+        GoesOut::All
+    };
+    // What the work itself says of it, when it says it.
+    let released = species_word(work, "x-vivarium-released");
+    let chosen = species_word(work, "x-vivarium-goes-out");
+    Release {
+        installments: released.map_or(installments, |word| word == "installments"),
+        goes_out: chosen.map_or(goes_out, |word| match word.as_str() {
+            "text" => GoesOut::Text,
+            _ => GoesOut::All,
+        }),
+    }
 }
 
 /// The files of the kits Vivarium ships, read once.
@@ -1193,6 +1452,13 @@ fn data(file: &KitFile) -> KitData {
         review_lenses: file.review_lenses.clone(),
         readings: file.readings.clone(),
         voice: file.voice.clone(),
+        retired: file
+            .types
+            .iter()
+            .filter(|kind| kind.retired)
+            .map(|kind| kind.id.clone())
+            .collect(),
+        proposes_templates: file.proposes_templates.unwrap_or(true),
     }
 }
 
@@ -1275,7 +1541,7 @@ mod tests {
             .filter(|kind| matches!(kind.id.as_str(), "Group" | "Motif"))
             .map(|kind| (kind.label.as_str(), kind.folder.as_str()))
             .collect();
-        assert_eq!(folders, [("Grupo", "groups"), ("Motivo", "motifs")]);
+        assert_eq!(folders, [("Colectivo", "groups"), ("Motivo", "motifs")]);
         let poetry = kit_data("poetry").ok_or_else(|| EngineError::Invalid("poetry".to_owned()))?;
         assert!(find(poetry, "Motif") && !find(poetry, "Group"));
         Ok(())

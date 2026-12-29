@@ -508,7 +508,9 @@ fn line_of(
     nodes: &[OutlineNode],
 ) -> Option<BranchLine> {
     let lead = piece.lead.as_deref()?;
-    let target = named_at_start(lead, nodes).or_else(|| unnumbered(lead, section?, nodes))?;
+    let target = named_at_start(lead, nodes)
+        .or_else(|| unnumbered(lead, section?, nodes))
+        .or_else(|| titled(lead, section?, nodes))?;
     let body = first_sentence(&piece.body);
     let text: String = body.iter().map(|run| run.text.as_str()).collect();
     Some(BranchLine {
@@ -531,6 +533,21 @@ fn unnumbered(lead: &str, section: usize, nodes: &[OutlineNode]) -> Option<usize
                 && !node.noun.is_empty()
                 && fold(&node.noun) == first
                 && inside(nodes, index, section)
+        })
+        .collect();
+    match found.as_slice() {
+        [only] => Some(*only),
+        _ => None,
+    }
+}
+
+/// The one branch inside `section` whose whole title the lead is: a title of one word names its line too.
+fn titled(lead: &str, section: usize, nodes: &[OutlineNode]) -> Option<usize> {
+    let said = fold(lead.trim().trim_end_matches(['.', ':']));
+    let found: Vec<usize> = (0..nodes.len())
+        .filter(|&index| {
+            let title = nodes[index].title.as_deref();
+            title.is_some_and(|title| fold(title) == said) && inside(nodes, index, section)
         })
         .collect();
     match found.as_slice() {

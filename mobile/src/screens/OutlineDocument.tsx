@@ -12,19 +12,23 @@ import { Segment, useWide, type SegmentOption } from '../docs/chrome';
 import { DocFrame, ReadState } from '../docs/frame';
 import { Board } from '../docs/outline/board';
 import { LinesSheet, StationSheet, ThreadSheet, type StationActions } from '../docs/outline/forms';
+import { FoundInParts } from '../docs/outline/found';
 import { PhoneRoute } from '../docs/outline/phone-route';
 import { DayQuestionDialog, EmptyOutline, MovedNotice } from '../docs/outline/states';
 import { UnitSheet } from '../docs/outline/unit-sheet';
 import { WideRoute } from '../docs/outline/wide-route';
 import { useOutlineEdit, type OutlineEdit } from '../lib/use-outline-edit';
 import { docCopy } from '../model/docs';
-import { addStationLabel, findUnit, hideLabel, outlineCopy } from '../model/outline';
+import { addStationLabel, endOf, findUnit, hideLabel, outlineCopy } from '../model/outline';
 import { toggleLine } from '../model/settings';
 import { TouchDetail, type Touched } from '../shell/touch-detail';
 import { usePalette } from '../theme/palette';
 import { Icon } from '../ui/Icon';
 import { IconButton, Btn, prose } from '../ui/kit';
 import { OutlineGaps } from '../ui/skeletons';
+import { ReadingBar, useReadingOrder } from './publish/reading-bar';
+import { ReadingOrder } from '../docs/outline/reading';
+import { SinceLine } from './publish/SinceLine';
 
 /** The lines she chose to draw, work by work, while the app runs: the engine holds none of it, as on the desktop. */
 const chosenLines = new Map<string, readonly string[]>();
@@ -224,6 +228,8 @@ export function OutlineDocument({ frame, work, data, failed, reload, initialMode
   };
   const acts = actsOf(edit, opened, own, !wide);
   const openPart = (unit: OutlineUnit) => onOpenPart(work, unit.id, unit.code);
+  // A work that comes out together has no road to walk: its outline is the order it is read in (LibreOrden).
+  const listed = useReadingOrder(work) && mode === 'recorrido';
   const choose = (value: string) => {
     opened.setTouched(null);
     opened.setEditing(null);
@@ -247,14 +253,27 @@ export function OutlineDocument({ frame, work, data, failed, reload, initialMode
       {edit.moved ? <MovedNotice moved={edit.moved} onUndo={edit.undo} onGone={edit.dismiss} /> : null}
     </>
   );
+  const readingActions = {
+    work,
+    onBoard: () => choose('tablero'),
+    onText: frame.onText,
+    onAddStation: acts.addStation,
+    onAddUnit: () => {
+      const station = view?.stations[view.here ?? view.stations.length - 1];
+      if (station) acts.add(endOf(station), null);
+    },
+  };
   const body = () => {
     if (!view) return <Unopened unread={unread} onRetry={reload} options={options} mode={mode} onMode={choose} />;
     const phoneSwitch = wide ? null : (
       <>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginHorizontal: 4, marginBottom: 10 }}>
-          <Icon name="list" size={14} color={p.moss} />
-          <Text numberOfLines={1} style={{ fontSize: 13, color: p.ink3 }}>{fill(es.outlineViews.joined, { a: view.title, b: view.name })}</Text>
-        </View>
+        {/* The Tablero's board says whose outline it is; the Recorrido's starts at its switch. */}
+        {mode === 'tablero' ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginHorizontal: 4, marginBottom: 10 }}>
+            <Icon name="list" size={14} color={p.moss} />
+            <Text numberOfLines={1} style={{ fontSize: 13, color: p.ink3 }}>{fill(es.outlineViews.joined, { a: view.title, b: view.name })}</Text>
+          </View>
+        ) : null}
         <View style={{ marginBottom: 14 }}>
           <Segment options={options} value={mode} onChange={choose} label={docCopy.view} testID="doc-switch" />
         </View>
@@ -266,6 +285,13 @@ export function OutlineDocument({ frame, work, data, failed, reload, initialMode
           {phoneSwitch}
           <EmptyOutline view={view} onFirst={acts.addStation} onScheme={(stations) => edit.change({ kind: 'scheme', stations })} />
         </>
+      );
+    }
+    if (listed) {
+      return (
+        <View style={{ paddingHorizontal: wide ? 16 : 0, paddingTop: wide ? 12 : 0 }}>
+          <ReadingOrder view={view} onUnit={(unit) => opened.setSheet({ unit, writing: false })} onStation={(one) => opened.setStation(one.id)} />
+        </View>
       );
     }
     if (mode === 'tablero') {
@@ -321,9 +347,22 @@ export function OutlineDocument({ frame, work, data, failed, reload, initialMode
     );
   };
   return (
-    <DocFrame {...frame} switchOptions={options} switchValue={mode} onSwitch={choose} switchWidth={300} phoneNav={phoneNav} phoneTitle aside={aside}>
-      {body()}
-      {view ? <Sheets view={view} opened={opened} edit={edit} acts={acts} shown={shown} toggle={toggle} onOpen={openPart} /> : null}
-    </DocFrame>
+    <FoundInParts work={work} after={data}>
+      <DocFrame
+        {...frame}
+        switchOptions={options}
+        switchValue={mode}
+        onSwitch={choose}
+        switchWidth={300}
+        phoneNav={listed && view ? <ReadingBar {...readingActions} view={view} /> : phoneNav}
+        bar={listed && view ? <ReadingBar {...readingActions} view={view} /> : undefined}
+        phoneTitle
+        aside={aside}
+      >
+        {view ? <SinceLine work={work} /> : null}
+        {body()}
+        {view ? <Sheets view={view} opened={opened} edit={edit} acts={acts} shown={shown} toggle={toggle} onOpen={openPart} /> : null}
+      </DocFrame>
+    </FoundInParts>
   );
 }

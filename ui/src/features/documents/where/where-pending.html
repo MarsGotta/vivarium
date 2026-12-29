@@ -3,6 +3,9 @@
     @if (view().pending.decisions; as decisions) {
       <a href="#" class="dw-item" data-pending="decisions" (click)="openDecisions($event)"><ki-icon class="ic" name="flag" aria-hidden="true" /><div><b>{{ copy.decisions }}</b><span>{{ decision(decisions) }}</span></div><span class="vv-count">{{ decisions.count }}</span></a>
     }
+    @if (early()[0]; as first) {
+      <a href="#" class="dw-item" data-pending="early" (click)="openEarly($event, first.part)"><ki-icon class="ic" name="lightbulb" aria-hidden="true" /><div><b>{{ earlyTitle }}</b><span>{{ first.whole }}</span></div><span class="vv-count">{{ early().length }}</span></a>
+    }
     @if (view().pending.threads; as threads) {
       <a href="#" class="dw-item" data-pending="threads" (click)="openThread($event, threads.rootId)"><ki-icon class="ic" name="git-branch" aria-hidden="true" /><div><b>{{ copy.threads }}</b><span>{{ thread(threads) }}</span></div><span class="vv-count">{{ threads.count }}</span></a>
     }

@@ -46,10 +46,14 @@ const HOW_TO = 'outline';
         }
       </div>
       <div class="de-stats">
+        @if (!narrative()) {
+          <span class="vv-meta de-approved">{{ approved() }}</span>
+        } @else {
         <div class="de-pub">
           <span class="de-pub-row"><span>{{ publishedWord() }}</span><span class="de-pub-n">{{ ofTotal() }}</span></span>
           <ki-progress class="de-progress" [value]="outline().published" [max]="outline().units || 1" size="sm" [label]="done()" />
         </div>
+        }
         <vv-how-to-button [view]="view" [label]="howToLabel()" />
       </div>
     </div>
@@ -60,6 +64,11 @@ export class OutlineHead {
   readonly outline = input.required<OutlineView>();
   private readonly copy = es.outlineViews;
   private readonly work = inject(WorkStore);
+  protected readonly narrative = this.work.narrative;
+  protected readonly approved = computed(() => {
+    const { published, units, unitType } = this.outline();
+    return fill(this.copy.ofTotalApproved, { n: String(published), m: String(units), units: unitType.plural, approved: agree(this.copy.approved, unitType.gender) });
+  });
   protected readonly view = HOW_TO;
   protected readonly name = computed(() => documentName(this.work.work()?.documents, 'outline'));
   protected readonly howToLabel = computed(() => fill(this.copy.howTo, { name: this.name() }));

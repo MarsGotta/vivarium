@@ -5,13 +5,14 @@ use crate::{
     clock,
     shell::{self, Closing},
 };
+use std::collections::HashMap;
 use tauri::{AppHandle, State};
 use vivarium_engine::{
     AddOption, AddedBranch, BlockEdit, BranchMove, BranchView, CommentAction, CommentCard,
     CommentEditState, CommentReceipt, DeletedFile, Engine, MovedBranch, NamedOutcome,
     OutsidePassage, PlannedReceipt, PracticeGuide, Preparation, Resume, SaveReceipt, SpaceDocument,
     SpaceDocumentView, TreeEdit, TypeInfo, VersionList, VersionText, WhereWeAreView, WorkTypes,
-    WorkView,
+    WorkView, WorkViews,
 };
 
 area! {
@@ -19,6 +20,9 @@ area! {
     serve_work,
     resume,
     where_we_are_view,
+    work_views,
+    remember_views,
+    remember_route,
     clock_now,
     close_work,
     open_branch,
@@ -43,7 +47,6 @@ area! {
     branch_preparation,
     confirm_close,
     branch_versions,
-    root_versions,
     version_text,
     restore_version,
     save_named_version,
@@ -63,6 +66,35 @@ area! {
     set_branch_planned,
     branch_point_of_view,
     set_branch_point_of_view,
+}
+
+/// The views of «Vistas» that have something to show in the work.
+#[tauri::command]
+async fn work_views(engine: State<'_, Engine>, work_id: String) -> Reply<WorkViews> {
+    blocking(&engine, move |engine| engine.work_views(&work_id)).await
+}
+
+/// Keeps the way Descubrimientos was last looked at.
+#[tauri::command]
+async fn remember_route(engine: State<'_, Engine>, work_id: String, route: bool) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.remember_route(&work_id, route)
+    })
+    .await
+}
+
+/// Keeps whether «Vistas» stands open, and that the view that appeared was told.
+#[tauri::command]
+async fn remember_views(
+    engine: State<'_, Engine>,
+    work_id: String,
+    open: Option<bool>,
+    told: bool,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.remember_views(&work_id, open, told)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -394,19 +426,6 @@ async fn branch_versions(
     .await
 }
 
-/// What the root card's history lists for a root file. Nothing is written.
-#[tauri::command]
-async fn root_versions(
-    engine: State<'_, Engine>,
-    work_id: String,
-    root_id: String,
-) -> Reply<VersionList> {
-    blocking(&engine, move |engine| {
-        engine.root_versions(&work_id, &root_id)
-    })
-    .await
-}
-
 /// A version of a branch as blocks, to be read without editing. Nothing is written.
 #[tauri::command]
 async fn version_text(
@@ -465,10 +484,11 @@ async fn keep_unsaved_text(
     .await
 }
 
-/// Tells the macOS menu which of its actions the screen can do now; the rest are unavailable.
+/// Tells the macOS menu which of its actions the screen can do now (the rest are unavailable), and the words of the items that
+/// name a level of the open work.
 #[tauri::command]
-fn set_menu_state(app: AppHandle, enabled: Vec<String>) {
-    crate::menu::enable(&app, &enabled);
+fn set_menu_state(app: AppHandle, enabled: Vec<String>, words: HashMap<String, String>) {
+    crate::menu::enable(&app, &enabled, &words);
 }
 
 /// The items of the macOS menu with whether each is available now.

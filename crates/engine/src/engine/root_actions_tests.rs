@@ -62,6 +62,7 @@ fn revision(engine: &Engine, id: &str) -> Result<String, Box<dyn Error>> {
     Ok(engine.open_root(WORK, id)?.revision)
 }
 
+// A new root is born in the new format (E134).
 #[test]
 fn relations_1_a_pair_and_a_label_make_a_relationship_root_the_map_draws() -> Test {
     let (_space, engine, work) = tidewater()?;
@@ -73,7 +74,7 @@ fn relations_1_a_pair_and_a_label_make_a_relationship_root_the_map_draws() -> Te
     );
     assert_eq!(
         text(&work, &made.view.summary.id)?,
-        "---\ntype: \"Relationship\"\ntitle: \"Nora Vance y Theo\"\nx-vivarium-alias: []\nstatus: draft\ngenerated: { by: \"human:author\", at: \"2026-12-11\" }\nx-vivarium-between:\n  - ../characters/nora-vance.md\n  - ../characters/theo.md\nx-vivarium-label: \"aliados\"\nsources: []\n---\n\n"
+        "---\ntype: \"Relationship\"\ntitle: \"Nora Vance y Theo\"\nx-vivarium-alias: []\nstatus: draft\ngenerated: { by: \"human:author\", at: \"2026-12-11\" }\nx-vivarium-label:\n  - value: aliados\nsources: []\nx-vivarium-properties:\n  - name: Entre\n    holds: root\n    values:\n      - value:\n          - ../characters/nora-vance.md\n          - ../characters/theo.md\n---\n\n"
     );
     let map = engine.work_map(WORK, None, None)?;
     let edge = map
@@ -450,6 +451,8 @@ fn pending_1_a_root_lists_what_the_ai_proposed_for_it_and_nobody_decided() -> Te
         .collect();
     assert_eq!(chat, [("a", false), ("d", true)]);
     assert_eq!(found.chat[0].conversation_id, CONVERSATION);
+    assert_eq!(found.chat[0].part.as_deref(), Some(PART_1));
+    assert_eq!(found.chat[0].by, "La IA");
     assert_eq!(found.close.len(), 1);
     assert_eq!(found.close[0].branch_id, PART_1);
     assert!(!found.close[0].draft);
@@ -595,10 +598,10 @@ fn a_proposal_whose_root_cannot_be_stamped_is_saved_without_the_stamp() -> Test 
     };
     let saved = engine.save_root(WORK, &made.summary.id, &opened.revision, edits)?;
     let source = text(&work, &made.summary.id)?;
-    assert!(
-        source.contains("x-vivarium-location: \"Junto al faro\""),
-        "{source}"
-    );
+    // E134: what she writes saves itself, and saving turns the old field into its property.
+    assert!(source.contains("  - name: Dónde está\n"), "{source}");
+    assert!(source.contains("value: Junto al faro\n"), "{source}");
+    assert!(!source.contains("x-vivarium-location"), "{source}");
     assert!(source.contains("verified: \"sí\""), "{source}");
     assert_eq!(saved.revision, crate::store::hash(source.as_bytes()));
     Ok(())

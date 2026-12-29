@@ -11,6 +11,7 @@ import {
   modelsCall,
   modelsNote,
   parseAppearance,
+  parseModelList,
   parseRoutes,
   parseText,
   spellingPage,
@@ -49,6 +50,33 @@ describe('«Qué modelo hace cada tarea»', () => {
     // Cierre is a task Codex cannot do: no Codex in its list even when the Mac has it.
     expect(withCodex.find((row) => row.task === 'close')?.models.some((option) => option.value === 'codex')).toBe(false);
     expect(plain[0]?.efforts.map((option) => option.label)).toEqual(['Predeterminado', 'Bajo', 'Medio', 'Alto']);
+  });
+
+  it('offers the Mac’s list by the tools’ own names, grouped, and what it offered before from a Mac that sends none', () => {
+    const list = parseModelList(
+      JSON.stringify({ claude: [{ id: 'claude-opus-5-5', name: 'Opus 5.5', earlier: true }, { id: 'opus', name: 'Opus 5.6', earlier: false }], codex: [{ id: 'gpt-6-sol', name: 'GPT-6-Sol', earlier: false }] }),
+    );
+    const row = (all: readonly TaskRoute[]) => taskRows(all, [], list).find((one) => one.task === 'close');
+    expect(row(routes)?.groups.map((group) => [group.title, group.options.map((option) => option.label)])).toEqual([['Claude', ['Claude', 'Opus 5.6', 'Opus 5.5']]]);
+    expect(row(routes)?.meta).toBe('Opus 5.6 · Alto');
+    expect(row(routes)?.models.filter((option) => option.ruled).map((option) => option.value)).toEqual(['claude-opus-5-5']);
+    expect(taskRows(codex as unknown as TaskRoute[], [], list).find((one) => one.task === 'consistency')?.groups.map((group) => group.title)).toEqual(['Claude', 'Codex']);
+    expect(row(routes)?.models.map((option) => option.value)).toEqual(['', 'claude', 'opus', 'claude-opus-5-5']);
+    for (const none of [undefined, '{}', 'null', '[1]']) expect(taskRows(routes, [], parseModelList(none))[0]?.models.map((option) => option.value)).toEqual(['', 'claude', 'opus', 'sonnet', 'haiku']);
+  });
+
+  it('offers the levels of the model each task runs on, and none but «Predeterminado» where it takes none', () => {
+    const list = parseModelList(
+      JSON.stringify({
+        claude: [{ id: 'opus', name: 'Opus 5.6', earlier: false, efforts: ['low', 'medium', 'high', 'xhigh', 'max'] }, { id: 'haiku', name: 'Haiku 4.5', earlier: false, efforts: [] }],
+        codex: [],
+        claudeOwn: ['low', 'medium', 'high', 'xhigh', 'max'],
+      }),
+    );
+    const rows = taskRows(routes, [], list);
+    expect(rows.find((row) => row.task === 'close')?.efforts.map((option) => option.label)).toEqual(['Predeterminado', 'Bajo', 'Medio', 'Alto', 'Muy alto', 'Máximo']);
+    const light = rows.find((row) => row.task === 'light');
+    expect([light?.effort, light?.efforts.map((option) => option.label)]).toEqual(['', ['Predeterminado']]);
   });
 
   it('shows Claude while the Codex the Mac’s file asks for is away, as the runs go', () => {

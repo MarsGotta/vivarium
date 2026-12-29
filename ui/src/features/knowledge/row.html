@@ -1,0 +1,12 @@
+              <span class="when" [class.today]="row().draft"><b>{{ row().part }}</b>@if (row().draft) {<span>{{ copy.draft }}</span>}</span>
+              <span class="who">
+                @for (circle of row().circles; track circle.id) {
+                  <span class="vv-ini" [attr.data-f]="circle.tone === 'done' ? null : circle.tone === 'planned' ? 'ya' : 'sin'">@if (circle.reader) {<ki-icon name="book-open" />} @else {{{ circle.text }}}</span>
+                }
+              </span>
+              <span>
+                <span class="name">{{ row().title }}</span>
+                <span class="said"><b>{{ row().bold }}</b> {{ row().text }}</span>
+                @if (unsaved()) {<span class="said" role="alert">{{ copy.saveFailed }}</span>}
+              </span>
+              <span class="end">@if (row().ask) {<span class="choose">{{ copy.choose }}</span>} @else {{{ row().group }}}</span>

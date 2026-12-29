@@ -73,7 +73,7 @@ const inSpace = (make) => async (appearance, work) => {
 };
 
 const openMonth = async (browser) => {
-  await openView(browser, 'Entregas');
+  await openView(browser, 'Calendario');
   await eventually(() => browser.execute(() => document.querySelectorAll('vv-calendar .entry[data-part]').length), (count) => count >= 4, { message: 'the parts of the month' });
 };
 /** One click on the part of `day` shows its detail at the right. */
@@ -135,5 +135,5 @@ const allOut = () => {
   return space;
 };
 boards('notebook-10 · Entregas with nothing left to date', inSpace(allOut), [
-  { go: async ({ browser }) => { await openView(browser, 'Entregas'); await see(browser, 'vv-delivery-aside'); }, board: 'EntregasEstados', cell: 'Todo publicado', within: '.vv-side', least: 3 },
+  { go: async ({ browser }) => { await openView(browser, 'Calendario'); await see(browser, 'vv-delivery-aside'); }, board: 'EntregasEstados', cell: 'Todo publicado', within: '.vv-side', least: 3 },
 ]);

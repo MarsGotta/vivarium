@@ -194,3 +194,34 @@ Two rounds of boards drawn on 25 December, and the author's answers to the quest
 - **What is published is behind the author.** «Seguir en…», the library, the outline and «Dónde estamos» never offer a published part while something is left to publish. An eve counts like any other text, and only writing in a text counts: its dates, its point of view and the moment its file arrived do not.
 - **In the map, pointing shows and a click redraws.** Resting the pointer on a node, or reaching it with the keyboard, shows its detail in the panel; a click draws the map again around it; a double click opens it. This replaces the click that only selected.
 - **The size of the text is a slider, not three fixed sizes.** It goes from 80 % to 200 % and enlarges only what the author reads and writes (parts, roots, notes, focus mode, the documents of the tree, the Cuaderno and the canon). Menus, panels, dialogs and drawings keep their size. The phone keeps its three sizes.
+
+## Decided 27 December, the six phases
+
+The author compared the document and the canvas with the application and said yes to building the six phases. The specification's sections P1 to P28 and the scenarios E115 to E175 carry them.
+
+- **Names on disk are in English.** What the author reads is in Spanish and comes from data.
+- **A nested element is a generic entity with nothing of its own,** like a page of a notebook app: a title, a text, a place and an order, and it can hold others. A number, a kind or a state is there only when the data gives it. The eve belongs to one work, not to the application or to the species that will come.
+- **«Motivo» and «Arco» stay** as the author's own templates, in the works that use them.
+- **The copy in the cloud is part of v1** (P25, E116 to E132). It is the sixth phase and it has to be done.
+- **«Poemario» and «Texto breve» are ready now,** not later.
+- **Material does go up to the copy,** like everything else. E164 does not apply.
+- **Kimen is updated to 0.17.0,** and its components are looked at first for recordings, images, PDF files and web pages.
+- **The Map, the slider and «Dónde estamos» stay as decided before,** whatever the boards say.
+- **The welcome on the Mac uses the iPhone's words,** with the motto «Donde crece lo que escribes».
+- **A GitHub App of the author's, with a code typed in the browser,** reaching only the repository of the copy. It is registered last, when everything else is done.
+- **`git2` 0.22.0, with libgit2 inside and without OpenSSL,** so that the iPhone and the iPad keep versions and upload them by themselves.
+- **`objc2-pdf-kit` 0.3.2** to read the PDF files of the material.
+- **Choices made under these decisions:** three named levels, only for the names; a deeper branch takes the name of the deepest one. The first conversion of a work saves one version, «Antes de convertir al formato nuevo», and each root is converted when it is saved. An approved text of a work that comes out all together carries `x-vivarium-approved`. A removed thing of the material leaves its quotes, and their source stays as words.
+
+
+## Decided 28 December 2026
+
+- **The author can choose any model each tool offers, for each task and each conversation.** On the Mac and, for the tasks, on the iPhone and the iPad. Each tool says itself which models it has, without any model being asked.
+- **Every level of effort a model admits is offered too:** up to «Muy alto», «Máximo» and «Ultra». A change of model takes a level the new one does not admit to the closest lower one, and a run is never given a level its model does not admit.
+
+## Decided 29 December 2026
+
+- **The GitHub App is registered,** as `vivarium-app`, with the sign-in by code. Its client id is public and is in the engine. It has neither a secret nor a private key in the application.
+- **0.3.0 is published after the copy has been tried with GitHub itself,** with an invented space and a private repository.
+- **Entering at GitHub takes two visits to the browser,** as tried with GitHub that day: the code gives the permission, and the App still has to be installed in the author's account before it may make the repository. A repository it makes is added to what it sees. The step has words of its own.
+- **The constitution counts the copy in the cloud among what the author starts.** What still waits is an account of Vivarium's own and collaboration, not the copy.

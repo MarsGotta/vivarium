@@ -1,0 +1,58 @@
+:host {
+  display: contents;
+}
+
+aside {
+  flex: 0 0 340px;
+  box-sizing: border-box;
+  border-left: 1px solid var(--vv-line);
+  background: var(--vv-window);
+  padding: 22px 20px;
+  overflow: auto;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+h3 {
+  margin: 2px 0;
+  font-family: var(--vv-font-prose);
+  font-size: 22px;
+  line-height: 30px;
+  font-weight: 500;
+}
+
+.quote {
+  margin: 16px 0;
+  padding: 16px 0;
+  border: solid var(--vv-line);
+  border-width: 1px 0;
+  font-family: var(--vv-font-prose);
+  font-size: 16px;
+  line-height: 26px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.quote p {
+  margin: 0 0 8px;
+}
+
+.quote p:last-child {
+  margin: 0;
+}
+
+.from {
+  display: block;
+  font-family: var(--vv-font-ui);
+}
+
+.quote.plain {
+  font-family: var(--vv-font-ui);
+  font-size: 13px;
+  line-height: 21px;
+}
+
+.acts {
+  display: flex;
+  gap: 6px;
+}

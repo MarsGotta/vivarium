@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { KiBadge } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { RetiredPlace } from '../../engine/bindings';
 import { markdownLine } from '../../rules/markdown';
+import { approvedWord } from '../../rules/phrases';
+import { WorkStore } from '../../state/work.store';
 
 /** The places of the work that still tell what a decision replaced: where, the sentence and its paragraph. */
 @Component({
@@ -16,7 +18,7 @@ import { markdownLine } from '../../rules/markdown';
           <div class="place-head">
             <button type="button" class="place-name" (click)="opened.emit({ place, block: null })">{{ label(place) }}</button>
             @if (place.published) {
-              <ki-badge size="xs" tone="neutral">{{ copy.published }}</ki-badge>
+              <ki-badge size="xs" tone="neutral">{{ word(place) }}</ki-badge>
             }
           </div>
           @for (hit of place.hits; track hit.block + hit.quote) {
@@ -35,6 +37,12 @@ export class DecisionPlaces {
   /** A place to open, and the paragraph to go to in it when a sentence was chosen (the first hit otherwise). */
   readonly opened = output<{ place: RetiredPlace; block: number | null }>();
   protected readonly copy = es.decisions.view;
+
+  private readonly work = inject(WorkStore);
+
+  protected word(place: RetiredPlace): string {
+    return approvedWord(this.work.work()?.nodes.find((node) => node.id === place.id)) ?? this.copy.published;
+  }
 
   protected label(place: RetiredPlace): string {
     const own = this.named()?.(place);

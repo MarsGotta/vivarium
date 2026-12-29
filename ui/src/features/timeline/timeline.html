@@ -1,6 +1,9 @@
 <main class="timeline" [attr.aria-label]="label()">
+  @if (yearly(); as data) {
+    <vv-timeline-months [workId]="workId()" [view]="data" (openRoot)="goRoot($event)" (openMention)="openMention.emit($event)" />
+  } @else {
   @if (view(); as data) {
-    <vv-timeline-bar [view]="data" [mode]="mode()" [general]="general()" [groupOption]="groupOption()" [meta]="meta()"
+    <vv-timeline-bar [view]="data" [mode]="mode()" [general]="general()" [groupOption]="groupOption()" [meta]="meta()" [scale]="scale()" (scaleChosen)="chosenScale.set($event)"
       (scope)="showScope($event)" (modeChosen)="mode.set($event)" />
   }
   <div class="body">
@@ -14,7 +17,7 @@
       <div class="telling">
         <h1>{{ copy.title }}</h1>
         <p class="vv-meta intro">{{ copy.tellingIntro }}</p>
-        <vv-timeline-canvas [drawing]="drawn" [general]="general()" [selection]="selection()" [current]="focus()"
+        <vv-timeline-canvas [scale]="scale()" [drawing]="drawn" [general]="general()" [selection]="selection()" [current]="focus()"
           [tips]="tips()!" (picked)="selection.set($event)" (openPart)="goPart($event)" (openRoot)="goRoot($event)" (arranged)="arrange($event)" />
         <vv-timeline-cards class="under" [view]="drawn.view" [current]="focus()" />
       </div>
@@ -29,6 +32,7 @@
       (openRoot)="goRoot($event)" (openPart)="goPart($event)" />
   }
   </div>
+  }
   <p class="sr" role="status" aria-live="polite">{{ announcement() }}</p>
   @if (failed()) { <p class="vv-pop notice" role="status">{{ copy.moveFailed }}</p> }
 </main>

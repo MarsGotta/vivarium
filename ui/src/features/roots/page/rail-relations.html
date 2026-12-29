@@ -1,0 +1,25 @@
+<section>
+  <h3>{{ side.relations }}</h3>
+  @for (line of lines(); track line.id) {
+    <a class="link" href="#" (click)="choose($event, line)">
+      <vv-root-mark [rootId]="line.id" [name]="line.name" />
+      <span>{{ line.name }}<small>{{ line.note }}</small></span>
+    </a>
+  }
+  <div class="foot">
+    @if (moreRelations()) {
+      <button type="button" class="more" (click)="showOnMap()">{{ moreText() }}</button>
+    }
+    <button type="button" class="vv-chip connect" (click)="connecting.set(true)"><ki-icon name="plus" aria-hidden="true" />{{ side.connect }}</button>
+  </div>
+</section>
+@if (connecting()) {
+  <vv-connect-dialog [from]="rootId()" (closed)="connecting.set(false)" />
+}
+@if (detail(); as line) {
+  <vv-connection-detail [rootId]="rootId()" [name]="name()" [other]="line" [plain]="line.plain" [relationId]="line.relationId"
+    (closed)="shown.set(null)" (opened)="openRoot($event)" (made)="makeRoot($event)" (changed)="change($event)" (removed)="disconnect($event)" />
+}
+@if (changing(); as ends) {
+  <vv-connect-dialog [from]="ends.from" [to]="ends.to" (closed)="changing.set(null)" />
+}

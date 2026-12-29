@@ -3,6 +3,7 @@
 //! `agent::models`); the choices this file held before are read until they move there. Every write
 //! goes through the store.
 
+use crate::trouble_log::Heeded;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -10,8 +11,8 @@ use serde_json::{Map, Value};
 use ts_rs::TS;
 
 use crate::EngineError;
-use crate::agent::RawModels;
 use crate::agent::{self, Layers};
+use crate::agent::{ModelRoute, RawModels};
 use crate::store::{self, Directory, Store};
 
 /// The work an AI model is asked to do: the one list of tasks, for who runs a task (Claude or Codex)
@@ -92,6 +93,11 @@ pub struct TaskModel {
     pub model: Model,
     /// The models the author can choose for this task: the connected ones.
     pub offers: Vec<Model>,
+    /// For the chat, the model of `model` that the settings name, if they name one: what a conversation
+    /// with no model of its own answers with.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub name: Option<String>,
 }
 
 /// The model of each task, and the models the author can choose among.
@@ -139,21 +145,32 @@ pub(crate) fn models_in(
         Some(work) => agent::work_models(&Layers::open(work)?),
         None => RawModels::default(),
     };
+    let routing = agent::Routing::default().over(&space).over(&own);
     Ok(Task::ALL
         .into_iter()
         .map(|task| {
             let named = own.provider(task).or_else(|| space.provider(task));
+            let model = resolve(
+                named.or_else(|| stored(&before, task)),
+                task,
+                codex_connected,
+            );
             TaskModel {
                 task,
-                model: resolve(
-                    named.or_else(|| stored(&before, task)),
-                    task,
-                    codex_connected,
-                ),
+                model,
                 offers: connected.to_vec(),
+                name: (task == Task::Chat)
+                    .then(|| named_of(routing.route(task), model))
+                    .flatten(),
             }
         })
         .collect())
+}
+
+/// The model a route names when it is one of `model`'s own, not a word that only chooses the tool.
+fn named_of(route: &ModelRoute, model: Model) -> Option<String> {
+    let name = route.model.as_deref()?;
+    (name != agent::word(model) && agent::model_provider(name) == model).then(|| name.to_owned())
 }
 
 /// Moves the models chosen before the agent's settings kept them out of `.vivarium/space.json`, once:
@@ -249,7 +266,9 @@ pub(crate) fn text(
     }
     Ok(data
         .remove("text")
-        .and_then(|value| serde_json::from_value::<TextSettings>(value).ok())
+        .and_then(|value| {
+            serde_json::from_value::<TextSettings>(value).noted("settings", "text-unreadable")
+        })
         .filter(TextSettings::valid)
         .unwrap_or_default())
 }
@@ -356,7 +375,9 @@ pub(crate) fn layout(
     }
     Ok(data
         .remove("layout")
-        .and_then(|value| serde_json::from_value::<LayoutSettings>(value).ok())
+        .and_then(|value| {
+            serde_json::from_value::<LayoutSettings>(value).noted("settings", "layout-unreadable")
+        })
         .filter(LayoutSettings::valid)
         .unwrap_or_default())
 }
@@ -391,6 +412,52 @@ pub(crate) fn how_tos(
 }
 
 const HOW_TOS: &str = "seenHowTo";
+
+/// What a work remembers of its «Vistas»: whether the line stands open, which views it has had and whether the one notice of a
+/// view that appears was said.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct ViewsMemory {
+    pub(crate) open: bool,
+    pub(crate) told: bool,
+    pub(crate) seen: Vec<crate::views::ViewKind>,
+    /// Whether Descubrimientos was last looked at as «Recorrido».
+    pub(crate) route: bool,
+}
+
+const VIEWS: &str = "views";
+
+/// What the space keeps of the views of a work; nothing is written to read it.
+pub(crate) fn views_memory(root: &Path, work_id: &str) -> Result<Option<ViewsMemory>, EngineError> {
+    let data = store::review::space_file(&Directory::open(root)?, ".vivarium/space.json")?
+        .decode::<Map<String, Value>>()?
+        .unwrap_or_default();
+    Ok(data
+        .get(VIEWS)
+        .and_then(|works| works.get(work_id))
+        .and_then(|value| serde_json::from_value(value.clone()).ok()))
+}
+
+/// Keeps what a work remembers of its views, once the author did something that is worth remembering.
+pub(crate) fn keep_views_memory(
+    root: &Path,
+    store: &mut Store,
+    work_id: &str,
+    memory: &ViewsMemory,
+) -> Result<(), EngineError> {
+    let (_lock, mut file) = store::review::space_settings(root)?;
+    let mut data = file.decode::<Map<String, Value>>()?.unwrap_or_default();
+    let mut works = data
+        .get(VIEWS)
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
+    let kept = serde_json::to_value(memory).map_err(std::io::Error::other)?;
+    works.insert(work_id.to_owned(), kept);
+    data.insert(VIEWS.into(), Value::Object(works));
+    file.save(store, &data)?;
+    Ok(())
+}
 
 /// How many of the blocks the author inserted last the menu shows first.
 const RECENT_BLOCKS: usize = 2;
@@ -500,7 +567,10 @@ pub(crate) fn dictation(
     }
     Ok(data
         .remove("dictation")
-        .and_then(|value| serde_json::from_value::<DictationSettings>(value).ok())
+        .and_then(|value| {
+            serde_json::from_value::<DictationSettings>(value)
+                .noted("settings", "dictation-unreadable")
+        })
         .filter(DictationSettings::valid)
         .unwrap_or_default())
 }
@@ -538,6 +608,40 @@ mod tests {
 
     const AGENT: &str = ".vivarium/agent/settings.json";
     const SPACE: &str = ".vivarium/space.json";
+
+    #[test]
+    fn a_task_tells_the_model_it_names_when_it_is_the_tools_own() -> Tested {
+        let space = space()?;
+        put(
+            space.path(),
+            AGENT,
+            r#"{"version":1,"models":{"chat":"claude-opus-5-5","close":"gpt-5"}}"#,
+        )?;
+        let tasks = models(space.path(), &[Model::Claude, Model::Codex])?;
+        let name = |task| {
+            tasks
+                .iter()
+                .find(|choice| choice.task == task)
+                .and_then(|choice| choice.name.as_deref())
+        };
+        assert_eq!(name(Task::Chat), Some("claude-opus-5-5"));
+        assert_eq!(name(Task::Close), None, "only the chat tells it");
+        put(
+            space.path(),
+            AGENT,
+            r#"{"version":1,"models":{"chat":"gpt-5"}}"#,
+        )?;
+        let away = models(space.path(), &[Model::Claude])?;
+        assert!(away.iter().all(|choice| choice.name.is_none()));
+        put(
+            space.path(),
+            AGENT,
+            r#"{"version":1,"models":{"chat":"claude"}}"#,
+        )?;
+        let own = models(space.path(), &[Model::Claude])?;
+        assert!(own.iter().all(|choice| choice.name.is_none()));
+        Ok(())
+    }
 
     #[test]
     fn everything_goes_to_claude_except_consistency_when_codex_is_connected() -> Tested {

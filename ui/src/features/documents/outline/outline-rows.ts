@@ -5,6 +5,7 @@ import { groupTip, unitTip } from '../../../rules/outline-edit';
 import { capitalized, shapeOf, unitsDone } from '../../../rules/outline-views';
 import { Tip } from '../../../shared/tip';
 import { OutlineViewsStore } from '../../../state/outline-views.store';
+import { WorkStore } from '../../../state/work.store';
 import { gridColumns } from './outline-shared';
 
 /**
@@ -18,7 +19,14 @@ import { gridColumns } from './outline-shared';
   encapsulation: ViewEncapsulation.None,
   imports: [Tip],
   template: `
-    @if (part() === 'eves') {
+    @if (part() === 'knows') {
+      <div class="de-grid de-row de-knows" [style.grid-template-columns]="columns()">
+        <div class="de-lbl"><b>{{ copy.knows }}</b>{{ copy.knowsHint }}</div>
+        @for (station of outline().stations; track station.id) {
+          <button type="button" class="vv-plain de-known" (click)="open(station)">{{ station.summary }}</button>
+        }
+      </div>
+    } @else if (part() === 'eves') {
       @if (outline().eveType; as eve) {
         <div class="de-grid de-eves" [style.grid-template-columns]="columns()">
           <div class="de-lbl"><b>{{ eve.label }}</b>{{ outline().eveHint ?? '' }}</div>
@@ -42,7 +50,7 @@ import { gridColumns } from './outline-shared';
       }
     } @else {
       <div class="de-grid de-row de-units" [style.grid-template-columns]="columns()">
-        <div class="de-lbl"><b>{{ capital(outline().unitType.plural) }}</b>{{ done() }}</div>
+        <div class="de-lbl"><b>{{ capital(outline().unitType.plural) }}</b>{{ narrative() ? done() : '' }}</div>
         @for (column of unitColumns(); track column.station.id) {
           <div class="de-parts">
             @for (unit of column.units; track unit.id) {
@@ -57,7 +65,8 @@ import { gridColumns } from './outline-shared';
 export class OutlineRows {
   readonly workId = input.required<string>();
   readonly outline = input.required<OutlineView>();
-  readonly part = input.required<'groups' | 'eves' | 'units'>();
+  readonly part = input.required<'groups' | 'eves' | 'units' | 'knows'>();
+  protected readonly narrative = inject(WorkStore).narrative;
   protected readonly copy = es.outlineViews;
   private readonly views = inject(OutlineViewsStore);
   protected readonly columns = computed(() => gridColumns(this.outline()));

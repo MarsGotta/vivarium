@@ -14,6 +14,7 @@ import { es } from '../copy/es';
   template: `
     <aside class="vv-side" [attr.data-look]="look()" [attr.aria-label]="label() || copy.detail">
       <header>
+        @if (icon()) { <ki-icon class="kind" [name]="icon()" aria-hidden="true" /> }
         @if (initials()) { <span class="vv-ini" aria-hidden="true">{{ initials() }}</span> }
         <div class="title">
           @if (over()) { <p class="vv-meta">{{ over() }}</p> }
@@ -32,6 +33,7 @@ import { es } from '../copy/es';
 
     header { display: flex; align-items: flex-start; gap: var(--vv-s2); }
     .title { flex: 1; min-width: 0; }
+    .kind { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--vv-moss); }
 
     /* The detail of an entry of the Cuaderno is wider and closer set (Decisiones, Revisiones). */
     .vv-side[data-look='entry'] { flex-basis: 340px; padding: 22px 16px 22px 20px; gap: 0; }
@@ -53,6 +55,8 @@ export class Side {
   readonly label = input('');
   /** Whose it is, as initials in a circle before the name. */
   readonly initials = input('');
+  /** The icon of its kind, before the name. */
+  readonly icon = input('');
   /** Where it stands, under its name. */
   readonly state = input('');
   readonly stressed = input(false);

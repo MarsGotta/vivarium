@@ -1,4 +1,4 @@
-// E91: a result of the search that the roots' own view keeps is read in «Quién sabe qué», with the strip and its sentence.
+// E91: a result of the search that the roots' own view keeps is read in «Descubrimientos», with the strip and its sentence.
 import { KimenThemeProvider } from '@kimen/react-native/theme';
 import { tokens as icon } from '@kimen/react-native/theme/onmars/ki-icon';
 import type { ReactNode } from 'react';
@@ -8,7 +8,7 @@ import type { SearchResult } from '@engine/bindings';
 
 import { SearchContext } from '../src/lib/search-context';
 import type { SearchSession } from '../src/model/search';
-import { WhoKnowsScreen } from '../src/screens/WhoKnows';
+import { DiscoveriesScreen } from '../src/screens/Discoveries';
 import { openResult } from '../src/search/open';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 
@@ -26,6 +26,8 @@ jest.mock('../src/shell/bar', () => ({ WideBar: () => null }));
 jest.mock('../src/shell/wide', () => ({ Detail: ({ children }: { children: ReactNode }) => children }));
 jest.mock('../src/shell/phone', () => ({ NavBar: () => null, PhoneScreen: ({ children }: { children: ReactNode }) => children }));
 jest.mock('../src/screens/Roots', () => ({ openRoot: jest.fn() }));
+jest.mock('../src/screens/NewRoot', () => ({ NewRoot: () => null }));
+jest.mock('../src/screens/RootChat', () => ({ RootChat: () => null }));
 
 /** A sentence of a note that the view of the roots keeps, under a kind the code does not know. */
 const result = {
@@ -53,7 +55,7 @@ function draw(trip: SearchResult | null): renderer.ReactTestRenderer {
       void (tree = renderer.create(
         <KimenThemeProvider theme={selectVivariumTheme} groups={[icon].map(vivariumGroup)}>
           <SearchContext.Provider value={session}>
-            <WhoKnowsScreen />
+            <DiscoveriesScreen />
           </SearchContext.Provider>
         </KimenThemeProvider>,
       )),
@@ -61,7 +63,7 @@ function draw(trip: SearchResult | null): renderer.ReactTestRenderer {
   return tree;
 }
 
-it('opens «Quién sabe qué» for an entry its view keeps, and the Cuaderno’s own page for any other note (E91)', () => {
+it('opens «Descubrimientos» for an entry its view keeps, and the Cuaderno’s own page for any other note (E91)', () => {
   const where = { work: 'mareas', view: null, partOfConversation: () => null };
   openResult(result, where);
   expect(mockNavigate).toHaveBeenLastCalledWith({ pathname: '/quien-sabe', params: { work: 'mareas' } });

@@ -58,22 +58,6 @@
   margin: 10px 0 0;
 }
 
-.together-members {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--vv-s2);
-}
-
-.together-empty {
-  border-top: 1px solid var(--vv-line);
-  padding-top: var(--vv-mention-gap);
-}
-
-.together-empty p {
-  margin: 0;
-  color: var(--vv-ink-2);
-}
-
 .pr-tl {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
@@ -125,6 +109,7 @@
 }
 
 .scene-end {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
@@ -149,4 +134,17 @@
 .root-together vv-presence-check {
   display: block;
   margin-top: 16px;
+}
+
+/* The scene's detail button stays out of sight until the row is pointed at or reached: the board's row ends with its state. */
+.scene-detail-toggle {
+  position: absolute;
+  left: calc(100% + 4px);
+  opacity: 0;
+}
+
+.pr-scene:hover .scene-detail-toggle,
+.scene-detail-toggle:focus-within,
+.scene-detail-toggle[aria-expanded="true"] {
+  opacity: 1;
 }

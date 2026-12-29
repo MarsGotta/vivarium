@@ -7,7 +7,8 @@ use std::{
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::{Engine, State, lock};
+use super::{Engine, State, lock, note_launch};
+use crate::trouble_log::{Heeded, Level, Line, note};
 use crate::{
     EngineError, SpaceStatus, WorkSummary, migration,
     space::{self, Launch},
@@ -88,12 +89,14 @@ impl Engine {
         {
             if selection.folder.is_dir() {
                 state.launch = Launch::Space(selection.folder.clone());
+                note_launch(&state.launch);
                 state.library.known.clone_from(&selection.works);
                 state.library.listed = selection.listed || !selection.works.is_empty();
                 state.library.selected = Some(selection);
             } else {
                 // The saved folder was deleted or moved: forget it so the author chooses again.
-                let _ = fs::remove_file(&settings);
+                note(Level::Warn, Line::new("space", "refused").code("missing"));
+                fs::remove_file(&settings).noted("space", "forget-folder");
             }
         }
     }
@@ -222,6 +225,30 @@ impl Engine {
         state.library.selected = Some(selection);
         state.launch = Launch::Space(root.clone());
         Ok(self.library_status(&mut state, &root))
+    }
+
+    /// Opens a space brought or moved to `root`, as the one the app opens on from now.
+    pub(super) fn adopt_space(&self, root: &Path) -> Result<(), EngineError> {
+        let settings = lock(&self.state).library.settings.clone();
+        let root = existing_directory(&root.to_string_lossy())?;
+        self.open_space(&root);
+        let mut state = lock(&self.state);
+        state.library.settings = settings;
+        let selection = Selection {
+            folder: root.clone(),
+            name: space::folder_name(&root),
+            works: BTreeMap::new(),
+            listed: false,
+            versions_declined: false,
+        };
+        state.library.save(&selection)?;
+        state.library.selected = Some(selection);
+        Ok(())
+    }
+
+    /// Puts a tree that came back in the library.
+    pub(super) fn adopt_tree(&self, folder: &str) {
+        lock(&self.state).library.adopt(folder);
     }
 
     /// Starts keeping versions of the space, once the author allowed it.

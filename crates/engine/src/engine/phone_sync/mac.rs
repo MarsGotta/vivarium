@@ -1,6 +1,7 @@
 //! The Mac's side of a sync once it holds every file the phone named: it decides everything first (`deciding.rs`), notes what it is
 //! about to do, does it one file at a time, records it in the history and tells the phone what it holds now.
 
+use crate::trouble_log::Heeded;
 use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -204,6 +205,7 @@ impl Taking<'_> {
             renames: &self.renames,
             mac: &self.mac,
             listing: &self.listing,
+            snapshots: &self.begin.snapshots,
             behind: &self.behind,
         }
     }
@@ -314,7 +316,9 @@ impl Taking<'_> {
         // Read before they change place: the history lists each at its old name and at its new one.
         let carried = self.texts_below(was);
         let done = self.engine.take_to(self.space, was, now);
-        let _ = self.ledger.note(number, done.is_ok());
+        self.ledger
+            .note(number, done.is_ok())
+            .noted("sync", "ledger-not-noted");
         if let Err(not_done) = done {
             self.cannot_move(was, now, not_done.reason());
             return Ok(());
@@ -499,7 +503,9 @@ impl Taking<'_> {
                 stop::here(self.space);
                 done = self.step(&planned, doing);
             }
-            let _ = self.ledger.note(*number, done.is_ok());
+            self.ledger
+                .note(*number, done.is_ok())
+                .noted("sync", "ledger-not-noted");
             *number += 1;
             if done.is_ok() {
                 self.merged.agreed.extend(planned.agreed);
@@ -641,7 +647,7 @@ impl Taking<'_> {
             // The files are written and noted: the phone asks what was taken, and the next sync records it.
             self.merged.commit = store::record_intake(self.root, history, &intake).ok_or("busy")?;
         }
-        let _ = self.ledger.recorded();
+        self.ledger.recorded().noted("sync", "ledger-not-noted");
         self.merged.files = self
             .mac
             .into_iter()

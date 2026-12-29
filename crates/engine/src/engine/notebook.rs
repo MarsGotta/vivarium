@@ -320,7 +320,7 @@ fn ledger(engine: &Engine, work: &Directory, nodes: &[tree::Node]) -> Vec<Ledger
     let mut rows: Vec<LedgerRow> = roots::root_sources(work)
         .into_iter()
         .filter_map(|root| {
-            let source = vivarium_core::split(&root.source);
+            let source = vivarium_core::split(root.seen());
             let header = vivarium_core::RootHeader::read(source.front)?;
             // A suspicion is not knowing.
             let knows: Vec<LedgerKnows> = knowers::entries(&header, &config.knowledge)
@@ -346,8 +346,8 @@ fn ledger(engine: &Engine, work: &Directory, nodes: &[tree::Node]) -> Vec<Ledger
                 .text("type")
                 .is_some_and(|kind| kinds.contains(&kind));
             (about || !knows.is_empty() || !unaware.is_empty()).then_some(LedgerRow {
-                id: root.id,
-                name: root.name,
+                id: root.id.clone(),
+                name: root.name.clone(),
                 knows,
                 unaware,
             })

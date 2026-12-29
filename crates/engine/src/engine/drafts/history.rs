@@ -82,7 +82,8 @@ impl Anchor {
                 .byte_at(cursor.offset as usize)
                 .ok_or_else(unsafe_placement)?;
         }
-        if matches!(block.kind, BlockKind::Fixed { .. }) && cursor.offset != 0 {
+        // A scene break has no words to be in: before it, or 1 for after it.
+        if matches!(block.kind, BlockKind::Fixed { .. }) && cursor.offset > 1 {
             return Err(unsafe_placement());
         }
         anchor.index = Some(index);

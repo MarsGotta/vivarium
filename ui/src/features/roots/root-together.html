@@ -3,7 +3,7 @@
   @if (together.parts.length) {
     <section class="root-together">
       <h2 class="together-heading">{{ copy.strip }}<span class="vv-meta">{{ summary() }}</span></h2>
-      <div class="pr-tl" role="img" [attr.aria-label]="copy.stripLabel" [style.grid-template-columns]="columns()">
+      <div class="pr-tl" role="img" [attr.aria-label]="stripLabel()" [style.grid-template-columns]="columns()">
         @for (episode of episodes(); track episode.id) {
           <div class="pr-ep">
             <b>{{ episode.label }}</b>
@@ -28,24 +28,15 @@
       </p>
       @if (all()) {
         <vv-together-list [data]="together" (opened)="open($event)" (said)="said($event.part, $event.scene, $event.choice)" />
+        @if (scope(); as presence) {
+          <vv-presence-check [scope]="presence" (accepted)="reload()" />
+        }
       }
       <span class="vv-meta" role="status">{{ failedText() }}</span>
-      @if (scope(); as presence) {
-        <vv-presence-check [scope]="presence" (accepted)="reload()" />
-      }
     </section>
   } @else {
-    <section class="root-together together-empty">
-      <h2>{{ copy.title }}</h2>
-      <p>{{ empty() }}</p>
-      <div class="together-members">
-        @for (member of together.members; track member.id) {
-          <ki-button variant="secondary" size="sm" (click)="openMember(member.id)">{{ memberLabel(member.name) }}</ki-button>
-        }
-      </div>
-      @if (scope(); as presence) {
-        <vv-presence-check [scope]="presence" (accepted)="reload()" />
-      }
+    <section class="root-together">
+      <p class="vv-meta">{{ copy.neverMet }}</p>
     </section>
   }
 } @else {

@@ -16,7 +16,7 @@ pub(crate) fn texts(node: &Node) -> Vec<&Text> {
 
 fn collect<'a>(node: &'a Node, out: &mut Vec<&'a Text>) {
     match node {
-        Node::Paragraph(text) | Node::Heading { text, .. } => out.push(text),
+        Node::Paragraph(text) | Node::Verse(text) | Node::Heading { text, .. } => out.push(text),
         Node::List(List { items, .. }) => {
             for item in items {
                 item.content.iter().for_each(|child| collect(child, out));
@@ -46,7 +46,7 @@ pub(crate) fn texts_mut(node: &mut Node) -> Vec<&mut Text> {
 
 fn collect_mut<'a>(node: &'a mut Node, out: &mut Vec<&'a mut Text>) {
     match node {
-        Node::Paragraph(text) | Node::Heading { text, .. } => out.push(text),
+        Node::Paragraph(text) | Node::Verse(text) | Node::Heading { text, .. } => out.push(text),
         Node::List(List { items, .. }) => {
             for item in items {
                 item.content

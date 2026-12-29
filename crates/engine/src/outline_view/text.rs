@@ -36,6 +36,19 @@ pub(crate) struct OutlineInput<'a> {
     pub(crate) zeed_premise: Option<String>,
 }
 
+/// The word a kit with a work in installments has for what is out; where the work comes out together it is approved.
+const OUT_STATE: &str = "publicado";
+const APPROVED_STATE: &str = "aprobado";
+
+/// The kit's three state words, the first as the work's release says it.
+fn states(words: &[String], together: bool) -> Vec<String> {
+    let said = |word: &String| match word.as_str() {
+        OUT_STATE if together => APPROVED_STATE.to_owned(),
+        _ => word.clone(),
+    };
+    words.iter().map(said).collect()
+}
+
 /// The outline's text and the tree, read once.
 struct Reading {
     tree: Tree,
@@ -444,6 +457,10 @@ fn unit_view(ctx: &Ctx<'_>, unit: usize, groups: &[usize], eve: bool) -> Outline
         roots: roots(ctx, named),
         current: tree.resume == Some(unit),
         movable: crate::tree::movable(&tree.nodes, unit),
+        reading_minutes: tree.bodies[unit]
+            .as_deref()
+            .filter(|body| !body.trim().is_empty())
+            .map(|body| crate::engine::reading_minutes(&Document::parse(body.to_owned()))),
     }
 }
 
@@ -513,7 +530,7 @@ fn view(
         eve_hint: input.config.eve_hint.clone(),
         axis_hint: input.config.axis_hint.clone(),
         lines_label: input.config.lines.clone(),
-        states: input.config.states.to_vec(),
+        states: states(&input.config.states, reading.tree.together),
         kept_label: input
             .words
             .kept_for_end

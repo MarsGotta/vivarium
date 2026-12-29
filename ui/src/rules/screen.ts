@@ -5,7 +5,7 @@ import type { ChatScreen } from '../engine/bindings';
 /** The views that take the centre of the window, as the workspace names them. */
 export type CentreView = 'map' | 'timeline' | 'canon' | 'knowledge' | 'calendar' | 'metrics-roots' | 'metrics-craft';
 /** The author's own pages: Tu voz, Preferencias, Topes and the practice guide. */
-export type AuthorPage = 'voice' | 'preferences' | 'caps' | 'practice';
+export type AuthorPage = 'voice' | 'preferences' | 'caps' | 'practice' | 'cloud';
 
 /** Where she is, as the workspace knows it. */
 export interface Place {
@@ -28,7 +28,7 @@ export interface EditorWords {
   near: string | null;
 }
 
-const PAGES: Record<AuthorPage, string> = { voice: 'voz', preferences: 'preferencias', caps: 'topes', practice: 'guia-de-practica' };
+const PAGES: Record<AuthorPage, string> = { voice: 'voz', preferences: 'preferencias', caps: 'topes', practice: 'guia-de-practica', cloud: 'copia-en-la-nube' };
 const VIEWS: Record<CentreView, string> = {
   map: 'mapa', timeline: 'cronologia', canon: 'canon', knowledge: 'quien-sabe', calendar: 'calendario',
   'metrics-roots': 'metricas', 'metrics-craft': 'metricas-de-escritura',

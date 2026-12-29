@@ -1,5 +1,6 @@
-//! What the author redid in a published part, kept in the notebook as it happens: one entry for each
-//! passage, with how it read and how it reads now, under the day. The reason is the entry's own text,
+//! What the author redid in a published part, kept in the notebook as it happens, or as the work is
+//! published again when it comes out whole: one entry for each passage, with how it read and how it
+//! reads now, under the day. The reason is the entry's own text,
 //! written by the author when she likes and never by Vivarium.
 
 use std::path::{Path, PathBuf};
@@ -69,6 +70,22 @@ pub(crate) fn record(
         }
     }
     Ok(())
+}
+
+/// Notes every passage of a text that is being published again with other words. Nothing written
+/// before is touched.
+///
+/// # Errors
+/// When the notebook cannot be written.
+pub(crate) fn note(
+    store: &mut Store,
+    work: &Directory,
+    keys: &DecisionsConfig,
+    redone: &Redone<'_>,
+) -> Result<(), EngineError> {
+    rewritten_passages(redone.from, redone.to)
+        .iter()
+        .try_for_each(|passage| write(store, work, keys, redone, passage))
 }
 
 fn update(

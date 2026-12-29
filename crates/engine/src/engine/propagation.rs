@@ -74,9 +74,10 @@ impl Engine {
             return Ok(None);
         };
         let (send, receive) = mpsc::channel();
-        let run = self.propagation_run(&work, &report, config, audit, send);
         let model = self.model_for_work(Task::Close, &work)?;
-        let agent = self.agent_for(model, &work);
+        let note = self.task_note(&work, "propagation", decision_id);
+        let agent = self.agent_for(model, &work).noting(note);
+        let run = self.propagation_run((&work, agent.ran()), &report, config, audit, send);
         server.close = Some(ai::propagate::start(vivarium, agent, run)?);
         Ok(Some(receive))
     }
@@ -129,7 +130,7 @@ impl Engine {
     /// What the run is given: the decision, the places it may read and how to keep what it proposes.
     fn propagation_run(
         &self,
-        work: &store::Directory,
+        (work, ran): (&store::Directory, ai::Ran),
         report: &DecisionReport,
         config: DecisionsConfig,
         audit: Arc<store::ReviewIntegrity>,
@@ -145,8 +146,9 @@ impl Engine {
                 .collect(),
             prompt: prompt(report),
             write: self.propagation_writer(work, &id, config),
-            voice: self.close_voice_writer(work, id.clone()),
+            voice: self.close_voice_writer(work, id.clone(), ran),
             read_voice: self.close_voice_reader(work.path()),
+            withdraw: self.withdrawer(&id, Some(FOLDER)),
             complete: self.propagation_completion(work.clone(), id.clone()),
             decision: id,
             audit,

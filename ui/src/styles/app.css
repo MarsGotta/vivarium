@@ -189,6 +189,10 @@ vv-root {
 /* Emphasis inside what is already in italics stands upright. */
 .vv-prose blockquote em { font-style: normal; }
 .vv-prose blockquote > :last-child { margin-bottom: 0; }
+/* Where a quote came from (board EstadosVistas «Una cita con su fuente»): small and quiet under it. */
+.vv-prose blockquote > p:last-child:has(> a[href*="material/"]:only-child, > a[href*="canon/"]:only-child) { font-family: var(--vv-font-ui); font-size: var(--vv-text-sm); font-style: normal; }
+.vv-prose blockquote > p:last-child > a[href*="material/"]:only-child,
+.vv-prose blockquote > p:last-child > a[href*="canon/"]:only-child { color: var(--vv-ink-3); text-decoration: none; }
 
 /* A notice: a line that must not be missed, on moss (InsertarBloques «Desplegable y aviso»). */
 .vv-prose blockquote[data-notice] {
@@ -297,6 +301,15 @@ vv-root {
   font-size: calc(12px * var(--vv-text-scale, 1));
   line-height: calc(16px * var(--vv-text-scale, 1));
 }
+
+.vv-prose .vv-work.vv-only-me {
+  grid-template-columns: auto minmax(0, 1fr);
+  border-style: dashed;
+  background: transparent;
+}
+
+.vv-prose .vv-only-me::before { justify-self: start; }
+.vv-prose .vv-only-me::after { justify-self: start; }
 
 .vv-prose table {
   border-collapse: collapse;
@@ -794,4 +807,11 @@ vv-caps .content {
   --vv-text-md: calc(15px * var(--vv-text-scale, 1));
   --vv-text-lg: calc(17px * var(--vv-text-scale, 1));
   font-size: var(--vv-text-ui);
+}
+
+/* Verse: a line of its own for each verse, and one too wide folds with an indent. */
+.vv-prose p.vv-stanza,
+.vv-prose.vv-verse p {
+  white-space: pre-wrap;
+  text-indent: 2em hanging each-line;
 }
