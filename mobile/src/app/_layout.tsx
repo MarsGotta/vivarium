@@ -1,8 +1,3 @@
-import { Literata_400Regular } from '@expo-google-fonts/literata/400Regular';
-import { Literata_500Medium } from '@expo-google-fonts/literata/500Medium';
-import { Literata_600SemiBold } from '@expo-google-fonts/literata/600SemiBold';
-import { Literata_400Regular_Italic } from '@expo-google-fonts/literata/400Regular_Italic';
-import { Literata_500Medium_Italic } from '@expo-google-fonts/literata/500Medium_Italic';
 import '@kimen/react-native/locales/es';
 import { setLocale } from '@kimen/react-native/locale';
 import { KimenThemeProvider } from '@kimen/react-native/theme';
@@ -26,13 +21,14 @@ import { SpaceProvider } from '../lib/space-context';
 import { SyncProvider } from '../lib/sync-context';
 import { HeldNotesWriter } from '../notes/use-notes';
 import { ConflictSheet } from '../screens/ConflictSheet';
+import { PROSE_FACES } from '../theme/faces';
 import { paletteFor, useScheme } from '../theme/palette';
 import { selectVivariumTheme, vivariumGroup } from '../theme/vivarium-theme';
 
 setLocale('es');
 
 export default function Layout() {
-  const [loaded] = useFonts({ Literata_400Regular, Literata_500Medium, Literata_600SemiBold, Literata_400Regular_Italic, Literata_500Medium_Italic });
+  const [loaded] = useFonts(PROSE_FACES);
   const scheme = useScheme();
   // iOS asks each screen for the colour of its bar, and a screen left to itself follows the system, not the theme she chose.
   const bar = scheme === 'dark' ? 'light' : 'dark';

@@ -54,6 +54,25 @@ pub(crate) fn keep(
     file.save(store, &data).map_err(EngineError::from)
 }
 
+/// The file a kept pre-image is of.
+pub(crate) fn target(work: &Directory, id: &str) -> Result<String, EngineError> {
+    file(work, id)?
+        .decode::<PreImage>()?
+        .map(|data| data.target)
+        .ok_or_else(|| EngineError::NotFound(id.to_owned()))
+}
+
+/// The file a kept pre-image is of, while the file still holds exactly what the acceptance wrote.
+pub(crate) fn stands(work: &Directory, id: &str) -> Option<String> {
+    let data = file(work, id)
+        .ok()?
+        .decode::<PreImage>()
+        .ok()?
+        .filter(|data| !data.used)?;
+    let current = work.read(Path::new(&data.target)).ok()?;
+    (store::hash(&current) == data.after).then_some(data.target)
+}
+
 /// Puts the pre-image back, only when the file still holds exactly what the acceptance wrote.
 /// Returns the file's work-relative path.
 pub(crate) fn restore(

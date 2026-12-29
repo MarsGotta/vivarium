@@ -12,6 +12,7 @@ use super::facts::branch_facts;
 use super::{Ctx, clip, state};
 use crate::agent::Layers;
 use crate::ai::tools::can_read;
+use crate::comments::is_private_note;
 use crate::engine::{Engine, discoveries_of};
 use crate::roots::{self, RootNames};
 use crate::{language, style, tree};
@@ -90,9 +91,8 @@ pub(super) fn comments(ctx: &Ctx<'_>, asked: &Comments) -> Result<Value, String>
     }
     let leaves = state::sidecar(ctx, branch, "leaves");
     let all = leaves["comments"].as_array().cloned().unwrap_or_default();
-    let (notes, shown): (Vec<&Value>, Vec<&Value>) = all.iter().partition(|one| is_note(one));
-    let shown: Vec<Value> = shown
-        .into_iter()
+    let shown: Vec<Value> = all
+        .iter()
         .filter(|one| {
             one["root"]
                 .as_str()
@@ -100,19 +100,11 @@ pub(super) fn comments(ctx: &Ctx<'_>, asked: &Comments) -> Result<Value, String>
         })
         .map(comment)
         .collect();
-    Ok(json!({
-        "branch": branch, "comments": shown,
-        "privateNotesNotShown": notes.len(),
-    }))
+    Ok(json!({ "branch": branch, "comments": shown }))
 }
 
-/// A note she keeps for herself on a passage: hers, of taste, and never answered.
-fn is_note(comment: &Value) -> bool {
-    comment["author"] == "author"
-        && comment["label"] == "gusto"
-        && comment["proposal"].is_null()
-        && comment["thread"].as_array().is_none_or(Vec::is_empty)
-}
+/// What a note says of itself to whoever reads it.
+pub(super) const FOR_HERSELF: &str = "a note the author keeps for herself: it waits for no answer";
 
 fn comment(comment: &Value) -> Value {
     let mut told = json!({
@@ -120,6 +112,12 @@ fn comment(comment: &Value) -> Value {
         "label": comment["label"], "quote": comment["quote"], "says": comment["rationale"],
         "made": comment["createdAt"],
     });
+    if is_private_note(comment) {
+        told["forHerself"] = json!(FOR_HERSELF);
+        if comment["status"] == "open" {
+            told["status"] = json!("note");
+        }
+    }
     for (from, to) in [("proposal", "proposes"), ("reason", "declinedBecause")] {
         if !comment[from].is_null() {
             told[to] = comment[from].clone();

@@ -4,7 +4,7 @@ import { KiButton, KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { SearchArea, SearchGroup, SearchResult } from '../../engine/bindings';
 import { type Piece, listKey, piecesOf } from '../../rules/search';
-import { type Face, type FaceWork, faceOf } from '../../rules/search-faces';
+import { type Face, type FaceWork, areaName, faceOf } from '../../rules/search-faces';
 import { SearchStore } from '../../state/search.store';
 import { WorkStore } from '../../state/work.store';
 
@@ -65,7 +65,7 @@ export class SearchResults {
         const groups = area.groups.map((group) => this.group(area.area, group));
         const key = listKey(area.area, null);
         return {
-          area: area.area, name: this.copy.areas[area.area], count: area.count,
+          area: area.area, name: areaName(area.area, this.work().materialName), count: area.count,
           headed: filter === null || groups.length === 0,
           order: groups.length && filter === 'branches' ? this.order() : null,
           groups, rows: groups.length ? [] : this.rows(key), rest: groups.length ? 0 : this.store.restOf(key, area.count),

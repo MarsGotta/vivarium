@@ -6,7 +6,7 @@ import { es, fill } from '@ui/copy/es';
 import { isMaterial, pathOfDocument, staysWords, usedWords } from '@ui/rules/material';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
-import { Clipboard, Text, View, useWindowDimensions } from 'react-native';
+import { Clipboard, Pressable, Text, View, useWindowDimensions } from 'react-native';
 
 import { type Kept, keptRecordings } from '../lib/recordings';
 import { useLaunchStep } from '../lib/launch-step';
@@ -15,13 +15,14 @@ import { leaveQuote, useOpenPart } from '../lib/quote';
 import { useEngine } from '../lib/use-fresh';
 import { useCatalogue, useReads } from '../lib/use-roots';
 import { tabs } from '../model/copy';
-import { shellFor } from '../model/layout';
+import { shellFor, twoColumns } from '../model/layout';
 import { listFoot, materialList, quoteOf } from '../model/material';
 import { materialRows } from '../model/record-copy';
 import { attempt, readCanonDocument, readCanonDocuments } from '../model/roots-reads';
 import { Addition, AdditionLine } from '../review/addition';
 import { useAddition } from '../review/use-addition';
 import type { ReviewPorts } from '../review/use-review';
+import { useSide } from '../shell/side';
 import { usePalette } from '../theme/palette';
 import { ActionMenu } from '../ui/action-menu';
 import { useOpenSearch } from '../search/magnifier';
@@ -193,7 +194,7 @@ function RemovedNotice({ removal }: { removal: ReturnType<typeof useRemoval> }) 
 function useMaterial() {
   const reads = useReads();
   const { space, current } = useSpace();
-  const { work, doc } = useLocalSearchParams<{ work?: string; doc?: string }>();
+  const { work, doc, line } = useLocalSearchParams<{ work?: string; doc?: string; line?: string }>();
   const id = work ?? current?.id ?? '';
   const documents = useEngine(() => (reads && id ? (attempt(() => readCanonDocuments(reads, id)) ?? []) : []), [reads, id]);
   const [chosen, choose] = useState<string | null>(doc ?? null);
@@ -202,7 +203,9 @@ function useMaterial() {
   const thing = open && isMaterial(open.id) ? open : null;
   const view = useEngine(() => (reads && thing ? attempt(() => readCanonDocument(reads, id, thing.id)) : null), [reads, id, thing?.id]);
   const uses = useEngine(() => (space && thing ? (attempt(() => JSON.parse(space.materialUsage(id, thing.id)) as MaterialUse[]) ?? []) : []), [space, id, thing?.id]);
-  return { id, documents, open, thing, view, uses, choose };
+  // The line a result of the search took her to, in the thing it named.
+  const found = line && thing?.id === doc ? line : null;
+  return { id, documents, open, thing, view, uses, choose, found };
 }
 
 /** The recordings of this work left unsaved, offered until they are kept or discarded; `open` asks again after adding. */
@@ -236,9 +239,9 @@ function Over({ adding, onAdded, lines, removal, thing, uses, menu }: { adding: 
   );
 }
 
-/** The list beside what she reads on the iPad; one or the other on the iPhone. */
-function Body({ wide, beside, list, reading, used }: { wide: boolean; beside: boolean; list: ReactNode; reading: ReactNode; used: ReactNode }) {
-  if (!wide) return reading ? [reading, used] : list;
+/** The list beside what she reads on the iPad; one or the other on the iPhone, and where the iPad held upright has no room for both. */
+function Body({ columns, beside, list, reading, used, back }: { columns: boolean; beside: boolean; list: ReactNode; reading: ReactNode; used: ReactNode; back: ReactNode }) {
+  if (!columns) return reading ? [back, reading, used] : list;
   return (
     <View style={{ flexDirection: 'row', gap: 24 }}>
       <View style={{ width: 260 }}>{list}</View>
@@ -251,13 +254,13 @@ function Body({ wide, beside, list, reading, used }: { wide: boolean; beside: bo
 }
 
 /** What she reads and where it is used, when a thing is chosen. */
-function panes(work: string, thing: CanonDocument | null, view: CanonDocumentView | null, uses: readonly MaterialUse[], lines: ReturnType<typeof useLineActions>, wide: boolean) {
+function panes(work: string, thing: CanonDocument | null, view: CanonDocumentView | null, uses: readonly MaterialUse[], lines: ReturnType<typeof useLineActions>, wide: boolean, found: string | null) {
   if (!thing) return { reading: null, used: null };
-  const chosen = lines.pressed?.line.id ?? null;
+  const chosen = lines.pressed?.line.id ?? found;
   return {
     reading: view ? (
       <View key="reading">
-        <Reader work={work} view={view} titled={wide} chosen={chosen} onLine={lines.press} />
+        <Reader work={work} view={view} titled={wide} chosen={chosen} found={found} onLine={lines.press} />
         {wide && lines.pressed ? <View style={{ marginTop: 10 }}><LineActions lines={lines} /></View> : null}
       </View>
     ) : null,
@@ -265,14 +268,14 @@ function panes(work: string, thing: CanonDocument | null, view: CanonDocumentVie
   };
 }
 
-/** The bar: the search when there is something to search, «+» over the list and «⋯» over a thing; the iPad has both. */
+/** The bar: the search when there is something to search, «+» over the list and «⋯» over a thing; the iPad has both, and its search is among its places. */
 function useBar(viewName: string, has: boolean, thing: CanonDocument | null, wide: boolean, onAdd: () => void) {
   const search = useOpenSearch();
   const [at, setAt] = useState<Spot | null>(null);
   const { width } = useWindowDimensions();
   const reading = thing !== null;
   const actions: PageAction[] = [
-    ...(has ? [{ label: es.search.heading, icon: 'search', onPress: () => search({ label: viewName, pathname: '/canon' }), testID: 'material-search' }] : []),
+    ...(has && !wide ? [{ label: es.search.heading, icon: 'search', onPress: () => search({ label: viewName, pathname: '/canon' }), testID: 'material-search' }] : []),
     ...(wide || !reading ? [{ label: words.add, icon: 'plus', onPress: onAdd, testID: 'material-add-button' }] : []),
     ...(reading ? [{ label: materialRows.more, icon: 'ellipsis', onPress: () => setAt({ x: width - 16, y: 96 }), testID: 'material-more' }] : []),
   ];
@@ -284,34 +287,47 @@ function wayBack(inThing: boolean, viewName: string, toList: () => void) {
   return inThing ? { label: viewName, onPress: toList } : { label: tabs.ramas, onPress: () => router.back() };
 }
 
+/** The way back to the list over what she reads, where the iPad's bar has none. */
+function ToList({ label, onPress }: { label: string; onPress: () => void }) {
+  const p = usePalette();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} testID="material-to-list" style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', marginLeft: -6 }}>
+      <Icon name="chevron-left" size={20} color={p.moss} />
+      <Text numberOfLines={1} style={{ fontSize: 15, color: p.moss }}>{label}</Text>
+    </Pressable>
+  );
+}
+
 export function MaterialScreen() {
   const { width } = useWindowDimensions();
   const wide = shellFor(width) === 'sidebar';
   const viewName = useWorkViews().views?.materialName || words.viewName;
-  const { id, documents, open, thing, view, uses, choose } = useMaterial();
+  const { id, documents, open, thing, view, uses, choose, found } = useMaterial();
   const [adding, setAdding] = useState<boolean | Kept>(false);
   const { kept, read } = useKept(id, adding !== false);
   useLaunchStep('add', () => setAdding(true));
   const lines = useLineActions(id, view);
   const removal = useRemoval(id, thing, uses, () => choose(null));
-  if (open && !thing) return <CanonScreen key={open.id} only={open.id} onBack={() => choose(null)} />;
-  const { reading, used } = panes(id, thing, view, uses, lines, wide);
   const bar = useBar(viewName, documents.length > 0, thing, wide, () => setAdding(true));
   // Beside the list the column of «Dónde la usas» needs an iPad lying down; upright it goes under the text.
   const beside = wide && width >= 1100;
+  const columns = twoColumns(width, useSide().shown) && wide;
+  if (open && !thing) return <CanonScreen key={open.id} only={open.id} onBack={() => choose(null)} />;
+  const { reading, used } = panes(id, thing, view, uses, lines, wide, found);
   return (
     <Page
       testID="material"
       title={!wide && thing ? thing.title : viewName}
       back={wayBack(!wide && thing !== null, viewName, () => choose(null))}
       actions={bar.actions}
+      searched={(result) => result.place.area === 'material' && result.place.documentId === thing?.id}
       max={wide ? 1180 : 700}
       panel={beside && used ? <View style={{ width: 300, padding: 16 }}>{used}</View> : null}
       over={<Over adding={adding} onAdded={() => setAdding(false)} lines={lines} removal={removal} thing={thing} uses={uses} menu={bar.menu} />}
     >
       <RemovedNotice removal={removal} />
       {kept.map((one) => <KeptRecording key={one.sound} kept={one} onKeep={() => setAdding(one)} onGone={read} />)}
-      <Body wide={wide} beside={beside} list={<List work={id} documents={documents} viewName={viewName} chosen={thing?.id ?? null} onPick={choose} onAdd={() => setAdding(true)} />} reading={reading} used={used} />
+      <Body columns={columns} beside={beside} back={wide ? <ToList key="back" label={viewName} onPress={() => choose(null)} /> : null} list={<List work={id} documents={documents} viewName={viewName} chosen={thing?.id ?? null} onPick={choose} onAdd={() => setAdding(true)} />} reading={reading} used={used} />
     </Page>
   );
 }

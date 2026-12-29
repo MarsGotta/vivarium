@@ -193,6 +193,10 @@ export class RootSession {
     return this.act(() => done(this.space.addRootAlias(this.work, this.root, alias)));
   }
 
+  removeAlias(alias: string): boolean {
+    return this.act(() => done(this.space.removeRootAlias(this.work, this.root, alias)));
+  }
+
   rename(base: string, name: string): boolean {
     return this.act(() => done(this.space.renameRoot(this.work, this.root, base, name)));
   }

@@ -197,7 +197,7 @@ pub struct Discoveries {
 }
 
 /// One change a view makes to the «Quién lo sabe» of a root. `who` is a person's id.
-#[derive(Debug, Clone, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",

@@ -14,7 +14,6 @@ use vivarium_core::{
 };
 
 use crate::engine::lock;
-use crate::roots;
 use crate::store::{Directory, hash};
 
 /// How the refusal of a first attempt starts: it is no failure of the run, which may send it again.
@@ -167,11 +166,12 @@ pub(super) fn warned(rationale: &str, warning: Option<String>) -> String {
 /// The retired phrases only: what a document that is not prose of a part is held to.
 pub(super) fn decided(work: &Directory, kit: &Kit) -> Rules {
     let decisions = crate::kit::decisions(kit).map_or_else(Vec::new, |config| {
+        let kept = crate::decisions::kept_entries(work, &config);
         crate::decisions::plot_decisions(work, &config)
             .into_iter()
             .filter(|found| !found.retired && !found.retired_phrases.is_empty())
             .map(|found| {
-                let kept_back = roots::kept_from_team(work, &found.id);
+                let kept_back = kept.contains(&found.id);
                 ((!kept_back).then_some(found.name), found.retired_phrases)
             })
             .collect()
@@ -335,6 +335,24 @@ mod tests {
 
     fn said(before: &str, after: &str) -> String {
         rules().added(before, after).warning().unwrap_or_default()
+    }
+
+    #[test]
+    fn a_decision_marked_to_stay_is_watched_without_its_name()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let folder = tempfile::tempdir()?;
+        std::fs::create_dir_all(folder.path().join("notebook/decisions"))?;
+        std::fs::write(
+            folder.path().join("notebook/decisions/pozo.md"),
+            "---\ntype: Decision\ntitle: El pozo calla\nx-vivarium-context: never\n\
+             x-vivarium-retired-phrases:\n  - el pozo cantaba\n---\nYa no.\n",
+        )?;
+        let kit = crate::kit::kit_data("long-form-narrative").ok_or("no kit")?;
+        let work = Directory::open(folder.path())?;
+        let added = decided(&work, &kit.kit).added("Nada.", "Allí el pozo cantaba.");
+        let warning = added.warning().ok_or("the phrase is still watched")?;
+        assert!(!warning.contains("calla"), "{warning}");
+        Ok(())
     }
 
     #[test]

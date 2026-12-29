@@ -8,8 +8,10 @@ use serde_json::{Value, json};
 use super::facts::{BranchFact, branch_facts};
 use super::naming::Naming;
 use super::state::sidecar;
+use super::whole::FOR_HERSELF;
 use super::{Ctx, clip, run_branch};
 use crate::ai::tools::can_read;
+use crate::comments::is_private_note;
 use crate::decisions::{PlotDecision, RetiredPlace};
 use crate::kit::DecisionsConfig;
 use crate::roots;
@@ -144,9 +146,7 @@ const MAX_PLACES: usize = 8;
 
 /// The plot decisions, without the ones the author keeps from the team.
 pub(super) fn plot_decisions(ctx: &Ctx<'_>, config: &DecisionsConfig) -> Vec<PlotDecision> {
-    let mut found = crate::decisions::plot_decisions(ctx.work, config);
-    found.retain(|decision| !ctx.never.contains(&decision.id));
-    found
+    crate::decisions::team_plot_decisions(ctx.work, config)
 }
 
 /// Puts first the decisions that name the branch at `at` and then the newest: a work gathers more of them
@@ -186,8 +186,9 @@ pub(super) fn still_told(
     decisions: &[PlotDecision],
 ) -> Vec<Vec<RetiredPlace>> {
     let mut each = crate::decisions::places_of_each(ctx.work, &ctx.server.kit, config, decisions);
+    let kept = crate::decisions::kept_entries(ctx.work, config);
     for places in &mut each {
-        places.retain(|place| !ctx.never.contains(&place.id));
+        places.retain(|place| !ctx.never.contains(&place.id) && !kept.contains(&place.id));
     }
     each
 }
@@ -265,31 +266,23 @@ fn describe(ctx: &Ctx<'_>, decision: &str, kind: &str, entry: &Value) -> Value {
     let proposal = ["proposal", "accepted", "proposed"]
         .iter()
         .find_map(|key| text(key));
-    let (label, rationale) = comment_facts(ctx, entry);
-    json!({
+    let comment = comment_of(ctx, entry).unwrap_or_default();
+    let mut told = json!({
         "date": entry["date"], "decision": decision, "kind": kind, "branch": entry["branch"],
-        "quote": text("quote"), "proposal": proposal, "label": label,
-        "rationale": rationale, "reason": entry["reason"],
-    })
+        "quote": text("quote"), "proposal": proposal, "label": comment["label"],
+        "rationale": comment["rationale"].as_str().map(|text| clip(text, TEXT_CHARS).0),
+        "reason": entry["reason"],
+    });
+    if is_private_note(&comment) {
+        told["forHerself"] = json!(FOR_HERSELF);
+    }
+    told
 }
 
-/// A decided comment's label and the reason it was written, from the branch's leaves.
-fn comment_facts(ctx: &Ctx<'_>, entry: &Value) -> (Option<String>, Option<String>) {
-    let (Some(branch), Some(id)) = (entry["branch"].as_str(), entry["commentId"].as_str()) else {
-        return (None, None);
-    };
+/// The comment that was decided, from the branch's leaves.
+fn comment_of(ctx: &Ctx<'_>, entry: &Value) -> Option<Value> {
+    let (branch, id) = (entry["branch"].as_str()?, entry["commentId"].as_str()?);
     let leaves = sidecar(ctx, branch, "leaves");
-    let comment = leaves["comments"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find(|comment| comment["id"] == id);
-    (
-        comment.and_then(|found| found["label"].as_str().map(str::to_owned)),
-        comment.and_then(|found| {
-            found["rationale"]
-                .as_str()
-                .map(|text| clip(text, TEXT_CHARS).0)
-        }),
-    )
+    let mut comments = leaves["comments"].as_array()?.iter();
+    comments.find(|comment| comment["id"] == id).cloned()
 }

@@ -6,22 +6,25 @@ import type { SearchReport } from '@engine/bindings';
 
 import { es, fill } from '@ui/copy/es';
 import { totalOf } from '@ui/rules/search';
-import { unreadNames } from '@ui/rules/search-faces';
+import { areaName, introWords, unreadNames } from '@ui/rules/search-faces';
 import type { SearchSession, SearchState } from '../model/search';
 import { usePalette } from '../theme/palette';
 import { TextAction, useWide } from '../ui/board';
 import { Icon } from '../ui/Icon';
 import { Group, Row, Sec } from '../ui/kit';
 import { HealthSheet, useHealth } from '../screens/Health';
+import { useWorkViews } from '../screens/Vistas';
 
 const words = es.search;
 
 function First({ session, state }: { session: SearchSession; state: SearchState }) {
   const p = usePalette();
   const wide = useWide();
+  const views = useWorkViews().views;
+  const intro = introWords(views?.shown.includes('material') ? views.materialName : null);
   return (
     <View testID="search-first">
-      <Text style={{ marginTop: wide ? 24 : 12, marginHorizontal: wide ? 0 : 4, fontSize: wide ? 14 : 15, lineHeight: wide ? 22 : 21, color: p.ink2 }}>{words.intro}</Text>
+      <Text style={{ marginTop: wide ? 24 : 12, marginHorizontal: wide ? 0 : 4, fontSize: wide ? 14 : 15, lineHeight: wide ? 22 : 21, color: p.ink2 }}>{intro}</Text>
       {state.recent.length ? (
         <>
           <Sec more={words.forget} onMore={() => session.forget()} testID="search-forget">
@@ -105,6 +108,7 @@ function Alone({ session, report }: { session: SearchSession; report: SearchRepo
 
 function Empty({ session, state }: { session: SearchSession; state: SearchState }) {
   const { answer, filter } = state;
+  const materialName = useWorkViews().views?.materialName ?? '';
   if (state.failed) {
     return (
       <Says title={words.failed} hint={words.failedHint}>
@@ -120,7 +124,7 @@ function Empty({ session, state }: { session: SearchSession; state: SearchState 
   if (filter === null || totalOf(counts, filter) > 0) return null;
   const all = counts.total === 1 ? words.seeOne : fill(words.seeAll, { count: String(counts.total) });
   return (
-    <Says title={fill(words.nothingIn, { area: words.areas[filter] })}>
+    <Says title={fill(words.nothingIn, { area: areaName(filter, materialName) })}>
       <TextAction label={all} onPress={() => session.filterBy(null)} testID="search-see-all" />
     </Says>
   );

@@ -116,8 +116,18 @@ function Aliases({ open }: { open: OpenRoot }) {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6 }}>
       {open.aliases.map((alias) => (
-        <View key={alias} style={{ minHeight: 28, paddingHorizontal: 10, borderRadius: 14, backgroundColor: p.sunk, justifyContent: 'center' }}>
-          <Text style={{ fontSize: 13, color: p.ink2 }}>{alias}</Text>
+        <View key={alias} style={{ minHeight: 28, paddingLeft: 10, borderRadius: 14, backgroundColor: p.sunk, flexDirection: 'row', alignItems: 'center' }}>
+          <Text style={{ flexShrink: 1, fontSize: 13, color: p.ink2 }}>{alias}</Text>
+          <Pressable
+            testID={`drop-alias-${alias}`}
+            accessibilityRole="button"
+            accessibilityLabel={fill(es.roots.dropAlias, { name: alias })}
+            onPress={() => open.session.removeAlias(alias)}
+            hitSlop={{ top: 8, bottom: 8 }}
+            style={{ minWidth: 32, minHeight: 28, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Icon name="x" size={14} color={p.ink3} />
+          </Pressable>
         </View>
       ))}
       {adding ? (

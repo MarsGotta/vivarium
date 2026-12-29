@@ -5,6 +5,7 @@
 //! kit's decision folder in `roots/`, is read as a decision of the notebook and stays where it is.
 //! Every write goes through the store.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -13,6 +14,7 @@ use vivarium_core::{RootHeader, RootSpec, root_file, split, with_entry_text, wit
 
 use crate::error::EngineError;
 use crate::kit::DecisionsConfig;
+use crate::roots;
 use crate::roots::{root_slug, root_sources};
 use crate::store::{self, Directory, Store};
 
@@ -587,6 +589,48 @@ pub(crate) fn listed(work: &Directory, keys: &DecisionsConfig) -> Vec<(String, P
         found.map(move |path| (kind.id.clone(), path))
     };
     keys.kinds().into_iter().flat_map(files).collect()
+}
+
+/// The entries an assistant may be given: every reader that feeds a model takes them from here, or
+/// leaves out the ones of [`kept_from_team`].
+pub(crate) fn read_team_entries(work: &Directory, keys: &DecisionsConfig) -> Vec<NotebookEntry> {
+    let mut entries = read_entries(work, keys);
+    let kept = kept_from_team(work, &entries);
+    entries.retain(|entry| !kept.contains(&entry.id));
+    entries
+}
+
+/// The ids of the entries the author keeps from the team: the one that says
+/// `x-vivarium-context: never`, and the one that says anything of a root she keeps, under any key of
+/// its header. A header that cannot be read says neither.
+pub(crate) fn kept_from_team(work: &Directory, entries: &[NotebookEntry]) -> BTreeSet<String> {
+    let headers = entries.iter().filter_map(|entry| {
+        let bytes = work.read(Path::new(&entry.id)).ok()?;
+        let source = String::from_utf8_lossy(&bytes).into_owned();
+        Some((entry.id.as_str(), source))
+    });
+    let mut kept = roots::headers_speaking_of_kept(work, headers);
+    // Old notes say who and what they are about in their text, not in their header.
+    let in_the_text = entries.iter().flat_map(|entry| {
+        let said = [&entry.about, &entry.who, &entry.until]
+            .into_iter()
+            .flatten();
+        said.map(|said| (entry.id.as_str(), said.as_str()))
+    });
+    kept.extend(roots::speaking_of_kept(work, in_the_text));
+    let marked = entries
+        .iter()
+        .filter(|entry| says_never(work, &entry.id) || roots::kept_from_team(work, &entry.id));
+    kept.extend(marked.map(|entry| entry.id.clone()));
+    kept
+}
+
+/// Whether the entry's own header keeps it back. One whose file cannot be read is not offered.
+fn says_never(work: &Directory, id: &str) -> bool {
+    work.read(Path::new(id)).map_or(true, |bytes| {
+        let source = String::from_utf8_lossy(&bytes);
+        RootHeader::keeps_back(split(&source).front)
+    })
 }
 
 /// A file of the notebook, and the kind its folder says it is, or nothing when the id is not one.

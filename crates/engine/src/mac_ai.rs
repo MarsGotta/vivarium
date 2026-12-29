@@ -87,6 +87,15 @@ pub enum AiCall {
         /// What she decided, with the exact text she accepts.
         action: ChatAction,
     },
+    /// The author takes back a card of changes she accepted, as «Deshacer» does on the desktop.
+    Undo {
+        /// The work.
+        work_id: String,
+        /// The conversation.
+        conversation_id: String,
+        /// The card.
+        proposal_id: String,
+    },
     /// Stops the reply being written.
     Stop {
         /// The work.
@@ -384,6 +393,7 @@ impl AiCall {
             | Self::DeleteConversation { work_id, .. }
             | Self::RestoreConversation { work_id, .. }
             | Self::Decide { work_id, .. }
+            | Self::Undo { work_id, .. }
             | Self::Stop { work_id, .. }
             | Self::Draft { work_id, .. }
             | Self::DraftState { work_id, .. } => work_id,

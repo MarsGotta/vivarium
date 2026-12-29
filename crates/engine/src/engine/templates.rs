@@ -433,6 +433,26 @@ impl Held {
     }
 }
 
+/// The roots a new name or a new kind of the property `name` of a template rewrites: those of the
+/// template that have it, but for the ones where the new name is another property's.
+pub(crate) fn rewritten_roots(
+    work: &Directory,
+    template: &str,
+    name: &str,
+    new: Option<&str>,
+) -> Vec<String> {
+    let mut roots = roots::root_sources(work);
+    roots.retain(|root| {
+        let source = roots::turned(&root.source);
+        type_of(&root.source).as_deref() == Some(template)
+            && properties(&source)
+                .iter()
+                .any(|one| same_property(&one.name, name))
+            && new.is_none_or(|new| renamed(&root.source, name, new).is_some())
+    });
+    roots.into_iter().map(|root| root.id).collect()
+}
+
 fn template_property(source: &str, name: &str) -> Option<(usize, TemplateProperty)> {
     read_template(source)?
         .properties

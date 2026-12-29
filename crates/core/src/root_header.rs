@@ -48,6 +48,19 @@ impl<'a> RootHeader<'a> {
         Self::parse(front).filter(Self::type_is_set)
     }
 
+    /// Whether a header keeps its file from the team, for a file that need not be a root, as an
+    /// entry of the notebook. In doubt it does: the key with a value that is not one of the known
+    /// ones, or a header that cannot be read and mentions it.
+    #[must_use]
+    pub fn keeps_back(front: &str) -> bool {
+        match RootHeader::parse(front) {
+            Some(header) => header
+                .node(CONTEXT)
+                .is_some_and(|node| !matches!(node.data.as_str(), Some("always" | "detected"))),
+            None => front.contains(CONTEXT),
+        }
+    }
+
     /// Why a header that `read` refuses cannot be used, or none when it can.
     #[must_use]
     pub fn fault(front: &str) -> Option<HeaderFault> {

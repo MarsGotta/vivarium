@@ -23,6 +23,9 @@
   @for (proposal of turn.proposals; track proposal.id) {
     <vv-chat-proposal [proposal]="proposal" [brief]="brief()" [wide]="wide()" />
   }
+  @for (card of turn.changes ?? []; track card.id) {
+    <vv-chat-changes [card]="card" />
+  }
   @for (proposal of chat.proseCards(turn); track proposal.id) {
     <vv-chat-proposal [prose]="proposal" [turn]="turn" [brief]="brief()" [wide]="wide()" />
   }

@@ -164,7 +164,10 @@ export class WorkCanon {
     if (asked === null) return;
     this.work.canonRequest.set(null);
     if ('document' in asked) {
-      untracked(() => this.open(asked.document));
+      untracked(() => {
+        this.open(asked.document);
+        this.focus.set(asked.line ?? null);
+      });
       return;
     }
     this.rootAsked.set(asked.root);

@@ -50,6 +50,27 @@ impl Telling {
     }
 }
 
+/// The root as a view's change would leave it, without writing it: what a proposal is checked with.
+pub(crate) fn tried(
+    work: &Directory,
+    kit: &Kit,
+    (root, source): (&str, &str),
+    change: &DiscoveryChange,
+) -> Result<String, EngineError> {
+    let telling = Telling::read(work.path(), work, kit)?;
+    let draft_note = crate::kit::additions(kit).draft_note.clone();
+    let request = Request {
+        root,
+        source,
+        nodes: &telling.nodes,
+        parts: &telling.parts,
+        locations: &telling.locations,
+        here: telling.here,
+        draft_note: &draft_note,
+    };
+    discoveries::apply(&request, change).map(|applied| applied.text)
+}
+
 /// A root in the old format is written in the new one only when a version can be kept first.
 fn versioned_first(converts: bool, source: &str) -> Result<(), EngineError> {
     if converts || !roots::old_said(source) {

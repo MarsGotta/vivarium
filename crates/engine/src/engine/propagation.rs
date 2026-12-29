@@ -268,14 +268,15 @@ impl Engine {
 
 /// The report of a decision as the run has it, to ask and to be answered: it names each place with its
 /// sentences, so a root the author keeps from the team is not one, and a decision kept from it has none.
-fn told(
+pub(super) fn told(
     work: &store::Directory,
     kit: &vivarium_core::Kit,
     config: &DecisionsConfig,
     decision: &str,
 ) -> Option<DecisionReport> {
     let mut report = decisions::report(work, kit, config, decision)?;
-    let kept_back = |id: &str| crate::roots::kept_from_team(work, id);
+    let entries = decisions::kept_entries(work, config);
+    let kept_back = |id: &str| entries.contains(id) || crate::roots::kept_from_team(work, id);
     let whole = kept_back(&report.decision.id);
     let goes = |place: &decisions::RetiredPlace| !whole && !kept_back(&place.id);
     report.places.retain(goes);

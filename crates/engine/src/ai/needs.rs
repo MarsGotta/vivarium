@@ -117,7 +117,7 @@ fn said<'a>(arguments: &'a JsonObject, field: &str) -> Option<&'a str> {
 }
 
 /// The whole answer of the read called `tool`.
-fn the_read(server: &Vivarium, tool: &str) -> Option<String> {
+pub(in crate::ai) fn the_read(server: &Vivarium, tool: &str) -> Option<String> {
     (!server.has_read(tool)).then(|| format!("call {tool} and read its answer to the end"))
 }
 
@@ -151,7 +151,7 @@ fn the_quoted(server: &Vivarium, id: &str, arguments: &JsonObject) -> Option<Str
 
 /// The file `id` of the work as it is saved now. An id that names no file of the work needs nothing
 /// here: the tool itself says what is wrong with it.
-fn the_file(server: &Vivarium, id: &str) -> Option<String> {
+pub(in crate::ai) fn the_file(server: &Vivarium, id: &str) -> Option<String> {
     let work = server.work_dir()?;
     let named = id == OUTLINE || id.starts_with("roots/") || server.branch_file(work, id).is_some();
     let bytes = named.then(|| work.read(Path::new(id)).ok()).flatten()?;

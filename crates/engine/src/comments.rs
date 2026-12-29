@@ -1470,7 +1470,17 @@ pub(crate) struct Said {
     pub(crate) second_reading: bool,
 }
 
-/// What the branch already says of a quote: reading the same text again does not say the same thing twice.
+/// Whether a saved comment is a note the author keeps for herself on a passage: hers, of taste and never
+/// answered. The assistants read it, and it waits for no answer.
+pub(crate) fn is_private_note(comment: &serde_json::Value) -> bool {
+    comment["author"] == "author"
+        && comment["label"] == "gusto"
+        && comment["proposal"].is_null()
+        && comment["thread"].as_array().is_none_or(Vec::is_empty)
+}
+
+/// What the branch already says of a quote: reading the same text again does not say the same thing twice. A note the author
+/// keeps for herself says nothing to a reader, so it holds nobody back.
 pub(crate) fn said_of(work: &Directory, branch: &Path, quote: &str) -> Vec<Said> {
     review::leaves(work, branch)
         .ok()
@@ -1479,11 +1489,11 @@ pub(crate) fn said_of(work: &Directory, branch: &Path, quote: &str) -> Vec<Said>
         .and_then(|value| value["comments"].as_array().cloned())
         .unwrap_or_default()
         .into_iter()
-        .filter(|comment| comment["quote"] == quote)
+        .filter(|comment| comment["quote"] == quote && !is_private_note(comment))
         .map(|comment| Said {
+            open: comment["status"] == "open",
             id: comment["id"].as_str().unwrap_or_default().to_owned(),
             root: comment["root"].as_str().map(str::to_owned),
-            open: comment["status"] == "open",
             second_reading: comment["secondReading"] == true,
         })
         .collect()

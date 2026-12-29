@@ -48,6 +48,7 @@ export function fakeSpace(options: { properties?: PropertyView[]; templates?: Te
     template: options.unknownTemplate ? null : 'Character',
     unknownTemplate: options.unknownTemplate ?? false,
   });
+  const dropped: string[] = [];
   const writes: { method: string; args: unknown[] }[] = [];
   const write = (method: string, args: unknown[]) => writes.push({ method, args });
   const on = (base: string, run: () => unknown): Reviewed => {
@@ -57,7 +58,10 @@ export function fakeSpace(options: { properties?: PropertyView[]; templates?: Te
   };
   const space = {
     roots: () => JSON.stringify(catalogue),
-    root: (_: string, id: string) => JSON.stringify((views as Record<string, unknown>)[id]),
+    root: (_: string, id: string) => {
+      const read = (views as unknown as Record<string, { summary: { aliases: string[] } } | undefined>)[id];
+      return JSON.stringify(read && { ...read, summary: { ...read.summary, aliases: read.summary.aliases.filter((name) => !dropped.includes(name)) } });
+    },
     saveRootText: (_: string, root: string, base: string, edits: string) => {
       write('saveRootText', [root, base, JSON.parse(edits)]);
       return state.textMoved ? ({ tag: 'Stale' } as Reviewed) : done({});
@@ -93,6 +97,11 @@ export function fakeSpace(options: { properties?: PropertyView[]; templates?: Te
     undoRootRemoval: (...args: unknown[]) => (write('undoRootRemoval', args), done()),
     createRoot: (...args: unknown[]) => (write('createRoot', args), JSON.stringify({ summary: { id: 'roots/characters/bruno.md' } })),
     addRootAlias: (...args: unknown[]) => (write('addRootAlias', args), done()),
+    removeRootAlias: (_: string, root: string, alias: string) => {
+      write('removeRootAlias', [root, alias]);
+      dropped.push(alias);
+      return on(`r${state.round}`, () => null);
+    },
     renameRoot: (...args: unknown[]) => (write('renameRoot', args), done({})),
     createConnectionRoot: (...args: unknown[]) => (write('createConnectionRoot', args), done({ view: { summary: { id: 'x' } } })),
     createTemplate: (...args: unknown[]) => (write('createTemplate', args), done('nueva')),

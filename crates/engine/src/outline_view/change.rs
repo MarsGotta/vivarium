@@ -7,7 +7,7 @@ use crate::payload::BranchMove;
 
 /// A change the Recorrido or the Tablero asks of the work. Everything it says is kept in the outline's file, or in
 /// the branches the tree already keeps; no prose is rewritten.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
@@ -90,7 +90,7 @@ pub enum OutlineChange {
 }
 
 /// A thread at one station: 1 it shows, 2 it weighs, 3 a key moment.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ThreadAt {
     /// The station.
@@ -100,7 +100,7 @@ pub struct ThreadAt {
 }
 
 /// A station of a pasted scheme.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SchemeStation {
     /// Its name.

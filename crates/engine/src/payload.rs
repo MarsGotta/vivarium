@@ -430,7 +430,7 @@ pub struct TreeEdit {
 }
 
 /// A destination relative to the branch tree.
-#[derive(Debug, Deserialize, TS, Clone, PartialEq, Eq)]
+#[derive(Debug, Serialize, Deserialize, TS, Clone, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum BranchMove {
     /// Move to the previous position.

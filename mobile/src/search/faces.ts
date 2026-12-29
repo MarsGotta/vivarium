@@ -8,6 +8,7 @@ import { documentName } from '@ui/rules/outline-views';
 import { dayWords, statusWord } from '@ui/rules/phrases';
 import type { FaceWork } from '@ui/rules/search-faces';
 import { useWork } from '../lib/use-work';
+import { useWorkViews } from '../screens/Vistas';
 import { nowSeconds } from '../model/clock';
 import { attempt, readCatalogue, type RootsReads } from '../model/roots-reads';
 
@@ -33,6 +34,7 @@ function standingsOf(space: Standings, work: string): ReadonlyMap<string, string
 export function useFaceWork(words: string, decided: boolean): FaceWork {
   const { space, work, view } = useWork();
   const id = work?.id;
+  const materialName = useWorkViews().views?.materialName ?? '';
   return useMemo(() => {
     const catalogue = space && id ? attempt(() => readCatalogue(space as unknown as RootsReads, id)) : null;
     const now = nowSeconds();
@@ -40,10 +42,11 @@ export function useFaceWork(words: string, decided: boolean): FaceWork {
       rootIcons: new Map((catalogue?.types ?? []).map((type) => [type.id, type.icon])),
       statuses: new Map((view?.nodes ?? []).map((node) => [node.id, statusWord(node)?.toLocaleLowerCase('es') ?? ''])),
       documentNames: new Map((view?.documents ?? []).map((one) => [one.id, one.kind === 'outline' ? documentName(view?.documents, 'outline') : es.documents[one.kind]])),
+      materialName,
       standings: decided && space && id ? standingsOf(space as unknown as Standings, id) : new Map(),
       when: (updatedAt: string) => dayWords(Math.floor(Date.parse(updatedAt) / 1000), now),
       year: new Date(now * 1000).getFullYear(),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [space, id, view, words, decided]);
+  }, [space, id, view, words, decided, materialName]);
 }

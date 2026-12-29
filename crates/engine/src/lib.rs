@@ -41,6 +41,7 @@ mod planned;
 mod point_of_view;
 mod presence;
 mod property_views;
+mod proposed_changes;
 /// The most a media file may weigh to be copied in beside a document.
 pub const MAX_MEDIA_BYTES: usize = vivarium_core::MAX_MEDIA_BYTES;
 

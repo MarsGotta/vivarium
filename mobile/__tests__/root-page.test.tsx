@@ -106,6 +106,14 @@ test('E148 · a tap on a property raises its detail in a sheet, and what she wri
   expect(words(tree)).toContain('20 años');
 });
 
+test('a name of the root is taken off with the button of its chip', async () => {
+  const tree = draw(<RootPage />);
+  expect(byId(tree, 'drop-alias-Nora Vance').length).toBeGreaterThan(0);
+  await press(tree, 'drop-alias-Nora Vance');
+  expect(lastWrite('removeRootAlias')).toEqual([NORA, 'Nora Vance']);
+  expect(byId(tree, 'drop-alias-Nora Vance')).toHaveLength(0);
+});
+
 test('E148 · on the iPad the detail stands at the right of the page', async () => {
   mockWidth = 1180;
   const tree = draw(<RootPage />);

@@ -347,7 +347,7 @@ fn shown_tools() -> Option<Vec<Tool>> {
         ),
         read_tool(
             READ_COMMENTS,
-            "Use this to read the comments on a part, open and resolved, with their threads. Without a part: what waits in the tray for the author to decide, and how many comments each part has open.",
+            "Use this to read the comments on a part, open and resolved, with their threads. One marked forHerself is a note the author keeps for herself on a passage: never answer it, propose closing it or count it as open. Without a part: what waits in the tray for the author to decide, and how many comments each part has open.",
             schema::<whole::Comments>()?,
         ),
         read_tool(

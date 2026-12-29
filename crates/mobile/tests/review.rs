@@ -12,6 +12,7 @@ type Tested = Result<(), Box<dyn std::error::Error>>;
 
 const WORK: &str = "tidewater";
 const PART: &str = "branches/ep4-the-storm/ch-08-nora/part-1.md";
+const IRIS: &str = "roots/characters/iris.md";
 const SECOND: &str = "branches/ep4-the-storm/ch-08-nora/part-2.md";
 
 fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
@@ -361,20 +362,28 @@ fn it_finds_the_names_that_look_like_roots_and_makes_one_an_alias() -> Tested {
     let found = done(space.unknown_names(WORK.to_owned(), SECOND.to_owned(), Vec::new()))?;
     assert_eq!(found[0]["word"], "Ris");
     assert_eq!(found[0]["rootId"], "roots/characters/iris.md");
-    done(space.add_root_alias(
-        WORK.to_owned(),
-        "roots/characters/iris.md".to_owned(),
-        "Ris".to_owned(),
-    ))?;
-    assert!(
-        fs::read_to_string(dir.path().join(WORK).join("roots/characters/iris.md"))?.contains("Ris")
-    );
+    done(space.add_root_alias(WORK.to_owned(), IRIS.to_owned(), "Ris".to_owned()))?;
+    assert!(file(&dir, IRIS)?.contains("Ris"));
     let after = done(space.unknown_names(WORK.to_owned(), SECOND.to_owned(), Vec::new()))?;
     assert_eq!(after.as_array().map(Vec::len), Some(0));
     done(space.ignore_name(
         WORK.to_owned(),
         json!({"kind": "name", "word": "Ris"}).to_string(),
     )?)?;
+    Ok(())
+}
+
+#[test]
+fn it_takes_a_name_off_a_root_and_leaves_the_rest_as_it_is() -> Tested {
+    let (dir, space) = opened()?;
+    let named = |alias: &str| (WORK.to_owned(), IRIS.to_owned(), alias.to_owned());
+    let (work, root, alias) = named("Ris");
+    done(space.add_root_alias(work, root, alias))?;
+    let with = file(&dir, IRIS)?;
+    let (work, root, alias) = named("Ris");
+    done(space.remove_root_alias(work, root, alias))?;
+    assert_eq!(file(&dir, IRIS)?, with.replace(", \"Ris\"]", "]"));
+    assert_ne!(file(&dir, IRIS)?, with);
     Ok(())
 }
 

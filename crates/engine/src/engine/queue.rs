@@ -119,6 +119,7 @@ struct Handle {
     cloud: Weak<super::cloud::Runtime>,
     views_seen: Weak<super::ViewsSeen>,
     book_cancels: Arc<std::sync::atomic::AtomicU64>,
+    applying: Arc<Mutex<()>>,
 }
 
 impl Handle {
@@ -147,6 +148,7 @@ impl Handle {
             cloud,
             views_seen,
             book_cancels: self.book_cancels.clone(),
+            applying: self.applying.clone(),
         })
     }
 }
@@ -173,6 +175,7 @@ impl Engine {
             cloud: Arc::downgrade(&self.cloud),
             views_seen: Arc::downgrade(&self.views_seen),
             book_cancels: self.book_cancels.clone(),
+            applying: self.applying.clone(),
         }
     }
 

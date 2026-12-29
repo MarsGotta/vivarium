@@ -8,12 +8,14 @@ import { dayWords, statusWord } from '../../rules/phrases';
 import type { FaceWork } from '../../rules/search-faces';
 import { SearchStore } from '../../state/search.store';
 import { WorkStore } from '../../state/work.store';
+import { WorkViewsStore } from '../../state/work-views.store';
 
 /** What the faces of the results need from the open work, which the search's answer does not say. */
 export function faceWork() {
   const work = inject(WorkStore);
   const engine = inject(Engine);
   const search = inject(SearchStore);
+  const views = inject(WorkViewsStore);
   const clock = resource({ params: () => search.answer()?.words, loader: () => engine.clockNow() });
   const decided = computed(() => search.answer()?.report.areas.some((area) => area.area === 'notebook') ?? false);
   /** Where each decision stands, read only when the results have something of the Cuaderno. */
@@ -36,6 +38,7 @@ export function faceWork() {
       rootIcons: new Map((catalogue.hasValue() ? catalogue.value().types : []).map((type) => [type.id, type.icon])),
       statuses: new Map((open?.nodes ?? []).map((node) => [node.id, statusWord(node)?.toLocaleLowerCase('es') ?? ''])),
       documentNames: new Map((open?.documents ?? []).map((one) => [one.id, one.kind === 'outline' ? documentName(open?.documents, 'outline') : es.documents[one.kind]])),
+      materialName: views.materialName(),
       standings: standings.hasValue() ? standings.value() : new Map(),
       when: (updatedAt: string) => dayWords(Math.floor(Date.parse(updatedAt) / 1000), now),
       year: new Date(now * 1000).getFullYear(),

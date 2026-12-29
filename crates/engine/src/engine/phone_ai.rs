@@ -267,12 +267,7 @@ impl Engine {
             | AiCall::DeleteConversation { .. }
             | AiCall::RestoreConversation { .. }
             | AiCall::Stop { .. }) => self.serve_talk(talk),
-            AiCall::Decide {
-                work_id,
-                conversation_id,
-                proposal_id,
-                action,
-            } => self.phone_decide(&work_id, &conversation_id, &proposal_id, action),
+            card @ (AiCall::Decide { .. } | AiCall::Undo { .. }) => self.serve_card(card),
             AiCall::Draft {
                 id,
                 work_id,
@@ -296,6 +291,24 @@ impl Engine {
             | AiCall::Models { .. }
             | AiCall::Spelling { .. }
             | AiCall::Close { .. }) => self.serve_entry(context, entry),
+        }
+    }
+
+    /// What the author decides about a card, and taking it back.
+    fn serve_card(&self, call: AiCall) -> AiReply {
+        match call {
+            AiCall::Decide {
+                work_id,
+                conversation_id,
+                proposal_id,
+                action,
+            } => self.phone_decide(&work_id, &conversation_id, &proposal_id, action),
+            AiCall::Undo {
+                work_id,
+                conversation_id,
+                proposal_id,
+            } => self.phone_undo(&work_id, conversation_id, &proposal_id),
+            _ => AiReply::refused("bad"),
         }
     }
 
@@ -609,6 +622,22 @@ impl Engine {
                 |reply| reply,
                 |conversation| AiReply::Conversation { conversation },
             ),
+            Err(error) => refusal(&error),
+        }
+    }
+
+    fn phone_undo(&self, work_id: &str, conversation_id: String, proposal_id: &str) -> AiReply {
+        if let Err(reply) = self.serving(work_id, None, false) {
+            return reply;
+        }
+        let scope = crate::ai::chat::UndoScope::Chat {
+            conversation_id: conversation_id.clone(),
+        };
+        match self.undo_proposal(work_id, scope, proposal_id) {
+            Ok(()) => self.serve_talk(AiCall::Conversation {
+                work_id: work_id.to_owned(),
+                conversation_id,
+            }),
             Err(error) => refusal(&error),
         }
     }

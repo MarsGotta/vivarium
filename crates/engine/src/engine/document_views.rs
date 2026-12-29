@@ -273,7 +273,7 @@ fn changed_text(
 }
 
 /// The names and counted aliases of the work's roots.
-pub(super) fn names_of(catalogue: &RootCatalogue) -> MentionNames {
+pub(crate) fn names_of(catalogue: &RootCatalogue) -> MentionNames {
     let names = RootNames::from_roots(catalogue.roots.clone());
     MentionNames::new(
         names

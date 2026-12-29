@@ -234,6 +234,13 @@ fn ids(work: &Directory, folder: &str, prefix: &str) -> Vec<String> {
     ids
 }
 
+/// Every document of the canon folder and of the material, by id, readable or not.
+pub(crate) fn every_id(work: &Directory) -> Vec<String> {
+    let mut found = ids(work, vivarium_core::CANON_FOLDER, "");
+    found.extend(ids(work, material::FOLDER, "material/"));
+    found
+}
+
 /// Whether a document is one the author keeps from the assistants, or one that cannot be read to know it.
 pub(crate) fn kept_back(work: &Directory, id: &str) -> bool {
     text_of(work, id).map_or(true, |text| material::kept_back(&text) && is_material(id))

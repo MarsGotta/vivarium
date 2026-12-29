@@ -13,7 +13,7 @@ use ts_rs::TS;
 use vivarium_core::{Kit, RootHeader, find_retired, split};
 
 use crate::kit::DecisionsConfig;
-use crate::notebook::{DECISION, NOTE, NotebookEntry, read_entries};
+use crate::notebook::{self, DECISION, NOTE, NotebookEntry, read_entries};
 use crate::payload::NodeStatus;
 use crate::roots::root_sources;
 use crate::store::Directory;
@@ -164,6 +164,19 @@ pub(crate) fn plot_decisions(work: &Directory, config: &DecisionsConfig) -> Vec<
             .then_with(|| left.id.cmp(&right.id))
     });
     found
+}
+
+/// [`plot_decisions`] without the ones the author keeps from the team.
+pub(crate) fn team_plot_decisions(work: &Directory, config: &DecisionsConfig) -> Vec<PlotDecision> {
+    let kept = kept_entries(work, config);
+    let mut found = plot_decisions(work, config);
+    found.retain(|decision| !kept.contains(&decision.id));
+    found
+}
+
+/// The ids of the notebook's entries the author keeps from the team.
+pub(crate) fn kept_entries(work: &Directory, config: &DecisionsConfig) -> BTreeSet<String> {
+    notebook::kept_from_team(work, &read_entries(work, config))
 }
 
 /// The decision in a root, when the root is one.
@@ -514,7 +527,7 @@ pub(crate) fn proposed(
                 .to_owned(),
         ));
     }
-    let known = plot_decisions(work, config);
+    let known = team_plot_decisions(work, config);
     if known.iter().any(|known| {
         !known.retired
             && phrases.iter().all(|phrase| {

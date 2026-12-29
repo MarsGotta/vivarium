@@ -23,10 +23,10 @@ mod deleted;
 mod deliveries;
 #[cfg(test)]
 mod deliveries_tests;
-mod discoveries;
+pub(crate) mod discoveries;
 pub(crate) use discoveries::discoveries_of;
 mod discussion;
-mod document_views;
+pub(crate) mod document_views;
 #[cfg(test)]
 mod document_views_tests;
 mod drafts;
@@ -192,18 +192,23 @@ mod outside_files_tests;
 mod preferences;
 mod presence;
 mod propagation;
-mod properties;
+pub(crate) mod properties;
+mod proposed_changes;
+#[cfg(test)]
+mod proposed_changes_tests;
 mod publication;
 #[cfg(test)]
 mod publication_tests;
 mod queue;
 mod read_only;
-mod root_page;
+pub(crate) mod root_page;
 pub use read_only::DocumentListing;
 mod level_undo;
 mod levels;
 #[cfg(test)]
 mod levels_tests;
+mod proposed_passage;
+mod proposed_settings;
 mod readings;
 #[cfg(test)]
 mod relation_scenes_tests;
@@ -227,6 +232,7 @@ mod style;
 mod templates;
 #[cfg(test)]
 mod templates_tests;
+pub(crate) use templates::rewritten_roots;
 // The Tono's and the practice guide's views: what they need beyond their text, and the guide's own changes.
 #[cfg(test)]
 mod discoveries_tests;
@@ -1063,6 +1069,8 @@ pub struct Engine {
     phone_ai: Arc<phone_ai::PhoneAi>,
     /// How many times the author has cancelled saving a whole work.
     book_cancels: Arc<std::sync::atomic::AtomicU64>,
+    /// Held while the changes of a card are applied or taken back, so that two answers never run together.
+    applying: Arc<Mutex<()>>,
     /// What the searches of the work keep between them.
     search: Arc<crate::work_search::Memory>,
     /// The copy in the cloud: what it is doing and who talks to it.
@@ -1200,6 +1208,7 @@ impl Engine {
             voice_kind: Arc::new(voice),
             speller: Arc::default(),
             book_cancels: Arc::default(),
+            applying: Arc::default(),
             trash: Arc::default(),
             server: Arc::new(Mutex::new(WorkServer::default())),
             now,
@@ -1212,15 +1221,20 @@ impl Engine {
             cloud: Arc::default(),
         };
         engine.watch_quiet_chats();
-        let for_signs = engine.events.clone();
-        engine.claude.tell_signs(move || {
+        engine.hear_claude();
+        Ok(engine)
+    }
+
+    /// Passes on what Claude Code says of itself.
+    fn hear_claude(&self) {
+        let for_signs = self.events.clone();
+        self.claude.tell_signs(move || {
             let _ = for_signs.send(EngineEvent::AgentHeard);
         });
-        let for_stand_in = engine.events.clone();
-        engine.claude.tell_stand_in(move || {
+        let for_stand_in = self.events.clone();
+        self.claude.tell_stand_in(move || {
             let _ = for_stand_in.send(EngineEvent::ClaudeStandsIn);
         });
-        Ok(engine)
     }
 
     /// Starts the engine for the phone and tablet: it saves as the desktop does, but the version history is kept as files in the

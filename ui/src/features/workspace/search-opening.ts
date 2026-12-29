@@ -1,5 +1,5 @@
 import { type Signal, inject } from '@angular/core';
-import type { SearchPlace, SearchResult } from '../../engine/bindings';
+import type { SearchPlace, SearchResult, SearchSpot } from '../../engine/bindings';
 import type { Place } from '../../rules/history';
 import { ChatStore } from '../../state/chat.store';
 import { DocumentViewsStore, modeKey } from '../../state/document-views.store';
@@ -16,6 +16,8 @@ export interface SearchHost {
   openPage(): Promise<void>;
   openRoot(id: string): Promise<void>;
   openChat(): Promise<void>;
+  /** A thing of the material or of the canon, at a line of it when it has one. */
+  openMaterial(document: string, line: string | null): Promise<void>;
   /** Quién sabe qué, where the old notes about it are. */
   openKnowledge(): Promise<void>;
   closeViews(): void;
@@ -40,6 +42,14 @@ export function markOf(result: SearchResult, within: readonly string[]): Mark {
   return { sentence: `${before}${result.text}${after}`, matches, within };
 }
 
+/** The line of a thing of the material, when the result names one, and else the whole view. */
+function thingContainers(at: SearchSpot): readonly string[] {
+  const id = lineOf(at);
+  return id ? [`vv-canon #canon-${CSS.escape(id)}`, 'vv-canon'] : ['vv-canon'];
+}
+
+const lineOf = (at: SearchSpot): string | null => (at.kind === 'line' ? at.lineId : null);
+
 /** Where on screen the words of a result are read, the closest first. */
 export function containersOf(result: SearchResult): readonly string[] {
   switch (result.place.area) {
@@ -51,6 +61,8 @@ export function containersOf(result: SearchResult): readonly string[] {
     case 'notebook':
       if (result.place.inRoots) return [`vv-who-knows .note-list li[data-entry="${CSS.escape(result.place.entryId)}"]`];
       return ['.workspace .centre vv-note-view', '.workspace .centre vv-notebook-pane vv-side', '.workspace .centre vv-notebook-pane'];
+    case 'material':
+      return thingContainers(result.at);
     case 'conversations': {
       const at = result.at;
       const message = at.kind === 'message'
@@ -90,6 +102,12 @@ function entryOpening() {
   };
 }
 
+/** The place of what is read in a view of its own, when that view is the one on screen. */
+function inView(views: WorkspaceViews, area: 'conversations' | 'material'): Place | null {
+  if (area === 'material') return views.canonOpen() ? { kind: 'view', view: 'canon' } : null;
+  return views.searchOpen() ? null : { kind: 'view', view: 'chat' };
+}
+
 /** Opens the place of a result, as its own page is opened, and leaves the trip the strip stands on (E91). */
 export function resultOpening(host: SearchHost) {
   const store = inject(SearchStore);
@@ -106,6 +124,7 @@ export function resultOpening(host: SearchHost) {
       chat.choose(place.conversationId);
       return host.openChat();
     }
+    if (place.area === 'material') return host.openMaterial(place.documentId, lineOf(result.at));
     if (inRoots(place)) return host.openKnowledge();
     if (place.area === 'roots') await host.openRoot(place.rootId);
     else if (place.area === 'notebook') await openEntry(place);
@@ -121,7 +140,7 @@ export function resultOpening(host: SearchHost) {
 
   /** The place she is in now, when it is the one asked for: a part that could not open leaves no strip. */
   function arrived(place: SearchPlace): Place | null {
-    if (place.area === 'conversations') return views.searchOpen() ? null : { kind: 'view', view: 'chat' };
+    if (place.area === 'conversations' || place.area === 'material') return inView(views, place.area);
     if (place.area === 'notebook') return inNotebook(place);
     if (place.area === 'roots') return work.roots.view()?.summary.id === place.rootId ? { kind: 'root', id: place.rootId } : null;
     const id = place.area === 'tree' ? place.documentId : place.branchId;

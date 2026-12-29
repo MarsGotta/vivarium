@@ -1,7 +1,8 @@
 // Plain TypeScript, no framework: how a result of the search is named, in its row and at the right (P24).
 import { es, fill } from '../copy/es';
+import { iconOf } from './material';
 import { stateOf } from './roots-view';
-import type { SearchContext, SearchPlace, SearchResult, SearchSpeaker, SearchSpot, SearchUnread } from '../engine/bindings';
+import type { SearchArea, SearchContext, SearchPlace, SearchResult, SearchSpeaker, SearchSpot, SearchUnread } from '../engine/bindings';
 
 /** What a face needs that the result does not say. */
 export interface FaceWork {
@@ -13,6 +14,8 @@ export interface FaceWork {
   readonly documentNames: ReadonlyMap<string, string>;
   /** Where each decision stands, by its id, once that is known. */
   readonly standings: ReadonlyMap<string, string>;
+  /** What the work calls its material. */
+  readonly materialName: string;
   /** «hoy», «ayer» or the day, for when a conversation was last written. */
   readonly when: (updatedAt: string) => string;
   /** The year it is, to leave it out of a date. */
@@ -60,6 +63,24 @@ function documentTitle(place: Place<'tree'>, work: FaceWork): string {
   return work.documentNames.get(place.documentId) ?? place.name ?? es.documents[place.document];
 }
 
+/** A place of the search as it is headed: the material by the name the work gives it. */
+export function areaName(area: SearchArea, materialName: string): string {
+  return area === 'material' ? materialName || es.material.viewName : es.search.areas[area];
+}
+
+/** What the page says it looks at, before a search; `material` is its name in a work that has some. */
+export function introWords(material: string | null): string {
+  return material === null ? es.search.intro : fill(es.search.introMaterial, { name: material || es.material.viewName });
+}
+
+/** What a thing of the material is, and where in it the sentence is said. */
+function thingSmall(place: Place<'material'>, at: SearchSpot): string {
+  const kinds = es.material.kinds as Record<string, string | undefined>;
+  const line = at.kind === 'line' ? at : null;
+  const page = line?.page ? fill(es.material.page, { page: String(line.page) }) : null;
+  return joined(kinds[place.thing ?? ''], line?.time, page);
+}
+
 /** The row of a result: what it is in, and the little said beside it. */
 export function faceOf(result: SearchResult, work: FaceWork): Face {
   const place = result.place;
@@ -72,6 +93,8 @@ export function faceOf(result: SearchResult, work: FaceWork): Face {
       return { icon: TREE_ICONS[place.document], title: documentTitle(place, work), small: result.section ?? '' };
     case 'notebook':
       return { icon: NOTEBOOK_ICONS[place.entryKind] ?? 'notebook', title: notebookKind(place), small: joined(dayOfEntry(place.date, work.year), work.standings.get(place.entryId)) };
+    case 'material':
+      return { icon: iconOf(place.thing), title: place.title, small: thingSmall(place, result.at) };
     case 'conversations':
       return { icon: 'messages-square', title: place.title, small: conversationWhen(place.updatedAt, work) };
   }
@@ -88,6 +111,7 @@ export function headOf(result: SearchResult, work: FaceWork): Head {
   switch (place.area) {
     case 'branches':
     case 'roots':
+    case 'material':
       return { over: faceOf(result, work).small, title: faceOf(result, work).title };
     case 'tree':
       return { over: joined(documentTitle(place, work), result.section), title: documentTitle(place, work) };
@@ -108,6 +132,7 @@ export function shortName(place: SearchPlace, work: FaceWork): string {
     case 'tree':
       return documentTitle(place, work);
     case 'notebook':
+    case 'material':
     case 'conversations':
       return place.title;
   }
@@ -122,6 +147,7 @@ function speaker(who: SearchSpeaker): string {
 /** A sentence with what it is in its file: a field's label, who speaks. */
 export function saidAs(text: string, at: SearchSpot): string {
   if (at.kind === 'message') return fill(es.search.said, { who: speaker(at.speaker), text });
+  if (at.kind === 'line') return at.speaker ? fill(es.search.said, { who: at.speaker, text }) : text;
   if (at.kind !== 'field') return text;
   const own = es.search.fields as Record<string, string | undefined>;
   const label = at.label ?? own[at.key];
@@ -135,7 +161,7 @@ export function contextLine(context: SearchContext | null): string | null {
 
 /** «5 (II)», «5 (II) y 6 (I)»: what could not be looked at. */
 export function unreadNames(unread: readonly SearchUnread[]): string {
-  const names = unread.map((one) => one.label || es.search.areas[one.area]);
+  const names = unread.map((one) => one.label || areaName(one.area, ''));
   const last = names.pop() ?? '';
   return names.length ? `${names.join(', ')}${es.search.and}${last}` : last;
 }

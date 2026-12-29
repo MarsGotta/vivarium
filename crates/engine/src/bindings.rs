@@ -515,7 +515,7 @@ fn review_declarations(cfg: &Config) -> [String; 19] {
     ]
 }
 
-fn chat_declarations(cfg: &Config) -> [String; 17] {
+fn chat_declarations(cfg: &Config) -> [String; 30] {
     use crate::ai::chat::*;
     [
         ConversationChange::decl(cfg),
@@ -524,6 +524,19 @@ fn chat_declarations(cfg: &Config) -> [String; 17] {
         ChatDecision::decl(cfg),
         ChatPending::decl(cfg),
         ChatProposalKind::decl(cfg),
+        crate::proposed_changes::ProposedChange::decl(cfg),
+        crate::proposed_changes::NewProperty::decl(cfg),
+        crate::proposed_changes::RootEdit::decl(cfg),
+        crate::proposed_changes::PartEdit::decl(cfg),
+        crate::proposed_changes::SceneEdit::decl(cfg),
+        crate::proposed_changes::NoteEdit::decl(cfg),
+        crate::proposed_changes::Moved::decl(cfg),
+        crate::proposed_changes::ShownProperty::decl(cfg),
+        crate::proposed_changes::TemplateChange::decl(cfg),
+        crate::proposed_changes::TreeSetting::decl(cfg),
+        crate::proposed_changes::ChangeBlock::decl(cfg),
+        crate::proposed_changes::ChangeItem::decl(cfg),
+        crate::proposed_changes::ChangeCard::decl(cfg),
         ChatProposal::decl(cfg),
         ChatPlaceKind::decl(cfg),
         ChatPlace::decl(cfg),

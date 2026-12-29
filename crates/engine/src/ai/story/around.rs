@@ -321,10 +321,9 @@ fn linked_notes(ctx: &Ctx<'_>, facts: &[BranchFact], at: usize, mut room: usize)
         around = fact.node.parent;
     }
     let mut found: Vec<((usize, bool), NotebookEntry)> =
-        crate::notebook::read_entries(ctx.work, &config)
+        crate::notebook::read_team_entries(ctx.work, &config)
             .into_iter()
             .filter(|entry| !["decision", "knowledge"].contains(&entry.kind.as_str()))
-            .filter(|entry| !ctx.never.contains(&entry.id))
             .filter_map(|entry| {
                 let place = places
                     .iter()

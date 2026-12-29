@@ -5368,9 +5368,9 @@ confirm: PairingConfirm | null,
  */
 listening: boolean, }
 
-export type SearchArea = "branches" | "roots" | "tree" | "notebook" | "conversations";
+export type SearchArea = "branches" | "roots" | "tree" | "notebook" | "material" | "conversations";
 
-export interface SearchCounts { total: number, branches: number, roots: number, tree: number, notebook: number, conversations: number, }
+export interface SearchCounts { total: number, branches: number, roots: number, tree: number, notebook: number, material: number, conversations: number, }
 
 export interface SearchReport { counts: SearchCounts,
 /**
@@ -5492,7 +5492,15 @@ kindLabel: string | null, title: string, date: string | null, state: string | nu
 /**
  * Whether the roots' own view keeps it (who knows what), and not a section of the notebook.
  */
-inRoots: boolean, } | { "area": "conversations", conversationId: string, title: string, updatedAt: string, };
+inRoots: boolean, } | { "area": "material",
+/**
+ * The document's id, as the command that reads it takes it.
+ */
+documentId: string, title: string,
+/**
+ * `interview`, `transcript`, `document`, `web` or `image`; none for a transcript of the canon.
+ */
+thing: string | null, } | { "area": "conversations", conversationId: string, title: string, updatedAt: string, };
 
 export type SearchSpeaker = { "kind": "author" } | { "kind": "assistant", model: string | null, };
 
@@ -5509,7 +5517,15 @@ index: number,
  * Where the sentence starts in the block's shown text (a list's or table's lines joined by a line
  * break), in UTF-16 code units: a match is at `offset` plus its range.
  */
-offset: number, } | { "kind": "message", turnId: string, speaker: SearchSpeaker,
+offset: number, } | { "kind": "line",
+/**
+ * The anchor of the line to open it at; for a heading, the first line under it.
+ */
+lineId: string | null, speaker: string | null, time: string | null,
+/**
+ * The page of a PDF it is in.
+ */
+page: number | null, } | { "kind": "message", turnId: string, speaker: SearchSpeaker,
 /**
  * Where the sentence starts in the message's shown text, as in a block.
  */
@@ -9200,6 +9216,80 @@ reason: string | null, }
 
 export type ChatProposalKind = "document" | "decision";
 
+export type ProposedChange = { "kind": "newRoot", template: string, name: string,
+/**
+ * Its one line.
+ */
+line?: string,
+/**
+ * Its text, in Markdown.
+ */
+text?: string, properties: NewProperty[], } | { "kind": "root", root: string, edit: RootEdit, } | { "kind": "property", root: string, change: PropertyChange, } | { "kind": "discovery", root: string, change: DiscoveryChange, } | { "kind": "part",
+/**
+ * The part; none for a new one.
+ */
+part?: string, edit: PartEdit, } | { "kind": "outline", change: OutlineChange, } | { "kind": "template",
+/**
+ * The template; none for a new one.
+ */
+template?: string, change: TemplateChange, } | { "kind": "tree", setting: TreeSetting, } | { "kind": "scene", part: string, edit: SceneEdit, } | { "kind": "note",
+/**
+ * The note or entry; none for a new one.
+ */
+note?: string, edit: NoteEdit, };
+
+export interface NewProperty { name: string, holds: string, value: PropertyValueView, }
+
+export type RootEdit = { "kind": "rename", to: string, } | { "kind": "addAlias", alias: string, } | { "kind": "order", before?: string, } | { "kind": "removeAlias", alias: string, } | { "kind": "line", words: string, } | { "kind": "template", template: string, } | { "kind": "move", group: string, } | { "kind": "retire", replacement?: string, } | { "kind": "bringBack" };
+
+export type PartEdit = { "kind": "new", parent?: string, level?: string, name?: string, } | { "kind": "rename", name: string, } | { "kind": "move", to: BranchMove, } | { "kind": "type", level?: string, } | { "kind": "planned", day?: string, } | { "kind": "pointOfView", root?: string, };
+
+export type SceneEdit = { "kind": "split", after: string, } | { "kind": "join", scene: number, } | { "kind": "set", scene: number, when?: string, place?: string, sort?: string, } | { "kind": "who", scene: number, root: string, there?: boolean, };
+
+export type NoteEdit = { "kind": "new", title: string, text: string, } | { "kind": "entry", sort: string, title: string, about?: string, } | { "kind": "decide", text: string, } | { "kind": "change", title?: string, text?: string, } | { "kind": "mark", mark: DecisionMark, };
+
+export interface Moved { from: string, to: string, }
+
+export interface ShownProperty { name: string,
+/**
+ * Whether a new root shows it.
+ */
+shown: boolean, }
+
+export type TemplateChange = { "kind": "new", title: string, group?: string, from?: string, } | { "kind": "rename", title: string, group?: string, } | { "kind": "arrange", places: ShownProperty[], } | { "kind": "addProperty", name: string, holds: string, help?: string, options?: string[], } | { "kind": "changeProperty", name: string, to?: string, help?: string, options?: string[], } | { "kind": "holds", name: string, holds: string, } | { "kind": "removeProperty", name: string, } | { "kind": "reset" };
+
+export type TreeSetting = { "kind": "set", numbers?: string, outlineName?: string, materialName?: string, released?: string, goesOut?: string, dash?: string, } | { "kind": "level", id: string, singular?: string, plural?: string, gender?: string, numbered?: boolean, } | { "kind": "addLevel", singular: string, plural: string, gender: string, numbered: boolean, };
+
+export type ChangeBlock = "gone" | "changed" | "alreadySo" | "taken" | "refused";
+
+export interface ChangeItem { change: ProposedChange, status: ChatDecision,
+/**
+ * What the ids of the change are called, as they were when it was proposed.
+ */
+names: Record<string, string>,
+/**
+ * What it would replace, in words.
+ */
+before?: string,
+/**
+ * The branch it moved, once accepted: the screen follows the file that is open.
+ */
+moved?: Moved,
+/**
+ * Why the last attempt to accept it wrote nothing.
+ */
+blocked?: ChangeBlock,
+/**
+ * Accepted, with the file kept as it was so that it can be taken back.
+ */
+undoable: boolean, }
+
+export interface ChangeCard { id: string,
+/**
+ * Why, in the assistant's words.
+ */
+rationale: string, items: ChangeItem[], }
+
 export interface ChatProposal { id: string, target: string, label: string, quote: string, replacement: string, rationale: string, status: ChatDecision, revision: string, field: string | null, pending: ChatPending | null,
 /**
  * What the card proposes: a change to a document, or a plot decision the notebook does not hold.
@@ -9250,7 +9340,12 @@ export interface ChatTurn { id: string,
 /**
  * The part the question is about, or none when it is about the whole work.
  */
-branch: ChatBranch | null, quote: string | null, question: string, model: string | null, reading: string[], answer: string, stage: ChatStage, resetAt: number | null, proposals: ChatProposal[], branchProposals: string[],
+branch: ChatBranch | null, quote: string | null, question: string, model: string | null, reading: string[], answer: string, stage: ChatStage, resetAt: number | null, proposals: ChatProposal[],
+/**
+ * The cards of changes the app itself would make. A key of its own: an app from before them reads the
+ * conversation as it always did, and shows none of them.
+ */
+changes?: ChangeCard[], branchProposals: string[],
 /**
  * What the engine sent with this turn's question: the fixed layer's pieces and «dónde estás».
  */
@@ -9322,7 +9417,7 @@ panel: string | null,
  */
 screen?: ChatScreen, };
 
-export type ChatAction = { "kind": "accept", shown: ChatProposal, replacement: string, } | { "kind": "reject", reason: string | null, };
+export type ChatAction = { "kind": "accept", shown: ChatProposal, replacement: string, } | { "kind": "apply", shown: ChangeCard, words: (string | null)[], } | { "kind": "reject", reason: string | null, };
 
 export type UndoScope = { "kind": "chat", conversationId: string, } | { "kind": "close", branchId: string, };
 

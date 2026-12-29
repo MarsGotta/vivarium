@@ -195,7 +195,7 @@ fn knows(work: &Directory, root_id: &str) -> Vec<IncomingKnowledge> {
 }
 
 /// The header with its line said, or without it when there is nothing to say.
-fn described(front: &str, words: &str) -> Option<String> {
+pub(crate) fn described(front: &str, words: &str) -> Option<String> {
     if words.is_empty() {
         remove(front, &[key(DESCRIPTION)])
     } else {

@@ -447,6 +447,7 @@ fn turn(id: &str, question: &str, answer: &str) -> ChatTurn {
         stage: ChatStage::Done,
         reset_at: None,
         proposals: Vec::new(),
+        changes: Vec::new(),
         branch_proposals: Vec::new(),
         selection: None,
         anchor: None,

@@ -28,6 +28,7 @@ export interface PagesSpace {
   changeRootProperty(work: string, root: string, base: string, change: string): ReviewedLike;
   describeRoot(work: string, root: string, base: string, words: string): ReviewedLike;
   addRootAlias(work: string, root: string, alias: string): ReviewedLike;
+  removeRootAlias(work: string, root: string, alias: string): ReviewedLike;
   renameRoot(work: string, root: string, base: string, name: string): ReviewedLike;
   removeRootProperty(work: string, root: string, base: string, name: string): ReviewedLike;
   undoRootRemoval(work: string, undo: string): ReviewedLike;

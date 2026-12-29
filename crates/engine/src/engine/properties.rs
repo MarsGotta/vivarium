@@ -27,7 +27,7 @@ fn holds_of(front: &str, name: &str) -> Option<Holds> {
 }
 
 /// One change applied to a header that already holds properties. None when it cannot be made.
-fn changed(front: &str, change: &PropertyChange) -> Option<String> {
+pub(crate) fn changed(front: &str, change: &PropertyChange) -> Option<String> {
     match change {
         PropertyChange::Add { name, holds } => add_property(front, name, &Holds::read(holds)),
         PropertyChange::Put { name, value } => {

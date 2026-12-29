@@ -23,7 +23,7 @@ mod preparation;
 mod relations;
 mod retire;
 pub(crate) use graph::{RootGraph, TEXT_LINK, link_path, mentioned_ids};
-pub(crate) use groups::{create_group, move_to_group, points_to};
+pub(crate) use groups::{create_group, membership, move_to_group, points_to};
 pub(crate) use links::{
     DISMISSED_LINKS, HIDDEN_LINKS, LINKS, LinkChange, add_link, change_link, change_relation_end,
     change_relation_label, dismiss_suggestion, hide_text_link, remove_link, repair_link,

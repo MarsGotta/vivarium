@@ -213,10 +213,7 @@ fn search_notebook(server: &Vivarium, work: &Directory, looking: &mut Looking) {
     let Some(config) = crate::kit::decisions(&server.kit) else {
         return;
     };
-    for entry in crate::notebook::read_entries(work, &config) {
-        if roots::kept_from_team(work, &entry.id) {
-            continue;
-        }
+    for entry in crate::notebook::read_team_entries(work, &config) {
         let place = |field: &str| json!({ "kind": "notebook", "id": entry.id, "label": entry.title, "field": field });
         let said = [
             ("title", Some(&entry.title)),

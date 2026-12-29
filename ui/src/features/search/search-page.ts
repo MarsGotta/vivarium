@@ -4,6 +4,7 @@ import { es, fill } from '../../copy/es';
 import type { SearchResult } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import { filtersOf } from '../../rules/search';
+import { areaName } from '../../rules/search-faces';
 import { OutsideStore } from '../../state/outside.store';
 import { SearchStore } from '../../state/search.store';
 import { WorkStore } from '../../state/work.store';
@@ -57,7 +58,7 @@ export class SearchPage {
     const report = this.store.answer()?.report;
     if (!report || report.counts.total === 0 || this.store.failed()) return [];
     return filtersOf(report.counts, this.store.filter()).map(({ filter, count }) => ({
-      filter, label: fill(this.copy.chip, { name: filter === null ? this.copy.all : this.copy.areas[filter], count: String(count) }),
+      filter, label: fill(this.copy.chip, { name: filter === null ? this.copy.all : areaName(filter, this.faces().materialName), count: String(count) }),
     }));
   });
 

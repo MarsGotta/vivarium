@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
 import { KiButton, KiIcon } from '@kimen/angular';
 import { es } from '../../copy/es';
+import { introWords } from '../../rules/search-faces';
 import { SearchStore } from '../../state/search.store';
+import { WorkViewsStore } from '../../state/work-views.store';
 
 /** Before she searches: what is looked at, and the last words she looked for (BuscarInicio). */
 @Component({
@@ -10,7 +12,7 @@ import { SearchStore } from '../../state/search.store';
   imports: [KiButton, KiIcon],
   template: `
     <div class="first">
-      <p class="intro">{{ copy.intro }}</p>
+      <p class="intro">{{ intro() }}</p>
       @if (store.recent().length) {
         <div class="recent-head">
           <b>{{ copy.recent }}</b>
@@ -29,6 +31,8 @@ export class SearchFirst {
   readonly used = output<void>();
   protected readonly store = inject(SearchStore);
   protected readonly copy = es.search;
+  private readonly views = inject(WorkViewsStore);
+  protected readonly intro = computed(() => introWords(this.views.shown().includes('material') ? this.views.materialName() : null));
 
   protected searchFor(words: string): void {
     this.store.words.set(words);

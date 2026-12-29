@@ -6,6 +6,7 @@ import { clockOf } from '../../rules/time';
 import { Thinking } from '../../shared/thinking';
 import { ChatPlacesStore } from '../../state/chat-places.store';
 import { ChatStore } from '../../state/chat.store';
+import { ChatChangesCard } from './changes';
 import { ChatNotice } from './notice';
 import { ChatAnswerPlaces } from './places';
 import { ChatProposalCard } from './proposal';
@@ -14,7 +15,7 @@ import { ChatProposalCard } from './proposal';
 @Component({
   selector: 'vv-chat-turns',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ChatAnswerPlaces, ChatNotice, ChatProposalCard, KiConversation, KiIcon, KiMarkdown, KiMessage, Thinking],
+  imports: [ChatAnswerPlaces, ChatChangesCard, ChatNotice, ChatProposalCard, KiConversation, KiIcon, KiMarkdown, KiMessage, Thinking],
   templateUrl: './turns.html',
   styleUrl: './turns.css',
   host: { '[class.brief]': 'brief()', '[class.wide]': 'wide()' },
