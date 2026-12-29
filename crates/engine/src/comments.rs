@@ -304,8 +304,10 @@ pub(crate) struct Proposal<'a> {
     pub(crate) quote: &'a str,
     pub(crate) label: Option<CommentLabel>,
     pub(crate) root: Option<&'a str>,
-    pub(crate) selection: Option<(&'a str, &'a [CommentSpan])>,
-    pub(crate) checked_revision: Option<&'a str>,
+    /// The passage the author chose to have read, which the quote has to be in.
+    pub(crate) within: Option<&'a Place>,
+    /// Where it was found, when it is kept later than that: the author may have written on since.
+    pub(crate) place: Option<&'a Place>,
     pub(crate) rationale: &'a str,
     pub(crate) proposal: Option<&'a str>,
     /// The model that found it.
@@ -313,6 +315,73 @@ pub(crate) struct Proposal<'a> {
     /// The second reading found it.
     pub(crate) second_reading: bool,
     pub(crate) at: &'a str,
+}
+
+/// Up to so many words can be written again somewhere else without being the same place.
+const FEW_WORDS: usize = 3;
+
+/// Where an agent found something. The author goes on writing while it answers, so what it found is looked for again in her text as it
+/// is when it is kept.
+#[derive(Clone, Debug)]
+pub(crate) struct Place {
+    words: vivarium_core::Quote,
+    context: Context,
+    /// These words were nowhere else in the text.
+    alone: bool,
+}
+
+impl Place {
+    pub(crate) fn of(prose: &CommentProse<'_>, range: Range<usize>, body: &str) -> Option<Self> {
+        let words = prose.quote(range.clone())?;
+        let alone = prose.once(&words.quote).as_ref() == Some(&range);
+        Some(Self {
+            context: context_at(prose, Some(range), &prose_revision(body))?,
+            words,
+            alone,
+        })
+    }
+
+    /// Where `quote` is in the prose of a branch.
+    pub(crate) fn quoted(source: String, verse: bool, quote: &str) -> Option<Self> {
+        let document = Document::parse_as(source, verse);
+        let prose = CommentProse::new(&document);
+        Self::of(&prose, prose.proposal_range(quote)?, document.body())
+    }
+
+    pub(crate) fn words(&self) -> &str {
+        &self.words.quote
+    }
+
+    /// The same words in the prose as it is now; none when she changed them, or when they could be others that read the same.
+    fn find(&self, prose: &CommentProse<'_>, body_revision: &str) -> Option<Range<usize>> {
+        if self.context.revision == body_revision {
+            return Some(self.context.range.clone());
+        }
+        if self.alone {
+            // A whole sentence that is still there once is the same one, whatever is around it now. A word or two could be others.
+            return prose.resolve(&self.words).or_else(|| {
+                prose
+                    .once(&self.words.quote)
+                    .filter(|_| self.words.quote.split_whitespace().count() > FEW_WORDS)
+            });
+        }
+        self.context
+            .unique
+            .then(|| prose.resolve_tracked(&self.words))
+            .flatten()
+    }
+
+    /// The passage as it is now, whatever she wrote around it; none when she changed it.
+    pub(crate) fn passage(
+        &self,
+        prose: &CommentProse<'_>,
+        body_revision: &str,
+    ) -> Option<Range<usize>> {
+        if self.context.revision == body_revision {
+            return Some(self.context.range.clone());
+        }
+        prose.once(&self.words.quote).filter(|_| self.alone)
+    }
 }
 
 /// Keeps an agent's comments on saved prose in one write under the review lock.
@@ -366,17 +435,6 @@ fn propose_named(
     Ok(comments)
 }
 
-pub(crate) fn check_consistency_quote(
-    source: String,
-    verse: bool,
-    revision: &str,
-    quote: &str,
-) -> bool {
-    let document = Document::parse_as(source, verse);
-    prose_revision(document.body()) == revision
-        && CommentProse::new(&document).proposal_range(quote).is_some()
-}
-
 fn add_proposal(
     review: &mut Review,
     prose: &CommentProse<'_>,
@@ -387,8 +445,7 @@ fn add_proposal(
     if let Some(comment) = review.comments.iter().find(|comment| comment.id == id) {
         return Ok(comment.clone());
     }
-    let range = proposal_range(prose, body_revision, proposal).ok_or_else(missing_quote)?;
-    let anchor = prose.quote(range.clone()).ok_or_else(missing_quote)?;
+    let (anchor, range) = anchored(prose, body_revision, proposal).ok_or_else(missing_quote)?;
     let comment = Comment {
         id,
         author: CommentAuthor::Ai,
@@ -407,12 +464,34 @@ fn add_proposal(
         second_reading: proposal.second_reading.then_some(true),
         thread: Vec::new(),
     };
-    review.initial_anchors.insert(
-        comment.id.clone(),
-        context_at(prose, Some(range), body_revision),
-    );
+    review
+        .initial_anchors
+        .insert(comment.id.clone(), context_at(prose, range, body_revision));
     review.comments.push(comment.clone());
     Ok(comment)
+}
+
+/// The words a proposal is about and where they are now. One found earlier whose sentence she changed since has no place: it is kept
+/// detached, with the words it was made on.
+fn anchored(
+    prose: &CommentProse<'_>,
+    body_revision: &str,
+    proposal: &Proposal<'_>,
+) -> Option<(vivarium_core::Quote, Option<Range<usize>>)> {
+    let Some(place) = proposal.place else {
+        let range = proposal_range(prose, body_revision, proposal)?;
+        return Some((prose.quote(range.clone())?, Some(range)));
+    };
+    let now = place
+        .find(prose, body_revision)
+        .filter(|range| writable(prose, range, proposal.proposal));
+    let words = now.clone().and_then(|range| prose.quote(range));
+    Some((words.unwrap_or_else(|| place.words.clone()), now))
+}
+
+/// Whether the suggested text, if there is one, can be written over the range.
+fn writable(prose: &CommentProse<'_>, range: &Range<usize>, proposal: Option<&str>) -> bool {
+    proposal.is_none_or(|text| prose.splice(range.clone(), text).is_some())
 }
 
 fn proposal_range(
@@ -420,17 +499,8 @@ fn proposal_range(
     body_revision: &str,
     proposal: &Proposal<'_>,
 ) -> Option<Range<usize>> {
-    if proposal
-        .checked_revision
-        .is_some_and(|base| base != body_revision)
-    {
-        return None;
-    }
-    match proposal.selection {
-        Some((base, spans)) if base == body_revision => {
-            prose.proposal_in(proposal.quote, prose.range(spans)?)
-        }
-        Some(_) => None,
+    match proposal.within {
+        Some(passage) => prose.proposal_in(proposal.quote, passage.passage(prose, body_revision)?),
         None => prose.proposal_range(proposal.quote),
     }
 }
@@ -1472,8 +1542,8 @@ mod tests {
             quote: "no",
             label: Some(CommentLabel::Gusto),
             root: None,
-            selection: None,
-            checked_revision: None,
+            within: None,
+            place: None,
             rationale: "Sobra uno.",
             proposal: None,
             model: None,

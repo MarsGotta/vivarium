@@ -1,6 +1,7 @@
 // A stretch of the text drawn as if it were selected, without being it: nothing she types replaces it.
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import { onceWhole } from './half-written';
 
 interface Bounds {
   from: number;
@@ -26,6 +27,6 @@ export function heldMark(key: PluginKey<DecorationSet>, passing: boolean): Plugi
         return gone ? DecorationSet.empty : old;
       },
     },
-    props: { decorations: (state) => key.getState(state) },
+    props: { decorations: onceWhole((state) => key.getState(state)) },
   });
 }

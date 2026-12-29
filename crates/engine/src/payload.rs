@@ -1740,6 +1740,10 @@ pub struct RootEdits {
     pub records: Vec<RootRecordEdit>,
     /// Aliases explicitly added to the root.
     pub aliases: Vec<String>,
+    /// Aliases she took off this root; another root that has the same one keeps it.
+    #[serde(default)]
+    #[ts(optional)]
+    pub dropped: Option<Vec<String>>,
     /// Whether the author created the root with what the AI proposed in the form, so saving it also stamps `verified:` that day.
     #[serde(default)]
     #[ts(optional)]
@@ -1749,10 +1753,20 @@ pub struct RootEdits {
 impl RootEdits {
     /// Whether there is anything to save.
     pub(crate) fn says_something(&self) -> bool {
-        self.blocks.is_some()
-            || !self.fields.is_empty()
+        self.blocks.is_some() || self.says_of_header()
+    }
+
+    /// Whether anything of the root's header changes.
+    pub(crate) fn says_of_header(&self) -> bool {
+        !self.fields.is_empty()
             || !self.records.is_empty()
             || !self.aliases.is_empty()
+            || !self.dropped_aliases().is_empty()
+    }
+
+    /// The aliases to take off the root.
+    pub(crate) fn dropped_aliases(&self) -> &[String] {
+        self.dropped.as_deref().unwrap_or_default()
     }
 }
 

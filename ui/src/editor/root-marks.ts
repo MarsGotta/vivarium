@@ -3,6 +3,7 @@ import { Extension, type Editor } from '@tiptap/core';
 import { Plugin, PluginKey, NodeSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { Node as ProseNode } from '@tiptap/pm/model';
+import { onceWhole } from './half-written';
 
 /** A sentence that was kept, and what its mark says on hover. */
 export interface RootMark {
@@ -62,7 +63,7 @@ export const RootMarksExtension = Extension.create({
           return marks ? marksIn(tr.doc, marks) : old.map(tr.mapping, tr.doc);
         },
       },
-      props: { decorations: (state) => ROOT_MARKS.getState(state) },
+      props: { decorations: onceWhole((state) => ROOT_MARKS.getState(state)) },
     }),
   ],
 });

@@ -4,6 +4,7 @@ import type { Node as ProseNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { newWords } from '../rules/new-words';
+import { onceWhole } from './half-written';
 
 const KEY = new PluginKey<DecorationSet>('vivarium-outside-marks');
 /** How long the marks stay; the last moments of it, the style takes them out. */
@@ -48,7 +49,7 @@ function plugin(): Plugin<DecorationSet> {
         return DecorationSet.create(transaction.doc, bounds.map(({ from, to }) => Decoration.inline(from, to, { class: 'vv-outside-new' })));
       },
     },
-    props: { decorations: (state) => KEY.getState(state) },
+    props: { decorations: onceWhole((state) => KEY.getState(state)) },
     view: (editorView) => ({
       update: (view, previous) => {
         const marks = KEY.getState(view.state);

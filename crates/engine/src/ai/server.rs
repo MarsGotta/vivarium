@@ -146,7 +146,6 @@ impl Vivarium {
             consistency: false,
             work_id: String::new(),
             branch_id: branch.to_owned(),
-            body_revision: String::new(),
             selection: None,
             lenses: Vec::new(),
             discussion,

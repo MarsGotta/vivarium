@@ -6,10 +6,12 @@ use std::error::Error;
 use std::fs;
 use std::path::PathBuf;
 
-use vivarium_core::{CommentSpan, Document};
+use vivarium_core::{CommentProse, CommentSpan, Document};
 
 use super::tool_server_tests::{PART_2, Run, Test, WORK, opened};
-use crate::comments::{self, CommentAction, CommentCard, CommentRange, CommentStatus, Proposal};
+use crate::comments::{
+    self, CommentAction, CommentCard, CommentRange, CommentStatus, Place, Proposal,
+};
 use crate::payload::BranchView;
 use crate::store::{Directory, Store};
 
@@ -41,12 +43,14 @@ fn propose(run: &Run, id: &str, quote: &str, start: u32) -> Test {
     let work = Directory::open(&run.space.path().join(WORK))?;
     let source = fs::read_to_string(part_path(run))?;
     let document = Document::parse(source);
-    let revision = comments::prose_revision(document.body());
+    let prose = CommentProse::new(&document);
     let spans = [CommentSpan {
         block_id: id.to_owned(),
         start,
         end: start + u32::try_from(quote.encode_utf16().count())?,
     }];
+    let range = prose.range(&spans).ok_or("the word is not there")?;
+    let within = Place::of(&prose, range, document.body()).ok_or("no place")?;
     comments::propose(
         &mut Store::default(),
         &work,
@@ -55,8 +59,8 @@ fn propose(run: &Run, id: &str, quote: &str, start: u32) -> Test {
             quote,
             label: None,
             root: None,
-            selection: Some((&revision, &spans)),
-            checked_revision: None,
+            within: Some(&within),
+            place: None,
             rationale: "Mira esta palabra.",
             proposal: Some("niebla"),
             model: None,

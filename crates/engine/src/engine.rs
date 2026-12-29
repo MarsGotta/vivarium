@@ -453,28 +453,9 @@ impl Open {
     ) -> Result<ai::review::ReviewTarget, EngineError> {
         let selection = selection
             .map(|selection| {
-                let spans = selection
-                    .ranges
-                    .iter()
-                    .cloned()
-                    .map(vivarium_core::CommentSpan::from)
-                    .collect::<Vec<_>>();
-                let prose = vivarium_core::CommentProse::new(&self.document);
-                // The run and the comments it leaves read the saved file, whose paragraphs do not carry the editor's names.
-                (selection.revision == self.hash && prose.range(&spans).is_some())
-                    .then(|| prose.reopened(&spans))
-                    .flatten()
-                    .map(|spans| {
-                        spans
-                            .into_iter()
-                            .map(comments::CommentRange::from)
-                            .collect()
-                    })
-                    .ok_or_else(|| {
-                        EngineError::Invalid(
-                            "the selected passage is no longer available".to_owned(),
-                        )
-                    })
+                self.selected(&selection).ok_or_else(|| {
+                    EngineError::Invalid("the selected passage is no longer available".to_owned())
+                })
             })
             .transpose()?;
         Ok(ai::review::ReviewTarget {
@@ -482,7 +463,6 @@ impl Open {
             branch_id,
             lenses,
             selection,
-            body_revision: comments::prose_revision(self.document.body()),
             consistency: false,
             copyedit: false,
             reading: None,
@@ -492,6 +472,32 @@ impl Open {
             second_reading: None,
             journal: None,
             watch: None,
+        })
+    }
+
+    /// The passage the author chose, as the run and the comments it leaves find it: they read the saved file, whose paragraphs do not
+    /// carry the editor's names.
+    fn selected(
+        &self,
+        selection: &crate::payload::ReviewSelection,
+    ) -> Option<ai::review::Selected> {
+        let spans = selection
+            .ranges
+            .iter()
+            .cloned()
+            .map(vivarium_core::CommentSpan::from)
+            .collect::<Vec<_>>();
+        let prose = vivarium_core::CommentProse::new(&self.document);
+        let range = prose
+            .range(&spans)
+            .filter(|_| selection.revision == self.hash)?;
+        Some(ai::review::Selected {
+            place: comments::Place::of(&prose, range, self.document.body())?,
+            ranges: prose
+                .reopened(&spans)?
+                .into_iter()
+                .map(comments::CommentRange::from)
+                .collect(),
         })
     }
 
@@ -5013,6 +5019,8 @@ mod story_tests;
 pub(crate) mod tool_server_tests;
 #[cfg(test)]
 mod tray_tests;
+#[cfg(test)]
+mod writing_meanwhile_tests;
 
 #[cfg(test)]
 mod space_restore_tests {

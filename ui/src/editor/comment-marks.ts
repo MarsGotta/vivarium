@@ -5,6 +5,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { CommentCard, CommentPlacement, CommentRange } from '../engine/bindings';
 import { BLOCK_ID, FIXED } from '../rules/blocks';
 import { hasWords, offsetOfPosition, positionOfOffset, wordsOf } from './block-text';
+import { onceWhole } from './half-written';
 
 export interface Anchor {
   id: string;
@@ -44,14 +45,14 @@ export const CommentMarks = Extension.create<{ select: (id: string) => void }>({
         },
       },
       props: {
-        decorations: (state) => {
+        decorations: onceWhole((state) => {
           const marks = COMMENT_KEY.getState(state);
           if (!marks) return DecorationSet.empty;
           return DecorationSet.create(state.doc, marks.anchors.flatMap((anchor) => {
             const decoration = drawAnchor(anchor, marks.active);
             return decoration ? [decoration] : [];
           }));
-        },
+        }),
         handleDOMEvents: {
           click: (_view, event) => {
             const target = event.target;

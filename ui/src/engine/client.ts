@@ -861,6 +861,13 @@ export const client = {
     listen<PrepareTeamAnswer>('prepare-team-answer', (event) => handler(event.payload)),
   /** Brings the main window to the front. */
   showMainWindow: () => call<void>('show_main_window'),
+  /** The pixels of the screen this window is on to each of its points. */
+  screenScale: () => getCurrentWindow().scaleFactor(),
+  /** Calls `handler` when the window moves to a screen with another scale. Returns how to stop. */
+  onScreenScale: (handler: (scale: number) => void): Promise<() => void> =>
+    getCurrentWindow().onScaleChanged(({ payload }) => handler(payload.scaleFactor)),
+  /** Keeps this window's zoom while the author holds the slider of the size in it, or lets it follow her size again. */
+  holdWindowZoom: (held: boolean) => call<void>('hold_window_zoom', { held }),
   /** Calls `handler` with whether this window is in full screen now, and again after each change of its size. Returns how to stop. */
   onFullScreen: (handler: (full: boolean) => void): Promise<() => void> => {
     const window = getCurrentWindow();

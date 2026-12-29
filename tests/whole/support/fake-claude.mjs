@@ -450,6 +450,14 @@ async function chat(call, prompt) {
       quote: config.QUOTE, replacement: config.PROPOSAL, rationale: config.RATIONALE,
     })).isError, false);
   }
+  // The card is left at once and the answer goes on: she may write in between.
+  if (config.review === 'chat-prose-first') {
+    assert.equal((await call('propose_prose', {
+      quote: config.QUOTE, replacement: config.PROPOSAL, rationale: config.RATIONALE,
+    })).isError, false);
+    writeFileSync(file('left'), '');
+    await waitFor('finish');
+  }
   if (config.review === 'chat-open') {
     const NORA = 'roots/characters/nora-vance.md';
     assert.equal((await call('open_in_app', { place: NORA, quote: 'palabras que no están' })).isError, true);

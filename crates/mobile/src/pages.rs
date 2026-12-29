@@ -75,6 +75,7 @@ impl Space {
         blocks_json: String,
     ) -> Result<Reviewed, MobileError> {
         let changes = RootEdits {
+            dropped: None,
             blocks: Some(decoded(&blocks_json)?),
             fields: Vec::new(),
             records: Vec::new(),

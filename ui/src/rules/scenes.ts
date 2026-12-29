@@ -12,6 +12,19 @@ export function isBreakWithMarker(text: string): boolean {
   return rows.length > 1 && isSceneMarker(rows.slice(1).join('\n'));
 }
 
+/** How a change of scene reads in the page, and in what is copied from it. */
+export const STARS = '***';
+
+/** Whether a thematic row is a change of scene: asterisks, or any row with a scene's marker. One of dashes only divides the text. */
+export function isSceneBreak(text: string): boolean {
+  return text.trimStart().startsWith('*') || isBreakWithMarker(text);
+}
+
+/** Whether a paragraph says only three asterisks or more, which is how a change of scene is written by hand. */
+export function isStars(text: string): boolean {
+  return /^\s*\*(\s*\*){2,}\s*$/.test(text);
+}
+
 /** The scene a block opens, when it is the break or the marker of one. */
 export function sceneOpenedBy(scenes: readonly SceneInfo[], blockId: string): SceneInfo | null {
   return scenes.find((scene) => scene.breakBlock === blockId || (scene.breakBlock === null && scene.markerBlock === blockId)) ?? null;

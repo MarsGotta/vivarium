@@ -112,7 +112,7 @@ fn of_editorial(server: &Vivarium) -> &'static str {
     }
     match &server.scope {
         Some(scope) if scope.discussion.is_some() => DISCUSSION,
-        Some(scope) if scope.consistency_revision.is_some() => CONSISTENCY,
+        Some(scope) if scope.consistency => CONSISTENCY,
         Some(_) => REVIEW,
         None => WORK,
     }

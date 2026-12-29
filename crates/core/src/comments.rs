@@ -292,6 +292,14 @@ impl<'a> CommentProse<'a> {
             .collect()
     }
 
+    /// Where these words are, when they are in the text exactly once.
+    #[must_use]
+    pub fn once(&self, words: &str) -> Option<Range<usize>> {
+        let mut found = self.text.match_indices(words);
+        let (start, _) = found.next().filter(|_| !words.is_empty())?;
+        found.next().is_none().then(|| start..start + words.len())
+    }
+
     /// The exact quote and context at a known range.
     #[must_use]
     pub fn quote(&self, range: Range<usize>) -> Option<Quote> {

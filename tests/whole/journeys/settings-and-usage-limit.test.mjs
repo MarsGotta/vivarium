@@ -14,7 +14,7 @@ import { fakeClaude, goToReview, pressRead, QUOTE, startReview, waitForNotice, w
 import { PART_2 } from '../support/paths.mjs';
 import { commentHighlights, LEAVES, makeReviewSpace, openComments } from '../support/review-comments.mjs';
 import {
-  TASKS, chooseModel, editorText, installCodex, loadedModels, openSection, press, savedSettings, sections, zoomShown, zoomTo,
+  TASKS, chooseModel, editorText, installCodex, loadedModels, openSection, press, savedSettings, sections, windowZoom, zoomShown, zoomTo,
 } from '../support/settings.mjs';
 import { makeSpace, removeSpace, snapshot, snapshotDiff, text } from '../support/space.mjs';
 import { enterFocus, escape } from '../support/focus.mjs';
@@ -198,7 +198,9 @@ test('settings-4 · the text takes the chosen font, width and size at once, and 
   const space = makeReviewSpace();
   const original = bytes(space, PART_2);
   const marked = (browser) => browser.execute(() => [...document.querySelectorAll('[aria-pressed="true"]')].map((button) => button.textContent.trim()));
-  const georgia = (now) => now.family.includes('Georgia') && now.size === '20px' && now.width === 'min(100%, clamp(756px, 85%, 1156px))';
+  // Since 29 December (the author's decision) the size zooms the whole window: at 110 % the page draws the text at its own 18 and
+  // column, and the window's zoom makes them 20 points and a column that much wider.
+  const georgia = (now) => now.family.includes('Georgia') && Math.abs(Number.parseFloat(now.size) * now.zoom - 20) < 0.05 && now.width === 'min(100%, clamp(680px, 85%, 1040px))';
   let app = await launchApp(space);
   try {
     const { browser } = app;
@@ -209,7 +211,7 @@ test('settings-4 · the text takes the chosen font, width and size at once, and 
     await browser.switchToWindow('main');
     await openPart(browser);
     const text = await editorText(browser);
-    assert.deepEqual({ ...text, family: text.family.includes('Literata') }, { family: true, size: '18px', width: 'min(100%, 640px)' });
+    assert.deepEqual({ ...text, family: text.family.includes('Literata') }, { family: true, size: '18px', width: 'min(100%, 640px)', zoom: 1 });
 
     await browser.switchToWindow('settings');
     await press(browser, 'Letra', 'Georgia');
@@ -239,14 +241,15 @@ test('settings-4 · the text takes the chosen font, width and size at once, and 
   }
 });
 
-/** The size of the text in each place the author reads and writes, and of what stands around it. */
+/** The size of the text in each place the author reads and writes, and of what stands around it, as they are on screen. */
 async function textSizes(browser) {
   const size = (selector) => eventually(() => browser.execute((at) => {
     const found = [...document.querySelectorAll(at)].find((one) => one.checkVisibility());
     return found ? Number.parseFloat(getComputedStyle(found).fontSize) : null;
   }, selector), (now) => now !== null, { timeout: 8000, message: `${selector} on screen` });
   await openBranch(browser, 'Parte (II)');
-  const around = { navigator: await size('vv-navigator .vv-row'), status: await size('vv-status-bar footer'), panel: await size('vv-panel *') };
+  // Not the panel: at 150 % a window of 1440 points has the room of one of 960, where it folds by itself.
+  const around = { navigator: await size('vv-navigator .vv-row'), status: await size('vv-status-bar footer'), bar: await size('vv-title-bar header') };
   const read = { part: await size('vv-editor-pane .ProseMirror > p'), title: await size('vv-editor-pane vv-editable-title .title') };
   await enterFocus(browser);
   read.focus = await size('vv-editor-pane .ProseMirror > p');
@@ -259,10 +262,13 @@ async function textSizes(browser) {
   await openRowOf(browser, 'Ideas sueltas');
   Object.assign(read, { note: await size('vv-note-view .ProseMirror > p'), noteTitle: await size('vv-note-view .title') });
   await page(browser, 'click', 'Ramas', 'navigator');
-  return { read, around };
+  const zoom = await windowZoom(browser);
+  const shown = (sizes) => Object.fromEntries(Object.entries(sizes).map(([place, was]) => [place, was * zoom]));
+  return { read: shown(read), around: shown(around) };
 }
 
-test('settings-10 · the size enlarges everything that is read and written, and leaves the menus and the panels as they are', async () => {
+// Corrected on 29 December (the author's decision): the size moves the menus and the panels too, never under their own at 80 %.
+test('settings-10 · the size enlarges everything that is read and written, and the menus and the panels with it', async () => {
   const space = makeSpace({ additions: [['roots', ROOTS]] });
   mkdirSync(path.join(space, NOTES), { recursive: true });
   writeFileSync(path.join(space, NOTES, 'ideas.md'), '---\ntype: Note\ntitle: Ideas sueltas\n---\n\nLa sal en los cristales.\n');
@@ -282,9 +288,9 @@ test('settings-10 · the size enlarges everything that is read and written, and 
       assert.equal(await zoomShown(browser), percent);
       await browser.switchToWindow('main');
       const now = await textSizes(browser);
-      const grown = Object.fromEntries(Object.entries(drawn.read).map(([place, was]) => [place, ((was * size) / 18).toFixed(2)]));
-      assert.deepEqual(Object.fromEntries(Object.entries(now.read).map(([place, is]) => [place, is.toFixed(2)])), grown, `what is read and written at ${percent} %`);
-      assert.deepEqual(now.around, drawn.around, `what stands around it at ${percent} %`);
+      const rounded = (sizes, by) => Object.fromEntries(Object.entries(sizes).map(([place, is]) => [place, (is * by).toFixed(1)]));
+      assert.deepEqual(rounded(now.read, 1), rounded(drawn.read, size / 18), `what is read and written at ${percent} %`);
+      assert.deepEqual(rounded(now.around, 1), rounded(drawn.around, Math.max(1, size / 18)), `what stands around it at ${percent} %`);
     }
   } finally {
     await app.close();

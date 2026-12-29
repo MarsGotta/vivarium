@@ -112,7 +112,7 @@ export const BlockKeys = Extension.create<BlockKeysOptions>({
   },
   addInputRules() {
     return [
-      atLineStart(/^(---|\*\*\*)$/, ({ state, range, match }) => breakLine(match[1]!, state, range.from)),
+      atLineStart(/^(---|\*\*\*|\* \* \*)$/, ({ state, range, match }) => breakLine(match[1]!, state, range.from)),
       atLineStart(/^! $/, ({ range, chain }) => void chain().deleteRange(range).wrapIn(QUOTE, { notice: NOTICE }).run()),
       atLineStart(/^\| $/, ({ range, chain }) => void chain().deleteRange(range).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()),
       dashRule(this.options.dash),

@@ -21,6 +21,7 @@ use crate::media::{parse_gallery, parse_media_line};
 use crate::private::{hidden, trimmed};
 use crate::release::{BlockMark, GoesOut};
 use crate::rich::{Item, ListKind, Node};
+use crate::scenes::is_starred;
 use crate::work_blocks::WorkBlock;
 use crate::{Block, BlockKind, Document, Run};
 
@@ -37,6 +38,8 @@ pub enum OutputBlock {
     /// A paragraph of prose.
     Paragraph(Vec<Run>),
     /// A break between scenes.
+    Stars,
+    /// A line that divides the text.
     Rule,
     /// A heading of level 1 to 6.
     Heading {
@@ -181,7 +184,10 @@ impl Document {
                     continue;
                 }
                 blocks.extend(drawn_pieces(&clean, piece));
-                blocks.extend(piece_of(&clean, piece, mark, opening));
+                let out = piece_of(&clean, piece, mark, opening);
+                // The marker that says a scene opens here is a comment, and is gone from `clean`.
+                let opens = out == Some(OutputBlock::Rule) && self.opens_scene(block);
+                blocks.extend(if opens { Some(OutputBlock::Stars) } else { out });
                 opening = false;
             }
         }
@@ -289,6 +295,7 @@ fn output_block(kind: BlockKind, source: &str, opening: bool) -> Option<OutputBl
     let prose = |runs| Some(OutputBlock::Paragraph(runs));
     match kind.as_source() {
         BlockKind::Paragraph => prose(publishing_runs(source)),
+        BlockKind::Fixed { rule: true } if is_starred(source) => Some(OutputBlock::Stars),
         BlockKind::Fixed { rule: true } => Some(OutputBlock::Rule),
         BlockKind::Fixed { rule: false } if fixed_is_prose(source) => {
             prose(publishing_runs(source))
@@ -307,6 +314,7 @@ fn plain(text: &str) -> Vec<Run> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::publishing::STARS_HTML;
 
     const PART: &str = "---\ntype: Branch\ntitle: Parte (II)\n---\n\n# Parte II\n\nLa marea *subía* despacio.\n<!-- note: revisar -->\n\n* * *\n<!-- scene: 7f3a -->\n\n> Nota: cambiar el nombre\n\n— ¿Vienes?\n\n<!-- scene: 91bc\nsegunda línea -->\nFin del **día**.\n";
 
@@ -314,7 +322,8 @@ mod tests {
         blocks
             .iter()
             .map(|block| match block {
-                OutputBlock::Rule => "***".to_owned(),
+                OutputBlock::Stars => "***".to_owned(),
+                OutputBlock::Rule => "---".to_owned(),
                 OutputBlock::Paragraph(runs) => runs.iter().map(|run| run.text.as_str()).collect(),
                 other => format!("{other:?}"),
             })
@@ -336,35 +345,43 @@ mod tests {
         let html = html_output(&blocks);
         assert!(!html.contains("<!--") && !html.contains("Parte II") && !html.contains("Nota"));
         assert!(html.contains("<p>La marea <em>subía</em> despacio.</p>"));
-        assert!(html.contains("<hr>") && html.contains("<strong>día</strong>"));
+        assert!(html.contains(STARS_HTML) && html.contains("<strong>día</strong>"));
     }
 
     #[test]
-    fn a_scene_break_is_published_in_the_copy_the_html_and_the_pdf_however_it_is_written() {
+    fn e115_a_scene_break_is_three_asterisks_in_the_copy_the_html_and_the_pdf_however_it_is_written()
+     {
         for mark in [
             "***",
             "* * *",
-            "---",
             "***\n<!-- scene: 7f3a -->",
-            "***\n\n<!-- scene: 7f3a -->",
+            "* * *\n\n<!-- scene: 7f3a -->",
+            "---\n<!-- scene: 7f3a -->",
         ] {
             let source = format!("---\ntype: Branch\n---\n\nUno.\n\n{mark}\n\nDos.\n");
             let document = Document::parse(source);
-            let written = mark.lines().next().unwrap_or_default();
             let copy = document.publishing_copy();
-            assert_eq!(copy.plain, format!("\nUno.\n\n{written}\n\nDos.\n"));
-            assert_eq!(
-                copy.html.matches("<hr>").count(),
-                1,
-                "{mark}: {}",
-                copy.html
-            );
+            assert_eq!(copy.plain, "\nUno.\n\n***\n\nDos.\n", "{mark}");
+            let stars = |html: &str| (html.matches(STARS_HTML).count(), html.contains("<hr"));
+            assert_eq!(stars(&copy.html), (1, false), "{mark}: {}", copy.html);
             let blocks = document.output_blocks();
             assert_eq!(words(&blocks), ["Uno.", "***", "Dos."], "{mark}");
-            assert_eq!(html_output(&blocks).matches("<hr>").count(), 1, "{mark}");
+            assert_eq!(stars(&html_output(&blocks)), (1, false), "{mark}");
             let pdf = String::from_utf8_lossy(&pdf_output(&blocks)).into_owned();
             assert_eq!(pdf.matches("(*   *   *) Tj").count(), 1, "{mark}");
         }
+    }
+
+    #[test]
+    fn a_line_that_only_divides_the_text_goes_out_as_a_line() {
+        let source = "---\ntype: Branch\n---\n\nUno.\n\n---\n\nDos.\n";
+        let document = Document::parse(source.to_owned());
+        let copy = document.publishing_copy();
+        assert_eq!(copy.plain, "\nUno.\n\n---\n\nDos.\n");
+        assert!(copy.html.contains("<hr>") && !copy.html.contains("***"));
+        let blocks = document.output_blocks();
+        assert_eq!(words(&blocks), ["Uno.", "---", "Dos."]);
+        assert!(html_output(&blocks).contains("<hr>"));
     }
 
     #[test]

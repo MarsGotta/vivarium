@@ -31,7 +31,7 @@ use std::fmt;
 use std::ops::Range;
 
 use crate::blocks::is_thematic_row;
-use crate::document::{BlockKind, Document};
+use crate::document::{Block, BlockKind, Document};
 use crate::lines::lines;
 
 const OPEN: &str = "<!--";
@@ -365,6 +365,25 @@ pub(crate) fn marker_block(kind: BlockKind, text: &str) -> MarkerBlock {
         }
         BlockKind::Fixed { rule: false } if is_marker_alone(text) => MarkerBlock::Alone,
         _ => MarkerBlock::No,
+    }
+}
+
+/// How a break between scenes reads wherever the text goes, whatever row the file has for it.
+pub(crate) const STARS: &str = "***";
+
+/// Whether a thematic row is asterisks, which is a change of scene; one of dashes only divides the text.
+pub(crate) fn is_starred(row: &str) -> bool {
+    row.trim_start().starts_with('*')
+}
+
+impl Document {
+    /// Whether a row opens a scene: it is asterisks, or the scene that starts at it has a name of its own.
+    pub(crate) fn opens_scene(&self, block: &Block) -> bool {
+        block.kind == BlockKind::Fixed { rule: true }
+            && (is_starred(self.text_of(block))
+                || self.scenes().iter().any(|scene| {
+                    scene.id.is_some() && scene.break_block.as_ref() == Some(&block.id)
+                }))
     }
 }
 
@@ -1052,9 +1071,9 @@ mod tests {
     #[test]
     fn what_is_published_carries_no_marker_and_keeps_its_break() {
         let copy = Document::parse(MARKED.to_owned()).publishing_copy();
-        assert_eq!(copy.plain, "\nUno.\n\n* * *\n\nDos.\n\nTres.\n");
+        assert_eq!(copy.plain, "\nUno.\n\n***\n\nDos.\n\nTres.\n");
         assert!(!copy.html.contains("scene"));
-        assert!(copy.html.contains("<hr>"));
+        assert!(copy.html.contains("***") && !copy.html.contains("<hr"));
     }
 
     #[test]

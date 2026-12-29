@@ -32,5 +32,6 @@ pub(crate) fn open(app: &AppHandle) -> Result<(), String> {
     #[cfg(not(debug_assertions))]
     let builder = builder.center();
     let window = builder.build().map_err(|error| error.to_string())?;
+    crate::zoom::hold(&window, false);
     crate::shell::prepare(&window).map_err(|error| error.to_string())
 }

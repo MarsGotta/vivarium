@@ -21,6 +21,7 @@ use crate::ai::{
     draft::DraftProposal,
     review::{self, AgentRun},
 };
+use crate::comments::Place;
 use crate::engine::{EngineEvent, lock};
 use crate::payload::{ReviewSelection, ReviewStage, RootType};
 use crate::settings::{Model, Task};
@@ -28,8 +29,8 @@ use crate::store::ReviewIntegrity;
 
 pub(crate) struct ProseProposal {
     pub(crate) id: String,
-    pub(crate) revision: String,
-    pub(crate) quote: String,
+    /// The sentence it is about: she may write on before the reply ends.
+    pub(crate) place: Place,
     pub(crate) rationale: String,
     pub(crate) replacement: String,
 }

@@ -6,6 +6,7 @@ import type { MentionParagraph } from '../engine/bindings';
 import { BLOCK_ID } from '../rules/blocks';
 import { hasWords, positionOfOffset, wordsOf } from './block-text';
 import type { MentionGroup } from '../rules/mention-groups';
+import { onceWhole } from './half-written';
 
 export type { MentionGroup } from '../rules/mention-groups';
 export { groupMentions } from '../rules/mention-groups';
@@ -22,7 +23,7 @@ export const MentionMarks = Extension.create({
         init: () => DecorationSet.empty,
         apply: (tr, old) => (tr.getMeta(MENTION_KEY) as DecorationSet | undefined) ?? mapMentions(tr, old),
       },
-      props: { decorations: (state) => MENTION_KEY.getState(state) },
+      props: { decorations: onceWhole((state) => MENTION_KEY.getState(state)) },
     })];
   },
 });

@@ -53,7 +53,9 @@ test('outputs-1 to outputs-5 · both files hold the prose only, land in the chos
   const html = readFileSync(path.join(out, files[0]), 'utf8');
   assert.match(html, /<p>/);
   assert.match(html, /<strong>día<\/strong>/);
-  assert.match(html, /<hr>/);
+  // The author, 29 December 2026: a change of scene is «***», which the sites keep, and not a line.
+  assert.match(html, /<p style="text-align: ?center;?">\*\*\*<\/p>/);
+  assert.doesNotMatch(html, /<hr/);
   for (const forbidden of ['Parte II', 'scene', 'nota', 'Nota', 'status:', '<!--', '<h1']) assert.ok(!html.includes(forbidden), `the HTML holds "${forbidden}"`);
   const pdf = readFileSync(path.join(out, files[1]));
   assert.ok(pdf.subarray(0, 8).toString() === '%PDF-1.4' && pdf.toString('latin1').trimEnd().endsWith('%%EOF'));

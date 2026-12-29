@@ -88,12 +88,19 @@ export async function zoomTo(browser, percent) {
   }, percent);
 }
 
-export function editorText(browser) {
-  return browser.execute(() => {
+/** How far the window is zoomed: the web view's pixels to each CSS pixel, less the screen's own. */
+export function windowZoom(browser) {
+  return browser.execute(async () => devicePixelRatio / await window.__TAURI_INTERNALS__.invoke('plugin:window|scale_factor', { label: 'main' }));
+}
+
+export async function editorText(browser) {
+  const zoom = await windowZoom(browser);
+  const text = await browser.execute(() => {
     const prose = getComputedStyle(document.querySelector('.ProseMirror'));
     const column = getComputedStyle(document.querySelector('vv-editor-pane .column'));
     return { family: prose.fontFamily, size: prose.fontSize, width: column.maxWidth };
   });
+  return { ...text, zoom: Math.round(zoom * 1000) / 1000 };
 }
 
 /**

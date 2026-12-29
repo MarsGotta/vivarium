@@ -3,7 +3,7 @@
 use crate::outputs::chart::{drawing, svg};
 use crate::outputs::picture::{PictureData, Pictures, base64};
 use crate::outputs::verse_lines;
-use crate::publishing::escape_html;
+use crate::publishing::{STARS_HTML, escape_html};
 use crate::{OutputBlock, Run};
 
 /// The HTML file of a part: its blocks, ready to paste on a website.
@@ -37,7 +37,7 @@ pub(super) fn write_block(block: &OutputBlock, pictures: &Pictures, html: &mut S
     match block {
         OutputBlock::Picture { path, alt } => write_picture(pictures.get(path), alt, html),
         OutputBlock::Chart(text) => write_chart(text, html),
-        OutputBlock::Rule => html.push_str("<hr>\n"),
+        OutputBlock::Stars | OutputBlock::Rule => write_break(block, html),
         OutputBlock::Paragraph(runs) => write_element("p", runs, html),
         OutputBlock::Heading { level, runs } => {
             write_element(&format!("h{}", (*level).clamp(1, 6)), runs, html);
@@ -50,12 +50,21 @@ pub(super) fn write_block(block: &OutputBlock, pictures: &Pictures, html: &mut S
         } => write_list(*ordered, *start, items, pictures, html),
         OutputBlock::Table { header, rows } => write_table(header, rows, html),
         OutputBlock::Verse(runs) => write_verse(runs, html),
-        OutputBlock::Code(text) => {
-            html.push_str("<pre><code>");
-            escape_code(text, html);
-            html.push_str("</code></pre>\n");
-        }
+        OutputBlock::Code(text) => write_code(text, html),
     }
+}
+
+/// A change of scene keeps its asterisks where the page is pasted; any other division is a line.
+fn write_break(block: &OutputBlock, html: &mut String) {
+    let stars = matches!(block, OutputBlock::Stars);
+    html.push_str(if stars { STARS_HTML } else { "<hr>" });
+    html.push('\n');
+}
+
+fn write_code(text: &str, html: &mut String) {
+    html.push_str("<pre><code>");
+    escape_code(text, html);
+    html.push_str("</code></pre>\n");
 }
 
 /// A stanza: a line of its own for each verse, so that what is pasted keeps them, and one too wide

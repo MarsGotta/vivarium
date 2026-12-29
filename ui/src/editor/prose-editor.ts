@@ -28,6 +28,8 @@ import { type RootMark, type RootSelection, RootMarksExtension, rootSelection, s
 import { blockwise } from './blockwise';
 import { ENGINE_BLOCKS, FixedBlock, IdentifiedParagraph, KeepFixedBlocks, UniqueBlockIds } from './nodes';
 import { BlockKeys, type BlockKeysOptions } from './block-keys';
+import { SceneBreaks } from './scene-breaks';
+import { HalfWritten } from './half-written';
 import { BlockHandles, type BlockHandlesOptions } from './block-handles';
 import type { HandleHooks } from './block-handle-view';
 import { BlockMarks } from './block-mark';
@@ -62,6 +64,7 @@ import { OutsideMarks, markOutside } from './outside-marks';
 import { TwoVersionsMarks, type VersionScreen, hideVersions, showVersions, versionsShown } from './two-versions-marks';
 import type { VersionPlace } from '../rules/two-versions';
 
+import { markedBy } from './typed-marks';
 import { UNKNOWN_NAME_KEY, UnknownNameMarks, unknownNameDecorations } from './unknown-name-marks';
 import { type PointedAt, type TextAt, textAt } from './text-at';
 import { SPELLING_KEY, SpellingChanges, SpellingMarks, spellingTargets, type PositionedParagraph, type SpellingTarget } from './spelling-marks';
@@ -274,16 +277,18 @@ export class ProseEditor {
     return [
       ProseDocument,
       Text,
+      HalfWritten,
       IdentifiedParagraph,
       BlockMarks,
       FixedBlock.configure({ open: options.scene ?? null }),
       ...this.mediaExtensions(options),
-      Bold,
-      Italic,
+      markedBy(Bold, '**', '__'),
+      markedBy(Italic, '*', '_'),
       ...richExtensions(drawersOf(options)),
       UndoRedo,
       VerseMode,
       BlockKeys.configure(blockKeysOptions(options)),
+      SceneBreaks,
       ...insertExtensions(options),
       BlockHandles.configure(blockHandlesOptions(options)),
       UniqueBlockIds,

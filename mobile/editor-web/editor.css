@@ -41,6 +41,9 @@ body { -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; over
 .vv-prose s { color: var(--vv-ink-2); }
 .vv-prose a.vv-link { color: var(--vv-moss-ink); text-decoration: underline; text-underline-offset: 2px; }
 .vv-prose hr.vv-rule { border: 0; border-top: 1px solid var(--vv-line-2); margin: 22px 0; }
+/* A change of scene: three asterisks, as they are published. */
+.vv-prose hr.vv-stars { height: auto; border: 0; overflow: visible; text-align: center; line-height: inherit; color: var(--vv-ink-3); }
+.vv-prose hr.vv-stars::before { content: '***'; letter-spacing: 0.6em; margin-inline-end: -0.6em; }
 .vv-prose div.vv-fixed { margin: 0 0 14px; padding: 8px 12px; border-radius: 8px; background: var(--vv-panel); font-family: var(--vv-font-ui); font-size: 15px; line-height: 22px; color: var(--vv-ink-2); }
 
 /* What the review draws over the text (the desktop's `vivarium.css`): the comments' leaves, the names of the roots, the norm's slips,

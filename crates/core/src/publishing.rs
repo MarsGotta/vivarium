@@ -7,11 +7,13 @@ use crate::outputs::unsourced;
 use crate::private::hidden;
 use crate::release::{BlockMark, GoesOut};
 use crate::rich::{List, ListKind, Node, Table};
-use crate::scenes::{MarkerBlock, marker_block};
+use crate::scenes::{MarkerBlock, STARS, is_starred, marker_block};
 use crate::work_blocks::{WorkBlock, minutes_of};
 use crate::{Block, BlockKind, Document, Run};
 
 const PARAGRAPH: &str = "<p style=\"white-space:break-spaces\">";
+/// A change of scene as words: a line drawn with `<hr>` is dropped by the sites that take a part pasted.
+pub(crate) const STARS_HTML: &str = "<p style=\"text-align:center\">***</p>";
 
 /// The two clipboard representations of a saved branch's body.
 pub struct PublishingCopy {
@@ -110,6 +112,10 @@ impl Document {
         if public.as_ref().is_some_and(|text| text.is_empty()) {
             return false;
         }
+        if self.opens_scene(block) {
+            stars(&mut copy.plain, &mut copy.html);
+            return true;
+        }
         let source = self.text_of(block);
         // A scene marker is the author's bookkeeping: what is published carries none.
         let source = match marker_block(block.kind, source) {
@@ -176,10 +182,16 @@ fn goes_in_files(release: GoesOut, mark: Option<BlockMark>, kind: WorkBlock) -> 
     drawn && !release.keeps(mark, Some(kind))
 }
 
+fn stars(plain: &mut String, html: &mut String) {
+    plain.push_str(STARS);
+    html.push_str(STARS_HTML);
+}
+
 /// One block of the body, as plain text and as HTML.
 fn block_copy(kind: BlockKind, source: &str, plain: &mut String, html: &mut String) {
     match kind.as_source() {
         BlockKind::Paragraph => paragraph(&publishing_runs(source), plain, html),
+        BlockKind::Fixed { rule: true } if is_starred(source) => stars(plain, html),
         BlockKind::Fixed { rule: true } => {
             plain.push_str(source);
             html.push_str("<hr>");

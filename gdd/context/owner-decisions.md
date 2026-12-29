@@ -225,3 +225,8 @@ The author compared the document and the canvas with the application and said ye
 - **0.3.0 is published after the copy has been tried with GitHub itself,** with an invented space and a private repository.
 - **Entering at GitHub takes two visits to the browser,** as tried with GitHub that day: the code gives the permission, and the App still has to be installed in the author's account before it may make the repository. A repository it makes is added to what it sees. The step has words of its own.
 - **The constitution counts the copy in the cloud among what the author starts.** What still waits is an account of Vivarium's own and collaboration, not the copy.
+- **A change of scene is `***`,** as the author writes it, and not a line across the page, which the sites where a part is pasted leave out. It is so in the page, in what is copied, in the HTML and in the PDF, and typing or pasting the asterisks on a line of their own makes one. A separator written `---` is still a line. What a file already says is not rewritten.
+- **An alias can be taken off,** with a button of its own on it.
+- **What an assistant finds reaches the author even if she goes on writing.** Each proposal and each remark remembers its sentence and looks for it again when it arrives. If she has changed that sentence, it arrives detached, with the words it was about, and nothing is lost nor put somewhere else.
+- **Whatever the editor holds can be saved.** Italics or bold that take in the space beside them are kept on their words.
+- **The size in Ajustes › Apariencia moves the whole app,** not only the text of the work: the lateral, the panel, the bar, the pages, the menus, the dialogs and the Settings window. It corrects the reading of 27 December.

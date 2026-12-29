@@ -12,6 +12,7 @@ area! {
     open_in_default_app,
     open_system_settings,
     set_focus_chrome,
+    hold_window_zoom,
     open_settings,
     open_work_id,
     note_trouble,
@@ -32,6 +33,12 @@ fn set_focus_chrome<R: tauri::Runtime>(
         code: ErrorCode::Io,
         detail: Some(detail.to_string()),
     })
+}
+
+/// Keeps this window's zoom while the author holds the slider of the size in it, or lets it follow her size again.
+#[tauri::command]
+fn hold_window_zoom<R: tauri::Runtime>(window: tauri::WebviewWindow<R>, held: bool) {
+    crate::zoom::hold(&window, held);
 }
 
 /// The work open in the main window, if one is, for the sections of Settings that are about one work.

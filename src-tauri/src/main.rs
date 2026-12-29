@@ -23,6 +23,7 @@ mod speech;
 mod spelling;
 mod trash;
 mod window_controls;
+mod zoom;
 
 use std::sync::mpsc;
 
@@ -70,6 +71,7 @@ fn set_up(
     let window = app
         .get_webview_window("main")
         .ok_or("the main window does not exist")?;
+    zoom::start(app.handle());
     shell::prepare(&window)?;
     menu::install(app.handle())?;
     Ok(())
@@ -81,7 +83,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let builder = media::register(tauri::Builder::default())
         .plugin(navigation::guard())
         .manage(engine)
-        .manage(shell::Closing::default());
+        .manage(shell::Closing::default())
+        .manage(zoom::Zoom::default());
     // The WebDriver server the whole checks drive the debug build with: neither the crate nor this
     // line is part of a release build.
     #[cfg(all(debug_assertions, feature = "e2e-webdriver"))]
@@ -220,6 +223,7 @@ fn forward_settings(handle: &tauri::AppHandle, event: EngineEvent) {
         }
         EngineEvent::TextChanged(text) => {
             let _ = handle.emit("text-changed", text);
+            zoom::follow(handle, text.size);
         }
         EngineEvent::SpaceChanged => {
             let _ = handle.emit("space-changed", ());

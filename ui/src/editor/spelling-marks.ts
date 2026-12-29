@@ -7,6 +7,7 @@ import { textPosition } from '../engine/offsets';
 import { BLOCK_ID, PARAGRAPH } from '../rules/blocks';
 import { HEADING } from '../rules/rich';
 import { MENTION_KEY } from './mention-marks';
+import { onceWhole } from './half-written';
 
 interface Marks {
   decorations: DecorationSet;
@@ -53,7 +54,7 @@ export const SpellingMarks = Extension.create<{
           apply: updateMarks,
         },
         props: {
-          decorations: (state) => SPELLING_KEY.getState(state)?.decorations,
+          decorations: onceWhole((state) => SPELLING_KEY.getState(state)?.decorations),
           ...(open ? opening(open, tap ?? false) : {}),
         },
       }),

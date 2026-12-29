@@ -45,7 +45,12 @@ impl ChatAnchor {
             return prose.proposal_range(quote);
         };
         let within = if let Some((anchor, selected)) = anchor.zip(selected) {
-            anchor.locate(prose, selection.revision == revision, selected)?
+            let same = selection.revision == revision;
+            let Some(within) = anchor.locate(prose, same, selected) else {
+                // She went on writing in the passage itself: its other words are still hers to have changed.
+                return prose.once(quote).filter(|_| selected.contains(quote));
+            };
+            within
         } else {
             // Previous conversations only saved editor ranges and the original revision.
             if selection.revision != revision {

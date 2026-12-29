@@ -5,6 +5,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { DraftCursor } from '../engine/bindings';
 import { textPosition } from '../engine/offsets';
 import { BLOCK_ID } from '../rules/blocks';
+import { onceWhole } from './half-written';
 
 export const DRAFT_SLOT = new PluginKey<DecorationSet>('vivariumDraft');
 
@@ -19,7 +20,7 @@ export const DraftSlot = Extension.create({
         return refresh ?? previous.map(transaction.mapping, transaction.doc);
       },
     },
-    props: { decorations: (state) => DRAFT_SLOT.getState(state) },
+    props: { decorations: onceWhole((state) => DRAFT_SLOT.getState(state)) },
   })],
 });
 

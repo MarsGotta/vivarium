@@ -94,6 +94,7 @@ export const rootsCopy = {
     hideSheet: 'Ocultar la tabla de datos',
     addField: 'Añadir un campo',
     addAlias: 'Añadir alias',
+    dropAlias: 'Quitar {name}',
     aliasChip: 'Alias',
     addLabel: 'Añadir etiqueta',
     labelWords: 'Etiqueta en el mapa',

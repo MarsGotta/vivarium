@@ -132,9 +132,10 @@ test('focus-assistant-6 · in a narrow window the card goes to the foot and the 
     await page(browser, 'caret', -1, 'end');
     await press(browser, TALK);
     const { card } = await seen(browser, ({ card }) => card !== null, 'the card');
-    const [line, inner] = await browser.execute(() => [document.querySelector('.vv-prose').lastElementChild.getBoundingClientRect().bottom, window.innerHeight]);
-    assert.ok(card.at.bottom > inner - 20, 'the card is at the foot');
-    assert.ok(line <= card.at.top, `the last line (${line}) ends above the card (${card.at.top})`);
+    assert.ok(card.at.bottom > (await browser.execute(() => window.innerHeight)) - 20, 'the card is at the foot');
+    // The text gives way once the card has its height, one frame after it is there.
+    const line = () => browser.execute(() => document.querySelector('.vv-prose').lastElementChild.getBoundingClientRect().bottom);
+    await eventually(line, (bottom) => bottom <= card.at.top, { message: `the last line above the card (${card.at.top})` });
   });
 });
 

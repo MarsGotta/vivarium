@@ -509,7 +509,7 @@ impl OpenRoot {
         changes: &RootEdits,
         home: Option<&store::Directory>,
     ) -> Result<Option<String>, EngineError> {
-        if changes.fields.is_empty() && changes.aliases.is_empty() && changes.records.is_empty() {
+        if !changes.says_of_header() {
             return Ok(None);
         }
         let home = home.map(|work| (work, self.id.as_str()));
@@ -565,7 +565,7 @@ fn edited_header(
     changes: &RootEdits,
     home: Option<(&store::Directory, &str)>,
 ) -> Result<Option<String>, EngineError> {
-    if changes.fields.is_empty() && changes.aliases.is_empty() && changes.records.is_empty() {
+    if !changes.says_of_header() {
         return Ok(None);
     }
     let mut next = front.to_owned();
@@ -575,19 +575,28 @@ fn edited_header(
     for record in &changes.records {
         next = edit_record(&next, kind, record, home)?;
     }
+    for alias in changes.dropped_aliases() {
+        next = edit_alias(&next, |header| header.without_alias(alias))?;
+    }
     for alias in changes
         .aliases
         .iter()
         .map(|alias| alias.trim())
         .filter(|alias| !alias.is_empty())
     {
-        next = RootHeader::read(&next)
-            .and_then(|header| header.with_alias(alias))
-            .ok_or_else(|| {
-                EngineError::Invalid("the alias field is not an editable list".to_owned())
-            })?;
+        next = edit_alias(&next, |header| header.with_alias(alias))?;
     }
     Ok(Some(next))
+}
+
+/// The header with its list of other names changed.
+fn edit_alias(
+    front: &str,
+    change: impl Fn(&RootHeader<'_>) -> Option<String>,
+) -> Result<String, EngineError> {
+    RootHeader::read(front)
+        .and_then(|header| change(&header))
+        .ok_or_else(|| EngineError::Invalid("the alias field is not an editable list".to_owned()))
 }
 
 pub(crate) fn edit_text(
@@ -1486,6 +1495,7 @@ mod tests {
         let outside = format!("{expected}\nUna edición hecha fuera.\n");
         fs::write(&path, &outside)?;
         let alias = RootEdits {
+            dropped: None,
             confirm: None,
             blocks: None,
             fields: Vec::new(),
@@ -1519,6 +1529,7 @@ mod tests {
             })
             .collect();
         RootEdits {
+            dropped: None,
             confirm: None,
             blocks: Some(blocks),
             records: Vec::new(),
@@ -1711,6 +1722,7 @@ mod tests {
             "only what the archive keeps"
         );
         let edit = RootEdits {
+            dropped: None,
             confirm: None,
             blocks: None,
             fields: Vec::new(),

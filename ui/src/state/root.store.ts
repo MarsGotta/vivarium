@@ -52,6 +52,8 @@ export class RootStore {
   private readonly scheduler = new SaveScheduler(() => this.save(), WINDOW_TIMERS);
   private readonly fields = signal(new Map<string, string>());
   private readonly aliases = signal<string[]>([]);
+  /** The other names she took off the root and the file still has. */
+  private readonly dropped = signal<string[]>([]);
   private proseSerial = 0;
   private savedProse = 0;
   /** What waits to be saved is the AI's proposal she created the root with: saving it confirms the root. */
@@ -127,7 +129,10 @@ export class RootStore {
   readonly saving = signal(false);
   /** Why a picture or a file was not added, in one calm line; none while all goes well. */
   readonly mediaNotice = signal<string | null>(null);
-  readonly displayedAliases = computed(() => [...new Set([...(this.view()?.summary.aliases ?? []), ...this.aliases()])]);
+  readonly displayedAliases = computed(() => {
+    const dropped = this.dropped();
+    return [...new Set([...(this.view()?.summary.aliases ?? []), ...this.aliases()])].filter((alias) => !dropped.includes(alias));
+  });
 
   /** What the open root says about itself is read again whenever its file changes. */
   private readonly followed = effect(() => {
@@ -155,6 +160,7 @@ export class RootStore {
     this.scheduler.reset();
     this.fields.set(new Map());
     this.aliases.set([]);
+    this.dropped.set([]);
     this.properties.drop();
     this.properties.fresh.set(null);
     this.aliasRequest.set(null);
@@ -702,7 +708,16 @@ export class RootStore {
   addAlias(alias: string): void {
     const value = alias.trim();
     if (!value || this.displayedAliases().includes(value)) return;
+    this.dropped.update((dropped) => dropped.filter((name) => name !== value));
     this.aliases.update((aliases) => [...aliases, value]);
+    this.edited();
+  }
+
+  /** Takes a name off the open root. One added a moment ago may be on its way to the file, so it is always said. */
+  dropAlias(alias: string): void {
+    if (!this.displayedAliases().includes(alias)) return;
+    this.aliases.update((aliases) => aliases.filter((name) => name !== alias));
+    this.dropped.update((dropped) => [...dropped, alias]);
     this.edited();
   }
 
@@ -772,12 +787,18 @@ export class RootStore {
     const blocks = serial === this.savedProse ? null : editor.edits();
     const fields = this.fields();
     const aliases = this.aliases();
-    const changes: RootEdits = { blocks, fields: [...fields].map(([key, value]) => ({ key, value })), aliases, records: [], ...(this.confirming ? { confirm: true } : {}) };
+    const dropped = this.dropped();
+    const changes: RootEdits = {
+      blocks, fields: [...fields].map(([key, value]) => ({ key, value })), aliases, records: [],
+      ...(dropped.length ? { dropped } : {}), ...(this.confirming ? { confirm: true } : {}),
+    };
     const saved = await this.engine.saveRoot(workId, view.summary.id, view.revision, changes);
     if (blocks) editor.acknowledge(blocks);
     this.savedProse = serial;
     this.confirming = false;
-    this.accept(saved, fields, aliases);
+    this.aliases.update((current) => current.filter((alias) => !aliases.includes(alias)));
+    this.dropped.update((current) => current.filter((alias) => !dropped.includes(alias)));
+    this.accept(saved, fields);
   }
 
   private async writeProperties(workId: string, rootId: string): Promise<void> {
@@ -803,7 +824,7 @@ export class RootStore {
 
   /** Whether her text, the kit's fields or the other names wait to be saved. */
   private ownPending(): boolean {
-    return this.proseSerial !== this.savedProse || this.fields().size > 0 || this.aliases().length > 0;
+    return this.proseSerial !== this.savedProse || this.fields().size > 0 || this.aliases().length > 0 || this.dropped().length > 0;
   }
 
   private refused(error: unknown): SaveResult {
@@ -813,13 +834,12 @@ export class RootStore {
     return conflict ? 'conflict' : 'failed';
   }
 
-  private accept(view: RootView, fields: ReadonlyMap<string, string>, aliases: readonly string[]): void {
+  private accept(view: RootView, fields: ReadonlyMap<string, string>): void {
     this.view.set(view);
     this.fields.update((current) => new Map([...current].filter(([key, value]) => fields.get(key) !== value)));
-    this.aliases.update((current) => current.filter((alias) => !aliases.includes(alias)));
     this.updateCatalogue(view.summary);
     this.issue.set(null);
-    this.unsaved.set(this.proseSerial !== this.savedProse || this.fields().size > 0 || this.aliases().length > 0);
+    this.unsaved.set(this.ownPending());
   }
 
   private updateCatalogue(root: RootSummary, oldId = root.id): void {

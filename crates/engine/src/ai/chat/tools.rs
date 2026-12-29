@@ -9,6 +9,7 @@ use super::{ChatAnchor, Scope, decision, documents, opens, run::ProseProposal};
 use crate::ai::close::DecisionProposal;
 use crate::ai::tools::{answer, parse, refused, schema};
 use crate::ai::{Vivarium, faults};
+use crate::comments::Place;
 use crate::store;
 
 const PROPOSE_DOCUMENT: &str = "propose_document";
@@ -151,9 +152,15 @@ fn propose_prose(
         &revision,
         &input.quote,
     );
-    let next = range.and_then(|range| prose.splice(range, &input.replacement));
+    let Some(range) = range else {
+        return refused(
+            "that quote is not in the part as it is now: the author may have changed it while you answer. Read the branch again and quote her current words",
+        );
+    };
+    let place = Place::of(&prose, range.clone(), document.body());
+    let next = prose.splice(range, &input.replacement);
     let safe = !input.rationale.trim().is_empty() && !input.replacement.contains('\0');
-    let Some(next) = next.filter(|_| safe) else {
+    let Some((next, place)) = next.zip(place).filter(|_| safe) else {
         return refused("the quote does not identify a safe change in the branch passage");
     };
     let check = faults::prose(work, &server.kit).added(&source, next.source());
@@ -166,10 +173,9 @@ fn propose_prose(
     };
     scope.stage_prose(ProseProposal {
         id,
-        quote: input.quote,
+        place,
         rationale: faults::warned(&input.rationale, warning),
         replacement: input.replacement,
-        revision,
     });
     answer(faults::noted("proposal staged on the branch", &check))
 }

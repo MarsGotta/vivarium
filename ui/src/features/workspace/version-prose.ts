@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, effect, inject, input } from '@angular/core';
 import { richElement } from '../../editor/rich-view';
+import { breakElement } from '../../editor/scene-breaks';
 import { DrawnViews } from '../drawn';
 import type { Block } from '../../engine/bindings';
 
@@ -13,11 +14,7 @@ function blockElement(block: Block): HTMLElement {
     media.textContent = block.text || block.path;
     return media;
   }
-  if (block.rule) {
-    const rule = document.createElement('hr');
-    rule.className = 'vv-fixed vv-rule';
-    return rule;
-  }
+  if (block.rule) return breakElement(block.text);
   const fixed = document.createElement('div');
   fixed.className = 'vv-fixed';
   fixed.textContent = block.text;
