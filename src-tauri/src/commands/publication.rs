@@ -4,8 +4,9 @@ use super::{Reply, blocking};
 use crate::{author_folder, shell};
 use tauri::{AppHandle, State};
 use vivarium_engine::{
-    Calendar, Deliveries, DeliveryMove, Engine, EngineError, OutputsReceipt, PublicationChange,
-    StateReceipt, Undoable, UnlockReceipt,
+    BookChange, BookChoice, BookReceipt, BookSummary, Calendar, Deliveries, DeliveryMove, Engine,
+    EngineError, OutputsReceipt, PublicationChange, StateReceipt, Understanding, Undoable,
+    UnlockReceipt,
 };
 
 area! {
@@ -18,6 +19,13 @@ area! {
     outputs_folder,
     choose_outputs_folder,
     write_outputs,
+    book_summary,
+    book_changes,
+    understand_date,
+    understand_moment,
+    save_book,
+    cancel_book,
+    mark_book_published,
 }
 
 /// Changes the open part's state to draft, approved or scheduled for a day.
@@ -94,7 +102,7 @@ async fn choose_outputs_folder(
 ) -> Reply<Option<String>> {
     let id = work_id.clone();
     let last = blocking(&engine, move |engine| engine.outputs_folder(&id)).await?;
-    let picked = author_folder::pick_from(&app, "VIVARIUM_DEBUG_PICK_OUTPUTS", last)
+    let picked = author_folder::pick_from(&app, "PICK_OUTPUTS", last)
         .await
         .map_err(|error| EngineError::Io(error.to_string()).to_api())?;
     let Some(folder) = picked else {
@@ -118,6 +126,68 @@ async fn write_outputs(
 ) -> Reply<OutputsReceipt> {
     blocking(&engine, move |engine| {
         engine.write_outputs(&work_id, &branch_id, &revision, &shell::decision_date())
+    })
+    .await
+}
+
+/// What publishing the whole work would take and leave.
+#[tauri::command]
+async fn book_summary(engine: State<'_, Engine>, work_id: String) -> Reply<BookSummary> {
+    blocking(&engine, move |engine| engine.book_summary(&work_id)).await
+}
+
+/// What publishing the whole work would take and leave.
+#[tauri::command]
+async fn book_changes(engine: State<'_, Engine>, work_id: String) -> Reply<Vec<BookChange>> {
+    blocking(&engine, move |engine| engine.book_changes(&work_id)).await
+}
+
+/// Writes the HTML and the PDF of the whole work to the outputs folder.
+#[tauri::command]
+async fn save_book(
+    engine: State<'_, Engine>,
+    work_id: String,
+    choice: BookChoice,
+) -> Reply<BookReceipt> {
+    blocking(&engine, move |engine| engine.save_book(&work_id, &choice)).await
+}
+
+/// Stops the saving of the whole work that is under way.
+#[tauri::command]
+fn cancel_book(engine: State<'_, Engine>) {
+    engine.cancel_book();
+}
+
+/// Records that the author published the work today.
+#[tauri::command]
+async fn mark_book_published(engine: State<'_, Engine>, work_id: String) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.mark_book_published(&work_id, &shell::decision_date())
+    })
+    .await
+}
+
+#[tauri::command]
+async fn understand_date(
+    engine: State<'_, Engine>,
+    work_id: String,
+    key: String,
+    text: String,
+) -> Reply<Option<Understanding>> {
+    blocking(&engine, move |engine| {
+        engine.understand_date(&work_id, &key, &text)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn understand_moment(
+    engine: State<'_, Engine>,
+    work_id: String,
+    text: String,
+) -> Reply<Option<Understanding>> {
+    blocking(&engine, move |engine| {
+        engine.understand_moment(&work_id, &text)
     })
     .await
 }

@@ -19,7 +19,7 @@ function suggestion(id, source, replacement, field = ROLE, quote = 'Vigila el pu
 export function seedProposals(space) {
   const source = readFileSync(path.join(space, NORA));
   const turn = (branch, label, proposal) => ({
-    id: randomUUID(), branch: { id: branch, label }, quote: null, question: '¿Qué hace Nora?', model: null, reading: [],
+    id: randomUUID(), branch: { id: branch, label }, quote: null, question: '¿Qué hace Nora?', model: 'claude-fake', reading: [],
     answer: 'Esto es lo que propongo.', stage: 'done', resetAt: null, proposals: [proposal], branchProposals: [],
   });
   const id = randomUUID();

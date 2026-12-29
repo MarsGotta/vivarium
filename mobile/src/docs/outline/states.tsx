@@ -12,6 +12,7 @@ import { Icon } from '../../ui/Icon';
 import { Btn, prose } from '../../ui/kit';
 import { AppModal } from '../../ui/modal';
 import { Sheet } from './sheet';
+import { ByFirstLine } from '../../ui/first-line';
 
 const copy = es.outlineViews;
 
@@ -22,7 +23,7 @@ function SchemeSheet({ view, onCreate, onClose }: { view: OutlineView; onCreate:
   return (
     <Sheet title={copy.paste} testID="scheme-sheet" onClose={onClose}>
       <Text style={{ marginBottom: 6, fontSize: 14, color: p.ink2 }}>{fill(copy.pasteHint, { noun: view.stationType.noun, units: view.unitType.plural })}</Text>
-      <TextInput testID="scheme-field" accessibilityLabel={copy.pasteLabel} value={text} onChangeText={setText} multiline autoFocus style={[prose(), { minHeight: 180, padding: 12, borderRadius: 10, backgroundColor: p.raised, color: p.ink, fontSize: 15, textAlignVertical: 'top' }]} />
+      <TextInput testID="scheme-field" accessibilityLabel={copy.pasteLabel} value={text} onChangeText={setText} multiline autoFocus style={[prose(false), { minHeight: 180, padding: 12, borderRadius: 10, backgroundColor: p.raised, color: p.ink, fontSize: 15, textAlignVertical: 'top' }]} />
       {scheme.length > 0 ? (
         <View accessibilityLabel={copy.pastePreview} style={{ marginTop: 12, gap: 6 }}>
           <Text style={{ fontSize: 13, color: p.ink3 }}>{copy.pastePreview}</Text>
@@ -71,7 +72,9 @@ function Radio({ label, sub, on, onPress, testID }: { label: string; sub: string
   const p = usePalette();
   return (
     <Pressable testID={testID} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={onPress} style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 }}>
-      <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: on ? 6 : 1.5, borderColor: on ? p.moss : p.line2 }} />
+      <ByFirstLine line={22}>
+        <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: on ? 6 : 1.5, borderColor: on ? p.moss : p.line2 }} />
+      </ByFirstLine>
       <View style={{ flex: 1 }}>
         <Text style={{ fontSize: 15, color: p.ink }}>{label}</Text>
         <Text style={{ fontSize: 13, color: p.ink3 }}>{sub}</Text>

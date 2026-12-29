@@ -13,6 +13,7 @@ import { usePalette, withAlpha } from '../../theme/palette';
 import { useInsets } from '../../ui/insets';
 import { Btn, IconButton, prose } from '../../ui/kit';
 import { AppModal } from '../../ui/modal';
+import { FoundLines } from './found';
 import { NarratorChoice, SummaryEditor } from './parts';
 
 export interface UnitSheetProps {
@@ -64,9 +65,12 @@ export function UnitSheet({ view, unit, station, at, writing: asked, onSummary, 
                 <SummaryEditor unit={unit} size={17} onSave={onSummary} onDone={() => setWriting(false)} />
               ) : (
                 <Pressable testID="unit-summary" accessibilityRole="button" accessibilityLabel={es.outlineViews.editSummary.replace('{unit}', unit.title)} onPress={() => setWriting(true)}>
-                  <Text style={[prose(), { fontSize: 17, lineHeight: 26, color: said ? p.ink : p.ink3 }]}>{said || es.outlineViews.summaryPlaceholder}</Text>
+                  <Text style={[prose(false), { fontSize: 17, lineHeight: 26, color: said ? p.ink : p.ink3 }]}>{said || es.outlineViews.summaryPlaceholder}</Text>
                 </Pressable>
               )}
+            </View>
+            <View style={{ marginBottom: 10 }}>
+              <FoundLines branch={unit.id} size={15} />
             </View>
             <Fact name={outlineCopy.narrates}>
               <NarratorChoice view={view} unit={unit} onPick={onNarrator} />

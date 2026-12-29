@@ -1,9 +1,11 @@
-import { booleanAttribute, ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { booleanAttribute, ChangeDetectionStrategy, Component, computed, effect, inject, input, untracked } from '@angular/core';
 import { KiButton, KiDivider, KiIcon, KiMenu, KiMenuGroup, KiMenuItem } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { Model } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
+import { type ModelGroup, modelGroups, nameOf } from '../../rules/task-models';
 import { ChatStore } from '../../state/chat.store';
+import { ModelListStore } from '../../state/model-list.store';
 import { ModelsStore } from '../../state/models.store';
 
 /** The name of the model that answers in this conversation, with the menu that changes it. */
@@ -24,28 +26,75 @@ export class ChatModelMenu {
   protected readonly chat = inject(ChatStore);
   private readonly engine = inject(Engine);
   private readonly settings = inject(ModelsStore);
+  private readonly offered = inject(ModelListStore);
   protected readonly copy = es.chat;
   /** The id the menu hangs from: one for each place that shows it. */
   readonly anchor = input('chat-model');
   readonly plain = input(false, { transform: booleanAttribute });
   readonly size = input<'sm' | 'xs'>('sm');
   readonly placement = input<'bottom-end' | 'bottom-start'>('bottom-end');
-  protected readonly modelName = computed(() => es.settings.modelNames[this.chat.model()]);
-  /** Claude and Codex, as the model menu lists them: the one this task has, and whether each can answer the chat. */
-  protected readonly models = computed(() => {
-    const current = this.chat.model();
+  /** The model she chose by its name; the tool's when it answers with the tool's own choice. */
+  protected readonly modelName = computed(() => {
+    const [tool, name] = [this.chat.model(), this.chat.modelName()];
+    return name === tool ? es.settings.modelNames[tool] : nameOf(name, this.offered.list(), es.taskModels.models);
+  });
+  /** Claude and Codex, each with its models and whether it can answer the chat, as the model menu lists them. */
+  protected readonly groups = computed(() => {
+    const chosen = `${this.chat.model()}:${this.chat.modelName()}`;
     const offered = this.settings.connected();
     const connected = { claude: this.chat.connection.connected(), codex: this.settings.codexConnected() };
-    return (['claude', 'codex'] as const).map((model) => ({
-      model, name: es.settings.modelNames[model], checked: model === current, offered: offered.includes(model),
-      state: connected[model] ? this.copy.modelConnected : this.copy.modelOff,
+    return this.listed().map(({ tool, label, choices }) => ({
+      tool, label,
+      items: choices.map(({ value, label: name, ruled }) => ({
+        ruled,
+        value: `${tool}:${value}`, name, checked: chosen === `${tool}:${value}`, offered: offered.includes(tool),
+        state: value === tool ? (connected[tool] ? this.copy.modelConnected : this.copy.modelOff) : '',
+      })),
     }));
   });
+
+  constructor() {
+    // The button names the model she chose, which only the tool's list can say.
+    effect(() => {
+      if (this.chat.modelName() !== this.chat.model()) untracked(() => this.load());
+    });
+  }
+
+  /** Each tool's models; Codex away keeps its own line, which cannot be chosen. */
+  private listed(): ModelGroup[] {
+    const words = es.taskModels.models;
+    const codex = this.settings.connected().includes('codex');
+    const groups = modelGroups(this.chat.modelName(), codex, this.offered.list(), words);
+    if (groups.some((group) => group.tool === 'codex')) return groups;
+    return [...groups, { tool: 'codex', label: words.codex, choices: [{ value: 'codex', label: words.codex }] }];
+  }
+
+  /** The menu opens with what is known and is filled in when the tools answer. */
+  protected load(): void {
+    void this.offered.load();
+  }
+
+  /**
+   * The menu opens with the keyboard on its first row. It is long, so it is taken to the model she chose, which
+   * brings it into view; from there the arrows go on as they do.
+   */
+  protected reveal(event: FocusEvent): void {
+    const menu = event.currentTarget as HTMLElement;
+    if (menu.contains(event.relatedTarget as Node | null)) return;
+    const rows = [...menu.querySelectorAll<HTMLElement & { checked?: boolean }>('ki-menu-item')];
+    const chosen = rows.find((row) => row.checked);
+    // A menu item is reached through its own button, as Kimen's menu reaches it.
+    requestAnimationFrame(() => chosen?.shadowRoot?.querySelector<HTMLElement>('[part~="item"]')?.focus());
+  }
 
   /** What the model menu chose: the model of the chat, or the settings where each task has its own. */
   protected chose(event: Event): void {
     const { value } = (event as CustomEvent<{ value: string }>).detail;
-    if (value === 'settings') void this.engine.openSettings();
-    else this.chat.moveTo(value as Model);
+    if (value === 'settings') {
+      void this.engine.openSettings();
+      return;
+    }
+    const at = value.indexOf(':');
+    this.chat.moveTo(value.slice(0, at) as Model, value.slice(at + 1));
   }
 }

@@ -358,7 +358,17 @@ fn build(ctx: &Ctx<'_>, asked: &TaskContextArgs) -> Result<Built, String> {
         pack.insert(piece.key().to_owned(), value);
     }
     let omitted = fit(&mut pack, &mut kept);
+    hold(&env, &mut pack);
     Ok((pack, kept, omitted))
+}
+
+/// Adds what the roots of the part hold, in what room the pack has left.
+fn hold(env: &Env<'_, '_>, pack: &mut Map<String, Value>) {
+    let taken = Value::Object(pack.clone()).to_string().chars().count() + 1_200;
+    let room = MAX_PACK_CHARS.saturating_sub(taken);
+    if let Some(piece) = pack.get_mut(Roots.key()) {
+        around::add_held(env.ctx, &env.fact().node.id, piece, room);
+    }
 }
 
 /// One piece of a task's context, for the message that carries it.
@@ -454,7 +464,10 @@ fn fit(pack: &mut Map<String, Value>, kept: &mut Vec<Piece>) -> Vec<Piece> {
 }
 
 fn caps(env: &Env<'_, '_>) -> Value {
-    super::style::caps_json(&caps_of(&env.ctx.space, env.ctx.work.path()))
+    super::style::caps_json(
+        &caps_of(&env.ctx.space, env.ctx.work.path()),
+        crate::kit::talks(&env.ctx.server.kit, env.ctx.work.path()),
+    )
 }
 
 fn scene_json(scene: &SceneRecord) -> Value {
@@ -649,10 +662,11 @@ fn knowledge(env: &Env<'_, '_>) -> Value {
     let roots: Vec<Value> = listed
         .iter()
         .filter(|root| {
-            narrowed.is_none_or(|names| {
-                let name = fold_name(root["name"].as_str().unwrap_or_default());
-                names.iter().any(|present| fold_name(present) == name)
-            })
+            root["root"] == "reader"
+                || narrowed.is_none_or(|names| {
+                    let name = fold_name(root["name"].as_str().unwrap_or_default());
+                    names.iter().any(|present| fold_name(present) == name)
+                })
         })
         .take(MAX_ROOTS)
         .map(|root| {
@@ -672,8 +686,11 @@ fn knowledge(env: &Env<'_, '_>) -> Value {
                 "knowsTotal": at_end["knowsTotal"],
                 "learnsHere": named(&|fact| !before.contains(&fact["name"])),
                 "knownOnlyThroughADraft": named(&|fact| fact["onlyInDraft"] == true),
-                "doesNotKnow": names_of(&at_end["unaware"], MAX_NAMES),
+                "doesNotKnow": names_of(&at_end["doesNotKnow"], MAX_NAMES),
                 "onlySuspects": names_of(&at_end["onlySuspects"], MAX_NAMES),
+                "knownBy": names_of(&at_end["knownBy"], MAX_NAMES),
+                "suspectedBy": names_of(&at_end["suspectedBy"], MAX_NAMES),
+                "notKnownBy": names_of(&at_end["notKnownBy"], MAX_NAMES),
             })
         })
         .collect();
@@ -683,7 +700,7 @@ fn knowledge(env: &Env<'_, '_>) -> Value {
         "roots": roots,
         "rootsTotal": listed.len(),
         "scopedToScene": narrowed.is_some(),
-        "note": "learnsHere is what the root learns in this scope: it cannot act on it before. knownOnlyThroughADraft is known only through an unpublished part. onlySuspects is a suspicion, not knowledge.",
+        "note": "knows, onlySuspects and doesNotKnow say what the root itself knows; knownBy, suspectedBy and notKnownBy say who knows the root (reader is whoever reads). learnsHere is what the root learns in this scope: it cannot act on it before. knownOnlyThroughADraft is known only through a part not yet published (or approved, where the work comes out together). A suspicion is not knowledge.",
     })
 }
 
@@ -797,7 +814,7 @@ fn voice(env: &Env<'_, '_>) -> Value {
 /// What the canon says its characters said: the lines of the people present, few and short.
 fn canon_lines(env: &Env<'_, '_>) -> Value {
     let ctx = env.ctx;
-    if canon::documents(ctx.work).is_empty() {
+    if canon::open_documents(ctx.work).is_empty() {
         return json!({ "documents": 0, "lines": [] });
     }
     let mut lines = Vec::new();
@@ -807,7 +824,7 @@ fn canon_lines(env: &Env<'_, '_>) -> Value {
             speaker: name.clone(),
             ..CanonSearchQuery::default()
         };
-        let Ok(found) = canon::search(ctx.work, &query, LINES_EACH) else {
+        let Ok(found) = canon::search_open(ctx.work, &query, LINES_EACH) else {
             continue;
         };
         for hit in found.hits {

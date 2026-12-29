@@ -7,9 +7,11 @@
 
 mod around;
 mod canon;
+pub(super) use canon::AS_DATA;
 mod checks;
 mod craft;
 mod decisions;
+mod discovered;
 mod documents;
 mod facts;
 mod functions;
@@ -22,6 +24,7 @@ mod setups;
 mod state;
 mod style;
 mod timeline;
+mod whole;
 mod withheld;
 
 use std::collections::BTreeSet;
@@ -38,6 +41,7 @@ use super::Vivarium;
 use super::tools::{answer, empty_schema, parse, read_tool, refused, schema};
 use crate::kit::VoiceKind;
 use crate::payload::RootType;
+use crate::roots;
 use crate::store::Directory;
 
 pub(super) const READ_STORY_STATE: &str = "read_story_state";
@@ -45,6 +49,10 @@ pub(super) const READ_VOICE: &str = "read_voice";
 const READ_WORK_DOCUMENT: &str = "read_work_document";
 const READ_KNOWLEDGE: &str = "read_knowledge";
 const READ_DECISIONS: &str = "read_decisions";
+const READ_TREE: &str = "read_tree";
+const READ_DISCOVERIES: &str = "read_discoveries";
+const READ_COMMENTS: &str = "read_comments";
+const READ_MARKS: &str = "read_marks";
 const READ_NOTEBOOK: &str = "read_notebook";
 const READ_CRAFT_METRICS: &str = "read_craft_metrics";
 pub(super) const READ_TIMELINE: &str = "read_timeline";
@@ -252,6 +260,23 @@ pub(super) fn run_branch(server: &Vivarium) -> Option<String> {
         .or_else(|| server.close.as_ref().map(|close| close.branch.clone()))
 }
 
+/// The graph of the roots as it stands at the branch `at`, or with the last thing said of each.
+pub(super) fn read_graph(
+    work: &crate::store::Directory,
+    kit: &vivarium_core::Kit,
+    (types, label): (&[crate::payload::RootType], Option<&str>),
+    passage: &str,
+    at: Option<String>,
+) -> Option<roots::RootGraph> {
+    let nodes = crate::tree::scan_open(work, kit);
+    let locations = crate::tree::Locations::read(work).ok();
+    let telling = at.and_then(|branch| {
+        let at = nodes.iter().position(|node| node.id == branch)?;
+        Some(roots::Telling::new(&nodes, locations.as_ref()?, at))
+    });
+    roots::RootGraph::read_at(work, types, label, passage, telling.as_ref())
+}
+
 /// The snapshot every run opens with. It is offered wherever `list_branches` is.
 pub(super) fn state_tool() -> Tool {
     read_tool(
@@ -277,22 +302,22 @@ pub(super) fn context_tools() -> Option<Vec<Tool>> {
         ),
         read_tool(
             READ_KNOWLEDGE,
-            "Use this before you let anyone say or know something: who knows what, computed from the roots and the branch order, with what is known only through an unpublished draft marked. Takes a branch (at that point), a root (what it knows or who knows it) or a scene.",
+            "Use this before you let anyone say or know something: who knows what, computed from the roots and the branch order, with what is known only through a draft, not yet published (or approved, where the work comes out together), marked. Takes a branch (at that point), or a root (who knows it and what it knows; reader is whoever reads).",
             schema::<KnowledgeArgs>()?,
         ),
         read_tool(
             READ_DECISIONS,
-            "Use this before you propose anything or assert what happens: what the author accepted or rejected of comments and proposals, and the plot decisions in force, with the retired phrases of the versions they replaced. Never propose again what was refused, nor write a retired phrase. Takes no arguments.",
-            empty_schema(),
+            "Use this before you propose anything or assert what happens: what the author accepted or rejected of comments and proposals, and the plot decisions in force, with the retired phrases of the versions they replaced. Never propose again what was refused, nor write a retired phrase. Takes no arguments, or from to read older answers.",
+            schema::<decisions::Older>()?,
         ),
         read_tool(
             READ_NOTEBOOK,
-            "Use this for the author's own notes on the work: the decisions taken, the dated notes on revisions of its parts, loose notes that decide nothing and whatever else the kit keeps there, such as who knows what. Newest first, each with how it begins. Takes an optional kind to list every entry of it, or the id of one entry to read it whole: do that before you rely on one.",
+            "Use this for the author's own notes on the work: the decisions taken, the dated notes on revisions of its parts, loose notes that decide nothing and whatever else it keeps, such as who knows what. Newest first, each with how it begins. Takes an optional kind to list every entry of it, or the id of one entry to read it whole: do that before you rely on one.",
             schema::<NotebookArgs>()?,
         ),
         read_tool(
             READ_CRAFT_METRICS,
-            "Use this when rhythm or repetition matters: sentence rhythm, flat stretches, repeated and tracked words and dialogue of one part, next to the author's baseline over earlier published parts. Takes a branch of the publishable level.",
+            "Use this when rhythm or repetition matters: sentence rhythm, flat stretches, repeated and tracked words and the rest of the craft numbers of one part, next to the author's baseline over earlier published (or approved, where the work comes out together) parts. Takes a branch of the publishable level.",
             schema::<CraftArgs>()?,
         ),
         read_tool(
@@ -301,9 +326,36 @@ pub(super) fn context_tools() -> Option<Vec<Tool>> {
             empty_schema(),
         ),
     ];
+    tools.extend(shown_tools()?);
     tools.extend(scene_style_tools()?);
     tools.extend(functions::tools()?);
     Some(tools)
+}
+
+/// The reads of what the app shows: the tree, the discoveries, the comments and the marks.
+fn shown_tools() -> Option<Vec<Tool>> {
+    Some(vec![
+        read_tool(
+            READ_TREE,
+            "Use this to know how the work is set up: the names of its levels, whether it comes out in installments, the questions of the Zeed, the dials of the Tone, and each template with its properties, what each holds and its options. Takes no arguments.",
+            empty_schema(),
+        ),
+        read_tool(
+            READ_DISCOVERIES,
+            "Use this for Descubrimientos as the app shows it: by moment who finds out what and in which part, what is planned, what each believes until then, the clues, what waits without a part and what does not add up. Takes no arguments.",
+            empty_schema(),
+        ),
+        read_tool(
+            READ_COMMENTS,
+            "Use this to read the comments on a part, open and resolved, with their threads. Without a part: what waits in the tray for the author to decide, and how many comments each part has open.",
+            schema::<whole::Comments>()?,
+        ),
+        read_tool(
+            READ_MARKS,
+            "Use this for what the app marks by itself. With a part: the language rules it breaks, the caps and dialect it goes past and what it repeats. Without one: the health of the work, her dictionary and the rules she turned off.",
+            schema::<whole::Marks>()?,
+        ),
+    ])
 }
 
 /// The reads of the scenes, the author's style and their preferences.
@@ -321,22 +373,22 @@ fn scene_style_tools() -> Option<Vec<Tool>> {
         ),
         read_tool(
             READ_STYLE,
-            "Use this to check a text against the author's limits: the caps, the dialect of the dialogue and, for a branch, where it goes past them, forms outside the dialect and what the work repeats across parts. Computed by Vivarium, so trust it. Takes an optional branch.",
+            "Use this to check a text against the author's limits: the caps, the work's dialect and, for a branch, where it goes past them, forms outside that dialect and what the work repeats across parts. Computed by Vivarium, so trust it. Takes an optional branch.",
             schema::<StyleArgs>()?,
         ),
         read_tool(
             READ_PREFERENCES,
-            "Use this before you write, draft or review a scene: the author's preference rules, each with a before and an after example, from what they corrected before. Takes an optional kind of scene.",
+            "Use this before you write, draft or review: the author's preference rules, each with a before and an after example, from what they corrected before. Takes an optional kind of passage.",
             schema::<PreferencesArgs>()?,
         ),
         read_tool(
             SEARCH_CANON,
-            "Use this before you assert what a character said, to whom or in which source: it searches the canon and gives each line with its anchor, speaker, addressee, source and scene. Takes any of a speaker, an addressee, words, a scene and a document.",
+            "Use this before you assert what was said, to whom, or what the Material holds: it searches the Material and the canon and gives each line with its anchor, who says it, to whom and where. Takes any of who says it, to whom, words, a place in a document and a document.",
             schema::<SearchCanonArgs>()?,
         ),
         read_tool(
             READ_CANON,
-            "Use this to read the canon in order: with no arguments, the list of documents; with a document, its scenes and a run of its lines with their anchors (narrow it with a scene or start at a line). A line with no known speaker says so; never fill it in from memory.",
+            "Use this to read the Material and the canon in order: with no arguments, the list of documents and what each one is; with a document, its sections and a run of its lines with their anchors (narrow it to a section or start at a line). A line that does not say who speaks says so; never fill it in from memory.",
             schema::<ReadCanonArgs>()?,
         ),
         read_tool(
@@ -346,7 +398,7 @@ fn scene_style_tools() -> Option<Vec<Tool>> {
         ),
         read_tool(
             READ_TASK_CONTEXT,
-            "Call this first, before you write, review, plan or close a part: one capped answer with what the task needs around it, each piece naming the read that gives it whole. Takes the task (write, review, plan, close or chat), the part's branch and, optionally, a scene id.",
+            "Use this when the message you started with does not already carry it, before you write, review, plan or close a part: one capped answer with what the task needs around it, each piece naming the read that gives it whole. Takes the task (write, review, plan, close or chat), the part's branch and, optionally, a scene id.",
             schema::<pack::TaskContextArgs>()?,
         ),
     ])
@@ -375,6 +427,10 @@ pub(super) fn handles(name: &str) -> bool {
             | READ_WORK_DOCUMENT
             | READ_KNOWLEDGE
             | READ_DECISIONS
+            | READ_TREE
+            | READ_DISCOVERIES
+            | READ_COMMENTS
+            | READ_MARKS
             | READ_NOTEBOOK
             | READ_CRAFT_METRICS
             | READ_TIMELINE
@@ -400,24 +456,50 @@ pub(super) fn call(server: &Vivarium, name: &str, arguments: JsonObject) -> Call
     let result = match name {
         READ_STORY_STATE => no_arguments(&arguments).map(|()| state::snapshot(&ctx)),
         READ_VOICE => no_arguments(&arguments).and_then(|()| voice(&ctx)),
-        READ_DECISIONS => no_arguments(&arguments).map(|()| decisions::read(&ctx)),
+        READ_DECISIONS => parse::<decisions::Older>(arguments)
+            .map(|older| decisions::read(&ctx, &older))
+            .map_err(|_| "read_decisions takes from, a number, and nothing else".to_owned()),
         READ_TIMELINE => no_arguments(&arguments).and_then(|()| timeline::read(&ctx)),
         READ_SETUPS => no_arguments(&arguments).map(|()| setups::read(&ctx)),
+        READ_TREE | READ_DISCOVERIES | READ_COMMENTS | READ_MARKS => {
+            shown_reading(&ctx, name, arguments)
+        }
         _ => with_arguments(&ctx, name, arguments),
     };
     if !ctx.work.is_current() {
         return refused("the open work has moved");
     }
     match result {
-        Ok(mut value) => {
-            if withheld::is_about(&value, &ctx.never) {
-                return refused("the author set that root to never go to the team");
-            }
-            withheld::take_out(&mut value, &ctx.never);
-            note_reading(server, name);
-            answer(value.to_string())
-        }
+        Ok(value) => told(&ctx, name, value),
         Err(why) => refused(why),
+    }
+}
+
+/// The answer without what the author keeps from the team.
+fn told(ctx: &Ctx<'_>, name: &str, mut value: serde_json::Value) -> CallToolResult {
+    if withheld::is_about(&value, &ctx.never) {
+        return refused("the author set that root to never go to the team");
+    }
+    withheld::take_out(&mut value, &ctx.never);
+    note_reading(ctx.server, name);
+    answer(value.to_string())
+}
+
+/// What the app shows of the tree, the discoveries, the comments and the marks.
+fn shown_reading(
+    ctx: &Ctx<'_>,
+    name: &str,
+    arguments: JsonObject,
+) -> Result<serde_json::Value, String> {
+    match name {
+        READ_TREE => no_arguments(&arguments).and_then(|()| whole::tree(ctx)),
+        READ_DISCOVERIES => no_arguments(&arguments).and_then(|()| whole::discoveries(ctx)),
+        READ_COMMENTS => parse::<whole::Comments>(arguments)
+            .map_err(|_| "read_comments takes an optional branch".to_owned())
+            .and_then(|asked| whole::comments(ctx, &asked)),
+        _ => parse::<whole::Marks>(arguments)
+            .map_err(|_| "read_marks takes an optional branch".to_owned())
+            .and_then(|asked| whole::marks(ctx, &asked)),
     }
 }
 
@@ -539,18 +621,27 @@ fn scene_style_label(name: &str) -> &'static str {
     }
 }
 
+/// What the chat calls each of these reads when it shows the author what it read.
+const READ_LABELS: &[(&str, &str)] = &[
+    (READ_STORY_STATE, "Estado de la historia"),
+    (READ_VOICE, "Voz"),
+    (READ_WORK_DOCUMENT, "Documentos de la obra"),
+    (READ_KNOWLEDGE, "Descubrimientos"),
+    (READ_DECISIONS, "Decisiones"),
+    (READ_TREE, "Árbol"),
+    (READ_COMMENTS, "Comentarios"),
+    (READ_MARKS, "Marcas y salud"),
+    (READ_DISCOVERIES, "Descubrimientos"),
+    (READ_NOTEBOOK, "Cuaderno"),
+    (READ_TIMELINE, "Cronología"),
+];
+
 /// What the chat shows the author it read, for the story tools.
 fn note_reading(server: &Vivarium, name: &str) {
-    let label = match name {
-        READ_STORY_STATE => "Estado de la historia",
-        READ_VOICE => "Voz",
-        READ_WORK_DOCUMENT => "Documentos de la obra",
-        READ_KNOWLEDGE => "Quién sabe qué",
-        READ_DECISIONS => "Decisiones",
-        READ_NOTEBOOK => "Cuaderno",
-        READ_TIMELINE => "Cronología",
-        _ => scene_style_label(name),
-    };
+    let label = READ_LABELS
+        .iter()
+        .find(|(tool, _)| *tool == name)
+        .map_or_else(|| scene_style_label(name), |(_, label)| label);
     server.note([label.to_owned()]);
 }
 
@@ -610,6 +701,19 @@ pub(super) fn clip(text: &str, limit: usize) -> (String, bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// E165: a work that writes no dialogue is told of no dialect of one.
+    #[test]
+    fn e165_a_work_without_dialogue_is_told_no_dialect_of_it() {
+        let caps = vivarium_core::Caps::default();
+        let without = style::caps_json(&caps, false);
+        assert!(without.get("dialogueDialect").is_none(), "{without}");
+        assert!(
+            style::caps_json(&caps, true)
+                .get("dialogueDialect")
+                .is_some()
+        );
+    }
 
     #[test]
     fn a_moment_is_told_with_the_day_of_the_authors_calendar() {

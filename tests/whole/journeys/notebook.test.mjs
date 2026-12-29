@@ -22,7 +22,7 @@ test('notebook-1 · the Cuaderno mode of the lateral opens the pages of decision
   const revisions = await openNotebook(browser, 'Revisiones');
   assert.ok(revisions.includes('Parte (I) rehecha por densidad'));
   // Who knows what moved to Raíces, computed from the secrets: the notebook no longer lists it.
-  assert.ok(!decisions.includes('Quién sabe qué') && !revisions.includes('Quién sabe qué'), 'no section of who knows what in the notebook');
+  assert.ok(!decisions.includes('Descubrimientos') && !revisions.includes('Descubrimientos'), 'no section of who knows what in the notebook');
   await openNotebook(browser, 'Decisiones');
   await openEntry(browser, 'Nora ya no cuenta barcas');
   const decision = await mainText(browser);
@@ -60,6 +60,7 @@ test('E73 · a revision shows before and after, takes its reason where it is, an
   await eventually(() => page(browser, 'find', 'Deshacer', null), (hits) => hits.length > 0, { message: 'the way back' });
   await page(browser, 'click', 'Deshacer', null);
   await eventually(() => readFileSync(file).equals(original), Boolean, { message: 'the same bytes as before' });
+  await eventually(() => detail(browser), (words) => words.includes('Sin motivo'), { message: 'the reason gone from the screen' });
   await page(browser, 'click', 'Convertir en decisión', 'editor');
   await eventually(() => pageTitle(browser), (title) => title === 'Decisiones', { message: 'the page of the decisions' });
   await eventually(() => browser.execute(() => document.querySelector('vv-decision-new textarea')?.value ?? ''), (value) => value === '5 (II): la espera', { message: 'written, waiting for «Guardar»' });

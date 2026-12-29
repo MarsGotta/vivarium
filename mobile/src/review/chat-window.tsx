@@ -99,12 +99,18 @@ export function WholeChat({ chat, space, place, hold, part, quoted, onClearQuote
           <View style={{ flex: 1, minWidth: 0 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 52, paddingHorizontal: 14 }}>
               {beside ? null : <IconButton name="panel-left" label={copy.unfold} onPress={() => setBeside(true)} testID="chat-unfold" />}
-              <Text numberOfLines={1} style={{ flexShrink: 1, paddingLeft: 8, fontSize: 14, fontWeight: '600', color: p.ink }}>{title}</Text>
-              {chat.current ? (
-                <Pressable testID="chat-more" accessibilityRole="button" accessibilityLabel={es.voice.more} onPress={(event) => open(chat.current!, { x: event.nativeEvent.pageX + 260, y: event.nativeEvent.pageY })} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-                  <Icon name="ellipsis" size={18} color={p.ink2} />
-                </Pressable>
-              ) : null}
+              {/* The name opens what can be done with the conversation, as its chevron says (iPadChatPantalla). */}
+              <Pressable
+                testID="chat-more"
+                accessibilityRole="button"
+                accessibilityLabel={chat.current ? `${title}, ${es.voice.more}` : title}
+                disabled={!chat.current}
+                onPress={(event) => chat.current && open(chat.current, { x: event.nativeEvent.pageX + 260, y: event.nativeEvent.pageY })}
+                style={{ flexShrink: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 8 }}
+              >
+                <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 14, fontWeight: '600', color: p.ink }}>{title}</Text>
+                {chat.current ? <Icon name="chevron-down" size={16} color={p.ink3} /> : null}
+              </Pressable>
               <View style={{ flex: 1 }} />
               <Pressable testID="chat-back" accessibilityRole="button" accessibilityLabel={copy.back} onPress={onBack} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8 }}>
                 <Icon name="minimize-2" size={16} color={p.ink2} />

@@ -63,7 +63,12 @@ async fn a_phone_that_starts_over_holds_an_empty_space_tied_to_none() -> Test {
     assert_eq!((leaving.files.len(), leaving.versions), (0, 0));
     assert_eq!(starts_over(&world.phone)?, StartedOver::Done);
     assert_eq!(world.phone.engine.linked_space(), None);
-    assert_eq!(whole(world.phone.root.path())?, ["vivarium.yml"]);
+    // It starts its own history again: a repository, and the note that no snapshot is older than it.
+    let held: Vec<_> = whole(world.phone.root.path())?
+        .into_iter()
+        .filter(|path| !path.starts_with(".git/"))
+        .collect();
+    assert_eq!(held, [".vivarium/phone/before-repository", "vivarium.yml"]);
     Ok(())
 }
 

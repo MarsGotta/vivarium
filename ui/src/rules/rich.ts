@@ -29,6 +29,8 @@ export const TABLE_ROW = 'tableRow';
 export const TABLE_CELL = 'tableCell';
 export const TABLE_HEADER = 'tableHeader';
 export const CODE_BLOCK = 'codeBlock';
+/** A stanza of verse: one line of its text for each verse. */
+export const VERSE = 'verseBlock';
 /** A folding block: a line that stays in sight and what it folds away. */
 export const DETAILS = 'details';
 export const DETAILS_SUMMARY = 'detailsSummary';
@@ -36,7 +38,7 @@ export const DETAILS_CONTENT = 'detailsContent';
 /** A fence that Vivarium draws: a view of the roots, a chart, a diagram or a form. Its text is the file's own. */
 export const DRAWN = 'drawnBlock';
 /** The block types that are rich blocks when they stand at the top of the document. */
-export const RICH_TYPES: ReadonlySet<string> = new Set([HEADING, BULLET_LIST, ORDERED_LIST, TASK_LIST, QUOTE, TABLE, CODE_BLOCK, DETAILS, DRAWN]);
+export const RICH_TYPES: ReadonlySet<string> = new Set([HEADING, BULLET_LIST, ORDERED_LIST, TASK_LIST, QUOTE, TABLE, CODE_BLOCK, DETAILS, DRAWN, VERSE]);
 
 /** What a fence says after its accents when it is one that Vivarium draws. */
 export type DrawnKind = 'vista' | 'grafica' | 'mermaid' | 'ficha';
@@ -125,6 +127,8 @@ export function richJson(block: RichBlock): NodeJson {
       };
     case 'code':
       return codeJson(block);
+    case 'verse':
+      return inline(VERSE, block.runs);
   }
 }
 
@@ -222,6 +226,7 @@ const READERS: Readonly<Record<string, (node: NodeJson) => RichBlock>> = {
   [CODE_BLOCK]: codeOf,
   [DETAILS]: detailsOf,
   [DRAWN]: drawnOf,
+  [VERSE]: (node) => ({ type: 'verse', runs: runsOf(node) }),
 };
 
 /** The payload block for a node of the editor, or nothing when the node is not one the engine knows. */
@@ -234,6 +239,7 @@ export function richText(block: RichBlock): string {
   switch (block.type) {
     case 'paragraph':
     case 'heading':
+    case 'verse':
       return block.runs.map((run) => run.text).join('');
     case 'list':
       return block.items.map((item) => item.content.map(richText).join('\n')).join('\n');
@@ -258,6 +264,7 @@ function wordLines(block: RichBlock): string[] {
   switch (block.type) {
     case 'paragraph':
     case 'heading':
+    case 'verse':
       return [words(block.runs)];
     case 'list':
       return block.items.flatMap((item) => item.content.flatMap(wordLines));

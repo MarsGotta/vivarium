@@ -17,23 +17,25 @@ const withTimeline = (appearance, run) => inTimeline(async (browser) => {
 
 const inStory = (browser, words) => browser.execute((said) => [...document.querySelectorAll('vv-timeline .modes button')].find((button) => button.textContent.trim() === said).click(), words);
 
-/** What the drawing says nothing about, on «En el relato», where the events are. */
+/** What the drawing says nothing about, on «Por orden de lectura», where the events are. */
 async function readable({ browser }) {
-  await inStory(browser, 'En el relato');
+  await inStory(browser, 'Por orden de lectura');
   await pick(browser, 'La tormenta');
   await eventually(() => detail(browser), Boolean, { message: 'the event card' });
   assert.deepEqual(await eventNames(browser), ['El naufragio', 'La tormenta', 'La verbena', 'La disputa']);
-  await checkContrast(browser, 'Cronología', ['En la historia', 'En el relato', 'Hilos', 'El naufragio', 'La tormenta', 'Cuándo: invierno del año 2']);
+  await checkContrast(browser, 'Cronología', ['Por fecha', 'Por orden de lectura', 'Hilos', 'El naufragio', 'La tormenta', 'Cuándo: invierno del año 2']);
 }
 
 boards('timeline-8 · Cronología', withTimeline, [
   {
     go: async ({ browser }) => {
       await openTimeline(browser);
-      await inStory(browser, 'En la historia');
+      await inStory(browser, 'Por fecha');
       await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-timeline .days'))), Boolean, { message: 'the days of the story' });
     },
-    board: 'Cronologia', within: 'vv-timeline', drawnWithin: 'main', least: 6,
+    // The board in design/ still writes «En la historia» and «En el relato»; the canvas of 28 December, «Por fecha» and «Por orden
+    // de lectura», so the two tabs and the line under the title are not among the shared words.
+    board: 'Cronologia', within: 'vv-timeline', drawnWithin: 'main', least: 4,
   },
   { go: readable },
 ]);
@@ -60,9 +62,9 @@ const withDays = async (appearance, run) => {
 boards('timeline-8 · Cronología of a serial with days', withDays, [
   {
     go: async ({ browser }) => {
-      await inStory(browser, 'En la historia');
+      await inStory(browser, 'Por fecha');
       await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-timeline .days .ep'))), Boolean, { message: 'the episodes on their days' });
     },
-    board: 'Cronologia', within: 'vv-timeline', drawnWithin: 'main', least: 11,
+    board: 'Cronologia', within: 'vv-timeline', drawnWithin: 'main', least: 9,
   },
 ]);

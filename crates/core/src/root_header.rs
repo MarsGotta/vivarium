@@ -9,6 +9,7 @@ use crate::frontmatter::{field, scalar, yaml_between_fences};
 
 mod media;
 mod records;
+mod views;
 
 pub use media::RootMediaEntry;
 

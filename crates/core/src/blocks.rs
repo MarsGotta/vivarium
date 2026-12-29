@@ -92,8 +92,14 @@ fn block_at(body: &str, all: &[Line], first: usize, verse: bool) -> (usize, Kind
     if let Some(last) = details_last(body, all, first) {
         return (last, Kind::Rich);
     }
+    // A block mark is a line of its own, whatever follows it.
+    let marked = |at: usize| crate::BlockMark::read(text(body, &all[at])).is_some();
+    if marked(first) {
+        return (first, Kind::Fixed { rule: false });
+    }
     let mut last = first;
     while last + 1 < all.len()
+        && !marked(last + 1)
         && !is_blank(body, &all[last + 1])
         && fence_open(text(body, &all[last + 1])).is_none()
     {
@@ -150,9 +156,19 @@ fn list_or_paragraph(rows: &[&str], rest: &str) -> bool {
     if is_ordered(rest) {
         return false;
     }
-    !rows
-        .iter()
-        .any(|row| is_setext(row) || starts_block(row, false))
+    !(is_stanza(rows)
+        || rows
+            .iter()
+            .any(|row| is_setext(row) || starts_block(row, false)))
+}
+
+/// Whether every line but the last ends in `\`: a stanza of verse, which the editor models.
+fn is_stanza(rows: &[&str]) -> bool {
+    crate::rich::is_lone_verse(rows)
+        || (rows.len() > 1
+            && rows[..rows.len() - 1]
+                .iter()
+                .all(|row| crate::rich::ends_broken(row)))
 }
 
 /// Whether the text after a lone `-` can be a spoken line. A link, a checkbox, a bold label or a
@@ -177,7 +193,8 @@ pub(crate) fn classify_in(block: &str, verse: bool) -> Kind {
     if crate::scenes::is_break_with_marker(&rows) {
         return Kind::Fixed { rule: true };
     }
-    if is_rich(block) {
+    // In a poem every paragraph is verse already, and a `\` at the end of a line changes nothing.
+    if is_rich(block) && !(verse && is_stanza(&rows)) {
         return Kind::Rich;
     }
     if is_prose_paragraph(&rows, verse) {

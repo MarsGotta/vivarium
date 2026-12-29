@@ -1,0 +1,8 @@
+:host { display: block; }
+.proposal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--vv-s2);
+  margin: 0 0 var(--vv-s2) 136px;
+}

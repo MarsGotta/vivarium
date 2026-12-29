@@ -55,7 +55,7 @@ pub(crate) fn established_facts(
     let config = additions(kit);
     let mut facts: Vec<String> = Vec::new();
     for root in &roots {
-        let Some(header) = RootHeader::read(split(&root.source).front) else {
+        let Some(header) = RootHeader::read(split(root.seen()).front) else {
             continue;
         };
         let known = knowers::entries(&header, &preparation.knowledge)

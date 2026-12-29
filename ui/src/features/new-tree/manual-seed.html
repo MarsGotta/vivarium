@@ -1,0 +1,17 @@
+<div class="wizard-column">
+  <section class="manual-seed" [attr.aria-label]="copy.zeed">
+    <p>{{ copy.manual }}</p>
+    @for (field of fields(); track field.key) {
+      <ki-textarea #words [label]="field.label" [rows]="2" [value]="zeed()[field.key]" (input)="edited.emit({ key: field.key, value: words.value })" />
+    }
+    @if (error()) { <ki-alert tone="warning">{{ error() }}</ki-alert> }
+    <div class="wizard-actions">
+      <ki-button variant="primary" size="sm" [loading]="saving()" (click)="created.emit()">{{ copy.create }}</ki-button>
+      @if (connected()) {
+        <ki-button variant="quaternary" size="sm" (click)="conversed.emit()">{{ copy.next }}</ki-button>
+      } @else {
+        <ki-button variant="quaternary" size="sm" (click)="connect.emit()">{{ copy.connect }}</ki-button>
+      }
+    </div>
+  </section>
+</div>

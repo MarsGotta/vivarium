@@ -16,7 +16,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::os::fd::AsFd;
-use std::path::{Component, Path};
+use std::path::{Component, Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
@@ -398,6 +398,38 @@ pub(crate) fn record_with(
     .ok()
 }
 
+/// The key of the snapshot kept once for `key`.
+fn once_key(key: &str) -> String {
+    format!("once:{}", hash(key.as_bytes()))
+}
+
+/// Whether there is a snapshot kept once for `key`.
+pub(crate) fn holds_once(root: &Path, key: &str) -> bool {
+    let key = once_key(key);
+    Directory::open(root).is_ok_and(|space| {
+        manifests(&space)
+            .iter()
+            .any(|m| m.key.as_deref() == Some(&key))
+    })
+}
+
+/// One snapshot called `subject` with every file of `files`, relative to the work.
+pub(crate) fn record_files(
+    root: &Path,
+    work: &Directory,
+    files: &[(PathBuf, Vec<u8>)],
+    (subject, date): (&str, &str),
+    key: Option<&str>,
+) -> Option<String> {
+    let space = Directory::open(root).ok()?;
+    let files = files
+        .iter()
+        .map(|(path, bytes)| Some((scoped(root, work, path)?, Some(bytes.clone()))))
+        .collect::<Option<Vec<_>>>()?;
+    let key = key.map(once_key);
+    snapshot(&space, root, subject, false, Some(date), key, &files).ok()
+}
+
 /// Records the close of a part: the files of `paths`, relative to the work, as they are now. The same close is recorded once, and
 /// then says it was already there.
 pub(crate) fn record_close(
@@ -443,22 +475,63 @@ pub(crate) fn close_saved(root: &Path, id: &str) -> bool {
 pub(crate) fn list(root: &Path, file: &Path) -> Option<Vec<Version>> {
     let space = Directory::open(root).ok()?;
     let path = within(root, file)?;
-    let mut found: Vec<Manifest> = manifests(&space)
-        .into_iter()
+    Some(listed(manifests(&space).into_iter(), &path))
+}
+
+fn listed(manifests: impl Iterator<Item = Manifest>, path: &str) -> Vec<Version> {
+    let mut found: Vec<Manifest> = manifests
         .filter(|manifest| manifest.files.iter().any(|entry| entry.path == path))
         .collect();
     found.sort_by(|a, b| (b.at, b.seq, &b.id).cmp(&(a.at, a.seq, &a.id)));
-    Some(
-        found
-            .into_iter()
-            .map(|manifest| Version {
-                id: manifest.id,
-                at: manifest.at,
-                automatic: manifest.automatic,
-                subject: manifest.name,
-            })
-            .collect(),
+    found
+        .into_iter()
+        .map(|manifest| Version {
+            id: manifest.id,
+            at: manifest.at,
+            automatic: manifest.automatic,
+            subject: manifest.name,
+        })
+        .collect()
+}
+
+/// Where the last snapshot taken before the space had a repository is noted.
+const BEFORE_REPOSITORY: &str = ".vivarium/phone/before-repository";
+
+/// Notes that the snapshots there are now are the history from before the repository.
+pub(crate) fn mark_before_repository(root: &Path) -> io::Result<()> {
+    let space = Directory::open(root)?;
+    let last = manifests(&space).iter().map(|one| one.seq).max();
+    replace(
+        &space,
+        BEFORE_REPOSITORY,
+        last.unwrap_or(0).to_string().as_bytes(),
     )
+}
+
+fn before_repository(space: &Directory) -> impl Iterator<Item = Manifest> {
+    let last = space
+        .read(Path::new(BEFORE_REPOSITORY))
+        .ok()
+        .and_then(|bytes| String::from_utf8(bytes).ok()?.parse::<u32>().ok())
+        .unwrap_or(0);
+    manifests(space)
+        .into_iter()
+        .filter(move |manifest| manifest.seq <= last)
+}
+
+/// The snapshots from before the repository that hold `file`, newest first.
+pub(crate) fn list_before_repository(root: &Path, file: &Path) -> Option<Vec<Version>> {
+    let space = Directory::open(root).ok()?;
+    let path = within(root, file)?;
+    Some(listed(before_repository(&space), &path))
+}
+
+/// Whether the close with this id was recorded before the space had a repository.
+pub(crate) fn close_before_repository(root: &Path, id: &str) -> bool {
+    let key = close_key(id);
+    Directory::open(root).is_ok_and(|space| {
+        before_repository(&space).any(|manifest| manifest.key.as_deref() == Some(&key))
+    })
 }
 
 /// The bytes a snapshot holds of `file`. An id that is not a snapshot's plain name gets nothing.

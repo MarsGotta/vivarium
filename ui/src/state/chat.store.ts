@@ -2,6 +2,7 @@ import { computed, effect, inject, Injectable, linkedSignal, resource, signal, u
 import type { BranchView, ChatAction, Model, ChatProposal, ChatRequest, ChatScreen, ChatTurn, ChatUpdate, CommentCard, CommentRange, Conversation, ConversationChange, ReviewSelection } from '../engine/bindings';
 import { es, fill } from '../copy/es';
 import { asksToGo } from '../rules/ask-to-go';
+import { toolOf } from '../rules/task-models';
 import { tidyQuote } from '../rules/quote';
 import { screenOf } from '../rules/screen';
 import { EngineError, type PrepareTeamAnswer } from '../engine/client';
@@ -15,6 +16,10 @@ import { ModelsStore } from './models.store';
 import { ReadingStore } from './reading.store';
 import { WorkStore } from './work.store';
 
+interface Moved {
+  model: Model;
+  name: string;
+}
 interface Selection {
   branch: BranchView;
   serial: number;
@@ -143,9 +148,15 @@ export class ChatStore {
     return capture.ranges;
   });
   /** The model the author moved this conversation to, until the question that carries it is sent. */
-  private readonly moved = linkedSignal<string | null, Model | null>({ source: () => this.selectedId(), computation: () => null });
+  private readonly moved = linkedSignal<string | null, Moved | null>({ source: () => this.selectedId(), computation: () => null });
   /** The model that answers this conversation: the one it was moved to, else the chat task's. */
-  readonly model = computed<Model>(() => this.moved() ?? this.current()?.model ?? this.models.modelOf('chat') ?? 'claude');
+  readonly model = computed<Model>(() => this.moved()?.model ?? this.current()?.model ?? this.models.modelOf('chat') ?? 'claude');
+  /** Which of its models answers: the one chosen for the conversation, else the one the chat task names; the tool's own word for its own choice. */
+  readonly modelName = computed(() => {
+    const tool = this.model();
+    const named = [this.moved()?.name, this.current()?.modelName, this.models.chatName()];
+    return named.find((name): name is string => !!name && toolOf(name) === tool) ?? tool;
+  });
   /** Whether the AI that answers this conversation is connected. */
   private readonly modelConnected = computed(() => this.model() === 'codex' ? this.models.codexConnected() : this.connection.connected());
   readonly codexOffered = computed(() => this.models.codexConnected() && this.model() !== 'codex');
@@ -335,7 +346,7 @@ export class ChatStore {
       return {
         kind: 'send', conversationId: this.selectedId(), branchId: branch?.id ?? null,
         text, selection: branch && this.captured(branch, selection),
-        model: this.moved(), panel: this.openPanel(), screen: this.screen(selection !== null), prepare: null,
+        ...this.carried(), panel: this.openPanel(), screen: this.screen(selection !== null), prepare: null,
       };
     });
     // The conversation has its id now, and she took the part off it.
@@ -363,7 +374,7 @@ export class ChatStore {
       if (!await this.work.flushPending()) throw new Error('Pending editor save');
       return {
         kind: 'send', conversationId: null, branchId: branch.id, text: es.team.question,
-        selection: null, model: this.moved(), panel: 'memoria', prepare: true,
+        selection: null, ...this.carried(), panel: 'memoria', prepare: true,
       };
     });
     if (this.issue() !== null) return false;
@@ -382,7 +393,7 @@ export class ChatStore {
 
   async retry(): Promise<void> {
     const conversationId = this.selectedId();
-    if (conversationId && !this.disconnected()) await this.submit(() => ({ kind: 'retry', conversationId, model: this.moved(), panel: this.openPanel(), screen: this.screen(false) }));
+    if (conversationId && !this.disconnected()) await this.submit(() => ({ kind: 'retry', conversationId, ...this.carried(), panel: this.openPanel(), screen: this.screen(false) }));
   }
 
   /** Moves the conversation to Codex and answers its last question again there. */
@@ -405,8 +416,15 @@ export class ChatStore {
   }
 
   /** Answers this conversation with another model from the next question on. */
-  moveTo(model: Model): void {
-    this.moved.set(model === (this.current()?.model ?? this.models.modelOf('chat')) ? null : model);
+  moveTo(model: Model, name: string): void {
+    this.moved.set(null);
+    if (model !== this.model() || name !== this.modelName()) this.moved.set({ model, name });
+  }
+
+  /** What a request says of the model: nothing unless she moved the conversation. */
+  private carried(): { model: Model | null; modelName?: string } {
+    const moved = this.moved();
+    return moved ? { model: moved.model, modelName: moved.name } : { model: null };
   }
 
   private async submit(request: () => ChatRequest | Promise<ChatRequest>): Promise<void> {

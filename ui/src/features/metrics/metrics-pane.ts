@@ -5,6 +5,7 @@ import { type PartTarget, type PartWords, firstOf } from '../../rules/metrics-bo
 import { MetricsStore } from '../../state/metrics.store';
 import { PartNotesStore } from '../../state/part-notes.store';
 import { WorkStore } from '../../state/work.store';
+import { NamedEarly } from '../../shared/named-early';
 import { Wait } from '../../shared/wait';
 import { MetricsStory } from './story';
 import { MetricsWriting } from './writing';
@@ -13,7 +14,7 @@ import { MetricsWriting } from './writing';
 @Component({
   selector: 'vv-metrics-pane',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, MetricsStory, MetricsWriting, Wait],
+  imports: [KiButton, KiIcon, MetricsStory, MetricsWriting, NamedEarly, Wait],
   providers: [PartNotesStore],
   templateUrl: './metrics-pane.html',
   styleUrl: './metrics-pane.css',

@@ -29,9 +29,18 @@ for a; do
   if [ "$a" = status ]; then /bin/cat "$here/status" >&2; exit 0; fi
 done
 /bin/cat > "$here/prompt"
+url=
 for a; do
   case "$a" in mcp_servers=*) url=$(printf %s "$a" | /usr/bin/sed 's/.*url="\([^"]*\)".*/\1/');; esac
 done
+# A turn with no tools: it is told the shape of its answer instead.
+if [ -z "$url" ]; then
+  printf '%s\n' "$@" > "$here/arguments"
+  last=
+  for a; do if [ "$last" = --output-schema ]; then /bin/cat "$a" > "$here/schema"; fi; last=$a; done
+  if [ -f "$here/wait" ]; then /bin/sleep 40; fi
+  /bin/cat "$here/events"; : > "$here/done"; exit 0
+fi
 session=
 post() {
   /usr/bin/curl -sS -m 20 -D "$here/headers" -H "Authorization: Bearer $VIVARIUM_MCP_TOKEN" \
@@ -42,7 +51,7 @@ post '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":
 session=$(/usr/bin/sed -n 's/^mcp-session-id: *//p' "$here/headers" | /usr/bin/tr -d '\r')
 post '{"jsonrpc":"2.0","method":"notifications/initialized"}' > /dev/null
 post '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' > "$here/tools"
-if [ -f "$here/call" ]; then post "$(/bin/cat "$here/call")" > "$here/called"; fi
+if [ -f "$here/call" ]; then while IFS= read -r line || [ -n "$line" ]; do post "$line" > "$here/called"; done < "$here/call"; fi
 if [ -f "$here/touch" ]; then echo 'changed by the run' >> "$(/bin/cat "$here/touch")"; /bin/sleep 5; fi
 /bin/cat "$here/events"
 : > "$here/done"
@@ -57,13 +66,13 @@ if [ "$1" = auth ]; then echo '{"loggedIn":false}'; exit 1; fi
 exit 1
 "#;
 
-const COMPLETED: &str = r#"{"type":"turn.completed"}"#;
+pub(super) const COMPLETED: &str = r#"{"type":"turn.completed"}"#;
 
 /// The `codex` a test puts on the run's PATH.
-struct Fake(tempfile::TempDir);
+pub(super) struct Fake(tempfile::TempDir);
 
 impl Fake {
-    fn new(engine: &Engine) -> Result<Self, Box<dyn Error>> {
+    pub(super) fn new(engine: &Engine) -> Result<Self, Box<dyn Error>> {
         let folder = tempfile::tempdir()?;
         for (name, script) in [("codex", SCRIPT), ("claude", SIGNED_OUT_CLAUDE)] {
             let program = folder.path().join(name);
@@ -78,18 +87,18 @@ impl Fake {
         Ok(fake)
     }
 
-    fn set(&self, name: &str, text: &str) -> std::io::Result<()> {
+    pub(super) fn set(&self, name: &str, text: &str) -> std::io::Result<()> {
         fs::write(self.0.path().join(name), text)
     }
 
     /// Has the run call one tool of Vivarium's.
-    fn calls(&self, tool: &str, arguments: &Value) -> std::io::Result<()> {
+    pub(super) fn calls(&self, tool: &str, arguments: &Value) -> std::io::Result<()> {
         let call = json!({ "jsonrpc": "2.0", "id": 3, "method": "tools/call",
             "params": { "name": tool, "arguments": arguments } });
         self.set("call", &call.to_string())
     }
 
-    fn read(&self, name: &str) -> std::io::Result<String> {
+    pub(super) fn read(&self, name: &str) -> std::io::Result<String> {
         fs::read_to_string(self.0.path().join(name))
     }
 
@@ -119,7 +128,7 @@ impl Fake {
     }
 
     /// The tool the run called was taken.
-    fn called(&self) -> Test {
+    pub(super) fn called(&self) -> Test {
         let answer = self.answer("called")?;
         assert_ne!(answer["result"]["isError"], true, "{answer}");
         assert!(answer["result"]["content"].is_array(), "{answer}");
@@ -189,7 +198,7 @@ fn holds(run: &str, fake: &Fake) -> Test {
     Ok(())
 }
 
-fn on_codex(engine: &Engine, tasks: &[Task]) -> Test {
+pub(super) fn on_codex(engine: &Engine, tasks: &[Task]) -> Test {
     for task in tasks {
         engine.choose_agent_model(*task, Some("codex".to_owned()), None, true)?;
     }
@@ -255,7 +264,7 @@ fn a_run_of_a_codex_that_is_away_goes_to_claude() -> Test {
 }
 
 /// The published part of the test space, whose cycle can be closed.
-const PART_1: &str = "branches/ep3-harvest-festival/ch-05-iris/part-1.md";
+pub(super) const PART_1: &str = "branches/ep3-harvest-festival/ch-05-iris/part-1.md";
 
 #[test]
 fn a_close_runs_with_codex_and_what_it_calls_is_taken() -> Test {
@@ -317,6 +326,7 @@ fn a_chat_turn_names_only_its_own_tools() -> Test {
                 text: "¿Qué pasa aquí?".to_owned(),
                 selection: None,
                 model: None,
+                model_name: None,
                 panel: None,
                 screen: None,
                 prepare: None,
@@ -398,6 +408,7 @@ fn about_the_whole_work() -> ChatRequest {
         text: "¿Qué hilos quedan?".to_owned(),
         selection: None,
         model: None,
+        model_name: None,
         panel: None,
         screen: None,
         prepare: None,
@@ -500,30 +511,54 @@ fn a_review_names_only_its_own_tools() -> Test {
     )
 }
 
+/// Asks about a comment of the author on a line of the second part.
+fn replying(run: &Run) -> Test {
+    let leaves = run.space.path().join(WORK).join(".vivarium/leaves");
+    let file = leaves.join(format!("{PART_2}.json"));
+    fs::create_dir_all(file.parent().ok_or("no folder")?)?;
+    let comment = json!({ "comments": [{ "id": "c1", "author": "author", "label": "voz",
+        "quote": "Me quedo.", "prefix": "", "suffix": "", "rationale": "¿Suena a ella?",
+        "proposal": null, "status": "open", "reason": null,
+        "createdAt": "2026-12-09T12:00:00Z" }], "version": 1 });
+    fs::write(file, comment.to_string())?;
+    let revision = run.engine.open_branch(WORK, PART_2)?.revision;
+    let request = DiscussionRequest {
+        revision,
+        id: "c1".to_owned(),
+        text: Some("Dime más.".to_owned()),
+    };
+    run.engine
+        .discuss_comment(WORK.to_owned(), PART_2.to_owned(), request)?;
+    Ok(())
+}
+
 #[test]
 fn a_reply_to_a_comment_names_only_its_own_tools() -> Test {
-    answering(
-        |run| {
-            let leaves = run.space.path().join(WORK).join(".vivarium/leaves");
-            let file = leaves.join(format!("{PART_2}.json"));
-            fs::create_dir_all(file.parent().ok_or("no folder")?)?;
-            let comment = json!({ "comments": [{ "id": "c1", "author": "author", "label": "voz",
-                "quote": "Me quedo.", "prefix": "", "suffix": "", "rationale": "¿Suena a ella?",
-                "proposal": null, "status": "open", "reason": null,
-                "createdAt": "2026-12-09T12:00:00Z" }], "version": 1 });
-            fs::write(file, comment.to_string())?;
-            let revision = run.engine.open_branch(WORK, PART_2)?.revision;
-            let request = DiscussionRequest {
-                revision,
-                id: "c1".to_owned(),
-                text: Some("Dime más.".to_owned()),
-            };
-            run.engine
-                .discuss_comment(WORK.to_owned(), PART_2.to_owned(), request)?;
-            Ok(())
-        },
-        "discussion",
-    )
+    answering(replying, "discussion")
+}
+
+#[test]
+fn a_reply_to_a_comment_starts_with_what_a_review_starts_with() -> Test {
+    let run = started()?;
+    run.open_work()?;
+    on_codex(&run.engine, &[Task::Review])?;
+    let fake = Fake::new(&run.engine)?;
+    replying(&run)?;
+    fake.done()?;
+    let prompt = fake.read("prompt")?;
+    let part = fs::read_to_string(run.space.path().join(WORK).join(PART_2))?;
+    let last = vivarium_core::split(&part)
+        .body
+        .trim()
+        .lines()
+        .last()
+        .ok_or("empty")?;
+    assert!(
+        prompt.contains(last),
+        "the part is in the message: {prompt}"
+    );
+    assert!(prompt.contains("Never say you cannot tell without having looked"));
+    Ok(())
 }
 
 /// The runs a test cannot easily start are held to the words of the functions that build them.

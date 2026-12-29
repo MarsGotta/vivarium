@@ -148,6 +148,8 @@ pub(crate) enum Action<'a> {
     /// mark of each paragraph it read, to tell later how many have changed.
     Reading {
         reading: &'a str,
+        /// The tool that read, as `claude` or `codex`; older lines have none.
+        tool: &'static str,
         at: &'a str,
         comments: u32,
         paragraphs: &'a [String],

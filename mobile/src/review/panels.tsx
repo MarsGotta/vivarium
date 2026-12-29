@@ -1,9 +1,9 @@
 // The review's place on the writing screen: the comments, Revisar, Publicar and Mencionar, each in the sheet of the iPhone or the column of
 // the iPad.
-import { useMemo, useState, useRef, type ComponentRef } from 'react';
+import { useMemo, useState, useRef, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, Pressable, Text, View } from 'react-native';
 import type { CopyReceipt, Gender, RootCatalogue, RootSummary } from '@engine/bindings';
-import { es } from '@ui/copy/es';
+import { es, agree, fill } from '@ui/copy/es';
 import { copyNotice } from '@ui/rules/phrases';
 
 import { commentsTitle, commentList } from '../model/review';
@@ -12,7 +12,7 @@ import { usePalette, withAlpha } from '../theme/palette';
 import { IconButton } from '../ui/kit';
 import { openByGroup, publishModel } from '../model/check';
 import type { Outcome } from '../model/waits';
-import { PublishBody, ReviewBody } from './check';
+import { PublishBody, ReviewBody, type ReviewFacts } from './check';
 import { Takeaway } from './takeaway';
 import type { CoverController } from './use-cover';
 import type { OutputsController } from './use-outputs';
@@ -30,7 +30,7 @@ import type { ReadingController } from './use-reading';
 import type { SpellingController } from './use-spelling';
 import type { usePublish } from './use-review';
 
-export type PanelName = 'comments' | 'review' | 'publish' | 'mention' | 'insert';
+export type PanelName = 'comments' | 'review' | 'publish' | 'mention' | 'insert' | 'versions';
 
 export type CommentsTab = 'chat' | 'comments';
 
@@ -83,6 +83,8 @@ export interface ReviewPanelProps {
   readonly rootsUnread: boolean;
   /** «Parte (III)». */
   readonly label: string;
+  /** The text's number, when it places it on its own («3.2»). */
+  readonly number?: string | null;
   /** «parte», and how its words agree with it. */
   readonly noun: string;
   readonly gender: Gender;
@@ -102,6 +104,11 @@ export interface ReviewPanelProps {
   readonly prefill: string | null;
   /** The part the review is about (`work/part`): what she types in its fields and has not sent is kept for it. */
   readonly hold: string;
+  /** What this part names before it is explained, shown in «Revisar». */
+  readonly early?: ReactNode;
+  readonly facts?: ReviewFacts;
+  /** «Ver versiones» of the part. */
+  readonly versions: ReactNode;
   /** The comments' «Responder» and «Mandar a la IA»: they ask through the chat. */
   readonly onAsk: (text: string, mode: 'send' | 'edit', quote?: Quoted | null) => void;
   readonly onMention: (text: string, root: RootSummary) => void;
@@ -182,6 +189,8 @@ export function ReviewPanel(props: ReviewPanelProps) {
       )
     ) : panel === 'review' ? (
       <ReviewBody
+        early={props.early}
+        {...(props.facts ? { facts: props.facts } : {})}
         now={props.now}
         spelling={props.spelling.state}
         onGoToSpelling={props.onGoToSpelling}
@@ -198,13 +207,17 @@ export function ReviewPanel(props: ReviewPanelProps) {
       <Publish {...props} />
     ) : panel === 'insert' ? (
       <InsertBody {...props.insert} wide={false} />
+    ) : panel === 'versions' ? (
+      props.versions
     ) : (
       <MentionBody catalogue={props.catalogue} unread={props.rootsUnread} onPick={props.onMention} />
     );
 
-  const named = panel === 'review' ? es.review.action : panel === 'publish' ? words.publish.title : panel === 'insert' ? words.insert.title : words.mention.title;
+  const named = panel === 'review' ? es.review.action : panel === 'publish' ? words.publish.title : panel === 'insert' ? words.insert.title : panel === 'versions' ? es.versions.title : words.mention.title;
 
-  const headed = panel === 'comments' ? words.commentsHead : panel === 'mention' || panel === 'insert' ? named : `${named} · ${props.label}`;
+  // A text that its number places is named by it, «Revisar el tema 3.2» (LibreRevisar); any other after a dot.
+  const placed = panel === 'review' && props.number?.includes('.') ? fill(es.review.title, { article: agree(es.review.article, props.gender), branch: `${props.noun} ${props.number}` }) : null;
+  const headed = placed ?? (panel === 'comments' ? words.commentsHead : panel === 'mention' || panel === 'insert' || panel === 'versions' ? named : `${named} · ${props.label}`);
 
   // Publishing is a sheet in the middle of the iPad's window, over the part.
   if (wide && panel === 'publish') {
@@ -250,7 +263,7 @@ export function ReviewPanel(props: ReviewPanelProps) {
     );
   }
 
-  const top = panel === 'comments' ? (props.tab === 'chat' ? 130 : 250) : panel === 'review' ? 110 : panel === 'publish' ? 150 : panel === 'insert' ? 150 : 330;
+  const top = panel === 'comments' ? (props.tab === 'chat' ? 130 : 250) : panel === 'review' ? 110 : panel === 'publish' ? 150 : panel === 'insert' ? 150 : panel === 'versions' ? 110 : 330;
   return (
     <PhoneSheet visible onClose={props.onClose} top={top} title={headed} center={panel === 'comments' ? <CommentsSeg width={240} count={open} tab={props.tab} onTab={props.onTab} /> : undefined} testID={`panel-${panel}`}>
       {body}

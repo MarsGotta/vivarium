@@ -30,7 +30,7 @@ async function withSettings({ codex }, run) {
   try {
     app = await launchApp(space, { env: claude.env });
     await waitForLibrary(app.browser);
-    await openSection(app.browser, 'Conexiones', 'Vivarium nunca lee ni guarda tus credenciales');
+    await openSection(app.browser, 'Conexiones', 'Vivarium nunca lee ni guarda las credenciales');
     await run(app.browser);
   } finally {
     await app?.close();

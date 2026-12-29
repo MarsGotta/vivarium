@@ -3,7 +3,9 @@
 use super::{Reply, blocking};
 use crate::{finder, shell};
 use tauri::{AppHandle, State};
-use vivarium_engine::{ApiError, Engine, EngineError, ErrorCode, RevealTarget, SystemPane};
+use vivarium_engine::{
+    ApiError, Engine, EngineError, ErrorCode, RevealTarget, ScreenTrouble, SystemPane,
+};
 
 area! {
     reveal_in_finder,
@@ -12,6 +14,9 @@ area! {
     set_focus_chrome,
     open_settings,
     open_work_id,
+    note_trouble,
+    #[cfg(debug_assertions)]
+    debug_help_menu,
     #[cfg(debug_assertions)]
     debug_appearance,
     #[cfg(debug_assertions)]
@@ -42,6 +47,22 @@ fn open_settings(app: AppHandle) -> Reply<()> {
         code: ErrorCode::Io,
         detail: Some(detail),
     })
+}
+
+/// Writes in the record what a screen noticed: a command that failed or was slow, or an error.
+#[tauri::command]
+fn note_trouble(trouble: ScreenTrouble) {
+    vivarium_engine::note_from_screen(&trouble);
+}
+
+/// Debug builds only: what the menu «Ayuda» offers, and, when `choose` says so, its one entry chosen.
+#[cfg(debug_assertions)]
+#[tauri::command]
+fn debug_help_menu(app: AppHandle, choose: bool) -> Reply<Vec<String>> {
+    if choose {
+        crate::menu::choose(&app, crate::menu::RECORD);
+    }
+    Ok(crate::menu::help(&app))
 }
 
 /// Debug builds only: switches every window of the app to the appearance named, as macOS does to

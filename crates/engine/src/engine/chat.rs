@@ -1,5 +1,6 @@
 //! Chat commands, their store transactions and the connection to the open work.
 
+use crate::trouble_log::Heeded;
 use std::{
     path::Path,
     sync::{Mutex, Weak, mpsc::Sender},
@@ -115,7 +116,9 @@ impl Engine {
         let conversation = self.prepare_chat(&tools, &work_id, request)?;
         let model = conversation.model.unwrap_or(default);
         let work = tools.directory().clone();
-        let agent = self.agent_for(model, &work);
+        let agent = self
+            .agent_for(model, &work)
+            .naming(Task::Chat, conversation.chosen_name());
         let audit = lock(&self.state).store.review_integrity(work.clone());
         let id = conversation.id.clone();
         let writer = ConversationWriter {
@@ -312,18 +315,21 @@ impl Engine {
             chat::UndoScope::Chat { .. } => None,
         };
         self.reopen_proposal(&mut state.store, &work, scope, proposal_id)?;
-        drop(state.store.append_decision(
-            work.path(),
-            &crate::store::Decision {
-                date: &(self.now)(),
-                branch: &target,
-                action: crate::store::Action::UndoProposal {
-                    proposal_id,
-                    target: &target,
-                    decided_by: comments::CommentAuthor::Author,
+        state
+            .store
+            .append_decision(
+                work.path(),
+                &crate::store::Decision {
+                    date: &(self.now)(),
+                    branch: &target,
+                    action: crate::store::Action::UndoProposal {
+                        proposal_id,
+                        target: &target,
+                        decided_by: comments::CommentAuthor::Author,
+                    },
                 },
-            },
-        ));
+            )
+            .noted("decisions", "not-written");
         if let Some(branch_id) = closing {
             super::cycle::resync_open(&mut state, work_id, &branch_id);
         }
@@ -409,7 +415,7 @@ impl Engine {
         chat::DocumentDecision {
             work,
             kit: self.kit_for(work.path()),
-            types: self.root_types_for(work.path()),
+            types: &self.root_types_for(work.path()),
             store: &mut state.store,
         }
         .decide(&mut conversation, &mut file, proposal, action, (self.now)())?;
@@ -426,8 +432,13 @@ impl Engine {
         let work = tools.directory();
         let _files = store::review::lock_at(work)?;
         let now = (self.now)();
-        let (ChatRequest::Send { model, .. } | ChatRequest::Retry { model, .. }) = &request;
-        let model = *model;
+        let (ChatRequest::Send {
+            model, model_name, ..
+        }
+        | ChatRequest::Retry {
+            model, model_name, ..
+        }) = &request;
+        let (model, name) = (*model, model_name.clone());
         let (mut file, mut conversation) = match request {
             ChatRequest::Send {
                 conversation_id,
@@ -451,8 +462,8 @@ impl Engine {
                 conversation_id, ..
             } => retry(work, &conversation_id)?,
         };
-        if model.is_some() {
-            conversation.model = model;
+        if let Some(model) = model {
+            conversation.move_to(model, name);
         }
         conversation.updated_at = now;
         file.save(&mut state.store, &conversation)
@@ -632,6 +643,7 @@ fn conversation_for(
             title,
             updated_at: now.to_owned(),
             model: None,
+            model_name: None,
             pinned: false,
             turns: Vec::new(),
         },
@@ -808,8 +820,9 @@ impl ConversationWriter {
             unknown: &record.unknown,
             archive: record.archive,
             ended: ended.as_deref().unwrap_or_default(),
+            ran: Some(&record.ran),
         };
-        drop(agent::journal(&mut state.store, &self.work, &entry));
+        agent::journal(&mut state.store, &self.work, &entry).noted("agent", "journal-not-written");
     }
 
     fn announce_proposals(&self, branch: &str, created: Vec<comments::Comment>) {

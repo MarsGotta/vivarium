@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, ViewEncapsulation, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ViewEncapsulation, inject, input, output, signal } from '@angular/core';
 import { es } from '../../../copy/es';
 import type { OutlineView } from '../../../engine/bindings';
+import { WorkStore } from '../../../state/work.store';
 import { OutlineHead } from './outline-head';
 import { OutlineLanes } from './outline-lanes';
+import { OutlineLinesLegend } from './outline-lines-legend';
 import { OutlineRoute } from './outline-route';
 import { OutlineRows } from './outline-rows';
 import { OutlineStrip } from './outline-strip';
@@ -17,11 +19,15 @@ import { OutlineThreadForm } from './outline-thread-form';
   selector: 'vv-outline-recorrido',
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
-  imports: [OutlineHead, OutlineRoute, OutlineRows, OutlineLanes, OutlineStrip, OutlineThreadForm],
+  host: { '[attr.data-index]': "narrative() ? null : ''" },
+  imports: [OutlineHead, OutlineRoute, OutlineRows, OutlineLanes, OutlineLinesLegend, OutlineStrip, OutlineThreadForm],
   template: `
     <vv-outline-head [outline]="outline()" />
     <section class="de-card" [attr.aria-label]="label">
       <vv-outline-route [workId]="workId()" [outline]="outline()" (thread)="threading.set(true)" />
+      @if (!narrative()) {
+        <vv-outline-rows [workId]="workId()" [outline]="outline()" part="knows" />
+      }
       <vv-outline-rows [workId]="workId()" [outline]="outline()" part="groups" />
       <vv-outline-rows [workId]="workId()" [outline]="outline()" part="eves" />
       <vv-outline-lanes [workId]="workId()" [outline]="outline()" />
@@ -30,6 +36,9 @@ import { OutlineThreadForm } from './outline-thread-form';
         <vv-outline-thread-form [outline]="outline()" (closed)="threading.set(false)" />
       }
     </section>
+    @if (!narrative()) {
+      <vv-outline-lines-legend [workId]="workId()" [outline]="outline()" />
+    }
     <vv-outline-strip [workId]="workId()" [outline]="outline()" (board)="board.emit()" />
   `,
   styleUrl: './outline-recorrido.css',
@@ -41,4 +50,5 @@ export class OutlineRecorrido {
   readonly board = output<void>();
   protected readonly label = es.outlineViews.recorridoLabel;
   protected readonly threading = signal(false);
+  protected readonly narrative = inject(WorkStore).narrative;
 }

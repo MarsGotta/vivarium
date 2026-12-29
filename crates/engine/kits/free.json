@@ -1,0 +1,339 @@
+{
+  "whole": "La obra",
+  "bringIn": { "retired": { "months": ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"] } },
+ "id": "free",
+ "name": "Libre",
+ "description": "Cualquier texto, a tu manera",
+ "insert": {
+  "group": "Para la obra",
+  "dash": false
+ },
+ "openingQuestion": "Cuéntame de qué va. No hace falta que esté claro: con una idea o una pregunta me vale.",
+ "defaultForm": "together",
+ "introduction": "Un árbol es tu obra entera: sus ramas son lo que escribes y sus raíces, todo lo que sabes de ella. Tres datos y a conversar.",
+ "proposesTemplates": false,
+ "forms": [
+  {
+   "id": "together",
+   "topTypes": [
+    "texto"
+   ],
+   "publishes": false,
+   "label": "Todo junto, cuando esté",
+   "description": "Una guía, un ensayo, un poemario"
+  },
+  {
+   "id": "installments",
+   "topTypes": [
+    "texto"
+   ],
+   "publishes": true,
+   "label": "Por entregas",
+   "description": "Cada texto sale por su cuenta"
+  }
+ ],
+ "voice": {
+  "id": "free",
+  "name": "Libre"
+ },
+ "types": [
+  {
+   "id": "texto",
+   "label": "Texto",
+   "noun": "texto",
+   "plural": "textos",
+   "gender": "masculine",
+   "numbering": {
+    "mode": "none",
+    "numerals": "arabic"
+   },
+   "publishable": true,
+   "children": [],
+   "bringInWords": []
+  }
+ ],
+ "preparation": {
+  "practiceNow": "Ahora",
+  "practiceLog": "practice/practice-log.md",
+  "practiceLogTitle": "Bitácora de práctica",
+  "practiceGuide": "practice/narrative-guide.md",
+  "practiceSeed": "# Guía de práctica\n\n## Ahora\n\nDecir una sola cosa en cada párrafo.\n\nEs un punto de partida: cámbialo por lo que practicas tú ahora al escribir, en una frase.\n\n## Cómo lo reconoces\n\nQué cambia en el texto cuando sale bien.\n",
+  "relationshipMembers": "x-vivarium-between",
+  "relationshipLabel": "x-vivarium-label"
+ },
+ "reviewLenses": [
+  {
+   "id": "craft",
+   "label": "Oficio",
+   "labels": [
+    "oficio",
+    "gusto"
+   ],
+   "criteria": "Check how each text opens, whether it says what it sets out to say in an order the reader can follow, whether anything is repeated or left unexplained, and whether its ending closes it. Mark a matter of taste as gusto."
+  },
+  {
+   "id": "voice",
+   "label": "Voz",
+   "labels": [
+    "voz"
+   ],
+   "criteria": "Preserve the author's diction, syntax and rhythm. Call read_voice first and flag departures from the established voice it describes. Call read_preferences and read_style with this branch, and flag, with a replacement, where the text goes past the author's caps or breaks one of their rules."
+  },
+  {
+   "id": "polish",
+   "label": "Pulir mi voz",
+   "needsPolish": true,
+   "labels": [
+    "voz"
+   ],
+   "criteria": "Only when the author asked to polish their voice. Call read_voice and compare the passage with the ideal voice: its declared description and the marked passages. Return only voz comments, each with a replacement that moves that passage toward the ideal. Leave what already matches it alone. The author decides each replacement."
+  },
+  {
+   "id": "continuity",
+   "label": "Continuidad",
+   "consistency": true,
+   "labels": [
+    "continuidad"
+   ],
+   "criteria": "Check what the text states against itself and against what the work's other texts and roots say: names, figures, dates and definitions. Call read_decisions for what the author already settled. Cite the contradicted text or root."
+  },
+  {
+   "id": "norm",
+   "label": "Corrección",
+   "atCheck": true,
+   "labels": [
+    "norma"
+   ],
+   "criteria": "Check the work's language norms. Preserve deliberate usage and the author's style."
+  }
+ ],
+ "readings": [
+  {
+   "id": "story",
+   "label": "Contenido",
+   "about": "Si contradice {others} o tus raíces, o usa algo que aún no has explicado",
+   "chosen": true,
+   "lenses": [
+    "continuity"
+   ]
+  },
+  {
+   "id": "writing",
+   "label": "Escritura",
+   "about": "Claridad, voz y tono",
+   "chosen": true,
+   "lenses": [
+    "craft",
+    "voice",
+    "polish"
+   ]
+  },
+  {
+   "id": "copyedit",
+   "label": "Corrección",
+   "about": "Puntuación fina y estilo",
+   "lenses": [
+    "norm"
+   ]
+  }
+ ],
+ "decisions": {
+  "decisionType": "Decision",
+  "decidedOn": "x-vivarium-decided-on",
+  "decidedBy": "x-vivarium-decided-by",
+  "decision": "x-vivarium-decision",
+  "replaces": "x-vivarium-replaces",
+  "retiredPhrases": "x-vivarium-retired-phrases",
+  "state": "x-vivarium-state",
+  "retiredStates": [
+   "retirada",
+   "retirado"
+  ]
+ },
+ "notebook": {
+  "date": "x-vivarium-date",
+  "about": "x-vivarium-about",
+  "kinds": []
+ },
+ "additions": {
+  "draftNote": "borrador",
+  "aiNote": "propuesta de la IA que aceptaste",
+  "quotesHeading": "Citas guardadas"
+ },
+ "rootTypes": [
+  {
+   "id": "Relationship",
+   "relation": true,
+   "label": "Relación",
+   "plural": "Relaciones",
+   "icon": "link-2",
+   "folder": "relationships",
+   "proseHint": "Escribe lo que importa de esta relación…",
+   "fields": [
+    {
+     "key": "x-vivarium-between",
+     "old": "members",
+     "label": "Entre",
+     "hint": "Las raíces que forman la relación",
+     "structured": true,
+     "editable": true,
+     "references": [
+      "root"
+     ]
+    },
+    {
+     "key": "x-vivarium-label",
+     "old": "label",
+     "label": "Etiqueta",
+     "hint": "Cómo se tratan"
+    },
+    {
+     "key": "sources",
+     "label": "Fuente",
+     "hint": "De dónde sale este dato",
+     "structured": true,
+     "columns": [
+      "resource"
+     ]
+    }
+   ]
+  },
+  {
+   "notebook": true,
+   "id": "Decision",
+   "mapHidden": true,
+   "label": "Decisión",
+   "plural": "Decisiones",
+   "icon": "signpost",
+   "folder": "decisions",
+   "proseHint": "Escribe por qué lo decidiste y qué cambia en el texto…",
+   "fields": [
+    {
+     "key": "x-vivarium-decided-on",
+     "label": "Cuándo",
+     "hint": "El día en que lo decidiste, como 2026-12-12"
+    },
+    {
+     "key": "x-vivarium-decided-by",
+     "label": "Quién lo decidió",
+     "hint": "Tú, quien escribe contigo o quien aprobó el cambio"
+    },
+    {
+     "key": "x-vivarium-decision",
+     "label": "Qué se decidió",
+     "hint": "La versión que vale desde ahora, en una frase"
+    },
+    {
+     "key": "x-vivarium-replaces",
+     "label": "Qué sustituye",
+     "hint": "La versión anterior, que ya no se cuenta"
+    },
+    {
+     "key": "x-vivarium-retired-phrases",
+     "holds": "list",
+     "label": "Frases retiradas",
+     "hint": "Cómo se contaba lo anterior, con tus palabras; Vivarium las busca en la obra",
+     "structured": true,
+     "editable": true
+    },
+    {
+     "key": "x-vivarium-state",
+     "label": "Estado",
+     "hint": "decidida o retirada: una decisión retirada deja de vigilarse"
+    },
+    {
+     "key": "sources",
+     "label": "Fuente",
+     "hint": "De dónde sale este dato",
+     "structured": true,
+     "columns": [
+      "resource"
+     ]
+    }
+   ]
+  }
+ ],
+ "outline": {
+  "name": "Índice",
+  "help": "Índice · La obra de un vistazo, en orden de lectura.",
+  "stations": "texto",
+  "unit": "texto",
+  "axis": "readingOrder",
+  "axisHint": "en orden de lectura",
+  "lines": "Raíces",
+  "lineTypes": ["*"],
+  "states": [
+   "aprobado",
+   "borrador",
+   "por escribir"
+  ],
+  "rules": [
+   "cómo leerlo",
+   "cómo se lee"
+  ]
+ },
+ "views": {
+    "zeed": {
+      "premise": ["de qué va"],
+      "question": ["qué se lleva"],
+      "answered": ["se cumple"],
+      "wants": ["necesita"],
+      "fears": ["ya sabe"],
+      "audience": ["para quién"]
+    },
+    "tone": {"dials": [{"name": "Cercanía", "low": "Formal", "high": "De tú a tú"}, {"name": "Detalle", "low": "Lo justo", "high": "A fondo"}, {"name": "Ritmo", "low": "Pausado", "high": "Rápido"}, {"name": "Humor", "low": "Nada", "high": "Mucho"}], "example": ["ejemplo", "por ejemplo"], "yes": ["sí", "si"], "never": ["nunca"],
+      "quoted": ["así suena"], "checks": {"dash": ["guion", "guiones", "raya de diálogo"], "quotes": ["comillas rectas", "comillas inglesas"], "opening": ["signo de apertura", "signos de apertura"], "dots": ["tres puntos", "puntos suspensivos"], "space": ["espacio doble", "espacios dobles", "dos espacios"], "meanSentence": ["frases largas", "frases demasiado largas"], "comparison": ["comparaciones", "demasiados «como»"], "chained": ["frases encadenadas", "demasiadas «y»"]}},
+  "decided": [
+   "decidido",
+   "decidida",
+   "decididos",
+   "decididas"
+  ],
+  "proposed": [
+   "propuesta",
+   "propuesto",
+   "propuestas",
+   "propuestos"
+  ],
+  "keptForEnd": [
+   "se guarda para el final",
+   "se guardan para el final"
+  ],
+  "joiners": [
+   "es",
+   "son"
+  ],
+  "by": [
+   "por"
+  ],
+  "on": [
+   "el"
+  ],
+  "of": "de",
+  "outline": {
+   "turning": [
+    "punto de giro",
+    "giro",
+    "se tuerce",
+    "cambia de rumbo"
+   ],
+   "threads": [
+    "hilos"
+   ],
+   "marks": [
+    "sale",
+    "se explica",
+    "momento clave"
+   ],
+   "weekdays": [
+    "domingo",
+    "lunes",
+    "martes",
+    "miércoles",
+    "jueves",
+    "viernes",
+    "sábado"
+   ]
+  }
+ }
+}

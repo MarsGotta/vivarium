@@ -11,6 +11,7 @@ import { PartNotesStore } from '../../state/part-notes.store';
 import { ViewMemory } from '../../state/view-memory';
 import { Tip } from '../../shared/tip';
 import { CrutchWords } from './crutch-words';
+import { WorkStore } from '../../state/work.store';
 import { MetricsParts } from './parts';
 import { MetricsTabs } from './tabs';
 import { MetricsUnread } from './unread';
@@ -39,6 +40,7 @@ export class MetricsWriting implements OnInit {
   private readonly store = inject(MetricsStore);
   private readonly notes = inject(PartNotesStore);
   private readonly memory = inject(ViewMemory);
+  protected readonly talks = inject(WorkStore).talks;
   protected readonly copy = es.board;
   private readonly chosen = signal<string | null>(null);
   protected readonly word = signal<string | null>(null);
@@ -90,6 +92,10 @@ export class MetricsWriting implements OnInit {
     if (column.levelKept) return { kind: 'kept', text: this.copy.levelKept } as const;
     return { kind: 'level', text: fill(this.copy.level, { first: String(run.first + 1), last: String(run.last + 1) }) } as const;
   });
+  /** The paragraphs with a sentence of more than forty words, where the work has no dialogue to measure. */
+  protected readonly hard = computed(() => (this.column()?.paragraphs ?? []).flatMap((paragraph, at) => (paragraph.long
+    ? [{ block: paragraph.block, name: fill(this.copy.paragraphName, { n: String(at + 1) }), opening: paragraph.opening }]
+    : [])));
   protected readonly share = computed(() => fill(this.copy.share, { share: String(this.column()?.spokenShare ?? 0) }));
   protected readonly talk = computed(() => {
     const column = this.column();

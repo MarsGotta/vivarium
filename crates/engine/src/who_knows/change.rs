@@ -168,6 +168,21 @@ impl Change<'_> {
 
 /// The secret's new text, or none when it says that already.
 pub(crate) fn changed(change: &Change<'_>) -> Result<Option<String>, EngineError> {
+    let seen = crate::roots::seen_file(change.file);
+    if *seen == *change.file {
+        return changed_lines(change);
+    }
+    let Some(next) = changed_lines(&Change {
+        file: &seen,
+        ..*change
+    })?
+    else {
+        return Ok(None);
+    };
+    crate::roots::through_old(change.file, |_| Ok(next), unreadable).map(Some)
+}
+
+fn changed_lines(change: &Change<'_>) -> Result<Option<String>, EngineError> {
     let through = change
         .order
         .iter()

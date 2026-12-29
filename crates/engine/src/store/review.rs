@@ -16,7 +16,7 @@ use super::{
     Directory, SavedFile, Store, WriteError, create_new, discard_written, hash, write_stamped,
 };
 
-pub(super) const SPACE_SETTINGS: &str = ".vivarium/space.json";
+pub(crate) const SPACE_SETTINGS: &str = ".vivarium/space.json";
 
 /// Serializes a branch write and its review records with other instances of Vivarium.
 pub(crate) fn lock(work: &Path) -> io::Result<File> {

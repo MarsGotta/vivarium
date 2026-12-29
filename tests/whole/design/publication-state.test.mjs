@@ -40,8 +40,8 @@ for (const appearance of ['light', 'dark']) {
     await closeState(browser);
 
     // The calendar.
-    await openView(browser, 'Entregas');
-    await eventually(() => page(browser, 'find', 'Entregas', 'editor'), (hits) => hits.length > 0);
+    await openView(browser, 'Calendario');
+    await eventually(() => page(browser, 'find', 'Calendario', 'editor'), (hits) => hits.length > 0);
     await checkContrast(browser, `the calendar in ${appearance}`, ['Diciembre 2026', 'publicada', 'Sin fecha', 'aprobada']);
     const grid = await browser.execute(() => {
       const css = getComputedStyle(document.querySelector('vv-calendar .day:not([data-off])'));
@@ -49,8 +49,8 @@ for (const appearance of ['light', 'dark']) {
     });
     assert.equal(grid.radius, '10px', 'each day is a cell of its own, as Entregas.dc.html draws it');
     // The lateral keeps the entry of the view that is open marked, in its Cuaderno mode, and the bar names the place.
-    assert.equal((await page(browser, 'find', 'Entregas', 'navigator')).length, 1);
-    assert.ok((await page(browser, 'shownText', 'titleBar')).includes('Entregas'));
+    assert.equal((await page(browser, 'find', 'Calendario', 'navigator')).length, 1);
+    assert.ok((await page(browser, 'shownText', 'titleBar')).includes('Calendario'));
     assert.ok(DAY);
   });
 }

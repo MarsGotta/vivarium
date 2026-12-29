@@ -10,6 +10,24 @@ export class SpaceStore {
 
   readonly versionPending = signal(false);
   private loadId = 0;
+  private writes = 0;
+
+  /**
+   * Writes a change the library already shows. While one is on its way, what is read of the folder may be from before it, so
+   * only the answer to the last one says how the library stands. Null when it could not be written.
+   */
+  async write(change: () => Promise<SpaceStatus>): Promise<SpaceStatus | null> {
+    this.writes += 1;
+    const status = await change().catch(() => null);
+    this.writes -= 1;
+    if (status && this.writes === 0) this.apply(status);
+    return status;
+  }
+
+  /** Whether a change is still on its way. */
+  get writing(): boolean {
+    return this.writes > 0;
+  }
 
   apply(status: SpaceStatus): void {
     this.loadId += 1;
@@ -44,7 +62,7 @@ export class SpaceStore {
     const id = this.loadId;
     try {
       const status = await this.engine.spaceStatus();
-      if (id === this.loadId) this.status.set(status);
+      if (id === this.loadId && !this.writing) this.status.set(status);
     } catch {
       if (id === this.loadId && this.status() === null) this.status.set({ kind: 'none' });
     }

@@ -37,6 +37,53 @@ export function barWords(width: number, sidebar: boolean, panel: boolean): boole
   return width - (sidebar ? SIDEBAR : 0) - (beside ? PANEL : 0) >= WORDS_FROM;
 }
 
+/** The narrowest detail that holds a page in two columns: the card at the left, what joins it at the right (iPadRaiz). */
+export const COLUMNS_FROM = 720;
+
+/** Whether the page of a root stands in two columns, with nothing open at its right. */
+export function twoColumns(width: number, sidebar: boolean): boolean {
+  return width - (sidebar ? SIDEBAR : 0) >= COLUMNS_FROM;
+}
+
+/**
+ * The narrowest detail whose bar over a part names «Revisar» and «Borrador», and the one that also has room for «Marcar como
+ * publicada» beside them. That bar keeps the magnifier, Mapa and Métricas as icons, so its words fit sooner than other bars'.
+ */
+export const PART_WORDS_FROM = 510;
+export const PART_PUBLISH_FROM = 700;
+
+export interface PartBar {
+  /** Whether «Aprobar el …» keeps its words; otherwise it is its sign. Absent with no such button. */
+  readonly approve?: boolean;
+  /** Whether the actions of the part are said in words. */
+  readonly words: boolean;
+  /** Whether «Marcar como publicada» stands in the bar; otherwise it is in «⋯». */
+  readonly publish: boolean;
+  /** False when «Revisar» and «Borrador» are in «⋯»: a work that comes out together, with a column open. */
+  readonly tools?: boolean;
+}
+
+/** The bar with its places and its actions as signs, and with «Revisar» and «Borrador» in words, without «Aprobar». */
+const BAR_SIGNS = 425;
+const BAR_WORDS = 500;
+
+/** How much «Aprobar el …» takes: its words as wide as the bar's letters, or its sign. */
+const approveRoom = (label: string): number => label.length * 9 + 40;
+
+/** `column` is whether anything is open at the right: with it, «Marcar como publicada» goes into «⋯» (`MovilModelo`).
+ * `approve` is what the button that approves says: it keeps its words before «Revisar» and «Borrador» keep theirs, and no
+ * button is ever cut, however long the work's words are. */
+export function partBar(width: number, sidebar: boolean, column: boolean, approve?: string): PartBar {
+  const beside = column && panelPlacement(width, sidebar) === 'beside';
+  const detail = width - (sidebar ? SIDEBAR : 0) - (beside ? PANEL : 0);
+  const publish = !column && detail >= PART_PUBLISH_FROM;
+  if (approve === undefined) return { words: detail >= PART_WORDS_FROM, publish };
+  // With a column open, «Aprobar el …» keeps its words and stays in sight, and the other two go into «⋯» (`MovilLibre`).
+  if (column) return { words: false, publish, approve: true, tools: false };
+  const named = detail >= BAR_SIGNS + approveRoom(approve);
+  return { words: detail >= BAR_WORDS + (named ? approveRoom(approve) : 44), publish, approve: named };
+}
+
 /** The narrowest window whose documents keep the landscape boards' rows (the Tono's layers beside its dials, four heads abreast). */
 export const FULL_ROW_FROM = 1000;
 

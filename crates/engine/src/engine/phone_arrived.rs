@@ -172,7 +172,7 @@ impl Engine {
         );
         let header = RootHeader::read(split(&now).front);
         let type_id = header.as_ref().and_then(|header| header.text("type"));
-        let kinds = self.root_types_for(&work);
+        let kinds = &self.root_types_for(&work);
         let kind = kinds.iter().find(|kind| Some(kind.id.as_str()) == type_id);
         let label = |key: &str| {
             kind.and_then(|kind| kind.fields.iter().find(|field| field.key == key))

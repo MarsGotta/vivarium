@@ -1,0 +1,62 @@
+:host {
+  display: block;
+}
+
+.bring,
+.fields,
+.where {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.copy {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 14px 16px;
+  border: 1px solid var(--vv-line-2);
+  border-radius: 12px;
+  background: var(--vv-raised);
+}
+
+.copy ki-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--vv-moss);
+}
+
+.copy b {
+  display: block;
+}
+
+.copy small {
+  display: block;
+  color: var(--vv-ink-3);
+}
+
+.path {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.path span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.choice {
+  padding: 8px 12px;
+  border: 1px solid var(--vv-line-2);
+  border-radius: 10px;
+  background: transparent;
+  font: inherit;
+  color: var(--vv-ink);
+  text-align: left;
+}
+
+.choice[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--vv-moss);
+  background: var(--vv-moss-wash);
+}

@@ -6,14 +6,17 @@ import { join } from 'node:path';
 import { QUIET, SYNCS, WRITES } from '../src/lib/space-writes';
 
 const READS = [
-  'additionOptions', 'additionTarget', 'readNote', 'whoKnows',
+  'additionOptions', 'additionTarget', 'bookChanges', 'bookSummary', 'readNote', 'whoKnows', 'discoveries',
+  'cloudArrived', 'cloudChange', 'cloudChanges', 'cloudDeletedTrees', 'cloudStatus', 'cloudWouldLose', 'findCloudCopy', 'githubCopies',
+  'githubPage', 'githubSignIn', 'materialAddress', 'materialFile', 'materialUsage', 'missingBeside',
+  'previewRootTemplate', 'previewTemplateHolds', 'rootPage', 'rootProperties', 'species', 'templates', 'understandDate', 'understandMoment', 'usedProperties',
   'aiQueue', 'approvedChanges', 'arrivals', 'arrivedPassages', 'bringInOffers', 'bringInView', 'broughtFrom', 'canonDocument', 'canonDocuments', 'canonSearch',
   'checkNorm', 'checkSpelling', 'cycleClose', 'deliveries', 'documentBytes', 'documentMarkdown', 'documentView', 'documents', 'folderOffers', 'guideView', 'leaving',
-  'linkedSpace', 'macModels', 'mapEdge', 'newTreeOptions',
-  'newTreeOutline', 'notebook', 'openPart', 'outlineMoveCheck', 'openPlace', 'outputsFolder', 'partCover', 'partComments', 'partMentions', 'partStamp', 'partVersions', 'partWords', 'phoneBase',
+  'linkedSpace', 'macModels', 'macModelList', 'mapEdge', 'newTreeOptions',
+  'newTreeOutline', 'notebook', 'openPart', 'outlineMoveCheck', 'openPlace', 'outputsFolder', 'partCover', 'partComments', 'partMentions', 'partStamp', 'partVersions', 'partWords', 'versionBlocks', 'phoneBase',
   'projectHealth', 'publishInfo', 'recentSearches', 'searchPage', 'searchRecheck', 'searchWork', 'storedConversation', 'relationScenes', 'resume', 'retiredEverywhere', 'root', 'rootKnowledge', 'rootMentions',
   'rootRelations', 'roots', 'spaceStatus', 'spellingSettings', 'spellingSuggestions', 'storyWarnings', 'syncState', 'unknownNames',
-  'voice', 'voiceHistory', 'voiceSentences', 'whereWeAreView', 'workCalendar', 'workMap', 'workMetrics', 'workTimeline', 'workTree', 'works',
+  'voice', 'voiceHistory', 'voiceSentences', 'whereWeAreView', 'workCalendar', 'workMap', 'workMetrics', 'workTimeline', 'workTree', 'workViews', 'works',
 ];
 
 const sources = join(__dirname, '../../crates/mobile/src');

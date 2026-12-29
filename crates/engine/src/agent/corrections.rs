@@ -4,6 +4,7 @@
 //! small run reads the ones no run has read yet and may propose a preference for her tray; once a run has
 //! read a correction, a line says so and it is not sent again. Nothing here applies anything.
 
+use crate::trouble_log::Heeded;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::Path;
@@ -105,7 +106,8 @@ pub(crate) fn keep(store: &mut Store, work: &Directory, correction: &Correction<
             .filter(|text| !text.is_empty()),
     };
     if let Ok(text) = serde_json::to_string(&line) {
-        drop(append(store, work, FILE, "", &format!("{text}\n")));
+        append(store, work, FILE, "", &format!("{text}\n"))
+            .noted("agent", "correction-not-written");
     }
 }
 

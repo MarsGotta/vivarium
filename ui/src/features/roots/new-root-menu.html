@@ -1,0 +1,30 @@
+<div class="vv-menu-label">{{ name() }}</div>
+@if (step() === 'add') {
+  @for (one of quick(); track one.id) {
+    <button type="button" class="vv-mi" role="menuitem" (click)="chosen.emit(one.id)"><ki-icon [name]="one.icon || 'file'" aria-hidden="true" />{{ one.title }}</button>
+  }
+  @if (anyMore()) {
+    <button type="button" class="vv-mi" role="menuitem" aria-haspopup="menu" (click)="stepped.emit('more')">
+      <ki-icon name="layout-template" aria-hidden="true" />{{ words.morePlain }}<span class="vv-mi-key" aria-hidden="true">›</span>
+    </button>
+  }
+  <button type="button" class="vv-mi" role="menuitem" (click)="chosen.emit(blank)"><ki-icon name="file" aria-hidden="true" />{{ words.blank }}</button>
+  <div class="vv-sep"></div>
+  <button type="button" class="vv-mi" role="menuitem" aria-haspopup="menu" (click)="stepped.emit('group')">{{ groupWords.groupMenu }}</button>
+  <button type="button" class="vv-mi" role="menuitem" (click)="edit.emit()">{{ words.editAll }}</button>
+} @else if (step() === 'more') {
+  @for (section of more(); track section.label) {
+    @if (section.label) {
+      <div class="vv-menu-label">{{ section.label }}</div>
+    }
+    @for (one of section.templates; track one.id) {
+      <button type="button" class="vv-mi" role="menuitem" (click)="chosen.emit(one.id)"><ki-icon [name]="one.icon || 'file'" aria-hidden="true" />{{ one.title }}</button>
+    }
+  }
+  <div class="vv-sep"></div>
+  <button type="button" class="vv-mi" role="menuitem" (click)="edit.emit()">{{ words.editAll }}</button>
+} @else {
+  @for (kind of types(); track kind.id) {
+    <button type="button" class="vv-mi" role="menuitem" (click)="grouped.emit(kind.id)"><ki-icon [name]="kind.icon" aria-hidden="true" />{{ kind.plural }}</button>
+  }
+}

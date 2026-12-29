@@ -16,7 +16,7 @@ import { MapLegend } from './legend';
 import { MapGraph, type Moved } from './graph';
 import { MapEdgePanel, type SuggestionEnds } from './edge-panel';
 import { MapKnowledge } from './knowledge';
-import { MapLink, type NewLink } from './link';
+import { MapLink } from './link';
 import { OPEN_SCALE, aroundRoots, edgeKey, focusEdges, isRelation, linesOf, mapLayout, typeShown, type MapLayout, type MapMode, type MoreChip, type PlacedEdge, type PlacedNode } from './layout';
 import { Press } from './press';
 import { Wait } from '../../shared/wait';
@@ -37,8 +37,6 @@ const NODE_ROOM = 110;
 /** The size the graph is drawn at before the camera moves and scales it (see work-map.css). */
 const GRAPH = { width: 1440, height: 816 };
 /** The room the panel that asks for the words of a new line needs: its width, and about its height with its words and buttons. */
-const LINK_WIDTH = 300;
-const LINK_HEIGHT = 300;
 const PANS = new Map([['ArrowLeft', [-40, 0]], ['ArrowRight', [40, 0]], ['ArrowUp', [0, -40]], ['ArrowDown', [0, 40]]]);
 
 /** What the map had chosen when the author left it for a root. */
@@ -84,10 +82,8 @@ export class WorkMap {
   protected readonly moreRing = signal<MoreChip['ring'] | null>(null);
   /** The line whose panel is open, by its key. */
   private readonly edgeKeyChosen = signal<string | null>(null);
-  /** A new line being asked for its words: where it starts and goes (the end may still be open), and where the panel sits. */
-  protected readonly linking = signal<{ readonly from: string; readonly to: string | null; readonly x: number; readonly y: number } | null>(null);
-  protected readonly linkBusy = signal(false);
-  protected readonly linkFailed = signal(false);
+  /** The two roots «Conectar dos raíces» is asked for; the second is empty until she picks it. */
+  protected readonly linking = signal<{ readonly from: string; readonly to: string } | null>(null);
   protected readonly selection = signal<string | null>(this.left?.selection ?? null);
   /** The root whose neighbours alone are drawn, from the node menu. */
   protected readonly only = signal<string | null>(this.left?.only ?? null);
@@ -115,7 +111,7 @@ export class WorkMap {
   });
   private readonly detailTemplate = viewChild<TemplateRef<unknown>>('panelDetail');
   /** The detail of what is chosen takes the shell's panel; it gives it back when nothing is chosen. */
-  private readonly hasDetail = computed(() => Boolean(this.chosenEdge() || this.linkEnds() || this.knowledgeRoot() || this.moreShown() || this.selected() || this.chapterKnows()));
+  private readonly hasDetail = computed(() => Boolean(this.chosenEdge() || this.knowledgeRoot() || this.moreShown() || this.selected() || this.chapterKnows()));
   private readonly publishDetail = effect(() => {
     const template = this.hasDetail() ? this.detailTemplate() : null;
     untracked(() => this.panel.detail.set(template ?? null));
@@ -267,12 +263,6 @@ export class WorkMap {
     return chip && centre ? { title: fill(this.copy.moreTitle, { name: centre.name }), count: fill(this.copy.moreChip, { count: String(chip.roots.length) }), roots: chip.roots } : null;
   });
   protected readonly canRelate = computed(() => this.view()?.types.some((kind) => kind.relation) ?? false);
-  protected readonly linkEnds = computed(() => {
-    const link = this.linking();
-    const roots = this.roots();
-    const from = roots.find((root) => root.id === link?.from);
-    return link && from ? { from, to: roots.find((root) => root.id === link.to) ?? null, x: link.x, y: link.y } : null;
-  });
   protected readonly selected = computed(() => {
     const nodes = this.layout()?.nodes ?? [];
     // Nothing is selected until the author picks a root: no card opens by itself.
@@ -444,52 +434,23 @@ export class WorkMap {
     this.edgeKeyChosen.set(null);
   }
 
-  /** Where the panel for a new line opens: under the middle of the two nodes, as the camera shows them. */
-  private anchor(from: string, to: string | null): { x: number; y: number } {
-    const nodes = this.layout()?.nodes ?? [];
-    const [first, second] = [nodes.find(({ node }) => node.root.id === from), nodes.find(({ node }) => node.root.id === to)];
-    const middle = first && second ? { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 } : first ?? { x: GRAPH.width / 2, y: GRAPH.height / 2 };
-    const frame = this.host.nativeElement.querySelector<HTMLElement>('.map');
-    const [width, height] = [frame?.clientWidth ?? GRAPH.width, frame?.clientHeight ?? GRAPH.height];
-    const { x, y, scale } = this.camera();
-    // The panel stays inside the map: it is as wide as LINK_WIDTH and about as tall as LINK_HEIGHT.
-    return {
-      x: Math.max(LINK_WIDTH / 2, Math.min(width - LINK_WIDTH / 2, width / 2 + x + scale * (middle.x - GRAPH.width / 2))),
-      y: Math.max(MARGIN, Math.min(height - LINK_HEIGHT, height / 2 + y + scale * (middle.y - GRAPH.height / 2))),
-    };
-  }
-
-  /** A node was dragged onto another, or «Vincular con…» was chosen (then there is no second end yet). */
+  /**
+   * A node was dragged onto another, or «Vincular con…» was chosen (then there is no second end yet). A line between a
+   * character and another root starts at the other root, where its words make sense.
+   */
   protected startLink(from: string, to: string | null = null): void {
     this.edgeKeyChosen.set(null);
-    this.linkFailed.set(false);
-    this.linking.set({ from, to, ...this.anchor(from, to) });
+    const turned = to !== null && this.person(from) && !this.person(to);
+    this.linking.set(turned ? { from: to, to: from } : { from, to: to ?? '' });
+  }
+
+  private person(id: string): boolean {
+    const type = this.roots().find((root) => root.id === id)?.typeId;
+    return Boolean(this.view()?.types.find((kind) => kind.id === type)?.relationMember);
   }
 
   protected acceptSuggestion(ends: SuggestionEnds): void {
     this.startLink(ends.owner, ends.to);
-  }
-
-  protected cancelLink(): void {
-    this.linking.set(null);
-    this.linkFailed.set(false);
-  }
-
-  /** Writes the line the author asked for: a labelled link in the root it starts from, or a relationship root. */
-  protected async saveLink(link: NewLink): Promise<void> {
-    if (this.linkBusy()) return;
-    this.linkBusy.set(true);
-    this.linkFailed.set(false);
-    try {
-      if (link.relation) await this.work.roots.createRelation(link.owner, link.to, link.label);
-      else await this.engine.addLink(this.workId(), link.owner, link.to, link.label);
-      this.linking.set(null);
-      this.revision.update((value) => value + 1);
-    } catch {
-      this.linkFailed.set(true);
-    } finally {
-      this.linkBusy.set(false);
-    }
   }
 
   /** The map reads again once the engine says a file changed, and at once when the panel wrote one. */
@@ -529,7 +490,7 @@ export class WorkMap {
    * Whether pointing at a root shows its detail beside the map: with the panel open, and never over what the author opened there
    * herself (a line, the words of a new one, a list), which stays until she closes it.
    */
-  private readonly pointing = computed(() => this.panel.shown() && !this.chosenEdge() && !this.linkEnds() && !this.knowledgeRoot() && !this.moreShown());
+  private readonly pointing = computed(() => this.panel.shown() && !this.chosenEdge() && !this.knowledgeRoot() && !this.moreShown());
 
   /** The pointer rests on a root: its detail takes the panel and nothing on the map moves. */
   protected point(id: string): void {

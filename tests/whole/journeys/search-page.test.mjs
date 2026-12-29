@@ -208,7 +208,7 @@ test('E92 · an old note about who knows what opens Quién sabe qué, where thos
       await marks(browser, found);
       const at = await browser.execute(() => [...CSS.highlights.get('vv-search')][0].startContainer.parentElement?.closest('vv-who-knows .note-list li')?.dataset.entry ?? '');
       assert.ok(at.includes(file), `marked in its own note, also when another has the same title: ${at}`);
-      assert.match(await crumbs(browser), /Quién sabe qué$/);
+      assert.match(await crumbs(browser), /Descubrimientos$/);
       await leave(browser, 'Volver a la búsqueda');
       await open(browser);
     }

@@ -112,13 +112,13 @@ export function AddTree({ onClose }: { onClose: () => void }) {
     <Sheet onClose={onClose} testID="add-tree" window>
       <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44 }}>
         <Pressable testID="add-cancel" accessibilityRole="button" onPress={onClose} style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}>
-          <Text style={{ fontSize: 17, color: p.moss }}>{copy.cancel}</Text>
+          <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 17, color: p.moss }}>{copy.cancel}</Text>
         </Pressable>
-        <Text accessibilityRole="header" style={{ fontSize: 17, fontWeight: '600', color: p.ink }}>
+        <Text accessibilityRole="header" maxFontSizeMultiplier={1.2} style={{ fontSize: 17, fontWeight: '600', color: p.ink }}>
           {copy.title}
         </Text>
         <Pressable testID="add-go" accessibilityRole="button" accessibilityState={{ disabled: !chosen }} disabled={!chosen} onPress={() => chosen && go({ folder: chosen })} style={{ flex: 1, minHeight: 44, justifyContent: 'center', alignItems: 'flex-end', opacity: chosen ? 1 : 0.4 }}>
-          <Text style={{ fontSize: 17, fontWeight: '600', color: p.moss }}>{copy.goOn}</Text>
+          <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 17, fontWeight: '600', color: p.moss }}>{copy.goOn}</Text>
         </Pressable>
       </View>
       <View style={{ marginTop: 8 }}>

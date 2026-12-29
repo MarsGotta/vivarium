@@ -3,25 +3,36 @@
 mod actions;
 mod concepts;
 mod fill;
+mod format;
+mod page;
+pub(crate) use format::Telling;
+pub(crate) use format::{
+    alike, as_of, born, kept_old_keys, new_format, old_fields_of, old_fields_said as old_said,
+    turned, turns,
+};
+pub(crate) use page::Pages;
 mod media;
+mod team;
+pub(crate) use team::for_the_team;
 pub(crate) mod proposals;
 pub(crate) use actions::declarations;
 pub use actions::{
     ChatRootProposal, CloseRootProposal, FilledField, NewRelation, RootFault, RootFill,
     RootProposals,
 };
+pub(crate) use format::{old_fields_of_file, rebase_new, seen, seen_file, through_old};
 pub(crate) mod undo;
 pub(crate) use concepts::{OWN_FIELDS, concept, folder_slug, proposed_root, root_slug};
 pub(crate) use concepts::{Searched, search_files};
 
 pub(crate) use concepts::{
     DISMISSED_LINKS, HIDDEN_LINKS, LINKS, LinkChange, OpenRoot, RootGraph, RootSource, TEXT_LINK,
-    add_link, agent_root, catalogue, change_link, change_relation_end, change_relation_label,
-    create, create_group, create_relation, create_text, delete, dismiss_suggestion, edit_text,
-    hide_text_link, is_root_file, kept_back, kept_from_team, link_path, live_id, mentioned_ids,
-    move_to_group, points_to, preparation_roots, preview, reference_path, relation_pairs, relative,
-    removal, remove_link, reorder, repair_link, root_files, root_sources, sheet_value,
-    stamp_verified, template, withheld,
+    add_link, agent_read, agent_root, catalogue, change_link, change_relation_end,
+    change_relation_label, create, create_group, create_relation, create_text, delete,
+    dismiss_suggestion, edit_text, hide_text_link, is_root_file, kept_back, kept_from_team,
+    link_path, live_id, mentioned_ids, move_to_group, points_to, preparation_roots, reference_path,
+    relation_pairs, relative, removal, remove_link, reorder, repair_link, root_files, root_sources,
+    sheet_value, stamp_verified, template, withheld,
 };
 pub(crate) use fill::{clean as clean_fill, passages, prompt as fill_prompt};
 pub use media::{RootMedia, RootMediaEdit, RootMediaItem, RootMediaKind};

@@ -1,5 +1,6 @@
 // The AI flows: connections to Codex, drafts, review, chat, comments and the close of a cycle. Re-exported by `es.ts`: every string is still read as `es.<namespace>.<key>`.
 import type { ByGender } from './gender';
+import { either, say } from './words';
 
 export const agentsCopy = {
   drafts: {
@@ -21,7 +22,6 @@ export const agentsCopy = {
     editable: 'Puedes editarlo aquí mismo',
     running: '{model} está escribiendo un borrador',
     keepWriting: 'Puedes seguir escribiendo en otra rama mientras tanto.',
-    generating: 'Generando el borrador',
     stop: 'Detener',
     cancel: 'Cancelar',
     undo: 'Deshacer',
@@ -40,7 +40,7 @@ export const agentsCopy = {
   },
   codex: {
     name: 'Codex',
-    via: 'Con tu cuenta de ChatGPT · revisa la consistencia',
+    via: 'Con tu cuenta de ChatGPT · busca contradicciones',
     connected: 'Conectado · tu cuenta',
     ready: 'Codex · listo',
     connectingBody: 'Termina el inicio de sesión con tu cuenta de ChatGPT en la ventana que se ha abierto.',
@@ -74,7 +74,9 @@ export const agentsCopy = {
     lastRead: 'Última lectura: {when}.',
     changedOne: 'Desde entonces has cambiado 1 párrafo.',
     changedMany: 'Desde entonces has cambiado {n} párrafos.',
+    unread: 'Todavía no lo ha leído nadie.',
     nothingBlocks: 'Nada bloquea: publicas cuando quieras.',
+    nothingBlocksTogether: 'Nada bloquea: apruebas cuando quieras.',
     activity: '{model} leyendo {article} {noun}',
     activityPassage: '{model} leyendo la selección',
     ready: 'Claude · listo',
@@ -99,9 +101,9 @@ export const agentsCopy = {
     changed: 'El texto cambió desde que elegiste la selección, así que no se puede leer sola.',
     sameModel: 'Esta vez redacta y revisa el mismo modelo',
     sameModelBody: {
-      codexOff: 'Codex está desconectado, así que {reading} la lee Claude. Puede pasar por alto lo que él mismo escribió.',
-      codexExpired: 'La sesión de Codex caducó, así que {reading} la lee Claude. Puede pasar por alto lo que él mismo escribió.',
-      codexFailed: 'Codex no pudo terminar, así que {reading} la lee Claude. Puede pasar por alto lo que él mismo escribió.',
+      get codexOff() { return say('Codex está desconectado, así que {reading} [=reading:lo|la] lee Claude. Puede pasar por alto lo que él mismo escribió.'); },
+      get codexExpired() { return say('La sesión de Codex caducó, así que {reading} [=reading:lo|la] lee Claude. Puede pasar por alto lo que él mismo escribió.'); },
+      get codexFailed() { return say('Codex no pudo terminar, así que {reading} [=reading:lo|la] lee Claude. Puede pasar por alto lo que él mismo escribió.'); },
       chosen: 'Elegiste Claude para {reading} y también redacta. Puede pasar por alto lo que él mismo escribió.',
     },
     connectCodex: 'Conectar Codex',
@@ -111,12 +113,12 @@ export const agentsCopy = {
     action: 'Cerrar ciclo…',
     crumb: 'Cierre de ciclo',
     title: 'Cerrar el ciclo',
-    intro: 'Lo que cambió en esta parte, para no perder el hilo. Nada se escribe hasta que lo aceptes.',
+    get intro() { return say('Lo que cambió en [=unit:este|esta] {=unit}, para no perder el hilo. Nada se escribe hasta que lo aceptes.'); },
     published: '{label} {published}',
     dated: '{label} {published} {when}',
     gender: { masculine: 'publicado', feminine: 'publicada' } satisfies ByGender,
     unavailable: '{agent} no está disponible. {article} {label} ya está {published}; puedes cerrar el ciclo más tarde desde «Más acciones del ciclo».',
-    running: 'Leyendo los cambios de esta parte…',
+    get running() { return say('Leyendo los cambios de [=unit:este|esta] {=unit}…'); },
     failed: 'No se pudo completar la revisión del ciclo. Puedes volver a abrirla desde «Más acciones del ciclo».',
     integrity: 'Se detectaron cambios fuera de Vivarium durante el cierre. Revisa los archivos antes de seguir.',
     empty: 'No hay cambios propuestos.',
@@ -141,10 +143,10 @@ export const agentsCopy = {
     undoChanged: 'El texto cambió desde que aceptaste la propuesta; no se ha deshecho nada. Puedes verlo en Versiones.',
     pendingBeforeFinish: 'Para guardar el cierre, acepta o rechaza las propuestas pendientes.',
     voiceGroup: 'Voz',
-    planGroup: 'Plan del episodio',
+    get planGroup() { return say('Plan [=top:del|de la] {=top}'); },
     planPending: 'queda por decidir',
     practiceGroup: 'Bitácora de práctica',
-    functionGroup: 'Qué mueve cada personaje',
+    get functionGroup() { return say('Qué mueve cada {=person}'); },
     voiceQuote: 'Cita: «{quote}»',
   },
   chat: {
@@ -228,7 +230,8 @@ export const agentsCopy = {
     changed: 'El documento cambió. Pide una nueva propuesta sobre el texto actual.',
     rejectReason: 'Motivo (opcional)',
     rejectConfirm: 'Rechazar',
-    plotDecision: 'Decisión de la trama · {title}',
+    /** A story has a plot to decide about; any other work just decides. */
+    get plotDecision() { return either('Decisión de la trama · {title}', 'Decisión · {title}'); },
     plotDecisionText: 'Texto exacto que se guardará en el Cuaderno si la aceptas hoy',
     appliedDecision: 'Aceptada · la decisión está en el Cuaderno',
     rowActions: 'Acciones de «{title}»',
@@ -286,7 +289,6 @@ export const agentsCopy = {
     ownLabel: 'Tuyo',
     ownFilter: 'Tuyos',
     styleHelp: '«Es mi estilo» enseña a tu voz; no vuelve a proponerlo.',
-    readAt: { masculine: 'Leído {when}', feminine: 'Leída {when}' } satisfies ByGender,
     count: '{label} · {n}',
     personal: 'Solo para mí',
     reply: 'Responder',
@@ -320,7 +322,7 @@ export const agentsCopy = {
     copyQuote: 'Copiar la cita',
     resolve: 'Marcar como resuelto',
     delete: 'Borrar comentario',
-    deleteBody: 'Se borra el comentario de esta parte. Tu texto no cambia.',
+    get deleteBody() { return say('Se borra el comentario de [=unit:este|esta] {=unit}. Tu texto no cambia.'); },
     deleteConfirm: 'Borrar',
     labelsMenu: 'Etiquetas',
     openOne: '1 abierto',

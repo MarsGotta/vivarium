@@ -9,6 +9,7 @@
 //! The pieces: `matching` finds which file of one side is which of the other's, `deciding` what the Mac does about each, `mac` does it,
 //! `phone` does what the answer asks of the phone, `landing` is every write of either, and `passages` the texts that wait for her.
 
+use crate::trouble_log::Heeded;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::Write as _;
@@ -226,7 +227,8 @@ impl Engine {
                 merged.space = Some(id);
                 let merged = Box::new(merged);
                 for hash in needed {
-                    let _ = fs::remove_file(inbox_file(context.inbox, hash));
+                    fs::remove_file(inbox_file(context.inbox, hash))
+                        .noted("sync", "inbox-not-emptied");
                 }
                 let _ = self.events.send(EngineEvent::VersionsChanged);
                 Reply::Merged { merged }
@@ -254,6 +256,15 @@ impl Engine {
         self.settle_files(&space);
         // Before anything is written: a text the history does not hold is one no later sync could join.
         store::recover_history(root);
+        let came: Vec<_> = begin
+            .changed
+            .iter()
+            .filter_map(|state| {
+                let bytes = fs::read(inbox_file(context.inbox, state.hash.as_deref()?)).ok()?;
+                Some((state.path.as_str(), bytes))
+            })
+            .collect();
+        self.keep_before_arrival(root, came.iter().map(|(path, bytes)| (*path, &bytes[..])));
         let history = store::hold_history(root).ok_or("busy")?;
         mac::merge(self, (root, &space), context, begin, history)
     }

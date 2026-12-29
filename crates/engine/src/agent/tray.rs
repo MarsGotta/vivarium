@@ -5,6 +5,7 @@
 //! it; only then does the store write. Each proposal is pinned to the exact entry it wanted to change: if
 //! that entry is not what it was, the proposal is stale and is never applied.
 
+use crate::trouble_log::Heeded;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -374,6 +375,6 @@ pub(crate) fn decide(
         proposed: Some(records::kept(&item.text)),
     };
     // The decision stands even when its record cannot be added: the record is a courtesy.
-    drop(records::record_outcome(store, directory, &outcome));
+    records::record_outcome(store, directory, &outcome).noted("agent", "outcome-not-recorded");
     Ok(())
 }

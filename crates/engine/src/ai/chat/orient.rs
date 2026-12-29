@@ -62,8 +62,7 @@ pub(in crate::ai) fn compute(
 fn on_screen(server: &Vivarium, screen: &ChatScreen) -> Vec<String> {
     let kept_back = |id: &str| {
         let work = server.work_dir();
-        work.and_then(|work| roots::agent_root(work, id))
-            .is_some_and(|source| roots::withheld(&source))
+        work.is_some_and(|work| roots::kept_from_team(work, id))
     };
     let mut lines = Vec::new();
     if let Some(view) = panel_name(&screen.view) {
@@ -105,19 +104,26 @@ fn branch(server: &Vivarium, scope: &Scope) -> String {
     let Some(node) = node else {
         return one_line(&open.label);
     };
-    let status = match node.saved_status {
-        Some(Status::Draft) => "draft",
-        Some(Status::Approved) => "approved",
-        Some(Status::Scheduled) => "scheduled",
-        Some(Status::Stable) => "published",
-        None => "no status",
-    };
+    let status = standing(node.saved_status, node.firm);
     format!(
         "{} (id {}, {}, {status})",
         one_line(&node.label),
         node.id,
         one_line(&node.level.id)
     )
+}
+
+/// Where a text stands, and whether it is firm without having gone out.
+fn standing(status: Option<Status>, firm: bool) -> &'static str {
+    match status {
+        Some(Status::Draft) => "draft",
+        Some(Status::Approved) if firm => "approved, its facts firm",
+        Some(Status::Approved) => "approved",
+        Some(Status::Scheduled) if firm => "scheduled, its facts firm",
+        Some(Status::Scheduled) => "scheduled",
+        Some(Status::Stable) => "published",
+        None => "no status",
+    }
 }
 
 /// How a root's file says it goes to the team.
@@ -142,7 +148,7 @@ fn mentioned(server: &Vivarium, scope: &Scope) -> (Vec<String>, Vec<String>) {
         .and_then(|source| roots::mentioned_ids(work, &markdown_prose(split(&source).body)))
         .unwrap_or_default();
     let live = |source: &&roots::RootSource| {
-        RootHeader::read(split(&source.source).front)
+        RootHeader::read(split(source.seen()).front)
             .is_some_and(|header| header.status() != "deprecated")
     };
     let named = sources
@@ -155,7 +161,7 @@ fn mentioned(server: &Vivarium, scope: &Scope) -> (Vec<String>, Vec<String>) {
         .filter(|source| state_of(&source.source) == "always")
         .filter(live)
         .map(|source| {
-            let body = roots::words_for_a_model(split(&source.source).body);
+            let body = roots::words_for_a_model(split(source.seen()).body);
             let first = body
                 .lines()
                 .map(|line| line.trim().trim_start_matches('#').trim())

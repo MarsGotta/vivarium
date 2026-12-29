@@ -48,6 +48,7 @@ pub(crate) fn block(id: String, node: RichNode) -> Block {
 fn view(node: RichNode) -> RichBlock {
     match node {
         RichNode::Paragraph(text) => RichBlock::Paragraph { runs: runs(text) },
+        RichNode::Verse(text) => RichBlock::Verse { runs: runs(text) },
         RichNode::Heading { level, text, .. } => RichBlock::Heading {
             level,
             runs: runs(text),
@@ -135,6 +136,7 @@ fn core_list(list: RichList, start: u32, items: Vec<RichItem>) -> List {
 pub(crate) fn node(block: RichBlock) -> RichNode {
     match block {
         RichBlock::Paragraph { runs } => RichNode::Paragraph(text(runs)),
+        RichBlock::Verse { runs } => RichNode::Verse(text(runs)),
         RichBlock::Heading { level, runs } => RichNode::Heading {
             level: level.clamp(1, 6),
             text: text(runs),

@@ -8,8 +8,6 @@ vv-doc-zeed-view .bar {
   display: flex;
   align-items: center;
   gap: 6px;
-  /* The Vista · Texto control stands at the far end of this line. */
-  padding-right: 152px;
 }
 
 vv-doc-zeed-view .bar-icon {
@@ -343,4 +341,10 @@ vv-doc-zeed-view .leads a.vv-chip {
 
 vv-doc-zeed-view .leads .watches {
   margin-left: auto;
+}
+
+/* A reader of another species has no initials and no colour of a thread. */
+vv-doc-zeed-view .ds-duo:not(.pair) .ds-pj:not([data-h]) {
+  border-top-width: 1px;
+  border-top-color: var(--vv-line);
 }

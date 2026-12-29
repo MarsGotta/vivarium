@@ -64,7 +64,7 @@ export function Strip({ board, row, height = 16 }: { board: MetricsBoard; row: B
   return (
     <View style={{ flex: 1, flexDirection: 'row', gap: 2 }}>
       {board.columns.map((column, at) => (
-        <Square key={column.part.id} count={row.counts[at] ?? 0} draft={column.status !== 'published'} height={height} palette={p} />
+        <Square key={column.part.id} count={row.counts[at] ?? 0} draft={!column.firm} height={height} palette={p} />
       ))}
     </View>
   );

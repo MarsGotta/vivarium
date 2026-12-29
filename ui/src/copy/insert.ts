@@ -1,6 +1,7 @@
 // The menu that inserts a block (P20): each block with its name, what it is for and the words it is also found by, and what
 // the menu says when it finds none. Re-exported by `es.ts`: every string is read as `es.insert.<key>`.
 import type { ByGender } from './gender';
+import { say } from './words';
 
 /** What the menu says of one block. `like` are other words it is found by. */
 interface BlockWords {
@@ -23,7 +24,7 @@ export const insertCopy = {
     // The titles of the groups. The first one is the kit's own words where the kit has them.
     groups: { work: 'Para la obra', recent: 'Lo último que usaste', text: 'Texto', files: 'Imagen y archivos', data: 'Datos y gráficas', help: 'Con ayuda' },
     blocks: {
-      scene: block('Cambio de escena', 'Separa dos momentos de {same}.', 'salto asteriscos'),
+      get scene() { return block(say('{=Jump}'), 'Separa dos momentos de {same}.', 'salto asteriscos'); },
       mention: block('Mencionar una raíz', 'Escribe el nombre de una raíz y la enlaza sola.', 'nombre personaje lugar arroba'),
       root: block('Crear una raíz', 'Abre una raíz nueva sin salir de lo que escribes.', 'nueva ficha'),
       part: block('Enlazar a {one}', 'Un enlace que lleva a {other} del árbol.', 'referencia rama vinculo'),
@@ -38,6 +39,7 @@ export const insertCopy = {
       task: block('Lista de tareas', 'Una lista con casillas para marcar.', 'pendientes checklist casillas'),
       details: block('Desplegable', 'Una línea que esconde texto hasta que la abres.', 'plegar ocultar'),
       quote: block('Cita', 'Un texto que no es tuyo, o que quieres apartar.', 'blockquote'),
+      verse: block('Verso', 'Un verso por línea; una línea en blanco, otra estrofa.', 'poema estrofa poesia'),
       notice: block('Aviso destacado', 'Una nota con fondo de color, para que no se te pase.', 'callout nota recuadro'),
       table: block('Tabla', 'Filas y columnas para ordenar datos.', 'cuadro'),
       rule: block('Separador', 'Una raya que divide el texto.', 'linea divisor'),
@@ -78,10 +80,17 @@ export const insertCopy = {
     whichForm: 'En qué forma',
     forms: { tabla: 'Tabla', tablero: 'Tablero', galeria: 'Galería', calendario: 'Calendario' },
     // The mark a block that is not published wears inside a part.
+    onlyMeMark: 'Solo para mí · no sale al publicar',
+    goesOutMark: 'Sale al publicar',
     workMark: 'No sale al publicar',
     // What «Copiar para publicar» left out, in its notice.
     copiedWithout: 'Texto copiado, sin {blocks}',
+    // The same of files that are saved, after what is said of them.
+    savedWithout: '{saved}, sin {blocks}',
     and: ' y ',
+    // Added when the files do hold everything the clipboard could not.
+    inFile: '{notice}: va en el HTML y el PDF',
+    inFiles: '{notice}: van en el HTML y el PDF',
     left: {
       tasks: ['lista de tareas', 'listas de tareas'],
       fold: ['desplegable', 'desplegables'],
@@ -93,7 +102,7 @@ export const insertCopy = {
       audio: ['audio', 'audios'],
       file: ['archivo', 'archivos'],
       link: ['enlace', 'enlaces'],
-      reference: ['enlace a otra parte', 'enlaces a otras partes'],
+      get reference(): [string, string] { return [say('enlace a [=unit:otro|otra] {=unit}'), say('enlaces a [=unit:otros|otras] {=units}')]; },
       code: ['bloque de código', 'bloques de código'],
       view: ['vista de raíces', 'vistas de raíces'],
       chart: ['gráfica', 'gráficas'],

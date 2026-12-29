@@ -9,7 +9,7 @@ import { launchApp } from '../support/app.mjs';
 import { sizeViewport } from '../support/design-page.mjs';
 import { notebookSpace, openNotebook } from '../support/notebook.mjs';
 import { commitAt, WHERE, whereWeAreFile } from '../support/resume.mjs';
-import { makeSpace, removeSpace } from '../support/space.mjs';
+import { makeSpace, removeSpace, giveViews } from '../support/space.mjs';
 import { timelineSpace } from '../support/timeline.mjs';
 import { eventually, openBranch, openWork, expandAll, page, openView } from '../support/ui.mjs';
 
@@ -49,7 +49,13 @@ test('polish-1 · «Dónde estamos» draws its bold and italic words, and no mar
   });
 });
 
-test('polish-2 · the bar carries «Mapa», «Métricas» and the actions of what is open, no other destination, and its trail keeps all its levels', () => within(timelineSpace(), async (browser) => {
+/** E161: a space whose every view of «Vistas» has something to show. */
+const withViews = (space) => {
+  giveViews(space);
+  return space;
+};
+
+test('polish-2 · the bar carries «Mapa», «Métricas» and the actions of what is open, no other destination, and its trail keeps all its levels', () => within(withViews(timelineSpace()), async (browser) => {
   await openWork(browser);
   await expandAll(browser);
   await openBranch(browser, 'Parte (II)');

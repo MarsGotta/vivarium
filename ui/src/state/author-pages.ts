@@ -1,5 +1,6 @@
 import { Injectable, computed, inject } from '@angular/core';
 import type { SpaceDocument } from '../engine/bindings';
+import { CloudStore } from './cloud.store';
 import { PracticeStore } from './practice.store';
 import { type RulesPage, RulesStore } from './rules.store';
 import { VoiceStore } from './voice.store';
@@ -14,14 +15,16 @@ export class AuthorPages {
   private readonly voice = inject(VoiceStore);
   private readonly practice = inject(PracticeStore);
   private readonly rules = inject(RulesStore);
+  private readonly cloud = inject(CloudStore);
 
   /** Whether one of the pages is open. */
-  readonly open = computed(() => this.voice.open() || this.practice.open() || this.rules.open());
+  readonly open = computed(() => this.voice.open() || this.practice.open() || this.rules.open() || this.cloud.open());
 
   /** Tu voz, on its own: the guide and the pages under Tu voz give way to it. */
   async showVoice(): Promise<boolean> {
     if (!await this.leaveGuide()) return false;
     this.rules.hide();
+    this.cloud.hide();
     await this.voice.show();
     return true;
   }
@@ -29,6 +32,7 @@ export class AuthorPages {
   /** The practice guide, or its log: Tu voz and the pages under it give way to it. */
   async showPractice(document: SpaceDocument = 'practiceGuide'): Promise<boolean> {
     if (!await this.practice.show(document)) return false;
+    this.cloud.hide();
     this.rules.hide();
     this.voice.hide();
     return true;
@@ -37,7 +41,17 @@ export class AuthorPages {
   /** Preferencias or Topes, which belong to Tu voz: the guide gives way, and Tu voz stays under them when it was open. */
   async showRules(page: RulesPage): Promise<boolean> {
     if (!await this.leaveGuide()) return false;
+    this.cloud.hide();
     await this.rules.show(page);
+    return true;
+  }
+
+  /** «Copia en la nube», on its own. */
+  async showCloud(): Promise<boolean> {
+    if (!await this.leaveGuide()) return false;
+    this.rules.hide();
+    this.voice.hide();
+    this.cloud.show();
     return true;
   }
 
@@ -46,12 +60,14 @@ export class AuthorPages {
     if (!await this.leaveGuide()) return false;
     this.rules.hide();
     this.voice.hide();
+    this.cloud.hide();
     return true;
   }
 
   /** The author space changed: every page belongs to the folder it left and closes, the guide without writing anywhere. */
   dropAll(): void {
     this.practice.drop();
+    this.cloud.hide();
     this.rules.hide();
     this.voice.hide();
   }

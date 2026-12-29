@@ -1,17 +1,20 @@
 // «Añadir a una raíz» (P21): the words she has selected, or the name of a root to make, through their steps. The text is saved
 // first, so that what is kept is what the file says; every write is the engine's, the desktop's own.
 import { useCallback, useRef, useState } from 'react';
-import type { AdditionAs, AdditionOptions, AdditionOutcome, AdditionRoot, AdditionSource, AdditionTarget, Resolution } from '@engine/bindings';
+import type { AdditionAs, AdditionOptions, AdditionOutcome, AdditionRoot, AdditionSource, AdditionTarget, Discoveries, DiscoveryChange, DiscoveryReceipt, Resolution } from '@engine/bindings';
 import { addToRoot as copy } from '../../../ui/src/copy/add-to-root';
 import { fill } from '../../../ui/src/copy/es';
-import { asName } from '../../../ui/src/rules/add-to-root';
+import { asName, learnedAt, type LearnedAt } from '../../../ui/src/rules/add-to-root';
+
+import { useLaunchStep } from '../lib/launch-step';
+import { attempt } from '../model/roots-reads';
 
 import type { ReviewPorts } from './use-review';
 
 export type AdditionStep =
   | { name: 'choose' }
   | { name: 'saved' }
-  | { name: 'keep'; root: AdditionRoot; target: AdditionTarget }
+  | { name: 'keep'; root: AdditionRoot; target: AdditionTarget; at: LearnedAt | null }
   | { name: 'new'; typed: string };
 
 export interface Added {
@@ -25,6 +28,8 @@ export interface Conflict {
   readonly field: string;
   readonly existing: string;
   readonly existingFrom: string | null;
+  /** The part the change can start from, when the source is one. */
+  readonly since: string | null;
 }
 
 export interface Asked {
@@ -70,12 +75,14 @@ export function useAddition(ports: ReviewPorts, onOpenRoot: (rootId: string) => 
     (root: AdditionRoot) => {
       if (!space) return;
       try {
-        move({ name: 'keep', root, target: JSON.parse(space.additionTarget(work, root.id)) as AdditionTarget });
+        const target = JSON.parse(space.additionTarget(work, root.id)) as AdditionTarget;
+        const read = target.learns ? attempt(() => JSON.parse(space.discoveries(work)) as Discoveries) : null;
+        move({ name: 'keep', root, target, at: learnedAt(read, asked?.source.document ?? '') });
       } catch {
         setFailed(true);
       }
     },
-    [space, work, move],
+    [space, work, asked, move],
   );
 
   const close = useCallback(() => setAsked(null), []);
@@ -127,6 +134,27 @@ export function useAddition(ports: ReviewPorts, onOpenRoot: (rootId: string) => 
     [space, work, asked, write],
   );
 
+  /** A moment that happens here is kept by «Descubrimientos»' own writer, and taken back as any addition is. */
+  const reach = useCallback(
+    (change: DiscoveryChange, openIt: boolean) => {
+      if (!space || asked?.step.name !== 'keep') return;
+      const { root } = asked.step;
+      write(() => {
+        const receipt = JSON.parse(space.changeDiscovery(work, root.id, JSON.stringify(change))) as DiscoveryReceipt;
+        return JSON.stringify({ kind: 'added', id: receipt.undo, rootId: root.id, name: root.name });
+      }, openIt);
+    },
+    [space, work, asked, write],
+  );
+
+  // For a screenshot launch only: the card over words, and its steps.
+  useLaunchStep('add-to-root', (words) => void open(words), Boolean(space && part));
+  useLaunchStep('add-choose', (id) => {
+    const root = asked?.options.roots.find((one) => one.id === id);
+    if (root) choose(root);
+  }, asked?.step.name === 'choose');
+  useLaunchStep('add-new', () => move({ name: 'new', typed: asName(asked?.source.words ?? '') }), asked?.step.name === 'choose');
+
   const undo = useCallback(() => {
     const added = toast?.added;
     if (!space || !added) return;
@@ -146,6 +174,7 @@ export function useAddition(ports: ReviewPorts, onOpenRoot: (rootId: string) => 
     open,
     choose,
     add,
+    reach,
     create,
     undo,
     close,

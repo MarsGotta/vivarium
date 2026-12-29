@@ -1,5 +1,6 @@
 //! SQLite cache writes bypass the version queue. The cache can always be regenerated.
 
+use crate::trouble_log::{Heeded, Level, Line, note};
 use std::{io, os::fd::AsFd, path::Path};
 
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
@@ -26,7 +27,7 @@ pub(crate) struct Cache(Connection);
 
 impl Cache {
     pub(crate) fn open(space: &Path, work: &Directory) -> Option<Self> {
-        Self::open_checked(space, work).ok()
+        Self::open_checked(space, work).noted("index", "unavailable")
     }
 
     fn open_checked(space: &Path, work: &Directory) -> io::Result<Self> {
@@ -42,6 +43,9 @@ impl Cache {
         let _parent = work.parent_of(file, true)?;
         if !work.is_current() {
             return Err(io::Error::other("the work moved"));
+        }
+        if !work.path().join(file).exists() {
+            note(Level::Info, Line::new("index", "made-again"));
         }
         let db = Connection::open_with_flags(
             work.path().join(file),

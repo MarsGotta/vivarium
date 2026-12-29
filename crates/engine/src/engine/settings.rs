@@ -1,5 +1,6 @@
 //! Settings: the model of each task, how the text looks and which folder is the author space.
 
+use crate::trouble_log::Heeded;
 use std::path::Path;
 
 use super::{Engine, EngineEvent, library, lock};
@@ -16,7 +17,7 @@ use crate::store::{Directory, Store};
 /// settings do not validate they stay where they are, and the runs go on reading them there: Settings
 /// says the file needs mending, and nothing is lost.
 pub(super) fn adopt_old_models(root: &Path, store: &mut Store) {
-    let _ = settings::adopt_old_models(root, store);
+    settings::adopt_old_models(root, store).noted("settings", "old-models-not-adopted");
 }
 
 impl Engine {

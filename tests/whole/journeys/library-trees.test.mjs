@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { act, cards, chooseIn, dialog, groups, inLibrary, notice, press, putState, said, stateOf, undo } from '../support/library-page.mjs';
 import { writeTree } from '../support/library-space.mjs';
 import { eventually } from '../support/ui.mjs';
@@ -51,8 +52,12 @@ test('library-trees-2 (P2) · a group with nothing in it is not shown, and the o
 test('library-trees-2b (E78) · two changes in a row are kept in the order she made them', async () => {
   await inLibrary(async (browser, space) => {
     for (const state of ['En pausa', 'En revisión', 'Terminado']) await putState(browser, 'poemas', state);
+    // The library reads itself again every second and a half: what it reads between two changes is not shown.
+    const shown = new Set();
+    for (const end = Date.now() + 5000; Date.now() < end; await sleep(40)) shown.add(await stateOf(browser, 'poemas'));
     await eventually(() => index(space, 'poemas'), (text) => /^x-vivarium-state: "?terminado"?$/m.test(text), { message: 'the last one in the file' });
-    assert.equal(await stateOf(browser, 'poemas'), 'Terminado');
+    shown.add(await stateOf(browser, 'poemas'));
+    assert.deepEqual([...shown], ['Terminado']);
   });
 });
 
@@ -72,7 +77,7 @@ test('library-trees-3 (P2) · a tree that says nothing is an Idea; once it has t
 test('library-trees-4 (E79) · archiving asks nothing and moves nothing, keeps the state and can be taken back', async () => {
   await inLibrary(async (browser, space) => {
     const before = index(space, 'cuentos'), held = files(path.join(space, 'cuentos'));
-    assert.deepEqual(await act(browser, 'cuentos', 'Archivar'), ['Abrir', 'Cambiar el nombre', 'Mostrar en el Finder', 'Archivar', 'Eliminar…']);
+    assert.deepEqual(await act(browser, 'cuentos', 'Archivar'), ['Abrir', 'Cambiar el nombre', 'Ajustes del árbol…', 'Publicar la obra…', 'Mostrar en el Finder', 'Archivar', 'Eliminar…']);
     assert.equal(await dialog(browser), null, 'nothing is asked');
     await eventually(() => cards(browser), (names) => !names.includes('Cuentos'), { message: 'the tree out of sight' });
     await said(browser, '«Cuentos» archivado');

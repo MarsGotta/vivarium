@@ -8,8 +8,6 @@ vv-doc-tone-view .bar {
   display: flex;
   align-items: center;
   gap: 6px;
-  /* The Vista · Texto control stands at the far end of this line. */
-  padding-right: 152px;
 }
 
 vv-doc-tone-view .bar-icon {

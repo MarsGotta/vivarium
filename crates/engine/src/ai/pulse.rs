@@ -11,6 +11,9 @@ use crate::engine::lock;
 /// How often a sign is told at most, and how often one is told while the agent is halfway through an answer.
 const EVERY: Duration = Duration::from_secs(5);
 
+/// How long an agent may print nothing, while it is not thinking, before its run is taken for lost.
+pub(super) const SILENCE: Duration = Duration::from_secs(15 * 60);
+
 type Told = Box<dyn Fn() + Send + Sync>;
 
 /// Shared by everything that reads what an agent prints. With nobody to tell, it does nothing.
@@ -42,15 +45,21 @@ impl Pulse {
     }
 
     /// Waits for what the agent prints next. While it is `halfway` through an answer its silence is thinking, not absence: the
-    /// agent itself gives up on a service that has gone, and says so.
-    pub(super) async fn over<T>(&self, halfway: bool, next: impl Future<Output = T>) -> T {
+    /// agent itself gives up on a service that has gone, and says so. Otherwise `None` after [`SILENCE`].
+    pub(super) async fn over<T>(&self, halfway: bool, next: impl Future<Output = T>) -> Option<T> {
         tokio::pin!(next);
+        let silent = tokio::time::sleep(SILENCE);
+        tokio::pin!(silent);
         loop {
             tokio::select! {
                 biased;
                 value = &mut next => {
                     self.beat();
-                    return value;
+                    return Some(value);
+                }
+                () = &mut silent, if !halfway => {
+                    super::record::cut_off("silent", SILENCE);
+                    return None;
                 }
                 () = tokio::time::sleep(EVERY), if halfway => self.beat(),
             }
@@ -65,6 +74,16 @@ pub(super) fn halfway(event: &Value, before: bool) -> bool {
         (Some("stream_event"), Some("message_start")) => true,
         (Some("stream_event"), Some("message_stop")) | (Some("result"), _) => false,
         (Some("system"), _) if event["subtype"] == "api_retry" => false,
+        _ => before,
+    }
+}
+
+/// The same for Codex, which prints nothing while it thinks: from the start of its turn, and from each
+/// thing it does, it is at work until the turn ends. An error it prints is a service it is trying again.
+pub(super) fn working(event: &Value, before: bool) -> bool {
+    match event["type"].as_str() {
+        Some("turn.started" | "item.started" | "item.updated" | "item.completed") => true,
+        Some("turn.completed" | "turn.failed" | "error") => false,
         _ => before,
     }
 }
@@ -101,6 +120,34 @@ mod tests {
             let waited = tokio::time::timeout(EVERY + Duration::from_secs(1), silence).await;
             assert!(waited.is_err());
             assert_eq!(count.load(Ordering::Acquire), signs, "halfway: {halfway}");
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_silence_ends_a_run_unless_the_agent_is_thinking() {
+        let pulse = Pulse::default();
+        let silence = || std::future::pending::<()>();
+        let start = tokio::time::Instant::now();
+        assert_eq!(pulse.over(false, silence()).await, None);
+        assert_eq!(start.elapsed().as_secs(), SILENCE.as_secs());
+        let thinking = tokio::time::timeout(SILENCE * 3, pulse.over(true, silence()));
+        assert!(thinking.await.is_err(), "it is still waited for");
+    }
+
+    #[test]
+    fn codex_is_at_work_from_the_start_of_its_turn_to_its_end() {
+        let told = [
+            ("thread.started", false),
+            ("turn.started", true),
+            ("item.completed", true),
+            ("error", false),
+            ("item.started", true),
+            ("turn.completed", false),
+        ];
+        let mut open = false;
+        for (kind, expected) in told {
+            open = working(&json!({ "type": kind }), open);
+            assert_eq!(open, expected, "{kind}");
         }
     }
 

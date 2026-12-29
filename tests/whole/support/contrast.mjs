@@ -1,6 +1,8 @@
 // The contrast of every text on screen, measured where it is drawn: WCAG relative luminance, 4.5:1 or more.
 import assert from 'node:assert/strict';
-import { eventually } from './ui.mjs';
+import { eventually, finishAnimations } from './ui.mjs';
+
+const SETTLED = `(${finishAnimations.toString()})();`;
 
 // Visit the rendered tree, including slotted text and the text inside Kimen's shadow roots.
 // Resolve transparent backgrounds through the same tree and apply ancestor opacity as a group
@@ -88,8 +90,10 @@ export async function checkContrast(browser, screen, expected) {
     const joined = runs.map((run) => run.text).join('');
     return expected.every((text) => runs.some((run) => run.text.includes(text)) || joined.includes(text));
   };
-  let runs = await browser.execute(textContrast);
-  if (!shows(runs)) runs = await eventually(() => browser.execute(textContrast), shows, { message: `${screen} shows its texts` }).catch(() => runs);
+  // A button half way from one colour to another is no colour of the design: it is measured where it stops.
+  const measured = () => browser.execute(`${SETTLED} return (${textContrast.toString()})();`);
+  let runs = await measured();
+  if (!shows(runs)) runs = await eventually(measured, shows, { message: `${screen} shows its texts` }).catch(() => runs);
   const joined = runs.map((run) => run.text).join('');
   for (const text of expected) assert.ok(runs.some((run) => run.text.includes(text)) || joined.includes(text), `${screen} measures "${text}"`);
   const fails = runs.filter(({ ratio }) => ratio < 4.5);

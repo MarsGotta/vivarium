@@ -77,7 +77,10 @@ jest.mock('../src/review/use-chat', () => ({ useChat: () => mockChat }));
 jest.mock('../src/review/use-reading', () => ({ useReading: () => ({}) }));
 jest.mock('../src/review/use-second-reading', () => ({ useSecondReading: () => ({ open: false, run: null, line: null, notice: null, hush: () => undefined }) }));
 jest.mock('../src/review/second-reading', () => ({ ReadingLine: () => null, ReadingSheet: () => null }));
-jest.mock('../src/ui/board', () => ({ NoticeBar: () => null }));
+jest.mock('../src/ui/board', () => ({ NoticeBar: () => null, useNotice: () => ({ notice: null, say: () => undefined, hush: () => undefined }) }));
+jest.mock('../src/review/block-menu', () => ({ BlockMenu: () => null }));
+jest.mock('../src/screens/publish/PublishWork', () => ({ PublishWork: () => null }));
+jest.mock('../src/discoveries/named-early', () => ({ NamedEarly: () => null, useNamedEarly: () => [] }));
 jest.mock('../src/review/use-spelling', () => ({ useSpelling: () => ({ words: [], state: {} }) }));
 jest.mock('../src/review/use-review', () => ({
   useComments: () => ({ load: async () => undefined }),

@@ -17,7 +17,7 @@
     @if (week() || pace()) {
       <dl class="vv-fields figures">
         @if (week(); as week) {
-          <dt>{{ copy.week }}</dt><dd data-figure="week">{{ week }}</dd>
+          <dt>{{ view().together ? copy.month : copy.week }}</dt><dd data-figure="week">{{ week }}</dd>
         }
         @if (pace(); as pace) {
           <dt>{{ copy.pace }}</dt><dd data-figure="pace">{{ pace }}</dd>

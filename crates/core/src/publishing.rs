@@ -1,11 +1,15 @@
 use std::collections::BTreeMap;
+use std::ops::Range;
 
 use crate::blocks::fixed_is_prose;
 use crate::inline::publishing_runs;
-use crate::rich::{List, ListKind, Node};
+use crate::outputs::unsourced;
+use crate::private::hidden;
+use crate::release::{BlockMark, GoesOut};
+use crate::rich::{List, ListKind, Node, Table};
 use crate::scenes::{MarkerBlock, marker_block};
 use crate::work_blocks::{WorkBlock, minutes_of};
-use crate::{BlockKind, Document, Run};
+use crate::{Block, BlockKind, Document, Run};
 
 const PARAGRAPH: &str = "<p style=\"white-space:break-spaces\">";
 
@@ -19,6 +23,8 @@ pub struct PublishingCopy {
     pub minutes: usize,
     /// The blocks that stay in Vivarium and are in neither copy: how many of each kind.
     pub left: BTreeMap<WorkBlock, usize>,
+    /// Whether every one of them does go in the HTML and the PDF: what only the clipboard cannot hold.
+    pub in_files: bool,
 }
 
 impl Document {
@@ -26,43 +32,148 @@ impl Document {
     /// author work are left out and counted.
     #[must_use]
     pub fn publishing_copy(&self) -> PublishingCopy {
-        let mut plain = String::new();
-        let mut html = String::from("<meta charset=\"utf-8\">");
-        let mut left = BTreeMap::new();
+        self.publishing_copy_of(GoesOut::Text)
+    }
+
+    /// The same copy for a species that sends out `release`.
+    #[must_use]
+    pub fn publishing_copy_of(&self, release: GoesOut) -> PublishingCopy {
+        let marks = self.block_marks();
+        let hidden = hidden(self.body());
+        let mut copy = Copying {
+            release,
+            plain: String::new(),
+            html: String::from("<meta charset=\"utf-8\">"),
+            left: BTreeMap::new(),
+            stayed: 0,
+        };
         let mut previous = self.body_start;
         let mut skip_gap = false;
         for block in self.blocks() {
             if !skip_gap {
-                plain.push_str(&self.source()[previous..block.span.start]);
+                copy.plain
+                    .push_str(&self.source()[previous..block.span.start]);
             }
             previous = block.span.end;
-            skip_gap = true;
-            if let Some(kind) = self.work_block(block) {
-                *left.entry(kind).or_default() += 1;
-                continue;
-            }
-            let source = self.text_of(block);
-            // A scene marker is the author's bookkeeping: what is published carries none.
-            let source = match marker_block(block.kind, source) {
-                MarkerBlock::Alone => continue,
-                MarkerBlock::WithBreak => source.lines().next().unwrap_or_default(),
-                MarkerBlock::No => source,
-            };
-            skip_gap = false;
-            match self.rich_of(block) {
-                Some(node) => node_copy(&node, &mut plain, &mut html),
-                None => block_copy(block.kind, source, &mut plain, &mut html),
-            }
+            let mark = marks.get(block.id.as_str()).copied();
+            skip_gap = !self.copy_block(block, mark, &hidden, &mut copy);
         }
-        plain.push_str(&self.source()[previous..]);
-        let minutes = minutes_of(&plain);
+        copy.plain.push_str(&self.source()[previous..]);
         PublishingCopy {
-            plain,
-            html,
-            minutes,
-            left,
+            minutes: minutes_of(&copy.plain),
+            in_files: copy.stayed == 0 && !copy.left.is_empty(),
+            plain: copy.plain,
+            html: copy.html,
+            left: copy.left,
         }
     }
+}
+
+/// The copy as it is being made.
+struct Copying {
+    release: GoesOut,
+    plain: String,
+    html: String,
+    left: BTreeMap<WorkBlock, usize>,
+    /// The blocks left out that the files do not hold either.
+    stayed: usize,
+}
+
+impl Copying {
+    /// Whether a block stays out; one that is something the author works with is counted.
+    fn leaves(&mut self, mark: Option<BlockMark>, work: Option<WorkBlock>) -> bool {
+        if !stays(self.release, mark, work) {
+            return false;
+        }
+        if let Some(kind) = work {
+            *self.left.entry(kind).or_default() += 1;
+            self.stayed += usize::from(!goes_in_files(self.release, mark, kind));
+        }
+        true
+    }
+}
+
+impl Document {
+    /// Copies one block of the file, and says whether anything of it was.
+    fn copy_block(
+        &self,
+        block: &Block,
+        mark: Option<BlockMark>,
+        hidden: &[Range<usize>],
+        copy: &mut Copying,
+    ) -> bool {
+        if self.mark_line(block).is_some() || copy.leaves(mark, self.work_block(block)) {
+            return false;
+        }
+        // A comment is not for who reads, however many blocks it runs across.
+        let public = self.public_text(block, hidden);
+        if public.as_ref().is_some_and(|text| text.is_empty()) {
+            return false;
+        }
+        let source = self.text_of(block);
+        // A scene marker is the author's bookkeeping: what is published carries none.
+        let source = match marker_block(block.kind, source) {
+            MarkerBlock::Alone => return false,
+            MarkerBlock::WithBreak => source.lines().next().unwrap_or_default(),
+            MarkerBlock::No => source,
+        };
+        match public {
+            Some(text) => self.trimmed_copy(&text, mark, copy),
+            None => {
+                self.whole_copy(block, source, &mut copy.plain, &mut copy.html);
+                true
+            }
+        }
+    }
+
+    /// A block with nothing taken out, as the file holds it.
+    fn whole_copy(&self, block: &Block, source: &str, plain: &mut String, html: &mut String) {
+        match self.rich_of(block) {
+            Some(node) => node_copy(&unsourced(node), plain, html),
+            None => block_copy(block.kind, source, plain, html),
+        }
+    }
+
+    /// A block that had something taken out: what is left is read again, asked again whether it
+    /// stays, since it may be another thing now, and copied as it reads. Whether anything was.
+    fn trimmed_copy(&self, text: &str, mark: Option<BlockMark>, copy: &mut Copying) -> bool {
+        let clean = Document::parse_as(text.to_owned(), self.is_verse());
+        let mut copied = false;
+        for block in clean.blocks() {
+            if copy.leaves(mark, clean.work_block(block)) {
+                continue;
+            }
+            if copied {
+                copy.plain.push_str("\n\n");
+            }
+            copied = true;
+            match clean.rich_of(block) {
+                Some(node) => node_copy(&unsourced(node), &mut copy.plain, &mut copy.html),
+                None => block_copy(
+                    block.kind,
+                    clean.text_of(block),
+                    &mut copy.plain,
+                    &mut copy.html,
+                ),
+            }
+        }
+        copied
+    }
+}
+
+/// Whether a block is left out of the copy: what its species or its mark keeps, and, whatever
+/// they say, a picture, a chart or a sound, which cannot travel in the clipboard.
+fn stays(release: GoesOut, mark: Option<BlockMark>, work: Option<WorkBlock>) -> bool {
+    release.keeps(mark, work) || work.is_some_and(WorkBlock::is_drawn)
+}
+
+/// Whether the HTML and the PDF hold a block the clipboard cannot.
+fn goes_in_files(release: GoesOut, mark: Option<BlockMark>, kind: WorkBlock) -> bool {
+    let drawn = matches!(
+        kind,
+        WorkBlock::Image | WorkBlock::Gallery | WorkBlock::Chart | WorkBlock::Figure
+    );
+    drawn && !release.keeps(mark, Some(kind))
 }
 
 /// One block of the body, as plain text and as HTML.
@@ -89,7 +200,7 @@ fn block_copy(kind: BlockKind, source: &str, plain: &mut String, html: &mut Stri
 /// inside one of them goes with it.
 fn node_copy(node: &Node, plain: &mut String, html: &mut String) {
     match node {
-        Node::Paragraph(text) => paragraph(&text.runs, plain, html),
+        Node::Paragraph(text) | Node::Verse(text) => paragraph(&text.runs, plain, html),
         Node::Heading { level, text, .. } => {
             html.push_str(&format!("<h{level}>"));
             marked(&text.runs, plain, html);
@@ -108,15 +219,34 @@ fn node_copy(node: &Node, plain: &mut String, html: &mut String) {
             plain.push_str("\n\n");
             nodes_copy(content, "\n\n", plain, html);
         }
-        Node::Table(table) => {
-            for row in std::iter::once(&table.header).chain(&table.rows) {
-                let words: Vec<String> = row.iter().map(|cell| words_of(&cell.runs)).collect();
-                paragraph(&[Run::plain(&words.join("\t"))], plain, html);
-                plain.push('\n');
-            }
-        }
+        Node::Table(table) => table_copy(table, plain, html),
         Node::Code { text, .. } => paragraph(&[Run::plain(text)], plain, html),
     }
+}
+
+/// A table is its cells apart by tabs as text, and a table where what is pasted into admits it.
+fn table_copy(table: &Table, plain: &mut String, html: &mut String) {
+    html.push_str("<table>");
+    for (at, row) in std::iter::once(&table.header)
+        .chain(&table.rows)
+        .enumerate()
+    {
+        let cell = if at == 0 { "th" } else { "td" };
+        if at > 0 {
+            plain.push('\n');
+        }
+        html.push_str("<tr>");
+        for (column, text) in row.iter().enumerate() {
+            if column > 0 {
+                plain.push('\t');
+            }
+            html.push_str(&format!("<{cell}>"));
+            marked(&text.runs, plain, html);
+            html.push_str(&format!("</{cell}>"));
+        }
+        html.push_str("</tr>");
+    }
+    html.push_str("</table>");
 }
 
 fn nodes_copy(nodes: &[Node], between: &str, plain: &mut String, html: &mut String) {
@@ -163,10 +293,6 @@ fn item_copy(content: &[Node], plain: &mut String, html: &mut String) {
         plain.push('\n');
         nodes_copy(rest, "\n", plain, html);
     }
-}
-
-fn words_of(runs: &[Run]) -> String {
-    runs.iter().map(|run| run.text.as_str()).collect()
 }
 
 fn paragraph(runs: &[Run], plain: &mut String, html: &mut String) {

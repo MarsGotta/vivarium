@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { KiButton, KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
@@ -11,7 +10,7 @@ import { Wait } from '../../shared/wait';
 @Component({
   selector: 'vv-root-mentions',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, NgTemplateOutlet, Wait],
+  imports: [KiButton, KiIcon, Wait],
   templateUrl: './root-mentions.html',
   styleUrl: './root-mentions.css',
 })
@@ -50,7 +49,7 @@ export class RootMentions {
       return true;
     });
   });
-  private readonly shortOf = computed(() => new Map((this.work.work()?.nodes ?? []).map((node) => [node.id, node.short] as const)));
+  private readonly shortOf = computed(() => new Map((this.work.work()?.nodes ?? []).map((node) => [node.id, node.code] as const)));
   protected readonly summary = computed(() => {
     const data = this.data();
     if (!data) return '';

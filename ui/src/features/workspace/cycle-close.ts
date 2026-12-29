@@ -51,7 +51,7 @@ export class CycleCloseScreen {
   protected readonly now = signal(Math.floor(Date.now() / 1000));
   protected readonly groups = computed(() => {
     const proposals = this.view()?.proposals ?? [];
-    const roots = proposals.filter((proposal) => proposal.title !== null && proposal.kind !== 'function');
+    const roots = proposals.filter((proposal) => proposal.title !== null && proposal.kind === 'root');
     return [
       { title: es.roots.tab, counted: true, items: roots, acceptable: this.pending(roots) },
       { title: es.resume.heading, counted: false, acceptable: false, items: proposals.filter((proposal) => proposal.title === null && proposal.voice === null && proposal.kind === 'root') },
@@ -65,8 +65,7 @@ export class CycleCloseScreen {
   protected readonly sideProposals = computed(() => (this.view()?.proposals ?? []).filter((proposal) => proposal.voice !== null || proposal.kind !== 'root'));
   protected readonly publication = computed(() => {
     const branch = this.branch();
-    // A part that is still a draft can be closed too: its line says so where a published one says when.
-    if (branch.status !== 'published' && !this.justPublished()) return fill(es.cycle.closeDraft, { label: branch.label });
+    if (branch.status !== 'published' && !this.justPublished()) return this.unpublished(branch);
     const date = this.view()?.published;
     const when = date ? dayWords(new Date(`${date}T12:00:00`).getTime() / 1000, this.now())
       : this.justPublished() ? es.when.today : null;
@@ -74,6 +73,13 @@ export class CycleCloseScreen {
       label: branch.label, published: agree(this.copy.gender, branch.level.gender), when: when ?? '',
     });
   });
+  /** A part not out yet can be closed too: its line says how it is now, where a published one says when. */
+  private unpublished({ id, label, level, status }: BranchView): string {
+    const now = this.workStore.work()?.nodes.find((one) => one.id === id)?.status ?? status;
+    if (now !== 'approved') return fill(es.cycle.closeDraft, { label });
+    return fill(es.cycle.closeApproved, { label, approved: agree(es.state.approved, level.gender) });
+  }
+
   protected readonly unavailable = computed(() => {
     const { level, reference, status } = this.branch();
     const { agent } = this.models.namesFor('close');

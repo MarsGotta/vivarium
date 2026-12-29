@@ -6,6 +6,7 @@ import { initials } from '../../rules/connections';
 import { type ZeedPart, zeedParagraph } from '../../rules/document-views';
 import { documentName } from '../../rules/outline-views';
 import { type NewParagraph, PARAGRAPH_HOST } from '../../state/paragraph-host';
+import { RootStore } from '../../state/root.store';
 import { WorkStore } from '../../state/work.store';
 import { DaysPipe } from './doc-prose';
 import { InPlace } from './in-place';
@@ -16,9 +17,11 @@ abstract class Adds {
   protected readonly copy = es.zeedView;
   private readonly paragraphs = inject(PARAGRAPH_HOST);
   protected readonly pending = signal<NewParagraph | null>(null);
+  protected readonly narrative = inject(WorkStore).narrative;
+  protected readonly free = es.freeZeed;
 
   protected open(part: ZeedPart, zeed: ZeedView, title: string): void {
-    if (this.paragraphs.editable() && !this.pending()) this.pending.set(zeedParagraph(part, zeed, title));
+    if (this.paragraphs.editable() && !this.pending()) this.pending.set(zeedParagraph(part, zeed, title, this.narrative()));
   }
 
   protected closed(): void {
@@ -37,7 +40,7 @@ abstract class Adds {
     } @else if (pending(); as fresh) {
       <div class="ds-log" [vvInPlace]="''" [vvInPlaceNew]="fresh" (closed)="closed()"></div>
     } @else {
-      <ki-button class="add" variant="quaternary" size="xs" [attr.aria-label]="copy.addPremise" (click)="open('premise', zeed(), title())"><ki-icon slot="start" name="plus" />{{ docCopy.add }}</ki-button>
+      <ki-button class="add" variant="quaternary" size="xs" [attr.aria-label]="narrative() ? copy.addPremise : free.addPremise" (click)="open('premise', zeed(), title())"><ki-icon slot="start" name="plus" />{{ docCopy.add }}</ki-button>
     }
   `,
   styles: `:host { display: contents; }`,
@@ -55,7 +58,7 @@ export class ZeedPremise extends Adds {
   template: `
     @if (zeed().question; as question) {
       <div class="ds-q" [vvInPlace]="question.blockId">
-        <span class="vv-eyebrow">{{ copy.question }}</span>
+        <span class="vv-eyebrow">{{ narrative() ? copy.question : free.takeaway }}</span>
         <b>{{ question.text | vvDays }}</b>
         @if (question.answered; as answered) {
           <span class="vv-meta answered">{{ answered | vvDays }}</span>
@@ -63,11 +66,11 @@ export class ZeedPremise extends Adds {
       </div>
     } @else {
       <div class="ds-q">
-        <span class="vv-eyebrow">{{ copy.question }}</span>
+        <span class="vv-eyebrow">{{ narrative() ? copy.question : free.takeaway }}</span>
         @if (pending(); as fresh) {
           <div [vvInPlace]="''" [vvInPlaceNew]="fresh" (closed)="closed()"></div>
         } @else {
-          <ki-button class="add" variant="quaternary" size="xs" [attr.aria-label]="copy.addQuestion" (click)="open('question', zeed(), '')"><ki-icon slot="start" name="plus" />{{ docCopy.add }}</ki-button>
+          <ki-button class="add" variant="quaternary" size="xs" [attr.aria-label]="narrative() ? copy.addQuestion : free.addTakeaway" (click)="open('question', zeed(), '')"><ki-icon slot="start" name="plus" />{{ docCopy.add }}</ki-button>
         }
       </div>
     }
@@ -85,15 +88,12 @@ export class ZeedQuestion extends Adds {
   imports: [DaysPipe, InPlace],
   template: `
     <article class="ds-pj" [attr.data-h]="person().thread" [vvInPlace]="person().blockId">
-      <span class="vv-ini" data-size="lg" aria-hidden="true">{{ initials() }}</span>
+      @if (narrative()) { <span class="vv-ini" data-size="lg" aria-hidden="true">{{ initials() }}</span> }
       <div class="pj-text">
         <h3>{{ person().name }}@if (person().role; as role) {<span>{{ role | vvDays }}</span>}</h3>
         <dl>
-          @if (person().wants; as wants) {
-            <dt>{{ wants.label }}</dt><dd>{{ wants.text | vvDays }}</dd>
-          }
-          @if (person().fears; as fears) {
-            <dt>{{ fears.label }}</dt><dd>{{ fears.text | vvDays }}</dd>
+          @for (saying of sayings(); track $index) {
+            <dt>{{ saying.label }}</dt><dd>{{ saying.text | vvDays }}</dd>
           }
         </dl>
       </div>
@@ -103,6 +103,12 @@ export class ZeedQuestion extends Adds {
 })
 export class ZeedPerson {
   readonly person = input.required<ZeedPersonView>();
+  protected readonly narrative = inject(WorkStore).narrative;
+  /** What someone wants and fears; of a reader, what they already know comes first. */
+  protected readonly sayings = computed(() => {
+    const { wants, fears } = this.person();
+    return (this.narrative() ? [wants, fears] : [fears, wants]).filter((saying) => saying !== null);
+  });
   protected readonly initials = computed(() => initials(this.person().name));
 }
 
@@ -113,9 +119,9 @@ export class ZeedPerson {
   imports: [KiButton, KiIcon, DaysPipe, InPlace, ZeedPerson],
   template: `
     <div class="ds-sec">
-      <h2 class="vv-doc-h2">{{ zeed().peopleHeading ?? copy.people }}</h2>
-      @if (!zeed().people.length) {
-        <span class="sec-add"><ki-button variant="quaternary" size="xs" [attr.aria-label]="copy.addPerson" (click)="open('person', zeed(), '')"><ki-icon slot="start" name="plus" />{{ docCopy.add }}</ki-button></span>
+      <h2 class="vv-doc-h2">{{ narrative() ? (zeed().peopleHeading ?? copy.people) : free.audience }}</h2>
+      @if (!zeed().people.length || !narrative()) {
+        <span class="sec-add"><ki-button variant="quaternary" size="xs" [attr.aria-label]="narrative() ? copy.addPerson : free.addReader" (click)="open('person', zeed(), '')"><ki-icon slot="start" name="plus" />{{ docCopy.add }}</ki-button></span>
       }
     </div>
     @if (zeed().people.length || pending()) {
@@ -141,7 +147,7 @@ export class ZeedPerson {
 export class ZeedPeople extends Adds {
   readonly zeed = input.required<ZeedView>();
   /** Two people face to face, with the sign between them, as the board draws them. */
-  protected readonly pair = computed(() => this.zeed().people.length === 2 && !this.pending());
+  protected readonly pair = computed(() => this.narrative() && this.zeed().people.length === 2 && !this.pending());
 }
 
 /** «De aquí salen»: the Escaleta and the Tono, which open in the editor, and how many people the work has. */
@@ -165,6 +171,9 @@ export class ZeedPeople extends Adds {
           <span class="vv-chip"><ki-icon [name]="zeed().links.peopleIcon ?? 'user'" aria-hidden="true" />{{ people }}</span>
         }
       }
+      @if (roots(); as count) {
+        <a class="vv-chip" href="" (click)="goRoot($event, firstRoot())"><ki-icon name="network" aria-hidden="true" />{{ count }}</a>
+      }
       @if (watches()) {
         <span class="watches">{{ copy.watches }}</span>
       }
@@ -181,6 +190,16 @@ export class ZeedLeads {
   protected readonly people = computed(() => {
     const links = this.zeed().links;
     return links.peopleLabel ? fill(this.copy.people_count, { n: String(links.people), label: links.peopleLabel.toLocaleLowerCase('es') }) : null;
+  });
+
+  private readonly catalogue = inject(RootStore).catalogue;
+  private readonly all = computed(() => (this.catalogue.hasValue() ? this.catalogue.value().roots : []));
+  protected readonly firstRoot = computed(() => this.all()[0]?.id ?? '');
+  /** «11 raíces»: what another species than a narrative leads to, where a narrative says its people. */
+  protected readonly roots = computed(() => {
+    const count = this.work.narrative() ? 0 : this.all().length;
+    if (!count) return null;
+    return count === 1 ? this.copy.rootOne : fill(this.copy.rootCount, { n: String(count) });
   });
 
   /** The line about watched decisions, when the kit watches them and the Semilla has something decided. */

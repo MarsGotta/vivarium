@@ -3,6 +3,7 @@
 
 use std::path::Path;
 
+use vivarium_core::Holds;
 use vivarium_core::{Kit, Status, split, word_count};
 
 use super::OutlineState;
@@ -23,6 +24,10 @@ pub(super) struct Tree {
     pub(super) unit: Vec<bool>,
     /// Where the author resumes.
     pub(super) resume: Option<usize>,
+    /// The work comes out together: an approved text is done.
+    pub(super) together: bool,
+    /// Where the reader learns each root, in a work that comes out together: the root and the branch.
+    pub(super) explained: Vec<(String, usize)>,
 }
 
 impl Tree {
@@ -60,7 +65,15 @@ impl Tree {
             .collect();
         let narrators = Narrators::read(directory, &nodes);
         let resume = tree::last_changed(work, &nodes, kit).map(|(at, _)| at);
+        let together = !crate::kit::installments(kit, work);
+        let explained = if together {
+            explained(directory, &nodes)
+        } else {
+            Vec::new()
+        };
         Self {
+            together,
+            explained,
             nodes,
             bodies,
             starts,
@@ -107,7 +120,7 @@ impl Tree {
     /// Where a unit stands: published, written or still to write.
     pub(super) fn state(&self, unit: usize) -> OutlineState {
         let node = &self.nodes[unit];
-        if node.saved_status == Some(Status::Stable) {
+        if node.firm {
             return OutlineState::Published;
         }
         let words = self.bodies[unit].as_deref().map_or(0, word_count);
@@ -168,4 +181,25 @@ pub(crate) fn heading(node: &Node) -> String {
         (Some(number), None) => node.level.label_for(number),
         _ => node.label.clone(),
     }
+}
+
+/// What each root's «who knows» says the reader learns, and at which branch.
+fn explained(directory: &Directory, nodes: &[Node]) -> Vec<(String, usize)> {
+    crate::roots::root_sources(directory)
+        .iter()
+        .flat_map(|root| {
+            vivarium_core::read_properties(split(&root.source).front)
+                .into_iter()
+                .filter(|property| property.holds == Holds::WhoKnows)
+                .flat_map(|property| property.values)
+                .filter_map(|value| {
+                    let since = value
+                        .since
+                        .filter(|_| value.who.as_deref() == Some("reader"))?;
+                    let branch = since.trim_start_matches("../").trim_start_matches('/');
+                    let at = nodes.iter().position(|node| node.id == branch)?;
+                    Some((root.id.clone(), at))
+                })
+        })
+        .collect()
 }

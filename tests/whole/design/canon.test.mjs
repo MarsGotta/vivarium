@@ -66,7 +66,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
         assert.equal(search.placeholder, 'Qué dice…', 'one ellipsis character, never three dots');
         assert.ok(Math.abs(luminance(search.ink) - luminance(app.paper)) < Math.abs(luminance(search.count) - luminance(app.paper)), `the placeholder (${search.ink}) is quieter than the count (${search.count}), so it never reads as typed text`);
         assert.equal(search.ruleEnd, search.fieldEnd, 'the rules of the lines end where the field ends');
-        await checkContrast(browser, 'Canon', ['La noche de las luces', 'Documentos', 'Te dejé la llave en el muelle.', 'Episodio 1', 'Importar transcripción']);
+        await checkContrast(browser, 'Canon', ['La noche de las luces', 'Documentos', 'Te dejé la llave en el muelle.', 'Episodio 1', 'Añadir material']);
       }, { appearance });
     } finally {
       await renderer.close();

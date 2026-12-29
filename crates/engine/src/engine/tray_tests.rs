@@ -509,6 +509,7 @@ fn entry(at: &str) -> agent::Entry<'_> {
         unknown: &[],
         archive: false,
         ended: "",
+        ran: None,
     }
 }
 
@@ -817,14 +818,26 @@ fn a_review_and_a_check_leave_their_journal_entry_like_a_chat_turn() -> Test {
     use crate::payload::ReviewStage;
     let run = opened()?;
     let work = Directory::open(&run.space.path().join(WORK))?;
-    (run.engine.review_journal(&review_target(false), &work))(ReviewStage::Done, 2);
-    (run.engine.review_journal(&review_target(true), &work))(ReviewStage::UsageLimit, 0);
-    (run.engine.review_journal(&review_target(true), &work))(ReviewStage::Missing, 0);
+    (run.engine.review_journal(&review_target(false), &work))(
+        ReviewStage::Done,
+        2,
+        &crate::ai::Ran::chosen(crate::settings::Model::Claude),
+    );
+    (run.engine.review_journal(&review_target(true), &work))(
+        ReviewStage::UsageLimit,
+        0,
+        &crate::ai::Ran::chosen(crate::settings::Model::Claude),
+    );
+    (run.engine.review_journal(&review_target(true), &work))(
+        ReviewStage::Missing,
+        0,
+        &crate::ai::Ran::chosen(crate::settings::Model::Claude),
+    );
     let journal = read(&run, "tidewater/.vivarium/agent/journal/2026-12-09.md")?;
     contains_all(
         &journal,
         &[
-            "## 12:00 · review\n\n- Work: tidewater\n",
+            "## 12:00 · review\n\n- AI: Claude Code\n- Work: tidewater\n",
             &format!("- Branch: {PART_2}\n- Proposals: 2 comments\n"),
             "## 12:00 · check\n",
             "- Ended: UsageLimit\n",
@@ -852,6 +865,7 @@ fn a_draft_leaves_its_journal_entry_with_what_it_proposed() -> Test {
         &work,
         "2026-12-09T12:05:00Z",
         ("draft", PART_2, &["one draft".to_owned()], ""),
+        &crate::ai::Ran::chosen(crate::settings::Model::Claude),
     );
     let journal = read(&run, "tidewater/.vivarium/agent/journal/2026-12-09.md")?;
     contains_all(&journal, &["## 12:05 · draft", "- Proposals: one draft\n"]);

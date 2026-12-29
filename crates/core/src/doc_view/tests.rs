@@ -26,6 +26,7 @@ pub(super) fn words() -> ViewWords {
             wants: list("quiere"),
             fears: list("teme|le cuesta|le da miedo"),
             swap: list("en la temporada"),
+            audience: Vec::new(),
         },
         outline: OutlineWords {
             turning: list("giro|punto de giro"),
@@ -62,6 +63,7 @@ fn tone_words() -> ToneWords {
         example: list("ejemplo|por ejemplo"),
         yes: list("sí"),
         never: list("nunca"),
+        quoted: list("así suena"),
         checks: vec![
             (NeverRule::Dash, list("guion|guiones")),
             (NeverRule::Quotes, list("comillas rectas")),
@@ -474,4 +476,67 @@ fn the_sign_needs_two_people_and_with_three_it_stays_a_note() {
     let parts = zeed_parts(&blocks, &words());
     assert_eq!(parts.swap, None);
     assert!(parts.notes.contains(&2));
+}
+
+/// E149: the Semilla of a tree that is not a story says what it is about, what a reader takes away and who it is for.
+#[test]
+fn the_seed_of_another_species_reads_what_it_is_about_what_is_taken_away_and_for_whom() {
+    let list = |all: &str| all.split('|').map(str::to_owned).collect::<Vec<_>>();
+    let mut words = words();
+    words.zeed = ZeedWords {
+        premise: list("de qué va"),
+        question: list("qué se lleva"),
+        answered: list("se cumple"),
+        wants: list("necesita"),
+        fears: list("ya sabe"),
+        audience: list("para quién"),
+        ..Default::default()
+    };
+    let source = "## De qué va\n\nUn huerto en un balcón.\n\n## Qué se lleva quien lo lea\n\n\
+        Una maceta que aguanta el verano. Se cumple en el bloque 3.\n\n## Para quién\n\n\
+        **Quien empieza.** Ya sabe regar. Necesita saber cuándo.\n\n**Quien vuelve.** Se le secó todo.\n";
+    let document = Document::parse(source.to_owned());
+    let blocks = view_blocks(&document, &words, &names());
+    let parts = zeed_parts(&blocks, &words);
+    assert_eq!(parts.premise.as_deref(), Some("Un huerto en un balcón."));
+    let question = parts.question.map(|found| (found.text, found.answered));
+    assert!(
+        question.is_some_and(|(text, answered)| {
+            text.starts_with("Una maceta") && answered.is_some()
+        })
+    );
+    let people: Vec<_> = parts
+        .people
+        .iter()
+        .map(|who| (who.name.as_str(), who.wants.is_some(), who.fears.is_some()))
+        .collect();
+    assert_eq!(
+        people,
+        [
+            ("Quien empieza", true, true),
+            ("Quien vuelve", false, false)
+        ]
+    );
+    assert_eq!(parts.people_heading, None);
+    assert!(
+        parts.notes.len() <= 3,
+        "only the headings are left: {:?}",
+        parts.notes
+    );
+}
+
+/// E149: the sentences kept under «Así suena» are read with where they come from.
+#[test]
+fn the_sentences_kept_as_how_it_sounds_are_read_with_their_text() {
+    let source = "## Así suena\n\n«Riega despacio.» (3.1 · Cuánto regar)\n\nUna nota.\n";
+    let document = Document::parse(source.to_owned());
+    let blocks = view_blocks(&document, &words(), &names());
+    let parts = tone_parts(&document, &blocks, &words(), &[]);
+    let quotes: Vec<_> = parts
+        .quotes
+        .iter()
+        .map(|one| (one.text.as_str(), one.from.as_deref()))
+        .collect();
+    assert_eq!(quotes, [("Riega despacio.", Some("3.1 · Cuánto regar"))]);
+    assert_eq!(parts.notes.len(), 2, "the note stays, under its heading");
 }

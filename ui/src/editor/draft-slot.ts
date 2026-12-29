@@ -30,7 +30,7 @@ export function draftWidget(doc: Node, element: HTMLElement | null, cursor: Draf
     doc.forEach((node, at) => {
       if (node.attrs[BLOCK_ID] !== cursor.blockId) return;
       if (cursor.offset === 0) position = at;
-      else if (cursor.offset === node.content.size) position = at + node.nodeSize;
+      else if (cursor.offset === node.content.size || node.isAtom) position = at + node.nodeSize;
       else if (cursor.offset < node.content.size) position = textPosition(at, cursor.offset);
     });
   }

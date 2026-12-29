@@ -36,6 +36,14 @@
   padding: 24px 24px 48px;
 }
 
+/* The motto, under the wordmark as the iPhone's welcome has it. */
+.intro-heading .motto {
+  font-family: var(--vv-font-ui);
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--vv-ink-3);
+}
+
 .intro-column {
   width: 100%;
   max-width: 640px;

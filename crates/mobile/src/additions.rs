@@ -1,7 +1,7 @@
-//! «Añadir a una raíz» and «Quién sabe qué» on the phone: each call is the engine function the desktop's Tauri command
+//! «Añadir a una raíz», and who is there to know things, on the phone: each call is the engine function the desktop's Tauri command
 //! calls, with its payload as JSON (the types in `ui/src/engine/bindings.ts`). Every write goes through the engine's store.
 
-use vivarium_engine::{AdditionRequest, AdditionSource, KnowsState, NewRootRequest};
+use vivarium_engine::{AdditionRequest, AdditionSource, NewRootRequest};
 
 use crate::docs::parsed;
 
@@ -50,7 +50,7 @@ impl Space {
         Ok(self.engine.undo_addition(&work_id, &id)?)
     }
 
-    /// «Quién sabe qué» (`WhoKnows`), up to the part `through`, with drafts or without.
+    /// Who knows each secret, the people who can and the old notes about it (`WhoKnows`), up to the part `through`.
     pub fn who_knows(
         &self,
         work_id: String,
@@ -61,23 +61,6 @@ impl Space {
             &self
                 .engine
                 .who_knows(&work_id, through.as_deref(), drafts)?,
-        )
-    }
-
-    /// Says by hand what someone knows of a secret from a moment on (`AdditionOutcome` or null). `state_json` is a `KnowsState`.
-    pub fn set_knows(
-        &self,
-        work_id: String,
-        secret: String,
-        who: String,
-        moment: String,
-        state_json: String,
-    ) -> Result<String, MobileError> {
-        let state: KnowsState = parsed(&state_json)?;
-        json(
-            &self
-                .engine
-                .set_knows(&work_id, (&secret, &who), &moment, state)?,
         )
     }
 }

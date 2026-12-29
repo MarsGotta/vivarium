@@ -24,7 +24,7 @@ pub(super) const SERVER_NAME: &str = "vivarium.invalid";
 /// The `ring` provider. rustls deprecated its constructor because the provider has no post-quantum key exchange; the channel
 /// does not need one, and `ring` is the provider that builds for the phone without CMake. This is the one place that says so.
 #[allow(deprecated)]
-fn ring_provider() -> CryptoProvider {
+pub(crate) fn ring_provider() -> CryptoProvider {
     ring::default_provider()
 }
 

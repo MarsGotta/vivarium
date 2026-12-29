@@ -466,6 +466,7 @@ pub(super) fn put_conversation(run: &Run, turns: Vec<ChatTurn>) -> Test {
         title: "La campana".to_owned(),
         updated_at: "2026-12-10T10:00:00Z".to_owned(),
         model: None,
+        model_name: None,
         pinned: false,
         turns,
     };

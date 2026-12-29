@@ -61,3 +61,9 @@
     clip-path: inset(50%);
   }
 }
+
+/* The review that stands open is pressed like the buttons beside it, not like a chip. */
+.reviewing {
+  min-height: 28px;
+  border-radius: 6px;
+}

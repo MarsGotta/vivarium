@@ -17,6 +17,23 @@ use crate::payload::NormKind;
 
 type Test = Result<(), Box<dyn Error>>;
 
+/// A `claude` and a `codex` that only answer what the Mac asks of them for the routes and the lists.
+const CLAUDE: &str = r#"#!/bin/sh
+[ "$1" = -p ] || exit 1
+read -r _
+echo '{"type":"control_response","response":{"subtype":"success","request_id":"vivarium-models","response":{"account":{"email":"autora@example.test"},"models":[{"value":"claude-opus-5-5","displayName":"Opus 5.5","overflow":true}]}}}'
+"#;
+
+const CODEX: &str = r#"#!/bin/sh
+case "$*" in *status*) echo 'Logged in using ChatGPT' >&2; exit 0;; esac
+[ "$1" = app-server ] || exit 1
+read -r _
+echo '{"id":1,"result":{}}'
+read -r _
+read -r _
+echo '{"id":2,"result":{"data":[{"model":"gpt-6-sol","displayName":"GPT-6-Sol"}]}}'
+"#;
+
 fn space() -> Result<tempfile::TempDir, Box<dyn Error>> {
     let root = tempfile::tempdir()?;
     fs::write(
@@ -191,14 +208,64 @@ fn the_models_the_mac_said_are_kept_on_the_phone_and_only_there() -> Test {
     assert_eq!(engine.mac_models()?, None);
     let routes =
         json!([{"task": "chat", "chosen": {"model": "opus", "effort": null, "fallback": []}}]);
+    let catalogue =
+        json!({"claude": [{"id": "opus", "name": "Opus 5.6", "earlier": false}], "codex": []});
     engine.keep_from_mac(&AiReply::Models {
         routes: routes.clone(),
+        catalogue: catalogue.clone(),
     });
+    assert_eq!(engine.mac_models()?, Some(routes.clone()));
+    assert_eq!(engine.mac_model_list()?, Some(catalogue));
+    // A Mac from before sends none: the phone offers what it offered.
+    let before: AiReply =
+        serde_json::from_value(json!({"type": "models", "routes": routes.clone()}))?;
+    engine.keep_from_mac(&before);
     assert_eq!(engine.mac_models()?, Some(routes));
+    assert_eq!(engine.mac_model_list()?, None);
+    Ok(())
+}
+
+#[test]
+fn a_mac_keeps_nothing_of_what_a_mac_says() -> Test {
     let other = space()?;
     let desktop = mac(other.path())?;
-    desktop.keep_from_mac(&AiReply::Models { routes: json!([]) });
+    desktop.keep_from_mac(&AiReply::Models {
+        routes: json!([]),
+        catalogue: Value::Null,
+    });
     assert_eq!(desktop.mac_models()?, None);
     assert!(!other.path().join(".vivarium/phone").exists());
+    Ok(())
+}
+
+#[test]
+fn the_mac_answers_the_routes_with_what_each_tool_offers_and_no_account() -> Test {
+    let root = space()?;
+    let hub = tempfile::tempdir()?;
+    let tools = tempfile::tempdir()?;
+    let engine = mac(root.path())?;
+    for (name, script) in [("claude", CLAUDE), ("codex", CODEX)] {
+        let program = tools.path().join(name);
+        fs::write(&program, script)?;
+        fs::set_permissions(
+            &program,
+            std::os::unix::fs::PermissionsExt::from_mode(0o755),
+        )?;
+    }
+    engine.claude.claude_found_in(tools.path());
+    engine.claude.codex_found_in(tools.path());
+    let context = AiContext {
+        folder: hub.path(),
+        device: "iPhone",
+        space: None,
+    };
+    let call = AiCall::Models {
+        id: String::new(),
+        choice: None,
+    };
+    let reply = serde_json::to_value(engine.serve_setting(&context, call))?;
+    assert_eq!(reply["catalogue"]["claude"][0]["id"], "claude-opus-5-5");
+    assert_eq!(reply["catalogue"]["codex"][0]["name"], "GPT-6-Sol");
+    assert!(!reply.to_string().contains("example.test"), "{reply}");
     Ok(())
 }

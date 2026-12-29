@@ -3,7 +3,7 @@
 // edits a fixture in place.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, lstatSync, rmSync, statSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, lstatSync, rmSync, statSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { FIXTURES } from './paths.mjs';
@@ -189,4 +189,17 @@ export function replaceLastParagraph(buffer, replacement) {
   const separator = /\r?\n\r?\n(?![\s\S]*\r?\n\r?\n)/.exec(content);
   const start = separator ? separator.index + separator[0].length : 0;
   return Buffer.from(content.slice(0, start) + replacement + trailing, 'utf8');
+}
+
+/**
+ * Gives Tidewater something to show in every view of «Vistas» (E161, E167): a place with a date and someone who knows it, for
+ * Cronología and Descubrimientos, and a transcript, for Canon.
+ */
+export function giveViews(space) {
+  const root = '---\ntype: Place\ntitle: El faro viejo\nx-vivarium-properties:\n  - { name: Encendido, holds: moment, values: [{ value: en otoño }] }\n  - { name: Quién lo sabe, holds: who-knows, values: [{ who: reader, value: knows }] }\n---\n';
+  const files = [['tidewater/roots/places/faro-viejo.md', root], ['tidewater/canon/s1e1.md', '---\ntype: canon\ntitle: S1E1\n---\n\n# S1E1\n']];
+  for (const [file, source] of files) {
+    mkdirSync(path.dirname(path.join(space, file)), { recursive: true });
+    writeFileSync(path.join(space, file), source);
+  }
 }

@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, inject } from '@angular/core';
 import { KiButton, KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { CanonDocument } from '../../engine/bindings';
-import { canonGroups, countText, shareText } from '../../rules/canon';
+import { canonGroups, linesText, shareText } from '../../rules/canon';
+import { iconOf, isMaterial, materialGroups, rowMeta } from '../../rules/material';
+import { CloudStore } from '../../state/cloud.store';
 
 /** The canon documents of the work, and the way to bring a transcript in. */
 @Component({
@@ -15,33 +17,38 @@ import { canonGroups, countText, shareText } from '../../rules/canon';
 export class CanonList {
   readonly documents = input.required<readonly CanonDocument[]>();
   readonly opened = input<string | null>(null);
-  readonly notice = input('');
-  readonly failed = input(false);
+  /** What the work calls the view. */
+  readonly name = input('');
   readonly open = output<string>();
-  readonly imported = output<{ readonly name: string; readonly bytes: readonly number[] }>();
+  readonly add = output<void>();
   protected readonly copy = es.canon;
-  /** The documents under their headings: «Temporada 1» for a series' transcripts, «Documentos» for the rest. */
-  protected readonly groups = computed(() => canonGroups(this.documents(), this.copy));
-
-  /** How much of the document says who speaks, as a share of its lines: «0 %» while none does. */
-  protected share(document: CanonDocument): string {
-    return shareText(document.attributed, document.lines);
-  }
+  protected readonly words = es.material;
+  /** What the foot says of the list, by the name the view goes by. */
+  protected readonly foot = computed(() => {
+    if (this.name() === this.words.viewName || !this.name()) return this.words.footer;
+    return fill(this.cloud.connected() ? this.words.footerNamed : this.words.footerNamedHere, { name: this.name() });
+  });
+  private readonly cloud = inject(CloudStore);
+  /** The material under its kinds, then the canon's documents under their seasons, apart. */
+  protected readonly groups = computed(() => {
+    const documents = this.documents();
+    const things = materialGroups(documents.filter((item) => isMaterial(item.id))).map((group) => ({
+      label: group.label, items: group.items.map((document) => ({ document, row: document.title, meta: rowMeta(document), icon: iconOf(document.kind) })),
+    }));
+    const canon = canonGroups(documents.filter((item) => !isMaterial(item.id)), this.copy).map((group) => ({
+      label: group.label,
+      items: group.items.map((item) => ({ document: item.document, row: item.name.row, meta: shareText(item.document.attributed, item.document.lines), icon: this.name() === this.words.viewName ? iconOf('transcript') : null })),
+    }));
+    // Transcripts with no season would fall under the material's own heading: they go under the view's name.
+    const taken = new Set(things.map((group) => group.label));
+    return [...things, ...canon.map((group) => (taken.has(group.label) ? { ...group, label: this.name() || this.copy.title } : group))];
+  });
 
   protected count(document: CanonDocument): string {
-    return `${fill(this.copy.lines, { count: countText(document.lines) })} · ${fill(this.copy.attributed, { count: String(document.attributed) })}`;
+    return `${linesText(document.lines)} · ${fill(this.copy.attributed, { count: String(document.attributed) })}`;
   }
 
   protected proposed(document: CanonDocument): string {
-    return fill(this.copy.proposed, { count: String(document.proposed) });
-  }
-
-  /** Reads the file the author chose, as bytes, so the engine keeps the original as it came. */
-  protected async pick(field: HTMLInputElement): Promise<void> {
-    const file = field.files?.[0];
-    field.value = '';
-    if (!file) return;
-    const bytes = Array.from(new Uint8Array(await file.arrayBuffer()));
-    this.imported.emit({ name: file.name, bytes });
+    return document.proposed === 1 ? this.copy.oneProposed : fill(this.copy.proposed, { count: String(document.proposed) });
   }
 }

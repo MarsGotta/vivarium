@@ -1,5 +1,7 @@
 // The Tono's and the practice guide's Vista (P19, DocTono, DocGuia). Re-exported by `es.ts`: every string is read as
 // `es.toneView.<key>` or `es.guideView.<key>`.
+import { say } from './words';
+
 export const toneGuideCopy = {
   toneView: {
     eyebrow: 'La obra · Tono',
@@ -13,7 +15,7 @@ export const toneGuideCopy = {
     thisWork: 'Esta obra',
     thisWorkLine: 'Lo que ves en esta página',
     voice: 'Tu voz',
-    voiceLine: 'La de {name} en cualquier historia',
+    get voiceLine() { return say('La de {name} en cualquier {=story}'); },
     craft: 'El oficio',
     craftLine: 'Reglas que valen para todo',
     dials: 'El tono en cuatro diales',
@@ -47,7 +49,7 @@ export const toneGuideCopy = {
   },
   guideView: {
     space: '{space} · para todas tus obras',
-    reminder: 'Vivarium te lo recuerda al preparar una parte y lo mira al revisar',
+    get reminder() { return say('Vivarium te lo recuerda al preparar [=unit:un|una] {=unit} y lo mira al revisar'); },
     title: 'Guía de práctica',
     now: 'Ahora practicas',
     nowSince: 'Ahora practicas · desde el {day}',
@@ -58,7 +60,7 @@ export const toneGuideCopy = {
     alsoLabel: 'También practicas',
     not: 'Así no',
     so: 'Así sí',
-    worked: 'Lo trabajaste en {n} de las últimas {of} partes',
+    get worked() { return say('Lo trabajaste en {n} de [=unit:los últimos|las últimas] {of} {=units}'); },
     workedShort: '{n} de {of}',
     settle: 'Dar por asentado',
     settleQuestion: '¿Dar por asentado «{title}»?',

@@ -5,6 +5,8 @@ import { initials } from '../../rules/connections';
 import { MediaImage } from '../../shared/media-image';
 import { RootStore } from '../../state/root.store';
 import { WorkStore } from '../../state/work.store';
+import { relationSince } from '../../rules/root-page';
+import { RootPageStore } from '../../state/root-page.store';
 
 /** The two people a relationship joins, by a line with its label (PropRelacion): each one opens its own root. */
 @Component({
@@ -40,6 +42,9 @@ import { WorkStore } from '../../state/work.store';
         <span class="title">{{ roots.view()?.summary?.name }}</span>
       }
     </div>
+    @if (labelLine(); as line) {
+      <p class="vv-meta since">{{ line }}</p>
+    }
   `,
   styleUrl: './root-relation-head.css',
 })
@@ -64,8 +69,10 @@ export class RootRelationHead {
   private readonly labelRow = computed(() => this.roots.view()?.fields.find((row) => row.field.key === 'x-vivarium-label'));
   protected readonly label = computed(() => {
     const row = this.labelRow();
-    return row ? this.roots.fieldText(row).trim() : '';
+    return row ? (this.roots.pendingField(row.field.key) ?? row.values[0] ?? '').trim() : '';
   });
+  private readonly page = inject(RootPageStore);
+  protected readonly labelLine = computed(() => relationSince(this.page.rootId(), this.page.data()?.label ?? [], this.page.nodes()));
   /** A line with no words offers to add them: it sets the label the map draws. */
   protected readonly editable = computed(() => Boolean(this.labelRow()?.editable) && !this.roots.busy());
   protected readonly adding = signal(false);

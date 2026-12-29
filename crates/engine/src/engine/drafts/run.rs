@@ -11,7 +11,7 @@ use super::{
 };
 use crate::{
     ai::{
-        Now,
+        Now, Ran,
         chat::{self, ChatBranch, ChatStage},
         draft::DraftProposal,
     },
@@ -66,7 +66,7 @@ impl Engine {
         };
         let agent = self.agent_for(model, &work);
         let (writer, view, audit, asked) =
-            self.prepare_draft(work_id, branch, work, action, model)?;
+            self.prepare_draft(work_id, branch, work, action, agent.ran())?;
         let branch_info = ChatBranch {
             id: branch.to_owned(),
             label: branch.to_owned(),
@@ -92,7 +92,7 @@ impl Engine {
         branch: &str,
         work: Directory,
         action: DraftAction,
-        model: crate::settings::Model,
+        ran: Ran,
     ) -> Result<Prepared, EngineError> {
         let mut state = lock(&self.state);
         let _files = store::review::lock_at(&work)?;
@@ -119,7 +119,7 @@ impl Engine {
             branch: branch.to_owned(),
             now: self.now.clone(),
             events: self.events.clone(),
-            model,
+            ran,
         };
         Ok((writer, view, audit, asked))
     }
@@ -217,7 +217,7 @@ struct DraftWriter {
     branch: String,
     now: Now,
     events: Sender<EngineEvent>,
-    model: crate::settings::Model,
+    ran: Ran,
 }
 
 impl DraftWriter {
@@ -243,6 +243,7 @@ impl DraftWriter {
             &self.work,
             &(self.now)(),
             ("draft", &self.branch, proposals.as_slice(), &ended),
+            &self.ran,
         );
         Box::new(move || {
             let _ = self.events.send(EngineEvent::DraftUpdated(DraftUpdate {
@@ -271,7 +272,7 @@ impl DraftWriter {
             paragraphs,
             discarded: false,
             recorded: false,
-            model: Some(self.model),
+            model: Some(self.ran.tool()),
         })
     }
 

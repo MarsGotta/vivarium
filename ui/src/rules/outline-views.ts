@@ -114,6 +114,12 @@ export function visibleLines(lines: readonly OutlineLine[], chosen: readonly str
   return lines.flatMap((line, at) => ((chosen ? chosen.includes(line.root) : line.shown) ? [at] : []));
 }
 
+/** The foot of a text's card in the Índice of another species: «Aprobado · 4 min», «Por escribir». */
+export function readingFoot(unit: OutlineUnit, view: OutlineView): string {
+  const word = capitalized(agreeing(stateWord(unit.state, view.states), view.unitType.gender, false));
+  return unit.readingMinutes === null ? word : fill(copy.joined, { a: word, b: fill(copy.minutes, { n: String(unit.readingMinutes) }) });
+}
+
 /** The foot of a unit's card in the strip: «Publicada el 11 dic», «Borrador · abierta», «Por escribir». */
 export function unitFoot(unit: OutlineUnit, view: OutlineView): string {
   const gender = unit.eve && view.eveType ? view.eveType.gender : view.unitType.gender;

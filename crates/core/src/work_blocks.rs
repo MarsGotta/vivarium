@@ -103,7 +103,11 @@ fn of_node(node: &Node) -> Option<WorkBlock> {
         Node::Details { .. } => Some(WorkBlock::Fold),
         Node::Table(_) => Some(WorkBlock::Table),
         Node::Code { info, text, .. } => Some(of_fence(info, text)),
-        Node::Paragraph(_) | Node::Heading { .. } | Node::List(_) | Node::Quote { .. } => None,
+        Node::Paragraph(_)
+        | Node::Verse(_)
+        | Node::Heading { .. }
+        | Node::List(_)
+        | Node::Quote { .. } => None,
     }
 }
 

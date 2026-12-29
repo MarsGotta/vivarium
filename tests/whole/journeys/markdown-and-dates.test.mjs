@@ -8,8 +8,8 @@ import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
 import { sizeViewport } from '../support/design-page.mjs';
-import { git, makeSpace, removeSpace } from '../support/space.mjs';
-import { chooseFromSpaceMenu, eventually, expandAll, openBranch, openWork, page } from '../support/ui.mjs';
+import { git, makeSpace, removeSpace, giveViews } from '../support/space.mjs';
+import { chooseFromSpaceMenu, eventually, expandAll, openBranch, openWork, page, openVistas } from '../support/ui.mjs';
 
 const MD = '**Quién:** Nora, *con prisa*. Ver [la Parte (I)](branches/ep3-harvest-festival/ch-05-iris/part-1.md). Anotado el 2026-12-13.';
 const RAW = /\*\*|(^|\s)#{1,6}\s|\]\(|`|\b\d{4}-\d{2}-\d{2}\b/;
@@ -26,6 +26,8 @@ function markedSpace() {
   put('tidewater/notebook/decisions/nora-ya-no-cuenta-barcas.md', `---\ntype: Decision\ntitle: Nora ya no cuenta barcas\nx-vivarium-decided-on: "2026-12-11"\nx-vivarium-decided-by: La autora\nx-vivarium-decision: Nora mira el mar.\nx-vivarium-replaces: Nora contaba las barcas.\nx-vivarium-state: decidida\n---\n\n${MD}\n`);
   put('tidewater/notebook/revisions/parte-1-rehecha-por-densidad.md', `---\ntype: Revision\ntitle: Parte (I) rehecha\nx-vivarium-date: "2026-12-08"\nx-vivarium-about: branches/ep3-harvest-festival/ch-05-iris/part-1.md\n---\n\n${MD}\n`);
   put('tidewater/notebook/knowledge/iris-no-sabe.md', `---\ntype: Knowledge\ntitle: Iris no sabe\nx-vivarium-date: "2026-12-08"\n---\n\n${MD}\n`);
+  // E161: every view of «Vistas» has something to show.
+  giveViews(space);
   git(space, 'add', '-A');
   git(space, 'commit', '-q', '-m', 'Markdown everywhere');
   return space;
@@ -71,10 +73,10 @@ test('design-docs-md · no screen shows a Markdown mark or an ISO day outside th
     await sizeViewport(browser, 1440, 900);
     await openWork(browser);
     await scan('Dónde estamos al volver');
-    await page(browser, 'click', 'Raíces', 'navigator');
-    for (const label of ['Cronología', 'Quién sabe qué']) await visit('navigator', label);
+    await openVistas(browser);
+    for (const label of ['Cronología', 'Descubrimientos']) await visit('navigator', label);
     await page(browser, 'click', 'Cuaderno', 'navigator');
-    for (const label of ['Decisiones', 'Revisiones', 'Entregas', 'Dónde estamos', 'Escaleta']) await visit('navigator', label);
+    for (const label of ['Decisiones', 'Revisiones', 'Calendario', 'Dónde estamos', 'Escaleta']) await visit('navigator', label);
     for (const label of ['Mapa', 'Métricas']) await visit('titleBar', label);
     await page(browser, 'click', 'Ramas', 'navigator');
     await expandAll(browser);

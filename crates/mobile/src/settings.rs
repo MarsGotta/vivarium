@@ -49,6 +49,14 @@ impl Space {
             .transpose()
     }
 
+    /// The models each tool offers on the Mac, as it last said (`ModelCatalogue` as JSON), or none when it has not.
+    pub fn mac_model_list(&self) -> Result<Option<String>, MobileError> {
+        self.engine
+            .mac_model_list()?
+            .map(|list| json(&list))
+            .transpose()
+    }
+
     /// A change of hers to the dictionary or the norm rules (`SpellingEdit` as JSON), made on the phone at once and asked of the Mac
     /// (`SpellingSettings`).
     pub fn change_spelling(&self, edit_json: String) -> Result<Reviewed, MobileError> {

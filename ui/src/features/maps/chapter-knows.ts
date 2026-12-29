@@ -34,7 +34,8 @@ export class MapChapterKnows {
     const kind = this.view().types.find((type) => type.relationMember);
     return fill(this.copy.title, { type: (kind?.label ?? '').toLocaleLowerCase('es') });
   });
-  protected readonly until = computed(() => fill(this.copy.until, { scope: this.chapter().label }));
+  private readonly together = computed(() => this.work.work()?.installments === false);
+  protected readonly until = computed(() => fill(this.together() ? this.copy.untilTogether : this.copy.until, { scope: this.chapter().label }));
   protected readonly only = computed(() => this.ofLevel(this.copy.only));
   protected readonly nothing = computed(() => this.ofLevel(this.copy.nothing));
   protected readonly people = computed(() => {
@@ -45,7 +46,7 @@ export class MapChapterKnows {
   protected says(fact: ChapterFact): string {
     const said = fill(this.copy[fact.state], { secret: fact.secret, since: fact.since ?? es.whoKnows.always });
     const part = this.work.work()?.types.find((type) => type.publishable)?.gender ?? 'feminine';
-    return fact.draft && fact.state !== 'unaware' ? `${said} ${this.copy.draft[part]}` : said;
+    return fact.draft && fact.state !== 'unaware' ? `${said} ${(this.together() ? this.copy.draftTogether : this.copy.draft)[part]}` : said;
   }
 
   private ofLevel(words: { readonly masculine: string; readonly feminine: string }): string {

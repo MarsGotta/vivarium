@@ -1,6 +1,9 @@
 @for (placed of layout().events; track placed.event.root.id) {
   <div class="vv-event" [attr.data-event]="placed.event.root.id" [style.left.px]="placed.x" [style.top.px]="y" [style.transform]="shift(placed)">
-    <button type="button" [class]="placed.event.placement" [class.selected]="selected(placed)"
+    @if (ticks().get(placed.event.root.id); as tick) {
+      <span class="tick vv-meta">{{ tick }}</span>
+    }
+    <button type="button" [class]="placed.event.placement" [class.selected]="selected(placed)" [class.soft]="placed.event.soft"
       [class.arrangeable]="arrangeable(placed.event)" [class.dragging]="dragging()?.id === placed.event.root.id"
       [attr.aria-keyshortcuts]="arrangeable(placed.event) ? 'Alt+ArrowLeft Alt+ArrowRight' : null"
       [vvTip]="tips().event(placed.event)" (opens)="openRoot.emit(placed.event.root.id)"

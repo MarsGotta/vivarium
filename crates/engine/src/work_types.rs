@@ -24,8 +24,7 @@ pub(crate) fn list(work: &Path, base: &Kit) -> WorkTypes {
         u32::try_from(nodes.iter().filter(|node| node.stored_level == id).count())
             .unwrap_or(u32::MAX)
     };
-    let types = kit
-        .types
+    let types = crate::species_kit::offered(&kit, work, |id| count(id) > 0)
         .iter()
         .map(|kind| WorkType {
             info: TypeInfo::from(kind),
@@ -192,19 +191,21 @@ fn own_file(work: &Path) -> Option<WorkTypesFile> {
 
 /// The name the author gave the work's outline, when she gave one.
 pub(crate) fn outline_name(work: &Path) -> Option<String> {
-    own_file(work)?
-        .outline
-        .map(|outline| outline.name)
+    let moved = std::fs::read_to_string(work.join(crate::templates::SPECIES))
+        .ok()
+        .and_then(|source| {
+            vivarium_core::field(
+                vivarium_core::split(&source).front,
+                "x-vivarium-outline-name",
+            )
+        });
+    moved
+        .or_else(|| own_file(work)?.outline.map(|outline| outline.name))
         .filter(|name| !name.trim().is_empty())
 }
 
-/// Gives the work's outline a name of the author's own, or gives it back the kit's when `name` is empty. The types
-/// the file holds stay as they are.
-pub(crate) fn set_outline_name(
-    store: &mut Store,
-    work: &Directory,
-    name: Option<&str>,
-) -> Result<(), EngineError> {
+/// A name for the outline as it is kept: its spaces collapsed, none when it is empty.
+pub(crate) fn outline_words(name: Option<&str>) -> Result<Option<String>, EngineError> {
     let name = name
         .map(|name| name.split_whitespace().collect::<Vec<_>>().join(" "))
         .filter(|name| !name.is_empty());
@@ -216,11 +217,17 @@ pub(crate) fn set_outline_name(
             "the name of the outline is too long".to_owned(),
         ));
     }
-    let mut file = own_file(work.path()).unwrap_or_default();
-    if file.outline.as_ref().map(|outline| &outline.name) == name.as_ref() {
+    Ok(name)
+}
+
+/// Takes the outline's name out of the file of types, once `species.md` says it.
+pub(crate) fn forget_outline_name(store: &mut Store, work: &Directory) -> Result<(), EngineError> {
+    let Some(mut file) = own_file(work.path()) else {
+        return Ok(());
+    };
+    if file.outline.take().is_none() {
         return Ok(());
     }
-    file.outline = name.map(|name| crate::kit::WorkOutlineFile { name });
     write_file(store, work, &file)
 }
 

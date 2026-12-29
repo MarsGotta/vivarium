@@ -31,7 +31,7 @@ const nowhere = () => false;
 export function NavTitle({ children }: { children: string }) {
   const p = usePalette();
   return (
-    <Text accessibilityRole="header" numberOfLines={1} style={{ fontSize: 17, fontWeight: '600', color: p.ink }}>
+    <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={{ fontSize: 17, fontWeight: '600', color: p.ink }}>
       {children}
     </Text>
   );
@@ -44,6 +44,7 @@ export function NavTitle({ children }: { children: string }) {
 export function Page({
   testID,
   title,
+  crumb,
   back,
   actions = [],
   max,
@@ -53,10 +54,13 @@ export function Page({
   panel,
   searched,
   paper,
+  gutter = 28,
   children,
 }: {
   testID: string;
   title: string;
+  /** Where the page hangs from, before its title in the iPad's bar. */
+  crumb?: string;
   back: { label: string; onPress: () => void };
   actions?: readonly PageAction[];
   max: number;
@@ -71,6 +75,8 @@ export function Page({
   searched?: (result: SearchResult) => boolean;
   /** The iPad's page on paper, where its board draws it so. */
   paper?: boolean;
+  /** The iPad's margin at each side of the column. */
+  gutter?: number;
   children: ReactNode;
 }) {
   const hit = useTrip(searched ?? nowhere);
@@ -100,10 +106,10 @@ export function Page({
   ));
   return (
     <Detail tone={paper ? 'paper' : 'window'} testID={testID}>
-      {wideBack ? <BackBar title={title} back={back}>{buttons}</BackBar> : <WideBar title={title}>{buttons}</WideBar>}
+      {wideBack ? <BackBar title={title} back={back}>{buttons}</BackBar> : <WideBar crumb={crumb} title={title} panel={Boolean(panel)}>{buttons}</WideBar>}
       {strip}
       <View style={{ flex: 1, flexDirection: 'row' }}>
-        <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: 28, paddingTop: hit ? 10 : 0, paddingBottom: 24 }}>
+        <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: hit ? 10 : 0, paddingBottom: 24 }}>
           <View style={{ maxWidth: max, width: '100%', alignSelf: centered ? 'center' : 'flex-start' }}>{children}</View>
         </ScrollView>
         {panel}
@@ -126,7 +132,7 @@ function BackBar({ title, back, children }: { title: string; back: { label: stri
         style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', maxWidth: 150 }}
       >
         <Icon name="chevron-left" size={24} color={p.moss} />
-        <Text numberOfLines={1} style={{ fontSize: 17, color: p.moss }}>
+        <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ fontSize: 17, color: p.moss }}>
           {back.label}
         </Text>
       </Pressable>
@@ -162,7 +168,7 @@ export function Seg<T extends string>({ options, value, onChange, label, testID 
               boxShadow: on ? `0 1px 3px ${withAlpha(p.shadowRgb, 0.14)}` : undefined,
             }}
           >
-            <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: on ? '600' : '500', color: p.ink }}>
+            <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.4} style={{ fontSize: 13, fontWeight: on ? '600' : '500', color: p.ink }}>
               {option.label}
             </Text>
           </Pressable>

@@ -66,13 +66,22 @@ export async function choosePlace(browser) {
 export function editInput(browser, selector, value, submit = false) {
   return browser.execute((selector, value, submit) => {
     const host = document.querySelector(selector);
-    const input = host?.shadowRoot?.querySelector('input') ?? host;
+    const input = host?.shadowRoot?.querySelector('input, textarea') ?? host;
     if (!(input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement)) throw new Error(`No input for ${selector}`);
     input.focus();
     input.value = value;
     input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, data: value }));
     if (submit) input.form.requestSubmit();
   }, selector, value, submit);
+}
+
+/** Opens the detail of a property of the root on screen, where it is written (P6). */
+export async function openProperty(browser, name) {
+  await eventually(() => browser.execute((name) => {
+    const found = [...document.querySelectorAll('vv-property-list button.name')].find((one) => one.textContent.trim() === name);
+    found?.click();
+    return Boolean(found) && document.querySelector('vv-property-panel h2')?.textContent.trim() === name;
+  }, name), Boolean, { message: `the detail of ${name}` });
 }
 
 /** Opens the whole list of scenes of a relation's page («Ver las N escenas») and waits for it to be drawn. */
@@ -84,3 +93,6 @@ export async function showAllScenes(browser) {
     return Boolean(document.querySelector('vv-root-together .together-scene'));
   }), Boolean, { message: 'the whole list of scenes' });
 }
+
+/** The text of a root, below its header: the first change of a root also turns the header into the new format. */
+export const belowHeader = (source) => source.slice(source.indexOf('\n---\n', 3) + 5);

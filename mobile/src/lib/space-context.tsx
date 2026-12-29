@@ -8,9 +8,13 @@ import { today } from '../model/clock';
 import { treeInProgress } from '../model/library';
 import type { WorkSummary } from '../model/payload';
 import { readSpace, type Reading } from '../model/reading';
+import { knowWorks, noticed, openRecord, watchFailures } from './record';
 import { prepareDeviceFolder, prepareSpace } from './space';
 import { watchWrites } from './space-writes';
+import { hearWork } from './words';
 import { notifySaved, onSaved } from './sync-events';
+
+openRecord(prepareDeviceFolder);
 
 /** What `Space.open` returns: the bridge's handle on an open author space. */
 type SpaceHandle = ReturnType<typeof Space.open>;
@@ -107,7 +111,7 @@ export function SpaceProvider({ children }: { children: ReactNode }) {
     try {
       // Every write of hers, whichever screen makes it, asks for a sync and reads the space again.
       const space = watchWrites(
-        Space.open(prepareSpace()),
+        watchFailures(noticed('open', [], () => Space.open(prepareSpace()))),
         () => {
           notifySaved();
           reload();
@@ -151,7 +155,9 @@ export function SpaceProvider({ children }: { children: ReactNode }) {
   const loaded = useMemo<{ space: SpaceHandle | null; reading: Reading | null; failure: string | null }>(() => {
     if (!opened.space) return { ...opened, reading: null };
     try {
-      return { space: opened.space, reading: readSpace(opened.space), failure: null };
+      const reading = readSpace(opened.space);
+      knowWorks(reading.works.map((work) => work.id));
+      return { space: opened.space, reading, failure: null };
     } catch (error) {
       return { space: opened.space, reading: null, failure: String(error) };
     }
@@ -160,6 +166,8 @@ export function SpaceProvider({ children }: { children: ReactNode }) {
   const state = useMemo<SpaceState>(() => {
     const works = loaded.reading?.works ?? [];
     const current = works.find((work) => work.id === chosen && !work.archived) ?? treeInProgress(works);
+    // Heard before any screen draws with it.
+    hearWork(loaded.space, current?.id ?? null, current ? loaded.reading?.views?.[current.id] : undefined);
     return { ...loaded, current, choose: setChosen, reload, arrivals, freshen, renew };
   }, [loaded, chosen, reload, arrivals, freshen, renew]);
   return (

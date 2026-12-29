@@ -180,6 +180,18 @@ impl Status {
         self == Status::Stable
     }
 
+    /// Whether what the text says is settled, so that its facts are firm: published text always is,
+    /// and in a work that does not come out in `installments` an approved one is too (scheduled is
+    /// approved with a day).
+    #[must_use]
+    pub fn is_firm(self, installments: bool) -> bool {
+        if installments {
+            self.is_published()
+        } else {
+            self.is_locked()
+        }
+    }
+
     /// Whether the text is locked: approved, scheduled or published text changes only after the
     /// author unlocks it.
     #[must_use]
@@ -390,6 +402,15 @@ mod tests {
         assert!(scheduled.ends_with("\n---\n\nProse.\n"));
         assert!(Status::Scheduled.is_locked() && !Status::Scheduled.is_published());
         assert!(!Status::Draft.is_locked() && Status::Stable.is_published());
+        for (status, together, serial) in [
+            (Status::Draft, false, false),
+            (Status::Approved, true, false),
+            (Status::Scheduled, true, false),
+            (Status::Stable, true, true),
+        ] {
+            assert_eq!(status.is_firm(false), together);
+            assert_eq!(status.is_firm(true), serial);
+        }
         Ok(())
     }
 

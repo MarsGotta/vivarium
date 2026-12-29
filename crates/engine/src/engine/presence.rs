@@ -234,7 +234,7 @@ impl Engine {
         self.refresh_mentions(&work, work_id);
         let directory = Directory::open(&work)?;
         let kit = crate::kit::for_work(&self.kit, &work);
-        let catalogue = crate::roots::catalogue(&work, self.root_types_for(&work))?;
+        let catalogue = crate::roots::catalogue(&work, &self.root_types_for(&work))?;
         let parts = scenes::read_parts(&directory, &kit);
         let reading = Reading {
             space,
@@ -280,7 +280,7 @@ impl Engine {
         crate::roots::live_id(directory, root_id)
             .zip(crate::kit::preparation(&self.kit))
             .and_then(|(id, config)| {
-                crate::roots::relation_pairs(directory, self.root_types_for(work), &config)
+                crate::roots::relation_pairs(directory, &self.root_types_for(work), &config)
                     .into_iter()
                     .find(|(found, _)| *found == id)
             })
@@ -350,7 +350,8 @@ impl Engine {
         let (send, receive) = mpsc::channel();
         server.presence = Some(ai::presence::start(
             vivarium,
-            self.agent_for(model, &work),
+            self.agent_for(model, &work)
+                .noting(self.task_note(&work, "presence", "")),
             ai::presence::Run {
                 branches,
                 prompt,
@@ -383,7 +384,7 @@ impl Engine {
         let work = self.work(work_id)?;
         let directory = Directory::open(&work)?;
         let kit = crate::kit::for_work(&self.kit, &work);
-        let catalogue = crate::roots::catalogue(&work, self.root_types_for(&work))?;
+        let catalogue = crate::roots::catalogue(&work, &self.root_types_for(&work))?;
         let members = match scope {
             Some(PresenceScope::Relation { root }) => {
                 Some(self.relation_members(&work, &directory, root)?)
@@ -465,7 +466,7 @@ impl Engine {
                 && found.scene == choice.scene_hash
                 && found.root == choice.root
         });
-        let catalogue = crate::roots::catalogue(work, self.root_types_for(work))?;
+        let catalogue = crate::roots::catalogue(work, &self.root_types_for(work))?;
         let name = catalogue
             .roots
             .iter()
@@ -530,7 +531,7 @@ impl Engine {
 
     /// The name the scenes know a live root by.
     fn character_name(&self, work: &Path, root: &str) -> Result<String, EngineError> {
-        let catalogue = crate::roots::catalogue(work, self.root_types_for(work))?;
+        let catalogue = crate::roots::catalogue(work, &self.root_types_for(work))?;
         catalogue
             .roots
             .iter()

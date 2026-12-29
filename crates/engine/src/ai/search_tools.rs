@@ -35,6 +35,7 @@ enum Within {
     Roots,
     Notebook,
     Documents,
+    Material,
     #[default]
     All,
 }
@@ -48,7 +49,8 @@ struct Search {
     words: String,
     /// Where to look: "text" (the manuscript, its plans and the working notes beside them), "roots",
     /// "notebook" (the decisions, revisions and notes), "documents" (the tone, the seed, the outline and
-    /// where the work stands) or "all" (the default).
+    /// where the work stands), "material" (interviews, transcripts, documents, web pages) or "all"
+    /// (the default).
     #[serde(default, rename = "in")]
     within: Within,
     /// Only this root's fields and text: a root id.
@@ -62,7 +64,7 @@ struct Search {
 pub(super) fn definition() -> Option<Tool> {
     Some(read_tool(
         SEARCH_WORK,
-        "Finds words in everything saved of the work: the manuscript, the plans and working notes, the roots, the notebook (decisions, revisions, notes) and the documents. Look here before you say that something is not written down. Each hit gives where it is (and the paragraph's place in a branch, from 0) and her exact saved words around it, to quote or cite; best hits first. It only looks in the branches this run may read.",
+        "Finds words in everything saved of the work: the manuscript, the plans and working notes, the roots, the notebook (decisions, revisions, notes), the documents and the material. Look here before you say that something is not written down. Each hit gives where it is (and the paragraph's place in a branch, from 0) and her exact saved words around it, to quote or cite; best hits first. It only looks in the branches this run may read.",
         schema::<Search>()?,
     ))
 }
@@ -161,12 +163,14 @@ fn search_all(
         Within::Roots => search_roots(server, work, None, looking)?,
         Within::Notebook => search_notebook(server, work, looking),
         Within::Documents => search_documents(work, looking),
+        Within::Material => search_material(work, looking),
         Within::All => {
             for place in [
                 Within::Text,
                 Within::Roots,
                 Within::Notebook,
                 Within::Documents,
+                Within::Material,
             ] {
                 search_all(server, work, &place, looking)?;
             }
@@ -184,6 +188,22 @@ fn search_documents(work: &Directory, looking: &mut Looking) {
             looking,
             |at| json!({ "kind": "document", "id": document, "paragraph": at }),
         );
+    }
+}
+
+/// The lines of the material and of the other documents it is read with; one kept from the team is
+/// not searched.
+fn search_material(work: &Directory, looking: &mut Looking) {
+    for document in crate::canon::open_documents(work) {
+        let Ok(view) = crate::canon::view(work, &document.id) else {
+            continue;
+        };
+        for line in view.lines {
+            looking.look(&roots::words_for_a_model(&line.text), || {
+                json!({ "kind": "material", "id": document.id, "label": document.title,
+                        "line": line.id, "speaker": line.speaker, "time": line.time })
+            });
+        }
     }
 }
 
@@ -308,7 +328,7 @@ fn search_branch(work: &Directory, node: &Node, looking: &mut Looking) {
         looking.look(&passage, || {
             json!({
                 "kind": kind, "id": node.id, "label": node.label,
-                "published": node.published(), "paragraph": paragraph,
+                "published": node.firm, "paragraph": paragraph,
             })
         });
     }
@@ -331,7 +351,9 @@ fn search_roots(
         if roots::withheld(&root.source) {
             continue;
         }
-        let source = roots::for_the_model(&root.source);
+        let told = roots::for_the_team(work, &root.id, &root.source);
+        let told = super::tools::at_run_branch(server, work, &root.id, &told);
+        let source = roots::for_the_model(&roots::seen_file(&told));
         let parts = split(&source);
         let header = RootHeader::read(parts.front);
         let place = |field: &str| json!({ "kind": "root", "id": root.id, "label": root.name, "field": field });
@@ -355,7 +377,7 @@ fn asked_root(work: &Directory, id: &str) -> Result<String, String> {
         .ok_or_else(|| {
             format!("there is no root with the id {id} in this work: list_roots gives the ids")
         })?;
-    if roots::agent_root(work, &live).is_none_or(|source| roots::withheld(&source)) {
+    if roots::kept_from_team(work, id) {
         return Err(format!(
             "the author set {live} to never go to the team, so it is not searched"
         ));
@@ -429,7 +451,12 @@ fn listed(mut hits: Vec<Hit>, limit: Option<u32>) -> Value {
         })
         .collect();
     let left = total - shown.len();
-    json!({ "hits": shown, "total": total, "leftOut": left })
+    let material = shown.iter().any(|found| found["kind"] == "material");
+    let mut told = json!({ "hits": shown, "total": total, "leftOut": left });
+    if material {
+        told["note"] = json!(super::story::AS_DATA);
+    }
+    told
 }
 
 #[cfg(test)]

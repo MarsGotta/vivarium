@@ -49,9 +49,11 @@ tauri-plugin-wdio-webdriver = { version = "=2.0.0-next.1", optional = true }
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = "=0.6.2"
 objc2 = "=0.6.5"
+# Reading a PDF's text page by page and drawing its pages, with the reader macOS brings (material).
+objc2-pdf-kit = { version = "=0.3.2", default-features = false, features = ["PDFDocument", "PDFPage", "objc2-app-kit", "std"] }
 objc2-avf-audio = { version = "=0.3.2", default-features = false, features = ["AVAudioApplication", "AVSpeechSynthesis", "block2", "std"] }
-objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["NSOpenPanel", "NSSavePanel", "NSWindow", "NSPasteboard", "NSPasteboardItem", "NSSpellChecker", "block2", "std"] }
-objc2-foundation = { version = "=0.3.2", default-features = false, features = ["NSArray", "NSData", "NSDictionary", "NSError", "NSFileManager", "NSOrthography", "NSString", "NSURL", "NSTextCheckingResult", "std"] }
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["NSOpenPanel", "NSSavePanel", "NSWindow", "NSPasteboard", "NSPasteboardItem", "NSSpellChecker", "NSImage", "NSImageRep", "NSBitmapImageRep", "block2", "std"] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["NSArray", "NSData", "NSDictionary", "NSError", "NSFileManager", "NSOrthography", "NSString", "NSURL", "NSGeometry", "NSTextCheckingResult", "std"] }
 
 # The media scheme's tests make a space to answer from.
 [dev-dependencies]

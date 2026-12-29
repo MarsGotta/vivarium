@@ -37,6 +37,7 @@ export function DocFrame({
   switchWidth,
   phoneNav,
   phoneTitle = false,
+  bar,
   places,
   aside,
   children,
@@ -53,6 +54,8 @@ export function DocFrame({
   phoneNav?: ReactNode;
   /** Whether the iPhone's bar names the document, where its switch leaves the bar free (`iPhoneEscaleta`). */
   phoneTitle?: boolean;
+  /** Replaces the switch in the iPad's bar, for a view with actions of its own. */
+  bar?: ReactNode;
   /** Whether the document is the work's, with Mapa and Métricas at hand; the guide is the author's. */
   places?: boolean;
   /** What stands outside the page's scroll: the panel of what was touched, or a notice over it. */
@@ -82,7 +85,7 @@ export function DocFrame({
     <>
     <Detail tone="paper" testID={testID}>
       <WideBar title={title} places={places}>
-        {switcher(switchWidth ?? 180)}
+        {bar ?? switcher(switchWidth ?? 180)}
       </WideBar>
       {/* The Escaleta's board fills the rest of the screen, as its columns do on the Mac. */}
       <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ flexGrow: 1, paddingBottom: 32 }}>{children}</ScrollView>

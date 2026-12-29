@@ -1,13 +1,23 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { WorkStore } from '../../state/work.store';
+
 import { KiBadge, KiButton, KiIcon, KiIconButton, KiTooltip } from '@kimen/angular';
 import { es } from '../../copy/es';
-import type { DocumentKind } from '../../engine/bindings';
+import type { BranchNode, DocumentKind } from '../../engine/bindings';
 import { Waits } from '../../shared/waits';
 import { ApprovalStore } from '../../state/approval.store';
 import { DocumentMeta } from './document-meta';
 import { PlannedDate } from './planned-date';
 import { PointOfView } from './point-of-view';
 import { PublicationState } from './publication-state';
+
+function placeOf(nodes: readonly BranchNode[], id: string | undefined): string | null {
+  const node = nodes.find((one) => one.id === id);
+  if (!node?.numberText) return null;
+  const up = nodes.find((one) => one.id === node.parentId);
+  const outer = up ? `${up.numberText ?? ''} ${up.title ?? up.label}`.trim() : null;
+  return [outer, `${node.level.noun} ${node.numberText}`].filter(Boolean).join(es.titleBar.crumbSeparator);
+}
 
 /**
  * The line under the title of a part, as PropEscribir draws it: its state, how long it reads, who narrates and when it is due,
@@ -36,11 +46,12 @@ import { PublicationState } from './publication-state';
     } @else if (reading(); as line) {
       <span class="vv-meta">{{ line }}</span>
     }
+    @if (place(); as line) { <span class="vv-meta">{{ line }}</span> }
     @if (!document() && !note()) {
-      <vv-point-of-view [hidden]="chipsHidden() || published() !== null" />
-      <vv-planned-date [hidden]="publishHidden()" />
-      <vv-publication-state [hidden]="publishHidden()" />
-      @if (written() && !publishHidden() && approval.offered()) {
+      <vv-point-of-view [hidden]="chipsHidden() || published() !== null || !narrative()" />
+      <vv-planned-date [hidden]="publishHidden() || !installments()" />
+      <vv-publication-state [hidden]="publishHidden() || !installments()" />
+      @if (written() && !publishHidden() && (narrative() || installments()) && approval.offered()) {
         <ki-button class="approve" variant="quaternary" size="xs" [waits]="approval.busy()" (click)="approval.approve()"><ki-icon slot="start" name="circle-check" />{{ approve }}</ki-button>
       }
     }
@@ -75,6 +86,13 @@ import { PublicationState } from './publication-state';
   `,
 })
 export class PartMeta {
+  protected readonly narrative = inject(WorkStore).narrative;
+  /** A day of delivery and a published mark are things of installments. */
+  private readonly tree = inject(WorkStore).work;
+  protected readonly installments = computed(() => this.tree()?.installments === true);
+  private readonly open = inject(WorkStore).current;
+  /** Where a text of a work that comes out all together stands: «3 El agua · tema 3.2». */
+  protected readonly place = computed(() => (this.narrative() || this.installments() ? null : placeOf(this.tree()?.nodes ?? [], this.open()?.id)));
   /** The document of the work that is open, when it is one: it has a line of its own and none of a part's chips. */
   readonly document = input<DocumentKind | null>(null);
   /** Whether it is an episode's notes: no state, point of view, due day or publication of a part. */

@@ -1,0 +1,39 @@
+:host { display: flex; min-width: 0; align-items: baseline; }
+.who {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--vv-text-sm);
+  font-weight: 600;
+  color: var(--vv-ink);
+}
+.who.mine { color: var(--vv-ink-3); }
+.who.unknown {
+  height: calc(22px * var(--vv-text-scale, 1));
+  padding: 0 var(--vv-s2);
+  border: 1px dashed var(--vv-line-2);
+  border-radius: 999px;
+  background: transparent;
+  font: inherit;
+  font-size: var(--vv-text-xs);
+  font-weight: 400;
+  color: var(--vv-ink-3);
+  cursor: pointer;
+}
+.who.unknown:hover { color: var(--vv-ink-2); border-color: var(--vv-ink-4); }
+.who[data-ini]::before {
+  content: attr(data-ini);
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--vv-moss-tint);
+  color: var(--vv-moss-ink);
+  font-size: 9px;
+  font-weight: 600;
+}

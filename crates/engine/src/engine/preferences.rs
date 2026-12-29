@@ -11,6 +11,7 @@ use vivarium_core::{
 };
 
 use super::{Engine, lock};
+use crate::agent::{self, AgentLayer, Layers, TrayKind};
 use crate::error::EngineError;
 use crate::store::{Directory, Store};
 use crate::voice;
@@ -58,6 +59,125 @@ pub struct PreferenceCard {
     pub strengthens: Option<String>,
     /// That rule's words.
     pub strengthens_rule: Option<String>,
+}
+
+/// The rules a new proposal may not repeat: what the preference run is told and what its writer refuses.
+#[derive(Default, Serialize)]
+pub(crate) struct Known {
+    /// Those she has.
+    pub(crate) has: Vec<String>,
+    /// Those that wait for her, in «Preferencias» or in her review tray.
+    pub(crate) waiting: Vec<String>,
+    /// Those she turned down.
+    pub(crate) declined: Vec<String>,
+}
+
+impl Known {
+    /// Whether `rule` says the same as one of them, whatever its case, punctuation or spacing.
+    pub(crate) fn holds(&self, rule: &str) -> bool {
+        let said = words(rule);
+        [&self.has, &self.waiting, &self.declined]
+            .into_iter()
+            .flatten()
+            .any(|known| words(known) == said)
+    }
+}
+
+fn words(rule: &str) -> String {
+    rule.split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .map(str::to_lowercase)
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// The rules the author's space holds, seen from `work`.
+pub(crate) fn known_rules(work: &Directory) -> Known {
+    let Ok(layers) = Layers::open(work) else {
+        return Known::default();
+    };
+    let Some(space) = layers.directory(AgentLayer::Space) else {
+        return Known::default();
+    };
+    let mut known = Known::default();
+    let root = space.path();
+    for rule in preferences(&both(&read_file(root), &read_pending(root))) {
+        let list = if rule.proposed {
+            &mut known.waiting
+        } else {
+            &mut known.has
+        };
+        list.push(rule.rule);
+    }
+    let tray = agent::tray_waiting(&layers, AgentLayer::Space).into_iter();
+    let tray = tray.filter(|item| item.kind == TrayKind::Preference);
+    known.waiting.extend(tray.map(|item| item.text));
+    known.declined = declined(space);
+    known
+}
+
+fn declined(space: &Directory) -> Vec<String> {
+    agent::outcomes(space)
+        .iter()
+        .filter(|line| line["kind"] == "preference" && line["outcome"] == "rejected")
+        .filter_map(|line| line["proposed"].as_str().map(str::to_owned))
+        .collect()
+}
+
+/// Decides the proposal that waits in «Preferencias» and gives its rule, if it is one of those.
+fn decide_waiting(
+    store: &mut Store,
+    root: &Path,
+    (id, accept, scene): (&str, bool, Option<&str>),
+) -> Result<Option<String>, EngineError> {
+    let waiting = read_pending(root);
+    let Some(proposal) = preferences(&waiting).into_iter().find(|p| p.id == id) else {
+        return Ok(None);
+    };
+    if accept {
+        let rules = read_file(root);
+        let next = accept_preference(&add_preference(&start(rules.clone()), &proposal), id, scene);
+        write(store, root, &next, &rules)?;
+    }
+    let next = remove_preference(&waiting, id);
+    write_pending(store, root, &next, &waiting)?;
+    Ok(Some(proposal.rule))
+}
+
+/// The same for a proposal written among her rules.
+fn decide_filed(
+    store: &mut Store,
+    root: &Path,
+    (id, accept, scene): (&str, bool, Option<&str>),
+) -> Result<String, EngineError> {
+    let source = read_file(root);
+    let proposal = preferences(&source)
+        .into_iter()
+        .find(|p| p.id == id && p.proposed)
+        .ok_or_else(|| EngineError::NotFound(id.to_owned()))?;
+    let next = if accept {
+        accept_preference(&source, id, scene)
+    } else {
+        remove_preference(&source, id)
+    };
+    write(store, root, &next, &source)?;
+    Ok(proposal.rule)
+}
+
+/// Keeps that she turned `rule` down, so that no run proposes it again. A record is a courtesy.
+fn keep_declined(store: &mut Store, root: &Path, rule: &str, now: &str) -> Result<(), EngineError> {
+    let id = crate::random::uuid()?;
+    let verdict = agent::Verdict {
+        kind: "preference",
+        label: "preference",
+        outcome: agent::Decided::Rejected,
+        id: &id,
+        part: None,
+        quote: "",
+        proposed: rule,
+    };
+    agent::decided(store, &Directory::open(root)?, now, &verdict);
+    Ok(())
 }
 
 /// The rules by kind of scene, the proposals that wait, and the kinds the kit names.
@@ -337,7 +457,8 @@ impl Engine {
         let mut state = lock(&self.state);
         let root = state.root()?.to_path_buf();
         let waiting = read_pending(&root);
-        if preferences(&waiting).iter().any(|p| p.id == id) {
+        if let Some(proposal) = preferences(&waiting).into_iter().find(|p| p.id == id) {
+            keep_declined(&mut state.store, &root, &proposal.rule, &(self.now)())?;
             let next = remove_preference(&waiting, id);
             write_pending(&mut state.store, &root, &next, &waiting)?;
             drop(state);
@@ -365,32 +486,13 @@ impl Engine {
     ) -> Result<PreferencesView, EngineError> {
         let mut state = lock(&self.state);
         let root = state.root()?.to_path_buf();
-        let waiting = read_pending(&root);
-        if let Some(proposal) = preferences(&waiting).into_iter().find(|p| p.id == id) {
-            if accept {
-                let rules = read_file(&root);
-                let next =
-                    accept_preference(&add_preference(&start(rules.clone()), &proposal), id, scene);
-                write(&mut state.store, &root, &next, &rules)?;
-            }
-            let next = remove_preference(&waiting, id);
-            write_pending(&mut state.store, &root, &next, &waiting)?;
-            drop(state);
-            return self.preferences();
-        }
-        let source = read_file(&root);
-        if !preferences(&source)
-            .iter()
-            .any(|p| p.id == id && p.proposed)
-        {
-            return Err(EngineError::NotFound(id.to_owned()));
-        }
-        let next = if accept {
-            accept_preference(&source, id, scene)
-        } else {
-            remove_preference(&source, id)
+        let rule = match decide_waiting(&mut state.store, &root, (id, accept, scene))? {
+            Some(rule) => rule,
+            None => decide_filed(&mut state.store, &root, (id, accept, scene))?,
         };
-        write(&mut state.store, &root, &next, &source)?;
+        if !accept {
+            keep_declined(&mut state.store, &root, &rule, &(self.now)())?;
+        }
         drop(state);
         self.preferences()
     }

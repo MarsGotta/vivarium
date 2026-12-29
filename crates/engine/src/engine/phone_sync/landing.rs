@@ -2,6 +2,7 @@
 //! typing, nothing is written over other bytes than the ones the sync read, and no file goes beside another of the same name but for
 //! case or accents. Each is asked again at the moment of writing, under the lock her own saves take.
 
+use crate::trouble_log::Heeded;
 use std::io;
 use std::path::Path;
 
@@ -16,7 +17,7 @@ use crate::sync::{LeftOut, Place, Spelling, relative, spelling};
 
 /// Why something was not done: a reason she is told, or what the disk said.
 #[derive(Debug)]
-pub(super) enum NotDone {
+pub(crate) enum NotDone {
     Waits(&'static str),
     Failed(io::Error),
 }
@@ -111,7 +112,7 @@ impl State {
     }
 
     /// Whether she has typed lately in `path`: what she typed may not be in the file.
-    fn typing_in(&self, path: &Path) -> bool {
+    pub(in crate::engine) fn typing_in(&self, path: &Path) -> bool {
         let document = self.space_open.as_ref().map(|open| open.at());
         self.store.typed_within(TYPING)
             && (self.has_open(path) || document.is_some_and(|open| below(open, path)))
@@ -174,7 +175,7 @@ impl State {
 
 impl Engine {
     /// Whether she has typed lately in `path`: what she typed may not be in the file.
-    pub(super) fn typing_in(&self, space: &Directory, path: &str) -> bool {
+    pub(in crate::engine) fn typing_in(&self, space: &Directory, path: &str) -> bool {
         lock(&self.state).typing_in(&space.path().join(path))
     }
 
@@ -206,7 +207,8 @@ impl Engine {
         let space = self.root().and_then(|root| Ok(Directory::open(&root)?));
         let Ok(space) = space else { return };
         for (from, to) in moves.into_values().flatten() {
-            drop(self.take_to(&space, &from, &to));
+            self.take_to(&space, &from, &to)
+                .noted("sync", "file-not-moved");
         }
     }
 
@@ -257,6 +259,7 @@ impl Engine {
     ) -> Result<(), WriteError> {
         let relative = relative(path).ok_or(WriteError::Changed)?;
         self.version(Moment::Now);
+        self.keep_before_arrival(space.path(), std::iter::once((path, bytes)));
         let mut state = lock(&self.state);
         state.store.write_in(space, &relative, bytes, before)?;
         self.tell_the_editor(&mut state, &space.path().join(relative), bytes);
@@ -331,7 +334,7 @@ impl Engine {
 
     /// Finishes or undoes what a save or a move of files was doing when the app stopped, in every work, so that no file is missing
     /// from its place when the sync looks.
-    pub(super) fn settle_files(&self, space: &Directory) {
+    pub(in crate::engine) fn settle_files(&self, space: &Directory) {
         let mut state = lock(&self.state);
         for (name, is_dir) in space.entries(Path::new("")).unwrap_or_default() {
             let path = space.path().join(&name);
@@ -342,9 +345,12 @@ impl Engine {
                 continue;
             };
             let _files = review::lock_at(&work);
-            let _ = store::recover_branch_move(&work);
+            store::recover_branch_move(&work).noted("work", "branch-move-recovery");
             store::restore_interrupted_saves(&path);
-            let _ = state.store.recover_root_move(&work);
+            state
+                .store
+                .recover_root_move(&work)
+                .noted("work", "root-move-recovery");
         }
         store::drop_space_second_names(space.path());
     }
@@ -369,7 +375,7 @@ fn bring_notes_of(
 /// references to it, and the editor that has it open.
 pub(in crate::engine) fn follow_part(state: &mut State, space: &Directory, from: &str, to: &str) {
     let _ = bring_notes_of(&mut state.store, space, from, to);
-    let _ = carry_references(&mut state.store, space, from, to);
+    carry_references(&mut state.store, space, from, to).noted("sync", "references-not-carried");
     state.go_with_the_open_part(space, from, to);
 }
 

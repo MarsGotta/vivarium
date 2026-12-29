@@ -55,9 +55,6 @@
     @if (chosenEdge(); as placed) {
       <vv-map-edge [workId]="workId()" [edge]="placed" [candidates]="roots()" [types]="view()?.types ?? []" [revision]="revision()"
         (closed)="closeEdge()" (changed)="refresh()" (openRoot)="go($event)" (accept)="acceptSuggestion($event)" />
-    } @else if (linkEnds(); as ends) {
-      <vv-map-link [from]="ends.from" [to]="ends.to" [candidates]="roots()" [types]="view()?.types ?? []"
-        [busy]="linkBusy()" [failed]="linkFailed()" (saved)="saveLink($event)" (cancelled)="cancelLink()" />
     } @else if (knowledgeRoot(); as target) {
       <vv-map-knowledge [workId]="workId()" [rootId]="target.id" [name]="target.name" (chosen)="showChapter($event)" (closed)="knowledgeRoot.set(null)" />
     } @else if (moreShown(); as list) {
@@ -87,3 +84,4 @@
     }
   </div>
 </ng-template>
+<vv-map-link [ends]="linking()" (connected)="refresh()" (closed)="linking.set(null)" />

@@ -34,7 +34,10 @@ const mode = (name, entry) => async ({ browser }) => {
   await eventually(() => browser.execute((at, wanted) => [...document.querySelectorAll(`${at} [aria-current="page"]`)].some((item) => item.textContent.trim().startsWith(wanted)), NAV, entry), Boolean, { message: `${entry} marked` });
 };
 
+/** The boards copied here are from before E167: they draw «Vistas» as a heading of Raíces; it is now a line of the Árbol that folds. */
+const but = { Vistas: 'a line that folds since E167' };
+
 boards('shell-6 · the modes Raíces and Cuaderno of the sidebar', withRoots, [
-  { go: mode('Raíces', 'Nora Vance'), board: 'Raiz', within: NAV, drawnWithin: DRAWN, least: 20 },
-  { go: mode('Cuaderno', 'Decisiones'), board: 'Decisiones', within: NAV, drawnWithin: DRAWN, least: 12 },
+  { go: mode('Raíces', 'Nora Vance'), board: 'Raiz', within: NAV, drawnWithin: DRAWN, least: 20, but },
+  { go: mode('Cuaderno', 'Decisiones'), board: 'Decisiones', within: NAV, drawnWithin: DRAWN, least: 12, but },
 ]);

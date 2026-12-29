@@ -1,0 +1,23 @@
+@if (since(); as told) {
+  <section class="since" [attr.aria-label]="told.published">
+    <strong>{{ told.published }}</strong>
+    <span>{{ told.changed }}</span>
+    <span class="vv-meta">{{ told.names }}</span>
+    @if (changes(); as texts) {
+      @for (text of texts; track text.id) {
+        <article [attr.aria-label]="text.name">
+          <strong>{{ text.name }}</strong>
+          @if (text.passages; as passages) {
+            <vv-outside-passages [passages]="passages" />
+          } @else {
+            <p class="vv-meta">{{ notKept }}</p>
+          }
+        </article>
+      }
+    }
+    <div class="actions">
+      <ki-button variant="tertiary" size="sm" [attr.aria-expanded]="changes() !== null" (click)="see()">{{ changes() ? reading.hideChanges : copy.seeChanges }}</ki-button>
+      <ki-button variant="secondary" size="sm" (click)="again()">{{ copy.again }}</ki-button>
+    </div>
+  </section>
+}

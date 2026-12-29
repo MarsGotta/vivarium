@@ -137,12 +137,12 @@ function draw(root: HTMLElement, note: NoteShown, held: Held, post: Post): void 
   root.style.setProperty('--vv-scale', String(note.scale));
   const talk = note.places.some((place) => place.speaker !== null);
   root.classList.toggle('vv-talk', talk);
-  held.title = titleField(root, note, post, () => held.editors[0]?.focus());
+  held.title = note.bare ? null : titleField(root, note, post, () => held.editors[0]?.focus());
   held.failure = element('div', 'vv-failed', root);
   held.failure.hidden = true;
   note.places.forEach((_, at) => held.editors.push(editorFor(placeBox(root, note.places[at]!), note, at, held, post)));
-  grow(held.title);
-  if (note.startTitle) held.title.focus();
+  if (held.title) grow(held.title);
+  if (note.startTitle) held.title?.focus();
 }
 
 function tell(box: HTMLElement | null, failure: NoteFailure | null, post: Post): void {

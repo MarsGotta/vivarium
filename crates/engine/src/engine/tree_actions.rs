@@ -120,6 +120,18 @@ impl Engine {
             let _files = store::review::lock_at(&directory)?;
             crate::work_types::save(&mut state.store, &directory, self.kit_for(&work), info)?
         };
+        let gender = match info.gender {
+            crate::payload::Gender::Masculine => "masculine",
+            crate::payload::Gender::Feminine => "feminine",
+        };
+        let level = crate::templates::SpeciesLevel {
+            id: id.clone(),
+            singular: info.label.trim().to_owned(),
+            plural: info.plural.trim().to_owned(),
+            gender: gender.to_owned(),
+            numbered: info.numbering != crate::payload::NumberingMode::None,
+        };
+        self.keep_level(work_id, &id, Some(level))?;
         self.reserve_work(work_id);
         Ok((id, self.work_types(work_id)?))
     }
@@ -140,6 +152,13 @@ impl Engine {
             let directory = store::Directory::open(&work)?;
             let _files = store::review::lock_at(&directory)?;
             crate::work_types::remove(&mut state.store, &directory, self.kit_for(&work), type_id)?;
+        }
+        if self
+            .kit_for(&self.work(work_id)?)
+            .node_type(type_id)
+            .is_none()
+        {
+            self.keep_level(work_id, type_id, None)?;
         }
         self.reserve_work(work_id);
         self.work_types(work_id)
@@ -183,17 +202,19 @@ impl Engine {
     /// If the branch or something it holds is published, the space keeps no versions, files changed
     /// outside Vivarium, or the store cannot complete it. Nothing is deleted then.
     pub fn delete_branch(&self, work_id: &str, branch_id: &str) -> Result<TreeEdit, EngineError> {
-        self.keep_copies_of(work_id, branch_id)?;
+        let taken = self.keep_copies_of(work_id, branch_id)?;
+        let gone = self.called(work_id, &taken)?;
         let edit = self.edit_tree(work_id, |store, directory, kit, open| {
             tree::delete(store, directory, kit, branch_id, open)
         })?;
+        self.forget_branches(work_id, &gone)?;
         self.version(Moment::Now);
         Ok(edit)
     }
 
     /// Puts what a deletion takes in a version before anything is deleted.
-    fn keep_copies_of(&self, work_id: &str, branch_id: &str) -> Result<(), EngineError> {
-        {
+    fn keep_copies_of(&self, work_id: &str, branch_id: &str) -> Result<Vec<PathBuf>, EngineError> {
+        let files = {
             let mut state = lock(&self.state);
             let work = state.work(work_id)?;
             let directory = store::Directory::open(&work)?;
@@ -212,12 +233,13 @@ impl Engine {
                 ));
             }
             state.store.keep_copies(&directory, &taken.files);
-        }
+            taken.files.iter().map(|(path, _)| path.clone()).collect()
+        };
         match self.version(Moment::Now) {
             Outcome::Failed => Err(EngineError::SaveFailed(
                 "a copy could not be put in the history".to_owned(),
             )),
-            _ => Ok(()),
+            _ => Ok(files),
         }
     }
 

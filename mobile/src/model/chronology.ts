@@ -1,6 +1,7 @@
 // The chronology as the phone and the tablet list it (P17): the episodes by the day they are dated, each with the parts it holds
 // and the threads it plants; or the parts in the order they are told.
 import type { Timeline, TimelinePart } from '@engine/bindings';
+import { scaleMarks } from '@ui/rules/time-scale';
 import { dayNumber, partShort } from '@ui/rules/timeline-days';
 import { fill } from '@ui/copy/es';
 
@@ -110,4 +111,22 @@ export function tellingGroups(timeline: Timeline): TellingGroup[] {
     else groups.push({ key: `${index}`, label, chips: [chipOf(part)] });
   });
   return groups;
+}
+
+export interface DatedEvent {
+  readonly key: string;
+  /** How it reads at the scale the dates ask for: «1920», «marzo». */
+  readonly mark: string;
+  readonly name: string;
+  /** Said as «about»: drawn with soft edges (E162). */
+  readonly soft: boolean;
+}
+
+/** The events whose words are a date, in story order: each mark is written only where it changes, as the Mac's axis does. */
+export function datedEvents(timeline: Timeline): DatedEvent[] {
+  const changes = scaleMarks(timeline.events, timeline.scale);
+  return timeline.events.flatMap((event) => {
+    const read = timeline.scale ? event.marks?.[timeline.scale] : null;
+    return read ? [{ key: event.root.id, mark: changes.get(event.root.id) ?? '', name: event.root.name, soft: event.soft }] : [];
+  });
 }

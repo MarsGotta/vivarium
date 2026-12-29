@@ -10,6 +10,7 @@ import { LowSheet } from '../shell/touch-detail';
 import { usePalette, withAlpha } from '../theme/palette';
 import { Icon } from './Icon';
 import { IconButton, prose } from './kit';
+import { titleCap } from './title-cap';
 
 /** Whether this window has the iPad's shape, where the detail is a column and not a sheet. */
 export function useWide(): boolean {
@@ -27,9 +28,9 @@ export function BoardDetail({ over, title, onClose, testID, children }: { over?:
   const { height } = useWindowDimensions();
   const head = (
     <View style={{ flex: 1 }}>
-      {over ? <Text style={{ fontSize: 13, lineHeight: 18, color: p.ink3 }}>{over}</Text> : null}
+      {over ? <Text maxFontSizeMultiplier={1.4} style={{ fontSize: 13, lineHeight: 18, color: p.ink3 }}>{over}</Text> : null}
       {title ? (
-        <Text accessibilityRole="header" style={{ fontSize: 19, lineHeight: 26, fontWeight: '600', color: p.ink }}>
+        <Text accessibilityRole="header" maxFontSizeMultiplier={titleCap(19)} style={{ fontSize: 19, lineHeight: 26, fontWeight: '600', color: p.ink }}>
           {title}
         </Text>
       ) : null}
@@ -62,8 +63,8 @@ export function Fact({ name, value }: { name: string; value: string }) {
   const p = usePalette();
   return (
     <View style={{ flexDirection: 'row', gap: 12, paddingVertical: 11, borderTopWidth: 1, borderTopColor: p.line }}>
-      <Text style={{ width: 96, fontSize: 15, lineHeight: 21, color: p.ink3 }}>{name}</Text>
-      <Text style={{ flex: 1, fontSize: 15, lineHeight: 21, color: p.ink }}>{value}</Text>
+      <Text maxFontSizeMultiplier={1.4} style={{ minWidth: 96, fontSize: 15, lineHeight: 21, color: p.ink3 }}>{name}</Text>
+      <Text maxFontSizeMultiplier={1.4} style={{ flex: 1, fontSize: 15, lineHeight: 21, color: p.ink }}>{value}</Text>
     </View>
   );
 }

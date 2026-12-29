@@ -23,7 +23,7 @@
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  padding-bottom: var(--vv-s5);
+  padding-bottom: 56px;
 }
 
 .reader > .note { flex: none; }
@@ -62,6 +62,12 @@ p { margin: 0; }
 
 .row.focus { background: var(--vv-selected); }
 
+/* What can be done with the chosen line floats under its words, over what follows (Material). */
+.row.open { position: relative; content-visibility: visible; z-index: 2; }
+.over { position: absolute; top: calc(100% - 4px); left: calc(min(calc(120px * var(--vv-text-scale, 1)), max(120px, 35%)) + var(--vv-s4)); right: 0; }
+.over.material { left: calc(71px * var(--vv-text-scale, 1) + var(--vv-s4)); }
+.over.plain { left: 0; }
+
 .line {
   display: grid;
   grid-template-columns: min(calc(120px * var(--vv-text-scale, 1)), max(120px, 35%)) minmax(0, 1fr) calc(56px * var(--vv-text-scale, 1));
@@ -70,31 +76,8 @@ p { margin: 0; }
   padding: 7px 0;
 }
 
-.who {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font-size: var(--vv-text-sm);
-  font-weight: 600;
-  color: var(--vv-ink);
-}
 
-.who.unknown {
-  height: calc(22px * var(--vv-text-scale, 1));
-  padding: 0 var(--vv-s2);
-  border: 1px dashed var(--vv-line-2);
-  border-radius: 999px;
-  background: transparent;
-  font: inherit;
-  font-size: var(--vv-text-xs);
-  font-weight: 400;
-  color: var(--vv-ink-3);
-  cursor: pointer;
-}
 
-.who.unknown:hover { color: var(--vv-ink-2); border-color: var(--vv-ink-4); }
 
 .said {
   min-width: 0;
@@ -135,26 +118,15 @@ p { margin: 0; }
 .row:hover .anchor,
 .row:focus-within .anchor { visibility: hidden; }
 
-.proposal,
-.editor {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--vv-s2);
-  margin: 0 0 var(--vv-s2) 136px;
-}
 
-.who[data-ini]::before {
-  content: attr(data-ini);
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--vv-moss-tint);
-  color: var(--vv-moss-ink);
-  font-size: 9px;
-  font-weight: 600;
-}
+
+/* In the material the names take a narrow column, with no avatar (Material). */
+.line.material { grid-template-columns: calc(71px * var(--vv-text-scale, 1)) minmax(0, 1fr) calc(56px * var(--vv-text-scale, 1)); padding: 10px 0 9px; }
+.pages { flex: none; margin-bottom: var(--vv-s3); }
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* A page or a document is read as text: no column for who speaks. */
+.line.plain { grid-template-columns: minmax(0, 1fr) calc(56px * var(--vv-text-scale, 1)); }
+.line:focus-visible { outline: 2px solid var(--vv-moss); outline-offset: -2px; }
+.said.under { text-decoration: underline; text-decoration-color: var(--vv-moss); text-underline-offset: 3px; }
+.said.picked { background: var(--vv-moss-wash); }

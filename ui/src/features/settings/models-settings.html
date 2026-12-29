@@ -11,18 +11,28 @@
           <div class="about">
             <span class="name">{{ tasks.tasks[route.task] }}</span>
             <span class="vv-meta">{{ tasks.taskHints[route.task] }}</span>
+            @if (route.away && route.task === 'consistency') {
+              <span class="vv-meta" role="status">{{ copy.codexAway }}</span>
+            }
           </div>
           <ki-select size="sm" [label]="modelLabel(route.task)" [title]="modelLabel(route.task)" [value]="modelOf(route)"
             (change)="chooseModel(route, $event)">
             <ki-option [value]="byDefault">{{ defaultModel(route) }}</ki-option>
-            @for (option of options(route); track option) {
-              <ki-option [value]="option">{{ modelName(option) }}</ki-option>
+            @for (group of groups(route); track group.tool) {
+              <ki-option-group [label]="group.label">
+                @for (option of group.choices; track option.value) {
+                  @if (option.ruled) {
+                    <ki-divider />
+                  }
+                  <ki-option [value]="option.value">{{ option.label }}</ki-option>
+                }
+              </ki-option-group>
             }
           </ki-select>
           <ki-select size="sm" [label]="effortLabel(route.task)" [title]="effortLabel(route.task)" [value]="effortOf(route)"
-            (change)="chooseEffort(route, $event)">
+            [disabled]="!efforts(route).length" (change)="chooseEffort(route, $event)">
             <ki-option [value]="byDefault">{{ defaultEffort(route) }}</ki-option>
-            @for (option of efforts; track option) {
+            @for (option of efforts(route); track option) {
               <ki-option [value]="option">{{ tasks.efforts[option] }}</ki-option>
             }
           </ki-select>

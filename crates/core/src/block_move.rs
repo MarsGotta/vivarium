@@ -35,11 +35,8 @@ impl Document {
             }
             gone.push(at);
         }
-        gone.sort_unstable();
-        let texts = gone
-            .iter()
-            .map(|&at| self.text_of(&self.blocks()[at]).to_owned())
-            .collect();
+        let gone = self.with_their_marks(gone);
+        let texts = self.pieces_of(&gone);
         let mut source = self.source().to_owned();
         // Neighbours that leave together go as one piece: each cut is made from the end of the file, so it never moves
         // the bytes a later cut names.
@@ -47,6 +44,35 @@ impl Document {
             source.replace_range(self.leaving(run), "");
         }
         Ok((source, texts))
+    }
+
+    /// The blocks that leave, each with the line that says its mark, in the order of the file.
+    fn with_their_marks(&self, mut gone: Vec<usize>) -> Vec<usize> {
+        let marks: Vec<usize> = gone
+            .iter()
+            .filter_map(|&at| at.checked_sub(1))
+            .filter(|&before| self.mark_line(&self.blocks()[before]).is_some())
+            .collect();
+        gone.extend(marks);
+        gone.sort_unstable();
+        gone.dedup();
+        gone
+    }
+
+    /// The text of each block that leaves; a mark and its block are one piece.
+    fn pieces_of(&self, gone: &[usize]) -> Vec<String> {
+        let mut pieces = Vec::new();
+        let mut mark = String::new();
+        for &at in gone {
+            let block = &self.blocks()[at];
+            let text = self.text_of(block);
+            if self.mark_line(block).is_some() {
+                mark = format!("{text}{}", self.eol());
+            } else {
+                pieces.push(format!("{}{text}", std::mem::take(&mut mark)));
+            }
+        }
+        pieces
     }
 
     /// The bytes that go with a run of neighbouring blocks: the run and the blank line that follows it, or, for the last
@@ -173,6 +199,16 @@ mod tests {
             target.with_blocks_appended(&["Uno.".to_owned()]),
             "---\ntype: Branch\n---\nUno.\n"
         );
+    }
+
+    #[test]
+    fn e155_a_mark_leaves_with_its_block() -> Result<(), EditError> {
+        let source = "Uno.\n\n<!-- vivarium: only-me -->\nDos.\n\nTres.\n";
+        let document = Document::parse(source.to_owned());
+        let (left, moved) = document.without_blocks(&ids(&document, &["Dos."]))?;
+        assert_eq!(left, "Uno.\n\nTres.\n");
+        assert_eq!(moved, ["<!-- vivarium: only-me -->\nDos."]);
+        Ok(())
     }
 
     #[test]

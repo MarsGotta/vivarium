@@ -1,6 +1,5 @@
 // Raíces: the list of the roots of the open work, as the Mac's navigator groups them, drawn by the iPhone's tab and the iPad's sidebar.
-import { es } from '../../../ui/src/copy/es';
-import type { CanonDocument, RootCatalogue, RootSummary, WorkView } from '@engine/bindings';
+import type { RootCatalogue, RootSummary } from '@engine/bindings';
 import { openByDefault, rootGroups } from '@ui/rules/roots';
 import { fill } from '@ui/copy/es';
 
@@ -27,13 +26,16 @@ export interface TypeRow {
   readonly label: string;
   readonly icon: string;
   readonly count: number;
+  /** All of them, and then as the Mac groups them: those in no group, and each group, also one with nothing in it yet. */
   readonly roots: readonly RootLine[];
+  readonly loose: readonly RootLine[];
+  readonly groups: readonly { readonly id: string; readonly name: string; readonly roots: readonly RootLine[] }[];
   /** Opened in the sidebar the first time: the people and the ties between them. */
   readonly open: boolean;
 }
 
 export interface ViewRow {
-  readonly id: 'map' | 'chronology' | 'knows' | 'canon';
+  readonly id: 'map';
   readonly label: string;
   readonly icon: string;
   readonly meta: string | null;
@@ -44,39 +46,28 @@ export interface RootsListModel {
   readonly types: readonly TypeRow[];
 }
 
-/** «8 episodios» for a canon that is transcripts of a series, «3 documentos» for any other. */
-export function canonCount(documents: readonly CanonDocument[]): string | null {
-  if (documents.length === 0) return null;
-  const coded = documents.every((document) => /^\s*[ts]\d{1,2}\s*[ex]\d{1,3}\s*$/iu.test(document.title));
-  const noun = coded ? ['episodio', 'episodios'] : ['documento', 'documentos'];
-  return `${documents.length} ${documents.length === 1 ? noun[0] : noun[1]}`;
-}
-
-export function rootsList(catalogue: RootCatalogue, view: WorkView | undefined, canon: readonly CanonDocument[], query = ''): RootsListModel {
+export function rootsList(catalogue: RootCatalogue, query = ''): RootsListModel {
   const rows = rootGroups(catalogue, query, words.other, null);
   const icons = new Map(catalogue.types.map((type) => [type.id, type.icon]));
   const opened = openByDefault(rows);
   const types = rows.map<TypeRow>((row) => {
+    const line = (root: RootSummary): RootLine => ({ id: root.id, name: root.name, icon: icons.get(root.typeId) ?? row.icon });
     const own = [...row.roots, ...row.groups.flatMap((group) => group.roots)];
     return {
       id: row.id,
       label: row.label,
       icon: BOARD_ICONS[row.id] ?? row.icon,
       count: own.length,
-      roots: own.map((root: RootSummary) => ({ id: root.id, name: root.name, icon: icons.get(root.typeId) ?? row.icon })),
+      roots: own.map(line),
+      loose: row.roots.map(line),
+      groups: row.groups.map((group) => ({ id: group.id, name: group.name, roots: group.roots.map(line) })),
       open: opened.has(row.id),
     };
   });
   const searching = query.trim() !== '';
   return {
-    views: searching
-      ? []
-      : [
-          { id: 'map', label: words.mapTitle, icon: 'waypoints', meta: null },
-          ...(view?.storyTime ? [{ id: 'chronology' as const, label: words.chronologyTitle, icon: 'calendar-range', meta: null }] : []),
-          { id: 'knows', label: es.whoKnows.title, icon: 'key-round', meta: null },
-          { id: 'canon', label: words.canonTitle, icon: 'tv', meta: canonCount(canon) },
-        ],
+    // The map alone: the other views stand in the Árbol, under «Vistas».
+    views: searching ? [] : [{ id: 'map', label: words.mapTitle, icon: 'waypoints', meta: null }],
     types,
   };
 }

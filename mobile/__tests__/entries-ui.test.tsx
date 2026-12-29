@@ -15,6 +15,7 @@ import mentions from './payloads/roots/root-mentions.json';
 import relations from './payloads/roots/root-relations.json';
 import views from './payloads/roots/root-views.json';
 import rootsJson from './payloads/roots/roots.json';
+import pages from './payloads/roots/pages.json';
 import voice from './payloads/voice.json';
 
 const PART = 'branches/ep4-the-storm/ch-07-iris/part-1.md';
@@ -34,10 +35,15 @@ const mockReads = {
   rootRelations: (_: string, id: string) => JSON.stringify((relations as Record<string, unknown>)[id] ?? []),
   relationScenes: () => JSON.stringify({ members: [], scenes: 0, groups: [] }),
   rootMentions: (_: string, id: string) => JSON.stringify((mentions as Record<string, unknown>)[id]),
+  rootProperties: () => JSON.stringify(pages.properties),
+  rootPage: () => JSON.stringify(pages.page),
+  usedProperties: () => JSON.stringify(pages.used),
+  templates: () => JSON.stringify(pages.templates),
   workMap: () => JSON.stringify(mapAll),
   canonDocuments: () => JSON.stringify(canonDocs),
   canonDocument: (_: string, id: string) => JSON.stringify((canonViews as Record<string, unknown>)[id]),
   canonSearch: () => JSON.stringify({ hits: [], total: 0 }),
+  workViews: () => JSON.stringify({ shown: ['material'], materialName: 'Canon', materialCount: null, open: false, news: null }),
 };
 const mockSpace = {
   space: mockReads,
@@ -46,6 +52,8 @@ const mockSpace = {
   reload: jest.fn(),
 };
 
+jest.mock('expo-file-system', () => require('../jest/files-fake').files);
+jest.mock('react-native-webview', () => ({ WebView: (props: Record<string, unknown>) => require('react').createElement('WebViewShown', props) }));
 jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: jest.fn(), back: jest.fn(), canGoBack: () => true }, useLocalSearchParams: () => mockParams }));
 jest.mock('../src/lib/ai-context', () => ({
   useAi: () => ({ standing: mockStanding, queue: mockQueue, client: mockClient, refresh: jest.fn(), flush: jest.fn(), onSent: () => () => undefined }),
@@ -190,9 +198,10 @@ describe('A root’s page · «Preguntar sobre esta raíz»', () => {
   it('opens the chat from the iPhone’s «Más», hung on the part she last wrote', () => {
     mockParams = { work: 'tidewater', root: NORA };
     const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation((options, choose) => {
-      expect(options.options[0]).toBe('Preguntar a la IA sobre Nora');
+      // The order of the ⋯ of the board MovilRaices (P6): the AI is its fourth action.
+      expect(options.options[3]).toBe('Preguntar a la IA sobre Nora');
       expect(options.disabledButtonIndices).toEqual([]);
-      choose(0);
+      choose(3);
     });
     const tree = draw(<RootPage />);
     expect(tree.root.findAll((node) => String(node.type) === 'RootChatShown')).toHaveLength(0);
@@ -202,13 +211,14 @@ describe('A root’s page · «Preguntar sobre esta raíz»', () => {
     sheet.mockRestore();
   });
 
-  it('opens the chat as the iPad’s column from its bar', () => {
+  it('opens the chat as the iPad’s column from the ⋯, the only action after Métricas (iPadRaiz)', () => {
     mockWidth = 1180;
     mockParams = { work: 'tidewater', root: NORA };
+    const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation((_, choose) => choose(3));
     const tree = draw(<RootPage />);
-    const ask = byId(tree, 'bar-ask')[0];
-    expect(disabled(ask)).toBe(false);
-    act(() => ask?.props.onPress());
+    expect(byId(tree, 'bar-ask')).toHaveLength(0);
+    act(() => byId(tree, 'root-more')[0]?.props.onPress());
     expect(tree.root.findAll((node) => String(node.type) === 'RootChatShown')[0]?.props).toMatchObject({ part: PART, wide: true });
+    sheet.mockRestore();
   });
 });

@@ -62,6 +62,10 @@ pub struct ChatRootProposal {
     pub conversation_id: String,
     /// The proposal as the chat shows it.
     pub proposal: ChatProposal,
+    /// The part the question was about, or none when it was about the whole work.
+    pub part: Option<String>,
+    /// The AI that proposed it, as its answer names it.
+    pub by: String,
     /// Whether the part it comes from is not published, so what it adds will be a draft.
     pub draft: bool,
 }

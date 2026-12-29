@@ -1,7 +1,7 @@
 //! What the author is told of what other programs do to the open work, against a real folder with versions.
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
@@ -83,6 +83,25 @@ fn told(run: &Run) -> Result<OutsideNotice, Box<dyn std::error::Error>> {
 fn nothing_told(run: &Run) {
     let notice = next(run, LONG_ENOUGH);
     assert!(notice.is_none(), "{notice:?}");
+}
+
+#[test]
+fn what_changes_as_the_work_opens_is_told_even_the_first_time() -> Test {
+    let run = started()?;
+    fs::create_dir_all(at(&run, "roots/characters"))?;
+    fs::write(at(&run, NORA), NORA_TEXT)?;
+    run.engine.open_space(run.space.path());
+    run.engine.open_work(WORK)?;
+    // Before the folder is looked at for the first time: what the author sees already says «azul».
+    fs::write(at(&run, NORA), NORA_TEXT.replace("azul", "gris"))?;
+    let notice = told(&run)?;
+    let changes: Vec<_> = notice
+        .files
+        .iter()
+        .map(|file| (file.id.as_str(), file.change))
+        .collect();
+    assert_eq!(changes, [(NORA, OutsideKind::Changed)]);
+    Ok(())
 }
 
 #[test]
@@ -265,6 +284,57 @@ fn what_vivarium_does_to_the_work_is_never_told() -> Test {
     engine.close_work();
     engine.open_work(WORK)?;
     nothing_told(&run);
+    Ok(())
+}
+
+#[test]
+fn a_root_deleted_right_after_another_program_changed_it_stays_deleted_in_the_history() -> Test {
+    let run = opened()?;
+    let gray = NORA_TEXT.replace("azul", "gris");
+    fs::write(at(&run, NORA), &gray)?;
+    // The change is seen, and not told yet: she deletes the root meanwhile.
+    std::thread::sleep(Duration::from_millis(1500));
+    let revision = run.engine.open_root(WORK, NORA)?.summary.revision;
+    run.engine.delete_root(WORK, NORA, &revision)?;
+    nothing_told(&run);
+    assert!(!at(&run, NORA).exists());
+    let held = git(
+        &run,
+        &["ls-tree", "-r", "--name-only", "HEAD", "tidewater/roots"],
+    )?;
+    assert_eq!(held, "", "the last version has it as it is now");
+    let deleted = run.engine.deleted_files(WORK)?;
+    assert_eq!(deleted.len(), 1, "{deleted:?}");
+    run.engine.restore_deleted(WORK, NORA)?;
+    assert_eq!(
+        fs::read_to_string(at(&run, NORA))?,
+        gray,
+        "with what the other program wrote"
+    );
+    Ok(())
+}
+
+#[test]
+fn what_she_saves_right_after_another_program_is_the_last_version() -> Test {
+    let run = opened()?;
+    let gray = NORA_TEXT.replace("azul", "gris");
+    fs::write(at(&run, NORA), &gray)?;
+    std::thread::sleep(Duration::from_millis(1500));
+    let green = gray.replace("gris", "verde");
+    let work = crate::store::Directory::open(&run.engine.work(WORK)?)?;
+    let base = crate::store::hash(gray.as_bytes());
+    lock(&run.engine.state)
+        .store
+        .write_inside(&work, Path::new(NORA), green.as_bytes(), &base)
+        .map_err(super::refused)?;
+    let _ = next(&run, LONG_ENOUGH);
+    let last = git(&run, &["show", &format!("HEAD:{WORK}/{NORA}")])?;
+    assert_eq!(last, green);
+    let subjects = git(&run, &["log", "--format=%s", "--", "tidewater/roots"])?;
+    assert!(
+        subjects.contains("Cambio hecho fuera de Vivarium"),
+        "{subjects}"
+    );
     Ok(())
 }
 

@@ -1,6 +1,7 @@
 //! Checked multi-file changes to branch order. The journal keeps every original
 //! recoverable until every replacement has been installed.
 
+use crate::trouble_log::Heeded;
 use std::fs::{File, Permissions};
 use std::io;
 use std::os::fd::{AsFd, BorrowedFd};
@@ -110,11 +111,11 @@ fn transact(work: &Directory, changes: &[Change]) -> Result<(), WriteError> {
         .and_then(|()| move_if_absent(dir, pending, complete).map_err(failed));
     if result.is_err() {
         // If recovery itself fails, the pending journal is available when the work is reopened.
-        let _ = recover_journal(work, &meta, pending, false);
+        recover_journal(work, &meta, pending, false).noted("work", "reorder-recovery");
         return result;
     }
     let _ = meta.sync_all();
-    let _ = recover_journal(work, &meta, complete, true);
+    recover_journal(work, &meta, complete, true).noted("work", "reorder-recovery");
     Ok(())
 }
 
@@ -355,18 +356,22 @@ fn is_conversation(path: &Path) -> bool {
         })
 }
 
-/// Whether a path is an entry of the Cuaderno or a note of the archive: a Markdown file under `notebook/` or `archive/`, nothing hidden.
+/// Whether a path is an entry of the Cuaderno, a note of the archive, a template or a piece of material: a Markdown file under
+/// one of their folders, nothing hidden.
 fn is_kept_note(path: &Path) -> bool {
-    (path.starts_with("notebook") || path.starts_with("archive"))
+    ["notebook", "archive", "templates", "material"]
+        .iter()
+        .any(|folder| path.starts_with(folder))
         && path.extension().is_some_and(|extension| extension == "md")
         && path.components().all(|part| {
             matches!(part, std::path::Component::Normal(name) if !name.to_string_lossy().starts_with('.'))
         })
 }
 
-/// The work's `index.md`, a root, or one of the work's own documents: the Escaleta is rewritten with the branches it names.
+/// The work's `index.md` or `species.md`, a root, or one of the work's own documents: the Escaleta is rewritten with the branches it names.
 fn is_work_file(path: &Path) -> bool {
     path == Path::new("index.md")
+        || path == Path::new("species.md")
         || crate::roots::is_root_file(path)
         || path
             .to_str()
@@ -604,6 +609,25 @@ mod tests {
         assert_eq!(work.read(Path::new("elsewhere/a.md"))?, b"Original");
         assert!(work.read(Path::new("roots/b.md")).is_err());
         Ok(())
+    }
+
+    #[test]
+    fn templates_the_species_and_material_are_known_to_the_recovery() {
+        for yes in [
+            "species.md",
+            "templates/cancion.md",
+            "material/la-marea.md",
+            "material/la-marea.assets/p.jpg",
+        ] {
+            assert!(managed_path(Path::new(yes)), "{yes}");
+        }
+        for no in [
+            "templates/x.json",
+            "material/.hidden.md",
+            "notes/species.md",
+        ] {
+            assert!(!managed_path(Path::new(no)), "{no}");
+        }
     }
 
     #[test]

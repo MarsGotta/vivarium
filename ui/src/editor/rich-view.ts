@@ -98,5 +98,10 @@ export function richElement(block: RichBlock): HTMLElement {
       return tableNode(block);
     case 'code':
       return codeNode(block);
+    case 'verse': {
+      const stanza = element('p', ...runsNodes(block.runs));
+      stanza.className = 'vv-stanza';
+      return stanza;
+    }
   }
 }

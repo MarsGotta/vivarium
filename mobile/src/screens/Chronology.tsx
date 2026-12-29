@@ -9,14 +9,15 @@ import { es } from '@ui/copy/es';
 import { useEngine } from '../lib/use-fresh';
 import { useReads } from '../lib/use-roots';
 import { useSpace } from '../lib/space-context';
-import { rangeLine, storyBands, tellingGroups, type PartChip } from '../model/chronology';
-import { roots as copy } from '../model/copy';
+import { datedEvents, rangeLine, storyBands, tellingGroups, type DatedEvent, type PartChip } from '../model/chronology';
+import { roots as copy, tabs } from '../model/copy';
 import { shellFor } from '../model/layout';
 import { attempt, readTimeline } from '../model/roots-reads';
 import { WideBar } from '../shell/bar';
 import { NavBar, PhoneScreen } from '../shell/phone';
 import { Detail } from '../shell/wide';
 import { usePalette } from '../theme/palette';
+import { SeasonsBody, useSeasons } from './chronology-seasons';
 import { BarTitle, Seg } from '../ui/roots-kit';
 
 /** `.vv-st`: the form says the state: full when published, half when a draft. */
@@ -60,10 +61,27 @@ function Band({ label }: { label: string }) {
   return <Text style={{ marginTop: 14, marginBottom: 2, fontSize: 11, fontWeight: '600', letterSpacing: 0.44, textTransform: 'uppercase', color: p.moss }}>{label}</Text>;
 }
 
-function Body({ order, onOrder, timeline }: { order: 'story' | 'telling'; onOrder: (order: 'story' | 'telling') => void; timeline: ReturnType<typeof useTimeline> }) {
+/** An event dated by hand: its date at the scale of the axis, soft at the edges when it was said as «about». */
+function Dated({ event }: { event: DatedEvent }) {
   const p = usePalette();
   return (
+    <View testID={`dated-${event.name}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: p.line }}>
+      <Text style={{ width: 56, fontSize: 13, fontWeight: '600', color: p.ink2 }}>{event.mark}</Text>
+      <View style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, borderWidth: 1, borderStyle: event.soft ? 'dashed' : 'solid', borderColor: p.line2, backgroundColor: event.soft ? 'transparent' : p.raised }}>
+        <Text style={{ fontSize: 14, color: p.ink }}>{event.name}</Text>
+      </View>
+    </View>
+  );
+}
+
+function Body({ order, onOrder, timeline, work }: { order: 'story' | 'telling'; onOrder: (order: 'story' | 'telling') => void; timeline: ReturnType<typeof useTimeline>; work: string }) {
+  const p = usePalette();
+  // A work with no days of its own has no axis: its roots' months are drawn instead (LibreCrono).
+  const seasons = useSeasons(work, timeline?.supported === false);
+  if (seasons) return <SeasonsBody seasons={seasons} work={work} byReading={order === 'telling'} onByReading={(by) => onOrder(by ? 'telling' : 'story')} />;
+  return (
     <View testID="chronology-body">
+      <Text style={{ marginHorizontal: 4, marginBottom: 10, fontSize: 13, lineHeight: 18, color: p.ink3 }}>{copy.chronology.lead}</Text>
       <Seg
         options={[
           { id: 'story' as const, label: es.timeline.story },
@@ -77,7 +95,9 @@ function Body({ order, onOrder, timeline }: { order: 'story' | 'telling'; onOrde
       {!timeline ? (
         <Text style={{ marginTop: 20, color: p.ink3 }}>{copy.chronology.unsupported}</Text>
       ) : order === 'story' ? (
-        storyBands(timeline).map((band) => (
+        [
+          ...datedEvents(timeline).map((event) => <Dated key={`dated-${event.key}`} event={event} />),
+          ...storyBands(timeline).map((band) => (
           <View key={band.key}>
             <Band label={band.label} />
             <View style={{ flexDirection: 'row', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: p.line }}>
@@ -101,7 +121,8 @@ function Body({ order, onOrder, timeline }: { order: 'story' | 'telling'; onOrde
               </View>
             </View>
           </View>
-        ))
+          )),
+        ]
       ) : (
         tellingGroups(timeline).map((group) => (
           <View key={group.key}>
@@ -126,16 +147,25 @@ function useTimeline() {
   return useEngine(() => (reads && id ? attempt(() => readTimeline(reads, id)) : null), [reads, id]);
 }
 
+function useWorkId(): string {
+  const { current } = useSpace();
+  const { work } = useLocalSearchParams<{ work?: string }>();
+  return work ?? current?.id ?? '';
+}
+
 export function ChronologyScreen() {
   const { width } = useWindowDimensions();
   const timeline = useTimeline();
   const params = useLocalSearchParams<{ order?: string }>();
   const [order, setOrder] = useState<'story' | 'telling'>(params.order === 'telling' ? 'telling' : 'story');
-  const body = <Body order={order} onOrder={setOrder} timeline={timeline} />;
+  const work = useWorkId();
+  const body = <Body order={order} onOrder={setOrder} timeline={timeline} work={work} />;
   const p = usePalette();
+  // The months are cards on the grey of a grouped page (iPhoneLibreCrono, iPadLibreCrono); a story's axis stays on paper.
+  const grouped = timeline?.supported === false;
   if (shellFor(width) === 'sidebar') {
     return (
-      <Detail tone="paper" testID="cronologia">
+      <Detail tone={grouped ? 'window' : 'paper'} testID="cronologia">
         <WideBar title={copy.chronologyTitle}>
           {timeline ? <Text style={{ fontSize: 15, color: p.ink3 }}>{rangeLine(timeline) ?? ''}</Text> : null}
         </WideBar>
@@ -146,8 +176,8 @@ export function ChronologyScreen() {
     );
   }
   return (
-    <PhoneScreen testID="cronologia" paper>
-      <NavBar back={{ label: 'Raíces', onPress: () => router.back() }} title={<BarTitle>{copy.chronologyTitle}</BarTitle>} />
+    <PhoneScreen testID="cronologia" paper={!grouped}>
+      <NavBar back={{ label: tabs.ramas, onPress: () => router.back() }} title={<BarTitle>{copy.chronologyTitle}</BarTitle>} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16 }}>{body}</ScrollView>
     </PhoneScreen>
   );

@@ -7,13 +7,14 @@ use std::sync::Arc;
 
 use vivarium_core::{Document, Kit, MentionNames, ViewWords, zeed_parts};
 
-use super::{Engine, lock};
+use super::Engine;
 use crate::document_views::{DocumentView, generic_with_notes};
 use crate::error::EngineError;
 use crate::kit::{self, OutlineConfig};
 use crate::outline_view::{self, OutlineInput, OutlineMoveCheck, OutlineNaming};
 use crate::payload::{BranchMove, RootCatalogue};
-use crate::store::{self, Directory};
+use crate::store::Directory;
+use crate::templates::SpeciesEdit;
 use crate::{space, tree, work_types};
 
 /// What the outline's Vista is read with.
@@ -35,7 +36,7 @@ impl Engine {
     }
 
     /// Gives the work's outline a name of the author's own, or gives it back its kit's when `name` is empty: kept in
-    /// the work's settings file (`.vivarium/types.json`) through the store, beside the types she changed.
+    /// the work's `species.md`, where the settings of the tree are.
     ///
     /// # Errors
     /// When the work is not there, its kit has no outline, the name is too long, or the file cannot be written.
@@ -44,19 +45,17 @@ impl Engine {
         work_id: &str,
         name: Option<&str>,
     ) -> Result<OutlineNaming, EngineError> {
-        let mut state = lock(&self.state);
-        let work = state.work(work_id)?;
-        let directory = Directory::open(&work)?;
-        let _files = store::review::lock_at(&directory)?;
-        if naming(&work, &self.work_kit(&work)).is_none() {
-            return Err(EngineError::Invalid(
-                "the work's kit has no outline".to_owned(),
-            ));
+        let none = || EngineError::Invalid("the work's kit has no outline".to_owned());
+        let current = self.outline_naming(work_id)?.ok_or_else(none)?;
+        let name = work_types::outline_words(name)?.unwrap_or(current.kit_name);
+        if name != current.name {
+            let edit = SpeciesEdit {
+                outline_name: Some(name),
+                ..SpeciesEdit::default()
+            };
+            self.set_species(work_id, &edit)?;
         }
-        work_types::set_outline_name(&mut state.store, &directory, name)?;
-        drop(state);
-        naming(&work, &self.work_kit(&work))
-            .ok_or_else(|| EngineError::Invalid("the work's kit has no outline".to_owned()))
+        self.outline_naming(work_id)?.ok_or_else(none)
     }
 
     /// Whether moving a unit of the work as `action` says would break the story's chronology, from the days the text
@@ -79,7 +78,7 @@ impl Engine {
             return Err(not_there());
         };
         let words = kit::view_words(&kit);
-        let catalogue = crate::roots::catalogue(&work, self.root_types_for(&work))?;
+        let catalogue = crate::roots::catalogue(&work, &self.root_types_for(&work))?;
         let names = super::document_views::names_of(&catalogue);
         let document = outline_document(&work, |id, now| self.good_text(work_id, id, now));
         let input = input(&work, &kit, &config, &words, &names, &catalogue, None);

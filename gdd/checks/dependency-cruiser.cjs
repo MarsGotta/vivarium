@@ -24,6 +24,13 @@ module.exports = {
       to: { path: '(^|/)features/[^/]+/', pathNot: ['(^|/)features/$2/', '(^|/)features/[^/]+/index\\.ts$'] },
     },
     {
+      name: 'plain-copy-and-rules',
+      comment: 'The copy and the rules are read by the phone as they are: plain TypeScript, with nothing of Angular.',
+      severity: 'error',
+      from: { path: '^ui/src/(copy|rules)/' },
+      to: { path: '(^|/)@angular/' },
+    },
+    {
       name: 'no-unresolvable',
       comment: 'Every import resolves, so a boundary cannot hide behind a path the checker cannot follow.',
       severity: 'error',

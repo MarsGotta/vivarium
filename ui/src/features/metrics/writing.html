@@ -32,14 +32,29 @@
       </section>
 
       <div class="columns">
-        <section>
-          <h2>{{ copy.talkTitle }}</h2>
-          <p class="explain hint">{{ copy.talkHint }}</p>
-          <div class="talk" role="img" [attr.aria-label]="talkLabel()">
-            @for (bar of bars(); track bar.at) { <i [class.spoken]="bar.spoken"></i> }
-          </div>
-          <p class="explain"><b>{{ share() }}</b>{{ talk() }}</p>
-        </section>
+        @if (talks()) {
+          <section>
+            <h2>{{ copy.talkTitle }}</h2>
+            <p class="explain hint">{{ copy.talkHint }}</p>
+            <div class="talk" role="img" [attr.aria-label]="talkLabel()">
+              @for (bar of bars(); track bar.at) { <i [class.spoken]="bar.spoken"></i> }
+            </div>
+            <p class="explain"><b>{{ share() }}</b>{{ talk() }}</p>
+          </section>
+        } @else {
+          <section>
+            <h2>{{ copy.longTitle }}</h2>
+            <p class="explain hint">{{ copy.longHint }}</p>
+            @for (found of hard(); track found.block) {
+              <p class="explain hard">
+                <ki-button variant="quaternary" size="xs" (click)="go(found.block)">{{ found.name }}</ki-button>
+                <span class="vv-meta">{{ found.opening }}</span>
+              </p>
+            } @empty {
+              <span class="vv-meta">{{ copy.noLong }}</span>
+            }
+          </section>
+        }
         <section>
           <h2>{{ copy.repeatTitle }}</h2>
           <p class="explain hint">{{ copy.repeatHint }}</p>

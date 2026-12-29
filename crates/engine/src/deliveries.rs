@@ -130,12 +130,15 @@ pub(crate) fn reopened_on(source: &str) -> Option<String> {
 
 /// The files the moves write, each with the bytes it holds now. Nothing is written here.
 ///
+/// `approved_on` is the day a work that comes out together keeps of an approval; no other work has one.
+///
 /// # Errors
 /// When a part is not a publishable one of the work, is published, or a day is not a day.
 pub(crate) fn changed(
     work: &Directory,
     kit: &Kit,
     moves: &[DeliveryMove],
+    approved_on: Option<&str>,
 ) -> Result<Vec<Written>, EngineError> {
     let nodes = tree::scan_open(work, kit);
     moves
@@ -149,7 +152,13 @@ pub(crate) fn changed(
             let before = work.read(&path)?;
             let source = std::str::from_utf8(&before)
                 .map_err(|_| EngineError::Invalid("the file is not UTF-8 text".to_owned()))?;
-            let after = applied(source, &one.change, node.number)?;
+            let mut after = applied(source, &one.change, node.number)?;
+            if let (DeliveryChange::Approve, Some(day)) = (&one.change, approved_on) {
+                after = with_front_text(&after, crate::publication::APPROVED_ON, Some(day))
+                    .ok_or_else(|| {
+                        EngineError::Invalid("the branch front matter cannot be edited".to_owned())
+                    })?;
+            }
             Ok(Written {
                 path,
                 before: Some(before),

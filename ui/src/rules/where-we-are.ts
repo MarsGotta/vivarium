@@ -103,13 +103,22 @@ export function seasonMeta(season: Season): string | null {
 }
 
 /** «17 de 41 partes publicadas». */
-export function publishedLine(season: Season, unit: Unit): string {
-  return fill(copy.published, { published: String(season.published), total: String(season.total), adjective: fill(agree(copy.publishedAdjective, unit.gender), { plural: unit.plural }) });
+export function publishedLine(season: Season, unit: Unit, together = false): string {
+  const adjective = together ? copy.approvedAdjective : copy.publishedAdjective;
+  return fill(copy.published, { published: String(season.published), total: String(season.total), adjective: fill(agree(adjective, unit.gender), { plural: unit.plural }) });
 }
 
 /** «Partes publicadas», the progress bar's name. */
-export function progressLabel(unit: Unit): string {
-  return capital(fill(agree(copy.publishedAdjective, unit.gender), { plural: unit.plural }));
+export function progressLabel(unit: Unit, together = false): string {
+  const adjective = together ? copy.approvedAdjective : copy.publishedAdjective;
+  return capital(fill(agree(adjective, unit.gender), { plural: unit.plural }));
+}
+
+/** «3 temas aprobados», of this month. */
+export function monthLine(week: Week, unit: Unit): string {
+  const one = week.parts === 1;
+  const adjective = agree(copy.approved, unit.gender);
+  return fill(copy.monthValue, { parts: counted(week.parts, unit), adjective: one ? adjective : `${adjective}s` });
 }
 
 /** «8 partes en 5 días». */
@@ -166,8 +175,9 @@ export function stripState(day: StripDay): string {
 }
 
 /** «Desde el miércoles 9», with the month when the week started in another one. */
-export function sinceHeading(from: WhereDay, today: WhereDay): string {
+export function sinceHeading(from: WhereDay, today: WhereDay, together = false): string {
   const values = { weekday: es.when.weekdays[from.weekday] ?? '', day: String(from.day), month: month(from) };
+  if (together) return fill(copy.sinceFirst, values);
   return fill(from.month === today.month ? copy.since : copy.sinceMonth, values);
 }
 
@@ -212,7 +222,7 @@ function decidedMeta(item: Extract<SinceItem, { kind: 'decided' }>): string {
 }
 
 /** The week's lines, newest first, in words. */
-export function feedLines(items: readonly SinceItem[]): FeedLine[] {
+export function feedLines(items: readonly SinceItem[], unit: Unit = FALLBACK_UNIT, together = false): FeedLine[] {
   return items.map((item): FeedLine => {
     const date = `${item.day.day} ${shortMonth(item.day)}`;
     if (item.kind === 'decided') return { date, mark: 'decided', title: item.title, meta: decidedMeta(item), each: item.each.map(markdownLine) };
@@ -220,7 +230,8 @@ export function feedLines(items: readonly SinceItem[]): FeedLine[] {
       const name = item.branch.number ? `${item.branch.level.label} ${item.branch.number}` : item.branch.title ?? item.branch.level.label;
       return { date, mark: 'closed', title: fill(copy.completed, { name, closed: agree(copy.closed, item.branch.level.gender) }), meta: fill(copy.closedWith, { last: item.last }), each: [] };
     }
-    return { date, mark: 'published', title: listed(item.names), meta: publishedMeta(item), each: [] };
+    const meta = together ? agree(copy.approved, unit.gender) : publishedMeta(item);
+    return { date, mark: 'published', title: listed(item.names), meta, each: [] };
   });
 }
 
@@ -246,7 +257,7 @@ export function practiceWords(practice: string, part: TodayPart | null): string 
 /** «· tu nota al cerrar ayer». */
 export function noteWhen(note: CloseNote): string {
   const day = note.day;
-  const when = day.daysAgo === 0 ? es.when.today : day.daysAgo === 1 ? es.when.yesterday : fill(copy.noteDay, { day: String(day.day), month: month(day) });
+  const when = dayWords(day);
   return fill(copy.note, { when });
 }
 

@@ -47,21 +47,34 @@ function paragraph(runs: Run[]): Block {
   return { kind: 'paragraph', id: `vista-${Date.now().toString(36)}-${fresh}`, runs };
 }
 
+/** The words in bold the premise and the question start with: a story's, or those of a tree of another species. */
+function zeedLeads(title: string, narrative: boolean): { premise: string; question: string } {
+  return narrative
+    ? { premise: fill(es.zeedView.titleLead, { title }), question: es.zeedView.questionLead }
+    : { premise: es.freeZeed.premiseLead, question: es.freeZeed.takeawayLead };
+}
+
+/** The block a new person goes after, when the text already has one or a question. */
+function lastPerson(zeed: ZeedView): string | null | undefined {
+  return zeed.people.at(-1)?.blockId ?? zeed.question?.blockId;
+}
+
 /**
  * The paragraph «Añadir» opens in the Semilla, where it goes and what it starts with: the title's lead for the premise, the
  * question's lead for the question, nothing for a person, and the marker of a decision made today for a decision, which the
  * author writes before. What starts it is the kit's own words; the text is the author's.
  */
-export function zeedParagraph(part: ZeedPart, zeed: ZeedView, title: string): NewParagraph {
-  const copy = es.zeedView;
+export function zeedParagraph(part: ZeedPart, zeed: ZeedView, title: string, narrative = true): NewParagraph {
   const opening = zeed.premiseBlock ?? zeed.opening;
+  const lead = (text: string) => paragraph([run(text, true), run(' ')]);
+  const own = zeedLeads(title, narrative);
   switch (part) {
     case 'premise':
-      return { after: zeed.opening, start: paragraph([run(fill(copy.titleLead, { title }), true), run(' ')]) };
+      return { after: zeed.opening, start: lead(own.premise) };
     case 'question':
-      return { after: opening, start: paragraph([run(copy.questionLead, true), run(' ')]) };
+      return { after: opening, start: lead(own.question) };
     case 'person':
-      return { after: zeed.people.at(-1)?.blockId ?? zeed.question?.blockId ?? opening, start: paragraph([]) };
+      return { after: lastPerson(zeed) ?? opening, start: paragraph([]) };
     case 'decision':
       return { after: zeed.decisionsEnd, start: paragraph([run(` ${zeed.newDecision}`)]) };
   }

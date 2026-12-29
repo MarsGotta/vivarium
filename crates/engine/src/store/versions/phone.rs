@@ -6,6 +6,7 @@
 //! Commits are made of nothing but their trees, parents, messages and dates, so asking for the same sync twice makes the same
 //! commits: a request that was answered and lost is answered again without recording anything twice.
 
+use crate::trouble_log::Heeded;
 use std::collections::BTreeMap;
 use std::fs::File;
 use std::path::{Path, PathBuf};
@@ -56,6 +57,19 @@ pub(crate) struct Held {
 }
 
 impl Held {
+    pub(super) fn git(&self) -> &Git {
+        &self.git
+    }
+
+    pub(super) fn parts(self) -> (Git, IndexLock, Head) {
+        (self.git, self.lock, self.head)
+    }
+
+    /// The commit the history is at.
+    pub(crate) fn at(&self) -> Option<&str> {
+        self.head.oid.as_deref()
+    }
+
     /// The names the history has now that differ from one of `paths` only in case or accents.
     pub(crate) fn other_spellings(&self, paths: &[&str]) -> Vec<String> {
         let Some(head) = self.head.oid.as_deref().filter(|_| !paths.is_empty()) else {
@@ -94,7 +108,7 @@ pub(crate) fn recover(root: &Path) {
     let Ok(file) = File::open(&owner) else { return };
     // Whoever holds the index holds this file too.
     if flock(&file, FlockOperation::NonBlockingLockExclusive).is_ok() {
-        let _ = named::recover_index(&git, &owner, false);
+        named::recover_index(&git, &owner, false).noted("versions", "index-not-recovered");
     }
 }
 
@@ -281,10 +295,15 @@ struct Message<'a> {
     markers: &'a [String],
     date: Option<&'a str>,
     always: bool,
+    /// The device that made it, when it is not this one.
+    device: Option<&'a str>,
 }
 
 /// The files of a commit as git's staging takes them.
-fn saved_files<'a>(root: &Path, files: &'a [(String, Option<Bytes>)]) -> Vec<(&'a str, SavedFile)> {
+pub(super) fn saved_files<'a>(
+    root: &Path,
+    files: &'a [(String, Option<Bytes>)],
+) -> Vec<(&'a str, SavedFile)> {
     files
         .iter()
         .map(|(path, bytes)| {
@@ -297,13 +316,14 @@ fn saved_files<'a>(root: &Path, files: &'a [(String, Option<Bytes>)]) -> Vec<(&'
         .collect()
 }
 
-/// Records a commit of `tree` over `parents` under the Mac's own identity, and says its id.
-fn commit_tree(
+/// Records a commit of `tree` over `parents` under the Mac's own identity, and says its id. A connected space's commit says the
+/// device that made it: this one, or `device`.
+pub(super) fn commit_tree(
     git: &Git,
     tree: &str,
     parents: &[&str],
     messages: &[&str],
-    date: Option<&str>,
+    (date, device): (Option<&str>, Option<&str>),
 ) -> Option<String> {
     let who = identity(git, own_identity());
     let mut args = vec!["commit-tree", tree];
@@ -312,6 +332,10 @@ fn commit_tree(
     }
     for message in messages {
         args.extend(["-m", message]);
+    }
+    let trailer = crate::store::cloud::trailer(git.root(), device);
+    if let Some(trailer) = &trailer {
+        args.extend(["-m", trailer]);
     }
     let writing = Writing {
         identity: Some(&who),
@@ -334,6 +358,7 @@ fn commit_on(
         markers,
         date,
         always,
+        device,
     } = *message;
     let scratch = Scratch::new(git)?;
     let index = scratch.index();
@@ -352,7 +377,7 @@ fn commit_on(
     let tree = tree_of(git, &index)?;
     let mut messages = vec![subject];
     messages.extend(markers.iter().map(String::as_str));
-    commit_tree(git, &tree, parents, &messages, date).map(Some)
+    commit_tree(git, &tree, parents, &messages, (date, device)).map(Some)
 }
 
 /// The version of the phone's that `taken` describes, on top of `tip`.
@@ -361,6 +386,7 @@ fn commit_taken(
     root: &Path,
     tip: Option<&str>,
     taken: &Taken,
+    device: &str,
 ) -> Option<Option<String>> {
     let mut markers = vec![format!("Vivarium-Phone: {}", hash(taken.id.as_bytes()))];
     if taken.name.starts_with(super::chosen::PREFIX) {
@@ -377,6 +403,7 @@ fn commit_taken(
             markers: &markers,
             date: Some(&clock(taken.at)),
             always: true,
+            device: Some(device),
         },
     )
 }
@@ -405,6 +432,7 @@ fn commit_phone_state(
             )],
             date: None,
             always: false,
+            device: Some(intake.device),
         },
     )
 }
@@ -414,7 +442,7 @@ fn side_chain(git: &Git, root: &Path, intake: &Intake<'_>) -> Option<Option<Stri
     let mut tip: Option<String> = known(git, intake.base_commit);
     let mut chain_started = false;
     for taken in &intake.snapshots {
-        tip = commit_taken(git, root, tip.as_deref(), taken)?;
+        tip = commit_taken(git, root, tip.as_deref(), taken, intake.device)?;
         chain_started = true;
     }
     if let Some(next) = commit_phone_state(git, root, tip.as_deref(), intake)? {
@@ -476,7 +504,7 @@ fn record_merge(
     let tree = tree_of(git, &index)?;
     let subject = format!("Sincronizado con {}", intake.device);
     let marker = format!("Vivarium-Sync: {}", hash(intake.device.as_bytes()));
-    let id = commit_tree(git, &tree, &parents, &[&subject, &marker], None)?;
+    let id = commit_tree(git, &tree, &parents, &[&subject, &marker], (None, None))?;
     let published = Prepared {
         head,
         id,

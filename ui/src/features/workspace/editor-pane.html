@@ -21,7 +21,7 @@
               <vv-document-eyebrow [kind]="kind" />
             }
             <div class="title-row">
-              <vv-editable-title [hidden]="titleInText()" [text]="current.label" [value]="ownTitle()" [editable]="canRename()" [clearable]="true" [save]="renameTitle" />
+              <vv-editable-title [hidden]="titleInText()" [text]="narrative() ? current.label : ownTitle() || current.label" [value]="ownTitle()" [editable]="canRename()" [clearable]="true" [save]="renameTitle" />
               @if (actionsShown()) {
                 <vv-editor-actions class="actions" [canListen]="canStart()" [busy]="editorBusy()"
                   (listenRequested)="startListen(false)" (focusRequested)="focusRequested.emit()" />

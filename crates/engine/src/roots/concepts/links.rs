@@ -104,7 +104,7 @@ fn edit_front(
     let directory = Directory::open(work)?;
     let mut root = OpenRoot::read(work, owner)?;
     let id = root.id().to_owned();
-    let Some(changed) = edit(&directory, &id, root.source())? else {
+    let Some(changed) = edit(&directory, &id, &crate::roots::seen_file(root.source()))? else {
         return Ok(());
     };
     let base = root.revision().to_owned();
@@ -272,6 +272,40 @@ fn repair_cells(
     (front, changes)
 }
 
+/// The root's text with the links of its prose that led to `broken` led to `path`.
+fn repair_text(
+    source: &str,
+    broken: &str,
+    path: &str,
+    changes: &mut Vec<(String, String)>,
+) -> String {
+    let document = vivarium_core::Document::parse(source.to_owned());
+    match document.with_link_path_replaced(broken, path) {
+        Some(done) => {
+            changes.extend(done.changes);
+            done.source
+        }
+        None => source.to_owned(),
+    }
+}
+
+/// The header with the paths of its properties, connections and lists that led to `broken` led to `path`.
+fn repair_front(
+    front: &str,
+    types: &[RootType],
+    (broken, path): (&str, &str),
+    changes: &mut Vec<(String, String)>,
+) -> Result<String, EngineError> {
+    let moved = crate::roots::rebase_new(front, |value| (value == broken).then(|| path.to_owned()))
+        .ok_or_else(unreadable)?;
+    if moved != front {
+        changes.push((broken.to_owned(), path.to_owned()));
+    }
+    let (front, cells) = repair_cells(&moved, types, (broken, path));
+    changes.extend(cells);
+    Ok(front)
+}
+
 /// Points the links of `owner` that lead to the missing file `broken` at the root `new`, in its text and in the cells of its lists that
 /// hold files. Answers each destination as it was written and as it is now (or would be, when `apply` is false and nothing is written).
 ///
@@ -294,17 +328,10 @@ pub(crate) fn repair_link(
         ));
     }
     let path = destination(&id, broken, &target)?;
-    let mut source = root.source().to_owned();
     let mut changes = Vec::new();
-    if let Some(done) =
-        vivarium_core::Document::parse(source.clone()).with_link_path_replaced(broken, &path)
-    {
-        source = done.source;
-        changes.extend(done.changes);
-    }
+    let source = repair_text(root.source(), broken, &path, &mut changes);
     let parts = split(&source);
-    let (front, cells) = repair_cells(parts.front, types, (broken, &path));
-    changes.extend(cells);
+    let front = repair_front(parts.front, types, (broken, &path), &mut changes)?;
     if changes.is_empty() {
         return Err(not_found(broken));
     }

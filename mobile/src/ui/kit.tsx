@@ -1,16 +1,26 @@
 // The touch frame of the boards (`vivarium-movil.css`) as React Native pieces: grouped lists, rows, buttons, cards,
 // section titles and notes. Sizes and colours are the CSS's, read from the file and not guessed.
 import { Children, cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+
+import type { Font } from '@engine/bindings';
 
 import { PROSE_FONT, PROSE_FONT_ITALIC, PROSE_FONT_MEDIUM, PROSE_FONT_MEDIUM_ITALIC } from '../theme/vivarium-theme';
 import { usePalette, withAlpha, type Palette } from '../theme/palette';
 import { Icon } from './Icon';
+import { ByFirstLine } from './first-line';
 
-export const prose = (medium = true): TextStyle => ({ fontFamily: medium ? PROSE_FONT_MEDIUM : PROSE_FONT });
+/** From this size up a title is drawn in the regular cut: the boards' 500 thins large letters, and ours is cut for small ones. */
+const THINNED = 22;
+
+/** Literata: 500 for a title, 400 for running prose and for a title of 22 points or more, whose size is then said. */
+export const prose = (medium = true, size = 0): TextStyle => ({ fontFamily: medium && size < THINNED ? PROSE_FONT_MEDIUM : PROSE_FONT });
 
 /** Literata in italic, at the weight `prose` would give. */
 export const proseItalic = (medium = true): TextStyle => ({ fontFamily: medium ? PROSE_FONT_MEDIUM_ITALIC : PROSE_FONT_ITALIC });
+
+/** The face of the letter she chose in Ajustes; the system's needs none named. */
+export const faceOf = (font: Font): TextStyle => (font === 'literata' ? { fontFamily: PROSE_FONT } : font === 'georgia' ? { fontFamily: 'Georgia' } : {});
 
 /** `.vm-sec`: the small capitals above a group; `more` is the quiet action at its end, which acts when `onMore` is given. */
 export function Sec({ children, more, onMore, first, testID }: { children: ReactNode; more?: string; onMore?: () => void; first?: boolean; testID?: string }) {
@@ -68,8 +78,12 @@ export interface RowProps {
   /** The title drawn in its own face: a font's name in that font, as the desktop's Apariencia draws it. */
   readonly titleStyle?: TextStyle;
   readonly detail?: string;
+  /** The detail cut to this many lines. */
+  readonly detailLines?: number;
   /** `.vm-r`: the quiet word on the right. */
   readonly meta?: string;
+  /** A small glyph before that word. */
+  readonly metaIcon?: string | undefined;
   readonly chevron?: 'right' | 'down';
   /** A row that is drawn dimmed and cannot be pressed. */
   readonly dimmed?: boolean;
@@ -77,14 +91,29 @@ export interface RowProps {
   readonly leading?: ReactNode;
   readonly trailing?: ReactNode;
   readonly onPress?: () => void;
+  readonly onLongPress?: () => void;
   readonly separator?: number | undefined;
   readonly testID?: string;
+}
+
+/** Over this size of the system's text, what a row says at its right goes under its title, so that neither is cut. */
+const STACKED = 1.6;
+
+/** A row's title: two lines at the usual sizes; with larger text all it needs, and a single word shrinks rather than break. */
+function RowTitle({ title, stacked, style }: { title: string; stacked: boolean; style: StyleProp<TextStyle> }) {
+  const word = stacked && !title.includes(' ');
+  return (
+    <Text numberOfLines={word ? 1 : stacked ? undefined : 2} adjustsFontSizeToFit={word} style={style}>
+      {title}
+    </Text>
+  );
 }
 
 /** `.vm-row`: 44 points tall at the least, 17 points of text, an icon in moss, a word and a chevron on the right. */
 export function Row(props: RowProps) {
   const p = usePalette();
-  const { icon, indent, current, strong, title, titleStyle, detail, meta, chevron, dimmed, warn, leading, trailing, onPress, separator, testID } = props;
+  const stacked = useWindowDimensions().fontScale > STACKED;
+  const { icon, indent, current, strong, title, titleStyle, detail, meta, chevron, dimmed, warn, leading, trailing, onPress, onLongPress, separator, testID, metaIcon, detailLines } = props;
   const left = indent === 2 ? 60 : indent === 1 ? 40 : 16;
   const pressable = onPress !== undefined && !dimmed;
   return (
@@ -95,6 +124,7 @@ export function Row(props: RowProps) {
       accessibilityLabel={[title, detail, meta].filter(Boolean).join(', ')}
       disabled={!pressable}
       onPress={onPress}
+      onLongPress={onLongPress}
       style={({ pressed }) => [
         {
           minHeight: 44,
@@ -112,18 +142,22 @@ export function Row(props: RowProps) {
       {separator !== undefined ? (
         <View style={{ position: 'absolute', top: 0, left: separator, right: 0, height: 1, backgroundColor: p.line }} />
       ) : null}
-      {icon ? <Icon name={icon} size={22} color={p.moss} /> : null}
-      {leading}
+      {icon ? (
+        <ByFirstLine line={22}>
+          <Icon name={icon} size={22} color={p.moss} />
+        </ByFirstLine>
+      ) : null}
+      {leading ? <ByFirstLine line={22}>{leading}</ByFirstLine> : null}
       <View style={{ flexShrink: 1, flexGrow: 1 }}>
-        <Text numberOfLines={2} style={[{ fontSize: indent ? 15 : 17, lineHeight: 22, color: p.ink, fontWeight: strong ? '600' : '400' }, titleStyle]}>
-          {title}
-        </Text>
-        {detail ? <Text style={{ fontSize: 13, lineHeight: 18, color: p.ink3 }}>{detail}</Text> : null}
+        <RowTitle title={title} stacked={stacked} style={[{ fontSize: indent ? 15 : 17, lineHeight: 22, color: p.ink, fontWeight: strong ? '600' : '400' }, titleStyle]} />
+        {detail ? <Text numberOfLines={detailLines} style={{ fontSize: 13, lineHeight: 18, color: p.ink3 }}>{detail}</Text> : null}
+        {meta && stacked ? <Text style={{ fontSize: 15, color: p.ink3 }}>{meta}</Text> : null}
       </View>
       {meta || chevron || trailing || warn ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           {warn ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: p.warn }} /> : null}
-          {meta ? <Text style={{ fontSize: 15, color: p.ink3 }}>{meta}</Text> : null}
+          {metaIcon ? <Icon name={metaIcon} size={16} color={p.ink3} /> : null}
+          {meta && !stacked ? <Text style={{ fontSize: 15, color: p.ink3 }}>{meta}</Text> : null}
           {trailing}
           {chevron ? <Icon name={chevron === 'right' ? 'chevron-right' : 'chevron-down'} size={16} color={p.ink4} /> : null}
         </View>
@@ -182,9 +216,11 @@ export function Btn({
       accessibilityState={{ disabled: disabled ?? false }}
       disabled={disabled}
       onPress={onPress}
+      // The small one is 36 points to the eye and 44 to the finger.
+      hitSlop={small ? 4 : undefined}
       style={[look.box, { alignSelf: wide ? 'stretch' : 'auto' }, style]}
     >
-      <Text style={look.text}>{label}</Text>
+      <Text maxFontSizeMultiplier={small ? 1.4 : undefined} style={look.text}>{label}</Text>
     </Pressable>
   );
 }

@@ -15,6 +15,8 @@ export class TreeSeed {
   readonly zeed = input.required<Zeed>();
   readonly roots = input.required<RootIdeaCard[]>();
   readonly types = input.required<RootType[]>();
+  /** What the species calls the three fields; none keeps the usual names. */
+  readonly names = input<readonly string[]>([]);
   /** The fields the last reply changed: drawn in moss on a tint, as the drawing marks what is new. */
   readonly changed = input<readonly ZeedField[]>([]);
   readonly edited = output<{ key: keyof Zeed; value: string }>();

@@ -513,6 +513,9 @@ pub enum AiReply {
     Models {
         /// The routes.
         routes: serde_json::Value,
+        /// The `ModelCatalogue` of this Mac; null from a Mac from before.
+        #[serde(default)]
+        catalogue: serde_json::Value,
     },
     /// The `SpellingSettings` the Mac keeps now: her own dictionary and the norm rules, which live in the Mac's own settings.
     #[serde(rename_all = "camelCase")]

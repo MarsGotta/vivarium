@@ -250,7 +250,7 @@ test('insert-8 · «Convertir en» keeps the words and their marks, and the file
   await hoverBlock(browser, 1);
   await openMenu(browser);
   // P21 adds «Añadir a una raíz…», between «Convertir en» and «Comentar».
-  assert.deepEqual(await menuLabels(browser), ['Convertir en', 'Añadir a una raíz…', 'Comentar', 'Duplicar', 'Subir', 'Bajar', 'Eliminar']);
+  assert.deepEqual(await menuLabels(browser), ['Convertir en', 'Añadir a una raíz…', 'Comentar', 'Solo para mí', 'Duplicar', 'Subir', 'Bajar', 'Eliminar']);
   await chooseEntry(browser, 'Convertir en');
   await chooseEntry(browser, 'Aviso destacado');
   const line = '—No hace falta que te quedes —dijo Nora.';

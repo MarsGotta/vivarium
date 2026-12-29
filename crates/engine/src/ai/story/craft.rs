@@ -5,7 +5,6 @@ use serde_json::{Value, json};
 use super::Ctx;
 use super::facts::work_metrics;
 use crate::index::CraftRow;
-use crate::payload::BranchStatus;
 
 const REPEATS: usize = 5;
 
@@ -60,7 +59,7 @@ fn round(value: f64) -> f64 {
 }
 
 /// The mean and the spread (standard deviation) of each number across the earlier published parts.
-fn baseline(earlier: &[Numbers]) -> Value {
+fn baseline(earlier: &[Numbers], talks: bool) -> Value {
     let count = earlier.len() as f64;
     let mut out = serde_json::Map::new();
     for (index, (name, _)) in Numbers::of_zero().values().iter().enumerate() {
@@ -76,6 +75,9 @@ fn baseline(earlier: &[Numbers]) -> Value {
             (*name).to_owned(),
             json!({ "mean": round(mean), "spread": round(spread) }),
         );
+    }
+    if !talks {
+        out.remove("dialoguePercent");
     }
     Value::Object(out)
 }
@@ -105,13 +107,15 @@ pub(super) fn read(ctx: &Ctx<'_>, branch: &str) -> Result<Value, String> {
     let earlier: Vec<Numbers> = metrics
         .parts
         .iter()
-        .filter(|other| other.id != branch && other.status == Some(BranchStatus::Published))
+        .filter(|other| other.id != branch && other.firm)
         .map(Numbers::of)
         .collect();
     let here = Numbers::of(row);
+    let talks = crate::kit::talks(&ctx.server.kit, ctx.work.path());
     let part = here
         .values()
         .iter()
+        .filter(|(name, _)| talks || *name != "dialoguePercent")
         .map(|(name, value)| ((*name).to_owned(), json!(round(*value))))
         .collect::<serde_json::Map<_, _>>();
     let top = |words: &[crate::index::RepeatedWord]| {
@@ -122,7 +126,7 @@ pub(super) fn read(ctx: &Ctx<'_>, branch: &str) -> Result<Value, String> {
             .collect::<Vec<_>>()
     };
     Ok(json!({
-        "branch": branch, "label": row.label, "published": row.status == Some(BranchStatus::Published),
+        "branch": branch, "label": row.label, "published": row.firm,
         "part": part,
         "flatStretchesAt": row.craft.flat.iter().take(REPEATS)
             .map(|run| json!({ "paragraphs": [run.first, run.last], "sentences": run.sentences }))
@@ -130,7 +134,7 @@ pub(super) fn read(ctx: &Ctx<'_>, branch: &str) -> Result<Value, String> {
         "repeatedWords": top(&row.craft.repeats),
         "trackedWords": top(&row.craft.crutch),
         "baseline": (!earlier.is_empty()).then(|| json!({
-            "publishedParts": earlier.len(), "numbers": baseline(&earlier),
+            "publishedParts": earlier.len(), "numbers": baseline(&earlier, talks),
         })),
     }))
 }

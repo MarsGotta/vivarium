@@ -47,6 +47,9 @@ test('review-1 · the first launch offers welcome, connections and a way to cont
   try {
     app = await launchApp(undefined, { env: claude.env });
     await waitForText(app.browser, 'Cómo hablamos aquí');
+    // The motto and the meanings are the ones the iPhone's and the iPad's welcome say (boards iPhoneBienvenida, iPadBienvenida).
+    await waitForText(app.browser, 'Donde crece lo que escribes');
+    await waitForText(app.browser, 'Cada trozo que escribes: un capítulo, un tema, un poema.');
     await app.browser.execute(() => document.querySelector('.intro-column ki-button').scrollIntoView({ block: 'center' }));
     await waitForText(app.browser, 'Empezar');
     await page(app.browser, 'click', 'Empezar');
@@ -126,10 +129,10 @@ test('review-4 to review-6 · a hostile work stays inert and comments arrive bef
   const after = files(space);
   delete after[LEAVES];
   // The review leaves its entry in the agent's journal, as a chat turn does (agent-journal-other-tasks, decided with the
-  // agent layer's records): the engine's own record, beside the comments it left.
+  // agent layer's records), with the tool that did it and the model it reported: the engine's own record, beside the comments.
   const journal = Object.keys(after).filter((name) => name.startsWith('tidewater/.vivarium/agent/journal/'));
   assert.equal(journal.length, 1);
-  assert.match(text(space, journal[0]), /· review\n\n- Work: tidewater\n/);
+  assert.match(text(space, journal[0]), /· review\n\n- AI: Claude Code\n- Model: claude-fixture\n- Work: tidewater\n/);
   delete after[journal[0]];
   // The decision log notes the check of what needs no AI, as «Comprobar» did, and when the part was read.
   const checks = text(space, DECISIONS).trim().split('\n').map((line) => JSON.parse(line));

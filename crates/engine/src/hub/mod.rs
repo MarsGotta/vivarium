@@ -15,6 +15,7 @@ mod identity;
 mod offer;
 mod strangers;
 mod tls;
+pub(crate) use tls::ring_provider;
 mod wire;
 
 use std::fs;
@@ -36,6 +37,7 @@ use ts_rs::TS;
 
 use crate::error::EngineError;
 use crate::random;
+use crate::trouble_log::{Heeded, Level, Line, note};
 
 pub use addresses::{Route, route_of};
 pub use client::{ClientError, HelloReply, MacTarget, PairedMac, Session, hello, pair};
@@ -45,6 +47,9 @@ use offer::VERSION as PAYLOAD_VERSION;
 pub use offer::{PairingPayload, PayloadError};
 use strangers::{Stranger, Strangers};
 use wire::{PROTOCOL, SYNC_FRAME};
+
+/// The version of the protocol this build speaks with the iPhone and the iPad.
+pub const HUB_PROTOCOL: u32 = PROTOCOL;
 
 use crate::mac_ai::{AiContext, AiReply};
 use crate::sync::{Reply, SyncContext, SyncHost};
@@ -274,7 +279,8 @@ impl Inner {
 
     fn save(&self, saved: &Saved) {
         if let Ok(text) = serde_json::to_vec_pretty(saved) {
-            let _ = identity::write_private(&self.folder.join("state.json"), &text);
+            identity::write_private(&self.folder.join("state.json"), &text)
+                .noted("device", "pairings-not-saved");
         }
     }
 
@@ -435,7 +441,9 @@ impl Inner {
     fn start_listener(self: &Arc<Self>, state: &mut State) {
         let bound = std::net::TcpListener::bind(("0.0.0.0", state.saved.port))
             .or_else(|_| std::net::TcpListener::bind(("0.0.0.0", 0)));
-        let Ok(bound) = bound else { return };
+        let Some(bound) = bound.noted("device", "no-listener") else {
+            return;
+        };
         let Ok(port) = bound.local_addr().map(|address| address.port()) else {
             return;
         };
@@ -452,7 +460,7 @@ impl Inner {
         let thread = std::thread::Builder::new()
             .name("vivarium-hub".to_owned())
             .spawn(move || serve(&inner, id, bound, &token))
-            .ok();
+            .noted("device", "listener-not-started");
         state.listener = Some(Listener {
             id,
             port,
@@ -545,11 +553,21 @@ async fn accept(
                         return;
                     };
                     if let Ok(_place) = permits.try_acquire_owned() {
+                        let paired = inner.is_paired(&talk.fingerprint);
+                        note_presence(paired, "came");
                         talk.go_on(first).await;
+                        note_presence(paired, "left");
                     }
                 });
             }
         }
+    }
+}
+
+/// A paired device that comes or goes.
+fn note_presence(paired: bool, what: &'static str) {
+    if paired {
+        note(Level::Info, Line::new("device", what));
     }
 }
 
@@ -578,6 +596,9 @@ async fn answer_ai(
     })
     .await
     .unwrap_or_else(|_| AiReply::refused("bad"));
+    if let AiReply::Refused { reason, .. } = &reply {
+        note_refused("ai-refused", reason);
+    }
     wire::Response::Ai { reply }
 }
 
@@ -639,6 +660,11 @@ async fn answer_hello(inner: &Arc<Inner>) -> wire::Response {
     }
 }
 
+/// A paired device was told no, with the word it was told.
+fn note_refused(what: &'static str, reason: &str) {
+    note(Level::Warn, Line::new("device", what).code(reason));
+}
+
 /// Where the Mac notes what it takes of a phone's last sync.
 fn noted_at(folder: &Path, fingerprint: &str) -> PathBuf {
     let name = crate::store::hash(fingerprint.as_bytes());
@@ -672,6 +698,9 @@ async fn answer_sync(
     })
     .await
     .unwrap_or_else(|_| Reply::refused("bad"));
+    if let Reply::Refused { reason } = &reply {
+        note_refused("sync-refused", reason);
+    }
     wire::Response::Sync { reply }
 }
 
@@ -744,7 +773,10 @@ impl Talk {
         };
         match timeout(wait, wire::read(&mut self.reader, limit)).await {
             Ok(Ok(request)) => Heard::Request(Box::new(request)),
-            Ok(Err(wire::WireError::Malformed)) => Heard::Unknown,
+            Ok(Err(wire::WireError::Malformed)) => {
+                note(Level::Warn, Line::new("device", "unknown-request"));
+                Heard::Unknown
+            }
             _ => Heard::Nothing,
         }
     }
@@ -830,8 +862,8 @@ impl Hub {
     pub fn open(config: HubConfig) -> Result<Self, EngineError> {
         let identity = Identity::load_or_create(&config.folder, &config.name)?;
         let saved = fs::read(config.folder.join("state.json"))
-            .ok()
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .noted("device", "pairings-unreadable")
+            .and_then(|bytes| serde_json::from_slice(&bytes).noted("device", "pairings-unreadable"))
             .unwrap_or_default();
         let hub = Self {
             inner: Arc::new(Inner {
@@ -917,7 +949,8 @@ impl Hub {
             self.inner.save(&state.saved);
         }
         // What the Mac took of its last sync is of no use to anybody now.
-        let _ = std::fs::remove_file(noted_at(&self.inner.folder, fingerprint));
+        std::fs::remove_file(noted_at(&self.inner.folder, fingerprint))
+            .noted("device", "sync-note-not-removed");
         self.inner.removals.send_modify(|removed| *removed += 1);
         self.inner.reconcile();
         (self.inner.on_change)();

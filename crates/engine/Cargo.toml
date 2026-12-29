@@ -32,6 +32,11 @@ tokio-util = "0.7"
 # The JSON Schema of a tool's arguments, from the type that parses them; the same crate rmcp derives with.
 schemars = "1"
 tempfile = "3"
+# GitHub's sign-in and the few calls a copy needs, over https: the version the app already has, with the `ring` provider only,
+# as rustls below.
+ureq = { version = "=3.6.0", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+# Reading the words of a web page the author keeps as material: the tokenizer Tauri already carries.
+html5ever = "=0.40.1"
 # Small pictures for the lists and the map: the files are decoded and scaled once, and the result is kept in the cache.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 
@@ -41,6 +46,10 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring"] }
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring"] }
 
+# The phone keeps its versions with libgit2, built from the source the crate carries, with no OpenSSL and no transport of its own:
+# an iOS app cannot start a `git`. Only the phone's bridge asks for it (`phone-git`); the Mac goes on with its git.
+git2 = { version = "=0.22.0", default-features = false, features = ["vendored-libgit2"], optional = true }
+
 # The Mac's side of the hub finds its own addresses and announces itself with Bonjour; the phone does neither in Rust.
 [target.'cfg(target_os = "macos")'.dependencies]
 mdns-sd = "0.23"
@@ -48,8 +57,10 @@ if-addrs = "0.15"
 
 [features]
 e2e-webdriver = []
+phone-git = ["dep:git2"]
 
 [dev-dependencies]
+git2 = { version = "=0.22.0", default-features = false, features = ["vendored-libgit2"] }
 # The integration tests speak MCP to the server over HTTP with the SDK's own client.
 rmcp = { version = "=3.12.1", features = ["client", "transport-streamable-http-client-reqwest"] }
-tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "test-util"] }

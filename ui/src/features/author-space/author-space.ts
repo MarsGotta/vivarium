@@ -6,12 +6,16 @@ import { EngineError } from '../../engine/client';
 import { Engine } from '../../engine/engine.service';
 import { ConnectionsStore } from '../../state/connections.store';
 import { SpaceStore } from '../../state/space.store';
+import { CloudBring } from '../cloud';
+import { AuthorPages } from '../../state/author-pages';
+import { CloudConnectStore } from '../../state/cloud-connect.store';
+import { CloudStore } from '../../state/cloud.store';
 import { Waits } from '../../shared/waits';
 
 @Component({
   selector: 'vv-author-space',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiAlert, KiButton, KiCheckbox, KiIcon, KiInput, Waits],
+  imports: [CloudBring, KiAlert, KiButton, KiCheckbox, KiIcon, KiInput, Waits],
   templateUrl: './author-space.html',
   styleUrls: ['../../styles/wizard.css', './author-space.css'],
 })
@@ -19,7 +23,14 @@ export class AuthorSpace {
   private readonly engine = inject(Engine);
   private readonly space = inject(SpaceStore);
   protected readonly connections = inject(ConnectionsStore);
+  private readonly pages = inject(AuthorPages);
+  private readonly connect = inject(CloudConnectStore);
+  private readonly cloud = inject(CloudStore);
   protected readonly copy = es.authorSpace;
+  protected readonly bring = es.cloud.bring;
+  /** «Traer mi espacio» takes the column. A download that was cut comes back to it. */
+  protected readonly bringing = signal(localStorage.getItem('vivarium.cloud.bringing') !== null);
+  protected readonly alsoCopy = signal(false);
   protected readonly existing = signal(false);
   protected readonly name = signal('');
   protected readonly parent = signal('');
@@ -50,6 +61,13 @@ export class AuthorSpace {
     void this.engine.defaultAuthorFolder().then((path) => {
       if (path && !this.parent()) this.parent.set(path);
     }).catch(() => undefined);
+  }
+
+  /** She asked for a copy too: its page opens with the first step. */
+  private async startCopy(): Promise<void> {
+    if (!this.alsoCopy()) return;
+    this.cloud.keepOpenUntil = Date.now() + 5000;
+    if (await this.pages.showCloud()) this.connect.start();
   }
 
   protected select(existing: boolean): void {
@@ -89,6 +107,7 @@ export class AuthorSpace {
         name: this.existing() ? null : this.name().trim(),
         versions: this.startsVersions(),
       }));
+      await this.startCopy();
     } catch (error) {
       this.error.set(error instanceof EngineError && error.code === 'folderTaken' ? this.copy.taken : this.copy.error);
     } finally {

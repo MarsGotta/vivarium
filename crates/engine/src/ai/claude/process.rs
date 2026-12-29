@@ -119,6 +119,17 @@ pub(super) async fn output_with_input(
     timeout: Duration,
     input: &[u8],
 ) -> io::Result<(ExitStatus, Vec<u8>)> {
+    let (exit, stdout, _) = output_heard(command, stop, timeout, input).await?;
+    Ok((exit, stdout))
+}
+
+/// As `output_with_input`, with what the child printed on stderr when the command pipes it.
+pub(super) async fn output_heard(
+    command: &mut Command,
+    stop: &CancellationToken,
+    timeout: Duration,
+    input: &[u8],
+) -> io::Result<(ExitStatus, Vec<u8>, Vec<u8>)> {
     let mut child = spawn(command.stdout(Stdio::piped()), stop)?;
     let result = tokio::select! {
         biased;
@@ -133,7 +144,7 @@ pub(super) async fn output_with_input(
     result
 }
 
-async fn collect(child: &mut Child, input: &[u8]) -> io::Result<(ExitStatus, Vec<u8>)> {
+async fn collect(child: &mut Child, input: &[u8]) -> io::Result<(ExitStatus, Vec<u8>, Vec<u8>)> {
     let pipe = child.stdin.take();
     let send = async move {
         if let Some(mut pipe) = pipe {
@@ -145,9 +156,17 @@ async fn collect(child: &mut Child, input: &[u8]) -> io::Result<(ExitStatus, Vec
         .stdout
         .take()
         .ok_or_else(|| io::Error::other("missing child stdout"))?;
+    let stderr = child.stderr.take();
     let mut bytes = Vec::new();
-    let _ = tokio::try_join!(stdout.read_to_end(&mut bytes), send)?;
-    Ok((child.wait().await?, bytes))
+    let mut errors = Vec::new();
+    let hear = async {
+        if let Some(mut stderr) = stderr {
+            stderr.read_to_end(&mut errors).await?;
+        }
+        Ok(())
+    };
+    let _ = tokio::try_join!(stdout.read_to_end(&mut bytes), send, hear)?;
+    Ok((child.wait().await?, bytes, errors))
 }
 
 pub(in crate::ai) fn spawn(command: &mut Command, stop: &CancellationToken) -> io::Result<Child> {

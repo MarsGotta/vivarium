@@ -582,27 +582,41 @@ export async function chooseFromSpaceMenu(browser, entry) {
   await eventually(() => pageOnce(browser, 'click', entry).then(() => true, () => false), Boolean, { message: `the «${entry}» entry of the space menu`, timeout: 5000 });
 }
 
-/** The mode of the lateral each view of the work is found in. */
-const MODE_OF = { 'Cronología': 'Raíces', 'Quién sabe qué': 'Raíces', Canon: 'Raíces', Entregas: 'Cuaderno', Decisiones: 'Cuaderno', Revisiones: 'Cuaderno' };
+/** The tab of the lateral each page of the Cuaderno is found in. */
+const MODE_OF = { Decisiones: 'Cuaderno', Revisiones: 'Cuaderno' };
+/** The views that join branches and roots, in the line «Vistas» of the Árbol (E167). */
+const TREE_VIEWS = ['Cronología', 'Descubrimientos', 'Canon', 'Material', 'Calendario'];
 /** The views of the title bar, at hand in every tab of the lateral (E60). */
 const BAR_VIEWS = ['Mapa', 'Métricas'];
 
+/** Opens the line «Vistas» of the Árbol when it is folded, once the work has said which views it has. */
+export async function openVistas(browser) {
+  await eventually(() => browser.execute(() => {
+    const line = document.querySelector('nav [data-vistas]');
+    if (line && line.getAttribute('aria-expanded') !== 'true') line.click();
+    return line?.getAttribute('aria-expanded') === 'true';
+  }), Boolean, { message: 'the views of the Árbol, open' });
+  // That the line stands open is kept in the space: a check that looks at the files takes them after it.
+  await sleep(300);
+}
+
 /**
- * Opens a view of the work as the author does: «Mapa» and «Métricas» from the title bar; a page of the Árbol from the top of the
- * lateral, whatever tab is chosen; the rest from the tab that lists it. «Calendario» is «Entregas».
+ * Opens a view of the work as the author does: «Mapa» and «Métricas» from the title bar; a page of the Árbol or one of its
+ * views from the top of the lateral, whatever tab is chosen; the rest from the tab that lists it.
  */
 export async function openView(browser, name, { days = false } = {}) {
-  const entry = name === 'Calendario' ? 'Entregas' : name;
+  const entry = name;
   if (BAR_VIEWS.includes(entry)) return pressBarView(browser, entry);
   if (MODE_OF[entry]) {
     await page(browser, 'click', MODE_OF[entry], 'navigator');
     await sleep(150);
   }
+  if (TREE_VIEWS.includes(entry)) await openVistas(browser);
   await page(browser, 'click', entry, 'navigator');
   // Cronología opens on the days of the story; the checks that read its parts, events and scenes in the order they are told
   // ask for the telling, unless they come for the days.
   if (entry === 'Cronología' && !days) {
-    await eventually(() => pageOnce(browser, 'click', 'En el relato', 'editor').then(() => true, () => false), Boolean, { message: 'the order of the telling in Cronología' });
+    await eventually(() => pageOnce(browser, 'click', 'Por orden de lectura', 'editor').then(() => true, () => false), Boolean, { message: 'the order of the telling in Cronología' });
   }
 }
 

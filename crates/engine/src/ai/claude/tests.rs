@@ -156,6 +156,7 @@ async fn each_run_keeps_its_own_usage_limit_reset() {
         |_| {},
         false,
         (&limited.0, &AtomicUsize::new(0), &Pulse::default()),
+        &crate::ai::Ran::chosen(crate::settings::Model::Claude),
     )
     .await;
     assert_eq!(stage, ReviewStage::UsageLimit);
@@ -166,6 +167,7 @@ async fn each_run_keeps_its_own_usage_limit_reset() {
         |_| {},
         false,
         (&quiet.0, &AtomicUsize::new(0), &Pulse::default()),
+        &crate::ai::Ran::chosen(crate::settings::Model::Claude),
     )
     .await;
     assert_ne!(stage, ReviewStage::UsageLimit);
@@ -200,6 +202,7 @@ async fn an_editorial_run_is_asked_on_its_stdin() {
             &AtomicUsize::new(0),
             &Pulse::default(),
         ),
+        &crate::ai::Ran::chosen(crate::settings::Model::Claude),
     )
     .await;
     assert_eq!(stage, ReviewStage::Done);
@@ -232,6 +235,7 @@ fn fast_flags() -> Vec<String> {
     crate::agent::Routing::default().arguments(
         crate::settings::Task::Presence,
         crate::settings::Model::Claude,
+        None,
     )
 }
 

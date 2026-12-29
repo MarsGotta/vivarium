@@ -103,6 +103,7 @@ fn of_a_close(server: &Vivarium, name: &str, arguments: &JsonObject) -> Needs {
         "propose_decision" => vec![the_read(server, "read_decisions")],
         "propose_voice" => vec![the_read(server, "read_voice")],
         "propose_function" => vec![the_read(server, "read_character_functions")],
+        "propose_discovery" => vec![the_read(server, "read_knowledge")],
         "propose_practice_entry" => vec![the_read(server, "read_practice_guide")],
         _ => Vec::new(),
     }
@@ -169,7 +170,7 @@ fn the_file(server: &Vivarium, id: &str) -> Option<String> {
 /// The call that reads the file `id`.
 fn the_call(id: &str) -> String {
     if id == OUTLINE {
-        "call read_outline".to_owned()
+        "call read_work_document with document \"outline\"".to_owned()
     } else if id.starts_with("roots/") {
         format!("call read_root with root {id:?}")
     } else {

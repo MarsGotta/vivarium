@@ -82,7 +82,7 @@ export function SummaryEditor({ unit, size = 15, onSave, onDone }: { unit: Outli
         onBlur={() => end(true)}
         multiline
         autoFocus
-        style={[prose(), { fontSize: size, lineHeight: Math.round(size * 1.45), color: p.ink, minHeight: 66, padding: 0, textAlignVertical: 'top' }]}
+        style={[prose(false), { fontSize: size, lineHeight: Math.round(size * 1.45), color: p.ink, minHeight: 66, padding: 0, textAlignVertical: 'top' }]}
       />
       <View style={{ flexDirection: 'row', gap: 6 }}>
         <Btn small label={copy.done} onPress={() => end(true)} testID="summary-done" />

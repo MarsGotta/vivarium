@@ -14,7 +14,6 @@ area! {
     open_root,
     peek_root,
     set_root_fields,
-    preview_root,
     create_root,
     save_root,
     rename_root,
@@ -43,6 +42,7 @@ area! {
     set_root_context,
     edit_root_media,
     fill_root,
+    stop_fill,
     root_proposals,
     root_knowledge,
     map_edge,
@@ -81,20 +81,6 @@ async fn set_root_fields(
 ) -> Reply<RootView> {
     blocking(&engine, move |engine| {
         engine.set_root_fields(&work_id, &root_id, &base, fields)
-    })
-    .await
-}
-
-#[tauri::command]
-async fn preview_root(
-    engine: State<'_, Engine>,
-    work_id: String,
-    type_id: String,
-    name: String,
-    group_id: Option<String>,
-) -> Reply<String> {
-    blocking(&engine, move |engine| {
-        engine.preview_root(&work_id, &type_id, &name, group_id.as_deref())
     })
     .await
 }
@@ -444,6 +430,11 @@ async fn edit_root_media(
         engine.edit_root_media(&work_id, &root_id, &base, &edit)
     })
     .await
+}
+
+#[tauri::command]
+fn stop_fill(engine: State<'_, Engine>) {
+    engine.stop_fill();
 }
 
 #[tauri::command]

@@ -1,12 +1,15 @@
 // Plain TypeScript, no framework: how the outputs of a part are worded.
 import { agree, es, fill } from '../copy/es';
 import type { BranchView, OutputsReceipt } from '../engine/bindings';
-import { lowerFirst } from './phrases';
+import { lowerFirst, savedLine } from './phrases';
 
 export type OutputsResult = OutputsReceipt | 'cancelled' | 'outside' | 'inside' | 'failed';
 
 /** What is said after the author asked for the files: both are saved, what could not be and may be tried again, or a line. */
-export type OutputsOutcome = { readonly kind: 'saved' } | { readonly kind: 'failed' | 'line'; readonly text: string };
+export interface OutputsOutcome {
+  readonly kind: 'saved' | 'failed' | 'line';
+  readonly text: string;
+}
 
 export function outputsOutcome(branch: BranchView, result: OutputsResult): OutputsOutcome {
   const copy = es.outputs;
@@ -18,7 +21,7 @@ export function outputsOutcome(branch: BranchView, result: OutputsResult): Outpu
     return { kind: 'line', text };
   }
   const [first] = result.failed;
-  if (first === undefined) return { kind: 'saved' };
+  if (first === undefined) return { kind: 'saved', text: savedLine(copy.done, result.picturesLeft) };
   const one = first === 'html' ? copy.failedHtml : copy.failedPdf;
   return { kind: 'failed', text: result.failed.length > 1 ? copy.failedBoth : one };
 }

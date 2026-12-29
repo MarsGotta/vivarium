@@ -425,7 +425,7 @@ impl Engine {
         let kind = config
             .and_then(|config| config.line_types.first().cloned())
             .ok_or_else(|| EngineError::Invalid("the work's kit has no threads".to_owned()))?;
-        let catalogue = crate::roots::catalogue(&work, self.root_types_for(&work))?;
+        let catalogue = crate::roots::catalogue(&work, &self.root_types_for(&work))?;
         if catalogue.roots.iter().any(|root| root.name == name) {
             return Ok(());
         }

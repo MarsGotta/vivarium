@@ -8,6 +8,7 @@ use std::sync::Mutex;
 
 use tauri::menu::{Menu, MenuBuilder, MenuItem, MenuItemBuilder, SubmenuBuilder};
 use tauri::{AppHandle, Emitter, Manager, Wry};
+use vivarium_engine::{Level, Line};
 
 /// The event the window listens to: its payload is the id of the action the author chose.
 pub(crate) const EVENT: &str = "app-menu";
@@ -23,65 +24,30 @@ pub(crate) struct Entry {
     pub(crate) key: Option<&'static str>,
 }
 
-/// The actions of «Árbol», in the order MenusEscribir draws them; `None` is a line between two groups.
+const fn entry(id: &'static str, label: &'static str, key: Option<&'static str>) -> Option<Entry> {
+    Some(Entry { id, label, key })
+}
+
+/// The actions of «Árbol», in the order `MenusEscribir` draws them; `None` is a line between two groups. A label that names a
+/// level is only what the menu says with no work open: the window sends the words of the open work (`set_menu_state`). One
+/// item waits for its screen; the commented line is where it goes.
+#[rustfmt::skip]
 pub(crate) const TREE: &[Option<Entry>] = &[
-    Some(Entry {
-        id: "newBranch",
-        label: "Nueva rama",
-        key: Some("Cmd+N"),
-    }),
-    Some(Entry {
-        id: "newRoot",
-        label: "Nueva raíz…",
-        key: Some("Cmd+Shift+N"),
-    }),
+    entry("newBranch", "Nueva rama", Some("Cmd+N")),
+    entry("newRoot", "Nueva raíz…", Some("Cmd+Shift+N")),
+    entry("addMaterial", "Añadir material…", None),
     None,
-    Some(Entry {
-        id: "review",
-        label: "Revisar",
-        key: Some("Cmd+Alt+R"),
-    }),
-    Some(Entry {
-        id: "draft",
-        label: "Pedir borrador",
-        key: Some("Cmd+Alt+B"),
-    }),
-    Some(Entry {
-        id: "publish",
-        label: "Marcar como publicada…",
-        key: None,
-    }),
-    Some(Entry {
-        id: "close",
-        label: "Cerrar ciclo…",
-        key: None,
-    }),
-    Some(Entry {
-        id: "named",
-        label: "Guardar versión con nombre…",
-        key: Some("Cmd+Alt+S"),
-    }),
-    Some(Entry {
-        id: "copy",
-        label: "Copiar el texto para publicar",
-        key: Some("Cmd+Shift+C"),
-    }),
-    Some(Entry {
-        id: "listen",
-        label: "Escuchar la parte",
-        key: Some("Cmd+Alt+L"),
-    }),
+    entry("review", "Revisar", Some("Cmd+Alt+R")),
+    entry("draft", "Pedir borrador", Some("Cmd+Alt+B")),
+    entry("publish", "Marcar como publicada…", None),
+    entry("close", "Cerrar ciclo…", None),
     None,
-    Some(Entry {
-        id: "focus",
-        label: "Modo foco",
-        key: Some("Ctrl+Cmd+F"),
-    }),
-    Some(Entry {
-        id: "reveal",
-        label: "Mostrar en el Finder",
-        key: None,
-    }),
+    entry("listen", "Escuchar", Some("Cmd+Alt+L")),
+    entry("focus", "Modo foco", Some("Ctrl+Cmd+F")),
+    None,
+    entry("treeSettings", "Ajustes del árbol…", None),
+    entry("publishWork", "Publicar la obra…", None),
+    entry("reveal", "Mostrar en el Finder", None),
 ];
 
 /// The actions of «Ver».
@@ -115,6 +81,11 @@ pub(crate) const EDIT: &[Option<Entry>] = &[Some(Entry {
     label: "Buscar en toda la obra",
     key: Some("Cmd+Shift+F"),
 })];
+
+/// The one item of «Ayuda»: the app answers it itself, so that it works when the window does not.
+pub(crate) const RECORD: &str = "showRecord";
+const HELP: &str = "help";
+const RECORD_WORDS: &str = "Mostrar el registro de errores en el Finder";
 
 /// Every item that names an action of the screen, in the order the menu bar lists them.
 fn actions() -> impl Iterator<Item = &'static Entry> {
@@ -206,8 +177,12 @@ fn build(
         .separator()
         .bring_all_to_front_with_text("Traer todo al frente")
         .build()?;
+    let record = MenuItemBuilder::with_id(RECORD, RECORD_WORDS).build(app)?;
+    let help = SubmenuBuilder::with_id(app, HELP, "Ayuda")
+        .item(&record)
+        .build()?;
     MenuBuilder::new(app)
-        .items(&[&vivarium, &file, &edit, &tree, &view, &window])
+        .items(&[&vivarium, &file, &edit, &tree, &view, &window, &help])
         .build()
 }
 
@@ -217,19 +192,44 @@ pub(crate) fn install(app: &AppHandle) -> tauri::Result<()> {
     let menu = build(app, &mut items)?;
     app.manage(Items(Mutex::new(items)));
     app.set_menu(menu)?;
-    app.on_menu_event(|app, event| {
-        let id = event.id().as_ref();
-        if id == "settings" {
-            let _ = crate::settings_window::open(app);
-        } else if actions().any(|entry| entry.id == id) {
-            let _ = app.emit_to("main", EVENT, id.to_owned());
-        }
-    });
+    app.on_menu_event(|app, event| choose(app, event.id().as_ref()));
     Ok(())
 }
 
-/// Makes available the items named, and unavailable the rest of them.
-pub(crate) fn enable(app: &AppHandle, enabled: &[String]) {
+/// What choosing an item does.
+pub(crate) fn choose(app: &AppHandle, id: &str) {
+    if id == RECORD {
+        crate::record::reveal();
+    } else if id == "settings" {
+        if crate::settings_window::open(app).is_err() {
+            vivarium_engine::note(Level::Error, Line::new("app", "settings-window-failed"));
+        }
+    } else if actions().any(|entry| entry.id == id)
+        && app.emit_to("main", EVENT, id.to_owned()).is_err()
+    {
+        let line = Line::new("app", "menu-not-heard").id("id", id);
+        vivarium_engine::note(Level::Error, line);
+    }
+}
+
+/// What «Ayuda» says, for a check to read.
+#[cfg(debug_assertions)]
+pub(crate) fn help(app: &AppHandle) -> Vec<String> {
+    let Some(menu) = app.menu() else {
+        return Vec::new();
+    };
+    let Some(tauri::menu::MenuItemKind::Submenu(help)) = menu.get(HELP) else {
+        return Vec::new();
+    };
+    help.items()
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|item| item.as_menuitem()?.text().ok())
+        .collect()
+}
+
+/// Makes available the items named, and unavailable the rest of them; the items that have words of their own say them.
+pub(crate) fn enable(app: &AppHandle, enabled: &[String], words: &HashMap<String, String>) {
     let Some(items) = app.try_state::<Items>() else {
         return;
     };
@@ -239,6 +239,9 @@ pub(crate) fn enable(app: &AppHandle, enabled: &[String]) {
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     for (id, item) in items.iter() {
         let _ = item.set_enabled(enabled.iter().any(|name| name == id));
+        if let Some(said) = words.get(*id) {
+            let _ = item.set_text(said);
+        }
     }
 }
 
@@ -254,10 +257,8 @@ pub(crate) fn state(app: &AppHandle) -> Vec<(String, bool)> {
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     actions()
         .filter_map(|entry| {
-            Some((
-                entry.label.to_owned(),
-                items.get(entry.id)?.is_enabled().ok()?,
-            ))
+            let item = items.get(entry.id)?;
+            Some((item.text().ok()?, item.is_enabled().ok()?))
         })
         .collect()
 }
@@ -282,9 +283,30 @@ mod tests {
 
     #[test]
     fn the_tree_menu_is_the_one_the_canvas_draws_but_for_what_waits() {
-        let words: Vec<_> = TREE.iter().flatten().map(|entry| entry.label).collect();
-        assert_eq!(words.first(), Some(&"Nueva rama"));
-        assert_eq!(words.last(), Some(&"Mostrar en el Finder"));
-        assert!(words.contains(&"Guardar versión con nombre…"));
+        let words: Vec<_> = TREE
+            .iter()
+            .map(|entry| entry.map_or("—", |entry| entry.label))
+            .collect();
+        assert_eq!(
+            words,
+            [
+                "Nueva rama",
+                "Nueva raíz…",
+                "Añadir material…",
+                "—",
+                "Revisar",
+                "Pedir borrador",
+                "Marcar como publicada…",
+                "Cerrar ciclo…",
+                "—",
+                "Escuchar",
+                "Modo foco",
+                "—",
+                // E152: the settings of a tree open from the menu too.
+                "Ajustes del árbol…",
+                "Publicar la obra…",
+                "Mostrar en el Finder",
+            ]
+        );
     }
 }

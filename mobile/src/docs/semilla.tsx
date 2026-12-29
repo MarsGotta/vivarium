@@ -5,7 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { type DecisionCard, type PersonCard, type ZeedModel } from '../model/docs';
 import { usePalette, withAlpha } from '../theme/palette';
 import { Icon } from '../ui/Icon';
-import { Sec, prose, proseItalic } from '../ui/kit';
+import { Group, Row, Sec, prose, proseItalic } from '../ui/kit';
 import { Decided, DocHead, Ini, Mention, Notes, Wrap, toneOf, useWide } from './chrome';
 import { es } from '@ui/copy/es';
 
@@ -140,6 +140,17 @@ function DecisionRow({ card, onDecide, onDiscard }: { card: DecisionCard; onDeci
   );
 }
 
+/** Who a work that is no narrative is for: a name and what they need, with no initials and no thread. */
+function Readers({ people }: { people: readonly PersonCard[] }) {
+  return (
+    <Group testID="readers">
+      {people.map((person) => (
+        <Row key={person.blockId} title={person.name} detail={person.line} testID={`person-${person.blockId}`} />
+      ))}
+    </Group>
+  );
+}
+
 export function Semilla({ model, onDecide, onDiscard, onOpen }: SemillaProps) {
   const p = usePalette();
   const wide = useWide();
@@ -147,7 +158,7 @@ export function Semilla({ model, onDecide, onDiscard, onOpen }: SemillaProps) {
     <View testID="zeed-hero" style={{ flexDirection: wide ? 'row' : 'column', gap: wide ? 28 : 12, padding: wide ? 24 : 16, paddingHorizontal: wide ? 28 : 16, borderRadius: 14, backgroundColor: p.mossWash, boxShadow: `0 0 0 1px ${withAlpha(p.mossRgb, 0.14)}` }}>
       <View style={{ flex: 1 }}>
         {model.eyebrow ? <Text style={{ fontSize: 11, fontWeight: '600', letterSpacing: 0.44, textTransform: 'uppercase', color: p.moss }}>{model.eyebrow}</Text> : null}
-        {model.title ? <Text accessibilityRole="header" style={[proseItalic(), { marginTop: 4, fontSize: wide ? 38 : 28, lineHeight: wide ? 44 : 34, color: p.ink }]}>{model.title}</Text> : null}
+        {model.title ? <Text accessibilityRole="header" style={[proseItalic(false), { marginTop: 4, fontSize: wide ? 38 : 28, lineHeight: wide ? 44 : 34, color: p.ink }]}>{model.title}</Text> : null}
         {model.premise.length ? (
           <View style={{ marginTop: wide ? 10 : 6 }}>
             <Premise model={model} size={wide ? 18 : 16} line={wide ? 28 : 24} />
@@ -156,8 +167,8 @@ export function Semilla({ model, onDecide, onDiscard, onOpen }: SemillaProps) {
       </View>
       {model.question ? (
         <View style={{ width: wide ? 300 : undefined, alignSelf: 'stretch', gap: 6, padding: wide ? 16 : 12, paddingHorizontal: wide ? 18 : 14, borderRadius: 10, backgroundColor: p.raised, boxShadow: wide ? `0 0 0 1px ${p.line}` : undefined }}>
-          <Text style={{ fontSize: 11, fontWeight: '600', letterSpacing: 0.44, textTransform: 'uppercase', color: p.ink3 }}>{wide ? es.zeedView.question : es.zeedView.question.replace(' de la temporada', '')}</Text>
-          <Text style={[prose(), { fontSize: wide ? 20 : 18, lineHeight: wide ? 27 : 24, color: p.ink }]}>{model.question}</Text>
+          <Text style={{ fontSize: 11, fontWeight: '600', letterSpacing: 0.44, textTransform: 'uppercase', color: p.ink3 }}>{model.free ? es.freeZeed.takeaway : wide ? es.zeedView.question : es.zeedView.question.replace(' de la temporada', '')}</Text>
+          <Text style={[prose(false), { fontSize: wide ? 20 : 18, lineHeight: wide ? 27 : 24, color: p.ink }]}>{model.question}</Text>
           {wide && model.answered ? <Text style={{ marginTop: 'auto', fontSize: 13, lineHeight: 18, color: p.ink3 }}>{model.answered}</Text> : null}
         </View>
       ) : null}
@@ -171,7 +182,7 @@ export function Semilla({ model, onDecide, onDiscard, onOpen }: SemillaProps) {
       ) : (
         <Sec>{model.peopleHeading}</Sec>
       )}
-      <View style={{ flexDirection: wide ? 'row' : 'column', alignItems: 'stretch', gap: wide ? 0 : 8 }}>
+      {model.free ? <Readers people={model.people} /> : <View style={{ flexDirection: wide ? 'row' : 'column', alignItems: 'stretch', gap: wide ? 0 : 8 }}>
         {model.people.map((person, at) => (
           <View key={person.blockId} style={{ flex: wide ? 1 : undefined, flexDirection: 'row', alignItems: 'stretch' }}>
             {wide && at === 1 && model.swap ? (
@@ -187,7 +198,7 @@ export function Semilla({ model, onDecide, onDiscard, onOpen }: SemillaProps) {
             <Person person={person} wide={wide} />
           </View>
         ))}
-      </View>
+      </View>}
     </>
   ) : null;
 

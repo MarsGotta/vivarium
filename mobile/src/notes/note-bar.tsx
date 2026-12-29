@@ -18,7 +18,8 @@ const TOOLS: readonly { id: NoteTool; icon: string; label: string }[] = [
   { id: 'dictate', icon: 'mic', label: write.tools.dictate },
 ];
 
-export function NoteBar({ keyboard, marks, onTool }: { keyboard: boolean; marks: Readonly<Record<'bold' | 'italic' | 'list', boolean>>; onTool: (tool: NoteTool) => void }) {
+/** `only` leaves out what the words written in have nowhere to take. */
+export function NoteBar({ keyboard, marks, onTool, only }: { keyboard: boolean; marks: Readonly<Record<'bold' | 'italic' | 'list', boolean>>; onTool: (tool: NoteTool) => void; only?: readonly NoteTool[] }) {
   const p = usePalette();
   const insets = useInsets();
   return (
@@ -28,7 +29,7 @@ export function NoteBar({ keyboard, marks, onTool }: { keyboard: boolean; marks:
       accessibilityLabel={write.toolbar}
       style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: 6, paddingHorizontal: 10, paddingBottom: keyboard ? 6 : Math.max(insets.bottom, 6), borderTopWidth: 1, borderTopColor: p.line, backgroundColor: p.panel }}
     >
-      {TOOLS.map((tool) => {
+      {TOOLS.filter((tool) => !only || only.includes(tool.id)).map((tool) => {
         const on = tool.id === 'bold' || tool.id === 'italic' || tool.id === 'list' ? marks[tool.id] : false;
         return (
           <Pressable

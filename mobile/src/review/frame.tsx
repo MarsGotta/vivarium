@@ -46,7 +46,14 @@ export function PhoneSheet({
 }) {
   const p = usePalette();
   const insets = useInsets();
-  const { height } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
+  // At the largest text a title is as large as what it heads and wraps over several lines: it goes under the buttons, and scrolls.
+  const under = fontScale > 1.6 && !center && !bare;
+  const heading = (
+    <Text accessibilityRole="header" style={{ flexShrink: 1, textAlign: 'center', fontSize: 17, fontWeight: '600', color: p.ink }}>
+      {title}
+    </Text>
+  );
   const highest = insets.top + 44;
   const start = bare ? highest : Math.min(top, Math.max(highest, height - 320));
   return (
@@ -63,16 +70,12 @@ export function PhoneSheet({
         >
           <View style={{ alignSelf: 'center', width: 36, height: 5, marginTop: 6, borderRadius: 3, backgroundColor: p.line2 }} />
           {bare ? <View style={{ height: 18 }} /> : (
-            <View style={{ height: 50, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}>
-              <View style={{ flex: 1, alignItems: 'flex-start' }}>
+            <View style={{ minHeight: 50, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}>
+              <View style={{ flexGrow: 1, alignItems: 'flex-start' }}>
                 {back ? <IconButton name="chevron-left" label={back.label} onPress={back.onPress} testID="sheet-back" /> : null}
               </View>
-              {center ?? (
-                <Text accessibilityRole="header" numberOfLines={1} style={{ fontSize: 17, fontWeight: '600', color: p.ink }}>
-                  {title}
-                </Text>
-              )}
-              <View style={{ flex: 1, alignItems: 'flex-end' }}>
+              {center ?? (under ? null : heading)}
+              <View style={{ flexGrow: 1, alignItems: 'flex-end' }}>
                 <IconButton name="x" label={words.close} onPress={onClose} testID="sheet-close" />
               </View>
             </View>
@@ -83,6 +86,7 @@ export function PhoneSheet({
             contentContainerStyle={{ paddingHorizontal: bare ? 20 : 16, paddingBottom: Math.max(insets.bottom, 16) + 18, flexGrow: 1 }}
             contentInsetAdjustmentBehavior="never"
           >
+            {under ? heading : null}
             {children}
           </ScrollView>
         </View>

@@ -1,10 +1,14 @@
 // Ramas: the tree of the open work. On the iPhone it is the screen, with the Árbol first; on the iPad it is the sidebar's list.
+import { es } from '@ui/copy/es';
 import { router, useGlobalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { useCloud } from '../lib/cloud-context';
 import { useSpace } from '../lib/space-context';
+import { askedBranches } from '../model/cloud';
 import { useSync } from '../lib/use-sync';
+import { useStep } from '../e2e/steps';
 import { branches, sync as syncWords, tabs } from '../model/copy';
 import { ancestorsOf, openAtStart, ramasModel, type BranchRow, type FollowCard } from '../model/ramas';
 import { conflictOf } from '../model/sync';
@@ -15,6 +19,8 @@ import { Magnifier } from '../search/magnifier';
 import { NavBar, PhoneBody, PhoneScreen } from '../shell/phone';
 import { SideRow, SideSec } from '../shell/wide';
 import { NoTree } from './NoTree';
+import { AddToRamas } from './ramas-add';
+import { EditRows } from './ramas-edit';
 import { PhoneTreePages } from './TreePages';
 
 /** What the «Seguir en…» card does: it opens the part she follows, when the engine says which one that is. */
@@ -88,7 +94,10 @@ export function BranchesPage() {
 
 export function PhoneBranches() {
   const p = usePalette();
-  const { model, toggle, write } = useBranches();
+  const { model, toggle, write, writing } = useBranches();
+  const asked = useAsked();
+  const [editing, setEditing] = useState(false);
+  useStep('edit-branches', () => setEditing(true));
   return (
     <PhoneScreen testID="branches">
       <NavBar
@@ -99,14 +108,19 @@ export function PhoneBranches() {
               accessibilityRole="button"
               accessibilityLabel={model.title}
               onPress={() => router.push('/biblioteca')}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+              style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 4 }}
             >
-              <Text style={{ fontSize: 17, fontWeight: '600', color: p.ink }}>{model.title}</Text>
+              <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ flexShrink: 1, fontSize: 17, fontWeight: '600', color: p.ink }}>{model.title}</Text>
               <Icon name="chevron-down" size={14} color={p.ink} />
             </Pressable>
           ) : undefined
         }
-        actions={<Magnifier from={{ label: tabs.ramas, pathname: '/ramas' }} />}
+        actions={
+          <>
+            <Magnifier from={{ label: tabs.ramas, pathname: '/ramas' }} />
+            {model ? <AddToRamas around={writing ?? model.follow?.branchId ?? null} /> : null}
+          </>
+        }
       />
       <PhoneBody>
         <NoTree />
@@ -114,23 +128,24 @@ export function PhoneBranches() {
         <PhoneTreePages />
         {model ? (
           <>
-            <Sec>{model.heading}</Sec>
+            <Sec more={model.rows.length ? (editing ? branches.done : branches.edit) : undefined} onMore={() => setEditing(!editing)} testID="edit-branches">{model.heading}</Sec>
             {model.rows.length === 0 ? <Text style={{ fontSize: 15, lineHeight: 21, paddingHorizontal: 4, color: p.ink3 }}>{branches.none}</Text> : null}
-            <Group testID="branch-rows">
+            {editing ? <EditRows rows={model.rows} toggle={toggle} /> : <Group testID="branch-rows">
               {model.rows.map((row) => (
                 <Row
                   key={row.id}
                   indent={row.depth === 0 ? undefined : row.depth === 1 ? 1 : 2}
                   strong={row.strong}
                   title={row.label}
-                  meta={row.meta ?? undefined}
+                  meta={asked.has(row.id) ? es.cloud.twoVersions : (row.meta ?? undefined)}
+                  metaIcon={asked.has(row.id) ? 'git-compare' : undefined}
                   warn={row.waits}
                   chevron={row.container ? (row.open ? 'down' : 'right') : undefined}
                   onPress={row.container ? () => toggle(row) : () => write(row)}
                   testID={`row-${row.id}`}
                 />
               ))}
-            </Group>
+            </Group>}
           </>
         ) : null}
       </PhoneBody>
@@ -138,9 +153,17 @@ export function PhoneBranches() {
   );
 }
 
+/** The branches of the open work where the copy waits for her to choose between two versions. */
+function useAsked(): ReadonlySet<string> {
+  const { current } = useSpace();
+  const { status } = useCloud();
+  return askedBranches(status, current?.id ?? '');
+}
+
 /** The sidebar's list in the Ramas tab: the branches of the tree and what they hold. */
 export function SidebarBranches() {
   const { model, toggle, write, writing } = useBranches();
+  const asked = useAsked();
   if (!model) return null;
   return (
     <View testID="sidebar-branches">
@@ -151,6 +174,7 @@ export function SidebarBranches() {
             key={row.id}
             icon={row.container ? (row.open ? 'chevron-down' : 'chevron-right') : undefined}
             title={row.label}
+            meta={asked.has(row.id) ? es.cloud.twoVersions : undefined}
             mark={markOf(row)}
             current={!row.container && row.id === writing}
             onPress={row.container ? () => toggle(row) : () => write(row)}
@@ -161,7 +185,7 @@ export function SidebarBranches() {
             key={row.id}
             indent={row.depth === 1 ? 1 : 2}
             title={row.label}
-            meta={row.container || row.waits ? undefined : (row.meta ?? undefined)}
+            meta={asked.has(row.id) ? es.cloud.twoVersions : row.container || row.waits ? undefined : (row.meta ?? undefined)}
             mark={markOf(row)}
             chevron={row.container ? (row.open ? 'down' : 'right') : undefined}
             current={!row.container && row.id === writing}

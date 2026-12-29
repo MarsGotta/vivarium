@@ -4,6 +4,15 @@ import type { ByGender } from './gender';
 
 export const outlineViewsCopy = {
   outlineViews: {
+    // The Índice of a tree of another species (P19): what the reader takes from each station, and its roots as lines.
+    knows: 'Quien lee sabrá',
+    knowsHint: 'al acabar',
+    explained: 'Aquí se explica',
+    comesUp: 'Sale',
+    ownLines: 'Las líneas son raíces tuyas. Eliges cuáles se ven.',
+    ofTotalApproved: '{n} de {m} {units} {approved}',
+    approved: { masculine: 'aprobados', feminine: 'aprobadas' } satisfies ByGender,
+    minutes: '{n} min',
     recorrido: 'Recorrido',
     recorridoLabel: 'Recorrido de la obra',
     threads: 'Hilos',
@@ -43,7 +52,6 @@ export const outlineViewsCopy = {
     hintSummaryRest: 'para cambiarlo',
     // Editing where it is.
     summaryPlaceholder: 'Escribe qué ocurre…',
-    summaryLabel: 'Qué ocurre en {unit}',
     summaryField: 'Qué ocurre',
     editSummary: 'Editar el resumen de {unit}',
     narratorLabel: 'Quién narra {unit}',

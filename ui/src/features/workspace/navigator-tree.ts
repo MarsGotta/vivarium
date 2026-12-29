@@ -2,12 +2,15 @@ import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, out
 import { KiIcon, KiIconButton, KiTooltip } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { WorkDocument } from '../../engine/bindings';
+import type { ViewName } from '../../rules/history';
 import { Engine } from '../../engine/engine.service';
 import { documentName } from '../../rules/outline-views';
 import { dayWords } from '../../rules/phrases';
 import { MetricsStore } from '../../state/metrics.store';
+import { WorkViewsStore } from '../../state/work-views.store';
 import { WorkStore } from '../../state/work.store';
 import { WorkspaceViews } from '../../state/workspace-views';
+import { NavigatorVistas } from './navigator-vistas';
 import { DOCUMENT_ICONS, documentOf, isDocumentCurrent, TREE_PAGES } from './navigator-places';
 
 /**
@@ -17,9 +20,9 @@ import { DOCUMENT_ICONS, documentOf, isDocumentCurrent, TREE_PAGES } from './nav
 @Component({
   selector: 'vv-navigator-tree',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon, KiIconButton, KiTooltip],
+  imports: [KiIcon, KiIconButton, KiTooltip, NavigatorVistas],
   template: `
-    @if (pages().length) {
+    @if (pages().length || vistas.shown().length) {
       <div class="tree-pages" role="group" [attr.aria-label]="copy.tree">
         <div class="vv-side-h head">
           {{ copy.tree }}
@@ -35,6 +38,7 @@ import { DOCUMENT_ICONS, documentOf, isDocumentCurrent, TREE_PAGES } from './nav
             }
           </button>
         }
+        <vv-navigator-vistas (view)="view.emit($event)" />
       </div>
     }
   `,
@@ -53,6 +57,9 @@ export class NavigatorTree {
   protected readonly icons = DOCUMENT_ICONS;
   /** A place the lateral opened, so that any view standing in the centre gives way to it. */
   readonly opened = output<void>();
+  /** A view of «Vistas» to open in the centre. */
+  readonly view = output<ViewName>();
+  protected readonly vistas = inject(WorkViewsStore);
   protected readonly pages = computed(() => TREE_PAGES.map((kind) => documentOf(this.store, kind)).filter((page) => page !== null));
 
   /** When «Dónde estamos» was written: read again as the author goes from place to place, since a close rewrites it. */

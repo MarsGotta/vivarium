@@ -1,6 +1,6 @@
 import type { Preparation } from '@engine/bindings';
 
-import { metaLine, minutesLine, parsePart, prepareLine, saveStateWord, thousands, wordsLine, type PartRecord } from '../src/model/part';
+import { metaLine, parsePart, prepareLine, saveStateWord, type PartRecord , metaParts } from '../src/model/part';
 
 const record = (over: Partial<PartRecord> = {}): PartRecord => ({
   id: 'branches/ep1/ch-08-nora/part-3.md',
@@ -21,16 +21,21 @@ const record = (over: Partial<PartRecord> = {}): PartRecord => ({
 });
 
 describe('the line under the part\'s title', () => {
-  it('says the state, the words and how long it reads, as the board draws it', () => {
-    expect(metaLine('draft', 1240, 6)).toBe('Borrador · 1.240 palabras · unos 6 min');
-    expect(metaLine('published', 12, 1)).toBe('Publicada · 12 palabras · 1 min');
-    expect(metaLine('none', 1, 1)).toBe('1 palabra · 1 min');
+  const line = (over: Partial<PartRecord>, planned: string | null = null) => metaLine({ part: parsePart(record(over)), minutes: 6, planned });
+
+  it('says the state, how long it reads, who narrates and the planned day, as the Mac\'s header does', () => {
+    expect(line({ narrator: 'Nora' }, '2026-12-11')).toBe('Borrador · 6 min de lectura · Narra Nora · Prevista vie 11 dic');
   });
 
-  it('puts the Spanish dot from a thousand on', () => {
-    expect([0, 999, 1000, 1240, 12345, 1234567].map(thousands)).toEqual(['0', '999', '1.000', '1.240', '12.345', '1.234.567']);
-    expect(wordsLine(1000)).toBe('1.000 palabras');
-    expect(minutesLine(0)).toBe('1 min');
+  it('leaves out who narrates and the planned day when the work has none, and never says a number of words', () => {
+    expect(line({})).toBe('Borrador · 6 min de lectura');
+    expect(line({ status: 'none' })).toBe('6 min de lectura');
+    expect(line({})).not.toMatch(/palabra/);
+  });
+
+  it('agrees the state with the level\'s noun, and says the day a published part came out', () => {
+    expect(line({ status: 'approved', gender: 'masculine' })).toBe('Aprobado · 6 min de lectura');
+    expect(line({ status: 'published', narrator: 'Nora', publishedOn: '2026-12-13' }, '2026-12-11')).toBe('Publicada · 13 dic · 6 min de lectura');
   });
 
   it('says the desktop\'s two save states', () => {
@@ -87,5 +92,13 @@ describe('the sentence cutter Hermes lacks', () => {
     } finally {
       intl.Segmenter = real;
     }
+  });
+});
+
+describe('the line under a title', () => {
+  it('E153 · gives the number that places a text on its own, and not the one of a chapter', () => {
+    const part = { status: 'draft', gender: 'masculine', narrator: null, publishedOn: null } as const;
+    expect(metaParts({ part, minutes: 4, planned: null, number: '3.2' })).toEqual({ state: 'Borrador', line: '4 min de lectura · 3.2' });
+    expect(metaParts({ part, minutes: 4, planned: null, number: '8 (III)' }).line).toBe('4 min de lectura');
   });
 });

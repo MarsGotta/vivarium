@@ -190,16 +190,21 @@ fn walk(work: &Directory, folder: &Path, files: &mut Vec<PathBuf>) {
     }
 }
 
-/// The kit's type a note says it is, by its id or its label in any case and with or without accents, and the words it said.
+/// What a type was called before, which old notes still say.
+const FORMER_LABELS: [(&str, &str); 1] = [("Group", "Grupo")];
+
+/// The kit's type a note says it is, by its id or its label, now or before, in any case and with or without accents, and the words it said.
 fn type_of<'a>(header: &RootHeader<'_>, types: &'a [RootType]) -> Option<(&'a RootType, String)> {
     let said = header.text("type")?.trim().to_owned();
     let wanted = normalize_name(&said);
     let kind = types.iter().find(|kind| {
         !kind.notebook
             && !kind.folder.is_empty()
-            && [&kind.id, &kind.label]
-                .iter()
-                .any(|name| normalize_name(name) == wanted)
+            && (normalize_name(&kind.id) == wanted
+                || normalize_name(&kind.label) == wanted
+                || FORMER_LABELS
+                    .iter()
+                    .any(|(id, was)| *id == kind.id && normalize_name(was) == wanted))
     })?;
     Some((kind, said))
 }

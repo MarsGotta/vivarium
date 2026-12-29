@@ -17,6 +17,7 @@ use crate::migration::{
 };
 use crate::payload::{ReviewStage, RootType};
 use crate::store::{self, WriteError};
+use crate::trouble_log::{Level, Line, gave_up, note};
 
 impl Engine {
     /// The folders of the space the author can bring in, and the ones whose bringing in was cut off.
@@ -70,15 +71,11 @@ impl Engine {
         let mut server = lock(&self.server);
         // What she starts comes first: a preference run in progress steps aside and waits for it.
         server.yield_lessons();
-        if self.claude.stopping() || server.agent_active() {
-            return Err(EngineError::Invalid(
-                "an editorial run is already active".to_owned(),
-            ));
-        }
+        self.free_to_propose(&server)?;
         let model = self.model_for(crate::settings::Task::Migration)?;
         let mut state = lock(&self.state);
         let space = state.root()?.to_path_buf();
-        let agent = self.agent_in_space(model, &space);
+        let agent = self.noted_in_space(model, &space, "migration")?;
         let dir = migration::folder_dir(&space, folder)?;
         let files = migration::start_proposal(&mut state.store, &space, folder, &self.kit)?;
         let directory = store::Directory::open(&dir)?;
@@ -99,6 +96,16 @@ impl Engine {
             },
         )?);
         Ok(receive)
+    }
+
+    /// Only one editorial run at a time.
+    fn free_to_propose(&self, server: &super::WorkServer) -> Result<(), EngineError> {
+        if self.claude.stopping() || server.agent_active() {
+            return Err(EngineError::Invalid(
+                "an editorial run is already active".to_owned(),
+            ));
+        }
+        Ok(())
     }
 
     /// Vivarium's tools for a run that proposes no comments.
@@ -269,6 +276,10 @@ impl Engine {
                 return Ok(Some(problem));
             }
         }
+        note(
+            Level::Info,
+            Line::new("conversion", "start").id("folder", folder),
+        );
         lock(&self.migrating).insert(folder.to_owned());
         let engine = self.clone();
         let folder = folder.to_owned();
@@ -429,11 +440,15 @@ impl Engine {
     }
 
     fn stop_with(&self, state: &mut State, space: &Path, folder: &str, problem: MigrationProblem) {
+        let line = Line::new("conversion", "stopped").id("folder", folder);
+        note(Level::Error, line.code(&format!("{problem:?}")));
         if let Ok(mut record) = migration::load(space, folder)
             && let Some(applying) = &mut record.applying
         {
             applying.problem = Some(problem);
-            let _ = migration::save(&mut state.store, space, folder, &record);
+            if migration::save(&mut state.store, space, folder, &record).is_err() {
+                gave_up("conversion", "journal-not-saved", folder);
+            }
         }
     }
 
@@ -472,6 +487,13 @@ impl Engine {
         if after.is_some() {
             state.store.versioned_paths(&space, &made);
         }
+        if after.is_none() {
+            gave_up("conversion", "version-after-not-recorded", folder);
+        }
+        note(
+            Level::Info,
+            Line::new("conversion", "done").id("folder", folder),
+        );
         applying.after = after;
         applying.finished = true;
         applying.current = None;
@@ -512,6 +534,10 @@ impl Engine {
             kept = restore(&mut state.store, &space, folder, version, &applying)?;
         }
         migration::forget(&mut state.store, &space, folder)?;
+        note(
+            Level::Info,
+            Line::new("conversion", "undone").id("folder", folder),
+        );
         let ignore_gone = remove_the_ignore_it_made(&mut state.store, &space);
         migration::refresh_map(&mut state.store, &space);
         if applying.after.is_some() || ignore_gone {

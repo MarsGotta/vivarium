@@ -1,41 +1,35 @@
 <div class="reader">
   @if (attributeMessage()) { <p class="vv-meta note" role="status">{{ attributeMessage() }}</p> }
   @if (saveFailed()) { <p class="vv-meta note" role="status">{{ copy.saveFailed }}</p> }
-  <div class="lines" #lines (scroll)="grow(lines)" data-root-source="canon" [attr.data-source-path]="'canon/' + view().document.id" [attr.data-source-title]="view().document.title">
+  <p class="vv-meta pages" aria-live="polite" [hidden]="!paged()">{{ where() }}</p>
+  <div class="lines" #lines (scroll)="grow(lines); look(lines)" data-root-source="canon" [attr.data-source-path]="path()" [attr.data-source-title]="view().document.title">
   <ol class="rows" [attr.aria-label]="view().document.title">
     @for (row of shown(); track row.key) {
       @if (row.kind === 'scene') {
-        <li class="scene" [class.episode]="row.scene.level === 2"><h3>{{ row.scene.title }}</h3></li>
+        <li class="scene" [class.episode]="row.scene.level === 2" [attr.data-page]="pageOf(row.scene.title) || null"><h3 [class.sr]="paged()">{{ row.scene.title }}</h3>
+          <vv-pdf-page [workId]="workId()" [document]="view().document.id" [page]="pageOf(row.scene.title)" [pages]="view().document.pages" />
+        </li>
       } @else {
-        <li class="row" [attr.id]="'canon-' + row.line.id" [class.focus]="focus() === row.line.id">
-          <div class="line">
-            @if (row.line.speaker) {
-              <span class="who" [attr.data-ini]="ini(row.line.speaker)">{{ who(row.line) }}</span>
-            } @else {
-              <span><button type="button" class="who unknown" [attr.aria-label]="editLabel(row.line)" (click)="edit(row.line)">{{ who(row.line) }}</button></span>
-            }
-            <span class="said" [class.stage]="isStage(row.line)">{{ said(row.line) }}</span>
+        <li class="row" [attr.id]="'canon-' + row.line.id" [class.focus]="focus() === row.line.id" [class.open]="chosen() === row.line.id">
+          <div class="line" [class.plain]="!spoken()" [class.material]="thing() && spoken()" tabindex="0" (click)="choose(row.line)" (keydown)="key($event, row.line)">
+            @if (spoken()) { <vv-line-who [line]="row.line" [plain]="thing()" (edit)="edit(row.line)" /> }
+            <span class="said" [class.stage]="isStage(row.line)" [class.under]="under(row.line)" [class.picked]="chosen() === row.line.id">{{ said(row.line) }}</span>
             <span class="tools">
-              <span class="anchor vv-meta" [attr.aria-label]="lineLabel(row.line.id)">{{ number(row.line.id) }}</span>
-              <ki-button variant="quaternary" size="xs" [attr.aria-label]="editLabel(row.line)" (click)="edit(row.line)">{{ copy.edit }}</ki-button>
+              <span class="anchor vv-meta" [attr.aria-label]="lineLabel(row.line.id)">{{ at(row.line) }}</span>
+              @if (spoken()) { <ki-button variant="quaternary" size="xs" [attr.aria-label]="editLabel(row.line)" (click)="edit(row.line)">{{ copy.edit }}</ki-button> }
             </span>
           </div>
-          @if (row.line.proposal; as proposal) {
-            <div class="proposal" role="group" [attr.aria-label]="proposalLabel(proposal)">
-              <span class="vv-meta">{{ proposalLabel(proposal) }}</span>
-              <span class="vv-meta">{{ reason(proposal) }}</span>
-              <ki-button variant="secondary" size="xs" (click)="confirm.emit({ line: row.line.id, speaker: proposal.speaker, addressee: proposal.addressee })">{{ copy.confirm }}</ki-button>
-              <ki-button variant="quaternary" size="xs" (click)="dismiss.emit(row.line.id)">{{ copy.dismiss }}</ki-button>
+          @if (chosen() === row.line.id) {
+            <div class="over" [class.plain]="!spoken()" [class.material]="thing() && spoken()">
+              <vv-line-actions (keydown.escape)="leave($event)" [cite]="cite()" [label]="lineLabel(row.line.id)" [underlined]="paged() ? under(row.line) : null" (acted)="act($event, row.line)" />
             </div>
           }
+          @if (row.line.proposal; as proposal) {
+            <vv-line-proposal [proposal]="proposal" (dismissed)="dismiss.emit(row.line.id)"
+              (confirmed)="confirm.emit({ line: row.line.id, speaker: proposal.speaker, addressee: proposal.addressee })" />
+          }
           @if (editing() === row.line.id) {
-            <form class="editor" (submit)="save($event, row.line.id)">
-              <ki-input size="sm" [label]="copy.speakerField" [value]="speakerDraft()" (input)="speakerDraft.set(read($event))" (keydown.enter)="save($event, row.line.id)" />
-              <ki-input size="sm" [label]="copy.addresseeField" [value]="addresseeDraft()" (input)="addresseeDraft.set(read($event))" (keydown.enter)="save($event, row.line.id)" />
-              <ki-button variant="primary" size="xs" (click)="save($event, row.line.id)">{{ copy.save }}</ki-button>
-              @if (row.line.speaker) { <ki-button variant="quaternary" size="xs" (click)="removeAttribution(row.line.id)">{{ copy.clearAttribution }}</ki-button> }
-              <ki-button variant="quaternary" size="xs" (click)="editing.set(null)">{{ copy.cancel }}</ki-button>
-            </form>
+            <vv-line-editor [line]="row.line" (saved)="attributed($event)" (cancelled)="editing.set(null)" />
           }
         </li>
       }

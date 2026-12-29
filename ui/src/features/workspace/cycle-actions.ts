@@ -1,6 +1,10 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { KiButton, KiDivider, KiIcon, KiIconButton, KiMenu, KiMenuItem } from '@kimen/angular';
+import { bookCopy } from '../../copy/book';
 import { agree, es, fill } from '../../copy/es';
+import { ApprovalStore } from '../../state/approval.store';
+import { BookRequest } from '../../state/book.store';
+import { lowerFirst } from '../../rules/phrases';
 import type { BranchView } from '../../engine/bindings';
 import { carriesCover } from '../../rules/cover';
 import { copyNotice } from '../../rules/phrases';
@@ -43,7 +47,7 @@ const NOTICE_MS = 5000;
   styleUrl: './cycle-actions.css',
   host: {
     '(document:keydown.meta.shift.c)': 'shortcut($event)',
-    '(document:keydown)': 'namedShortcut($event)',
+    '(document:keydown)': 'shortcuts($event)',
   },
 })
 export class CycleActions {
@@ -62,6 +66,8 @@ export class CycleActions {
   private readonly shell = inject(ShellActions);
   private readonly dialogs = inject(BranchDialogs);
   private readonly covers = inject(CoverStore);
+  private readonly approval = inject(ApprovalStore);
+  private readonly publishing = inject(BookRequest);
   private readonly menu = viewChild<string, ElementRef<HTMLKiMenuElement>>('menu', { read: ElementRef });
   private noticeTimer: ReturnType<typeof setTimeout> | undefined;
   private copying = false;
@@ -83,10 +89,18 @@ export class CycleActions {
   });
   /** Whether the open branch is a chapter or an episode, which has the «⋯» only for its header image. */
   protected readonly holder = computed(() => this.branch() === null && carriesCover(this.store.current()));
-  /** Whether "Marcar como publicada" is shown: the branch is publishable and is not already published. */
+  /** Whether the work comes out together: its texts are approved, and publishing is one step for all of it. */
+  private readonly together = computed(() => this.store.work()?.installments === false);
+  /** Whether "Marcar como publicada" is shown: a publishable branch of a work in installments that is not published. */
   protected readonly showMarkPublished = computed(() => {
     const view = this.branch();
-    return view !== null && view.status !== 'published';
+    return view !== null && view.status !== 'published' && !this.together();
+  });
+  /** «Aprobar el tema», in the bar of a draft of a work that comes out together. */
+  protected readonly approveName = computed(() => {
+    const view = this.branch();
+    if (!view || !this.together() || view.status !== 'draft') return null;
+    return fill(bookCopy.approve, { article: lowerFirst(agree(es.outside.article, view.level.gender)), noun: view.level.noun });
   });
   /** Whether the open branch is one of the work's documents (Semilla, Tono, Escaleta, Dónde estamos): they have no actions of a part. */
   private readonly isDocument = computed(() => {
@@ -117,6 +131,7 @@ export class CycleActions {
     const state = this.stateLabel();
     if (state) add('state', state);
     add('close', this.closeCopy.action);
+    add('book', bookCopy.menu);
     if (this.canName()) add('named', this.copy.named, this.copy.namedShortcut);
     if (!this.published()) add('copy', this.copy.copy, this.copy.shortcut);
     const cover = this.coverLabel();
@@ -134,9 +149,11 @@ export class CycleActions {
   private placeItems(): MoreItem[] {
     const [versions, outline] = [this.store.keepsVersions(), this.outline() !== null];
     return [
-      ...(versions || outline ? [{ value: 'divider', label: '', shortcut: undefined }] : []),
+      { value: 'divider', label: '', shortcut: undefined },
       ...(versions ? [{ value: 'versions', label: this.copy.versions, shortcut: undefined }] : []),
       ...(outline ? [{ value: 'outline', label: this.copy.outline, shortcut: undefined }] : []),
+      { value: 'addMaterial', label: es.navigator.addMaterial, shortcut: undefined },
+      { value: 'treeSettings', label: es.treeSettings.menu, shortcut: undefined },
     ];
   }
 
@@ -154,7 +171,10 @@ export class CycleActions {
     if (!this.shell.can('state')) return null;
     const status = this.store.current()?.status;
     const control = es.control;
-    return status === 'approved' ? control.schedule : status === 'scheduled' ? control.scheduled : status === 'draft' ? this.approveLabel() : null;
+    if (status === 'draft') return this.approveLabel();
+    // A day of delivery is a thing of installments.
+    if (this.together()) return null;
+    return status === 'approved' ? control.schedule : status === 'scheduled' ? control.scheduled : null;
   });
 
   private approveLabel(): string {
@@ -170,8 +190,6 @@ export class CycleActions {
     const owned = [
       this.shell.register('review', () => this.review(), () => this.store.current() !== null),
       this.shell.register('draft', () => this.requestDraft(), () => this.groupLabel() !== null && this.drafts.canRequest()),
-      this.shell.register('named', () => this.openNamed(), () => this.canName()),
-      this.shell.register('copy', () => void this.choose(), () => this.branch() !== null),
     ];
     destroy.onDestroy(() => owned.forEach((release) => release()));
   }
@@ -182,11 +200,21 @@ export class CycleActions {
     this.dialogs.show({ kind: 'named' });
   }
 
-  protected namedShortcut(event: KeyboardEvent): void {
-    if (event.code !== 'KeyS' || !event.altKey || !event.metaKey || event.shiftKey || event.ctrlKey || event.repeat || event.isComposing) return;
-    if (this.root.nativeElement.closest('[inert]') || !this.canName()) return;
+  /** ⌥⌘S and ⇧⌘C, the two that «⋯» shows and the macOS menu has not. */
+  protected shortcuts(event: KeyboardEvent): void {
+    const run = this.shortcutFor(event);
+    if (!run || this.root.nativeElement.closest('[inert]')) return;
     event.preventDefault();
-    this.openNamed();
+    run();
+  }
+
+  private shortcutFor(event: KeyboardEvent): (() => void) | null {
+    const held = [[event.metaKey, '⌘'], [event.ctrlKey, '⌃'], [event.altKey, '⌥'], [event.shiftKey, '⇧']] as const;
+    const chord = held.map(([down, sign]) => (down ? sign : '')).join('') + event.code;
+    if (event.repeat || event.isComposing) return null;
+    if (chord === '⌘⌥KeyS') return this.canName() ? () => this.openNamed() : null;
+    if (chord === '⌘⇧KeyC') return this.branch() !== null ? () => void this.choose() : null;
+    return null;
   }
 
   private groupName(branch: BranchView): string {
@@ -208,6 +236,15 @@ export class CycleActions {
     this.drafts.openRequest();
   }
 
+  /** Approves the text, and opens the cycle close once it is approved. */
+  protected async approve(): Promise<void> {
+    this.closeMenu();
+    const id = this.store.current()?.id;
+    await this.approval.approve();
+    const now = this.store.current();
+    if (now?.id === id && now?.status === 'approved') this.cycleClose.emit();
+  }
+
   /** "Marcar como publicada": opens the publish dialog. */
   protected markPublished(): void {
     this.closeMenu();
@@ -222,13 +259,19 @@ export class CycleActions {
   /** What the "…" menu chose. */
   protected selected(event: Event): void {
     const { value } = (event as CustomEvent<{ value: string }>).detail;
-    if (value === 'state') this.shell.run('state');
-    else if (value === 'close') this.openClose();
-    else if (value === 'named') this.openNamed();
-    else if (value === 'copy') void this.choose();
-    else if (value === 'cover') this.openCover();
-    else if (value === 'versions') this.comments.tab.set('versiones');
-    else if (value === 'outline') this.openOutline();
+    const act: Record<string, () => void> = {
+      state: () => this.shell.run('state'),
+      close: () => this.openClose(),
+      book: () => this.publishing.workId.set(this.store.work()?.id ?? null),
+      named: () => this.openNamed(),
+      copy: () => void this.choose(),
+      cover: () => this.openCover(),
+      versions: () => this.comments.tab.set('versiones'),
+      outline: () => this.openOutline(),
+      addMaterial: () => this.shell.run('addMaterial'),
+      treeSettings: () => this.shell.run('treeSettings'),
+    };
+    act[value]?.();
   }
 
   /** The box where the header image is put: the text comes back to view first. */

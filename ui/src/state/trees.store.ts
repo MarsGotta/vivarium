@@ -45,7 +45,6 @@ export class TreesStore {
   /** The author's clock, in seconds, for «Abierto hoy». */
   readonly now = signal(0);
   private timer: ReturnType<typeof setTimeout> | undefined;
-  private writing = 0;
   private last: Promise<unknown> = Promise.resolve();
   private arranged = 0;
   private keeping: Promise<unknown> = Promise.resolve();
@@ -156,17 +155,18 @@ export class TreesStore {
     return written.then(() => undefined);
   }
 
-  /** Changes are written one after another, and only the answer to the last one says how the library stands. */
+  /** Changes are written one after another. One that could not be is said; how the library stands is read again once none is left. */
   private async write(act: () => Promise<SpaceStatus>, before: WorkSummary): Promise<boolean> {
-    this.writing += 1;
-    const turn = this.last.then(act).catch(() => null);
+    const previous = this.last;
+    const turn = this.space.write(() => previous.then(act));
     this.last = turn;
     const status = await turn;
-    this.writing -= 1;
-    if (status && this.writing === 0) this.space.apply(status);
     if (!status) {
-      this.space.patch(before);
       this.say(fill(es.library.said.failed, { title: before.title }), null);
+      if (!this.space.writing) {
+        this.space.patch(before);
+        void this.space.load();
+      }
     }
     return status !== null;
   }

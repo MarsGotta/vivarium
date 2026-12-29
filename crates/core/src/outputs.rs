@@ -6,17 +6,30 @@
 //! that opens with «Nota». The title is the heading that opens the text. What is left is the
 //! author's prose, byte for byte in its words.
 
+mod book;
+mod chart;
 mod html;
 mod pdf;
+mod picture;
+mod sources;
+
+use std::ops::Range;
 
 use crate::blocks::fixed_is_prose;
 use crate::inline::publishing_runs;
+use crate::media::{parse_gallery, parse_media_line};
+use crate::private::{hidden, trimmed};
+use crate::release::{BlockMark, GoesOut};
 use crate::rich::{Item, ListKind, Node};
 use crate::work_blocks::WorkBlock;
-use crate::{BlockKind, Document, Run};
+use crate::{Block, BlockKind, Document, Run};
 
-pub use html::html_output;
-pub use pdf::pdf_output;
+pub use book::{Book, BookPart, html_book, pdf_book};
+pub use html::{html_output, html_output_with};
+pub use pdf::{pdf_output, pdf_output_with};
+pub use picture::{PictureData, PictureKind, Pictures};
+pub use sources::take_sources;
+pub(crate) use sources::unsourced;
 
 /// One piece of an output.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -52,13 +65,41 @@ pub enum OutputBlock {
     },
     /// Code, as it was written.
     Code(String),
+    /// A stanza of verse, its lines apart by a newline: a line too wide folds with an indent.
+    Verse(Vec<Run>),
+    /// A picture, by the path the text names, and what is said of it.
+    Picture { path: String, alt: String },
+    /// A chart or a figure, as the words of its fence.
+    Chart(String),
+}
+
+/// The lines of a stanza, each with the runs it holds.
+pub(crate) fn verse_lines(runs: &[Run]) -> Vec<Vec<Run>> {
+    let mut lines = vec![Vec::new()];
+    for run in runs {
+        for (at, text) in run.text.split('\n').enumerate() {
+            if at > 0 {
+                lines.push(Vec::new());
+            }
+            let text = text.trim_end_matches('\r');
+            if !text.is_empty()
+                && let Some(line) = lines.last_mut()
+            {
+                line.push(Run {
+                    text: text.to_owned(),
+                    ..run.clone()
+                });
+            }
+        }
+    }
+    lines
 }
 
 /// The source with every HTML comment taken out, one that spans lines included; a comment that
 /// opens and never closes takes the rest of the text, as a Markdown reader reads it. A line that
 /// held nothing but comments goes with its line ending, so no blank line is left where a marker
 /// stood.
-fn without_comments(source: &str) -> String {
+pub(crate) fn without_comments(source: &str) -> String {
     let mut out = String::with_capacity(source.len());
     let mut rest = source;
     while let Some(start) = rest.find("<!--") {
@@ -105,40 +146,98 @@ fn heading_text(text: &str) -> &str {
 }
 
 impl Document {
+    /// The block without what never goes out, or nothing when it holds none of that.
+    pub(crate) fn public_text(&self, block: &Block, hidden: &[Range<usize>]) -> Option<String> {
+        let span = block.span.start - self.body_start..block.span.end - self.body_start;
+        trimmed(self.body(), span, hidden)
+    }
+
     /// The pieces of this part's outputs, in order: the prose with no title, no scene marker, no
-    /// note, and none of the blocks only Vivarium draws: a picture, a chart, a view of the roots.
+    /// note, and nothing that stays in Vivarium.
     #[must_use]
     pub fn output_blocks(&self) -> Vec<OutputBlock> {
-        let clean = Document::parse(without_comments(self.body()));
-        clean
-            .blocks()
-            .iter()
-            .enumerate()
-            .filter(|(_, block)| !clean.work_block(block).is_some_and(WorkBlock::is_drawn))
-            .filter_map(|(at, block)| {
-                let source = clean.text_of(block);
-                match clean.rich_of(block) {
-                    Some(node) => rich_block(&node, source, at == 0),
-                    None => output_block(block.kind, source, at == 0),
+        self.output_blocks_of(GoesOut::Text)
+    }
+
+    /// The same pieces for a species that sends out `release`.
+    #[must_use]
+    pub fn output_blocks_of(&self, release: GoesOut) -> Vec<OutputBlock> {
+        let marks = self.block_marks();
+        let hidden = hidden(self.body());
+        let mut blocks = Vec::new();
+        let mut opening = true;
+        for block in self.blocks() {
+            let mark = marks.get(block.id.as_str()).copied();
+            if release.keeps(mark, self.work_block(block)) {
+                continue;
+            }
+            let text = self.public_text(block, &hidden);
+            let text = text.as_deref().unwrap_or_else(|| self.text_of(block));
+            // A file takes comments out of code too, inside its own block.
+            let clean = Document::parse_as(without_comments(text), self.is_verse());
+            for piece in clean.blocks() {
+                // Taking a comment out can change what a block is, so what is written is asked too.
+                if release.keeps(mark, clean.work_block(piece)) {
+                    continue;
                 }
-            })
-            .collect()
+                blocks.extend(drawn_pieces(&clean, piece));
+                blocks.extend(piece_of(&clean, piece, mark, opening));
+                opening = false;
+            }
+        }
+        blocks
     }
 }
 
-/// What a heading, list, quote, table or code block becomes: itself, formatted. The title that opens the text and a quote
-/// that opens with «Nota» never reach an output.
-fn rich_block(node: &Node, source: &str, opening: bool) -> Option<OutputBlock> {
-    match node {
-        Node::Heading { .. } if opening => None,
-        Node::Quote { .. } if is_note(source) => None,
-        _ => Some(from_node(node)),
+/// The pictures or the chart a block is, when a file can hold what it shows.
+fn drawn_pieces(document: &Document, block: &Block) -> Vec<OutputBlock> {
+    match document.work_block(block) {
+        Some(WorkBlock::Image | WorkBlock::Gallery) => pictures_of(document.text_of(block)),
+        Some(WorkBlock::Chart | WorkBlock::Figure) => match document.rich_of(block) {
+            Some(Node::Code { text, .. }) => vec![OutputBlock::Chart(text)],
+            _ => Vec::new(),
+        },
+        _ => Vec::new(),
+    }
+}
+
+fn pictures_of(source: &str) -> Vec<OutputBlock> {
+    let lines =
+        parse_gallery(source).unwrap_or_else(|| parse_media_line(source).into_iter().collect());
+    lines
+        .into_iter()
+        .map(|line| OutputBlock::Picture {
+            path: line.path,
+            alt: line.text,
+        })
+        .collect()
+}
+
+/// What one block that goes out becomes, or nothing when a file cannot hold it.
+fn piece_of(
+    document: &Document,
+    block: &Block,
+    mark: Option<BlockMark>,
+    opening: bool,
+) -> Option<OutputBlock> {
+    if document.work_block(block).is_some_and(WorkBlock::is_drawn) {
+        return None;
+    }
+    let source = document.text_of(block);
+    // What the author said goes out does, a note included.
+    let note = mark != Some(BlockMark::GoesOut) && is_note(source);
+    match document.rich_of(block) {
+        _ if note => None,
+        Some(Node::Heading { .. }) if opening => None,
+        Some(node) => Some(from_node(&node)),
+        None => output_block(block.kind, source, opening),
     }
 }
 
 fn from_node(node: &Node) -> OutputBlock {
     match node {
         Node::Paragraph(text) => OutputBlock::Paragraph(text.runs.clone()),
+        Node::Verse(text) => OutputBlock::Verse(text.runs.clone()),
         Node::Heading { level, text, .. } => OutputBlock::Heading {
             level: *level,
             runs: text.runs.clone(),
@@ -194,7 +293,6 @@ fn output_block(kind: BlockKind, source: &str, opening: bool) -> Option<OutputBl
         BlockKind::Fixed { rule: false } if fixed_is_prose(source) => {
             prose(publishing_runs(source))
         }
-        BlockKind::Fixed { rule: false } if is_note(source) => None,
         BlockKind::Fixed { rule: false } if is_heading(source) => {
             (!opening).then(|| OutputBlock::Paragraph(plain(heading_text(source))))
         }
@@ -301,11 +399,11 @@ mod tests {
         );
     }
 
-    const RICH: &str = "---\ntype: Branch\n---\n\n# Título\n\n## Un apartado\n\nUn ~~tachado~~, `código` y [un enlace](https://example.com/a?x=1&y=2).\n\n- uno\n- dos con **negrita**\n  - anidado\n\n3. tercero\n4. cuarto\n\n- [ ] pendiente\n- [x] hecho\n\n> Una cita\n> de dos líneas\n\n> Nota: no se publica\n\n| Nombre | Edad |\n| :----- | ---: |\n| Iris   | 30   |\n\n~~~rust\nfn main() { 1 < 2 }\n~~~\n";
+    const RICH: &str = "---\ntype: Branch\n---\n\n# Título\n\n## Un apartado\n\nUn ~~tachado~~, `código` y [un enlace](https://example.com/a?x=1&y=2).\n\n- uno\n- dos con **negrita**\n  - anidado\n\n3. tercero\n4. cuarto\n\n<!-- vivarium: goes-out -->\n- [ ] pendiente\n- [x] hecho\n\n> Una cita\n> de dos líneas\n\n> Nota: no se publica\n\n| Nombre | Edad |\n| :----- | ---: |\n| Iris   | 30   |\n\n~~~rust\nfn main() { 1 < 2 }\n~~~\n";
 
     #[test]
     fn strike_code_and_links_are_formatted_in_the_html() {
-        let html = html_output(&Document::parse(RICH.to_owned()).output_blocks());
+        let html = html_output(&Document::parse(RICH.to_owned()).output_blocks_of(GoesOut::All));
         assert!(html.contains("<s>tachado</s>"), "{html}");
         assert!(html.contains("<code>código</code>"), "{html}");
         assert!(
@@ -331,7 +429,7 @@ mod tests {
 
     #[test]
     fn headings_lists_quotes_tables_and_code_are_formatted_in_the_html() {
-        let html = html_output(&Document::parse(RICH.to_owned()).output_blocks());
+        let html = html_output(&Document::parse(RICH.to_owned()).output_blocks_of(GoesOut::All));
         assert!(
             !html.contains(">Título<"),
             "the title that opens the text stays out: {html}"
@@ -364,7 +462,7 @@ mod tests {
 
     #[test]
     fn the_pdf_strikes_underlines_and_sets_code_in_courier_and_stays_the_same_bytes() {
-        let blocks = Document::parse(RICH.to_owned()).output_blocks();
+        let blocks = Document::parse(RICH.to_owned()).output_blocks_of(GoesOut::All);
         let pdf = pdf_output(&blocks);
         assert_eq!(pdf, pdf_output(&blocks));
         let text = String::from_utf8_lossy(&pdf);

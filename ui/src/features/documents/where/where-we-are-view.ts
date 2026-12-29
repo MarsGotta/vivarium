@@ -13,6 +13,7 @@ import { WherePending } from './where-pending';
 import { WhereSeason } from './where-season';
 import { WhereSince } from './where-since';
 import { Wait } from '../../../shared/wait';
+import { FoundStore } from '../../../state/found.store';
 
 /**
  * «Dónde estamos» as a view, as DocDonde draws it: the day, what is to be written today, the run of the work and its
@@ -33,6 +34,7 @@ export class WhereWeAreView {
 
   private readonly engine = inject(Engine);
   private readonly work = inject(WorkStore);
+  protected readonly found = inject(FoundStore);
   protected readonly copy = es.whereView;
   protected readonly eyebrow = es.documentPage.eyebrow.whereWeAre;
   private readonly tick = signal(0);
@@ -64,9 +66,13 @@ export class WhereWeAreView {
   protected readonly halves = computed(() => {
     const view = this.view();
     const since = Boolean(view?.since.items.length);
-    const pending = Boolean(view && (view.pending.decisions || view.pending.threads || view.pending.practice || view.note));
+    const pending = Boolean(view && (view.pending.decisions || view.pending.threads || view.pending.practice || view.note || this.found.early().length));
     return { since, pending, any: since || pending, both: since && pending };
   });
+
+  constructor() {
+    this.found.reload();
+  }
 
   protected reload(): void {
     this.tick.update((value) => value + 1);

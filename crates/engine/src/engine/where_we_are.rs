@@ -8,7 +8,9 @@ use std::path::Path;
 
 use serde::Serialize;
 use ts_rs::TS;
-use vivarium_core::{CalendarDay as Day, Kit, Numerals, Status, split, word_count};
+use vivarium_core::{
+    CalendarDay as Day, Document, Kit, Numerals, Status, field, split, word_count,
+};
 
 use super::Engine;
 use crate::error::EngineError;
@@ -71,6 +73,8 @@ pub struct TodayPart {
     pub words: u32,
     /// «unas N palabras»: the usual length of the published parts, to the nearest hundred; none when none is published.
     pub usual_words: Option<u32>,
+    /// How long its text takes to read.
+    pub reading_minutes: u32,
 }
 
 /// Where a stop of the run stands, drawn by shape.
@@ -248,6 +252,8 @@ pub struct CloseNote {
 pub struct WhereWeAreView {
     /// Today, for the heading: «Martes 15 de diciembre».
     pub today: WhereDay,
+    /// The work comes out together: what counts is what is approved, month by month.
+    pub together: bool,
     /// When the last cycle close was made: «la última, lun 14 dic a las 23:40».
     pub last_close: Option<ViewMoment>,
     pub today_part: Option<TodayPart>,
@@ -349,7 +355,11 @@ impl Engine {
         let clock = Clock::new(now, zone);
         let nodes = tree::scan_open(&directory, &kit);
         let tellers = self.narrator_names(&work, &directory, &nodes);
-        let read = Read::of(&directory, &kit, nodes, tellers);
+        let together = !crate::kit::installments(&kit, &work);
+        let mut read = Read::of(&directory, &kit, nodes, tellers);
+        if together {
+            read.count_approvals(&directory);
+        }
         let follow = tree::last_changed(&work, &read.nodes, &kit);
         let today = read.today_index(follow.map(|(at, _)| at));
         let document = self.where_document(work_id, &directory);
@@ -358,13 +368,19 @@ impl Engine {
         });
         Ok(WhereWeAreView {
             today: clock.day(clock.today),
+            together,
             last_close: last_close(&space, &work).map(|at| clock.moment(at)),
             today_part: today.map(|at| read.today_part(&directory, at, follow, &clock)),
             season: read.season(today, crate::kit::whole_name(&kit), outline_id(&directory)),
-            week: read.week(clock.today),
-            forecast: read.forecast(&clock),
+            week: read.week(window(together, clock.today), clock.today),
+            forecast: read.forecast(&clock).filter(|_| !together),
             plan: read.plan(&clock),
-            since: since::since(&read, &self.decided(&directory, &work), &clock),
+            since: since::since(
+                &read,
+                &self.decided(&directory, &work),
+                window(together, clock.today),
+                &clock,
+            ),
             pending: self.pending(work_id, (&space, &directory, &work), (&read, &clock)),
             note: note.map(|(text, day)| CloseNote {
                 text,
@@ -401,7 +417,7 @@ impl Engine {
     /// The names of who tells each branch of the work, from its file or the one around it.
     fn narrator_names(&self, work: &Path, directory: &Directory, nodes: &[Node]) -> NarratorNames {
         let told = Narrators::read(directory, nodes);
-        let catalogue = crate::roots::catalogue(work, self.root_types_for(work)).ok();
+        let catalogue = crate::roots::catalogue(work, &self.root_types_for(work)).ok();
         (0..nodes.len())
             .map(|at| {
                 let (id, _) = told.of(at)?;
@@ -440,6 +456,21 @@ impl Engine {
 
 type NarratorNames = Vec<Option<String>>;
 
+/// From when what came out is told: the week that ends today, or the month of a work that comes out together.
+fn window(together: bool, today: Day) -> Day {
+    if together {
+        today.first_of_month()
+    } else {
+        vivarium_core::week_start(today)
+    }
+}
+
+/// A field of a branch file's front matter.
+fn prose_field(directory: &Directory, id: &str, key: &str) -> Option<String> {
+    let source = String::from_utf8(directory.read(Path::new(id)).ok()?).ok()?;
+    field(split(&source).front, key)
+}
+
 /// The work's tree and what the view needs of each branch, read once.
 pub(super) struct Read {
     pub(super) nodes: Vec<Node>,
@@ -475,6 +506,27 @@ impl Read {
             units,
             words,
             tellers,
+        }
+    }
+
+    /// In a work that comes out together an approved text has come out, the day it says it was approved, and
+    /// what holds the texts are the stops of the run.
+    fn count_approvals(&mut self, directory: &Directory) {
+        for &at in &self.units {
+            let node = &mut self.nodes[at];
+            if !node.firm {
+                continue;
+            }
+            node.published_on = prose_field(directory, &node.id, crate::publication::APPROVED_ON);
+            node.saved_status = Some(Status::Stable);
+        }
+        let holders: Vec<usize> = self
+            .units
+            .iter()
+            .filter_map(|&at| self.nodes[at].parent)
+            .collect();
+        for at in holders {
+            self.nodes[at].level.holds_plan = true;
         }
     }
 
@@ -557,6 +609,13 @@ impl Read {
             .map(|&unit| self.words[unit])
             .collect();
         TodayPart {
+            reading_minutes: directory
+                .read(Path::new(&node.id))
+                .ok()
+                .and_then(|bytes| String::from_utf8(bytes).ok())
+                .map_or(0, |source| {
+                    crate::engine::reading_minutes(&Document::parse(source))
+                }),
             branch_id: node.id.clone(),
             name,
             point_of_view: self.teller(at).map(str::to_owned),
@@ -643,8 +702,8 @@ impl Read {
             .collect()
     }
 
-    fn week(&self, today: Day) -> Option<Week> {
-        let (parts, days) = vivarium_core::week(&self.published_days(), today);
+    fn week(&self, from: Day, today: Day) -> Option<Week> {
+        let (parts, days) = vivarium_core::came_out(&self.published_days(), from, today);
         (parts > 0).then_some(Week { parts, days })
     }
 

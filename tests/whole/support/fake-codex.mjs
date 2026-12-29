@@ -3,6 +3,7 @@
 // lens through Vivarium's tools as a review does, and completes.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { createInterface } from 'node:readline';
 
 const file = (name) => new URL(name, import.meta.url);
 const args = process.argv.slice(2);
@@ -15,7 +16,9 @@ const features = [
   ['mcp_connection_sharing', 'stable', true], ['code_mode_host', 'stable', true], ['sqlite', 'removed', true],
 ];
 
-if (args[0] === 'features' && args[1] === 'list') {
+if (args[0] === 'app-server') {
+  await appServer();
+} else if (args[0] === 'features' && args[1] === 'list') {
   for (const [name, stage, enabled] of features) console.log(`${name.padEnd(40)} ${stage.padEnd(18)} ${enabled}`);
 } else if (args.includes('status')) {
   console.error(state === 'connected' ? 'Logged in using ChatGPT' : 'Not logged in');
@@ -49,9 +52,9 @@ if (args[0] === 'features' && args[1] === 'list') {
   event({ type: 'thread.started', thread_id: 'fake-thread' });
   const chatting = prompt.includes('editorial conversation partner');
   // A chat turn, a draft and a review carry the fixed layer; the presence check, the run that learns from her
-  // corrections, a discussion of one comment and the bring-in are tasks of their own and carry none.
+  // corrections and the bring-in are tasks of their own and carry none.
   const bringing = prompt.startsWith('Bring the author\'s existing folder');
-  const bare = prompt.startsWith('Check who is present') || prompt.includes('Call read_rejections') || prompt.startsWith('Discuss the selected comment') || bringing;
+  const bare = prompt.startsWith('Check who is present') || prompt.includes('Call read_rejections') || bringing;
   if (!bare && !instructions) throw new Error('a run without its fixed layer');
   if (bare && instructions) throw new Error('a small task carries no fixed layer');
   const drafting = prompt.startsWith('Draft a short passage');
@@ -75,6 +78,18 @@ if (args[0] === 'features' && args[1] === 'list') {
     else if (bringing || prompt.startsWith('Close the editorial cycle')) await told();
     else await review(prompt);
     event({ type: 'turn.completed', usage: { input_tokens: 1, output_tokens: 1 } });
+  }
+}
+
+/** «Which models do you have»: `initialize`, then `model/list`, and no thread. A test says which in `models`;
+ * without it this is a version that answers nothing. */
+async function appServer() {
+  if (!config.models) return;
+  for await (const line of createInterface({ input: process.stdin })) {
+    const { id, method } = JSON.parse(line);
+    assert.ok(['initialize', 'initialized', 'model/list'].includes(method), method);
+    if (method === 'initialize') console.log(JSON.stringify({ id, result: {} }));
+    if (method === 'model/list') console.log(JSON.stringify({ id, result: { data: config.models, nextCursor: null } }));
   }
 }
 

@@ -159,7 +159,7 @@ impl Engine {
         let nodes = tree::scan(folder, &kit);
         let zeed = std::fs::read_to_string(folder.join("zeed.md"))
             .is_ok_and(|source| !vivarium_core::split(&source).body.trim().is_empty());
-        let roots = roots::catalogue(folder, self.root_types_for(folder))
+        let roots = roots::catalogue(folder, &self.root_types_for(folder))
             .map_or(0, |catalogue| catalogue.roots.len());
         FolderHolds {
             files: count_files(folder),

@@ -4,6 +4,9 @@
   </header>
   <main class="wizard-page" [class.existing]="existing()">
     <div class="wizard-column">
+      @if (bringing()) {
+        <vv-cloud-bring (back)="bringing.set(false)" />
+      } @else {
       <div class="wizard-heading">
         <p class="vv-eyebrow">{{ copy.step }}</p>
         <h1>{{ copy.title }}</h1>
@@ -12,11 +15,15 @@
       <div class="wizard-options">
         <button type="button" class="wizard-option" [attr.aria-pressed]="!existing()" [disabled]="busy()" (click)="select(false)">
           <ki-icon name="plus" aria-hidden="true" /><strong>{{ copy.newFolder }}</strong>
-          @if (!existing()) { <span class="vv-meta">{{ copy.newHint }}</span> }
+          <span class="vv-meta" [hidden]="existing()">{{ copy.newHint }}</span>
         </button>
         <button type="button" class="wizard-option" [attr.aria-pressed]="existing()" [disabled]="busy()" (click)="select(true)">
           <ki-icon name="folder-open" aria-hidden="true" /><strong>{{ copy.existingFolder }}</strong>
-          @if (!existing()) { <span class="vv-meta">{{ copy.existingHint }}</span> }
+          <span class="vv-meta" [hidden]="existing()">{{ copy.existingHint }}</span>
+        </button>
+        <button type="button" class="wizard-option" [attr.aria-pressed]="false" [disabled]="busy()" (click)="bringing.set(true)">
+          <ki-icon name="cloud-download" aria-hidden="true" /><strong>{{ bring.option }}</strong>
+          <span class="vv-meta">{{ bring.optionWhy }}</span>
         </button>
       </div>
       <div class="folder-fields">
@@ -49,6 +56,7 @@
             {{ existing() ? copy.existingVersions : copy.versions }}
           </ki-checkbox>
         }
+        <ki-checkbox #copyToo [checked]="alsoCopy()" (change)="alsoCopy.set(copyToo.checked)">{{ bring.also }}</ki-checkbox>
         @if (existing() && preview()) { <p class="untouched">{{ copy.untouched }}</p> }
       </div>
       @if (error()) { <ki-alert tone="warning">{{ error() }}</ki-alert> }
@@ -59,6 +67,7 @@
           {{ existing() ? copy.open : copy.create }}
         </ki-button>
       </div>
+      }
     </div>
   </main>
 </div>

@@ -2,7 +2,11 @@
 @let active = form();
 <div class="vv-prop">
   <div class="vv-prop-body">
-    @if (proposal().kind === 'plan') {
+    @if (finding(); as finding) {
+      <span class="vv-meta">{{ finding.head }}</span>
+      <span><strong>{{ finding.who }}</strong> {{ finding.since }}</span>
+      <q class="found-quote">{{ finding.quote }}</q>
+    } @else if (proposal().kind === 'plan') {
       <span [title]="markdown()">{{ proposal().note }}</span>
     } @else if (proposal().kind === 'practice' || proposal().kind === 'function') {
       <span>{{ replacement() }}</span>
@@ -23,7 +27,10 @@
       <span class="state-change" [class.verbatim]="preserveWhitespace()" [title]="markdown()">{{ diff.lead }}@if (diff.removed) {<span class="vv-del">{{ diff.removed }}</span>{{ ' ' }}}@if (diff.added) {<span class="vv-add">{{ diff.added }}</span>}</span>
     }
     <span class="vv-meta" [hidden]="!remark()">{{ remark() }}</span>
-    @if (active && proposal().status === 'pending') {
+    @let read = found.all();
+    @if (active?.kind === 'accept' && left() && read && proposal().status === 'pending') {
+      <vv-close-found [left]="left()!" [read]="read" [closing]="closing()" (changed)="leave($event)" />
+    } @else if (active && proposal().status === 'pending') {
       <ki-textarea #field class="form" spellcheck="false" [label]="active.kind === 'accept' ? copy.replacement : copy.reason"
         [rows]="3" [value]="active.text" (input)="setText(field.value)" />
     }

@@ -139,12 +139,12 @@ function Cards({ now, onOpenRoot }: Pick<NowProps, 'now' | 'onOpenRoot'>) {
 }
 
 /** «Al momento, sin IA»: three rows, the craft of the part and the two ways of correcting. */
-function Now({ now, spelling, onGoToSpelling, onOpenRoot }: NowProps) {
+function Now({ now, spelling, onGoToSpelling, onOpenRoot, facts }: NowProps & { facts: ReviewFacts }) {
   const p = usePalette();
   const ring = useRing();
   if (now.at !== null) return <Steps now={now} />;
   const misspelled = Math.max(0, (typeof spelling.count === 'number' ? spelling.count : 0) - now.leftWords);
-  const model = nowModel({ steps: now.steps, misspelled, names: now.names.length, warnings: now.warnings.length });
+  const model = nowModel({ steps: now.steps, misspelled, names: now.names.length, warnings: now.warnings.length, early: facts.named });
   const head = (
     <Sec first>{`${es.norm.heading}, ${es.norm.withoutAi}`}</Sec>
   );
@@ -167,7 +167,7 @@ function Now({ now, spelling, onGoToSpelling, onOpenRoot }: NowProps) {
       </>
     );
   }
-  const craft = craftLines(now.report.craft);
+  const craft = craftLines(now.report.craft, facts.talks);
   return (
     <>
       {head}
@@ -185,6 +185,7 @@ function Now({ now, spelling, onGoToSpelling, onOpenRoot }: NowProps) {
             />,
             <Line key="marks" title={es.norm.marks} meta={model.marks} testID="now-marks" />,
             <Line key="names" title={es.norm.names} meta={model.names} testID="now-names" />,
+            <Line key="early" title={es.norm.early} meta={model.early} testID="now-early" />,
           ]
         )}
         <Block testID="now-craft">
@@ -371,15 +372,31 @@ export interface ReviewBodyProps extends NowProps, ReadingsProps {
   readonly published: boolean;
   /** Whether the part is one that gets published, and so is read by the AI. */
   readonly readable: boolean;
+  /** What the part names before it is explained (E160). */
+  readonly early?: ReactNode;
+  /** What the work and the text are, as the four rows and the foot say them. */
+  readonly facts?: ReviewFacts;
 }
 
+export interface ReviewFacts {
+  /** The work writes dialogue, a hyphen being its dash. */
+  readonly talks: boolean;
+  /** It comes out together: a text is approved, not published. */
+  readonly together: boolean;
+  /** How many names the text uses before they are explained. */
+  readonly named: number;
+}
+
+const PLAIN_FACTS: ReviewFacts = { talks: true, together: false, named: 0 };
+
 export function ReviewBody(props: ReviewBodyProps) {
-  const { reading, published, readable } = props;
+  const { reading, published, readable, facts = PLAIN_FACTS } = props;
   return (
     <View testID="review-body" style={{ flexGrow: 1 }}>
-      <Now now={props.now} spelling={props.spelling} onGoToSpelling={props.onGoToSpelling} onOpenRoot={props.onOpenRoot} />
+      <Now facts={facts} now={props.now} spelling={props.spelling} onGoToSpelling={props.onGoToSpelling} onOpenRoot={props.onOpenRoot} />
+      {props.early}
       {readable ? <Readings reading={reading} gender={props.gender} noun={props.noun} selected={props.selected} onComments={props.onComments} /> : null}
-      <Foot>{footLine(reading.last, reading.running || (!reading.again && upToDate(reading.last, reading.chosen, reading.offered, props.gender, Date.now() / 1000) !== null), published, Date.now() / 1000)}</Foot>
+      <Foot>{footLine(reading.last, reading.running || (!reading.again && upToDate(reading.last, reading.chosen, reading.offered, props.gender, Date.now() / 1000) !== null), published, Date.now() / 1000, facts.together)}</Foot>
     </View>
   );
 }

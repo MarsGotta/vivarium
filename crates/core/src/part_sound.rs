@@ -17,6 +17,8 @@ use crate::{
 pub const LEVEL_MIN_PARAGRAPHS: usize = 6;
 /// How many words a sentence, on average, may differ by inside such a stretch.
 pub const LEVEL_BAND: usize = 3;
+/// How many words a sentence has at most before it is hard to follow.
+const LONG_SENTENCE: usize = 40;
 /// How many repeated words are kept for one part, the most repeated first.
 const KEPT_WORDS: usize = 60;
 /// How many characters of a paragraph say which one it is.
@@ -29,6 +31,8 @@ pub struct ParagraphSound {
     pub block: usize,
     /// The words of its sentences, on average, to the nearest whole one.
     pub words: usize,
+    /// How many of its sentences are longer than forty words.
+    pub long: usize,
     /// Whether someone speaks in it.
     pub spoken: bool,
     /// How it starts.
@@ -173,6 +177,10 @@ impl Reader {
         let at = self.sound.paragraphs.len();
         let total: usize = lengths.iter().sum();
         self.sound.paragraphs.push(ParagraphSound {
+            long: lengths
+                .iter()
+                .filter(|&&length| length > LONG_SENTENCE)
+                .count(),
             block,
             words: (total + lengths.len() / 2) / lengths.len(),
             spoken: dialogue_words(prose) > 0,

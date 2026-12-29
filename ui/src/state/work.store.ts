@@ -1,5 +1,7 @@
 import { Injectable, computed, effect, inject, signal, type WritableSignal } from '@angular/core';
-import type { AddOption, ArchivedBranch, ChatPlace, Block, BlockEdit, BranchMove, BranchNode, BranchStatus, BranchView, CommentAction, CommentCard, CommentReceipt, CopyReceipt, DeletedFile, Follow, MentionRow, MetricsDraft, NamedOutcome, OutputsReceipt, OutsideChange, OutsideFile, PartCoverView, PlaceKind, PublicationChange, PublishReceipt, RootSummary, SceneAction, SceneReceipt, TreeEdit, VersionInfo, VersionList, WhereWeAre, WorkView } from '../engine/bindings';
+import type { AddOption, ArchivedBranch, ChatPlace, Block, BlockEdit, BranchMove, BranchNode, BranchStatus, BranchView, CommentAction, CommentCard, CommentReceipt, CopyReceipt, DeletedFile, Follow, MentionRow, MetricsDraft, NamedOutcome, OutputsReceipt, OutsideChange, OutsideFile, PartCoverView, PlaceKind, PublicationChange, PublishReceipt, RootSummary, SceneAction, SceneReceipt, TreeEdit, VersionInfo, VersionList, WhereWeAre, WorkView, SpeciesView } from '../engine/bindings';
+import { speak } from '../copy/words';
+import { chainOf } from '../rules/level-words';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { AUTOSAVE_MS, type SaveResult, SaveScheduler, WINDOW_TIMERS } from '../rules/autosave';
@@ -122,6 +124,9 @@ export interface Reading {
 const nowInSeconds = (): number => Math.floor(Date.now() / 1000);
 
 /** The open work: its tree, the branch in the editor, saving, and the question when a file changes outside. */
+const isEmptyParagraph = (block: BranchView['blocks'][number]): boolean =>
+  block.kind === 'paragraph' && block.runs.every((run) => !run.text.trim());
+
 @Injectable({ providedIn: 'root' })
 export class WorkStore {
   private readonly engine = inject(Engine);
@@ -138,6 +143,7 @@ export class WorkStore {
   private workOpening = Promise.resolve();
   private reads = 0;
   private versionReads = 0;
+  private deletedReads = 0;
   private publishing = false;
   private readonly deferredOutside = new OutsideQueue<OutsideChange>();
   /** When she last typed, in milliseconds, and the question about two versions while it waits for her to stop. */
@@ -161,6 +167,12 @@ export class WorkStore {
   readonly savedSerial = this.savedEditSerial.asReadonly();
 
   readonly work = signal<WorkView | null>(null);
+  /** What the species of the open work decides. */
+  readonly species = signal<SpeciesView | null>(null);
+  /** Point of view, protagonists and a question to answer are a narrative's. A work with no `species.md` reads as before. */
+  readonly narrative = computed(() => !this.species()?.own || this.species()?.id === 'long-form-narrative');
+  /** Whether the work writes dialogue, a hyphen being its dash: what is said about dialogue shows only then. */
+  readonly talks = computed(() => this.work()?.insert?.dash !== false);
   /** The work on its way from the library, and the part on its way to the editor. */
   readonly opening = signal<string | null>(null);
   readonly openingPart = signal(false);
@@ -196,6 +208,8 @@ export class WorkStore {
   readonly canonRequest = signal<{ readonly root: string; readonly name: string } | { readonly document: string } | null>(null);
   /** The canon document open in Canon, by its heading («Temporada 1 · Episodio 1»): the trail ends with it (PropCanon). */
   readonly canonPlace = signal('');
+  /** A quote of the material to put where the caret was, once the writing is in sight again. */
+  readonly quoteRequest = signal<{ readonly words: string; readonly source: string; readonly path: string } | null>(null);
   readonly mapRequest = signal<{ readonly root: string; readonly only: boolean } | null>(null);
   /** An old note about who knows what that she asked to read; Quién sabe qué takes it and clears it. */
   readonly knowledgeRequest = signal<string | null>(null);
@@ -310,11 +324,12 @@ export class WorkStore {
       if (request !== this.opens || this.work()) return;
       await this.withSettledEditor(async () => {
         const work = await this.engine.openWork(id);
-        const [resume, now] = await Promise.all([this.engine.resume(id), this.engine.clockNow()]);
+        const [resume, now, species] = await Promise.all([this.engine.resume(id), this.engine.clockNow(), this.speciesOf(id)]);
         if (request !== this.opens) return;
         // The work opens whatever happens to the text she was at: the others are there to open.
         const view = resume.follow ? await this.engine.openBranch(id, resume.follow.branchId).catch(() => null) : null;
         if (request !== this.opens) return;
+        this.hear(work, species);
         this.showWork(work, view, { ...resume, now });
       });
       const work = this.work();
@@ -332,6 +347,27 @@ export class WorkStore {
         if (!this.work()) this.openFailed.set(id);
       }
     }
+  }
+
+  private speciesOf(id: string): Promise<SpeciesView | null> {
+    // A species that cannot be read leaves the work with the words it always had.
+    return this.engine.species(id).catch(() => null);
+  }
+
+  /** The sentences of the app take the words of this work (P28). */
+  private hear(work: WorkView, species: SpeciesView | null): void {
+    this.species.set(species);
+    if (species?.own) speak(species.id, chainOf(species.levels, work.types));
+    else speak(null, []);
+  }
+
+  /** After a change to the tree's settings: the species, the tree and the open text are read again. */
+  async retree(change: () => Promise<SpeciesView>): Promise<boolean> {
+    return this.writeBeside(async () => {
+      const species = await change();
+      const work = this.work();
+      if (work) this.hear(await this.engine.openWork(work.id), species);
+    });
   }
 
   /** The author does not want to wait for the work she asked for: the library again, and what arrives late is let go. */
@@ -387,6 +423,8 @@ export class WorkStore {
       this.servedWork.set(null);
       await this.space.load();
       this.work.set(null);
+      this.species.set(null);
+      speak(null, []);
       this.roots.setWork(null);
       this.loaded.set(null);
       this.setCommentCards(null);
@@ -631,9 +669,11 @@ export class WorkStore {
 
   /** Reads what the version history can give back of the work: nothing when the space keeps no versions. */
   async refreshDeleted(): Promise<void> {
+    const read = ++this.deletedReads;
     const work = this.work();
     const list = work ? await this.engine.deletedFiles(work.id).catch(() => []) : [];
-    if (this.work()?.id === work?.id) this.deletedFiles.set(list);
+    // Asked again meanwhile, an older answer says less than the one to come.
+    if (read === this.deletedReads) this.deletedFiles.set(list);
   }
 
   /**
@@ -688,13 +728,18 @@ export class WorkStore {
         this.resume.set(null);
         this.show(await this.engine.openBranch(work.id, stay));
       } else {
-        this.bridge.editor?.load([]);
-        this.setCommentCards(null);
-        this.loaded.set(null);
-        this.versions.set(null);
+        this.letGo();
       }
     });
     return done;
+  }
+
+  /** No branch stays open: the editor is emptied. */
+  private letGo(): void {
+    this.bridge.editor?.load([]);
+    this.setCommentCards(null);
+    this.loaded.set(null);
+    this.versions.set(null);
   }
 
   /** The row next to a branch that left the tree, before it first and then after it, that is still there. */
@@ -1029,7 +1074,9 @@ export class WorkStore {
 
   /** Saves what is unsaved before a check reads the branch, as a pause would. False when a conflict waits. */
   async flushPending(): Promise<boolean> {
-    return !this.editorBusy() && this.settle();
+    // Another part may be opening: what she asked for meanwhile is done after it, not dropped.
+    if (this.editorBusy() && !await this.untilEditorFree()) return false;
+    return this.settle();
   }
 
   /**
@@ -1046,7 +1093,10 @@ export class WorkStore {
       this.work.set(await this.engine.openWork(work.id));
       const loaded = this.loaded();
       // Only its front matter changed: the text stays where it is, with her line in it.
-      if (loaded?.view.publishable) this.show(await this.engine.openBranch(work.id, loaded.view.id), true);
+      if (!loaded?.view.publishable) return;
+      // A change of levels moves files: the text that was open may be at another place now.
+      if (this.work()?.nodes.some((node) => node.id === loaded.view.id)) this.show(await this.engine.openBranch(work.id, loaded.view.id), true);
+      else this.letGo();
     });
     return ran;
   }
@@ -1245,9 +1295,12 @@ export class WorkStore {
   private showBranchStatus(view: BranchView, status: BranchStatus | null): void {
     this.branchStatus.set(status);
     if (!view.publishable || !status) return;
+    // Outside a narrative, a draft with nothing written yet says nothing in the tree.
+    const shown = status === 'draft' && !this.narrative() && view.blocks.every(isEmptyParagraph) ? null : status;
     this.work.update((work) => {
-      if (!work || !work.nodes.some((node) => node.id === view.id && node.status !== status)) return work;
-      return { ...work, nodes: work.nodes.map((node) => node.id === view.id ? { ...node, status, movable: status !== 'published' } : node) };
+      if (!work || !work.nodes.some((node) => node.id === view.id && node.status !== shown)) return work;
+      const firm = work.firmStatuses.includes(status);
+      return { ...work, nodes: work.nodes.map((node) => node.id === view.id ? { ...node, status: shown, firm, movable: status !== 'published' } : node) };
     });
   }
 

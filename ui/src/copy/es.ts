@@ -4,11 +4,14 @@
 // `es.<namespace>.<key>`.
 import type { Gender } from '../engine/bindings';
 import type { ByGender } from './gender';
+import { propertiesCopy } from './properties';
+import { templatesCopy } from './templates';
 import { rootsCopy } from './roots';
 import { workspaceCopy } from './workspace';
 import { outsideCopy } from './outside';
 import { agentsCopy } from './agents';
 import { canonCopy } from './canon';
+import { materialCopy } from './material';
 import { languageCopy } from './language';
 import { textMenuCopy } from './text-menu';
 import { settingsCopy } from './settings';
@@ -28,6 +31,7 @@ import { presenceCopy } from './presence';
 import { memoryCopy } from './memory';
 import { trayCopy } from './tray';
 import { viewsCopy } from './views';
+import { cloudCopy } from './cloud';
 import { waitsCopy } from './waits';
 import { insertCopy } from './insert';
 import { mediaCopy } from './media';
@@ -39,17 +43,22 @@ import { metricsCopy } from './metrics';
 import { toneGuideCopy } from './tone-guide';
 import { outlineViewsCopy } from './outline-views';
 import { searchCopy } from './search';
+import { levelsCopy } from './levels';
 
 export type { ByGender } from './gender';
 
 export const es = {
   ...metricsCopy,
+  ...propertiesCopy,
+  ...templatesCopy,
   ...rootsCopy,
   ...workspaceCopy,
   ...outsideCopy,
+  ...materialCopy,
   ...agentsCopy,
   ...canonCopy,
   ...languageCopy,
+  ...cloudCopy,
   ...textMenuCopy,
   ...settingsCopy,
   ...libraryCopy,
@@ -78,6 +87,7 @@ export const es = {
   ...toneGuideCopy,
   ...outlineViewsCopy,
   ...searchCopy,
+  ...levelsCopy,
 } as const;
 
 /** Replaces each `{name}` of a copy string with its value. */

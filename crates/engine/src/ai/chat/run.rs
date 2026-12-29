@@ -14,7 +14,7 @@ use super::{
 };
 use crate::agent::{self, AgentLayer, Assembly, Layers, SentContext, Stored};
 use crate::ai::{
-    self, Vivarium,
+    self, Ran, Vivarium,
     claude::{Agent, ChatOutput, LiveTurn},
     context::{self, Briefing},
     desk::Receipt,
@@ -23,7 +23,7 @@ use crate::ai::{
 };
 use crate::engine::{EngineEvent, lock};
 use crate::payload::{ReviewSelection, ReviewStage, RootType};
-use crate::settings::Task;
+use crate::settings::{Model, Task};
 use crate::store::ReviewIntegrity;
 
 pub(crate) struct ProseProposal {
@@ -88,6 +88,8 @@ pub(crate) struct TurnRecord {
     pub(crate) proposals: Vec<String>,
     /// How the reply ended, when it did not end well.
     pub(crate) ended: Option<ChatStage>,
+    /// Who answered.
+    pub(crate) ran: Ran,
 }
 
 /// What a finished reply leaves to be kept: the prose proposals, the tray's and the turn's facts.
@@ -425,10 +427,8 @@ pub(crate) fn start(
     context: Turn,
     keep: impl FnOnce(&mut Conversation, Kept) + Send + 'static,
 ) -> io::Result<AgentRun> {
-    let by = match agent.model() {
-        crate::settings::Model::Claude => "ai:claude",
-        crate::settings::Model::Codex => "ai:codex",
-    };
+    let ran = agent.ran();
+    let by = ran.author();
     let turn = conversation
         .turns
         .last()
@@ -452,7 +452,8 @@ pub(crate) fn start(
                 turn.sent = Some(fixed.sent);
             }
             let (whole, news) = material(&server, &scope, &mut conversation);
-            let message = prompt(&conversation, &scope, (&fixed.orientation, &whole));
+            let story = crate::kit::story(&server.kit).is_some();
+            let message = prompt(&conversation, &scope, story, (&fixed.orientation, &whole));
             let system = Some(fixed.stable).filter(|text| !text.is_empty());
             let plan = super::live::plan(&conversation, &work_id, (&fixed.orientation, &news));
             let ask = Ask {
@@ -466,7 +467,8 @@ pub(crate) fn start(
             let stage = runtime.block_on(run(server, &agent, &scope, &ask, || {
                 publish(&events, &work_id, update(&conversation, &lock(&scope.live)));
             }));
-            let kept = complete(&scope, &mut conversation, stage);
+            named(&ran, &scope);
+            let kept = complete(&scope, &mut conversation, (stage, ran));
             look_up(&cited, &mut conversation, &kept);
             keep(&mut conversation, kept);
             running.store(false, std::sync::atomic::Ordering::Release);
@@ -573,6 +575,7 @@ pub(crate) fn start_draft(
                 task: Task::Draft,
             };
             let mut stage = runtime.block_on(run(server, &agent, &scope, &ask, || {}));
+            named(&agent.ran(), &scope);
             let proposal = if stage == ChatStage::Done {
                 lock(&scope.live).draft.take()
             } else {
@@ -586,6 +589,14 @@ pub(crate) fn start_draft(
             publish();
         },
     )
+}
+
+/// Writes down the model that answered. Only Claude Code names it: what a turn of Codex shows is just its
+/// own name.
+fn named(ran: &Ran, scope: &Scope) {
+    if ran.tool() == Model::Claude {
+        ran.reported(lock(&scope.live).model.as_deref());
+    }
 }
 
 fn publish(events: &Sender<EngineEvent>, work_id: &str, conversation: Conversation) {
@@ -603,9 +614,13 @@ fn update(conversation: &Conversation, live: &Live) -> Conversation {
     snapshot
 }
 
-fn complete(scope: &Scope, conversation: &mut Conversation, stage: ChatStage) -> Kept {
+fn complete(
+    scope: &Scope,
+    conversation: &mut Conversation,
+    (stage, ran): (ChatStage, Ran),
+) -> Kept {
     let Some(turn) = conversation.turns.last_mut() else {
-        return Kept::empty();
+        return Kept::empty(ran);
     };
     let mut live = lock(&scope.live);
     // A retry that fails before receiving new text leaves the previous partial reply visible.
@@ -628,6 +643,7 @@ fn complete(scope: &Scope, conversation: &mut Conversation, stage: ChatStage) ->
             tools: std::mem::take(&mut live.tools),
             unknown: std::mem::take(&mut live.unknown),
             archive: live.archive,
+            ran,
             proposals,
             ended: (!done).then_some(turn.stage),
         },
@@ -671,7 +687,7 @@ fn described(turn: &ChatTurn, tray: &[(AgentLayer, Stored)], prose: usize) -> Ve
 }
 
 impl Kept {
-    fn empty() -> Self {
+    fn empty(ran: Ran) -> Self {
         Self {
             prose: Vec::new(),
             tray: Vec::new(),
@@ -681,6 +697,7 @@ impl Kept {
                 archive: false,
                 proposals: Vec::new(),
                 ended: None,
+                ran,
             },
         }
     }
@@ -702,7 +719,12 @@ async fn run(
         };
     }
     let lost = CancellationToken::new();
-    let reply = answer(&server, agent, scope, ask, &lost);
+    let tool = if agent.codex().is_some() {
+        "codex"
+    } else {
+        "claude"
+    };
+    let reply = ai::record::timed(tool, "chat", answer(&server, agent, scope, ask, &lost));
     tokio::pin!(reply);
     let stage = tokio::select! {
         biased;
@@ -853,11 +875,17 @@ fn about(scope: &Scope) -> String {
     )
 }
 
+/// The reads of a tree that tells a story, as the message of a turn names them.
+const STORY_PROMPT: &str = ", read_timeline for the events in story order, read_setups for what was planted and paid, \
+read_character_functions for what each one moves, and list_scenes, read_scene and read_scene_checks for the scenes and \
+their warnings";
+
 /// The message of a turn: «dónde estás» first, then the part and its context, then what the team is asked
 /// to do and the history, with the question at the end.
 fn prompt(
     conversation: &Conversation,
     scope: &Scope,
+    story: bool,
     (orientation, material): (&str, &str),
 ) -> String {
     let history = conversation
@@ -872,6 +900,7 @@ fn prompt(
             })
         })
         .collect::<Vec<_>>();
+    let story_reads = if story { STORY_PROMPT } else { "" };
     format!(
         "{orientation}\n\n{material}{gap}You are a Spanish-language editorial conversation partner in Vivarium, {about}. \
          What is above needs no call: it is what the author has open and what this conversation starts from. \
@@ -880,22 +909,21 @@ fn prompt(
          Look the rest up instead of remembering it, and say so when no read gives the answer:\n\
          - What has been told: search_work for words in the manuscript and the roots, query_graph with a root for \
          what is around it, how two are linked and the parts it appears in, read_root (list_roots has the ids), and \
-         read_branch for another part (list_branches says which are published, stable, and which are drafts).\n\
-         - Who said what to whom, and where: search_canon and read_canon. Check canon before you assert it; a \
-         speaker canon leaves unknown stays unknown.\n\
+         read_branch for another part (list_branches says which are published, stable (or approved, where the work comes out together), and which are drafts).\n\
+         - The Material and who said what to whom: search_canon and read_canon. Check there before you assert it; \
+         what the Material leaves unsaid stays unknown.\n\
          - The story: read_story_state for where it stands and its open threads, read_knowledge for who knows \
-         what, read_timeline for the events in story order, read_setups for what was planted and paid, \
-         read_character_functions for what each one moves, list_scenes, read_scene and read_scene_checks for the \
-         scenes and their warnings.\n\
+         what{story_reads}. read_discoveries has what is found out and when, read_comments the comments on a part and what \
+         waits in the tray, read_marks what the app marks by itself, and read_tree how the work is set up.\n\
          - What the author decided: read_decisions has what they accepted or refused, and the phrases of the \
          versions their plot decisions replaced. Never write or propose a sentence that tells one, and name a \
          passage that does as a continuity matter. read_notebook has their dated notes, and read_where_we_are \
          where the work stands.\n\
          - How the author writes: read_voice, read_preferences with the kind of scene, read_style for their caps \
-         and the dialect of the dialogue, and read_craft_metrics for the part's numbers.\n\
+         and dialect, and read_craft_metrics for the part's numbers.\n\
          - The plan: read_work_document for the tone, the Semilla, the outline and the plan around the branch, \
-         read_outline, and read_task_context with task \"plan\" when the conversation is about the plan.\n\n\
-         Use propose_document for changes to a root body or its kit-defined text fields, a plan body or the \
+         and read_task_context with task \"plan\" when the conversation is about the plan.\n\n\
+         Use propose_document for changes to a root body or one of its text properties, a plan body or the \
          Outline, once you have read it. When the author asks you to fix prose, use propose_prose with the exact \
          words of the open part. When the author settles a plot decision while you talk the story through (a \
          version of events that replaces an earlier one), offer it once with propose_decision, naming how the \
@@ -923,6 +951,7 @@ mod tests {
         };
         Conversation {
             model: None,
+            model_name: None,
             pinned: false,
             version: 1,
             id: "chat".to_owned(),
@@ -965,7 +994,7 @@ mod tests {
     fn written(orientation: &str) -> String {
         let conversation = conversation();
         let scope = Scope::new(&conversation.turns[0], Arc::from([]), ("chat", "ai:claude"));
-        prompt(&conversation, &scope, (orientation, "THE MATERIAL"))
+        prompt(&conversation, &scope, true, (orientation, "THE MATERIAL"))
     }
 
     #[test]

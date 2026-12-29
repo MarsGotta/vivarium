@@ -2,6 +2,7 @@
 
 mod agent_tools;
 pub(crate) mod canon;
+pub(crate) mod catalogue;
 pub(crate) mod chat;
 pub(crate) mod claude;
 pub(crate) mod close;
@@ -16,12 +17,18 @@ mod instructions;
 pub(crate) mod lessons;
 mod memory_tools;
 pub(crate) mod migration;
+mod named;
 mod needs;
 #[cfg(test)]
 mod needs_tests;
+pub(crate) mod one_turn;
 pub(crate) mod presence;
 pub(crate) mod propagate;
 mod pulse;
+mod ran;
+mod record;
+pub(crate) use claude::Note;
+pub(crate) use ran::Ran;
 pub(crate) mod review;
 mod search_tools;
 mod server;
@@ -32,6 +39,7 @@ pub(crate) mod test_agent;
 #[cfg(test)]
 pub(crate) mod test_runs;
 mod tools;
+mod version_reads;
 pub(crate) mod view_marks;
 #[cfg(test)]
 pub(crate) use tools::on_reading_again;

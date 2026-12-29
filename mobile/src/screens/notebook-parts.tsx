@@ -11,7 +11,6 @@ import { useRead } from '../lib/use-read';
 import { useWork } from '../lib/use-work';
 import { SidePanel } from '../review/frame';
 import { usePalette } from '../theme/palette';
-import { PROSE_FONT_MEDIUM } from '../theme/vivarium-theme';
 import { BoardDetail, useNotice, useWide } from '../ui/board';
 import { Btn, Group, IconButton, prose } from '../ui/kit';
 
@@ -106,7 +105,7 @@ export function PageHead({ title, lead, short }: { title: string; lead: string; 
   if (!useWide()) return <Text style={{ marginHorizontal: 4, marginBottom: 12, fontSize: 15, lineHeight: 20, color: p.ink2 }}>{short}</Text>;
   return (
     <View style={{ marginTop: 20 }}>
-      <Text accessibilityRole="header" style={{ fontFamily: PROSE_FONT_MEDIUM, fontSize: 32, lineHeight: 40, color: p.ink }}>{title}</Text>
+      <Text accessibilityRole="header" style={{ ...prose(true, 32), fontSize: 32, lineHeight: 40, color: p.ink }}>{title}</Text>
       <Text style={{ marginTop: 6, fontSize: 14, lineHeight: 22, color: p.ink2 }}>{lead}</Text>
     </View>
   );

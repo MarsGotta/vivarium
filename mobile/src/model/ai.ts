@@ -66,6 +66,13 @@ export function standingOf(link: LinkState, facts: MacFacts | null): Standing {
   return facts?.claude === false && facts.codex === false ? 'noAgent' : 'ready';
 }
 
+/** Who answers what she asks: the one assistant the Mac has, or else the Mac, which chooses. */
+export function whoAnswers(facts: MacFacts | null): string {
+  if (facts?.claude && !facts.codex) return 'Claude';
+  if (facts?.codex && !facts.claude) return 'Codex';
+  return es.waits.mac;
+}
+
 /** The one line the chat says when it has no Mac to ask, or none when it has. */
 export function standingLine(standing: Standing): string | null {
   switch (standing) {

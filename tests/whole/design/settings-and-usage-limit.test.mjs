@@ -54,15 +54,16 @@ boards('settings-1, settings-4, settings-5 · Ajustes', settings, [
     await eventually(() => browser.execute(() => document.getAnimations().every((animation) => animation.playState !== 'running' || animation.effect.getTiming().iterations === Infinity)),
       Boolean, { message: 'the rows faded in' });
     await checkContrast(browser, 'Modelos y salud', ['Ajustes', 'Modelos y salud', 'Qué modelo hace cada tarea', 'Chat', 'Claude',
-      'Salud del proyecto', 'Comprobaciones sin IA. Nunca impiden escribir.']);
+      'Salud del proyecto', 'Se mira sin IA. Nunca impide escribir.']);
     }, board: 'Ajustes', within: 'body', least: 6,
     // The board draws one select for each task, labelled with its name; the app, a row for each with its model and its effort.
     // The selects and the rows are left to their journeys; the rest of the window is compared.
     without: '.task', drawnWithout: 'ki-select',
     // The dark twin of the board does not give Kimen's own face to the Kimen pieces, as the light one does.
-    ignoring: ['family'] },
+    ignoring: ['family'],
+    but: { 'Se mira sin IA. Nunca impide escribir.': 'this board keeps the small size at 12px; the newer ones of the window, and settings-9, read it at 13' } },
   { go: async ({ browser }) => {
-    await section(browser, 'Conexiones', 'Vivarium nunca lee ni guarda tus credenciales');
+    await section(browser, 'Conexiones', 'Vivarium nunca lee ni guarda las credenciales');
     await eventually(() => browser.execute(() => document.querySelectorAll('.panel .status').length >= 3 && !document.querySelector('.panel ki-status[tone="info"]')), Boolean, { message: 'Claude, Codex and the dictation shown' });
     await checkContrast(browser, 'Conexiones', ['Conexiones', 'Claude', 'Codex', 'Conectada', 'Desconectar']);
   }, board: 'AjustesSecciones', cell: 'Conexiones', within: 'vv-connections-settings', drawnWithout: '.vv-eyebrow', ignoring: SMALLER, but: { 'Conexiones': HEADING }, least: 5 },

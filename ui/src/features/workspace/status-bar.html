@@ -1,5 +1,6 @@
 <footer class="vv-window bar" [class.close]="closingCycle()">
   <vv-save-state class="item" />
+  <vv-cloud-bar-button />
   @if (spellingStatus(); as status) {
     <span class="item"><ki-icon name="spell-check" class="glyph" aria-hidden="true" />{{ status }}</span>
   }

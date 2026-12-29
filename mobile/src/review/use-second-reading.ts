@@ -95,7 +95,7 @@ export function useSecondReadingSetting(connectedToMac: boolean): SecondReadingS
 
 export type SecondReadingController = ReturnType<typeof useSecondReading>;
 
-export function useSecondReading(ports: ReviewPorts, part: SecondReadingPart | null, comments: () => Promise<void>) {
+export function useSecondReading(ports: ReviewPorts, part: SecondReadingPart | null, comments: () => Promise<void>, approved?: () => void) {
   const { space, work, part: partId, saver, reread, readings = [] } = ports;
   const { client, standing } = useAi();
   const { facts } = useHub();
@@ -162,8 +162,9 @@ export function useSecondReading(ports: ReviewPorts, part: SecondReadingPart | n
       };
       const text = fill(done, { label: part.named.label });
       say(token ? { text, action: copy.undo, act: undo } : { text });
+      approved?.();
     },
-    [space, part, saver, work, partId, here, reload, reread, say],
+    [space, part, saver, work, partId, here, reload, reread, say, approved],
   );
 
   const start = useCallback(

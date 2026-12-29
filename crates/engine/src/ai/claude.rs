@@ -1,10 +1,9 @@
 //! Claude Code owns login. A review starts with only Vivarium's MCP tools.
 
 mod chat;
-mod fill_root;
 mod jobs;
 mod live;
-mod new_tree;
+pub(in crate::ai) mod one_turn;
 pub(super) mod process;
 mod prompt;
 mod stream;
@@ -12,7 +11,7 @@ mod stream;
 mod tests;
 
 pub(super) use chat::ChatOutput;
-pub(crate) use jobs::{Agent, Jobs};
+pub(crate) use jobs::{Agent, Jobs, Note};
 pub(super) use live::LiveTurn;
 pub(super) use prompt::PromptFile;
 pub(crate) use prompt::clear_stale;
@@ -33,10 +32,12 @@ use tokio::process::{Child, ChildStdin, Command};
 use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 
+use crate::ai::Ran;
 use crate::ai::pulse::Pulse;
 use crate::payload::{ClaudeStatus, ReviewStage};
+use stream::Init;
 
-pub(super) const TOKEN: &str = "VIVARIUM_MCP_TOKEN";
+pub(crate) const TOKEN: &str = "VIVARIUM_MCP_TOKEN";
 const MIN_VERSION: (u32, u32, u32) = (2, 1, 302);
 const SHELL_TIMEOUT: Duration = Duration::from_secs(3);
 const STATUS_TIMEOUT: Duration = Duration::from_secs(10);
@@ -72,7 +73,7 @@ impl Claude {
         self.cache.get().map(PathBuf::as_path)
     }
 
-    async fn command(&self, stop: &CancellationToken) -> io::Result<Command> {
+    pub(super) async fn command(&self, stop: &CancellationToken) -> io::Result<Command> {
         let launch = self.launch(stop).await?;
         Ok(process::command(launch.program, &launch.path))
     }
@@ -162,7 +163,22 @@ impl Claude {
         stop: &CancellationToken,
         report: impl FnMut(ReviewStage),
         close: bool,
-        reset: &ResetAt,
+        heard: (&ResetAt, &Ran),
+        flags: (&[String], Option<&str>),
+    ) -> ReviewStage {
+        let run = self.editorial(server, prompt, stop, report, close, heard, flags);
+        super::record::timed("claude", "task", run).await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn editorial(
+        &self,
+        server: &super::Running,
+        prompt: &str,
+        stop: &CancellationToken,
+        report: impl FnMut(ReviewStage),
+        close: bool,
+        (reset, ran): (&ResetAt, &Ran),
         (tuning, system): (&[String], Option<&str>),
     ) -> ReviewStage {
         match self.status(stop).await {
@@ -202,6 +218,7 @@ impl Claude {
             report,
             close,
             (&reset.0, &seen, &self.pulse),
+            ran,
         )
         .await;
         reached(stage, seen.load(Ordering::Acquire), server)
@@ -278,7 +295,12 @@ pub(crate) fn setup() -> io::Result<()> {
 }
 
 #[cfg(test)]
-fn review_command(command: Command, directory: &Path, address: SocketAddr, token: &str) -> Command {
+pub(crate) fn review_command(
+    command: Command,
+    directory: &Path,
+    address: SocketAddr,
+    token: &str,
+) -> Command {
     review_command_with(command, directory, address, token, (&[], None))
 }
 
@@ -318,6 +340,21 @@ fn agent_command(
         "--verbose",
     ]);
     restrict_agent(&mut command, &mcp.to_string(), Some("mcp__vivarium__*"));
+    command
+}
+
+/// The launch that only asks Claude Code what it offers: as closed as a run's, with no tool, no server
+/// and nothing kept.
+pub(super) fn list_command(mut command: Command, directory: &Path) -> Command {
+    command.current_dir(directory).args([
+        "-p",
+        "--input-format",
+        "stream-json",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+    ]);
+    restrict_agent(&mut command, r#"{"mcpServers":{}}"#, None);
     command
 }
 
@@ -364,6 +401,7 @@ async fn observe(
     report: impl FnMut(ReviewStage),
     close: bool,
     counts: (&AtomicU64, &AtomicUsize, &Pulse),
+    ran: &Ran,
 ) -> ReviewStage {
     #[cfg(debug_assertions)]
     if std::env::var_os("VIVARIUM_CLAUDE_DEBUG").is_some() {
@@ -377,14 +415,22 @@ async fn observe(
         }
     }
     command.stdin(Stdio::piped()).stdout(Stdio::piped());
+    #[cfg(debug_assertions)]
+    let heard = std::env::var_os("VIVARIUM_CLAUDE_DEBUG").is_none();
+    #[cfg(not(debug_assertions))]
+    let heard = true;
+    if heard {
+        command.stderr(Stdio::piped());
+    }
     let Ok(mut child) = process::spawn(&mut command, stop) else {
         return ReviewStage::Error;
     };
+    super::record::overhear("claude", child.stderr.take());
     let asked = feed(child.stdin.take(), prompt);
     let stage = tokio::select! {
         biased;
         () = stop.cancelled() => ReviewStage::Cancelled,
-        (stage, ()) = async { tokio::join!(read_review(&mut child, report, close, counts), asked) } => stage,
+        (stage, ()) = async { tokio::join!(read_review(&mut child, report, close, (counts, ran)), asked) } => stage,
     };
     if stage != ReviewStage::Done {
         process::terminate(&mut child).await;
@@ -404,15 +450,16 @@ async fn read_review(
     child: &mut Child,
     mut report: impl FnMut(ReviewStage),
     close: bool,
-    counts: (&AtomicU64, &AtomicUsize, &Pulse),
+    (counts, ran): ((&AtomicU64, &AtomicUsize, &Pulse), &Ran),
 ) -> ReviewStage {
     let Some(stdout) = child.stdout.take() else {
         return ReviewStage::Error;
     };
     let mut stream = stream::Stream::new(stdout, counts.2.clone());
-    if !stream.init().await {
+    let Init::Ready(init) = stream.initialized().await else {
         return ReviewStage::McpUnavailable;
-    }
+    };
+    ran.reported(init["model"].as_str());
     report(ReviewStage::ReadingBranch);
     let result = stream.finish(report, close, (counts.0, counts.1)).await;
     if result == ReviewStage::Done && !child.wait().await.is_ok_and(|status| status.success()) {

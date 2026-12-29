@@ -5,6 +5,7 @@ mod travel;
 
 pub(crate) use travel::{join_notes, notes_of, record_card, take_notes};
 
+use crate::trouble_log::Heeded;
 use std::{collections::BTreeMap, ops::Range, path::Path};
 
 use schemars::JsonSchema;
@@ -635,7 +636,8 @@ impl Review {
         if !pending.applied && pending.target == revision {
             // The text holds what the decision wrote: that proof is kept before the text can change
             // again, so a log that cannot be written now does not lose the decision later.
-            drop(self.mark_applied(store, &mut pending));
+            self.mark_applied(store, &mut pending)
+                .noted("comments", "applied-not-marked");
         }
         if pending.applied || pending.target == revision {
             return self.finish(store, work, branch, pending);

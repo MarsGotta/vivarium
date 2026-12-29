@@ -112,7 +112,7 @@ impl Engine {
             space: &space,
             work: Directory::open(&path)?,
             kit: &kit,
-            types: self.root_types_for(&path),
+            types: &self.root_types_for(&path),
             notebook: crate::kit::decisions(self.kit_for(&path)),
             documents: outline_views::named_documents(&path, &kit),
         };

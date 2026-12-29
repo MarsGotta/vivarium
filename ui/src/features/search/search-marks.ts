@@ -12,7 +12,9 @@ export interface Mark {
 
 const HIGHLIGHT = 'vv-search';
 /** A field is not text the browser can highlight: its mark is drawn over it. */
-const SHEET = `::highlight(${HIGHLIGHT}) { background-color: rgba(62, 106, 79, 0.26); }`;
+/** The colour of the marks, from the theme's tokens, which a shadow root inherits. */
+const MARK = 'rgba(var(--vv-moss-rgb), var(--vv-mark-alpha, 0.24))';
+const SHEET = `::highlight(${HIGHLIGHT}) { background-color: ${MARK}; }`;
 
 /** Text that can be searched: a run of text nodes, or what a field holds. */
 type Run = { readonly text: string } & ({ readonly nodes: readonly Text[] } | { readonly field: HTMLTextAreaElement | HTMLInputElement });
@@ -103,7 +105,7 @@ function overField(field: HTMLTextAreaElement | HTMLInputElement, matches: reado
   for (const { start, end } of matches) {
     const hit = document.createElement('mark');
     hit.textContent = field.value.slice(start, end);
-    Object.assign(hit.style, { background: 'rgba(62, 106, 79, 0.26)', color: 'transparent', borderRadius: '3px' });
+    Object.assign(hit.style, { background: MARK, color: 'transparent', borderRadius: '3px' });
     sheet.append(field.value.slice(at, start), hit);
     at = end;
   }

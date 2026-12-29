@@ -1,4 +1,6 @@
+use crate::trouble_log::Heeded;
 use std::{
+    collections::BTreeSet,
     io,
     path::{Path, PathBuf},
     sync::mpsc,
@@ -92,15 +94,19 @@ impl Engine {
         audit: std::sync::Arc<store::ReviewIntegrity>,
     ) -> Result<mpsc::Receiver<ReviewStage>, EngineError> {
         let model = self.model_for_work(Task::Close, &work)?;
-        let agent = self.agent_for(model, &work);
+        let note = self.task_note(&work, "close", branch);
+        let agent = self.agent_for(model, &work).noting(note);
         let write = self.close_writer(&work, branch.to_owned());
-        let voice = self.close_voice_writer(&work, branch.to_owned());
+        let voice = self.close_voice_writer(&work, branch.to_owned(), agent.ran());
         let read_voice = self.close_voice_reader(work.path());
         let plan = self.close_plan(&work, branch);
         let practice = self.close_practice(&work, branch);
-        let decision = self.close_decision_writer(&work, branch.to_owned());
+        let decision = self.close_decision_writer(&work, branch.to_owned(), agent.ran());
         let function = self.close_function(work.path(), branch);
-        let complete = self.close_completion(work, branch.to_owned());
+        let discovery = self.close_discovery(work.path(), branch);
+        let withdraw = self.withdrawer(branch, None);
+        let before = Record::read(&work, branch)?.ids();
+        let complete = self.close_completion(work, branch.to_owned(), before, agent.ran());
         let (send, receive) = mpsc::channel();
         server.close = Some(ai::close::start(
             vivarium,
@@ -114,6 +120,8 @@ impl Engine {
                 practice,
                 decision,
                 function,
+                discovery,
+                withdraw,
                 complete,
                 audit,
                 result: send,
@@ -172,6 +180,46 @@ impl Engine {
             Record::read(work, &branch)?.propose_plan(&mut state.store, work, &path, change)
         });
         Some((plan, write))
+    }
+
+    /// What takes back a proposal of the run about `about`, a part that closes or, with the folder its record is
+    /// in, a decision that is carried through.
+    pub(super) fn withdrawer(
+        &self,
+        about: &str,
+        folder: Option<&'static str>,
+    ) -> ai::close::Withdrawer {
+        let weak = std::sync::Arc::downgrade(&self.state);
+        let about = about.to_owned();
+        Box::new(move |work, asked| {
+            let state = weak.upgrade().ok_or_else(missing)?;
+            let mut state = lock(&state);
+            let _files = store::review::lock_at(work)?;
+            if !work.is_current() {
+                return Err(missing());
+            }
+            let mut record = match folder {
+                Some(folder) => Record::read_in(work, &about, folder)?,
+                None => Record::read(work, &about)?,
+            };
+            record.withdraw(&mut state.store, &asked.id)
+        })
+    }
+
+    /// The writer of the proposals of who finds something out in the part.
+    fn close_discovery(&self, work: &std::path::Path, branch: &str) -> ai::close::DiscoveryWriter {
+        let weak = std::sync::Arc::downgrade(&self.state);
+        let branch = branch.to_owned();
+        let kit = self.work_kit(work).into_owned();
+        Box::new(move |work, change| {
+            let state = weak.upgrade().ok_or_else(missing)?;
+            let mut state = lock(&state);
+            let _files = store::review::lock_at(work)?;
+            if !work.is_current() {
+                return Err(missing());
+            }
+            Record::read(work, &branch)?.propose_discovery(&mut state.store, work, &kit, &change)
+        })
     }
 
     /// The writer of the proposals of what a character moves in the part that is closing. The character
@@ -233,6 +281,7 @@ impl Engine {
         &self,
         work: &store::Directory,
         branch: String,
+        ran: ai::Ran,
     ) -> ai::close::DecisionWriter {
         let weak = std::sync::Arc::downgrade(&self.state);
         let types = self.root_types_for(work.path()).to_vec();
@@ -251,7 +300,8 @@ impl Engine {
                 .find(|kind| kind.id == config.decision_type)
                 .ok_or_else(missing)?;
             let day = now();
-            let made = crate::decisions::proposed(work, config, kind, &proposal, &day)?;
+            let made =
+                crate::decisions::proposed(work, config, kind, &proposal, (&day, ran.author()))?;
             Record::read(work, &branch)?.propose_new_root(
                 &mut state.store,
                 work,
@@ -266,13 +316,21 @@ impl Engine {
         })
     }
 
-    fn close_completion(&self, work: store::Directory, branch: String) -> ai::close::Completion {
+    fn close_completion(
+        &self,
+        work: store::Directory,
+        branch: String,
+        before: BTreeSet<String>,
+        ran: ai::Ran,
+    ) -> ai::close::Completion {
         let weak = std::sync::Arc::downgrade(&self.state);
         Box::new(move || {
             let state = weak.upgrade().ok_or_else(missing)?;
             let mut state = lock(&state);
             let _files = store::review::lock_at(&work)?;
-            Record::read(&work, &branch)?.prepare(&mut state.store)
+            let mut record = Record::read(&work, &branch)?;
+            record.sign(&before, ran.signature());
+            record.prepare(&mut state.store)
         })
     }
 
@@ -335,7 +393,8 @@ impl Engine {
     fn keep_learning(&self, state: &mut super::State, learning: Option<vivarium_core::Learning>) {
         let Some(learning) = learning else { return };
         if let Ok(root) = state.root().map(Path::to_path_buf) {
-            let _ = super::preferences::learn(&mut state.store, &root, &learning);
+            super::preferences::learn(&mut state.store, &root, &learning)
+                .noted("cycle", "preferences-not-learnt");
         }
     }
 
@@ -350,7 +409,10 @@ impl Engine {
         let (after, reason) = match choice {
             CloseDecision::Accept {
                 edited: Some(edited),
-            } if !edited.trim().is_empty() && *edited != proposal.replacement => {
+            } if proposal.found.is_none()
+                && !edited.trim().is_empty()
+                && *edited != proposal.replacement =>
+            {
                 (edited.clone(), String::new())
             }
             CloseDecision::Reject {

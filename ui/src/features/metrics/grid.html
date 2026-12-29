@@ -18,7 +18,7 @@
     <div class="line groups" role="presentation">
       <span class="corner"></span>
       @for (group of board().groups; track $index) {
-        <span class="group" [style.width.px]="group.columns * 36" [title]="group.label">{{ group.label }}</span>
+        <span class="group" [style.flex-grow]="group.columns" [style.flex-basis.px]="group.columns * 36" [title]="group.label">{{ group.label }}</span>
       }
     </div>
   }
@@ -34,7 +34,7 @@
     <div class="line root" role="row">
       <button type="button" class="vv-plain name" role="rowheader" [attr.data-row]="line" [attr.data-col]="-1" [class.on]="pickedRoot(row)"
         (click)="picks.emit({ kind: 'route', root: row.id })" (opens)="openRoot.emit(row.id)">
-        <ki-icon [name]="row.icon ?? 'file-text'" aria-hidden="true" />
+        <ki-icon [name]="row.icon || 'file-text'" aria-hidden="true" />
         <span>{{ row.name }}</span>
       </button>
       @for (column of board().columns; track column.part.id; let at = $index) {
@@ -42,7 +42,7 @@
           <span class="square" role="gridcell"><span class="vv-sk"></span></span>
         } @else {
           <button type="button" class="vv-plain square" role="gridcell" [attr.data-row]="line" [attr.data-col]="at"
-            [class.draft]="column.status !== 'published'" [class.on]="pickedCell(row, column)" [attr.aria-label]="cellLabel(row, at)" [vvTip]="cellTip(row, at)"
+            [class.draft]="!column.firm" [class.on]="pickedCell(row, column)" [attr.aria-label]="cellLabel(row, at)" [vvTip]="cellTip(row, at)"
             (click)="picks.emit({ kind: 'cell', root: row.id, part: column.part.id })" (opens)="openPart.emit({ id: column.part.id, block: null, sentence: '' })">
             <i [attr.data-v]="level(row.counts[at])"></i>
           </button>

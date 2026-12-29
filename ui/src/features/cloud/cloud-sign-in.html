@@ -1,0 +1,23 @@
+@if (ended(); as end) {
+  <div class="ended" role="alert">
+    <b>{{ end.title }}</b>
+    @if (end.why) { <p>{{ end.why }}</p> }
+    <ki-button variant="secondary" size="sm" (click)="again()">{{ end.action }}</ki-button>
+  </div>
+} @else {
+  <p>{{ copy.opened }}</p>
+  @if (waiting(); as state) {
+    <div class="code">
+      <strong>{{ state.code }}</strong>
+      <ki-button variant="quaternary" size="sm" (click)="copyCode(state.code)">{{ copied() ? copy.copied : copy.copy }}</ki-button>
+    </div>
+    <ol>
+      @for (line of lines(); track line) { <li>{{ line }}</li> }
+    </ol>
+    <p class="vv-meta">{{ copy.unseen }}</p>
+    <div class="waiting">
+      <ki-spinner size="xs" [label]="copy.waiting" /><span role="status">{{ copy.waiting }}</span>
+      <ki-button variant="quaternary" size="sm" (click)="github.open('code')">{{ copy.openAgain }}</ki-button>
+    </div>
+  }
+}

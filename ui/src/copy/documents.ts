@@ -1,5 +1,7 @@
 // The Vista of the work's documents (P19, DocVistaTexto, DocSemilla): the control that switches it with the text, the
 // paragraph edited in place, «Sin clasificar», and the Semilla's own words.
+import { say } from './words';
+
 export const documentsCopy = {
   docViews: {
     toggle: 'Cómo ver el documento',
@@ -13,12 +15,10 @@ export const documentsCopy = {
     notesHint: 'Lo que la vista no reconoce, tal como lo escribiste.',
     empty: 'Aún no hay nada que la vista reconozca. Lo que escribas en Texto aparecerá aquí.',
     add: 'Añadir',
-    editLabel: 'Editar el párrafo en su sitio',
     editHint: 'Doble clic para editar en su sitio',
     editorLabel: 'El párrafo, en su sitio',
     editorPlaceholder: 'Escribe aquí…',
     decided: 'Decidido',
-    decidedOn: '· {day}',
     proposed: 'Propuesta',
     keptForEnd: 'Se guarda para el final',
     keptNote: '· la IA no lo adelanta',
@@ -36,8 +36,8 @@ export const documentsCopy = {
     helpLabel: 'Qué es la Semilla',
     updated: 'Actualizada el {day} · la IA la lee antes de proponer nada',
     oneLine: 'La obra en una frase',
-    question: 'La pregunta de la temporada',
-    questionLead: 'La pregunta de la temporada.',
+    get question() { return say('La pregunta de [=season:el|la] {=season}'); },
+    get questionLead() { return say('La pregunta de [=season:el|la] {=season}.'); },
     titleLead: 'Título: {title}.',
     people: 'Protagonistas',
     decisions: 'Lo que has decidido',
@@ -49,11 +49,31 @@ export const documentsCopy = {
     outline: 'Escaleta',
     tone: 'Tono',
     people_count: '{n} {label}',
+    rootOne: '1 raíz',
+    rootCount: '{n} raíces',
     fromHistory: 'del historial',
     watches: 'Si una decisión cambia, Vivarium busca en la obra lo que la contradice',
     addPremise: 'Añadir la obra en una frase',
     addQuestion: 'Añadir la pregunta',
     addPerson: 'Añadir protagonista',
     addDecision: 'Añadir una decisión',
+  },
+  /** The sentences of the work a tree of another species keeps as how it sounds (P19). */
+  toneQuotes: {
+    title: 'Así suena',
+    hint: 'frases tuyas que has marcado como «esto es»',
+    all: 'Ver las {n}',
+    fewer: 'Ver menos',
+  },
+  /** The Semilla of a tree of another species (P19). */
+  freeZeed: {
+    premise: 'De qué va',
+    takeaway: 'Qué se lleva quien lo lea',
+    audience: 'Para quién',
+    premiseLead: 'De qué va.',
+    takeawayLead: 'Qué se lleva quien lo lea.',
+    addPremise: 'Añadir de qué va',
+    addTakeaway: 'Añadir qué se lleva quien lo lea',
+    addReader: 'Añadir para quién',
   },
 } as const;

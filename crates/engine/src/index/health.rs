@@ -51,6 +51,13 @@ pub enum HealthFinding {
         target: String,
         editable: bool,
     },
+    /// A root has data in the old format that cannot be turned into properties: it stays under its
+    /// old keys.
+    OldKeys {
+        root_id: String,
+        root_name: String,
+        keys: Vec<String>,
+    },
     /// An alias of one root is also a whole word of other roots' names (a house called by a family's
     /// surname): the root collects mentions of the others.
     AliasInName {
@@ -197,6 +204,8 @@ struct RootFacts {
     person: Option<bool>,
     aliases: Vec<(String, String)>,
     targets: BTreeMap<String, bool>,
+    /// The old keys that cannot be turned into the new format.
+    kept: Vec<String>,
 }
 
 impl HealthIndex {
@@ -335,6 +344,7 @@ fn root_facts(id: &str, bytes: &[u8], types: &[RootType]) -> Option<RootFacts> {
         person: kind.map(|kind| kind.scene_role.as_deref() == Some("present")),
         aliases,
         targets,
+        kept: crate::roots::kept_old_keys(document.source()),
     })
 }
 
@@ -357,9 +367,18 @@ fn collect_issues(
     findings: &mut Vec<HealthFinding>,
 ) {
     aliases_of(id, facts, aliases);
+    if !facts.kept.is_empty() {
+        findings.push(HealthFinding::OldKeys {
+            root_id: id.to_owned(),
+            root_name: facts.name.clone(),
+            keys: facts.kept.clone(),
+        });
+    }
     let unresolved = facts.targets.iter().filter(|(target, _)| {
         !leads_outside(id, target)
-            && reference_path(id, target).is_none_or(|path| work.open_regular(&path).is_err())
+            && reference_path(id, target).is_none_or(|path| {
+                !crate::material::names_a_thing(&path) && work.open_regular(&path).is_err()
+            })
     });
     findings.extend(
         unresolved.map(|(target, &editable)| HealthFinding::BrokenLink {

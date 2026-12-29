@@ -17,12 +17,22 @@ import { PhoneRoots, SidebarRoots } from '../src/screens/Roots';
 import { PhoneTreePages, SideTreePages } from '../src/screens/TreePages';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 import catalogue from './payloads/roots/roots.json';
+import pages from './payloads/roots/pages.json';
 import status from './payloads/space-status.json';
 import view from './payloads/work-tidewater.json';
 
 const mockPush = jest.fn();
 const mockCreate = jest.fn((..._args: unknown[]) => JSON.stringify({ summary: { id: 'roots/characters/bruno.md' } }));
-const mockSpace = { roots: () => JSON.stringify(catalogue), canonDocuments: () => '[]', createRoot: (...args: unknown[]) => mockCreate(...args) };
+let mockWorkViews: object | null = null;
+const mockRemember = jest.fn();
+const mockSpace = {
+  roots: () => JSON.stringify(catalogue),
+  templates: () => JSON.stringify(pages.templates),
+  species: () => JSON.stringify(pages.species),
+  createRoot: (...args: unknown[]) => mockCreate(...args),
+  workViews: () => JSON.stringify(mockWorkViews),
+  rememberViews: (...args: unknown[]) => mockRemember(...args),
+};
 const tidewater = status.works.find((item) => item.id === 'tidewater')!;
 let mockCurrent = tidewater;
 let mockViews: Record<string, unknown> = {};
@@ -65,6 +75,8 @@ beforeEach(() => {
   mockSync = { files: 0, snapshots: 0, based: true, conflicts: [], left: [] };
   mockPush.mockClear();
   mockCreate.mockClear();
+  mockWorkViews = null;
+  mockRemember.mockClear();
 });
 
 test('what she opened in one work’s tree is not applied to another’s', () => {
@@ -134,13 +146,13 @@ test('a part at the top of the iPad’s tree opens', () => {
   expect(mockPush).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/escribir' }));
 });
 
-test('«Añadir» on Raíces makes a root of the chosen kind and opens it', () => {
+test('E133 · «Añadir» on Raíces makes a root of the chosen template and opens it', () => {
   const tree = make(<PhoneRoots />);
   press(tree, 'add-root');
   act(() => tree.root.findAll((node) => node.props.testID === 'new-root-name' && node.type === TextInput)[0]!.props.onChangeText(' Bruno '));
-  press(tree, `new-root-type-${catalogue.types[1]!.id}`);
+  press(tree, 'new-root-type-Place');
   press(tree, 'new-root-create');
-  expect(mockCreate).toHaveBeenCalledWith('tidewater', catalogue.types[1]!.id, 'Bruno', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
+  expect(mockCreate).toHaveBeenCalledWith('tidewater', 'Place', 'Bruno', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
   expect(mockPush).toHaveBeenCalledWith({ pathname: '/raiz', params: { work: 'tidewater', root: 'roots/characters/bruno.md' } });
 });
 
@@ -150,4 +162,40 @@ test('one scene is said in the singular', () => {
   expect(edgeSummary('amigas', 1)).toBe('amigas · 1 escena en común');
   expect(edgeSummary('amigas', 6)).toBe('amigas · 6 escenas juntas');
   expect(relationSummary(1, 1, 'episodio', 'episodios')).toBe('1 escena en 1 episodio');
+});
+
+const views = (more: object = {}) => ({ shown: ['chronology', 'discoveries', 'material', 'calendar'], materialName: 'Canon', materialCount: null, open: false, news: null, ...more });
+const viewRowsOf = (tree: renderer.ReactTestRenderer) => [
+  ...new Set(tree.root.findAll((node) => String(node.props.testID).startsWith('view-') && !String(node.props.testID).startsWith('view-notice')).map((node) => String(node.props.testID))),
+];
+
+describe.each([
+  ['iPhone', PhoneTreePages],
+  ['iPad', SideTreePages],
+])('«Vistas» in the Árbol (%s)', (_, Screen) => {
+  test('E167 · one folding line holds the views, each opening its page; E168 · the work is told whether it stands open', () => {
+    mockWorkViews = views();
+    const tree = make(<Screen />);
+    expect(viewRowsOf(tree)).toEqual([]);
+    press(tree, 'vistas');
+    expect(mockRemember).toHaveBeenLastCalledWith('tidewater', true, false);
+    expect(viewRowsOf(tree)).toEqual(['view-chronology', 'view-discoveries', 'view-material', 'view-calendar']);
+    press(tree, 'view-discoveries');
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/quien-sabe', params: { work: 'tidewater' } });
+    press(tree, 'vistas');
+    expect(mockRemember).toHaveBeenLastCalledWith('tidewater', false, false);
+    expect(viewRowsOf(tree)).toEqual([]);
+  });
+
+  test('E161 · with nothing to show there is no line, and a view that appears is said once, with «Verla»', () => {
+    mockWorkViews = views({ shown: [] });
+    expect(make(<Screen />).root.findAll((node) => node.props.testID === 'vistas')).toEqual([]);
+    mockWorkViews = views({ shown: ['chronology'], news: { view: 'chronology', dated: 'Poda' } });
+    const tree = make(<Screen />);
+    expect(mockRemember).toHaveBeenCalledWith('tidewater', undefined, true);
+    expect(tree.root.findAll((node) => node.props.children === 'Ya tienes Cronología: «Poda» tiene fecha').length).toBeGreaterThan(0);
+    press(tree, 'view-notice-see');
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/cronologia', params: { work: 'tidewater' } });
+    expect(tree.root.findAll((node) => node.props.testID === 'view-notice')).toEqual([]);
+  });
 });

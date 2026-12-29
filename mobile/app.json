@@ -15,6 +15,12 @@
         "tinted": "./assets/icon-tinted.png"
       },
       "infoPlist": {
+        "CFBundleDevelopmentRegion": "es",
+        "CFBundleLocalizations": ["es"],
+        "UIFileSharingEnabled": true,
+        "LSSupportsOpeningDocumentsInPlace": true,
+        "NSSpeechRecognitionUsageDescription": "Vivarium escribe lo que grabas en este dispositivo, sin enviarlo a ningún sitio.",
+        "NSMicrophoneUsageDescription": "Vivarium usa el micrófono solo mientras grabas. El sonido se queda en tu obra.",
         "NSLocalNetworkUsageDescription": "Vivarium busca tu Mac en la red local para conectarse con él. Nada sale de tus dispositivos.",
         "NSBonjourServices": [
           "_vivarium._tcp"
@@ -26,17 +32,17 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Vivarium usa la cámara para leer el código que muestra tu Mac, del que no guarda nada, y para hacer las fotos que tú quieras poner de cabecera.",
+          "cameraPermission": "Vivarium usa la cámara para leer el código que muestra tu Mac, del que no guarda nada, y para hacer las fotos que tú quieras guardar en tu obra.",
           "recordAudioAndroid": false,
-          "microphonePermission": false
+          "microphonePermission": "Vivarium usa el micrófono solo mientras grabas. El sonido se queda en tu obra."
         }
       ],
       [
         "expo-image-picker",
         {
           "photosPermission": false,
-          "cameraPermission": "Vivarium usa la cámara para leer el código que muestra tu Mac, del que no guarda nada, y para hacer las fotos que tú quieras poner de cabecera.",
-          "microphonePermission": false
+          "cameraPermission": "Vivarium usa la cámara para leer el código que muestra tu Mac, del que no guarda nada, y para hacer las fotos que tú quieras guardar en tu obra.",
+          "microphonePermission": "Vivarium usa el micrófono solo mientras grabas. El sonido se queda en tu obra."
         }
       ],
       [

@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { gridNames, openMetrics } from '../support/metrics.mjs';
 import { launchApp } from '../support/app.mjs';
 import { editInput, openRootView } from '../support/roots.mjs';
-import { makeSpace, removeSpace, snapshot, snapshotDiff, text } from '../support/space.mjs';
+import { makeSpace, removeSpace, snapshot, snapshotDiff, text, giveViews } from '../support/space.mjs';
 import {
   chooseChapter, detail, DISPUTA, dragEvent, EPISODE, eventNames, EVENTS, inTimeline, openTimeline, partIds, partXs, PARTS, pick,
   pressInCard, pressOnEvent, threads, toldIn,
@@ -14,7 +14,8 @@ import {
 import { eventually, openWork, page, openView } from '../support/ui.mjs';
 import { pointAt, press } from '../support/views.mjs';
 
-const authorFiles = (space) => Object.fromEntries(Object.entries(snapshot(space)).filter(([file]) => !file.includes('/.vivarium/')));
+// The space's own `.vivarium/` is not the author's: it keeps, among others, that «Vistas» stands open (E168).
+const authorFiles = (space) => Object.fromEntries(Object.entries(snapshot(space)).filter(([file]) => !/(^|\/)\.vivarium\//.test(file)));
 
 test('threads-1 · a thread is a root of the kit: the author creates it and the metrics list the planted ones that have not returned', () => inTimeline(async (browser, space) => {
   await page(browser, 'click', 'Raíces', 'navigator');
@@ -28,10 +29,10 @@ test('threads-1 · a thread is a root of the kit: the author creates it and the 
     try { return text(space, file); } catch (error) { if (error.code !== 'ENOENT') throw error; return ''; }
   }, Boolean, { message: 'the thread to be written in the kit folder' });
   assert.match(source, /^type: "?Thread"?$/m);
-  for (const key of ['x-vivarium-opened', 'x-vivarium-planted', 'x-vivarium-closes', 'x-vivarium-state']) assert.ok(source.includes(`${key}:`), key);
+  // E134: born in the new format, so none of the old keys is written.
+  for (const key of ['x-vivarium-opened', 'x-vivarium-planted', 'x-vivarium-closes', 'x-vivarium-state']) assert.ok(!source.includes(`${key}:`), key);
   await openRootView(browser, 'La carta sin abrir');
-  const shown = await page(browser, 'shownText', 'editor');
-  for (const label of ['Qué abre', 'Dónde se planta', 'Cómo debería cerrarse', 'Estado']) assert.ok(shown.includes(label), label);
+  await eventually(() => page(browser, 'shownText', 'editor'), (shown) => shown.includes('Añadir una propiedad'), { message: 'the page of the new thread' });
   // E72, Metricas.dc.html: the planted card gives way to the grid, where a thread the text names has its row.
   await openMetrics(browser);
   await eventually(() => gridNames(browser), (names) => names.includes('Las promesas rotas') && !names.includes('La carta sin abrir'), { message: 'the thread in the grid' });
@@ -190,13 +191,19 @@ test('timeline-10 · one click on a part of the chronology shows its detail at t
 
 test('timeline-9 · with no in-story dates yet, Cronología says what it will show and how to fill it, and opens the current part', async () => {
   const space = makeSpace();
+  // E161: Cronología is offered only while something has a date, so the empty note is reached by taking the last one
+  // away with the view open.
+  giveViews(space);
   let app;
   try {
     app = await launchApp(space);
     const { browser } = app;
     await openWork(browser);
-    const before = authorFiles(space);
     await openView(browser, 'Cronología');
+    await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-timeline'))), Boolean, { message: 'the view' });
+    const dated = path.join(space, 'tidewater/roots/places/faro-viejo.md');
+    writeFileSync(dated, text(space, 'tidewater/roots/places/faro-viejo.md').replace('values: [{ value: en otoño }]', 'values: []'));
+    const before = authorFiles(space);
     const note = await eventually(() => browser.execute(() => document.querySelector('vv-timeline .story-empty')?.innerText ?? null), Boolean, { message: 'the story track note' });
     assert.match(note, /Aún no hay fechas dentro de la historia/);
     assert.match(note, /escena/);

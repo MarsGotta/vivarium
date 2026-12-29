@@ -23,6 +23,8 @@ import { firstNote, runSteps } from './notes';
 import { buildOrientation, hold } from './orientation';
 import { parsePlan, type LaunchPlan } from './plan';
 import { AppModal } from '../ui/modal';
+import { Welcome } from '../screens/Welcome';
+import { useStates } from './states';
 
 /** A launch's plan is carried out once per process: the effect below runs again whenever the hooks it uses change, and a second
  * pairing with the same code is refused by the Mac (and may leave the phone holding keys the Mac never saw). */
@@ -45,6 +47,7 @@ export function E2eLaunch() {
   const { openSheet, state, resolve, now: syncNow } = useSync();
   const [code, setCode] = useState<string | null>(null);
   const [plan, setPlan] = useState<LaunchPlan | null>(null);
+  const { welcome } = useStates();
   useEffect(() => {
     if (!plan?.notes || !space || notesTaken) return;
     notesTaken = true;
@@ -103,6 +106,15 @@ export function E2eLaunch() {
     if (plan.sheet) setTimeout(openSheet, 6000);
   }, [choose, pair, openSheet]);
   // The waiting screen the camera's sheet shows, drawn here too because the sheet is opened by a scan.
+  if (welcome) {
+    return (
+      <AppModal visible animationType="none">
+        <View style={{ flex: 1, backgroundColor: p.window }}>
+          <Welcome />
+        </View>
+      </AppModal>
+    );
+  }
   return code ? (
     <AppModal transparent animationType="none">
       <View style={{ flex: 1, justifyContent: 'center', backgroundColor: p.window }}>

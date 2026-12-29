@@ -17,13 +17,14 @@ import { SecondReadingStore } from '../../state/second-reading.store';
 import { SpellingStore } from '../../state/spelling.store';
 import { WorkStore } from '../../state/work.store';
 import { ProjectHealth } from '../metrics';
+import { CloudBarButton } from '../cloud';
 import { SaveState } from './save-state';
 
 /** The status bar shows the save state and the current workspace activity. */
 @Component({
   selector: 'vv-status-bar',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Copa, KiButton, KiIcon, KiIconButton, KiStatus, NgTemplateOutlet, ProjectHealth, SaveState],
+  imports: [CloudBarButton, Copa, KiButton, KiIcon, KiIconButton, KiStatus, NgTemplateOutlet, ProjectHealth, SaveState],
   templateUrl: './status-bar.html',
   styleUrl: './status-bar.css',
   host: {

@@ -18,6 +18,7 @@ use crate::payload::ReviewStage;
 type Test = Result<(), Box<dyn Error>>;
 
 const PART_2: &str = "branches/ep3-harvest-festival/ch-05-iris/part-2.md";
+const PART_1: &str = "branches/ep3-harvest-festival/ch-05-iris/part-1.md";
 const NORA: &str = "roots/characters/nora.md";
 const LINE: &str = "Cuando la campana dio las diez";
 
@@ -188,6 +189,31 @@ fn each_proposal_of_a_close_needs_the_read_it_comes_from() -> Test {
         &json!({ "character": "Nora", "moves": "Encuentra la llave." }),
     );
     assert!(!said.contains("was not taken yet"), "{said}");
+    Ok(())
+}
+
+/// A close looks up what is published instead of remembering it, and is told why it does not read a draft.
+#[test]
+fn a_close_reads_what_is_published_and_no_draft_but_its_own_part() -> Test {
+    let (_run, server) = work()?;
+    let published = fs::read_to_string(file(&server, PART_1))?;
+    let close = closing(server.clone())?;
+    let read = |branch: &str| call(&close, "read_branch", &json!({ "branch": branch }));
+    let (refused, said) = read(PART_1);
+    assert!(!refused, "{said}");
+    let draft = published.replace("status: stable", "status: draft");
+    assert_ne!(draft, published);
+    write(&server, PART_1, &draft)?;
+    let (refused, said) = read(PART_1);
+    assert!(
+        refused && said.contains("cannot be read in this run"),
+        "{said}"
+    );
+    let (refused, said) = read("branches/none.md");
+    assert!(
+        refused && said.contains("there is no branch called"),
+        "{said}"
+    );
     Ok(())
 }
 

@@ -2,20 +2,24 @@
   @if (item().proposal !== null) {
     <ki-button variant="primary" [size]="actionSize()" [disabled]="waiting()" [waits]="store.busy() !== null" (click)="store.accept(card())">{{ copy.accept }}</ki-button>
   }
-  @if (item().author !== 'vivarium' && review.canDiscuss() && !composing() && !waiting()) {
-    @if (retry()) {
-      <ki-button variant="secondary" [size]="actionSize()" [disabled]="reading.busy() || chat.running()" (click)="send(null)">{{ retryLabel }}</ki-button>
-    } @else if (privateNote()) {
-      <ki-button variant="secondary" size="xs" [disabled]="reading.busy() || chat.running()" (click)="send(null)">{{ copy.sendToAi }}</ki-button>
-    } @else {
-      <ki-button variant="secondary" [size]="actionSize()" [disabled]="reading.busy() || chat.running()" (click)="replying.begin('')">{{ copy.reply }}</ki-button>
+  @if (tooMuch()) {
+    <vv-comment-found [size]="actionSize()" [waiting]="waiting()" [busy]="store.busy() !== null" (see)="seeFound()" (fine)="dismiss()" />
+  } @else {
+    @if (item().author !== 'vivarium' && review.canDiscuss() && !composing() && !waiting()) {
+      @if (retry()) {
+        <ki-button variant="secondary" [size]="actionSize()" [disabled]="reading.busy() || chat.running()" (click)="send(null)">{{ retryLabel }}</ki-button>
+      } @else if (privateNote()) {
+        <ki-button variant="secondary" size="xs" [disabled]="reading.busy() || chat.running()" (click)="send(null)">{{ copy.sendToAi }}</ki-button>
+      } @else {
+        <ki-button variant="secondary" [size]="actionSize()" [disabled]="reading.busy() || chat.running()" (click)="replying.begin('')">{{ copy.reply }}</ki-button>
+      }
     }
-  }
-  @if (item().author === 'ai' || item().proposal !== null) {
-    <ki-button variant="quaternary" [size]="actionSize()" [disabled]="waiting()" [waits]="store.busy() !== null" (click)="store.confirming.set(item())">{{ copy.reject }}</ki-button>
-  }
-  @if (root(); as link) {
-    <ki-button class="review-root" variant="ghost" [size]="actionSize()" (click)="openRoot(link.id)">{{ link.name }}</ki-button>
+    @if (item().author === 'ai' || item().proposal !== null) {
+      <ki-button variant="quaternary" [size]="actionSize()" [disabled]="waiting()" [waits]="store.busy() !== null" (click)="store.confirming.set(item())">{{ copy.reject }}</ki-button>
+    }
+    @if (root(); as link) {
+      <ki-button class="review-root" variant="ghost" [size]="actionSize()" (click)="openRoot(link.id)">{{ link.name }}</ki-button>
+    }
   }
 </div>
 @if (composing()) {

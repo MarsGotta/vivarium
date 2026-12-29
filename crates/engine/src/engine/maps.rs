@@ -40,7 +40,7 @@ impl Engine {
             &space,
             &work,
             &self.work_kit(&work),
-            self.root_types_for(&work),
+            &self.root_types_for(&work),
             group,
             current,
         )
@@ -107,7 +107,7 @@ impl Engine {
         let mut root = roots::OpenRoot::read(&work, event_id)?;
         root.change_front(
             &mut state.store,
-            self.root_types_for(&work),
+            &self.root_types_for(&work),
             base,
             |front| RootHeader::read(front)?.with_integer(&config.arranged, order),
         )?;

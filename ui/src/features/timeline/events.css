@@ -3,6 +3,13 @@
   transform: translate(-50%, -50%);
 }
 
+.tick {
+  position: absolute;
+  bottom: calc(100% + var(--vv-s1));
+  left: 0;
+  white-space: nowrap;
+}
+
 button {
   display: flex;
   flex-direction: column;
@@ -23,6 +30,8 @@ button {
 button:hover { border-color: rgba(var(--vv-ink-rgb), 0.3); }
 button.arranged { border-style: dashed; border-color: var(--vv-moss); }
 button.unplaced { border-style: dotted; color: var(--vv-ink-2); }
+/* E162: a moment said only roughly has no hard edge. */
+button.soft { border-color: transparent; box-shadow: 0 0 10px 3px rgba(var(--vv-ink-rgb), 0.18); }
 button.arrangeable { cursor: grab; }
 button.dragging { cursor: grabbing; box-shadow: var(--vv-shadow-pop); }
 

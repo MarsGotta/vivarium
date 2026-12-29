@@ -2,6 +2,7 @@
 // along the story, and the last scenes they share.
 import type { BranchNode, CanonSearch, RelationScenes, RootView } from '@engine/bindings';
 import { initials } from '@ui/rules/connections';
+import { approvedWord } from '@ui/rules/phrases';
 import { fill } from '@ui/copy/es';
 
 import { roots as words } from './copy';
@@ -18,7 +19,8 @@ export interface LatestScene {
   readonly branchId: string;
   /** «Capítulo 4 (I) · Iris esconde las cartas». */
   readonly title: string;
-  readonly state: 'publicada' | 'borrador';
+  /** «publicada», «aprobada» or «borrador». */
+  readonly state: string;
 }
 
 export interface RelationModel {
@@ -46,6 +48,11 @@ export function labelOf(view: RootView): string | null {
   return text && text !== view.summary.name ? text : null;
 }
 
+/** «publicada», «aprobada» where the work comes out together, or «borrador». */
+function stateOf(node: BranchNode | undefined): string {
+  return node?.firm ? approvedWord(node) ?? 'publicada' : 'borrador';
+}
+
 export function relationModel(input: {
   readonly view: RootView;
   readonly together: RelationScenes;
@@ -68,7 +75,7 @@ export function relationModel(input: {
       key: `${part.branchId}#${scene.number}`,
       branchId: part.branchId,
       title: `${part.short} · ${scene.title ?? scene.row.sentence}`,
-      state: byId.get(part.branchId)?.status === 'published' ? ('publicada' as const) : ('borrador' as const),
+      state: stateOf(byId.get(part.branchId)),
     }));
   const documents = [...new Set(input.canon.flatMap((found) => found.hits.map((hit) => hit.documentTitle)))];
   const last = documents.at(-1);

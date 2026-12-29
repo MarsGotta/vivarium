@@ -107,3 +107,8 @@ input:focus-visible {
   border-radius: var(--vv-r-sm);
 }
 
+
+.root-header > .vv-ini ki-icon {
+  width: 20px;
+  height: 20px;
+}

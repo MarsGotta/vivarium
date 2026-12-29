@@ -30,7 +30,7 @@ export class NewStep {
   protected readonly copy = copy;
 
   protected readonly name = linkedSignal(() => this.typed());
-  protected readonly kinds = computed(() => this.types());
+  protected readonly kinds = computed(() => this.types().filter((type) => !type.unlisted));
   protected readonly kind = linkedSignal(() => this.kinds()[0]?.id ?? '');
   protected readonly words = computed(() => this.request().source.words);
   /** Only a short name that is not the root's own can become another of them. */

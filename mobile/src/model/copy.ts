@@ -1,6 +1,8 @@
 // The words of the boards of this wave, in the app's Spanish. The «hub» wording follows the owner's decision of
 // 2026-12-20 («Wording for the hub»): the Mac is where Claude and Codex work, and the works live on the phone and the Mac.
 
+import { es } from '@ui/copy/es';
+
 export type Device = 'iPhone' | 'iPad';
 
 export const tabs = {
@@ -11,16 +13,13 @@ export const tabs = {
   tu: 'Tú',
 } as const;
 
+/** The motto and «Cómo hablamos aquí» are the Mac's own words; the phone only adds an icon to each term. */
+const TERM_ICONS = ['trees', 'sprout', 'git-branch', 'network', 'shapes'] as const;
+
 export const welcome = {
-  tagline: 'Donde crecen tus historias',
-  vocabularyTitle: 'Cómo hablamos aquí',
-  vocabulary: [
-    { icon: 'trees', term: 'Árbol', text: 'Tu obra entera, con todo lo que la sostiene.' },
-    { icon: 'sprout', term: 'Semilla', text: 'La idea de la que nace. Si algo choca, manda ella.' },
-    { icon: 'git-branch', term: 'Rama', text: 'Lo que escribes: episodios, capítulos y partes.' },
-    { icon: 'network', term: 'Raíz', text: 'Personajes, lugares, secretos y lo que los une.' },
-    { icon: 'shapes', term: 'Especie', text: 'El tipo de escritura: novela, serie, poemario…' },
-  ],
+  tagline: es.welcome.motto,
+  vocabularyTitle: es.welcome.vocabulary,
+  vocabulary: es.welcome.terms.map(({ term, meaning }, at) => ({ icon: TERM_ICONS[at] ?? 'sprout', term, text: meaning })),
   aiTitle: 'La IA, si la quieres',
   mac: { name: 'Tu Mac', detail: 'Claude y Codex trabajan en él', connect: 'Conectar' },
   dictation: { name: 'Dictado', detail: 'El del sistema, sin conexión', ready: 'Listo' },
@@ -56,10 +55,12 @@ export const you = {
   app: 'Vivarium',
   health: 'Salud',
   settings: 'Ajustes',
-  lives: 'Todo vive en este iPhone y en tu Mac.',
+  lives: 'Todo vive en este iPhone, en Archivos › Vivarium.',
 } as const;
 
 export const branches = {
+  edit: 'Editar',
+  done: 'OK',
   following: 'Sigues con',
   toWrite: 'por escribir',
   none: 'Aquí aparecerá lo que escribas en esta obra.',
@@ -76,6 +77,7 @@ export const touched = {
   title: 'Detalle',
   open: 'Abrir',
   close: 'Cerrar',
+  back: 'Atrás',
 } as const;
 
 /** The iPhone's notice of what changed outside: its title in one line, as `iPhoneCambiosFuera` draws it. */
@@ -122,7 +124,7 @@ export const write = {
   },
   toolbar: 'Herramientas de escritura',
   /** The iPad's bar, `.vt-bar`: the actions of the part. */
-  bar: { review: 'Revisar', draft: 'Pedir borrador', panel: 'Panel' },
+  bar: { review: 'Revisar', draft: 'Borrador', panel: 'Panel' },
   /** The part's text, as the editor's label says it. */
   text: 'Texto de la parte',
 } as const;
@@ -330,8 +332,8 @@ export const settings = {
   title: 'Ajustes',
   connections: 'Conexiones',
   files: 'Archivos',
-  filesRow: 'En este iPhone, copia del Mac',
-  filesRowIPad: 'En este iPad, copia del Mac',
+  folder: 'Carpeta del espacio de autoría',
+  folderAt: 'Archivos › Vivarium',
   done: 'Hecho',
 } as const;
 
@@ -367,8 +369,6 @@ export const startOver = {
 
 /** Raíces: the list, a root's card, a relation, the map, the chronology and the canon. */
 export const roots = {
-  /** The two ways «Quién sabe qué» is read on a narrow screen. */
-  knows: { bySecret: 'Por secreto', byPerson: 'Por personaje' },
   search: 'Buscar raíces',
   views: 'Vistas',
   source: 'Fuente de la verdad',
@@ -378,14 +378,12 @@ export const roots = {
   other: 'Otras raíces',
   mapTitle: 'Mapa',
   chronologyTitle: 'Cronología',
-  canonTitle: 'Canon',
   more: 'Más',
   loading: 'Abriendo…',
   missing: 'No se pudo abrir esta raíz.',
   card: {
     fields: 'Ficha',
     connections: 'Conexiones',
-    seeOnMap: 'Ver en el mapa',
     appears: 'Aparece en',
     appearsFoot: 'Menciones por nombre y alias en cada episodio.',
     relation: 'Relación',
@@ -393,8 +391,6 @@ export const roots = {
     asked: 'Preguntar sobre esta raíz',
   },
   relation: {
-    together: 'Juntas a lo largo de la historia',
-    latest: 'Lo último entre ellas',
     canon: 'Canon · {document}',
     inSeries: 'en la serie',
     sceneIn: '{count} escena en {groups} {group}',
@@ -417,6 +413,7 @@ export const roots = {
     planted: 'Hilo que se planta: {name}',
     notDated: 'Sin fecha',
     unsupported: 'Esta obra no cuenta el tiempo.',
+    lead: 'Cuándo pasa cada cosa en la obra.',
   },
   canon: {
     attribute: 'Atribuir',
@@ -428,9 +425,18 @@ export const roots = {
     foot: 'El canon se queda en este dispositivo; no se publica ni se copia a la obra.',
     results: { one: '1 línea', many: '{count} líneas' },
     none: 'Ninguna línea responde a eso.',
-    empty: 'Todavía no hay canon',
+    empty: 'Lo que consultas, a mano',
     emptyDetail: 'Cuando haya una transcripción en la obra, podrás consultar quién dijo qué, a quién y cuándo.',
   },
+} as const;
+
+/** What only the touch screens say on the page of a root, as the board MovilRaices writes it. */
+export const rootPageWords = {
+  openNow: 'la que tienes abierta',
+  remove: 'Quitar',
+  more: '{count} más',
+  newRoot: 'Crear una raíz nueva',
+  properties: 'Propiedades',
 } as const;
 
 /** The AI through the Mac: the chat, the draft and the queue, in the words of the boards (P7 and P9) and the desktop's chat. */
@@ -517,3 +523,61 @@ export const headerImage = {
   cameraDenied: 'Vivarium necesita la cámara para hacer la foto. Puedes darle permiso en Ajustes del {device}.',
   photosDenied: 'Vivarium necesita permiso para añadir a Fotos. Puedes dárselo en Ajustes del {device}.',
 };
+
+/** What iPhoneAjustesArbol says that the Mac's «Ajustes del árbol» says otherwise: the phone's sections and its rows. */
+export const treeSettingsPage = {
+  names: 'Nombres',
+  writing: 'Al escribir',
+  materialName: 'El material se llama',
+  goesOut: 'Qué sale',
+  goesOutAll: 'Menos lo que marques «Solo para mí»',
+  firm: { masculine: 'Es firme al aprobar el {unit}', feminine: 'Es firme al aprobar la {unit}' },
+} as const;
+
+/** The button the phone's «HTML y PDF guardados» adds (MovilLibre): iOS's own share sheet. */
+/** «Publicar la obra» on a sheet: its title and button, and what stays on the device when there is only one kind of it. */
+export const bookPhone = {
+  share: 'Compartir',
+  title: 'Publicar la obra',
+  save: 'Guardar en HTML y PDF',
+  where: 'En Archivos › Vivarium › {folder}.',
+  staysOne: 'Se queda aquí {what}.',
+  staysMany: 'Se quedan aquí {what}.',
+} as const;
+
+/** «Poner una fecha» (MovilLibre, E162), and the line under a span of months that comes back each year. */
+export const dating = {
+  title: 'Poner una fecha',
+  ways: { part: 'Un texto de la obra', day: 'Un día', month: 'Un mes', year: 'Un año o una época', span: 'De… a…' },
+  since: 'Desde',
+  until: 'Hasta',
+  spanWritten: 'de {from} a {to}',
+  everyYear: '{name}: de {from} a {to}, cada año.',
+  thisMonth: 'Este mes',
+  undated: 'Sin fecha',
+  putDate: 'Ponerle fecha',
+  save: 'Guardar',
+  hint: 'También se puede escribir: «marzo», «siglo XVI», «hacia 1920». Vivarium enseña lo que ha entendido antes de guardarlo.',
+} as const;
+
+/** What «⋯» offers for a text of a work that comes out together (MovilLibre). */
+export const textMenu = { copy: 'Copiar {article} {noun}' } as const;
+
+/** The panel of «Descubrimientos» names the person in its question. */
+/** Under the grid of a tree that tells no story (iPadLibreMetricas). */
+export const phoneMetrics = { pressToRead: 'Toca un cuadro para leer las frases. Cuenta nombres y alias, sin IA.' } as const;
+
+export const discovered = {
+  askLearns: '¿Dónde se entera {name}?',
+  askSuspects: '¿Dónde empieza a sospecharlo {name}?',
+  // The row of what needs nothing, with its count at the right (iPhoneLibreSabeRecorrido).
+  inOrder: 'En orden',
+  closed: 'Ya no se esconde',
+};
+
+/** The outline of a work that comes out together (LibreOrden). */
+export const readingOrder = {
+  inOrder: 'en orden de lectura',
+  partly: '{n} de {m} {units}',
+  either: '{a} o {b}',
+} as const;

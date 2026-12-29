@@ -1,12 +1,10 @@
 // The workspace: the window, the tree, the editor, versions and the outside changes. Re-exported by `es.ts`: every string is still read as `es.<namespace>.<key>`.
 import type { ByGender } from './gender';
+import { either, say } from './words';
 
 export const workspaceCopy = {
   /** Under the logo, when the app is still starting after «Abriendo» (index.html shows it, main.ts writes it). */
   starting: 'Iniciando',
-  window: {
-    controls: 'Controles de la ventana',
-  },
   titleBar: {
     separator: '/',
     crumbSeparator: ' · ',
@@ -49,6 +47,7 @@ export const workspaceCopy = {
     namedShortcut: '⌥⌘S',
     // A part that is still a draft can have its cycle closed too: the close says so where it says «publicada hoy».
     closeDraft: '{label} · borrador',
+    closeApproved: '{label} · {approved}',
     closeDraftUnavailable: '{agent} no está disponible. Puedes cerrar el ciclo más tarde desde «Más acciones del ciclo».',
   },
   namedVersion: {
@@ -102,16 +101,15 @@ export const workspaceCopy = {
     wholePlan: 'Ver el plan entero',
     shortPlan: 'Ver menos',
     castMore: 'Ver lo que sabe cada uno',
-    mentions: 'Menciones',
     practice: 'Practicar',
     knows: 'sabe de {fact}',
     unaware: 'no sabe de {fact}',
     emptyTitle: 'Todavía no hay nada que preparar',
-    emptyPlan: 'El plan sale de la rama del episodio.',
+    get emptyPlan() { return say('El plan sale de la rama [=top:del|de la] {=top}.'); },
     emptyCast: 'Quién sale se toma de las raíces que el plan nombra o que el texto menciona.',
     emptyCastNoPlan: 'Quién sale se toma de las raíces que el texto menciona.',
     emptyPractice: 'Qué practicar viene de tu guía de práctica.',
-    movesUnread: 'No se pudo leer dónde se movieron las partes; lo que cada personaje sabe puede estar incompleto.',
+    get movesUnread() { return say('No se pudo leer dónde se movieron [=unit:los|las] {=units}; lo que cada {=person} sabe puede estar incompleto.'); },
   },
   columns: {
     navigator: 'Cambiar el ancho del navegador',
@@ -122,12 +120,17 @@ export const workspaceCopy = {
     treeHelp: 'Qué es el árbol',
     treeTip: 'Árbol (Tree) · La obra entera. Estas páginas están siempre a mano, en cualquier pestaña.',
     views: 'Vistas',
-    whoKnows: 'Quién sabe qué',
+    whoKnows: 'Descubrimientos',
+    addMaterial: 'Añadir material…',
+    // The one notice of the view that appears first in a work (EstadosVistas).
+    viewNews: 'Ya tienes {view}',
+    viewNewsDated: 'Ya tienes {view}: «{name}» tiene fecha',
+    see: 'Verla',
     memory: 'Memoria de la obra',
     decisions: 'Decisiones',
     reviews: 'Revisiones',
     notes: 'Notas',
-    deliveries: 'Entregas',
+    deliveries: 'Calendario',
     modesLabel: 'Pestañas del lateral',
     spaceTip: 'Biblioteca, tu voz, la guía y los ajustes del espacio de autoría, no de esta obra',
     libraryItem: 'Biblioteca',
@@ -143,7 +146,6 @@ export const workspaceCopy = {
     addMenu: 'Añadir una rama',
     near: 'Junto a «{label}»',
     inside: 'Dentro de «{label}»',
-    untyped: 'Sin tipo',
     untypedNew: 'Nueva rama sin tipo',
     typeOf: 'Tipo: {type}',
     rowTitle: '{label} · {type}',
@@ -163,14 +165,14 @@ export const workspaceCopy = {
     guide: 'Guía de práctica',
     log: 'Bitácora de práctica',
     back: 'Volver',
-    intro: 'Aquí anotas qué estás practicando ahora al escribir, por ejemplo «subtexto en el diálogo». Vivarium te lo recuerda al preparar una parte.',
-    logIntro: 'Al cerrar una parte, Vivarium propone qué apuntar aquí: lo que practicaste y cómo fue. Solo se añade lo que aceptas.',
-    hint: 'Lo que practicas ahora al escribir, por ejemplo «subtexto en el diálogo». Vivarium te lo recuerda al preparar una parte.',
+    get intro() { return say(`Aquí anotas qué estás practicando ahora al escribir, por ejemplo «${either('subtexto en el diálogo', 'frases más cortas')}». Vivarium te lo recuerda al preparar [=unit:un|una] {=unit}.`); },
+    get logIntro() { return say('Al cerrar [=unit:un|una] {=unit}, Vivarium propone qué apuntar aquí: lo que practicaste y cómo fue. Solo se añade lo que aceptas.'); },
+    get hint() { return say(`Lo que practicas ahora al escribir, por ejemplo «${either('subtexto en el diálogo', 'frases más cortas')}». Vivarium te lo recuerda al preparar [=unit:un|una] {=unit}.`); },
     field: 'Texto de la guía',
     logField: 'Texto de la bitácora',
     now: 'Ahora: {line}',
     missingTitle: 'Aún no tienes una guía de práctica',
-    missingBody: 'Es un documento tuyo, en Markdown, en tu espacio de autoría. Escribe en una frase lo que practicas ahora, por ejemplo «subtexto en el diálogo», y qué cambia en el texto cuando te sale bien. Puedes empezar con unas líneas.',
+    get missingBody() { return `Es un documento tuyo, en Markdown, en tu espacio de autoría. Escribe en una frase lo que practicas ahora, por ejemplo «${either('subtexto en el diálogo', 'frases más cortas')}», y qué cambia en el texto cuando te sale bien. Puedes empezar con unas líneas.`; },
     create: 'Crear la guía',
     openLog: 'Abrir la bitácora de práctica',
     openGuide: 'Volver a la guía',
@@ -199,7 +201,6 @@ export const workspaceCopy = {
     blockedPublishedDelete: 'Lo publicado no se elimina',
     blockedInside: 'Dentro hay algo publicado',
     outputs: 'Preparar HTML y PDF…',
-    revealFailed: 'No se ha encontrado en el disco.',
   },
   branchRename: {
     title: 'Renombrar {label}',
@@ -272,7 +273,7 @@ export const workspaceCopy = {
   documentPage: {
     eyebrow: { zeed: 'La obra · Semilla', tone: 'La obra · Tono', outline: 'Ramas · {name}', whereWeAre: 'La obra · Dónde estamos' },
     help: {
-      zeed: 'Semilla (Zeed) · La idea de la que nace la obra: premisa, problema central y qué historia se quiere contar.',
+      get zeed() { return say('Semilla (Zeed) · La idea de la que nace la obra: premisa, problema central y qué {=story} se quiere contar.'); },
       tone: 'Tono · Cómo suena la obra: el registro, el ritmo y lo que nunca dirías.',
       outline: '{name} · El plan de la obra, rama a rama, en el orden en que se lee.',
       whereWeAre: 'Dónde estamos · Lo primero que lees al volver: dónde lo dejaste y qué sigue.',
@@ -421,7 +422,7 @@ export const workspaceCopy = {
       root: 'una raíz nueva',
       tree: 'un árbol nuevo',
       draft: 'la petición de un borrador',
-      scene: 'los datos de una escena',
+      get scene() { return say('los datos de [=scene:un|una] {=scene}'); },
     },
   },
   planned: {
@@ -446,8 +447,8 @@ export const workspaceCopy = {
     dialog: 'Punto de vista',
     field: 'Quién narra',
     nobody: 'Nadie',
-    inherited: '{name}, como su capítulo',
-    note: 'Quien narra está presente en todas las escenas. Una parte toma el punto de vista de su capítulo si no tiene el suyo.',
+    get inherited() { return say('{name}, como su {=over}'); },
+    get note() { return say('Quien narra está presente en [=scene:todos los|todas las] {=scenes}. [=unit:Un|Una] {=unit} toma el punto de vista de su {=over} si no tiene el suyo.'); },
     save: 'Guardar',
     clear: 'Quitar',
     failed: 'No se ha podido guardar el punto de vista.',

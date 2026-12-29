@@ -3,8 +3,8 @@
 use super::{Reply, blocking};
 use tauri::State;
 use vivarium_engine::{
-    CanonDocument, CanonDocumentView, CanonImport, CanonSearch, CanonSearchQuery, Engine,
-    ReviewStage, VersionList,
+    CanonDocument, CanonDocumentView, CanonSearch, CanonSearchQuery, Engine, ReviewStage,
+    VersionList,
 };
 
 area! {
@@ -12,7 +12,6 @@ area! {
     canon_document,
     canon_search,
     root_canon,
-    import_canon,
     confirm_canon_line,
     dismiss_canon_proposal,
     attribute_canon,
@@ -54,19 +53,6 @@ async fn root_canon(
     root_id: String,
 ) -> Reply<CanonSearch> {
     blocking(&engine, move |engine| engine.root_canon(&work_id, &root_id)).await
-}
-
-#[tauri::command]
-async fn import_canon(
-    engine: State<'_, Engine>,
-    work_id: String,
-    name: String,
-    bytes: Vec<u8>,
-) -> Reply<CanonImport> {
-    blocking(&engine, move |engine| {
-        engine.import_canon(&work_id, &name, &bytes)
-    })
-    .await
 }
 
 #[tauri::command]

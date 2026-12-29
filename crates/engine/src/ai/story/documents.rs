@@ -26,6 +26,8 @@ pub(super) enum DocumentName {
     Notes,
 }
 
+const OUTLINE: &str = "outline.md";
+
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct WorkDocument {
@@ -63,7 +65,19 @@ pub(super) fn read(ctx: &Ctx<'_>, asked: &WorkDocument) -> Result<Value, String>
             );
         }
     }
+    // The outline read whole is the file a card on it is made from.
+    let whole = |found: &Value| found["truncated"] == false;
+    if which == Some(&DocumentName::Outline) && found.get("outline").is_some_and(whole) {
+        note_outline(ctx);
+    }
     Ok(Value::Object(found))
+}
+
+fn note_outline(ctx: &Ctx<'_>) {
+    let source = ctx.work.read(Path::new(OUTLINE)).ok();
+    if let Some(source) = source.and_then(|bytes| String::from_utf8(bytes).ok()) {
+        ctx.server.note_file(OUTLINE, &source);
+    }
 }
 
 /// One of the documents, up to `limit` characters; the plan and the notes, those around `branch`.
@@ -76,7 +90,7 @@ pub(super) fn document(
     let (path, note) = match document {
         DocumentName::Tone => (Some("tone.md".to_owned()), None),
         DocumentName::Seed => (Some("zeed.md".to_owned()), None),
-        DocumentName::Outline => (Some("outline.md".to_owned()), None),
+        DocumentName::Outline => (Some(OUTLINE.to_owned()), None),
         DocumentName::Plan => (
             plan_path(ctx, branch),
             Some("the plan around the current branch"),

@@ -62,6 +62,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       await sizeViewport(browser, 1440, 900);
       fake.write('presence.json', JSON.stringify(PROPOSALS));
       await openRoot(browser, 'Nora e Iris');
+      await showAllScenes(browser);
       await eventually(() => browser.execute(() => document.querySelector('vv-root-together')?.textContent.includes('Comprobar con IA')), Boolean, { message: 'the check on the relation page' });
       const shown = {};
       shown.line = await browser.execute(measure, `${RELATION} .presence .line`);

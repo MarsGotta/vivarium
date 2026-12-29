@@ -107,7 +107,7 @@ fn tracked_roots(work: &Directory, config: &StoryConfig, types: &[RootType]) -> 
     root_sources(work)
         .into_iter()
         .filter_map(|source| {
-            let header = RootHeader::read(split(&source.source).front)?;
+            let header = RootHeader::read(split(source.seen()).front)?;
             let summary = source.summary(&header);
             let wanted = !summary.deprecated
                 && !summary.malformed

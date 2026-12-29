@@ -1,8 +1,9 @@
+use crate::roots::Telling;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
-use vivarium_core::{Knowledge, RootHeader, markdown_links, split};
+use vivarium_core::{Knowledge, READER, RootHeader, markdown_links, split};
 
-use super::{Appearances, MapEdge, MapEdgeKind, MapFact, MapNode, Scope, Status, knowledge_at};
+use super::{Appearances, MapEdge, MapEdgeKind, MapFact, MapNode, Scope, knowledge_at};
 use crate::{
     RootSummary,
     knowers::{self, KNOWN_BY},
@@ -144,7 +145,7 @@ pub(super) fn read_declared(directory: &Directory, cache: Option<&Cache>) -> Dec
         .iter()
         .map(|root| (&root.id, hash(root.source.as_bytes())))
         .collect();
-    let fingerprint = serde_json::to_vec(&(6, stamped))
+    let fingerprint = serde_json::to_vec(&(7, stamped))
         .ok()
         .map(|bytes| hash(&bytes));
     let indexed = cache.zip(fingerprint.as_deref());
@@ -211,9 +212,27 @@ fn resolve_moved_roots(directory: &Directory, mut graph: Declared) -> Declared {
     graph
 }
 
+/// The roots with what holds at one branch, which a map of a chapter labels its lines with. Read
+/// anew each time: the cache holds what holds last.
+pub(super) fn read_declared_at(directory: &Directory, telling: &Telling<'_>) -> Declared {
+    let roots = root_sources(directory)
+        .iter()
+        .filter_map(|source| {
+            let parts = split(&source.source);
+            let front = telling.seen(&source.id, parts.front);
+            Root::read_as(source, &format!("{front}{}", parts.body))
+        })
+        .collect();
+    resolve_moved_roots(directory, Declared { roots })
+}
+
 impl Root {
     fn read(source: &RootSource) -> Option<Self> {
-        let parts = split(&source.source);
+        Self::read_as(source, source.seen())
+    }
+
+    fn read_as(source: &RootSource, file: &str) -> Option<Self> {
+        let parts = split(file);
         let header = RootHeader::read(parts.front)?;
         // An obsolete root stays on disk and leaves the map.
         if header.status() == "deprecated" {
@@ -267,18 +286,18 @@ impl Root {
     }
 
     fn relationship_kind(&self, scope: &Scope<'_>) -> MapEdgeKind {
-        let statuses = self
+        let sources = self
             .sources
             .iter()
             .filter_map(|source| scope.positions.get(source.as_str()))
-            .map(|&at| scope.branches[at].saved_status);
-        let mut has_unpublished = false;
-        let mut has_published = false;
-        for status in statuses {
-            has_published |= status == Some(Status::Stable);
-            has_unpublished |= status != Some(Status::Stable);
+            .map(|&at| scope.branches[at].firm);
+        let mut has_unsettled = false;
+        let mut has_firm = false;
+        for firm in sources {
+            has_firm |= firm;
+            has_unsettled |= !firm;
         }
-        if self.draft || (has_unpublished && !has_published) {
+        if self.draft || (has_unsettled && !has_firm) {
             MapEdgeKind::Draft
         } else {
             MapEdgeKind::Relationship
@@ -313,37 +332,81 @@ impl Root {
     }
 
     fn states(&self, scope: &Scope<'_>, suspicions: bool) -> BTreeMap<&str, Knowledge> {
-        let mut states = BTreeMap::new();
-        for entry in &self.knowledge {
-            let since = entry
-                .since
-                .as_deref()
-                .filter(|_| entry.suspects == suspicions);
-            if suspicions && since.is_none() {
-                continue;
-            }
-            let state = match since {
-                None => Knowledge::Unknown,
-                Some("always") => knowledge_at(0, scope.through, self.draft),
-                Some(id) => {
-                    let Some(&at) = scope.positions.get(id) else {
-                        continue;
-                    };
-                    knowledge_at(
-                        at,
-                        scope.through,
-                        scope.branches[at]
-                            .saved_status
-                            .is_some_and(|status| !status.is_published()),
-                    )
-                }
-            };
-            states
-                .entry(entry.who.as_str())
-                .and_modify(|previous: &mut Knowledge| *previous = (*previous).max(state))
-                .or_insert(state);
+        states(&self.knowledge, self.draft, scope, suspicions)
+    }
+}
+
+/// Where each one declared stands at the end of the scope: knowing, or only suspecting.
+fn states<'a>(
+    declared: &'a [Declaration],
+    draft: bool,
+    scope: &Scope<'_>,
+    suspicions: bool,
+) -> BTreeMap<&'a str, Knowledge> {
+    let mut states = BTreeMap::new();
+    for entry in declared {
+        let since = entry
+            .since
+            .as_deref()
+            .filter(|_| entry.suspects == suspicions);
+        if suspicions && since.is_none() {
+            continue;
         }
+        let state = match since {
+            None => Knowledge::Unknown,
+            Some("always") => knowledge_at(0, scope.through, draft),
+            Some(id) => {
+                let Some(&at) = scope.positions.get(id) else {
+                    continue;
+                };
+                knowledge_at(
+                    at,
+                    scope.through,
+                    scope.branches[at].saved_status.is_some() && !scope.branches[at].firm,
+                )
+            }
+        };
         states
+            .entry(entry.who.as_str())
+            .and_modify(|previous: &mut Knowledge| *previous = (*previous).max(state))
+            .or_insert(state);
+    }
+    states
+}
+
+/// What a root's own file says whoever reads knows of it. Read from the file each time: the
+/// reader is no root, so the declarations kept of the work do not have it.
+pub(super) struct Readers {
+    declared: Vec<Declaration>,
+    draft: bool,
+}
+
+impl Readers {
+    pub(super) fn of(source: &RootSource) -> Self {
+        let header = RootHeader::read(split(source.seen()).front);
+        let draft = header
+            .as_ref()
+            .is_some_and(|header| header.status() == "draft");
+        let mut declared = header.map_or_else(Vec::new, |header| declarations(&source.id, &header));
+        declared.retain(|one| one.who == READER);
+        Self { declared, draft }
+    }
+
+    pub(super) fn says_nothing(&self) -> bool {
+        self.declared.is_empty()
+    }
+
+    /// Whether the reader knows it, and whether they only suspect it, at the end of the scope.
+    pub(super) fn at(&self, scope: &Scope<'_>) -> (Option<Knowledge>, Option<Knowledge>) {
+        let known = states(&self.declared, self.draft, scope, false)
+            .get(READER)
+            .copied();
+        let suspected = states(&self.declared, self.draft, scope, true)
+            .get(READER)
+            .copied()
+            .filter(|state| *state != Knowledge::Unknown)
+            .filter(|_| known.is_none_or(|known| known == Knowledge::Unknown));
+        (known, suspected)
     }
 }
 
@@ -400,6 +463,9 @@ fn declarations(id: &str, header: &RootHeader<'_>) -> Vec<Declaration> {
 }
 
 fn reference(from: &str, to: &str) -> Option<String> {
+    if to == READER {
+        return Some(READER.to_owned());
+    }
     let path = reference_path(from, to)?;
     let id = path.to_str()?.to_owned();
     (id != from).then_some(id)

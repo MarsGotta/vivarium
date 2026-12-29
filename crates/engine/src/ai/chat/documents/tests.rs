@@ -62,6 +62,7 @@ impl Fixture {
         )?;
         let conversation = Conversation {
             model: None,
+            model_name: None,
             pinned: false,
             version: 1,
             id: ID.to_owned(),
@@ -227,6 +228,7 @@ fn root_conversation(proposal: &ChatProposal) -> Conversation {
         title: "Nora".to_owned(),
         updated_at: AT.to_owned(),
         model: None,
+        model_name: None,
         pinned: false,
         turns: vec![ChatTurn {
             id: "turn".to_owned(),
@@ -293,6 +295,17 @@ fn history_1_accepting_a_proposal_on_a_root_marks_it_confirmed_that_day() -> Tes
     Ok(())
 }
 
+/// A change of the outline that quotes `quote`.
+fn outline_change(quote: &str, replacement: &str) -> DocumentProposal {
+    DocumentProposal {
+        target: OUTLINE.to_owned(),
+        quote: quote.to_owned(),
+        replacement: replacement.to_owned(),
+        rationale: "Otro día.".to_owned(),
+        field: None,
+    }
+}
+
 /// Two cards of one reply on the same document: accepting the first changes it, and the second still stands
 /// when its words say which passage they are. Too few words do not.
 #[test]
@@ -308,16 +321,7 @@ fn two_changes_of_one_document_can_both_be_accepted() -> Test {
         ("El faro se apaga por la noche.", "El faro sigue encendido."),
         ("Hay luna.", "No hay luna."),
     ];
-    let cards = changes.map(|(quote, replacement)| {
-        let asked = DocumentProposal {
-            target: OUTLINE.to_owned(),
-            quote: quote.to_owned(),
-            replacement: replacement.to_owned(),
-            rationale: "Otro día.".to_owned(),
-            field: None,
-        };
-        proposal(&work, &kit, &[], asked)
-    });
+    let cards = changes.map(|(quote, to)| proposal(&work, &kit, &[], outline_change(quote, to)));
     let mut store = Store::default();
     let mut decision = DocumentDecision {
         work: &work,
@@ -329,6 +333,7 @@ fn two_changes_of_one_document_can_both_be_accepted() -> Test {
         let card = card?;
         let mut conversation = Conversation {
             model: None,
+            model_name: None,
             pinned: false,
             version: 1,
             id: ID.to_owned(),
@@ -346,5 +351,86 @@ fn two_changes_of_one_document_can_both_be_accepted() -> Test {
         source(&work, OUTLINE)?,
         format!("{header}La salida es el lunes.\n\nEl faro sigue encendido.\n\nHay luna.\n")
     );
+    Ok(())
+}
+
+/// A work whose one root says `source_text`.
+fn holding(
+    source_text: &str,
+) -> Result<(tempfile::TempDir, Directory), Box<dyn std::error::Error>> {
+    let folder = tempfile::tempdir()?;
+    fs::create_dir_all(folder.path().join("roots/characters"))?;
+    fs::write(folder.path().join(ROOT), source_text)?;
+    let work = Directory::open(folder.path())?;
+    Ok((folder, work))
+}
+
+/// Accepts a proposal on the root `source_text`, and says what the file holds then.
+fn accepted_on(
+    source_text: &str,
+    input: DocumentProposal,
+) -> Result<String, Box<dyn std::error::Error>> {
+    let (_folder, work) = holding(source_text)?;
+    let kit = crate::kit::default_kit()?;
+    let text = input.replacement.clone();
+    let proposal = proposal(&work, &kit.kit, &kit.root_types, input)?;
+    let mut conversation = root_conversation(&proposal);
+    let mut store = Store::default();
+    let mut file = super::super::file(&work, ID)?;
+    let id = proposal.id.clone();
+    let mut decision = DocumentDecision {
+        work: &work,
+        kit: &kit.kit,
+        types: &kit.root_types,
+        store: &mut store,
+    };
+    decision.decide(
+        &mut conversation,
+        &mut file,
+        &id,
+        accept(proposal, &text),
+        AT.to_owned(),
+    )?;
+    Ok(String::from_utf8(work.read(Path::new(ROOT))?)?)
+}
+
+fn change(quote: &str, replacement: &str, field: Option<&str>) -> DocumentProposal {
+    DocumentProposal {
+        target: ROOT.to_owned(),
+        quote: quote.to_owned(),
+        replacement: replacement.to_owned(),
+        rationale: "Lo dice el capítulo.".to_owned(),
+        field: field.map(str::to_owned),
+    }
+}
+
+const VERIFIED: &str = "verified: { by: \"human:author\", at: \"2026-12-10\" }\r\n";
+
+#[test]
+fn e134_an_accepted_field_and_body_change_only_their_lines_in_either_format()
+-> Result<(), Box<dyn std::error::Error>> {
+    let header = "---\r\n# hers\r\nx-other: {a: 1}\r\ntype: Character\r\ntitle: Nora\r\n";
+    let old = "x-vivarium-role: Vigía\r\n";
+    let new = "x-vivarium-properties:\r\n  - name: Papel\r\n    holds: text\r\n    values:\r\n      - value: Vigía\r\n";
+    let body = "---\r\n\r\nNora miró el agua.\r\n";
+    for said in [old, new] {
+        let source = format!("{header}{said}{body}");
+        let field = accepted_on(
+            &source,
+            change("Vigía", "Custodia", Some("x-vivarium-role")),
+        )?;
+        let changed = if said == old {
+            "x-vivarium-role: \"Custodia\"\r\n"
+        } else {
+            "x-vivarium-properties:\r\n  - name: Papel\r\n    holds: text\r\n    values:\r\n      - value: Custodia\r\n"
+        };
+        assert_eq!(field, format!("{header}{changed}{VERIFIED}{body}"));
+        let text = accepted_on(
+            &source,
+            change("Nora miró el agua.", "Nora miró el mar.", None),
+        )?;
+        let body = body.replace("agua", "mar");
+        assert_eq!(text, format!("{header}{said}{VERIFIED}{body}"));
+    }
     Ok(())
 }

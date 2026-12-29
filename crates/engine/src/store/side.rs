@@ -1,6 +1,7 @@
-//! The version history has two sides behind one interface: git on the Mac, and files on the phone.
+//! The version history behind one interface: git on the Mac; on the phone, git through libgit2 and the file snapshots it had
+//! before, which a build without libgit2 still keeps alone.
 //!
-//! Which side a space uses is told once, when the engine opens it (`use_files_side`); every call that
+//! Which side a space uses is told once, when the engine opens it (`use_phone_side`); every call that
 //! records or reads a version asks `side(root)` and never names git or files itself. The git side is the
 //! free functions of `versions`, unchanged. The files side starts no process.
 
@@ -41,6 +42,17 @@ pub(crate) trait History: Sync {
         date: &str,
         bytes: Option<Vec<u8>>,
     ) -> Option<String>;
+    /// One version with all these files of the work, listed for each. With `key`, `holds_once` finds it.
+    fn record_files(
+        &self,
+        root: &Path,
+        work: &Directory,
+        files: &[(PathBuf, Vec<u8>)],
+        named: (&str, &str),
+        key: Option<&str>,
+    ) -> Option<String>;
+    /// Whether the version kept once for `key` is there.
+    fn holds_once(&self, root: &Path, key: &str) -> bool;
     /// Records the close of a part: `Some(true)` when recorded now, `Some(false)` when it already was.
     fn record_close(&self, root: &Path, work: &Directory, close: &Close<'_>) -> Option<bool>;
     /// Whether the close with this id was recorded.
@@ -49,6 +61,78 @@ pub(crate) trait History: Sync {
 
 struct GitSide;
 struct FilesSide;
+/// The phone's: real versions in the space's repository, as the Mac's. Each one is also noted as a file snapshot, which is what
+/// the meeting with the Mac sends; the snapshots from before the repository are still listed and read.
+struct PhoneSide;
+
+impl History for PhoneSide {
+    fn keeps(&self, root: &Path) -> bool {
+        GitSide.keeps(root)
+    }
+
+    fn list(&self, root: &Path, file: &Path) -> Option<Vec<Version>> {
+        let mut found = GitSide.list(root, file)?;
+        found.extend(files::list_before_repository(root, file)?);
+        Some(found)
+    }
+
+    fn bytes_of(&self, root: &Path, id: &str, file: &Path) -> Option<Vec<u8>> {
+        GitSide
+            .bytes_of(root, id, file)
+            .or_else(|| files::bytes_of(root, id, file))
+    }
+
+    fn record_batch(&self, root: &Path, files: &[SavedFile], expected: bool) -> (Outcome, bool) {
+        if let (Outcome::Failed, left_out) = files::record_batch(root, files) {
+            return (Outcome::Failed, left_out);
+        }
+        GitSide.record_batch(root, files, expected)
+    }
+
+    fn record_with(
+        &self,
+        root: &Path,
+        work: &Directory,
+        branch: &Path,
+        subject: &str,
+        date: &str,
+        bytes: Option<Vec<u8>>,
+    ) -> Option<String> {
+        let version = GitSide.record_with(root, work, branch, subject, date, bytes.clone())?;
+        files::record_with(root, work, branch, subject, date, bytes)?;
+        Some(version)
+    }
+
+    fn record_files(
+        &self,
+        root: &Path,
+        work: &Directory,
+        files: &[(PathBuf, Vec<u8>)],
+        named: (&str, &str),
+        key: Option<&str>,
+    ) -> Option<String> {
+        let version = GitSide.record_files(root, work, files, named, key)?;
+        files::record_files(root, work, files, named, key)?;
+        Some(version)
+    }
+
+    fn holds_once(&self, root: &Path, key: &str) -> bool {
+        GitSide.holds_once(root, key) || files::holds_once(root, key)
+    }
+
+    fn record_close(&self, root: &Path, work: &Directory, close: &Close<'_>) -> Option<bool> {
+        if files::close_before_repository(root, close.id) {
+            return Some(false);
+        }
+        let recorded = GitSide.record_close(root, work, close)?;
+        FilesSide.record_close(root, work, close)?;
+        Some(recorded)
+    }
+
+    fn close_saved(&self, root: &Path, id: &str) -> bool {
+        GitSide.close_saved(root, id) || files::close_before_repository(root, id)
+    }
+}
 
 impl History for GitSide {
     fn keeps(&self, root: &Path) -> bool {
@@ -77,6 +161,21 @@ impl History for GitSide {
         bytes: Option<Vec<u8>>,
     ) -> Option<String> {
         versions::record_with(root, work, branch, subject, date, bytes)
+    }
+
+    fn record_files(
+        &self,
+        root: &Path,
+        work: &Directory,
+        files: &[(PathBuf, Vec<u8>)],
+        named: (&str, &str),
+        key: Option<&str>,
+    ) -> Option<String> {
+        versions::record_files(root, work, files, named, key)
+    }
+
+    fn holds_once(&self, root: &Path, key: &str) -> bool {
+        versions::holds_once(root, key)
     }
 
     fn record_close(&self, root: &Path, work: &Directory, close: &Close<'_>) -> Option<bool> {
@@ -124,6 +223,21 @@ impl History for FilesSide {
         files::record_with(root, work, branch, subject, date, bytes)
     }
 
+    fn record_files(
+        &self,
+        root: &Path,
+        work: &Directory,
+        files: &[(PathBuf, Vec<u8>)],
+        named: (&str, &str),
+        key: Option<&str>,
+    ) -> Option<String> {
+        files::record_files(root, work, files, named, key)
+    }
+
+    fn holds_once(&self, root: &Path, key: &str) -> bool {
+        files::holds_once(root, key)
+    }
+
     fn record_close(&self, root: &Path, work: &Directory, close: &Close<'_>) -> Option<bool> {
         files::record_close(root, work, close.subject, close.id, close.date, close.paths)
     }
@@ -138,16 +252,16 @@ fn phone_spaces() -> &'static Mutex<BTreeSet<PathBuf>> {
     SPACES.get_or_init(Mutex::default)
 }
 
-/// From now on the space at `root` keeps its versions as files and no process runs for them.
-pub(crate) fn use_files_side(root: &Path) {
+/// From now on the space at `root` is a phone's: no process runs for it.
+pub(crate) fn use_phone_side(root: &Path) {
     phone_spaces()
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .insert(root.to_path_buf());
 }
 
-/// Whether the space at `root` keeps its versions as files: then git never runs for it, whatever folder it holds.
-pub(crate) fn on_files_side(root: &Path) -> bool {
+/// Whether the space at `root` is a phone's.
+pub(crate) fn on_phone(root: &Path) -> bool {
     phone_spaces()
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
@@ -156,9 +270,9 @@ pub(crate) fn on_files_side(root: &Path) -> bool {
 
 /// The history the space at `root` uses.
 pub(crate) fn side(root: &Path) -> &'static dyn History {
-    if on_files_side(root) {
-        &FilesSide
-    } else {
-        &GitSide
+    match (on_phone(root), super::git::PHONE_GIT) {
+        (true, true) => &PhoneSide,
+        (true, false) => &FilesSide,
+        (false, _) => &GitSide,
     }
 }

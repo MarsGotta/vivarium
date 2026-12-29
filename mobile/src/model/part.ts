@@ -1,9 +1,10 @@
-// What the writing screen shows around the text, from what the engine says of the part: the state, the words, how long it reads
-// and the Preparar line. The rules are the desktop's (`ui/src/rules/preparation.ts`), shared as they are; the words are the desktop's.
+// What the writing screen shows around the text, from what the engine says of the part: the state, how long it reads, who
+// narrates, the planned day and the Preparar line. The rules are the desktop's (`ui/src/rules/preparation.ts`), shared as they are; the words are the desktop's.
 import '../lib/segmenter';
 import { es, fill } from '@ui/copy/es';
 import type { BranchNode, Preparation, RootCatalogue } from '@engine/bindings';
-import { lowerFirst } from '@ui/rules/phrases';
+import { badgeWord, lowerFirst } from '@ui/rules/phrases';
+import { shortDay, shortPlanned } from '@ui/rules/planned';
 import { castOf, firstSentences, namesList, partNames, planClause, planExcerpt, practiceLine, shortName } from '@ui/rules/preparation';
 
 import type { Block } from './blocks';
@@ -24,6 +25,10 @@ export interface Part {
   readonly locked: boolean;
   /** Changed after it was approved: a draft again until she says. */
   readonly reopened: boolean;
+  /** Who tells it, as the work's data says: her own choice or the one of the branch it sits in. Null when nobody is named. */
+  readonly narrator: string | null;
+  /** The day it came out, as `YYYY-MM-DD`, when its file holds one. */
+  readonly publishedOn: string | null;
   readonly blocks: Block[];
   readonly words: number;
   readonly readingMinutes: number;
@@ -44,6 +49,8 @@ export interface PartRecord {
   readonly status: string;
   readonly locked: boolean;
   readonly reopened?: boolean | undefined;
+  readonly narrator?: string | undefined;
+  readonly publishedOn?: string | undefined;
   readonly blocksJson: string;
   readonly words: number;
   readonly readingMinutes: number;
@@ -66,6 +73,8 @@ export function parsePart(record: PartRecord): Part {
     status,
     locked: record.locked,
     reopened: record.reopened === true,
+    narrator: record.narrator ?? null,
+    publishedOn: record.publishedOn ?? null,
     blocks: JSON.parse(record.blocksJson) as Block[],
     words: record.words,
     readingMinutes: record.readingMinutes,
@@ -76,33 +85,34 @@ export function parsePart(record: PartRecord): Part {
   };
 }
 
-/** The state's word, as the Mac's badge says it. */
-export const STATUS_WORD: Readonly<Record<PartStatus, string>> = {
-  draft: 'Borrador',
-  approved: 'Aprobada',
-  scheduled: 'Programada',
-  published: 'Publicada',
-  none: '',
-};
-
-/** «1.240»: a number with the Spanish dot from a thousand on. */
-export function thousands(count: number): string {
-  return String(Math.trunc(count)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+/** What the line under a part's title is made of: the part, how long it reads now and its planned day, from the tree. */
+export interface MetaFacts {
+  readonly part: Pick<Part, 'status' | 'gender' | 'narrator' | 'publishedOn'>;
+  readonly minutes: number;
+  readonly planned: string | null;
+  /** Its number as the work writes it, when that places it on its own («3.2»). */
+  readonly number?: string | null;
 }
 
-/** «1.240 palabras», or «1 palabra». */
-export function wordsLine(count: number): string {
-  return count === 1 ? '1 palabra' : `${thousands(count)} palabras`;
+/**
+ * The line under the part's title, with the Mac's words: «Borrador · 10 min de lectura · Narra Nora · Prevista vie 12 dic».
+ * A published part says the day it came out before how long it reads, and neither who narrates nor a planned day.
+ */
+export function metaLine(facts: MetaFacts): string {
+  const { state, line } = metaParts(facts);
+  return [state, line].filter(Boolean).join(es.titleBar.crumbSeparator);
 }
 
-/** «unos 6 min», or «1 min» for a part that reads in a minute. */
-export function minutesLine(minutes: number): string {
-  return minutes <= 1 ? '1 min' : `unos ${minutes} min`;
-}
-
-/** «Borrador · 1.240 palabras · unos 6 min»: the line under the part's title. */
-export function metaLine(status: PartStatus, words: number, minutes: number): string {
-  return [STATUS_WORD[status], wordsLine(words), minutesLine(minutes)].filter(Boolean).join(es.titleBar.crumbSeparator);
+/** The same line with the state apart, which the screen draws as a pill. */
+export function metaParts({ part, minutes, planned, number }: MetaFacts): { state: string | null; line: string } {
+  const state = part.status === 'none' ? null : badgeWord(part.status, { gender: part.gender });
+  const reading = fill(es.listen.readingTime, { minutes: String(minutes) });
+  const published = part.status === 'published';
+  const day = published && part.publishedOn ? shortDay(part.publishedOn) : null;
+  const narrates = !published && part.narrator ? fill(es.pointOfView.tells, { name: part.narrator }) : null;
+  const due = !published && planned ? shortPlanned(planned) : null;
+  const placed = number?.includes('.') ? number : null;
+  return { state, line: [day, reading, placed, narrates, due].filter(Boolean).join(es.titleBar.crumbSeparator) };
 }
 
 /** The state of the text on screen: saved, or waiting to be (the desktop's two). */

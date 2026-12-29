@@ -122,6 +122,10 @@ pub fn zeed_parts(blocks: &[ViewBlock], words: &ViewWords) -> ZeedParts {
         used.insert(premise.index);
         parts.premise = Some(plain(&premise.body)).filter(|text| !text.is_empty());
         parts.premise_block = Some(premise.index);
+    } else if let Some(premise) = under(blocks, &zeed.premise, &used).first() {
+        used.insert(premise.index);
+        parts.premise = Some(premise.text.trim().to_owned()).filter(|text| !text.is_empty());
+        parts.premise_block = Some(premise.index);
     }
     parts.question = question(blocks, zeed, &used);
     used.extend(parts.question.iter().map(|question| question.index));
@@ -130,6 +134,7 @@ pub fn zeed_parts(blocks: &[ViewBlock], words: &ViewWords) -> ZeedParts {
     parts.people_heading = parts
         .people
         .first()
+        .filter(|_| zeed.audience.is_empty())
         .and_then(|person| heading_of(blocks, person.index));
     parts.swap = swap(blocks, zeed, &parts.people, &used);
     used.extend(parts.swap.iter().map(|swap| swap.index));
@@ -328,10 +333,63 @@ fn join(sentences: &[&String]) -> String {
 
 /// The paragraphs whose lead is the name of a root and that say what that root wants or fears.
 fn people(blocks: &[ViewBlock], zeed: &ZeedWords, used: &BTreeSet<usize>) -> Vec<ZeedPerson> {
+    if !zeed.audience.is_empty() {
+        return audience(blocks, zeed, used);
+    }
     blocks
         .iter()
         .filter(|block| block.lead_root.is_some() && !used.contains(&block.index))
         .filter_map(|block| person(block, zeed))
+        .collect()
+}
+
+/// The paragraphs under a heading that holds one of `keys`, in order.
+fn under<'a>(
+    blocks: &'a [ViewBlock],
+    keys: &[String],
+    used: &BTreeSet<usize>,
+) -> Vec<&'a ViewBlock> {
+    let headings: BTreeSet<usize> = blocks
+        .iter()
+        .filter(|block| matches!(block.shape, Shape::Heading(_)) && holds(&block.text, keys))
+        .map(|block| block.index)
+        .collect();
+    blocks
+        .iter()
+        .filter(|block| {
+            block.shape == Shape::Paragraph
+                && !used.contains(&block.index)
+                && block.section.is_some_and(|at| headings.contains(&at))
+        })
+        .collect()
+}
+
+/// Who the work is for: each paragraph under the heading, and any other that names someone and says what
+/// they know or need.
+fn audience(blocks: &[ViewBlock], zeed: &ZeedWords, used: &BTreeSet<usize>) -> Vec<ZeedPerson> {
+    let headed: BTreeSet<usize> = under(blocks, &zeed.audience, used)
+        .iter()
+        .map(|block| block.index)
+        .collect();
+    blocks
+        .iter()
+        .filter(|block| !used.contains(&block.index))
+        .filter_map(|block| {
+            let said = person(block, zeed);
+            if !headed.contains(&block.index) {
+                return said.filter(|_| block.lead.is_some() && block.mark.is_none());
+            }
+            said.or_else(|| {
+                Some(ZeedPerson {
+                    index: block.index,
+                    root: None,
+                    name: block.lead.clone().unwrap_or_default(),
+                    role: Some(plain(&block.body)).filter(|text| !text.is_empty()),
+                    wants: None,
+                    fears: None,
+                })
+            })
+        })
         .collect()
 }
 

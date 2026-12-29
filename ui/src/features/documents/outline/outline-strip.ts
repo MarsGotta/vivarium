@@ -2,13 +2,15 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, inject
 import { KiButton, KiIcon } from '@kimen/angular';
 import { agree, es, fill } from '../../../copy/es';
 import type { OutlineStation, OutlineUnit, OutlineView } from '../../../engine/bindings';
-import { composition, spanOf } from '../../../rules/outline-views';
+import { capitalized, composition, spanOf } from '../../../rules/outline-views';
 import { OutlineEditStore } from '../../../state/outline-edit.store';
 import { OutlineViewsStore } from '../../../state/outline-views.store';
+import { WorkStore } from '../../../state/work.store';
 import { DocRuns } from '../doc-prose';
 import { InPlace } from '../in-place';
 import { selectedStation } from './outline-shared';
 import { OutlineStationCard } from './outline-station-card';
+import { OutlineStripEnd } from './outline-strip-end';
 import { OutlineUnitCard } from './outline-unit';
 
 /**
@@ -20,7 +22,7 @@ import { OutlineUnitCard } from './outline-unit';
   selector: 'vv-outline-strip',
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
-  imports: [KiButton, KiIcon, DocRuns, InPlace, OutlineStationCard, OutlineUnitCard],
+  imports: [KiButton, KiIcon, DocRuns, InPlace, OutlineStationCard, OutlineStripEnd, OutlineUnitCard],
   template: `
     @if (station(); as station) {
       <div class="de-sec">
@@ -30,7 +32,9 @@ import { OutlineUnitCard } from './outline-unit';
             <ki-button class="de-rules-button" variant="quaternary" size="xs" [attr.aria-expanded]="views.rulesOpen()" (click)="views.rulesOpen.set(!views.rulesOpen())"><ki-icon slot="start" name="book-open" />{{ rulesLabel() }}</ki-button>
           }
           <ki-button class="de-edit-station" variant="quaternary" size="xs" [attr.aria-expanded]="editing()" (click)="editing.set(!editing())"><ki-icon slot="start" name="pen-line" />{{ editLabel() }}</ki-button>
-          <ki-button class="de-board-button" variant="quaternary" size="xs" (click)="board.emit()"><ki-icon slot="start" name="columns-3" />{{ moveLabel() }}</ki-button>
+          @if (narrative()) {
+            <ki-button class="de-board-button" variant="quaternary" size="xs" (click)="board.emit()"><ki-icon slot="start" name="columns-3" />{{ moveLabel() }}</ki-button>
+          }
         </span>
         @if (editing()) {
           <vv-outline-station-card [outline]="outline()" [station]="station" (closed)="editing.set(false)" />
@@ -53,7 +57,7 @@ import { OutlineUnitCard } from './outline-unit';
             }
             <vv-outline-unit [outline]="outline()" [unit]="unit" />
           }
-          <button type="button" class="vv-plain de-mas" [attr.aria-label]="addHere()" [attr.title]="addHere()" (click)="add(station, null)"><ki-icon name="plus" aria-hidden="true" /></button>
+          <vv-outline-strip-end [index]="!narrative()" [label]="addHere()" [noun]="newUnit()" (add)="add(station, null)" />
         </div>
         <p class="vv-meta de-keys">{{ copy.summaryKeys }}</p>
       } @else {
@@ -73,11 +77,17 @@ export class OutlineStrip {
   protected readonly copy = es.outlineViews;
   protected readonly views = inject(OutlineViewsStore);
   private readonly edit = inject(OutlineEditStore);
+  protected readonly narrative = inject(WorkStore).narrative;
+  protected readonly newUnit = computed(() => capitalized(this.outline().unitType.noun));
   protected readonly editing = signal(false);
   protected readonly station = computed(() => selectedStation(this.outline(), this.views.station(this.workId())));
   protected readonly meta = computed(() => {
     const station = this.station();
     if (!station) return '';
+    if (!this.narrative()) {
+      const { plural, noun } = this.outline().unitType;
+      return `${station.units.length} ${station.units.length === 1 ? noun : plural}`;
+    }
     const span = spanOf(station.from, station.to);
     const holds = composition(station, this.outline());
     return [span, holds].filter(Boolean).join(' · ');

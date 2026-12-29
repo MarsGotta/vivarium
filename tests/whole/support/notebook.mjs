@@ -76,8 +76,11 @@ export async function openEntry(browser, title) {
 
 /** Writes a decision in the box at the top of Decisiones; `save` presses «Guardar». */
 export async function writeDecision(browser, words, save = true) {
-  await browser.execute(() => document.querySelector('vv-decision-new .closed')?.click());
-  await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-decision-new textarea'))), Boolean, { message: 'the box of a new decision' });
+  // Pressed until it opens: the page may still be loading when it is asked for.
+  await eventually(() => browser.execute(() => {
+    document.querySelector('vv-decision-new .closed')?.click();
+    return Boolean(document.querySelector('vv-decision-new textarea'));
+  }), Boolean, { message: 'the box of a new decision' });
   await browser.execute((words) => {
     const box = document.querySelector('vv-decision-new textarea');
     box.value = words;

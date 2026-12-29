@@ -4,8 +4,8 @@ import { KiButton } from '@kimen/react-native/ki-button';
 import { KiIcon } from '@kimen/react-native/ki-icon';
 import { router } from 'expo-router';
 import { es } from '@ui/copy/es';
-import { Children, createContext, useContext, type ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Children, createContext, useContext, useState, type ReactNode, useEffect, useRef } from 'react';
+import { Pressable, Text, View, type LayoutChangeEvent } from 'react-native';
 
 import { useSpace } from '../lib/space-context';
 import { useLate } from '../lib/use-wait';
@@ -134,31 +134,71 @@ interface WideBarProps {
   readonly centre?: string;
   /** Whether the column at the right is open, which leaves the bar room for icons alone. */
   readonly panel?: boolean;
+  /** A bar with many actions to name: the magnifier, Mapa and Métricas stay as icons and `words` says whether the actions fit. */
+  readonly iconPlaces?: boolean;
+  readonly words?: boolean;
+  /** Called while the name does not fit on one line: the bar's owner then takes an action out. The name stays on one line. */
+  readonly onTight?: (() => void) | undefined;
   /** The actions of what is open. */
   readonly children?: ReactNode;
 }
 
-export function WideBar({ crumb, title, places = true, centre, panel = false, children }: WideBarProps) {
+/** Whether the trail holds what comes before the name and the name whole; so until it has measured them. */
+function useCrumbFits(onTight?: () => void) {
+  const [widths, setWidths] = useState({ trail: 0, crumb: 0, title: 0 });
+  const measure = (part: keyof typeof widths) => (event: LayoutChangeEvent) => {
+    const width = event.nativeEvent.layout.width;
+    setWidths((was) => (was[part] === width ? was : { ...was, [part]: width }));
+  };
+  const { trail, crumb, title } = widths;
+  const tight = trail > 0 && title > trail;
+  // Once for each new measure: taking an action out widens the trail, which is measured again.
+  const tell = useRef(onTight);
+  tell.current = onTight;
+  useEffect(() => {
+    if (tight) tell.current?.();
+  }, [tight, trail, title]);
+  return { trail: measure('trail'), crumb: measure('crumb'), title: measure('title'), both: !trail || crumb + title <= trail, tight };
+}
+
+export function WideBar({ crumb, title, places = true, centre, panel = false, iconPlaces = false, words: actionWords, onTight, children }: WideBarProps) {
   const p = usePalette();
   const { shown, show } = useSide();
   const { current } = useSpace();
-  const inWords = useBarWords(panel);
+  const roomy = useBarWords(panel);
+  const inWords = actionWords ?? roomy;
   const actions = Children.toArray(children).length > 0;
+  const fits = useCrumbFits(onTight);
+  const two = fits.tight && !onTight;
   return (
     <InWords.Provider value={inWords}>
-      <View testID="wide-bar" style={{ height: BAR, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12 }}>
+      {/* With the column open the trail has the width of the text alone: the buttons close up and the line between them goes. */}
+      <View testID="wide-bar" style={{ height: BAR, flexDirection: 'row', alignItems: 'center', gap: panel ? 0 : 4, paddingHorizontal: panel ? 6 : 12 }}>
         {shown ? null : <IconButton name="panel-left" label={sidebar.show} onPress={show} testID="show-sidebar" />}
-        {crumb ? (
-          <Text numberOfLines={1} style={{ paddingLeft: shown ? 8 : 0, fontSize: 15, color: p.ink3 }}>
-            {`${crumb} /`}
+        {/* Where she is takes what the buttons leave: the trail shortens and goes first, then the name, and no button moves. */}
+        <View testID="bar-trail" onLayout={fits.trail} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', overflow: 'hidden' }}>
+          {/* Their widths as written, out of sight: a trail that cannot hold both drops what comes before the name. */}
+          <View pointerEvents="none" accessibilityElementsHidden style={{ position: 'absolute', width: 2000, opacity: 0, alignItems: 'flex-start' }}>
+              {crumb ? <Text onLayout={fits.crumb} style={{ paddingLeft: shown ? 8 : 0, fontSize: 15 }}>{`${crumb} / `}</Text> : null}
+              <Text onLayout={fits.title} style={{ fontSize: 17, fontWeight: '600' }}>{title}</Text>
+          </View>
+          {crumb && fits.both ? (
+            <Text testID="bar-crumb" numberOfLines={1} style={{ flexShrink: 1, minWidth: 0, paddingLeft: shown ? 8 : 0, fontSize: 15, color: p.ink3 }}>
+              {`${crumb} / `}
+            </Text>
+          ) : null}
+          {/* A name that does not fit on a line, as beside an open column, takes two in smaller letters, so that it is read whole.
+              A bar that can give up actions (`onTight`) keeps one line, and shrinks the letters only when nothing else is left. */}
+          <Text accessibilityRole="header" numberOfLines={two ? 2 : 1} adjustsFontSizeToFit={Boolean(onTight)} minimumFontScale={0.7} maxFontSizeMultiplier={1.4} style={{ flexShrink: fits.tight ? 1 : 0, maxWidth: '100%', paddingLeft: (crumb && fits.both) || !shown ? 0 : 8, fontSize: two ? 14 : 17, fontWeight: '600', color: p.ink }}>
+            {title}
           </Text>
+        </View>
+        {places ? (
+          <InWords.Provider value={inWords && !iconPlaces}>
+            <Places centre={centre} />
+          </InWords.Provider>
         ) : null}
-        <Text accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1, paddingLeft: crumb || !shown ? 0 : 8, fontSize: 17, fontWeight: '600', color: p.ink }}>
-          {title}
-        </Text>
-        <View style={{ flex: 1 }} />
-        {places ? <Places centre={centre} /> : null}
-        {places && current && actions ? <Divider /> : null}
+        {places && current && actions && !panel ? <Divider /> : null}
         {children}
       </View>
     </InWords.Provider>

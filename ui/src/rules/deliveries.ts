@@ -87,7 +87,7 @@ export interface Kind {
   readonly gender: Gender;
 }
 
-/** What is out this month, and what comes next. */
+/** What the calendar is for, what is out this month and what comes next. */
 export function sentence(parts: readonly Delivery[], today: string, kind: Kind): string {
   const copy = es.calendar;
   const out = parts.filter((part) => part.status === 'published' && dayOfPart(part)?.slice(0, 7) === today.slice(0, 7)).length;
@@ -100,7 +100,7 @@ export function sentence(parts: readonly Delivery[], today: string, kind: Kind):
   const then = next && day
     ? fill(kind.gender === 'feminine' ? copy.next : copy.nextMasculine, { name: next.short, day: dayNear(day, today) })
     : copy.nothing;
-  return [first, then].filter(Boolean).join(' ');
+  return [fill(copy.intro, { noun: kind.noun }), first, then].filter(Boolean).join(' ');
 }
 
 /**

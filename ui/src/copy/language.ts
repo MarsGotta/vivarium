@@ -1,4 +1,6 @@
 // Language, craft and publishing: spelling, listening, norm, metrics and the publish dialog. Re-exported by `es.ts`: every string is still read as `es.<namespace>.<key>`.
+import { say } from './words';
+
 
 export const languageCopy = {
   spelling: {
@@ -29,8 +31,12 @@ export const languageCopy = {
     },
   },
   listen: {
-    start: 'Escuchar la parte',
-    shortcut: 'Escuchar la parte (⌥⌘L)',
+    get start() { return say('Escuchar [=unit:el|la] {=unit}'); },
+    // The macOS menu names the work's own level; with no work open it says the verb alone.
+    menu: 'Escuchar',
+    menuOne: 'Escuchar {article} {noun}',
+    menuArticle: { masculine: 'el', feminine: 'la' },
+    get shortcut() { return say('Escuchar [=unit:el|la] {=unit} (⌥⌘L)'); },
     selection: 'Escuchar',
     player: 'Lectura en voz alta',
     previous: 'Frase anterior',
@@ -79,10 +85,13 @@ export const languageCopy = {
       dots: 'Los puntos suspensivos son un signo, no tres puntos.',
       space: 'Entre dos palabras va un solo espacio.',
     },
+    early: 'Nombrado sin explicar',
     rhythm: 'Ritmo de frases por párrafo',
     rhythmVaried: 'Ritmo variado',
     rhythmEven: 'Ritmo parejo',
     dialogueLine: 'diálogo {n} %',
+    longOne: '1 frase de más de {words} palabras',
+    longLine: '{count} frases de más de {words} palabras',
     repeatsLine: 'lo que más repites: {words}',
     more: 'Ver en Métricas',
     unrecorded: 'La revisión se ve aquí, pero no se ha podido anotar en el registro',
@@ -103,8 +112,8 @@ export const languageCopy = {
     body: 'Vivarium no publica por ti. Hazlo donde sueles publicar y vuelve aquí para marcarla.',
     marking: 'Al marcarla',
     cycleClose: 'Se abre el cierre de ciclo para dejar escrito lo que cambió.',
-    facts: '{count} hechos que salen de esta parte pasan de borrador a firmes: {list}.',
-    oneFact: '1 hecho que sale de esta parte pasa de borrador a firme: {list}.',
+    get facts() { return say('{count} hechos que salen de [=unit:este|esta] {=unit} pasan de borrador a firmes: {list}.'); },
+    get oneFact() { return say('1 hecho que sale de [=unit:este|esta] {=unit} pasa de borrador a firme: {list}.'); },
     moreFacts: 'y {count} más',
     reading: 'Unos {minutes} minutos de lectura',
     oneMinute: 'Un minuto de lectura',
@@ -133,7 +142,6 @@ export const languageCopy = {
     absent: 'Sin menciones',
     published: 'Aparece en publicado',
     draft: 'Solo en borrador',
-    emptyValue: '—',
     reading: 'Lectura',
     repetition: '«{word}» ×{count}',
     flatStart: 'Un tramo plano al principio',
@@ -141,7 +149,7 @@ export const languageCopy = {
     flatEnd: 'Un tramo plano al final',
     flatMany: 'Varios tramos planos',
     crutch: 'Tus muletillas',
-    crutchNote: 'Las eliges tú. Se cuentan en cada parte y en Revisar.',
+    get crutchNote() { return say('Las eliges tú. Se cuentan en cada {=unit} y en Revisar.'); },
     crutchNone: 'Aún no has elegido ninguna.',
     crutchChange: 'Cambiar',
     crutchDone: 'Listo',
@@ -150,9 +158,7 @@ export const languageCopy = {
     crutchAdd: 'Añadir',
     crutchRemove: 'Quitar {word}',
     crutchFailed: 'No se pudo guardar tu lista. Prueba de nuevo.',
-    lastSeen: 'Última vez: {where}',
     together: 'Quién coincide con quién',
-    deliveries: 'Entregas previstas',
     unavailable: 'No se pudieron leer las métricas.',
     loading: 'Calculando métricas…',
   },

@@ -7,6 +7,7 @@
 //! phone by the next sync. The phone's request never puts the author's text on a command line: it reaches the run through the same
 //! channels the desktop chat uses.
 
+use crate::trouble_log::Heeded;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
@@ -207,7 +208,7 @@ pub(super) fn remember(folder: &Path, id: &str, started: &str) {
     };
     let temporary = folder.join(format!("{SEEN}.new"));
     if fs::write(&temporary, bytes).is_ok() {
-        let _ = fs::rename(&temporary, folder.join(SEEN));
+        fs::rename(&temporary, folder.join(SEEN)).noted("device", "seen-not-written");
     }
 }
 

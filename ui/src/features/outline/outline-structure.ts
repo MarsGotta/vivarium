@@ -6,6 +6,7 @@ import { Engine } from '../../engine/engine.service';
 import { columnsOf } from '../../rules/outline';
 import { WorkStore } from '../../state/work.store';
 import { OutlineSectionView } from './outline-section';
+import { OutlineSince } from './outline-since';
 import { Wait } from '../../shared/wait';
 
 /**
@@ -15,7 +16,7 @@ import { Wait } from '../../shared/wait';
 @Component({
   selector: 'vv-outline-structure',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiAlert, KiButton, OutlineSectionView, Wait],
+  imports: [KiAlert, KiButton, OutlineSectionView, OutlineSince, Wait],
   templateUrl: './outline-structure.html',
   styleUrl: './outline-structure.css',
   host: { '[hidden]': '!shown()' },

@@ -2,6 +2,7 @@
 // The editor never parses or serializes Markdown: it holds runs of text with bold and italic.
 import type { Block, BlockEdit, MediaBlockKind, RichBlock, Run } from '../engine/bindings';
 import { type NodeJson, RICH_TYPES, richBlockOf, richJson, richText, runsOf } from './rich';
+import { MARK, MARK_ID, markOf, markText } from './release';
 import { isSceneMarker } from './scenes';
 
 export type { MarkName, NodeJson } from './rich';
@@ -57,7 +58,26 @@ function blockNode(block: Block): NodeJson {
 /** The editor's document for a branch; a branch with no blocks gets one empty paragraph, with a fresh id. */
 export function toDocJson(blocks: readonly Block[], newId: () => string): DocJson {
   if (blocks.length === 0) return { type: 'doc', content: [{ type: PARAGRAPH, attrs: { [BLOCK_ID]: newId() } }] };
-  return { type: 'doc', content: blocks.map(blockNode) };
+  return { type: 'doc', content: foldMarks(blocks) };
+}
+
+/** A mark line is no block of its own in the editor: the block under it carries what it says. */
+function foldMarks(blocks: readonly Block[]): NodeJson[] {
+  const content: NodeJson[] = [];
+  for (let at = 0; at < blocks.length; at += 1) {
+    const block = blocks[at]!;
+    const next = blocks[at + 1];
+    const mark = block.kind === 'fixed' ? markOf(block.text) : null;
+    // A mark over another block the editor shows as it is stays in sight, as the line it is.
+    if (!mark || !next || next.kind === 'fixed') {
+      content.push(blockNode(block));
+      continue;
+    }
+    const node = blockNode(next);
+    content.push({ ...node, attrs: { ...node.attrs, [MARK]: mark, [MARK_ID]: block.id } });
+    at += 1;
+  }
+  return content;
 }
 
 /** The ids the engine gave to the blocks it sent. */
@@ -86,7 +106,10 @@ export function toEdits(doc: DocJson, knownIds: ReadonlySet<string>, newId: () =
     const id = idOf(node, newId);
     present.add(id);
     const edit = editOf(node, id, knownIds);
-    if (edit) edits.push(edit);
+    if (!edit) continue;
+    const mark = markEdit(node, id, knownIds, present);
+    if (mark) edits.push(mark);
+    edits.push(edit);
   }
   // A read-only block the engine sent that is no longer in the document was taken away by the author from its menu: the
   // editor never lets one go any other way.
@@ -94,9 +117,24 @@ export function toEdits(doc: DocJson, knownIds: ReadonlySet<string>, newId: () =
   return edits;
 }
 
+/** The line that says the mark of a block, under the id it had, or under one of its own when the block is a copy. */
+function markEdit(node: NodeJson, id: string, knownIds: ReadonlySet<string>, present: Set<string>): BlockEdit | null {
+  const mark = node.attrs?.[MARK];
+  if (mark !== 'only-me' && mark !== 'goes-out') return null;
+  const had = node.attrs?.[MARK_ID];
+  const markId = typeof had === 'string' && !present.has(had) ? had : `${id}-mark`;
+  present.add(markId);
+  return { kind: knownIds.has(markId) ? 'fixed' : 'newFixed', id: markId, text: markText(mark) };
+}
+
 /** The ids of the read-only blocks the engine sent. */
 export function knownFixedOf(blocks: readonly Block[]): Set<string> {
   return new Set(blocks.filter((block) => block.kind === 'fixed').map((block) => block.id));
+}
+
+/** The id of each block the editor shows for what the engine sent: a mark line is part of the block under it. */
+export function shownIdsOf(blocks: readonly Block[]): string[] {
+  return foldMarks(blocks).map((node) => String(node.attrs?.[BLOCK_ID]));
 }
 
 /** What one top-level node of the editor is saved as, or nothing for an empty line the engine never sent. */

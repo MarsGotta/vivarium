@@ -5,6 +5,7 @@
       <span class="wizard-bar-title">{{ copy.title }}</span>
     </header>
     <main vv-tree-details [kits]="options()?.kits ?? []" [kit]="kit()" (kitChosen)="chooseKit($event)" [name]="name()" (nameChange)="change({ name: $event })" [form]="form()" (formChange)="change({ form: $event })"
+      [division]="division()" [levels]="levels()" (divided)="change($event)"
       [error]="error()" [ready]="ready()" [connected]="connections.available()"
       (cancelled)="done()" (advanced)="next()"></main>
   } @else if (conversation(); as draft) {
@@ -21,24 +22,9 @@
       }
     </header>
     @if (manual()) {
-      <main class="wizard-page details">
-        <div class="wizard-column">
-          <section class="manual-seed" [attr.aria-label]="copy.zeed">
-            <p>{{ copy.manual }}</p>
-            <ki-textarea #premise [label]="copy.premise" [rows]="2" [value]="draft.zeed.premise" (input)="editZeed('premise', premise.value)" />
-            <ki-textarea #central [label]="copy.centralProblem" [rows]="2" [value]="draft.zeed.centralProblem" (input)="editZeed('centralProblem', central.value)" />
-            @if (error()) { <ki-alert tone="warning">{{ error() }}</ki-alert> }
-            <div class="wizard-actions">
-              <ki-button variant="primary" size="sm" [loading]="saving()" (click)="create()">{{ copy.create }}</ki-button>
-              @if (connections.available()) {
-                <ki-button variant="quaternary" size="sm" (click)="manual.set(false)">{{ copy.next }}</ki-button>
-              } @else {
-                <ki-button variant="quaternary" size="sm" (click)="connections.open()">{{ copy.connect }}</ki-button>
-              }
-            </div>
-          </section>
-        </div>
-      </main>
+      <main vv-manual-seed class="wizard-page details" [zeed]="draft.zeed" [fields]="manualFields()" [error]="error()" [saving]="saving()"
+        [connected]="connections.available()" (edited)="editZeed($event.key, $event.value)" (created)="create()"
+        (conversed)="manual.set(false)" (connect)="connections.open()"></main>
     } @else {
       <div class="conversation">
         <main class="dialogue">
@@ -55,7 +41,7 @@
                 }
                 @if (sending()) { <ki-message messageRole="user">{{ message() }}</ki-message> }
               </ki-conversation>
-              @if (sending()) { <p class="vv-meta" aria-live="polite">{{ copy.thinking }}</p> }
+              @if (sending()) { <p class="vv-meta" aria-live="polite">{{ thinking() }}</p> }
               @if (error()) {
                 <ki-alert tone="warning">{{ error() }}</ki-alert>
                 <div class="wizard-actions">
@@ -68,7 +54,7 @@
           <div class="composer-wrap">
             <ki-prompt-input #messageField class="composer" [label]="copy.yourReply" [placeholder]="copy.placeholder"
               [value]="message()" [status]="sending() ? 'submitted' : 'idle'"
-              [disabled]="!connections.available()" [sendLabel]="copy.send" [writingMessage]="copy.thinking"
+              [disabled]="!connections.available()" [sendLabel]="copy.send" [writingMessage]="thinking()"
               (input)="change({ message: messageField.value ?? '' })" (ki-submit)="send()">
               <span slot="tools" class="vv-meta">{{ service() }}</span>
               <vv-dictate-button slot="tools" />
@@ -81,7 +67,7 @@
             </div></div>
           }
         </main>
-        <aside vv-tree-seed [zeed]="draft.zeed" [roots]="draft.roots" [types]="rootTypes()" [changed]="changed()"
+        <aside vv-tree-seed [zeed]="draft.zeed" [roots]="draft.roots" [types]="rootTypes()" [names]="kit()?.zeed ?? []" [changed]="changed()"
           (edited)="editZeed($event.key, $event.value)" (decided)="decide($event.index, $event.decision)"></aside>
       </div>
     }

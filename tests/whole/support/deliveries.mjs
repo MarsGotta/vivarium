@@ -2,7 +2,7 @@
 import { eventually, openView } from './ui.mjs';
 
 export async function openDeliveries(browser) {
-  await openView(browser, 'Entregas');
+  await openView(browser, 'Calendario');
   await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-calendar vv-delivery-month, vv-calendar .list'))), Boolean, { message: 'Entregas' });
 }
 

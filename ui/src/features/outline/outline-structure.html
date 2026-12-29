@@ -5,6 +5,8 @@
       <p class="vv-meta">{{ copy.intro }}</p>
     </header>
 
+    <vv-outline-since [shown]="shown()" />
+
     @if (data.error() && !sections().length) {
       <ki-alert tone="danger" [heading]="copy.loadFailed">
         <ki-button slot="actions" variant="quaternary" size="sm" (click)="reload()">{{ copy.retry }}</ki-button>

@@ -6,6 +6,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewWindow, Window, WindowEvent};
+use vivarium_engine::Engine;
 
 /// The event that asks the UI to save what is unsaved and then say that the app may close.
 pub(crate) const CLOSE_REQUESTED: &str = "close-requested";
@@ -79,23 +80,34 @@ pub(crate) fn on_window_event(window: &Window, event: &WindowEvent) {
     if window.label() != MAIN_WINDOW {
         return;
     }
+    // Coming back to the app brings what another device wrote meanwhile.
+    if matches!(event, WindowEvent::Focused(true)) {
+        window.state::<Engine>().cloud_come_back();
+    }
     if let WindowEvent::CloseRequested { api, .. } = event
         && !window.state::<Closing>().allowed()
     {
         api.prevent_close();
-        let _ = window.emit(CLOSE_REQUESTED, ());
+        if window.emit(CLOSE_REQUESTED, ()).is_err() {
+            crate::record::gave_up("app", "close-not-asked");
+        }
     }
 }
 
 /// Quitting the app, with Command-Q, is held the same way.
 pub(crate) fn on_run_event(app: &AppHandle, event: &RunEvent) {
+    if matches!(event, RunEvent::Exit) {
+        vivarium_engine::mark_closed();
+    }
     if let RunEvent::ExitRequested {
         api, code: None, ..
     } = event
         && !app.state::<Closing>().allowed()
     {
         api.prevent_exit();
-        let _ = app.emit(CLOSE_REQUESTED, ());
+        if app.emit(CLOSE_REQUESTED, ()).is_err() {
+            crate::record::gave_up("app", "close-not-asked");
+        }
     }
 }
 

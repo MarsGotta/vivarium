@@ -10,7 +10,7 @@ use ts_rs::TS;
 use vivarium_core::{HeaderFault, RootHeader, split};
 
 use crate::decisions::PlaceKind;
-use crate::store::{Directory, Own, TextStamp, Texts, text_stamp};
+use crate::store::{Directory, Own, TextStamp, Texts, text_stamp, texts_now};
 
 /// How long the folder must have been quiet before its changes are told.
 const QUIET: Duration = Duration::from_secs(2);
@@ -73,6 +73,8 @@ struct Held {
 struct Waiting {
     before: Option<Vec<u8>>,
     after: Option<Vec<u8>>,
+    /// Whether Vivarium wrote or removed the text since: what it did is what the last version must have.
+    overtaken: bool,
 }
 
 /// One text whose change is ready to be told.
@@ -83,6 +85,8 @@ pub(crate) struct Turned {
     pub(crate) before: Option<Vec<u8>>,
     pub(crate) after: Option<Vec<u8>>,
     pub(crate) kind: OutsideKind,
+    /// Whether Vivarium wrote or removed it after the other program did.
+    pub(crate) overtaken: bool,
 }
 
 /// The texts of the open work as the watcher knows them.
@@ -91,7 +95,9 @@ pub(crate) struct Watched {
     pub(crate) work: Directory,
     /// When Vivarium was last in the work before this opening: what changed later, it did not write.
     since: Option<SystemTime>,
-    known: Option<BTreeMap<PathBuf, Held>>,
+    /// Whether what changed while the work was closed is still to be looked at.
+    new: bool,
+    known: BTreeMap<PathBuf, Held>,
     /// The last text that could be read of each one that cannot be read now.
     good: BTreeMap<PathBuf, Vec<u8>>,
     waiting: BTreeMap<PathBuf, Waiting>,
@@ -100,19 +106,23 @@ pub(crate) struct Watched {
     told: BTreeMap<PathBuf, Option<Vec<u8>>>,
 }
 
-/// What the watcher found when it first looked at a work: its texts now, and as the last version has them.
-pub(crate) struct FirstLook {
-    pub(crate) now: Texts,
-    pub(crate) kept: Option<BTreeMap<PathBuf, Vec<u8>>>,
-}
-
 impl Watched {
+    /// Reads what every text says as the work opens, before the app shows any of it: whatever changes from then on is told, however
+    /// long the first look takes to come.
     pub(crate) fn new(work_id: &str, work: Directory, since: Option<SystemTime>) -> Self {
+        let mut known = BTreeMap::new();
+        for (path, stamp) in texts_now(&work) {
+            if let Ok(bytes) = work.read(&path) {
+                let stamp = Some(stamp);
+                known.insert(path, Held { stamp, bytes });
+            }
+        }
         Self {
             work_id: work_id.to_owned(),
             work,
             since,
-            known: None,
+            new: true,
+            known,
             good: BTreeMap::new(),
             waiting: BTreeMap::new(),
             moved_at: None,
@@ -121,7 +131,7 @@ impl Watched {
     }
 
     pub(crate) fn is_new(&self) -> bool {
-        self.known.is_none()
+        self.new
     }
 
     /// Takes in what Vivarium did to the texts, in order.
@@ -144,9 +154,8 @@ impl Watched {
             return;
         };
         self.good.remove(&path);
-        if let Some(known) = &mut self.known {
-            known.insert(path, Held { stamp: None, bytes });
-        }
+        self.overtake(&path);
+        self.known.insert(path, Held { stamp: None, bytes });
     }
 
     fn gone(&mut self, path: &Path) {
@@ -154,8 +163,14 @@ impl Watched {
             return;
         };
         self.good.retain(|held, _| !held.starts_with(&path));
-        if let Some(known) = &mut self.known {
-            known.retain(|held, _| !held.starts_with(&path));
+        self.known.retain(|held, _| !held.starts_with(&path));
+        self.overtake(&path);
+    }
+
+    /// Vivarium did something to `path`, itself or a folder, after what waits to be told of it.
+    fn overtake(&mut self, path: &Path) {
+        for (held, waiting) in &mut self.waiting {
+            waiting.overtaken |= held.starts_with(path);
         }
     }
 
@@ -166,30 +181,22 @@ impl Watched {
         carry(&mut self.good, &from, to.as_deref());
         carry(&mut self.waiting, &from, to.as_deref());
         carry(&mut self.told, &from, to.as_deref());
-        if let Some(known) = &mut self.known {
-            carry(known, &from, to.as_deref());
-        }
+        carry(&mut self.known, &from, to.as_deref());
     }
 
-    /// The first look at a work: a text that is not as the last version has it changed outside when that was after Vivarium was last
-    /// here. `ours` tells the ones Vivarium wrote since the app started and no version has yet.
-    pub(crate) fn begin(&mut self, look: FirstLook, ours: impl Fn(&Path, &[u8]) -> bool) {
-        let mut known = BTreeMap::new();
-        for (path, stamp) in look.now {
-            if let Ok(bytes) = self.work.read(&path) {
-                known.insert(
-                    path,
-                    Held {
-                        stamp: Some(stamp),
-                        bytes,
-                    },
-                );
-            }
-        }
-        if let (Some(kept), Some(since)) = (look.kept, self.since) {
+    /// The first look at a work, whose texts the last version has as `kept`: one that is not as that version has it changed outside
+    /// when that was after Vivarium was last here. `ours` tells the ones Vivarium wrote since the app started and no version has yet.
+    pub(crate) fn begin(
+        &mut self,
+        kept: Option<BTreeMap<PathBuf, Vec<u8>>>,
+        ours: impl Fn(&Path, &[u8]) -> bool,
+    ) {
+        self.new = false;
+        if let (Some(kept), Some(since)) = (kept, self.since) {
+            let known = std::mem::take(&mut self.known);
             self.begin_from(kept, &known, since, ours);
+            self.known = known;
         }
-        self.known = Some(known);
     }
 
     fn begin_from(
@@ -223,15 +230,22 @@ impl Watched {
         match self.waiting.get_mut(path) {
             Some(waiting) => waiting.after = after,
             None => {
-                self.waiting
-                    .insert(path.to_owned(), Waiting { before, after });
+                let overtaken = false;
+                self.waiting.insert(
+                    path.to_owned(),
+                    Waiting {
+                        before,
+                        after,
+                        overtaken,
+                    },
+                );
             }
         }
     }
 
     /// Compares what `now` says of the folder with what is known. Only a text whose stamp differs is read.
     pub(crate) fn compare(&mut self, now: &Texts) {
-        let Some(known) = &self.known else { return };
+        let known = &self.known;
         let differing: BTreeSet<PathBuf> = known
             .iter()
             .filter(|(path, held)| held.stamp.as_ref() != now.get(*path))
@@ -256,11 +270,10 @@ impl Watched {
             (true, Err(_)) => return,
             (false, _) => None,
         };
-        let Some(known) = &mut self.known else { return };
-        let before = known.remove(path).map(|held| held.bytes);
+        let before = self.known.remove(path).map(|held| held.bytes);
         if let Some(bytes) = &after {
             let bytes = bytes.clone();
-            known.insert(path.to_owned(), Held { stamp, bytes });
+            self.known.insert(path.to_owned(), Held { stamp, bytes });
         }
         if before != after {
             self.keep_good(path, before.as_deref(), after.as_deref());
@@ -283,7 +296,7 @@ impl Watched {
 
     /// The last text that could be read of `path`, when `now` cannot.
     pub(crate) fn good_text(&self, path: &Path, now: &[u8]) -> Option<&[u8]> {
-        let known = || Some(self.known.as_ref()?.get(path)?.bytes.as_slice());
+        let known = || Some(self.known.get(path)?.bytes.as_slice());
         let good = self.good.get(path).map(Vec::as_slice).or_else(known)?;
         (good != now && !readable(now, Some(good))).then_some(good)
     }
@@ -327,9 +340,7 @@ impl Watched {
             return false;
         };
         let holds = |held: &Held| held.bytes.windows(name.len()).any(|part| part == name);
-        self.known
-            .as_ref()
-            .is_some_and(|known| known.values().any(holds))
+        self.known.values().any(holds)
     }
 }
 
@@ -386,7 +397,12 @@ fn turned(waiting: BTreeMap<PathBuf, Waiting>) -> Vec<Turned> {
     let mut all: Vec<Turned> = waiting
         .into_iter()
         .filter(|(_, waiting)| waiting.before != waiting.after)
-        .map(|(path, Waiting { before, after })| {
+        .map(|(path, waiting)| {
+            let Waiting {
+                before,
+                after,
+                overtaken,
+            } = waiting;
             let kind = match (&before, &after) {
                 (None, _) => OutsideKind::New,
                 (_, None) => OutsideKind::Missing,
@@ -401,6 +417,7 @@ fn turned(waiting: BTreeMap<PathBuf, Waiting>) -> Vec<Turned> {
                 before,
                 after,
                 kind,
+                overtaken,
             }
         })
         .collect();
@@ -434,6 +451,7 @@ fn pair_renamed(all: &mut Vec<Turned>) {
             come.was = Some(gone.path);
             come.before = gone.before;
             come.kind = OutsideKind::Renamed;
+            come.overtaken |= gone.overtaken;
             paired.insert(from);
         }
     }

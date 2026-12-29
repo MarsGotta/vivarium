@@ -6,6 +6,7 @@ import { checkPairingCode, confirmationDigits, helloMac, newDeviceIdentity, pair
 
 import { problemOfError, parsePairingCode, readingOf, routeOf, type HelloOutcome, type LinkState, type MacFacts, type PairProblem, type SavedMac } from '../model/link';
 import { meet } from '../model/meet';
+import { gaveUp, noticed } from './record';
 import { discoverMac } from './discovery';
 import { keepKeys, keepMac, readKeys, readMac, type Keys } from './keep';
 import { useSpace } from './space-context';
@@ -45,7 +46,7 @@ export async function ownKeys(): Promise<Keys> {
 
 export async function helloThrough(keys: Keys, mac: SavedMac, attempt: { port: number; addresses: readonly string[] }): Promise<HelloOutcome> {
   try {
-    const status = await helloMac(keys.keyDer, keys.certificateDer, mac.fingerprint, attempt.port, [...attempt.addresses]);
+    const status = await noticed('helloMac', [], () => helloMac(keys.keyDer, keys.certificateDer, mac.fingerprint, attempt.port, [...attempt.addresses]));
     const route = routeOf(status.via) ?? 'wifi';
     const facts = { name: status.name, claude: status.known ? status.claude : null, codex: status.known ? status.codex : null, space: status.space ?? null };
     return { kind: 'answered', route, facts };
@@ -101,6 +102,7 @@ export function HubProvider({ children }: { children: ReactNode }) {
         setMac(met.updated);
       }
     } catch {
+      gaveUp('mac-meet');
       if (pairing === pairings.current) setState({ kind: 'offline' });
     } finally {
       meeting.current = false;
@@ -123,7 +125,7 @@ export function HubProvider({ children }: { children: ReactNode }) {
         const keys = await ownKeys();
         // The Mac shows the same six digits and waits for the author to say yes; this call returns when she has.
         onCode?.(confirmationDigits(keys.certificateDer, text));
-        const linked = await pairWithMac(keys.keyDer, keys.certificateDer, text, deviceName());
+        const linked = await noticed('pairWithMac', [], () => pairWithMac(keys.keyDer, keys.certificateDer, text, deviceName()));
         const saved: SavedMac = { name: linked.name, fingerprint: linked.fingerprint, port: linked.port, addresses: linked.addresses };
         pairings.current += 1;
         await keepMac(saved);

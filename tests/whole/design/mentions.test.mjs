@@ -3,16 +3,20 @@
 // now (ClicDerechoEstados, «Sobre una raíz», in text-menu.test.mjs), and no board of 24 December draws the preview of a
 // certain mention, so it is held to what it must do.
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { sizeViewport } from '../support/design-page.mjs';
 import { checkContrast } from '../support/contrast.mjs';
 import { marks, mentionSpace, openMentionApp, showMentions, useMark } from '../support/mentions.mjs';
-import { openRoot } from '../support/roots.mjs';
+import { ROOTS, openRoot } from '../support/roots.mjs';
 import { boards } from '../support/same-words.mjs';
 import { removeSpace } from '../support/space.mjs';
 import { eventually, page } from '../support/ui.mjs';
 
 const mentions = async (appearance, work) => {
   const space = mentionSpace();
+  // A thing no branch names, for the empty state of its Menciones.
+  writeFileSync(path.join(space, `${ROOTS}/objects/compass.md`), '---\ntype: Object\ntitle: La brújula\n---\n\nNo señala nada.\n');
   let app;
   try {
     app = await openMentionApp(space, { appearance });
@@ -51,7 +55,8 @@ boards('mentions-7 · the preview and the Menciones of a root', mentions, [
       });
       observer.observe(document.querySelector('main.root-paper'), { childList: true, subtree: true, attributes: true, characterData: true });
     });
-    await openRoot(browser, 'Nora e Iris');
+    // A relationship with no mention draws no section of them (Relacion), so the empty one is looked for on another root.
+    await openRoot(browser, 'La brújula');
     await eventually(() => browser.execute(() => document.querySelector('.mention-empty p')?.textContent), (copy) => copy?.includes('aún no aparece en ninguna rama'));
   }, board: 'EstadosRaiz', cell: 'Raíz sin menciones', within: '.mention-empty', least: 2 },
   { go: async ({ browser }) => {

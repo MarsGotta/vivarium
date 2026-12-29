@@ -218,7 +218,7 @@ async fn a_request_this_mac_does_not_know_is_answered_and_not_hung_up_on() -> Te
 }
 
 /// A Mac of another version, answering each connection's first request with `said`.
-fn another_mac(said: &'static [u8]) -> Result<(Identity, u16), Box<dyn std::error::Error>> {
+fn another_mac(said: String) -> Result<(Identity, u16), Box<dyn std::error::Error>> {
     let identity = phone("Mac de otra versión")?;
     let bound = std::net::TcpListener::bind(("127.0.0.1", 0))?;
     bound.set_nonblocking(true)?;
@@ -237,7 +237,7 @@ fn another_mac(said: &'static [u8]) -> Result<(Identity, u16), Box<dyn std::erro
             let _ = tls.read_exact(&mut asked).await;
             let length = u32::try_from(said.len()).unwrap_or(0);
             let _ = tls.write_all(&length.to_be_bytes()).await;
-            let _ = tls.write_all(said).await;
+            let _ = tls.write_all(said.as_bytes()).await;
             let _ = tls.shutdown().await;
         }
     });
@@ -248,11 +248,15 @@ fn another_mac(said: &'static [u8]) -> Result<(Identity, u16), Box<dyn std::erro
 #[tokio::test(flavor = "multi_thread")]
 async fn a_mac_of_another_version_is_told_as_that() -> Tested {
     let mine = phone("Mío")?;
-    for said in [
-        br#"{"type":"hello","protocol":8,"name":"Mac","claude":true,"codex":false}"#.as_slice(),
-        br#"{"type":"hello","protocol":10,"name":"Mac","claude":true,"codex":false,"more":1}"#,
-        br#"{"type":"unknown"}"#,
-    ] {
+    let older = format!(
+        r#"{{"type":"hello","protocol":{},"name":"Mac","claude":true,"codex":false}}"#,
+        PROTOCOL - 1
+    );
+    let newer = format!(
+        r#"{{"type":"hello","protocol":{},"name":"Mac","claude":true,"codex":false,"more":1}}"#,
+        PROTOCOL + 1
+    );
+    for said in [older, newer, r#"{"type":"unknown"}"#.to_owned()] {
         let (mac, port) = another_mac(said)?;
         let target = MacTarget {
             fingerprint: mac.fingerprint(),

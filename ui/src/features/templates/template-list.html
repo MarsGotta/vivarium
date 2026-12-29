@@ -1,0 +1,67 @@
+<div class="main">
+  <div class="pt">
+    <header>
+      <div class="titles">
+        <h1>{{ copy.title }}</h1>
+        <p class="lead">{{ copy.lead }}</p>
+      </div>
+      <ki-button variant="secondary" size="sm" (click)="create()"><ki-icon slot="start" name="plus" />{{ copy.create }}</ki-button>
+    </header>
+    <h2>{{ ofSpecies() }}</h2>
+    @for (one of shipped(); track one.id) {
+      <button type="button" class="vv-plain pt-r" [attr.data-on]="one.id === store.listed() ? '' : null" [attr.aria-current]="one.id === store.listed() ? 'true' : null" (click)="store.choose(one.id)">
+        <ki-icon [name]="one.icon" /><span class="words"><b>{{ one.title }}</b><small>{{ one.lead }}</small></span><em>{{ counted(one.uses ?? 0) }}</em>
+      </button>
+    }
+    <h2>{{ copy.own }}</h2>
+    @for (one of own(); track one.id) {
+      <button type="button" class="vv-plain pt-r" [attr.data-on]="one.id === store.listed() ? '' : null" [attr.aria-current]="one.id === store.listed() ? 'true' : null" (click)="store.choose(one.id)">
+        <ki-icon [name]="one.icon" /><span class="words"><b>{{ one.title }}</b><small>{{ one.lead }}</small></span><em>{{ counted(one.uses ?? 0) }}</em>
+      </button>
+    } @empty {
+      <p class="empty">{{ copy.ownEmpty }}</p>
+      <ki-button variant="secondary" size="sm" (click)="create()"><ki-icon slot="start" name="plus" />{{ copy.create }}</ki-button>
+    }
+    <h2>{{ copy.without }}</h2>
+    <button type="button" class="vv-plain pt-r" [attr.data-on]="blank.id === store.listed() ? '' : null" [attr.aria-current]="blank.id === store.listed() ? 'true' : null" (click)="store.choose(blank.id)">
+      <ki-icon [name]="blank.icon" /><span class="words"><b>{{ blank.title }}</b><small>{{ blank.lead }}</small></span><em></em>
+    </button>
+  </div>
+</div>
+@if (detail(); as one) {
+  <aside class="rz-a" [attr.aria-label]="one.title">
+    <div class="head">
+      <ki-icon [name]="one.icon" />
+      <h2>{{ one.title }}</h2>
+      <ki-icon-button class="end" variant="quaternary" size="xs" [label]="copy.close" (click)="store.choose('')"><ki-icon name="x" /></ki-icon-button>
+    </div>
+    <p class="vv-meta under">{{ meta(one) }}</p>
+    <section>
+      <span class="vv-ar-lab">{{ copy.base }}</span>
+      <p class="quiet">{{ copy.baseDetail }}</p>
+    </section>
+    @if (shown().length) {
+      <section>
+        <span class="vv-ar-lab">{{ copy.shown }}</span>
+        @for (property of shown(); track property.name) {
+          <div class="pt-l"><ki-icon [name]="mark(property).icon" /><span>{{ property.name }}</span><small>{{ mark(property).label }}</small></div>
+        }
+      </section>
+    }
+    @if (offered().length) {
+      <section>
+        <span class="vv-ar-lab">{{ copy.offeredShort }}</span>
+        @for (property of offered(); track property.name) {
+          <div class="pt-l"><ki-icon [name]="mark(property).icon" /><span>{{ property.name }}</span><small>{{ mark(property).label }}</small></div>
+        }
+      </section>
+    }
+    <div class="foot">
+      @if (one.template; as template) {
+        <ki-button variant="secondary" size="sm" (click)="store.open(template.id)">{{ copy.open }}</ki-button>
+        <ki-button variant="quaternary" size="sm" (click)="duplicate(template.id)">{{ copy.duplicate }}</ki-button>
+      }
+      <ki-button variant="quaternary" size="sm" (click)="store.newRoot(one.id)">{{ copy.createRoot }}</ki-button>
+    </div>
+  </aside>
+}

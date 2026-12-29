@@ -138,7 +138,7 @@ pub(crate) fn text_stamp(path: &Path) -> Option<TextStamp> {
 /// versions, or none has anything of this work yet: then nothing says what it held before.
 pub(crate) fn texts_in_versions(root: &Path, work_id: &str) -> Option<BTreeMap<PathBuf, Vec<u8>>> {
     let git = Git::new(root);
-    if super::side::on_files_side(root) || !git.keeps() {
+    if super::side::on_phone(root) || !git.keeps() {
         return None;
     }
     let held: Vec<(PathBuf, String)> = git

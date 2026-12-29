@@ -1,0 +1,16 @@
+:host { display: block; flex: 0 1 300px; min-width: 220px; min-height: 0; overflow-y: auto; border-left: 1px solid var(--vv-line); background: var(--vv-window); }
+ki-dialog { --ki-dialog-min-width: 440px; --ki-dialog-max-width: 440px; }
+.named ki-icon { color: var(--vv-moss); }
+.used { display: flex; flex-direction: column; gap: var(--vv-s2); box-sizing: border-box; min-height: 100%; padding: 14px var(--vv-s4) var(--vv-s6); }
+p { margin: 0; }
+ul { display: flex; flex-wrap: wrap; gap: var(--vv-s1); margin: 0 0 var(--vv-s2); padding: 0; list-style: none; }
+li { max-width: 100%; }
+.uses { flex-direction: column; }
+h3 { margin: 0; font-size: var(--vv-text-sm); font-weight: 600; color: var(--vv-ink-2); }
+.use { width: 100%; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.use .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.remove { align-self: flex-start; margin-top: auto; }
+.named { display: flex; align-items: center; gap: var(--vv-s2); margin-bottom: var(--vv-s2); }
+h2 { flex: 1; min-width: 0; margin: 0; font-size: var(--vv-text-ui); font-weight: 600; overflow-wrap: anywhere; }
+.uses ~ .section { margin-top: var(--vv-s2); padding-top: var(--vv-s4); border-top: 1px solid var(--vv-line); }
+.use { gap: var(--vv-s2); }

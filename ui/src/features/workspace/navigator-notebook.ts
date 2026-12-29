@@ -3,7 +3,6 @@ import { KiIcon } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { NotebookSection } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
-import type { ViewName } from '../../rules/history';
 import { NotebookStore } from '../../state/notebook.store';
 import { WorkStore } from '../../state/work.store';
 import { WorkspaceViews } from '../../state/workspace-views';
@@ -16,7 +15,7 @@ function entryCount(sections: readonly NotebookSection[], kind: string): number 
   return sections.find((section) => section.kind === kind)?.entries.length ?? null;
 }
 
-/** The tab Cuaderno of the lateral, as PropLateral draws it: the memory of the work, with its deliveries. */
+/** The tab Cuaderno of the lateral, as PropLateral draws it: the memory of the work. */
 @Component({
   selector: 'vv-navigator-notebook',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -28,8 +27,6 @@ export class NavigatorNotebook {
   private readonly store = inject(WorkStore);
   protected readonly views = inject(WorkspaceViews);
   protected readonly copy = es.navigator;
-  /** A view of the work the lateral asks the workspace to open in the centre. */
-  readonly view = output<ViewName>();
   /** A place the lateral opened, so that any view standing in the centre gives way to it. */
   readonly opened = output<void>();
   private readonly engine = inject(Engine);

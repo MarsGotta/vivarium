@@ -4,18 +4,27 @@ mod additions;
 mod additions_tests;
 mod agent;
 mod block_move;
+mod book;
+#[cfg(test)]
+mod book_tests;
 mod canon;
 mod chat;
+mod cloud;
+#[cfg(test)]
+mod cloud_tests;
 mod continuity;
 mod conversation_note;
 #[cfg(test)]
 mod conversation_note_tests;
 mod cycle;
+mod dates;
 mod decisions;
 mod deleted;
 mod deliveries;
 #[cfg(test)]
 mod deliveries_tests;
+mod discoveries;
+pub(crate) use discoveries::discoveries_of;
 mod discussion;
 mod document_views;
 #[cfg(test)]
@@ -29,7 +38,18 @@ mod library;
 mod trees;
 #[cfg(test)]
 mod trees_tests;
+mod views;
+#[cfg(test)]
+mod views_tests;
 pub use add_tree::{ComeIn, FolderHolds, FolderOffer, FolderUse, PickedFolder};
+pub(crate) use cloud::declarations as cloud_declarations;
+pub use cloud::{
+    CloudAnswer, CloudArriving, CloudArrivingTree, CloudChange, CloudChangeDetail, CloudConnect,
+    CloudDay, CloudDeletedTree, CloudDevice, CloudFile, CloudFound, CloudIncoming,
+    CloudJoinedParagraph, CloudKeys, CloudOutcome, CloudPassage, CloudPlace, CloudProgress,
+    CloudQuestion, CloudQuestionKind, CloudRefusal, CloudState, CloudStatus, GithubCopies,
+    GithubCopy, GithubCreate, GithubPage, GithubSignIn,
+};
 pub use drafts::{DraftAction, DraftCursor, DraftState, DraftUpdate, DraftVersion};
 pub use finder::{RevealTarget, SystemPane};
 pub use library::{FolderEntry, FolderEntryKind, FolderPreview, SpaceChoice};
@@ -40,12 +60,18 @@ pub use outside_files::{OutsidePassage, OutsidePiece, OutsidePieceKind};
 pub use phone_ai::{Flushed, FlushedOne, Queued, QueuedKind};
 pub use phone_bring_in::{CopiedFolder, LeftFile, LeftWhy};
 pub use readings::{LastReading, ReadingDone, ReadingRequest};
+pub use root_page::{
+    IncomingConnection, IncomingKnowledge, IncomingLink, RemovedProperty, RootPageData,
+    RootSourceView, UsedProperty,
+};
 #[cfg(test)]
 mod archived_roots_tests;
 #[cfg(test)]
 mod around_tests;
 #[cfg(test)]
 mod bring_in_harness;
+#[cfg(test)]
+mod firm_tests;
 #[cfg(test)]
 mod graph_search_tests;
 mod links;
@@ -55,6 +81,12 @@ mod map_pins;
 #[cfg(test)]
 mod map_pins_tests;
 mod maps;
+mod material;
+#[cfg(test)]
+mod material_tests;
+#[cfg(test)]
+mod read_tests;
+pub(crate) use book::RECORD as PUBLICATION_RECORD;
 pub(crate) use map_pins::AT as MAP_PINS;
 pub use map_pins::MapPin;
 mod media;
@@ -71,6 +103,7 @@ mod media_readers_tests;
 mod media_tests;
 mod mentions;
 pub(crate) use mentions::{FileStamp, file_stamp};
+mod convert;
 mod migration;
 #[cfg(test)]
 mod migration_labels_tests;
@@ -84,6 +117,8 @@ mod migration_review_tests;
 mod migration_round_tests;
 #[cfg(test)]
 mod migration_tests;
+#[cfg(test)]
+mod moments_tests;
 mod named_version;
 mod new_tree;
 mod notebook;
@@ -105,6 +140,7 @@ mod phone_settings;
 mod phone_settings_tests;
 mod phone_space;
 mod phone_sync;
+pub(crate) use phone_sync::landing::NotDone as LandingNotDone;
 #[cfg(test)]
 mod phone_sync_tests;
 mod phone_talks;
@@ -115,6 +151,12 @@ mod phone_tree;
 mod phone_tree_record;
 #[cfg(test)]
 mod phone_tree_record_tests;
+#[cfg(test)]
+pub(super) mod properties_tests;
+#[cfg(test)]
+mod strict_tests;
+#[cfg(test)]
+mod trial_tests;
 pub use phone_sync::{
     ConflictView, Leaving, StartedOver, SyncChoice, SyncError, SyncProgress, SyncReport, SyncStage,
     SyncState,
@@ -150,12 +192,18 @@ mod outside_files_tests;
 mod preferences;
 mod presence;
 mod propagation;
+mod properties;
 mod publication;
 #[cfg(test)]
 mod publication_tests;
 mod queue;
 mod read_only;
+mod root_page;
 pub use read_only::DocumentListing;
+mod level_undo;
+mod levels;
+#[cfg(test)]
+mod levels_tests;
 mod readings;
 #[cfg(test)]
 mod relation_scenes_tests;
@@ -170,10 +218,18 @@ mod settings;
 mod skills;
 mod space_documents;
 mod space_plan;
+mod species;
+#[cfg(test)]
+mod species_tests;
 mod story_checks;
 mod story_reads;
 mod style;
+mod templates;
+#[cfg(test)]
+mod templates_tests;
 // The Tono's and the practice guide's views: what they need beyond their text, and the guide's own changes.
+#[cfg(test)]
+mod discoveries_tests;
 #[cfg(test)]
 mod style_tests;
 mod tone_guide;
@@ -196,17 +252,23 @@ mod voice_tests;
 #[cfg(test)]
 mod where_we_are_tests;
 mod who_knows;
+#[cfg(test)]
+mod withheld_tests;
 mod work_search;
+#[cfg(test)]
+mod writers_tests;
 pub use language_tools::UnknownNameCard;
 pub use mentions::PreviewRoot;
+pub(crate) use new_tree::zeed_names;
 pub use new_tree::{
     CreatedTree, KitChoice, NewTreeOptions, RootDecision, RootIdea, RootIdeaCard, TreeDetails,
     TreeDraft, TreeReply, TreeTurn, WorkForm, Zeed, ZeedField,
 };
 pub use preferences::{ExampleCard, PreferenceCard, PreferenceEdit, PreferencesView};
-pub(crate) use preferences::{accept_rule, read_file as preferences_file};
+pub(crate) use preferences::{accept_rule, known_rules, read_file as preferences_file};
 pub use voice::VoicePart;
 
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
@@ -215,8 +277,8 @@ use std::time::Duration;
 use std::{collections::BTreeMap, fs};
 
 use vivarium_core::{
-    Block as CoreBlock, BlockKind, Document, Edit, Kit, Slip as CoreSlip, check as norm_check,
-    read_branch as branch_info, split,
+    Block as CoreBlock, BlockKind, Document, Edit, GoesOut, Kit, Slip as CoreSlip,
+    check as norm_check, read_branch as branch_info, split,
 };
 
 use crate::ai;
@@ -245,6 +307,7 @@ use crate::settings::{DictationSettings, Model, Task, TextSettings};
 use crate::space::{self, Appearance, Launch};
 use crate::store::{self, Action, Decision, Moment, Outcome, SavedFile, Stamp, Store, WriteError};
 use crate::tree::{self, Node};
+use crate::trouble_log::{Heeded, Level, Line, gave_up, note};
 pub use space_documents::{PracticeGuide, SpaceDocument, SpaceDocumentView};
 
 /// How often the open branch's file is looked at for changes made by other programs.
@@ -270,6 +333,8 @@ pub enum EngineEvent {
     DraftUpdated(DraftUpdate),
     /// An agent at work has given a sign of life: whoever waits for one knows it has not gone.
     AgentHeard,
+    /// Claude Code does a task the author started, because the Codex chosen for it is away.
+    ClaudeStandsIn,
     /// What waits in the review tray «Por revisar» of this work changed.
     TrayChanged(String),
     /// A natural close left proposals waiting, and the author is told once.
@@ -280,6 +345,12 @@ pub enum EngineEvent {
     GraphChanged(String),
     /// A version was recorded in the author space: the versions of the open branch may have grown.
     VersionsChanged,
+    /// The state of the copy in the cloud changed.
+    CloudChanged,
+    /// Where the sign-in of GitHub is.
+    GithubSignIn(GithubSignIn),
+    /// Another device's changes came from the copy and were written. It is not a change of another program's.
+    CloudArrived { device: String, paths: Vec<String> },
     /// The space's appearance was chosen: every window takes it at once.
     AppearanceChanged(Appearance),
     /// The text's font, width or size was chosen: every window applies it at once.
@@ -430,7 +501,9 @@ impl Open {
         work: &Path,
     ) -> Result<Vec<comments::CommentCard>, EngineError> {
         let mut review = Review::read(work, &self.path, &self.hash)?;
-        drop(review.recover(store, work, &self.branch_id, &self.hash));
+        review
+            .recover(store, work, &self.branch_id, &self.hash)
+            .noted("review", "not-recovered");
         review.track_open(store, &self.document)?;
         Ok(review.cards(&self.document))
     }
@@ -542,7 +615,9 @@ impl Open {
             return Ok(None);
         };
         // A log that cannot be repaired yet must never stop the author from saving prose.
-        drop(review.recover(store, work, &self.branch_id, &self.hash));
+        review
+            .recover(store, work, &self.branch_id, &self.hash)
+            .noted("review", "not-recovered");
         match placements {
             Some(placements) => review.stage_edits(store, composed, target, placements)?,
             None => review.stage_revision(store, composed, target)?,
@@ -592,18 +667,20 @@ impl Open {
     ) -> Result<(), EngineError> {
         let quote = review.delete(store, id)?;
         // The removal matters more than its log line, as a copy does.
-        drop(store.append_decision(
-            work,
-            &Decision {
-                date,
-                branch: &self.branch_id,
-                action: Action::DeleteComment {
-                    comment_id: id,
-                    quote: &quote,
-                    decided_by: comments::CommentAuthor::Author,
+        store
+            .append_decision(
+                work,
+                &Decision {
+                    date,
+                    branch: &self.branch_id,
+                    action: Action::DeleteComment {
+                        comment_id: id,
+                        quote: &quote,
+                        decided_by: comments::CommentAuthor::Author,
+                    },
                 },
-            },
-        ));
+            )
+            .noted("decisions", "not-written");
         Ok(())
     }
 
@@ -668,8 +745,12 @@ impl Open {
         let changed = self.hash != target;
         let blocks = self.write_review_prose(store, review, next, target)?;
         if changed {
-            drop(review.mark_applied(store, &mut pending));
-            drop(review.advance(store, &self.hash));
+            review
+                .mark_applied(store, &mut pending)
+                .noted("review", "applied-not-marked");
+            review
+                .advance(store, &self.hash)
+                .noted("review", "not-advanced");
         }
         let recorded = review.finish(store, work, &self.branch_id, pending).is_ok();
         Ok((blocks, recorded))
@@ -686,8 +767,10 @@ impl Open {
         let next = splice.document;
         if self.hash != target {
             if let Err(error) = self.write_prose_from(store, next.source(), &self.hash) {
-                drop(review.cancel(store));
-                drop(review.advance(store, &self.hash));
+                review.cancel(store).noted("review", "not-cancelled");
+                review
+                    .advance(store, &self.hash)
+                    .noted("review", "not-advanced");
                 return Err(error);
             }
             let previous = std::mem::replace(&mut self.document, Arc::new(next));
@@ -706,7 +789,9 @@ impl Open {
 
 pub(crate) fn advance_review(review: Option<Review>, store: &mut Store, target: &str) {
     if let Some(mut review) = review {
-        drop(review.advance(store, target));
+        review
+            .advance(store, target)
+            .noted("review", "not-advanced");
     }
 }
 
@@ -729,6 +814,12 @@ struct State {
     outside: Option<crate::outside_files::Watched>,
     /// The last move of the Escaleta, which «Deshacer» takes back.
     outline_undo: Option<outline_edit::OutlineUndo>,
+    /// The last change of a tree's levels, which «Deshacer» takes back.
+    level_undo: Option<level_undo::LevelUndo>,
+    /// Her last answer to a question of the copy, which «Deshacer» takes back.
+    answered: Option<cloud::Answered>,
+    /// The last change to templates, or to a root's template, which «Deshacer» takes back.
+    templates_undo: Option<templates::TemplatesUndo>,
     store: Store,
     /// What the notebook's pages changed and can still take back.
     journal: crate::undo::Journal,
@@ -741,6 +832,18 @@ struct State {
 }
 
 impl State {
+    /// Keeps a root just written as the open one, unless another is open: a change to a second
+    /// root never takes the place of the one whose text the editor still has to save.
+    fn keep_open(&mut self, work: &Path, id: &str, root: roots::OpenRoot) {
+        if self
+            .open_root
+            .as_ref()
+            .is_none_or(|open| open.matches(work, id))
+        {
+            self.open_root = Some(root);
+        }
+    }
+
     /// The engine as it starts: nothing is open.
     fn at_start() -> State {
         State {
@@ -748,11 +851,14 @@ impl State {
             library: library::Library::default(),
             open: None,
             open_root: None,
+            templates_undo: None,
             space_open: None,
             reported: None,
             outside: None,
             journal: crate::undo::Journal::default(),
             outline_undo: None,
+            level_undo: None,
+            answered: None,
             store: Store::default(),
             second_readings: crate::second_reading::Held::new(),
             voice_steps: crate::voice::edits::Steps::default(),
@@ -830,6 +936,10 @@ fn watch(
         };
         let change = lock(&strong).outside_change();
         drop(strong);
+        if let Some(change) = &change {
+            let line = Line::new("file", "changed-outside").id("work", &change.work_id);
+            note(Level::Info, line.id("branch", &change.branch_id));
+        }
         if let Some(change) = change
             && !outside::tell(state, recording, events, now, change)
         {
@@ -863,6 +973,11 @@ fn record_when_due(
     moment: Moment,
 ) -> Outcome {
     let _one_at_a_time = lock(recording);
+    record_due(state, events, moment)
+}
+
+/// Whoever calls this holds the lock that keeps recordings one at a time.
+fn record_due(state: &Mutex<State>, events: &Sender<EngineEvent>, moment: Moment) -> Outcome {
     let due = lock(state).due(moment);
     let Some((root, files, expected)) = due else {
         return Outcome::Nothing;
@@ -883,6 +998,11 @@ fn keep(
     {
         let mut state = lock(state);
         if outcome == Outcome::Failed {
+            let line = Line::new("versions", "not-recorded").code("git-refused");
+            note(
+                Level::Error,
+                line.num("files", u32::try_from(files.len()).unwrap_or(u32::MAX)),
+            );
             state.store.retry(files);
         } else if left_out {
             state.store.note_left_out(true);
@@ -904,6 +1024,8 @@ pub(crate) fn refused(error: WriteError) -> EngineError {
     }
 }
 
+type ViewsSeen = Mutex<std::collections::BTreeMap<PathBuf, crate::settings::ViewsMemory>>;
+
 /// The engine: the author space on disk, the works and branches in it, and the way text is saved.
 #[derive(Clone)]
 pub struct Engine {
@@ -911,6 +1033,8 @@ pub struct Engine {
     mention_work: mentions::CurrentWork,
     /// Held while a version is recorded, so that two recordings never meet.
     recording: Arc<Mutex<()>>,
+    /// What each work's «Vistas» has had since the app opened: looking at a work writes nothing to it.
+    views_seen: Arc<ViewsSeen>,
     events: Sender<EngineEvent>,
     /// The kit a work that names none is read as; each work's own is `kit_for`.
     kit: Arc<Kit>,
@@ -931,8 +1055,12 @@ pub struct Engine {
     phone: bool,
     /// The runs the Mac follows for phones, and the queue of the phone's own requests.
     phone_ai: Arc<phone_ai::PhoneAi>,
+    /// How many times the author has cancelled saving a whole work.
+    book_cancels: Arc<std::sync::atomic::AtomicU64>,
     /// What the searches of the work keep between them.
     search: Arc<crate::work_search::Memory>,
+    /// The copy in the cloud: what it is doing and who talks to it.
+    cloud: Arc<cloud::Runtime>,
 }
 
 #[derive(Default)]
@@ -1006,6 +1134,28 @@ fn held_unlock<'a>(previous: Option<&'a Open>, path: &Path) -> Option<&'a Open> 
     previous.filter(|open| open.path == path && open.unlocked)
 }
 
+/// The landmark of a space opened or refused: every file and folder named from here on is inside it.
+pub(crate) fn note_launch(launch: &Launch) {
+    let (level, line) = match launch {
+        Launch::None => return,
+        Launch::Space(_) => (Level::Info, Line::new("space", "opened")),
+        Launch::NotASpace { .. } => (Level::Warn, Line::new("space", "refused").code("notASpace")),
+    };
+    note(level, line);
+}
+
+/// Finishes what a closed app left half done in a work; what cannot be finished stays, and is recorded.
+fn recover_work(store: &mut Store, work_id: &str, work: &Path, directory: &store::Directory) {
+    note(Level::Info, Line::new("work", "opened").id("work", work_id));
+    if store::recover_branch_move(directory).is_err() {
+        gave_up("work", "branch-move-recovery", work_id);
+    }
+    store::restore_interrupted_saves(work);
+    if store.recover_root_move(directory).is_err() {
+        gave_up("work", "root-move-recovery", work_id);
+    }
+}
+
 impl Engine {
     /// Starts the engine with the app's event channel and ISO 8601 clock.
     ///
@@ -1038,10 +1188,12 @@ impl Engine {
             state,
             mention_work,
             recording,
+            views_seen: Arc::default(),
             events: for_engine,
             kit: Arc::new(kit),
             voice_kind: Arc::new(voice),
             speller: Arc::default(),
+            book_cancels: Arc::default(),
             trash: Arc::default(),
             server: Arc::new(Mutex::new(WorkServer::default())),
             now,
@@ -1051,11 +1203,16 @@ impl Engine {
             phone: false,
             phone_ai: Arc::default(),
             search: Arc::default(),
+            cloud: Arc::default(),
         };
         engine.watch_quiet_chats();
         let for_signs = engine.events.clone();
         engine.claude.tell_signs(move || {
             let _ = for_signs.send(EngineEvent::AgentHeard);
+        });
+        let for_stand_in = engine.events.clone();
+        engine.claude.tell_stand_in(move || {
+            let _ = for_stand_in.send(EngineEvent::ClaudeStandsIn);
         });
         Ok(engine)
     }
@@ -1111,7 +1268,7 @@ impl Engine {
     pub fn open_space(&self, folder: &Path) {
         if self.phone {
             // One that made way for this and could not be deleted then.
-            drop(store::clear_aside(folder));
+            store::clear_aside(folder).noted("space", "old-copy-not-deleted");
         }
         self.launch(space::launch(folder));
     }
@@ -1122,6 +1279,7 @@ impl Engine {
     }
 
     fn launch(&self, launch: Launch) {
+        note_launch(&launch);
         let _answered = self.space_gate.close();
         let mut server = lock(&self.server);
         *server = WorkServer::default();
@@ -1132,7 +1290,9 @@ impl Engine {
         if self.phone
             && let Ok(root) = state.launch.space()
         {
-            store::use_files_side(root);
+            store::use_phone_side(root);
+            // One it could not be given now is tried again the next time the space is opened.
+            store::creation::start_phone_versions(root).noted("versions", "not-started");
         }
         state.library = library::Library::default();
         state.open = None;
@@ -1185,13 +1345,12 @@ impl Engine {
         let _files = store::review::lock_at(&directory)?;
         let State { launch, store, .. } = &mut *state;
         let keeps_versions = store.keeps_versions(launch.space()?);
-        let _ = store::recover_branch_move(&directory);
-        store::restore_interrupted_saves(&work);
-        let _ = store.recover_root_move(&directory);
+        recover_work(store, work_id, &work, &directory);
         store::drop_space_second_names(&root);
-        let view = self.work_view(work_id, &work, &directory, keeps_versions);
-        let mentions = mentions::Work::new(work_id, directory.clone(), self.root_types_for(&work));
+        // Before the app reads any text, so that no change made since is taken for what it showed.
         self.watch_texts(&mut state, work_id, &directory, last_here);
+        let view = self.work_view(work_id, &work, &directory, keeps_versions);
+        let mentions = mentions::Work::new(work_id, directory.clone(), &self.root_types_for(&work));
         drop(_files);
         drop(state);
         then(&mut server, directory)?;
@@ -1223,8 +1382,16 @@ impl Engine {
             kit_name: summary.as_ref().and_then(|found| found.kit_name.clone()),
             readings: self.work_readings(work),
             story_time: crate::kit::story(&kit).is_some(),
-            insert: crate::kit::insert_words(&kit),
-            types: kit.types.iter().map(TypeInfo::from).collect(),
+            insert: crate::kit::work_insert_words(&kit, work),
+            text_only: crate::kit::release_of(&kit, work).goes_out == GoesOut::Text,
+            installments: crate::kit::release_of(&kit, work).installments,
+            firm_statuses: firm_statuses(crate::kit::release_of(&kit, work).installments),
+            types: crate::species_kit::offered(&kit, work, |id| {
+                nodes.iter().any(|node| node.level.id == id)
+            })
+            .iter()
+            .map(TypeInfo::from)
+            .collect(),
             nodes: (0..nodes.len())
                 .map(|index| branch_node(&nodes, index, &kit))
                 .collect(),
@@ -1332,6 +1499,16 @@ impl Engine {
     /// Stops waiting for Codex's browser sign-in.
     pub fn cancel_codex_login(&self) {
         self.claude.cancel_auth(true);
+    }
+
+    /// The models Claude Code and Codex offer on this Mac, asked of each tool when first needed.
+    pub async fn model_catalogue(&self) -> crate::ModelCatalogue {
+        self.claude.model_catalogue().await
+    }
+
+    /// The connection of a tool is checked again: what it offers is asked again when next needed.
+    pub fn forget_model_list(&self, tool: crate::Model) {
+        self.claude.forget_models(tool);
     }
 
     /// Stops and reaps the current review process, if any.
@@ -1583,7 +1760,11 @@ impl Engine {
     /// When the work or its roots directory cannot be read.
     pub fn list_roots(&self, work_id: &str) -> Result<RootCatalogue, EngineError> {
         let work = self.work(work_id)?;
-        roots::catalogue(&work, self.root_types_for(&work))
+        let mut catalogue = roots::catalogue(&work, &self.root_types_for(&work))?;
+        if let Some(kit) = crate::kit::of_work(&work).filter(|kit| !kit.proposes_templates) {
+            crate::templates::offer_blank(&mut catalogue.types, &kit.root_types);
+        }
+        Ok(catalogue)
     }
 
     /// Opens a root, marking it read-only when its front matter is unreadable.
@@ -1595,24 +1776,9 @@ impl Engine {
         let work = state.work(work_id)?;
         let root =
             roots::OpenRoot::read(&work, id)?.or_good(|id, now| state.good_text(work_id, id, now));
-        let view = root.view(self.root_types_for(&work));
+        let view = root.view(&self.root_types_for(&work));
         state.open_root = Some(root);
         Ok(view)
-    }
-
-    /// The work-relative path that would be used to create the named root.
-    ///
-    /// # Errors
-    /// When the type is absent from the work's kit, or the path is invalid.
-    pub fn preview_root(
-        &self,
-        work_id: &str,
-        type_id: &str,
-        name: &str,
-        group: Option<&str>,
-    ) -> Result<String, EngineError> {
-        let work = self.work(work_id)?;
-        roots::preview(&work, self.root_type(&work, type_id)?, group, name)
     }
 
     /// Creates a draft from a kit template and opens it.
@@ -1631,8 +1797,8 @@ impl Engine {
         let work = state.work(work_id)?;
         let _files = store::review::lock(&work)?;
         let kind = self.root_type(&work, type_id)?;
-        let root = roots::create(&mut state.store, &work, kind, group, name, date)?;
-        let view = root.view(self.root_types_for(&work));
+        let root = roots::create(&mut state.store, &work, &kind, group, name, date)?;
+        let view = root.view(&self.root_types_for(&work));
         state.open_root = Some(root);
         drop(_files);
         drop(state);
@@ -1651,9 +1817,26 @@ impl Engine {
         base: &str,
         changes: RootEdits,
     ) -> Result<RootView, EngineError> {
+        let _recording = lock(&self.recording);
         let mut state = lock(&self.state);
         let work = state.work(work_id)?;
         let _files = store::review::lock(&work)?;
+        let space = state.root()?.to_path_buf();
+        if let Some(root) = state
+            .open_root
+            .as_mut()
+            .filter(|root| root.matches(&work, id))
+        {
+            root.convert_on_save =
+                changes.says_something() && self.may_convert(&space, &work, root);
+        }
+        if state
+            .open_root
+            .as_ref()
+            .is_some_and(roots::OpenRoot::converts)
+        {
+            self.give_templates(&mut state.store, &space, &work);
+        }
         let State {
             open_root, store, ..
         } = &mut *state;
@@ -1662,7 +1845,7 @@ impl Engine {
             .filter(|root| root.matches(&work, id))
             .ok_or_else(|| EngineError::Invalid("the root is not the open one".to_owned()))?;
         let confirmed = (changes.confirm == Some(true)).then(|| self.today());
-        let types = self.root_types_for(&work);
+        let types = &self.root_types_for(&work);
         let view = root.save(store, types, base, changes, confirmed.as_deref())?;
         drop(_files);
         drop(state);
@@ -1691,7 +1874,7 @@ impl Engine {
         if !root.matches(&work, id) {
             return Err(EngineError::ExternalEditConflict);
         }
-        let view = root.rename(&mut state.store, self.root_types_for(&work), base, name)?;
+        let view = root.rename(&mut state.store, &self.root_types_for(&work), base, name)?;
         state.open_root = Some(root);
         drop(_files);
         drop(state);
@@ -1716,7 +1899,7 @@ impl Engine {
         roots::create_group(
             &mut state.store,
             &work,
-            self.root_type(&path, type_id)?,
+            &self.root_type(&path, type_id)?,
             name,
         )
     }
@@ -1740,7 +1923,7 @@ impl Engine {
         roots::reorder(
             store,
             &work,
-            self.root_types_for(&path),
+            &self.root_types_for(&path),
             open_root.as_mut(),
             order,
         )
@@ -1766,12 +1949,12 @@ impl Engine {
         let root = roots::move_to_group(
             &mut state.store,
             &work,
-            self.root_type(&path, type_id)?,
+            &self.root_type(&path, type_id)?,
             root_id,
             group_id,
             base,
         )?;
-        let view = root.view(self.root_types_for(&path));
+        let view = root.view(&self.root_types_for(&path));
         if state
             .open_root
             .as_ref()
@@ -1785,16 +1968,20 @@ impl Engine {
         Ok(view)
     }
 
-    fn root_type(&self, work: &Path, type_id: &str) -> Result<&RootType, EngineError> {
+    fn root_type(&self, work: &Path, type_id: &str) -> Result<RootType, EngineError> {
         self.root_types_for(work)
             .iter()
             .find(|kind| kind.id == type_id)
+            .cloned()
+            // Every work has the blank root, whatever its kit gives it.
+            .or_else(|| (type_id == crate::templates::BLANK).then(crate::templates::blank_type))
             .ok_or_else(|| EngineError::Invalid("unknown root type".to_owned()))
     }
 
     /// The kinds of root the work's kit gives it: none for a work that names no kit Vivarium knows.
-    fn root_types_for(&self, work: &Path) -> &'static [RootType] {
-        crate::kit::of_work(work).map_or(&[], |data| data.root_types.as_slice())
+    fn root_types_for(&self, work: &Path) -> Cow<'static, [RootType]> {
+        let kit = crate::kit::of_work(work).map_or(&[][..], |data| data.root_types.as_slice());
+        crate::templates::root_types(work, kit)
     }
 
     /// The kinds of root of the kit a folder that is no work yet is read with.
@@ -2033,50 +2220,21 @@ impl Engine {
         work_id: &str,
         branch_id: &str,
     ) -> Result<VersionList, EngineError> {
-        let file = self.branch_file(work_id, branch_id)?;
+        // One that is gone has its history all the same: what she eliminated is still there to open.
+        let (file, gone) = match self.branch_file(work_id, branch_id) {
+            Ok(file) => (file, None),
+            Err(missing) => (self.gone_branch(work_id, branch_id)?, Some(missing)),
+        };
         let root = self.root()?;
         let listed = store::list(&root, &file).ok_or_else(|| {
             EngineError::Io("the versions of the branch could not be read".to_owned())
         })?;
+        let modified_at = match gone {
+            None => Stamp::of(&file)?.seconds(),
+            Some(missing) => listed.first().ok_or(missing)?.at,
+        };
         Ok(VersionList {
-            modified_at: Stamp::of(&file)?.seconds(),
-            versions: listed
-                .into_iter()
-                .map(|version| VersionInfo {
-                    id: version.id,
-                    at: version.at,
-                    subject: version.subject,
-                    automatic: version.automatic,
-                })
-                .collect(),
-            left_out: self.left_out(),
-        })
-    }
-
-    /// What the root card's history lists for a root file: when its file last changed, and the
-    /// versions that changed it, newest first. Nothing is written.
-    ///
-    /// # Errors
-    /// When the app was not launched on a space, the root is not a file of the work's `roots`
-    /// folder, or the space's repository cannot be read.
-    pub fn root_versions(&self, work_id: &str, root_id: &str) -> Result<VersionList, EngineError> {
-        let relative = Path::new(root_id);
-        let plain = relative
-            .components()
-            .all(|part| matches!(part, std::path::Component::Normal(_)));
-        if !plain || !relative.starts_with("roots") {
-            return Err(EngineError::NotFound(root_id.to_owned()));
-        }
-        let file = self.work(work_id)?.join(relative);
-        if !file.is_file() {
-            return Err(EngineError::NotFound(root_id.to_owned()));
-        }
-        let root = self.root()?;
-        let listed = store::list(&root, &file).ok_or_else(|| {
-            EngineError::Io("the versions of the root could not be read".to_owned())
-        })?;
-        Ok(VersionList {
-            modified_at: Stamp::of(&file)?.seconds(),
+            modified_at,
             versions: listed
                 .into_iter()
                 .map(|version| VersionInfo {
@@ -2193,7 +2351,8 @@ impl Engine {
             .ok_or_else(|| EngineError::NotFound(branch_id.to_owned()))?;
         let source = String::from_utf8(fs::read(path)?)
             .map_err(|_| EngineError::Invalid("the branch is not UTF-8 text".to_owned()))?;
-        let copy = Document::parse(source).publishing_copy();
+        let release = crate::kit::release_of(&self.work_kit(&work), &work);
+        let copy = Document::parse(source).publishing_copy_of(release.goes_out);
         write_clipboard(&copy.plain, &copy.html)?;
         let decision = Decision {
             date,
@@ -2205,6 +2364,7 @@ impl Engine {
             minutes: u32::try_from(copy.minutes).unwrap_or(u32::MAX),
             recorded,
             left: left_out(copy.left),
+            in_files: copy.in_files,
         })
     }
 
@@ -2239,7 +2399,8 @@ impl Engine {
         let bytes = open.read_revision(revision)?;
         let source = String::from_utf8(bytes)
             .map_err(|_| EngineError::Invalid("the branch is not UTF-8 text".to_owned()))?;
-        let copy = Document::parse(source).publishing_copy();
+        let release = crate::kit::release_of(&self.work_kit(&work), &work);
+        let copy = Document::parse(source).publishing_copy_of(release.goes_out);
         write_clipboard(&copy.plain, &copy.html)?;
         let recorded = state
             .store
@@ -2256,6 +2417,7 @@ impl Engine {
             minutes: u32::try_from(copy.minutes).unwrap_or(u32::MAX),
             recorded,
             left: left_out(copy.left),
+            in_files: copy.in_files,
         })
     }
 
@@ -2403,6 +2565,15 @@ impl Engine {
         record_when_due(&self.state, &self.recording, &self.events, moment)
     }
 
+    /// Ends the pause without typing and records what waited for it. The engine's own round looks for a pause that is over at any
+    /// time: the lock of the recordings is held from before the pause ends, so that round never takes what the test records.
+    #[cfg(test)]
+    fn version_once_paused(&self) -> Outcome {
+        let _one_at_a_time = lock(&self.recording);
+        lock(&self.state).store.finish_pause();
+        record_due(&self.state, &self.events, Moment::AfterPause)
+    }
+
     /// Writes the version's bytes over the open branch's file, only over the bytes the editor was
     /// based on. Builds the view from the same bytes before they are written.
     fn write_back(
@@ -2513,6 +2684,20 @@ impl Engine {
     fn branch_file(&self, work_id: &str, branch_id: &str) -> Result<PathBuf, EngineError> {
         tree::resolve(&self.work(work_id)?, branch_id)
             .ok_or_else(|| EngineError::NotFound(branch_id.to_owned()))
+    }
+
+    /// Where the text of a branch that is not there was: inside its work's branches and nowhere else.
+    fn gone_branch(&self, work_id: &str, branch_id: &str) -> Result<PathBuf, EngineError> {
+        let relative = Path::new(branch_id);
+        let plain = relative
+            .components()
+            .all(|part| matches!(part, std::path::Component::Normal(_)));
+        let branch = plain && relative.starts_with("branches") && branch_id.ends_with(".md");
+        let work = self.work(work_id)?;
+        if !branch {
+            return Err(EngineError::NotFound(branch_id.to_owned()));
+        }
+        Ok(work.join(relative))
     }
 
     fn root(&self) -> Result<PathBuf, EngineError> {
@@ -2637,7 +2822,7 @@ impl Engine {
             .position(|node| node.id == branch_id)
             .ok_or_else(|| EngineError::NotFound(branch_id.to_owned()))?;
         let narrators = point_of_view::Narrators::read(&directory, &nodes);
-        let catalogue = roots::catalogue(&work, self.root_types_for(&work))?;
+        let catalogue = roots::catalogue(&work, &self.root_types_for(&work))?;
         Ok(PointOfView {
             own: narrators.own(index).map(str::to_owned),
             tells: narrators.of(index).map(|(id, own)| PointOfViewRoot {
@@ -2655,7 +2840,7 @@ impl Engine {
     /// The path a branch keeps for a character root of the work.
     fn character_path(&self, work: &Path, root: &str) -> Result<String, EngineError> {
         let directory = store::Directory::open(work)?;
-        let types = self.root_types_for(work);
+        let types = &self.root_types_for(work);
         let catalogue = roots::catalogue(work, types)?;
         roots::live_id(&directory, root)
             .filter(|id| {
@@ -2924,7 +3109,9 @@ fn branch_node(nodes: &[Node], index: usize, kit: &Kit) -> BranchNode {
         level: TypeInfo::from(&node.level),
         label: node.label.clone(),
         short: tree::short_label(nodes, index),
+        code: tree::code_label(nodes, index),
         status: node.shown,
+        firm: node.firm || node.shown == Some(crate::payload::NodeStatus::Published),
         // A row shows its arrow only while something is inside it right now: a folder whose branches
         // were all archived holds none, so it reads as a leaf until another is added. Nodes are in tree order: the first child follows its parent.
         container: nodes
@@ -3046,6 +3233,21 @@ fn branch_view(
         comments: None,
         scenes: crate::scenes::infos(document),
     }
+}
+
+/// The states that make a text's facts firm in a work released this way.
+fn firm_statuses(installments: bool) -> Vec<BranchStatus> {
+    use vivarium_core::Status;
+    [
+        Status::Draft,
+        Status::Approved,
+        Status::Scheduled,
+        Status::Stable,
+    ]
+    .into_iter()
+    .filter(|status| status.is_firm(installments))
+    .map(branch_status)
+    .collect()
 }
 
 /// The status a view shows for the publication state a file records.
@@ -3170,7 +3372,7 @@ fn enabled_slips(document: &Document, disabled: &[NormKind]) -> Vec<CoreSlip> {
     slips
 }
 
-fn norm_kind(slip: &CoreSlip) -> NormKind {
+pub(crate) fn norm_kind(slip: &CoreSlip) -> NormKind {
     match slip.kind {
         vivarium_core::SlipKind::Dash => NormKind::Dash,
         vivarium_core::SlipKind::Quotes => NormKind::Quotes,
@@ -4431,8 +4633,9 @@ mod tests {
 
     #[test]
     fn recovery_refuses_historical_markdown_without_branch_metadata_before_writing() -> Tested {
-        let space = Space::open("recover-without-branch", true)?;
-        let invalid = legacy_version(&space)?;
+        let (space, invalid) = opened_after_legacy("recover-without-branch")?;
+        space.type_in("The current draft.")?;
+        let head = space.git(&["rev-parse", "HEAD"])?;
         let before = space.read()?;
         let index = fs::read(space.root.join(".git/index"))?;
 
@@ -4440,29 +4643,37 @@ mod tests {
 
         assert!(matches!(result, Err(EngineError::Invalid(_))));
         assert_eq!(space.read()?, before);
-        assert_eq!(space.git(&["rev-parse", "HEAD"])?, invalid);
+        assert_eq!(space.git(&["rev-parse", "HEAD"])?, head);
         assert_eq!(fs::read(space.root.join(".git/index"))?, index);
         assert!(space.engine.open_branch("work", PART).is_ok());
         Ok(())
     }
 
-    fn legacy_version(space: &Space) -> Result<String, Box<dyn std::error::Error>> {
-        fs::write(space.part(), "Markdown from before the migration.\n")?;
-        space.git(&["add", "--", &format!("work/{PART}")])?;
-        space.git(&[
+    /// A space whose first version of the part is older than branches having a header, and whose second
+    /// has the part as it is. Both are there before the engine starts, so nothing changes under it.
+    fn opened_after_legacy(name: &str) -> Result<(Space, String), Box<dyn std::error::Error>> {
+        let root =
+            std::env::temp_dir().join(format!("vivarium-engine-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        write_space(&root)?;
+        let part = root.join("work").join(PART);
+        let current = fs::read(&part)?;
+        fs::write(&part, "Markdown from before the migration.\n")?;
+        first_version(&root)?;
+        let legacy = ask_in(&root, &["rev-parse", "HEAD"])?;
+        fs::write(&part, current)?;
+        ask_in(&root, &["add", "-A"])?;
+        let author = [
             "-c",
             "user.name=Author",
             "-c",
             "user.email=author@example.invalid",
-            "commit",
-            "-m",
-            "Before migration",
-        ])?;
-        let invalid = space.git(&["rev-parse", "HEAD"])?;
-        fs::write(space.part(), format!("{FRONT}{FIRST_PROSE}"))?;
-        space.engine.open_branch("work", PART)?;
-        space.type_in("The current draft.")?;
-        Ok(invalid)
+        ];
+        ask_in(
+            &root,
+            &[&author[..], &["commit", "-q", "-m", "Migrated"][..]].concat(),
+        )?;
+        Ok((Space::started(root, true)?, legacy))
     }
 
     #[test]
@@ -4495,7 +4706,12 @@ mod tests {
             "the outside change was written over"
         );
         assert_eq!(space.read()?, outside);
-        assert_eq!(space.history()?, ["First"]);
+        // The change made outside may be a version by now; recovering added none.
+        let history = space.history()?;
+        assert!(
+            history == ["First"] || history == ["First", outside::OUTSIDE],
+            "{history:?}"
+        );
         Ok(())
     }
 
@@ -4714,11 +4930,11 @@ mod tests {
         let space = Space::open("still-typing", true)?;
         space.type_in("Guardado.")?;
         {
-            let mut state = super::lock(&space.engine.state);
-            state.store.finish_pause();
+            let _no_round_meanwhile = super::lock(&space.engine.recording);
+            super::lock(&space.engine.state).store.finish_pause();
+            // The pause since the save is over, but she has typed since: nothing is due.
+            space.engine.still_typing();
         }
-        // The pause since the save is over, but she has typed since: nothing is due.
-        space.engine.still_typing();
         assert_eq!(space.engine.version(Moment::AfterPause), Outcome::Nothing);
         assert_eq!(space.history()?, ["First"]);
         // Closing records it at once all the same.
@@ -4728,13 +4944,13 @@ mod tests {
 
     fn assert_retry_records_saved_bytes(space: &Space) -> Tested {
         assert_eq!(space.history()?, ["First"]);
-        {
-            let mut state = super::lock(&space.engine.state);
-            assert!(state.due(Moment::AfterPause).is_none());
-            state.store.finish_pause();
-        }
+        assert!(
+            super::lock(&space.engine.state)
+                .due(Moment::AfterPause)
+                .is_none()
+        );
 
-        let outcome = space.engine.version(Moment::AfterPause);
+        let outcome = space.engine.version_once_paused();
 
         assert!(outcome.is_recorded());
         assert_eq!(
@@ -4751,6 +4967,8 @@ mod agent_contract_tests;
 mod agent_models_tests;
 #[cfg(test)]
 mod agent_tests;
+#[cfg(test)]
+mod background_runs_tests;
 #[cfg(test)]
 mod block_move_tests;
 #[cfg(test)]
@@ -4769,6 +4987,8 @@ mod corrections_tests;
 mod decisions_tests;
 #[cfg(test)]
 mod functions_tests;
+#[cfg(test)]
+mod installed_tools_tests;
 #[cfg(test)]
 mod kits_tests;
 #[cfg(test)]

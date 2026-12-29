@@ -38,11 +38,13 @@ objc2-foundation = { version = "=0.3.2", default-features = false, features = ["
 # iOS's own spell checker, asked for the misspelt words of a paragraph as the desktop asks macOS's. Compiled for iOS only: the
 # other targets (the tests on a Mac) check with a dictionary the test hands in.
 [target.'cfg(target_os = "ios")'.dependencies]
+vivarium-engine = { path = "../engine", features = ["phone-git"] }
 dispatch2 = "0.3"
 objc2 = "=0.6.5"
 objc2-foundation = { version = "=0.3.2", default-features = false, features = ["NSArray", "NSEnumerator", "NSRange", "NSString", "std"] }
 objc2-ui-kit = { version = "=0.3.2", default-features = false, features = ["UITextChecker", "std"] }
 
 [dev-dependencies]
+vivarium-engine = { path = "../engine", features = ["phone-git"] }
 tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync"] }

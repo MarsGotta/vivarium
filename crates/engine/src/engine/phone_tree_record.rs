@@ -12,6 +12,7 @@
 //! something), and its store writes no lines the log already holds, so a lost answer, a retry or a second sync writes nothing twice.
 //! A record leaves the phone only when the Mac says it is in its record.
 
+use crate::trouble_log::Heeded;
 use std::path::Path;
 use std::sync::Mutex;
 
@@ -78,7 +79,7 @@ fn settle(root: &Path, id: &str) {
     let mut left = waiting(root);
     left.retain(|item| item.id != id);
     // Not written now, it is sent again and the Mac, which knows its id, writes nothing twice.
-    drop(keep(root, &left));
+    keep(root, &left).noted("device", "records-not-kept");
 }
 
 /// Whether the date is a clock's text, as the engine gives one.
@@ -117,7 +118,7 @@ impl Engine {
         let _kept = guard(&KEPT);
         let mut all = waiting(root);
         all.push(Waiting { id, record });
-        drop(keep(root, &all));
+        keep(root, &all).noted("device", "records-not-kept");
     }
 
     /// What waits of a work goes by the name its folder has now.
@@ -133,7 +134,7 @@ impl Engine {
             .count()
             > 0
         {
-            drop(keep(root, &all));
+            keep(root, &all).noted("device", "records-not-kept");
         }
     }
 

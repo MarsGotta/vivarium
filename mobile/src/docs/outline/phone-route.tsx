@@ -13,6 +13,7 @@ import { usePalette } from '../../theme/palette';
 import { Icon } from '../../ui/Icon';
 import { prose } from '../../ui/kit';
 import { Pov, StateDot } from '../chrome';
+import { FoundLines, useFoundIn } from './found';
 import { Cap, capText, Squares, StopDot } from './parts';
 
 const copy = es.outlineViews;
@@ -28,10 +29,14 @@ export interface PhoneRouteProps {
 
 function UnitLine({ unit, divider, marked, onPress }: { unit: OutlineUnit; divider: boolean; marked: boolean; onPress: () => void }) {
   const p = usePalette();
+  const found = useFoundIn(unit.id);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={[unit.title, unit.narrator, lineText(unit)].filter(Boolean).join(', ')} onPress={onPress} testID={`unit-${unit.id}`} style={{ minHeight: 44, paddingVertical: 8, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: marked || unit.current ? p.mossTint : 'transparent' }}>
+    <Pressable accessibilityRole="button" accessibilityLabel={[unit.title, unit.narrator, lineText(unit), ...found].filter(Boolean).join(', ')} onPress={onPress} testID={`unit-${unit.id}`} style={{ minHeight: 44, paddingVertical: 8, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: marked || unit.current ? p.mossTint : 'transparent' }}>
       {divider ? <View style={{ position: 'absolute', top: 0, left: 14, right: 0, height: 1, backgroundColor: p.line }} /> : null}
-      <Text style={{ flex: 1, fontSize: 16, lineHeight: 21, color: p.ink }}>{unit.narrator && !unit.eve ? `${unit.title} · ${unit.narrator}` : unit.title}</Text>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontSize: 16, lineHeight: 21, color: p.ink }}>{unit.narrator && !unit.eve ? `${unit.title} · ${unit.narrator}` : unit.title}</Text>
+        <FoundLines branch={unit.id} />
+      </View>
       {unit.eve && unit.narrator ? <Pov name={unit.narrator} tone={toneIndex(unit.tone)} /> : null}
       <StateDot shape={shapeOf(unit.state)} />
     </Pressable>
@@ -43,7 +48,7 @@ function Units({ view, station, changed, onUnit, onAdd }: Pick<PhoneRouteProps, 
   const empty = station.units.length === 0;
   return (
     <View style={{ marginTop: 8, borderRadius: 12, backgroundColor: p.raised, overflow: 'hidden', boxShadow: `0 0 0 1px ${p.mossLine}, 0 0 0 4px ${p.mossTint}` }}>
-      {empty ? <Text style={[prose(), { padding: 14, paddingBottom: 4, fontSize: 15, color: p.ink2 }]}>{copy.firstUnitQuestion}</Text> : null}
+      {empty ? <Text style={[prose(false), { padding: 14, paddingBottom: 4, fontSize: 15, color: p.ink2 }]}>{copy.firstUnitQuestion}</Text> : null}
       {station.units.map((unit, at) => (
         <UnitLine key={unit.id} unit={unit} divider={at > 0} marked={changed.has(unit.id)} onPress={() => onUnit(unit.id)} />
       ))}
@@ -73,7 +78,7 @@ function Stop(props: PhoneRouteProps & { station: OutlineStation; at: number; op
             <Text style={{ fontSize: 13, color: p.ink3 }}>{stopDay(station.from)}</Text>
             {view.here === at ? <Text style={{ marginLeft: 'auto', fontSize: 11, fontWeight: '600', letterSpacing: 0.44, textTransform: 'uppercase', color: p.moss }}>{copy.here}</Text> : null}
           </View>
-          {station.summary ? <Text style={[prose(), { marginTop: 3, fontSize: 15, lineHeight: 21, color: p.ink2 }]}>{station.summary}</Text> : null}
+          {station.summary ? <Text style={[prose(false), { marginTop: 3, fontSize: 15, lineHeight: 21, color: p.ink2 }]}>{station.summary}</Text> : null}
           <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 5 }}>
             {station.groups.map((group) => (
               <Cap key={group.id} text={capText(group.number, group.narrator)} tone={group.tone} />

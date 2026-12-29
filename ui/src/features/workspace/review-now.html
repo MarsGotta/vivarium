@@ -11,6 +11,7 @@
     <div class="row"><ki-icon name="spell-check" aria-hidden="true" />{{ copy.spelling }}<span class="n">{{ spelling() }}</span></div>
     <div class="row"><ki-icon name="quote" aria-hidden="true" />{{ copy.marks }}<span class="n">{{ marks() }}</span></div>
     <div class="row"><ki-icon name="user" aria-hidden="true" />{{ copy.names }}<span class="n">{{ namesLine() }}</span></div>
+    <div class="row"><ki-icon name="lightbulb" aria-hidden="true" />{{ copy.early }}<span class="n">{{ earlyLine() }}</span></div>
     @if (norm.steps().length && norm.canFix()) {
       <div class="actions">
         @if (norm.plain().length) {

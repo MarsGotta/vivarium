@@ -249,6 +249,7 @@ fn rebase(
         let rewritten = RootHeader::read(&front)?.rewrite_paths(&field.key, &columns, path)?;
         front = rewritten;
     }
+    let front = crate::roots::rebase_new(&front, resource)?;
     media_paths(
         &format!("{}{front}{}", parts.bom, parts.body),
         (from, to, carried),

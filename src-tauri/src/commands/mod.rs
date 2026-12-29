@@ -49,19 +49,23 @@ macro_rules! area {
 mod additions;
 mod agents;
 mod canon;
+mod cloud;
 mod decisions;
 mod documents;
 mod hub;
 mod language;
 mod library;
+mod material;
 mod media;
 mod publication;
+mod root_page;
 mod roots;
 mod scenes;
 mod search;
 mod settings;
 mod shell;
 mod story;
+mod templates;
 mod view_marks;
 mod workspace;
 
@@ -125,7 +129,7 @@ fn last_areas() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     let shell = shell::handler();
     let story = story::handler();
     let view_marks = view_marks::handler();
-    let workspace = workspace::handler();
+    let newest = newest_areas();
     move |invoke| {
         let name = invoke.message.command();
         if publication::NAMES.contains(&name) {
@@ -144,6 +148,26 @@ fn last_areas() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
             story(invoke)
         } else if view_marks::NAMES.contains(&name) {
             view_marks(invoke)
+        } else {
+            newest(invoke)
+        }
+    }
+}
+
+/// Runs the commands of the areas added after those.
+fn newest_areas() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    let material = material::handler();
+    let templates = templates::handler();
+    let page = root_page::handler();
+    let workspace = workspace::handler();
+    move |invoke| {
+        let name = invoke.message.command();
+        if material::NAMES.contains(&name) {
+            material(invoke)
+        } else if templates::NAMES.contains(&name) {
+            templates(invoke)
+        } else if root_page::NAMES.contains(&name) {
+            page(invoke)
         } else if workspace::NAMES.contains(&name) {
             workspace(invoke)
         } else {
@@ -156,8 +180,11 @@ fn last_areas() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
 pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     let first = first_areas();
     let last = last_areas();
+    let cloud = cloud::handler();
     move |invoke| {
-        if is_first(invoke.message.command()) {
+        if cloud::NAMES.contains(&invoke.message.command()) {
+            cloud(invoke)
+        } else if is_first(invoke.message.command()) {
             first(invoke)
         } else {
             last(invoke)

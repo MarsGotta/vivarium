@@ -7,7 +7,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
-use vivarium_core::{Document, Kit, NodeType, Status};
+use vivarium_core::{Document, Kit, NodeType};
 
 use crate::{
     payload::{BlockEdit, BranchStatus, RootCatalogue},
@@ -150,6 +150,9 @@ pub struct CraftRow {
     pub(crate) id: String,
     pub(crate) label: String,
     pub(crate) status: Option<BranchStatus>,
+    /// Whether what it says is settled; only the engine's tools ask.
+    #[serde(skip)]
+    pub(crate) firm: bool,
     pub(crate) craft: IndexedCraft,
 }
 
@@ -523,6 +526,7 @@ fn craft_row(node: &Node, trail: &[&Node], craft: IndexedCraft) -> CraftRow {
         id: node.id.clone(),
         label,
         status: node.saved_status.map(crate::engine::branch_status),
+        firm: node.firm,
         craft,
     }
 }
@@ -750,10 +754,7 @@ fn record_together(
     }
     let location = short_name(trail);
     let group = groups.containing(trail);
-    let status = if trail
-        .last()
-        .is_some_and(|node| node.saved_status == Some(Status::Stable))
-    {
+    let status = if trail.last().is_some_and(|node| node.firm) {
         Presence::Published
     } else {
         Presence::Draft
@@ -803,10 +804,7 @@ fn update_roots(
     }
     let location = short_name(trail);
     let group = groups.containing(trail);
-    let status = if trail
-        .last()
-        .is_some_and(|node| node.saved_status == Some(Status::Stable))
-    {
+    let status = if trail.last().is_some_and(|node| node.firm) {
         Presence::Published
     } else {
         Presence::Draft

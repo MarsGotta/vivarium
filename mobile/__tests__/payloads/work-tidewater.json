@@ -144,7 +144,8 @@
       "typed": true,
       "publishable": false,
       "headless": false,
-      "folder": true
+      "folder": true,
+      "firm": true
     },
     {
       "id": "branches/ep1-first-tide/eve-marta.md",
@@ -178,7 +179,8 @@
       "typed": true,
       "publishable": true,
       "headless": false,
-      "folder": false
+      "folder": false,
+      "firm": true
     },
     {
       "id": "branches/ep1-first-tide/ch-01-nora/branch.md",
@@ -214,7 +216,8 @@
       "typed": true,
       "publishable": false,
       "headless": false,
-      "folder": true
+      "folder": true,
+      "firm": true
     },
     {
       "id": "branches/ep1-first-tide/ch-01-nora/part-1.md",
@@ -248,7 +251,8 @@
       "typed": true,
       "publishable": true,
       "headless": false,
-      "folder": false
+      "folder": false,
+      "firm": true
     },
     {
       "id": "branches/ep1-first-tide/ch-01-nora/part-2.md",
@@ -282,7 +286,8 @@
       "typed": true,
       "publishable": true,
       "headless": false,
-      "folder": false
+      "folder": false,
+      "firm": true
     },
     {
       "id": "branches/ep1-first-tide/ch-02-iris/branch.md",
@@ -318,7 +323,8 @@
       "typed": true,
       "publishable": false,
       "headless": false,
-      "folder": true
+      "folder": true,
+      "firm": true
     },
     {
       "id": "branches/ep1-first-tide/ch-02-iris/part-1.md",
@@ -352,7 +358,8 @@
       "typed": true,
       "publishable": true,
       "headless": false,
-      "folder": false
+      "folder": false,
+      "firm": true
     },
     {
       "id": "branches/ep2-the-crier/branch.md",
@@ -390,7 +397,8 @@
       "typed": true,
       "publishable": false,
       "headless": false,
-      "folder": true
+      "folder": true,
+      "firm": true
     },
     {
       "id": "branches/ep2-the-crier/eve-tomas.md",
@@ -424,7 +432,8 @@
       "typed": true,
       "publishable": true,
       "headless": false,
-      "folder": false
+      "folder": false,
+      "firm": true
     },
     {
       "id": "branches/ep2-the-crier/ch-03-nora/branch.md",
@@ -460,7 +469,8 @@
       "typed": true,
       "publishable": false,
       "headless": false,
-      "folder": true
+      "folder": true,
+      "firm": true
     },
     {
       "id": "branches/ep2-the-crier/ch-03-nora/part-1.md",
@@ -494,7 +504,8 @@
       "typed": true,
       "publishable": true,
       "headless": false,
-      "folder": false
+      "folder": false,
+      "firm": true
     },
     {
       "id": "branches/ep2-the-crier/ch-04-iris/branch.md",
@@ -530,7 +541,8 @@
       "typed": true,
       "publishable": false,
       "headless": false,
-      "folder": true
+      "folder": true,
+      "firm": true
     },
     {
       "id": "branches/ep2-the-crier/ch-04-iris/part-1.md",
@@ -564,7 +576,8 @@
       "typed": true,
       "publishable": true,
       "headless": false,
-      "folder": false
+      "folder": false,
+      "firm": true
     },
     {
       "id": "branches/ep3-harvest-festival/branch.md",
@@ -602,7 +615,8 @@
       "typed": true,
       "publishable": false,
       "headless": false,
-      "folder": true
+      "folder": true,
+      "firm": false
     },
     {
       "id": "branches/ep3-harvest-festival/eve-feast.md",
@@ -636,7 +650,8 @@
       "typed": true,
       "publishable": true,
       "headless": false,
-      "folder": false
+      "folder": false,
+      "firm": false
     },
     {
       "id": "branches/ep3-harvest-festival/ch-05-iris/branch.md",
@@ -672,7 +687,8 @@
       "typed": true,
       "publishable": false,
       "headless": false,
-      "folder": true
+      "folder": true,
+      "firm": false
     },
     {
       "id": "branches/ep3-harvest-festival/ch-05-iris/part-3.md",
@@ -706,7 +722,8 @@
       "typed": true,
       "publishable": true,
       "headless": false,
-      "folder": false
+      "folder": false,
+      "firm": false
     },
     {
       "id": "branches/ep3-harvest-festival/ch-06-nora/branch.md",
@@ -742,7 +759,8 @@
       "typed": true,
       "publishable": false,
       "headless": false,
-      "folder": true
+      "folder": true,
+      "firm": false
     },
     {
       "id": "branches/ep3-harvest-festival/ch-06-nora/part-1.md",
@@ -776,7 +794,8 @@
       "typed": true,
       "publishable": true,
       "headless": false,
-      "folder": false
+      "folder": false,
+      "firm": false
     },
     {
       "id": "branches/ep4-the-storm/branch.md",
@@ -814,7 +833,8 @@
       "typed": true,
       "publishable": false,
       "headless": false,
-      "folder": true
+      "folder": true,
+      "firm": false
     },
     {
       "id": "branches/ep4-the-storm/ch-07-iris/branch.md",
@@ -850,7 +870,8 @@
       "typed": true,
       "publishable": false,
       "headless": false,
-      "folder": true
+      "folder": true,
+      "firm": false
     },
     {
       "id": "branches/ep4-the-storm/ch-07-iris/part-1.md",
@@ -884,7 +905,8 @@
       "typed": true,
       "publishable": true,
       "headless": false,
-      "folder": false
+      "folder": false,
+      "firm": false
     }
   ],
   "archived": [],
@@ -895,5 +917,8 @@
       "name": "Escaleta"
     }
   ],
-  "keepsVersions": false
+  "keepsVersions": false,
+  "firmStatuses": [
+    "published"
+  ]
 }

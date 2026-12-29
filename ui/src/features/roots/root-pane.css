@@ -10,7 +10,7 @@
   box-sizing: border-box;
   overflow: auto;
   background: var(--vv-paper);
-  padding: 24px 32px;
+  padding: 30px 40px 24px;
 }
 
 .root-paper.new-root, .root-paper.renamed-root {
@@ -18,8 +18,17 @@
   padding-bottom: 28px;
 }
 
+.lead {
+  margin: 0;
+  max-width: calc(660px * var(--vv-text-scale, 1));
+  font-family: var(--vv-font-prose);
+  font-size: calc(16px * var(--vv-text-scale, 1));
+  line-height: calc(26px * var(--vv-text-scale, 1));
+  color: var(--vv-ink-3);
+}
+
 .root-card {
-  max-width: calc(980px * max(1, var(--vv-text-scale, 1)));
+  max-width: calc(900px * max(1, var(--vv-text-scale, 1)));
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -130,8 +139,13 @@ input:focus-visible {
 }
 
 /* A relationship's page (PropRelacion): one column about 820 px wide, its text as wide as its drawing. */
-.root-paper.relation-page {
-  padding: 32px 40px;
+.relation-page .lead {
+  margin: 0;
+  max-width: calc(660px * var(--vv-text-scale, 1));
+  font-family: var(--vv-font-prose);
+  font-size: calc(16px * var(--vv-text-scale, 1));
+  line-height: calc(26px * var(--vv-text-scale, 1));
+  color: var(--vv-ink-3);
 }
 
 .relation-page .root-card {
@@ -143,7 +157,7 @@ input:focus-visible {
 }
 
 /* A part of the page that has nothing to show takes no room, so «Menciones» sits about 40 px under the text (lienzo Raiz). */
-.root-main > :is(vv-function-strip, vv-root-decision):empty {
+.root-main > :is(vv-function-strip, vv-root-decision, vv-root-gallery, vv-root-proposals):empty {
   display: none;
 }
 
@@ -151,4 +165,13 @@ input:focus-visible {
 .root-paper.dropping {
   outline: 2px dashed var(--vv-moss);
   outline-offset: -8px;
+}
+
+/* Raiz: the line 14 px under the name and the card 22 px under the line. */
+vv-root-line, .root-card > .lead {
+  margin-top: -10px;
+}
+
+.root-grid {
+  margin-top: -2px;
 }

@@ -18,6 +18,8 @@ const KNOWLEDGE = {
   root: 'roots/secrets/plan.md', name: 'El plan de Nora', type: 'Secret',
   quote: 'desvió a Margot', text: 'Theo desvió a Margot para proteger el plan de Nora.',
   evidence: 'x-vivarium-known-by:\n  - who: ../characters/theo.md\n    since: ../../branches/ep3-harvest-festival/ch-05-iris/part-3.md',
+  // What the team reads of it at part 2: as the page of the root says it, never with a key of the file.
+  told: 'Theo (roots/characters/theo.md): ',
   rationale: 'Theo conoce El plan de Nora antes de que se lo cuenten.',
 };
 

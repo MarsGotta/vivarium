@@ -9,6 +9,9 @@ import type { KitChoice, NewTreeOptions, RootDecision, RootIdeaCard, RootType, T
 import type { Queued } from './ai';
 import { newTreeWords as words } from './new-tree-copy';
 
+/** The kit whose levels she names herself. */
+export const FREE = 'free';
+
 export const FIELDS: readonly ZeedField[] = ['premise', 'centralProblem', 'intention'];
 
 const blankZeed: Zeed = { premise: '', centralProblem: '', intention: '' };
@@ -32,7 +35,11 @@ export interface FormChip {
  * conversation holds turns or roots, those belong to its kit: only that kit's forms can still be chosen.
  */
 export function formChips(kits: readonly KitChoice[], chosen: { readonly kitId: string; readonly form: string }, locked: boolean): FormChip[] {
-  const forms = kits.flatMap((kit) =>
+  // A free work is one kind (NuevaObra), first: how it comes out is asked under it.
+  const free = kits
+    .filter((kit) => kit.id === FREE)
+    .map((kit) => ({ key: kit.id, kitId: kit.id, formId: kit.defaultForm, label: kit.name, pressed: kit.id === chosen.kitId, disabled: locked && kit.id !== chosen.kitId }));
+  const forms = kits.filter((kit) => kit.id !== FREE).flatMap((kit) =>
     kit.forms.map((form) => ({
       key: `${kit.id}:${form.id}`,
       kitId: kit.id,
@@ -43,7 +50,7 @@ export function formChips(kits: readonly KitChoice[], chosen: { readonly kitId: 
     })),
   );
   const later = es.newTree.laterKits.map((name) => ({ key: `later:${name}`, kitId: null, formId: null, label: name, pressed: false, disabled: true }));
-  return [...forms, ...later];
+  return [...free, ...forms, ...later];
 }
 
 /** The kit the conversation grows from: the one chosen, else the first, which is offered by default. */
@@ -133,6 +140,7 @@ export function spokenList(items: readonly string[]): string {
 }
 
 function formLabel(kit: KitChoice | null, form: string): string {
+  if (kit?.id === FREE) return kit.name;
   return kit?.forms.find((choice) => choice.id === form)?.label ?? '';
 }
 

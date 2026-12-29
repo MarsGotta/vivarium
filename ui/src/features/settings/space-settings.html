@@ -16,6 +16,13 @@
       }
     </div>
     <div class="line">
+      <span class="line-label">{{ cloudName }}</span>
+      @if (cloudState.hasValue()) {
+        <span class="status">{{ cloudWord() }}</span>
+      }
+      <ki-button variant="secondary" size="xs" (click)="openCloud()">{{ cloudOpen }}</ki-button>
+    </div>
+    <div class="line">
       <span class="line-label">{{ copy.switchSpace }}</span>
       <ki-button variant="secondary" size="xs" (click)="choose()">{{ copy.chooseFolder }}</ki-button>
     </div>

@@ -874,7 +874,7 @@
 .vv-st[data-st="bor"] { background: linear-gradient(90deg, var(--vv-ink-3) 50%, transparent 50%); }
 .vv-doc-h2 { margin: 0; font-size: calc(13px * var(--vv-page-scale, 1)); line-height: calc(20px * var(--vv-page-scale, 1)); font-weight: 600; color: var(--vv-ink); display: flex; align-items: center; gap: 8px; }
 .vv-doc-h2 .vv-meta { font-weight: 400; }
-/* Kimen 0.14 draws small fields at body-1 (13 px); the boards draw them at caption-2 (12 px), as Kimen 0.10 did. Every
+/* Since 0.14, Kimen draws small fields at body-1 (13 px); the boards draw them at caption-2 (12 px), as Kimen 0.10 did. Every
    element that re-derives the theme gets it back; Ajustes keeps its own 13 px above. */
 :root, [data-ki-theme] { --ki-input-sm-font-size: var(--ki-typography-size-caption-2); }
 
@@ -1019,6 +1019,8 @@ ki-menu {
   --ki-menu-radius: var(--vv-r-lg);
   --ki-menu-padding: 4px;
   --ki-menu-meta-bg: transparent;
+  /* A group's heading sits on the menu's own surface, not on Kimen's grey band. */
+  --ki-menu-group-bg: var(--vv-raised);
   --ki-menu-item-bg: transparent;
   --ki-menu-item-height: 26px;
   --ki-menu-item-radius: 6px;
@@ -1077,3 +1079,19 @@ ki-dialog.vv-dlg > .vv-dlg-f > .start { margin-inline-end: auto; }
 /* The same mark over words the app only shows: nothing is added to them. */
 ::highlight(vv-search) { background-color: rgba(var(--vv-moss-rgb), 0.24); }
 .vv-dark ::highlight(vv-search) { background-color: rgba(var(--vv-moss-rgb), 0.42); }
+.vv-dark { --vv-mark-alpha: 0.42; }
+
+/* The two versions of a passage, where the passage is (CopiaDiferencias): the text around is quieter, and what the boxes stand
+   for is out of sight while they are there. */
+.vv-prose.vv-versions-open > * { color: var(--vv-ink-3); }
+.vv-prose.vv-versions-open > .vv-versions-held { display: none; }
+.vv-prose.vv-versions-open > .vv-versions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 14px; margin: 6px 0 10px; color: var(--vv-ink); white-space: normal; user-select: none; }
+.vv-versions-box { display: flex; flex-direction: column; align-items: flex-start; box-sizing: border-box; min-width: 0; padding: 16px 18px; border: 1px solid var(--vv-line-2); border-radius: 12px; background: var(--vv-raised); }
+.vv-versions-head { display: flex; align-items: center; gap: 6px; font-family: var(--vv-font-ui); font-size: 12px; line-height: 18px; color: var(--vv-ink-3); }
+.vv-versions-head > ki-icon, .vv-versions-head > svg { width: 14px; height: 14px; }
+.vv-versions-none.vv-versions-none { margin: 10px 0 14px; font-family: var(--vv-font-ui); font-size: 12px; line-height: 18px; color: var(--vv-ink-3); }
+.vv-versions-head > b { font-weight: 600; color: var(--vv-ink); }
+.vv-versions-text { align-self: stretch; margin: 10px 0 14px; font-size: 17px; line-height: 28px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.vv-versions-text.vv-versions-text > * { margin: 0; }
+.vv-versions-text.vv-versions-text > * + * { margin-top: 10px; }
+.vv-prose.vv-versions-open > .vv-versions-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 20px -8px; white-space: normal; user-select: none; }

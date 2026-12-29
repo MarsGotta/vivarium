@@ -110,6 +110,9 @@ pub(crate) fn calendar(nodes: &[Node], kit: &vivarium_core::Kit) -> Calendar {
     Calendar { entries }
 }
 
+/// The day a text of a work that comes out together was approved.
+pub(crate) const APPROVED_ON: &str = "x-vivarium-approved";
+
 /// Changes the open part's state: the front-matter lines go to disk through the store, alone, and
 /// only over the bytes that were read.
 ///
@@ -121,6 +124,7 @@ pub(crate) fn change_state(
     open: &mut Open,
     change: &PublicationChange,
     base: &str,
+    approved_on: Option<&str>,
 ) -> Result<StateReceipt, EngineError> {
     if open.hash != base {
         return Err(EngineError::ExternalEditConflict);
@@ -147,6 +151,8 @@ pub(crate) fn change_state(
     }
     // Whatever she says it is now is the answer to having changed it since.
     .and_then(|marked| vivarium_core::with_front_text(&marked, crate::deliveries::REOPENED, None))
+    // A work that comes out together keeps the day of each approval; no other work gets the line.
+    .and_then(|marked| vivarium_core::with_front_text(&marked, APPROVED_ON, approved_on))
     .ok_or_else(|| EngineError::Invalid("the branch front matter cannot be edited".to_owned()))?;
     if current == Some(Status::Draft) && !matches!(change, PublicationChange::Draft) {
         open.approved_again();

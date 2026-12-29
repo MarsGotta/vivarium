@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { WorkCanon } from '../canon';
 import { WorkKnowledge } from '../knowledge';
 
@@ -9,7 +9,7 @@ import { WorkKnowledge } from '../knowledge';
   imports: [WorkCanon, WorkKnowledge],
   template: `
     @if (canon()) {
-      <vv-canon [workId]="workId()" />
+      <vv-canon [workId]="workId()" (openRoot)="openRoot.emit($event)" (openPart)="openPart.emit($event)" />
     } @else if (knowledge()) {
       <vv-who-knows [workId]="workId()" />
     }
@@ -21,4 +21,6 @@ export class RootsViews {
   readonly workId = input.required<string>();
   readonly canon = input(false);
   readonly knowledge = input(false);
+  readonly openRoot = output<string>();
+  readonly openPart = output<string>();
 }

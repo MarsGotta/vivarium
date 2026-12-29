@@ -40,8 +40,9 @@ impl Engine {
         let audit = state.store.review_integrity(directory.clone());
         drop(state);
         let agent = self.agent_for(model, &directory);
+        let journalled = directory.clone();
         self.discussion_changed(&work_id, &branch_id, comment.clone());
-        let target = ReviewTarget {
+        let mut target = ReviewTarget {
             consistency: false,
             discussion: Some(Arc::new(
                 self.discussion(directory, &work_id, &branch_id, comment),
@@ -59,6 +60,7 @@ impl Engine {
             journal: None,
             watch: None,
         };
+        target.journal = Some(self.review_journal(&target, &journalled));
         server.review = Some(review::start(
             vivarium,
             self.events.clone(),

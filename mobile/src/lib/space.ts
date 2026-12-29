@@ -1,5 +1,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
+import { deviceFolder } from './device-folder';
+
 /** The folder of the author space inside the app's documents. It is named for the app and never for a person. */
 const SPACE_FOLDER = 'Espacio de autoría';
 
@@ -35,9 +37,9 @@ export function prepareSpace(): string {
 
 const pathOf = (folder: Directory): string => decodeURIComponent(folder.uri.replace(/^file:\/\//, '').replace(/\/$/, ''));
 
-/** The folder for what is this device's own, beside the space and never in it, so none of it travels: the last searches. */
+/** The folder for what is this device's own, outside the space and the documents, so none of it travels or shows in Files. */
 export function prepareDeviceFolder(): string {
-  const folder = new Directory(Paths.document, 'device');
+  const folder = deviceFolder();
   folder.create({ intermediates: true, idempotent: true });
   return pathOf(folder);
 }

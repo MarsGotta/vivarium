@@ -1,11 +1,15 @@
 <div class="root-top" [class.relation-top]="relation() && !renamed()">
       <header class="root-header">
         @if (avatar(); as mark) {
-          <vv-root-picture [rootId]="roots.view()?.summary?.id ?? ''" [name]="roots.view()?.summary?.name ?? ''" [initials]="mark.initials" [icon]="mark.icon" />
+          @if (mark.draft) {
+            <span class="vv-ini" data-size="lg" aria-hidden="true">@if (mark.icon) {<ki-icon [name]="mark.icon" />} @else {{{ mark.initials }}}</span>
+          } @else {
+            <vv-root-picture [rootId]="roots.view()?.summary?.id ?? ''" [name]="roots.view()?.summary?.name ?? ''" [initials]="mark.initials" [icon]="mark.icon" />
+          }
         }
         <div class="root-title">
         <div class="root-type">
-          <p class="type-name" [class.vv-meta]="!templated()" [class.vv-eyebrow]="templated()">{{ eyebrow() }}</p>
+          <vv-template-name [fallback]="eyebrow()" />
           @if (badge(); as status) {
             <ki-badge size="xs" [tone]="firm() ? 'success' : 'neutral'">{{ status }}</ki-badge>
           }

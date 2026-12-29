@@ -417,6 +417,27 @@ fn normalized(word: &str) -> String {
     word.to_lowercase().nfc().collect()
 }
 
+/// The space's spelling and norm settings, and the crutch words she tracks, read and never written.
+pub(crate) fn settings_read(space: &Path) -> Result<(SpellingSettings, Vec<String>), EngineError> {
+    let directory = store::Directory::open(space)?;
+    let file = store::review::space_file(&directory, store::review::SPACE_SETTINGS)?;
+    let data = file.decode::<Map<String, Value>>()?.unwrap_or_default();
+    let spelling = data
+        .get("spelling")
+        .cloned()
+        .unwrap_or_else(|| serde_json::json!({}));
+    let mut current: SpellingSettings =
+        serde_json::from_value(spelling).map_err(std::io::Error::other)?;
+    let held = |group: &str, key: &str| data.get(group).and_then(|one| one.get(key)).cloned();
+    current.norm_disabled = held("norm", "disabled")
+        .and_then(|value| serde_json::from_value(value).ok())
+        .unwrap_or_default();
+    let crutches = held("craft", "crutchWords")
+        .and_then(|value| serde_json::from_value(value).ok())
+        .unwrap_or_default();
+    Ok((current, crutches))
+}
+
 pub(crate) fn settings(
     root: &Path,
     store: &mut Store,

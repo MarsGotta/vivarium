@@ -14,6 +14,7 @@
 
 mod aside;
 pub(crate) mod assets;
+pub(crate) mod cloud;
 pub(crate) mod creation;
 mod git;
 mod history;
@@ -23,6 +24,8 @@ mod integrity;
 mod join_tests;
 mod library;
 mod outside;
+#[cfg(any(feature = "phone-git", test))]
+mod phone_git;
 mod relocate;
 mod reorder;
 mod side;
@@ -34,6 +37,7 @@ pub(crate) mod review;
 mod root_move;
 pub(crate) mod whole_tree;
 
+use crate::trouble_log::Heeded;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::ffi::OsString;
 use std::fs::{self, File};
@@ -56,9 +60,13 @@ use sha2::{Digest, Sha256};
 pub(crate) use aside::{clear_aside, start_over};
 pub(crate) use decisions::{Action, Decision, DraftAuthorship};
 pub(crate) use directory::{Directory, EntryKind};
+pub(crate) use git::Git;
+#[cfg(test)]
+pub(crate) use git::SKEW;
+use git::is_object_id;
 pub(crate) use history::{
-    BEFORE_BRING_IN, BROUGHT_IN, GONE_BACK, Removed, Text, authorship, before_removal, last_close,
-    last_saved, removed_under,
+    Authorship, BEFORE_BRING_IN, BROUGHT_IN, GONE_BACK, Removed, Text, authorship, before_removal,
+    last_close, last_saved, removed_under,
 };
 pub(crate) use integrity::ReviewIntegrity;
 pub(crate) use outside::{Own, TextStamp, Texts, text_stamp, texts_in_versions, texts_now};
@@ -66,7 +74,8 @@ pub(crate) use relocate::clear_emptied;
 pub(crate) use reorder::{Change, recover as recover_branch_move};
 #[cfg(test)]
 pub(crate) use root_move::stop_after_the_root;
-pub(crate) use side::use_files_side;
+pub(crate) use side::use_phone_side;
+pub(crate) use versions::cloud::{Theirs, record_join};
 pub(crate) use versions::files::{A_FOLDER, holds, landed};
 pub(crate) use versions::files::{
     Base as PhoneBase, Held, Unsent, ai_queue, base as phone_base, held, keep_text, kept_text,
@@ -84,9 +93,24 @@ pub(crate) use versions::phone::{
     record_intake, recover as recover_history, text_known,
 };
 pub(crate) use versions::{
-    CheckedOut, NAMED_PREFIX, Outcome, SavedFile, is_snapshot, record_snapshot, record_together,
-    recover,
+    AUTOMATIC, CheckedOut, NAMED_PREFIX, Outcome, SavedFile, is_snapshot, record_snapshot,
+    record_together, recover,
 };
+
+/// What the file at `path` said in the versions of the space since `commit`, newest first.
+pub(crate) fn past_states(root: &Path, commit: &str, path: &str) -> Vec<vivarium_core::Past> {
+    cloud::past_states(&Git::new(root), "HEAD", commit, path)
+}
+
+/// What the volume knows the file at `path` by, whatever the spelling.
+pub(crate) fn cloud_identity_at(root: &Path, path: &str) -> Option<(u64, u64)> {
+    cloud::identity_at(root, path)
+}
+
+/// Git on the space, for the copy in the cloud.
+pub(crate) fn cloud_git(root: &Path) -> Git {
+    Git::new(root)
+}
 
 /// The versions that changed `file`, newest first, from the history the space uses.
 pub(crate) fn list(root: &Path, file: &Path) -> Option<Vec<versions::Version>> {
@@ -118,6 +142,22 @@ pub(crate) fn record_with(
     bytes: Option<Vec<u8>>,
 ) -> Option<String> {
     side::side(root).record_with(root, work, branch, subject, date, bytes)
+}
+
+/// One version with all these files of the work, listed for each; see `History::record_files`.
+pub(crate) fn record_files(
+    root: &Path,
+    work: &Directory,
+    files: &[(PathBuf, Vec<u8>)],
+    named: (&str, &str),
+    key: Option<&str>,
+) -> Option<String> {
+    side::side(root).record_files(root, work, files, named, key)
+}
+
+/// Whether the version kept once for `key` is there.
+pub(crate) fn holds_once(root: &Path, key: &str) -> bool {
+    side::side(root).holds_once(root, key)
 }
 
 /// Records `branch` as a version the author named.
@@ -343,6 +383,44 @@ impl Store {
         move_if_absent(CWD, from, to).map_err(io::Error::from)?;
         self.forget(from);
         self.own.moved(from, to);
+        Ok(())
+    }
+
+    /// Moves a file of a work to a place of it where nothing is yet, both folders opened from the work
+    /// without following a link, so nothing leaves it or comes in from outside. Nothing is replaced.
+    pub(crate) fn move_inside(
+        &mut self,
+        work: &Directory,
+        from: &Path,
+        to: &Path,
+    ) -> io::Result<()> {
+        let (source, name) = destination(work, from, false)?;
+        let (target, new) = destination(work, to, true)?;
+        renameat_with(
+            source.as_fd(),
+            name,
+            target.as_fd(),
+            new,
+            RenameFlags::NOREPLACE,
+        )?;
+        let (from, to) = (work.path().join(from), work.path().join(to));
+        self.forget(&from);
+        self.own.moved(&from, &to);
+        Ok(())
+    }
+
+    /// Removes a file of a work that Vivarium has just made there, only while it holds those bytes.
+    pub(crate) fn discard_inside(
+        &mut self,
+        work: &Directory,
+        relative: &Path,
+        base: &str,
+    ) -> Result<(), WriteError> {
+        let (parent, name) = destination(work, relative, false)?;
+        discard_written(parent.as_fd(), name, base)?;
+        let path = work.path().join(relative);
+        self.forget(&path);
+        self.own.gone(&path);
         Ok(())
     }
 
@@ -621,7 +699,8 @@ fn create_temp(dir: BorrowedFd<'_>, path: &Path) -> io::Result<(PathBuf, File)> 
         .unwrap_or_default();
     for _ in 0..SCRATCH_TRIES {
         let n = SCRATCH_COUNT.fetch_add(1, Ordering::Relaxed);
-        let temp = path.with_file_name(format!(".{name}.vivarium-tmp-{}-{n}", process::id()));
+        let end = format!(".vivarium-tmp-{}-{n}", process::id());
+        let temp = path.with_file_name(beside_name(&name, &end));
         let flags = OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::CLOEXEC;
         match openat(dir, &temp, flags, Mode::from_bits_truncate(0o666)) {
             Err(Errno::EXIST) => {}
@@ -774,7 +853,15 @@ fn aside_name(path: &Path) -> PathBuf {
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default();
     let n = SCRATCH_COUNT.fetch_add(1, Ordering::Relaxed);
-    path.with_file_name(format!(".{name}{ASIDE_MARKER}{}-{n}", process::id()))
+    let end = format!("{ASIDE_MARKER}{}-{n}", process::id());
+    path.with_file_name(beside_name(&name, &end))
+}
+
+/// The hidden name `.<name><end>`, with `name` cut short when the whole would not fit in a name: a file named as long as a disk
+/// takes is saved like any other. One left behind by a save that stopped is then restored under the shorter name.
+fn beside_name(name: &str, end: &str) -> String {
+    let room = cloud::NAME_MOST - 1 - end.len();
+    format!(".{}{end}", cloud::fit(name, room))
 }
 
 /// A file left under an aside name by a save that stopped before it put its text in place.
@@ -868,7 +955,8 @@ fn restore_space_settings(root: &Directory) {
         .map(|backup| backup.order)
         .max();
     if let Some((_, _, newest)) = newest {
-        let _ = move_if_absent(parent.as_fd(), Path::new(&newest), Path::new(target));
+        move_if_absent(parent.as_fd(), Path::new(&newest), Path::new(target))
+            .noted("work", "file-not-put-back");
     }
 }
 

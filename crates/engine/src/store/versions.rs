@@ -6,15 +6,19 @@
 #[cfg(test)]
 mod branch_tests;
 mod chosen;
+pub(super) mod cloud;
 pub(super) mod files;
 pub(super) mod ledger;
 mod named;
 pub(super) mod phone;
 mod snapshot;
-pub(crate) use chosen::{PREFIX as NAMED_PREFIX, record_together, record_with};
+pub(crate) use chosen::{
+    PREFIX as NAMED_PREFIX, holds_once, record_files, record_together, record_with,
+};
 pub(crate) use named::{close_saved, record_close};
 pub(crate) use snapshot::{is_snapshot, record_snapshot};
 
+use crate::trouble_log::Heeded;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fs::{self, File, OpenOptions};
@@ -251,6 +255,10 @@ impl SavedFile {
         }
     }
 
+    fn is_removal(&self) -> bool {
+        self.mode == "0"
+    }
+
     pub(crate) fn new(path: &Path, bytes: Vec<u8>) -> Self {
         Self {
             path: path.to_path_buf(),
@@ -297,7 +305,7 @@ pub(crate) fn record_batch(root: &Path, files: &[SavedFile], expected: bool) -> 
         .iter()
         .filter(|file| !named::unversioned_publication(root, file))
         .filter_map(|file| Some((inside(root, &file.path)?, file)))
-        .filter(|(path, file)| named::automatic_path(root, &git, path, file))
+        .filter(|(path, file)| named::recorded_by_itself(root, &git, path, file))
         .filter(|(path, file)| {
             path != super::review::SPACE_SETTINGS
                 || settings
@@ -553,7 +561,8 @@ impl Prepared {
         // whatever she staged; and when it cannot either, the next version brings the index along.
         if !feed.is_empty() && lock.install().is_err() {
             drop(lock);
-            let _ = update_index(git, &git.dir().join("index"), &feed, false);
+            update_index(git, &git.dir().join("index"), &feed, false)
+                .noted("versions", "index-not-updated");
         }
         Some(self.id)
     }
@@ -766,6 +775,10 @@ fn commit(
     if let Some(marker) = marker {
         args.extend(["-m", marker]);
     }
+    let device = crate::store::cloud::trailer(git.root(), None);
+    if let Some(device) = &device {
+        args.extend(["-m", device]);
+    }
     let writing = Writing {
         identity: Some(&who),
         date,
@@ -859,6 +872,23 @@ fn directory_conflict<T>(staged: &BTreeMap<Vec<u8>, T>, path: &[u8]) -> bool {
 
 /// How many times the index is put in place before the failure is reported.
 const INSTALL_TRIES: usize = 3;
+
+/// How long a version the author asked for waits for the one being kept, and how often it looks.
+const PATIENCE: std::time::Duration = std::time::Duration::from_secs(5);
+const LOOK_AGAIN: std::time::Duration = std::time::Duration::from_millis(20);
+
+/// Takes the lock when whoever has it lets go. An automatic version gives way instead and is kept
+/// after the next pause, but what the author asked for has no next time.
+fn in_turn(mut take: impl FnMut() -> Option<IndexLock>) -> Option<IndexLock> {
+    let until = std::time::Instant::now() + PATIENCE;
+    loop {
+        let taken = take();
+        if taken.is_some() || std::time::Instant::now() >= until {
+            return taken;
+        }
+        std::thread::sleep(LOOK_AGAIN);
+    }
+}
 
 struct IndexLock {
     path: PathBuf,
@@ -2116,6 +2146,51 @@ mod tests {
         fs::remove_file(space.file(".git/index.lock"))?;
         assert!(record(&space.0, &[space.file("part.md")]).is_recorded());
         assert_git(&space, &["diff", "--cached", "--name-only"], "");
+        Ok(())
+    }
+
+    /// Runs what the author asks for while another version, kept for 300 ms, holds the lock.
+    fn asked_meanwhile<T>(
+        space: &Space,
+        ask: impl FnOnce() -> Option<T>,
+    ) -> Result<bool, Box<dyn std::error::Error>> {
+        let lock = space.file(".git/index.lock");
+        fs::write(&lock, "Owned by another version")?;
+        let other = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            fs::remove_file(lock)
+        });
+        let kept = ask().is_some();
+        other.join().map_err(|_| "the other version panicked")??;
+        Ok(kept)
+    }
+
+    /// An automatic version gives way to the one being kept; what the author asked for waits for it.
+    #[test]
+    fn what_the_author_asks_for_waits_for_the_version_being_kept() -> Tested {
+        let space = space_with_a_close("index-lock-waits")?;
+        space.write("work/part.md", "Saved bytes.")?;
+        let work = crate::store::Directory::open(&space.file("work"))?;
+        let part = Path::new("part.md");
+        let (subject, date) = ("Before a change", "2027-01-09T10:00:00Z");
+        let files = [(part.to_path_buf(), b"Saved bytes.".to_vec())];
+        let saved = [SavedFile::new(
+            &space.file("work/part.md"),
+            files[0].1.clone(),
+        )];
+        let root = &space.0;
+        assert!(asked_meanwhile(&space, || {
+            super::record_with(root, &work, part, subject, date, None)
+        })?);
+        assert!(asked_meanwhile(&space, || {
+            super::record_files(root, &work, &files, (subject, date), None)
+        })?);
+        assert!(asked_meanwhile(&space, || {
+            super::record_close(root, &work, subject, "part.md", "close-1", date, &[part])
+        })?);
+        assert!(asked_meanwhile(&space, || {
+            super::record_snapshot(root, subject, "one", date, &["work/"], &saved)
+        })?);
         Ok(())
     }
 

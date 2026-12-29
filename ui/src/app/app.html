@@ -1,6 +1,8 @@
 @if (connections.screen()) { <vv-connections /> }
 @if (migration.open()) { <vv-bring-in /> }
 <vv-unsaved-dialog />
+<vv-toast [text]="standIn.notice()" />
+<vv-book-host />
 <vv-text-menu [work]="openWork()" (createRoot)="createRoot($event)" />
 <div class="app-screen" [attr.inert]="connections.screen() || migration.open() ? '' : null">
   @switch (screen()) {

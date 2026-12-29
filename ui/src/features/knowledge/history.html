@@ -1,0 +1,29 @@
+      @if (told().past.length) {
+        <section>
+          <h3>{{ copy.soFar }}</h3>
+          @for (one of told().past; track $index) {
+            <div class="item">
+              @if (one.at !== null) {<button type="button" class="link part" (click)="part.emit(one.at)">{{ one.part }}</button>} @else {<b>{{ one.part }}</b>}
+              <span><b>{{ one.says }}</b>@if (one.draft) { · {{ copy.draft }}}
+                @if (one.sentence) {
+                  <q>{{ one.sentence }}</q>
+                } @else if (one.at !== null) {
+                  <button type="button" class="link" (click)="part.emit(one.at)">{{ copy.noSentence }}</button>
+                }
+              </span>
+            </div>
+          }
+        </section>
+      }
+      @if (told().coming.length) {
+        <section>
+          <h3>{{ open() ? copy.open : copy.coming }}</h3>
+          @for (one of told().coming; track one.who) {
+            <div class="item">
+              <span class="part">{{ one.part }}</span>
+              <span><b>{{ one.says }}</b><button type="button" class="link" (click)="choose.emit(one.who)">{{ one.action }}</button></span>
+            </div>
+          }
+        </section>
+      }
+    

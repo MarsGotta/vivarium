@@ -5,7 +5,7 @@
     <h2 class="day">{{ heading() }}</h2>
     @if (v.todayPart || v.season) {
       <div class="dw-hero" [class.single]="!v.todayPart || !v.season">
-        <vv-where-next [part]="v.todayPart" />
+        <vv-where-next [part]="v.todayPart" [together]="v.together" />
         <vv-where-season [view]="v" [heading]="seasonHeading()" [unit]="unit()" />
       </div>
     }
@@ -14,8 +14,8 @@
     }
     @if (halves().any) {
       <div class="dw-grid" [class.single]="!halves().both">
-        <vv-where-since [view]="v" />
-        <vv-where-pending [view]="v" />
+        <vv-where-since [view]="v" [unit]="unit()" />
+        <vv-where-pending [view]="v" [early]="found.early()" />
       </div>
     }
     <vv-doc-notes [notes]="v.notes" />

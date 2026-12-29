@@ -13,6 +13,7 @@ import { BranchesPage, PhoneBranches } from '../src/screens/Branches';
 import { useNames } from '../src/screens/ConflictSheet';
 import { Cuaderno } from '../src/screens/Cuaderno';
 import { Library } from '../src/screens/Library';
+import { Welcome } from '../src/screens/Welcome';
 import { PhoneRoots, RootsPage } from '../src/screens/Roots';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 import status from './payloads/space-status.json';
@@ -28,7 +29,7 @@ jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: null, r
 jest.mock('../src/lib/hub-context', () => ({ useHub: () => ({ mac: null, state: { kind: 'none' } }) }));
 jest.mock('../src/screens/PairingSheet', () => ({ PairingSheet: () => null }));
 jest.mock('../src/lib/use-sync', () => ({ useSync: () => ({ state: { conflicts: [] }, running: false, progress: null }) }));
-jest.mock('expo-router', () => ({ Redirect: ({ href }: { href: string }) => `to ${href}`, useFocusEffect: () => undefined, useGlobalSearchParams: () => ({}), router: { navigate: jest.fn(), push: jest.fn() } }));
+jest.mock('expo-router', () => ({ Redirect: ({ href }: { href: string }) => `to ${href}`, useFocusEffect: () => undefined, useGlobalSearchParams: () => ({}), useSegments: () => [], router: { navigate: jest.fn(), push: jest.fn() } }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: () => ({ width: mockWidth, height: 852, scale: 3, fontScale: 1 }),
@@ -164,6 +165,14 @@ describe('a space that could not be read', () => {
       expect(said).not.toContain(library.noTrees.title);
     });
   }
+});
+
+describe('the welcome’s words', () => {
+  it.each([393, 1180])('says the motto and «Cómo hablamos aquí» as the boards write them, at %i points', (width) => {
+    mockWidth = width;
+    const said = words(shown(Welcome));
+    for (const line of ['Donde crece lo que escribes', 'Tu obra entera, con todo lo que la sostiene.', 'Cada trozo que escribes: un capítulo, un tema, un poema.', 'Lo que sabes de ella: personas, lugares, ideas, fuentes.', 'El tipo de obra, y cómo la nombras.']) expect(said).toContain(line);
+  });
 });
 
 describe('where the app opens', () => {

@@ -165,8 +165,8 @@ fn nothing_vanishes_in_the_novel_form_and_what_has_no_type_is_a_group_or_a_text(
         .find(|node| node.id.ends_with("odd.md"))
         .ok_or("no odd")?;
     assert_eq!(odd.label, "poem");
-    // The novel form publishes nothing part by part.
-    assert!(view.nodes.iter().all(|node| !node.publishable));
+    // E154 · P27: in the novel form each text is approved, and nothing is published on its own.
+    assert!(!view.installments);
     Ok(())
 }
 

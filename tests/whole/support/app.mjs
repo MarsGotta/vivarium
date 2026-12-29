@@ -114,6 +114,12 @@ export async function launchApp(folder, { appearance, env: extra = {}, sandbox }
     VIVARIUM_DEBUG_WINDOW: 'offscreen',
     // What a test eliminates goes to a folder of its own, never to the Trash of whoever runs it.
     VIVARIUM_DEBUG_TRASH: path.join(home, 'trash'),
+    // And what goes wrong in a test is recorded in a folder of its own, never with the record of the installed app.
+    VIVARIUM_DEBUG_LOG_DIR: path.join(home, 'logs'),
+    // GitHub is asked for a code as soon as she brings a space: here it is one of this computer that never answers, unless the test has
+    // its own (support/fake-github.mjs). No test reaches the network nor writes in the Keychain.
+    VIVARIUM_DEBUG_GITHUB: 'http://127.0.0.1:9',
+    VIVARIUM_DEBUG_GITHUB_REPOS: path.join(home, 'github'),
   };
   delete env.VIVARIUM_DEBUG_APPEARANCE;
   if (appearance) env.VIVARIUM_DEBUG_APPEARANCE = appearance;

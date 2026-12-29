@@ -42,6 +42,9 @@ const PROPOSE_PRESENCE: &str = "propose_presence";
 struct ReadBranch {
     /// The branch's identifier, as `list_branches` gives it.
     branch: String,
+    /// "list" for the versions kept of the part, with their days and names, or one of their ids
+    /// to read what it said. Leave it out for the text as it is now.
+    version: Option<String>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -82,12 +85,12 @@ pub(super) fn all(review: bool) -> Option<Vec<Tool>> {
     let mut tools = vec![
         read_tool(
             LIST_BRANCHES,
-            "Use this to find the parts of the work and their identifiers. Gives the branches in tree order, each with its title, type, status, words, the day last saved, whether it is published and the branch that holds its plan. Takes no arguments.",
+            "Use this to find the parts of the work and their identifiers. Gives the branches in tree order, each with its title, type, status, words, the day last saved, whether it is published (or approved, where the work comes out together) and the branch that holds its plan. Takes no arguments.",
             empty_schema(),
         ),
         read_tool(
             READ_BRANCH,
-            "Use this to read the text of a part. Gives the saved prose of one branch, or the passage the author selected. Takes the branch identifier from list_branches.",
+            "Use this to read the text of a part. Gives the saved prose of one branch, or the passage the author selected. Takes the branch identifier from list_branches. With version, what the part said before.",
             schema::<ReadBranch>()?,
         ),
         read_tool(
@@ -108,34 +111,51 @@ pub(super) fn all(review: bool) -> Option<Vec<Tool>> {
     Some(tools)
 }
 
+/// The reads of a review, the thread, and the one thing a discussion may write: its reply.
 pub(super) fn discussion_tools() -> Option<Vec<Tool>> {
-    Some(vec![
-        read_tool(READ_THREAD, "Read the selected comment, its quote, and every message. Takes no arguments.", empty_schema()),
-        read_tool(READ_ROOT, "Read a root of the open work by the id given in the thread.", schema::<ReadRoot>()?),
-        Tool::new(REPLY, "Answer the selected thread. The optional proposal replaces only its quoted text when the author accepts it.",
-            schema::<super::review::Answer>()?)
-            .with_annotations(ToolAnnotations::new().read_only(false).destructive(false)),
-    ])
+    let mut tools = all(true)?;
+    tools.retain(|tool| !matches!(tool.name.as_ref(), PROPOSE_COMMENT | BEGIN_LENS));
+    tools.push(read_tool(
+        READ_THREAD,
+        "Read the comment being discussed: its quote, the whole paragraphs it is in with those around them, and every message. Takes no arguments.",
+        empty_schema(),
+    ));
+    tools.push(
+        Tool::new(
+            REPLY,
+            "Answer the selected thread. The optional proposal replaces only its quoted text when the author accepts it.",
+            schema::<super::review::Answer>()?,
+        )
+        .with_annotations(ToolAnnotations::new().read_only(false).destructive(false)),
+    );
+    Some(tools)
 }
 
+/// What a discussion answers itself: none for a read, which is answered as in any other run.
 fn discuss(
     server: &Vivarium,
     thread: &Discussion,
     name: &str,
-    arguments: JsonObject,
-) -> CallToolResult {
-    match name {
-        READ_THREAD if arguments.is_empty() => answer(thread.read()),
-        READ_ROOT => read_root(server, arguments),
+    arguments: &JsonObject,
+) -> Option<CallToolResult> {
+    Some(match name {
+        READ_THREAD if arguments.is_empty() => {
+            let (Some(work), Some(scope)) = (server.work_dir(), server.scope.as_ref()) else {
+                return Some(refused("no work is open"));
+            };
+            let verse = crate::tree::is_verse(work.path(), &scope.branch);
+            answer(thread.read(work, &scope.branch, verse))
+        }
         REPLY => {
-            if parse(arguments).is_ok_and(|reply| thread.answer(reply)) {
+            if parse(arguments.clone()).is_ok_and(|reply| thread.answer(reply)) {
                 answer("reply recorded")
             } else {
                 refused("read the thread and send one reply with text and an optional proposal")
             }
         }
-        _ => refused("that tool is not available in a discussion"),
-    }
+        PROPOSE_COMMENT | BEGIN_LENS => refused("that tool is not available in a discussion"),
+        _ => return None,
+    })
 }
 
 pub(super) fn for_chat(drafting: bool, prepare: bool) -> Option<Vec<Tool>> {
@@ -146,7 +166,6 @@ pub(super) fn for_chat(drafting: bool, prepare: bool) -> Option<Vec<Tool>> {
     tools.extend(skill_tools::definitions()?);
     tools.extend(agent_tools::definitions()?);
     if drafting {
-        tools.push(chat::outline_tool());
         tools.push(draft::definition()?);
     } else {
         tools.extend(chat::definitions()?);
@@ -180,7 +199,7 @@ fn context_tools() -> Option<[Tool; 4]> {
         ),
         read_tool(
             READ_ROOT,
-            "Use this to read all the work keeps about one root: its fields and its text, as saved Markdown. Takes its id from list_roots.",
+            "Use this to read all the work keeps about one root: its properties by name and kind, its connections, who knows it, and its text as saved Markdown. With a part open it tells what holds there and says from which part anything changes. Takes its id from list_roots.",
             schema::<ReadRoot>()?,
         ),
         graph_tools::definition()?,
@@ -234,7 +253,7 @@ pub(super) fn for_lessons() -> Option<Vec<Tool>> {
     Some(vec![
         read_tool(
             READ_REJECTIONS,
-            "What the author rejected or corrected, by label: for each, the passage a suggestion was about, what was suggested and, when she gave them, her reason and the words she kept instead. Takes no arguments.",
+            "What the author rejected or corrected, by label: for each, the passage a suggestion was about, what was suggested and, when she gave them, her reason and the words she kept instead; and the rules she has, has waiting or declined. Takes no arguments.",
             empty_schema(),
         ),
         Tool::new(
@@ -248,12 +267,14 @@ pub(super) fn for_lessons() -> Option<Vec<Tool>> {
 
 fn call_lessons(
     scope: &super::lessons::Scope,
+    work: &crate::store::Directory,
     name: &str,
     arguments: JsonObject,
 ) -> CallToolResult {
     match name {
         READ_REJECTIONS if arguments.is_empty() => {
-            answer(serde_json::json!({ "labels": scope.groups }).to_string())
+            let known = crate::engine::known_rules(work);
+            answer(serde_json::json!({ "labels": scope.groups, "rules": known }).to_string())
         }
         PROPOSE_PREFERENCE => match parse::<super::lessons::Preference>(arguments) {
             Ok(asked) if scope.accepts(&asked) => match (scope.write)(asked) {
@@ -296,6 +317,11 @@ pub(super) fn for_close() -> Option<Vec<Tool>> {
         "Use this once for each character that moves something in the part being closed: the character, the arc it moves if any, and one sentence in Spanish, for the author to accept or edit. Call read_character_functions first.",
         schema::<super::close::FunctionProposal>()?,
     ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
+    tools.push(Tool::new(
+        "propose_discovery",
+        "Use this when the part being closed shows someone coming to know or suspect something a root keeps: the root, who, whether they know it or only suspect it, and the passage that shows it, for the author to accept. Call read_knowledge first.",
+        schema::<super::close::DiscoveryProposal>()?,
+    ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
     tools.push(read_tool(
         "read_practice_guide",
         "Use this to know what the author is practising: reads their practice guide. Takes no arguments.",
@@ -306,7 +332,16 @@ pub(super) fn for_close() -> Option<Vec<Tool>> {
         "Use this when the part shows something about what the practice guide asks: it proposes one dated entry for the author's practice log, a short note in Spanish, for them to decide.",
         schema::<super::close::PracticeProposal>()?,
     ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
+    tools.push(withdrawing()?);
     Some(tools)
+}
+
+fn withdrawing() -> Option<Tool> {
+    Some(Tool::new(
+        "withdraw_proposal",
+        "Use this when you see that a proposal you made in this run was wrong: it takes it back, by the id it was answered with, before the author sees it. Then propose it again as it should be.",
+        schema::<super::close::Withdrawal>()?,
+    ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)))
 }
 
 /// The tools of a propagation: everything a run reads, and one proposal tool for one place.
@@ -322,6 +357,7 @@ pub(super) fn for_propagation() -> Option<Vec<Tool>> {
         "Use this once for each sentence that still tells a replaced version: path is the place's id, the quote is the exact saved sentence, and the replacement tells the new version with no retired phrase. The author decides each one.",
         schema::<super::close::Change>()?,
     ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
+    tools.push(withdrawing()?);
     Some(tools)
 }
 
@@ -372,13 +408,21 @@ pub(super) fn empty_schema() -> Arc<JsonObject> {
 }
 
 /// What the tool called `name` answers with.
-pub(super) fn call(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolResult {
+pub(super) fn call(server: &Vivarium, name: &str, mut arguments: JsonObject) -> CallToolResult {
+    match super::named::resolve(server, name, &mut arguments) {
+        Ok(()) => super::named::hinted(dispatch(server, name, arguments)),
+        Err(which) => refused(which),
+    }
+}
+
+fn dispatch(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolResult {
     if let Some(thread) = server
         .scope
         .as_ref()
         .and_then(|scope| scope.discussion.as_ref())
+        && let Some(said) = discuss(server, thread, name, &arguments)
     {
-        return discuss(server, thread, name, arguments);
+        return said;
     }
     if server.migration.is_some() {
         return call_migration(server, name, arguments);
@@ -394,7 +438,7 @@ pub(super) fn call(server: &Vivarium, name: &str, arguments: JsonObject) -> Call
         return propose_attribution(scope, arguments);
     }
     if let Some(scope) = &server.lessons {
-        return call_lessons(scope, name, arguments);
+        return call_lessons(scope, server.directory(), name, arguments);
     }
     if let Some(scope) = server
         .presence
@@ -566,8 +610,10 @@ fn call_close_plan(server: &Vivarium, name: &str, arguments: JsonObject) -> Call
         "propose_plan" => propose_plan(server, arguments),
         "propose_decision" => propose_decision(server, arguments),
         "propose_function" => propose_function(server, arguments),
+        "propose_discovery" => propose_discovery(server, arguments),
         "read_practice_guide" => read_practice_guide(server),
         "propose_practice_entry" => propose_practice_entry(server, arguments),
+        "withdraw_proposal" => withdraw_proposal(server, arguments),
         other => refused(format!("there is no tool called {other}")),
     }
 }
@@ -657,6 +703,34 @@ fn propose_function(server: &Vivarium, arguments: JsonObject) -> CallToolResult 
     }
 }
 
+fn propose_discovery(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
+    let (Some(scope), Some(work), Ok(change)) = (
+        &server.close,
+        server.work_dir(),
+        parse::<super::close::DiscoveryProposal>(arguments),
+    ) else {
+        return refused("propose_discovery needs an active close, a root, who and a quote");
+    };
+    match (scope.discovery)(work, change) {
+        Ok(id) => answer(serde_json::json!({ "id": id, "status": "pending" }).to_string()),
+        Err(error) => refused(error.to_string()),
+    }
+}
+
+fn withdraw_proposal(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
+    let (Some(scope), Some(work), Ok(asked)) = (
+        &server.close,
+        server.work_dir(),
+        parse::<super::close::Withdrawal>(arguments),
+    ) else {
+        return refused("withdraw_proposal takes the id a proposal was answered with");
+    };
+    match (scope.withdraw)(work, asked) {
+        Ok(id) => answer(serde_json::json!({ "id": id, "status": "withdrawn" }).to_string()),
+        Err(error) => refused(error.to_string()),
+    }
+}
+
 fn propose_practice_entry(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
     let (Some(Some((_, write))), Some(work), Ok(change)) = (
         server.close.as_ref().map(|scope| scope.practice.as_ref()),
@@ -700,11 +774,15 @@ fn list_branches(server: &Vivarium) -> CallToolResult {
 
 fn read_branch(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
     let Ok(asked) = parse::<ReadBranch>(arguments) else {
-        return refused("read_branch takes the identifier of a branch, and nothing else");
+        return refused("read_branch takes the identifier of a branch and optionally a version");
     };
     let Some(work) = server.work_dir() else {
         return refused("no work is open");
     };
+    // An earlier version is never the part as it is, so it does not count as having read it.
+    if let Some(version) = asked.version.as_deref() {
+        return super::version_reads::read(server, work, &asked.branch, version);
+    }
     // A save moves the file aside for the time it takes to read it: a read that meets that moment is
     // tried once more before it is refused.
     let read = readable_source(server, work, &asked.branch).or_else(|_| {
@@ -737,9 +815,12 @@ fn readable_source(
     branch: &str,
 ) -> Result<String, CallToolResult> {
     if !can_read(server, work, branch) {
-        return Err(refused(format!(
-            "there is no branch called {branch} in this work"
-        )));
+        return Err(refused(match server.branch_file(work, branch) {
+            Some(_) => format!(
+                "the branch cannot be read in this run, which reads what it is about and what is already published: {branch}"
+            ),
+            None => format!("there is no branch called {branch} in this work"),
+        }));
     }
     branch_source(work, branch)
         .map_err(|error| refused(format!("the branch cannot be read: {error}")))
@@ -781,7 +862,7 @@ pub(super) fn can_read(server: &Vivarium, work: &crate::store::Directory, branch
         || {
             tree::scan_open(work, &server.kit)
                 .iter()
-                .any(|node| node.id == branch && node.published())
+                .any(|node| node.id == branch && node.firm)
         },
     )
 }
@@ -789,7 +870,7 @@ pub(super) fn can_read(server: &Vivarium, work: &crate::store::Directory, branch
 /// `can_read` for a branch of a tree already read, so that looking through a whole work does not
 /// read it once more for each of its branches.
 pub(super) fn can_read_node(server: &Vivarium, node: &tree::Node) -> bool {
-    can_read_if(server, &node.id, || true, || node.published())
+    can_read_if(server, &node.id, || true, || node.firm)
 }
 
 fn can_read_if(
@@ -810,7 +891,8 @@ fn can_read_if(
             && scope.plan.as_ref().is_none_or(|(plan, _)| plan != branch)
             && !scope.readable.iter().any(|readable| readable == branch)
     }) {
-        return false;
+        // What is published stands: a close and a propagation look it up instead of remembering it.
+        return published();
     }
     if server
         .scope
@@ -819,11 +901,7 @@ fn can_read_if(
     {
         return exists();
     }
-    server
-        .scope
-        .as_ref()
-        .is_some_and(|scope| scope.discussion.is_none())
-        && published()
+    server.scope.is_some() && published()
 }
 
 fn branch_source(work: &crate::store::Directory, branch: &str) -> std::io::Result<String> {
@@ -874,29 +952,28 @@ fn read_root(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
     let Ok(asked) = parse::<ReadRoot>(arguments) else {
         return refused("read_root takes a root id");
     };
-    if let Some(thread) = server
-        .scope
-        .as_ref()
-        .and_then(|scope| scope.discussion.as_ref())
-        && thread.comment.root.as_deref() != Some(asked.root.as_str())
-    {
-        return refused("that root is not part of this discussion");
-    }
-    match server
-        .work_dir()
-        .and_then(|work| roots::agent_root(work, &asked.root))
-    {
-        Some(source) if roots::withheld(&source) => refused(format!(
-            "the author set {} to never go to the team, so it is not read",
-            asked.root
-        )),
-        Some(source) => {
-            server.note_file(&asked.root, &source);
-            server
-                .note([vivarium_core::field(split(&source).front, "title").unwrap_or(asked.root)]);
-            answer(roots::for_the_model(&source))
+    let unread = || refused("that root cannot be read in this work");
+    let Some(work) = server.work_dir() else {
+        return unread();
+    };
+    match roots::agent_read(work, &asked.root) {
+        Some((_, source))
+            if roots::withheld(&source) || roots::kept_from_team(work, &asked.root) =>
+        {
+            refused(format!(
+                "the author set {} to never go to the team, so it is not read",
+                asked.root
+            ))
         }
-        None => refused("that root cannot be read in this work"),
+        Some((id, source)) => {
+            server.note_file(&asked.root, &source);
+            let title = vivarium_core::field(split(&source).front, "title");
+            server.note([title.unwrap_or_else(|| asked.root.clone())]);
+            let told = roots::for_the_model(&roots::for_the_team(work, &id, &source));
+            let at = super::story::run_branch(server);
+            answer(roots::Pages::read(work, &server.kit, at).page(&id, &told))
+        }
+        None => unread(),
     }
 }
 
@@ -1217,6 +1294,19 @@ pub(super) fn parse<T: for<'de> Deserialize<'de>>(
 /// film reads as a word between brackets («[imagen: Nora en la ventana]») wherever it is, in a root's
 /// header or on a line of a body, even inside a JSON string. Media are never sent to a model, only what
 /// the author wrote beside them.
+/// What holds where the run is working; a run on no branch reads every value.
+pub(super) fn at_run_branch(
+    server: &Vivarium,
+    work: &crate::store::Directory,
+    id: &str,
+    file: &str,
+) -> String {
+    match super::story::run_branch(server) {
+        Some(branch) => roots::as_of(work, &server.kit, id, file, &branch),
+        None => file.to_owned(),
+    }
+}
+
 pub(super) fn answer(text: impl Into<String>) -> CallToolResult {
     let text = roots::words_in_an_answer(&text.into());
     CallToolResult::success(vec![ContentBlock::text(text)])
@@ -1284,6 +1374,45 @@ mod tests {
         assert_ne!(proposal, Some(true), "propose_comment is not a read");
     }
 
+    const REVIEW_TOOLS: &[&str] = &[
+        LIST_BRANCHES,
+        READ_BRANCH,
+        READ_WHERE_WE_ARE,
+        story::READ_STORY_STATE,
+        LIST_ROOTS,
+        READ_ROOT,
+        graph_tools::QUERY_GRAPH,
+        search_tools::SEARCH_WORK,
+        story::READ_VOICE,
+        "read_work_document",
+        "read_knowledge",
+        "read_decisions",
+        "read_notebook",
+        "read_craft_metrics",
+        "read_timeline",
+        "read_tree",
+        "read_discoveries",
+        "read_comments",
+        "read_marks",
+        "list_scenes",
+        "read_scene",
+        "read_style",
+        "read_preferences",
+        "search_canon",
+        "read_canon",
+        "read_scene_checks",
+        "read_task_context",
+        "read_character_functions",
+        "read_setups",
+        skill_tools::LIST_SKILLS,
+        skill_tools::READ_SKILL,
+        agent_tools::READ_MEMORY,
+        agent_tools::SEARCH_MEMORY,
+        agent_tools::SEARCH_CONVERSATIONS,
+        BEGIN_LENS,
+        PROPOSE_COMMENT,
+    ];
+
     #[test]
     fn review_4_adds_read_only_roots_and_lens_progress() {
         let tools = all(true).unwrap_or_default();
@@ -1291,43 +1420,7 @@ mod tests {
             .iter()
             .map(|tool| tool.name.as_ref())
             .collect::<Vec<_>>();
-        assert_eq!(
-            names,
-            [
-                LIST_BRANCHES,
-                READ_BRANCH,
-                READ_WHERE_WE_ARE,
-                story::READ_STORY_STATE,
-                LIST_ROOTS,
-                READ_ROOT,
-                graph_tools::QUERY_GRAPH,
-                search_tools::SEARCH_WORK,
-                story::READ_VOICE,
-                "read_work_document",
-                "read_knowledge",
-                "read_decisions",
-                "read_notebook",
-                "read_craft_metrics",
-                "read_timeline",
-                "list_scenes",
-                "read_scene",
-                "read_style",
-                "read_preferences",
-                "search_canon",
-                "read_canon",
-                "read_scene_checks",
-                "read_task_context",
-                "read_character_functions",
-                "read_setups",
-                skill_tools::LIST_SKILLS,
-                skill_tools::READ_SKILL,
-                agent_tools::READ_MEMORY,
-                agent_tools::SEARCH_MEMORY,
-                agent_tools::SEARCH_CONVERSATIONS,
-                BEGIN_LENS,
-                PROPOSE_COMMENT
-            ]
-        );
+        assert_eq!(names, REVIEW_TOOLS);
         for tool in &tools[3..tools.len() - 2] {
             assert_eq!(
                 tool.annotations
@@ -1336,6 +1429,14 @@ mod tests {
                 Some(true)
             );
         }
+    }
+
+    /// E165: no read offered to the team speaks of dialogue.
+    #[test]
+    fn e165_no_tool_speaks_of_dialogue() {
+        let tools = all(true).unwrap_or_default();
+        let said = serde_json::to_string(&tools).unwrap_or_default();
+        assert!(!said.to_lowercase().contains("dialogue"), "{said}");
     }
 
     /// agent-run-layer-2: the runs that get the fixed layer get the reads it speaks of, and only reads.
@@ -1372,17 +1473,36 @@ mod tests {
     }
 
     #[test]
-    fn a_propagation_and_a_discussion_get_no_fixed_layer_and_so_no_reads_of_it() {
-        for (run, list) in [
-            ("propagation", for_propagation()),
-            ("discussion", discussion_tools()),
-        ] {
+    fn a_propagation_gets_no_fixed_layer_and_so_no_reads_of_it() {
+        assert!(
+            !for_propagation()
+                .unwrap_or_default()
+                .iter()
+                .any(|tool| agent_tools::handles(&tool.name))
+        );
+    }
+
+    #[test]
+    fn a_discussion_reads_what_a_review_reads_and_writes_only_its_reply() {
+        let discussion = discussion_tools().unwrap_or_default();
+        let review = all(true).unwrap_or_default();
+        let writes = |tool: &&Tool| {
+            tool.annotations
+                .as_ref()
+                .and_then(|notes| notes.read_only_hint)
+                != Some(true)
+        };
+        let written: Vec<_> = discussion
+            .iter()
+            .filter(writes)
+            .map(|tool| tool.name.as_ref())
+            .collect();
+        assert_eq!(written, [REPLY]);
+        for tool in review.iter().filter(|tool| !writes(tool)) {
             assert!(
-                !list
-                    .unwrap_or_default()
-                    .iter()
-                    .any(|tool| agent_tools::handles(&tool.name)),
-                "{run}"
+                discussion.iter().any(|one| one.name == tool.name),
+                "{}",
+                tool.name
             );
         }
     }

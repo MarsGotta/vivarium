@@ -86,7 +86,7 @@ fn no_edit_leaves_every_byte_of_real_prose_as_it_was() {
 /// Types an "x" at the end of the first text the block holds. Whether there was one.
 fn type_x(node: &mut RichNode) -> bool {
     match node {
-        RichNode::Paragraph(text) => append(text),
+        RichNode::Paragraph(text) | RichNode::Verse(text) => append(text),
         RichNode::Heading { text, .. } => append(text),
         RichNode::List(list) => list
             .items

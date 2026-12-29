@@ -5,7 +5,7 @@ import path from 'node:path';
 import { git, makeSpace } from './space.mjs';
 import { eventually, page } from './ui.mjs';
 
-export const VERSIONS_BODY = 'Esta carpeta aún no guarda versiones. Vivarium creará un repositorio git dentro para poder volver atrás. No sube nada a internet.';
+export const VERSIONS_BODY = 'Esta carpeta aún no guarda versiones. Con ellas puedes volver atrás. Nada se sube hasta que conectes tu copia.';
 export const GUIDE = 'practice/narrative-guide.md';
 
 /** A prepared space with no repository, so the library has something to ask. */

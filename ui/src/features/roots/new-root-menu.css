@@ -1,0 +1,15 @@
+:host ki-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.vv-mi-key {
+  margin-left: auto;
+  color: var(--vv-ink-3);
+}
+
+.vv-mi:focus-visible {
+  outline: none;
+  background: var(--vv-moss-tint);
+  color: var(--vv-moss-ink);
+}

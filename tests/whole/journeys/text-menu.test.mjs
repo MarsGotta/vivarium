@@ -126,7 +126,7 @@ test('text-menu-8 · «Consultar» opens the Mac\'s dictionary with the selected
   await pressInCard(browser, 'Abrir en Diccionario');
   await eventually(requests, (lines) => lines.length > 0);
   assert.match(JSON.stringify(requests()), /url.*dict:\/\/farol/);
-  assert.equal(await readCard(browser), null);
+  await eventually(() => readCard(browser), (card) => card === null, { message: 'the card closed' });
 });
 
 test('text-menu-9 · a word the dictionary does not have can be looked for in the web or made a root', async (t) => {

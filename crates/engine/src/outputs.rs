@@ -7,10 +7,13 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use serde_json::{Map, Value};
 use ts_rs::TS;
-use vivarium_core::{Document, OutputBlock, html_output, pdf_output};
+use vivarium_core::{Document, GoesOut, OutputBlock, Pictures, html_output_with, pdf_output_with};
 
 use crate::error::EngineError;
-use crate::store::{self, Store};
+use crate::store::{self, Directory, Store};
+
+mod gif;
+pub(crate) mod pictures;
 
 /// One of the two files a part is saved as.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -32,10 +35,10 @@ impl OutputFormat {
         }
     }
 
-    fn bytes(self, blocks: &[OutputBlock]) -> Vec<u8> {
+    fn bytes(self, blocks: &[OutputBlock], pictures: &Pictures) -> Vec<u8> {
         match self {
-            Self::Html => html_output(blocks).into_bytes(),
-            Self::Pdf => pdf_output(blocks),
+            Self::Html => html_output_with(blocks, pictures).into_bytes(),
+            Self::Pdf => pdf_output_with(blocks, pictures),
         }
     }
 }
@@ -53,6 +56,8 @@ pub struct OutputsReceipt {
     pub failed: Vec<OutputFormat>,
     /// Whether the decision log holds the entry for them.
     pub recorded: bool,
+    /// The pictures the text shows that the files could not take.
+    pub pictures_left: u32,
 }
 
 const KEY: &str = "outputs";
@@ -124,26 +129,44 @@ pub(crate) fn stem(branch_id: &str) -> Result<String, EngineError> {
     Ok(id.strip_suffix(".md").unwrap_or(id).replace('/', "-"))
 }
 
+/// What became of the two files of a part.
+pub(crate) struct Written {
+    pub(crate) files: Vec<String>,
+    /// The ones that could not be written.
+    pub(crate) failed: Vec<OutputFormat>,
+    pub(crate) pictures_left: u32,
+}
+
 /// Writes the HTML and the PDF of the saved text `source` into `folder`, each on its own, replacing the ones an earlier run left
 /// there. Returns the names written and the files that could not be: one that fails never takes the other with it.
 pub(crate) fn write(
     store: &Store,
+    work: &Path,
     folder: &Path,
     branch_id: &str,
     source: String,
-) -> Result<(Vec<String>, Vec<OutputFormat>), EngineError> {
-    let blocks = Document::parse(source).output_blocks();
+    release: GoesOut,
+) -> Result<Written, EngineError> {
+    let mut blocks = Document::parse(source).output_blocks_of(release);
+    // Where a quote came from is the author's record: it does not go out with the part.
+    vivarium_core::take_sources(&mut blocks);
+    pictures::place(branch_id, &mut blocks);
+    let held = pictures::load(&Directory::open(work)?, blocks.iter(), &|| false);
     let stem = stem(branch_id)?;
     let mut names = Vec::new();
     let mut failed = Vec::new();
     for format in OutputFormat::ALL {
         let name = format!("{stem}.{}", format.extension());
-        match write_one(store, &folder.join(&name), &format.bytes(&blocks)) {
+        match write_one(store, &folder.join(&name), &format.bytes(&blocks, &held)) {
             Ok(()) => names.push(name),
             Err(_) => failed.push(format),
         }
     }
-    Ok((names, failed))
+    Ok(Written {
+        files: names,
+        failed,
+        pictures_left: pictures::left_out(blocks.iter(), &held),
+    })
 }
 
 /// Writes one output, never over a file Vivarium did not make.
@@ -169,7 +192,7 @@ pub(crate) fn shown(folder: &Path, branch_id: &str) -> Result<PathBuf, EngineErr
 }
 
 /// Whether a file is an output an earlier run left: only those are replaced, never a file the author keeps by that name.
-fn left_by_vivarium(held: &[u8]) -> bool {
+pub(crate) fn left_by_vivarium(held: &[u8]) -> bool {
     const HTML: &[u8] =
         b"<!DOCTYPE html>\n<html lang=\"es\">\n<head><meta charset=\"utf-8\"></head>\n<body>\n";
     const PDF: &[u8] = b"%PDF-1.4\n1 0 obj";

@@ -15,7 +15,7 @@ use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
 use super::claude::ResetAt;
-use super::{Vivarium, claude, context};
+use super::{Ran, Vivarium, claude, context};
 use crate::comments::CommentRange;
 use crate::engine::EngineEvent;
 use crate::kit::ReviewCriterion;
@@ -27,7 +27,8 @@ use crate::settings::Model;
 use crate::settings::Task;
 use crate::store::ReviewIntegrity;
 
-const DEADLINE: Duration = Duration::from_secs(900);
+/// The longest a run lasts, whatever it says it is doing. A silent one ends sooner, where it is read.
+const LONGEST: Duration = Duration::from_secs(3600);
 
 /// Rings each time an editorial run's thread ends, for what waits until no run is active.
 static ENDED: (Mutex<u64>, Condvar) = (Mutex::new(0), Condvar::new());
@@ -105,7 +106,7 @@ pub(crate) struct ReviewTarget {
 pub(crate) type RunWatch = Arc<dyn Fn(&ReviewProgress) + Send + Sync>;
 
 /// Writes a run's journal entry, with the stage it ended in and the comments it left.
-pub(crate) type RunJournal = Arc<dyn Fn(ReviewStage, u32) + Send + Sync>;
+pub(crate) type RunJournal = Arc<dyn Fn(ReviewStage, u32, &Ran) + Send + Sync>;
 
 /// How one of the readings of a second reading ended.
 pub(crate) struct ReadingEnd {
@@ -274,7 +275,7 @@ impl Session {
             });
         }
         if let Some(journal) = &self.target.journal {
-            journal(stage, comments);
+            journal(stage, comments, &self.agent.ran());
         }
         self.report(scope, stage, route);
     }
@@ -405,6 +406,7 @@ impl Session {
     async fn attempt(&self, route: Route) -> (Arc<Scope>, ReviewStage, Route) {
         let scope = self.scope();
         scope.read_by(route.model());
+        self.agent.ran().by(route.model());
         let stage = self.audited(&scope, route).await;
         (scope, stage, route)
     }
@@ -458,8 +460,7 @@ impl Session {
         } else {
             Task::Review
         };
-        // A discussion of one comment sees only its thread: it gets no layer, and no memory tools.
-        let layer = self.layer.as_deref().filter(|_| scope.discussion.is_none());
+        let layer = self.layer.as_deref();
         if route.provider == Some(ConsistencyProvider::Codex) {
             scope.ready();
             self.report(scope, ReviewStage::ReadingBranch, route);
@@ -492,7 +493,7 @@ impl Session {
                     self.report(scope, stage, route);
                 },
                 false,
-                &self.reset,
+                (&self.reset, &self.agent.ran()),
                 (&tuning, layer),
             )
             .await
@@ -521,12 +522,10 @@ impl Session {
     }
 }
 
-/// The work's material for the message of a run, given to its tools as read; nothing for a discussion.
+/// The work's material for the message of a run, given to its tools as read. A discussion starts
+/// with what a review does.
 fn briefed(tools: &Vivarium, scope: &Scope) -> String {
-    let Some(task) = scope.task() else {
-        return String::new();
-    };
-    let briefing = context::gather(tools, &scope.branch, Some(task));
+    let briefing = context::gather(tools, &scope.branch, Some("review"));
     tools.give(briefing.receipts());
     if briefing.whole_part {
         scope.read_whole();
@@ -558,44 +557,55 @@ pub(super) async fn audited_run(
     };
     stop.cancel();
     drop(server);
-    if audit.check(&CancellationToken::new()).is_err() {
-        return ReviewStage::IntegrityError;
-    }
+    let stage = if audit.check(&CancellationToken::new()).is_err() {
+        ReviewStage::IntegrityError
+    } else {
+        stage
+    };
+    agent.note(stage);
     stage
 }
 
 /// Codex's run when it is the model chosen and is connected; otherwise Claude Code's, which says why it
-/// did not start. A Codex that is away leaves its tasks to Claude, as Settings shows it.
+/// did not start. A Codex that is away leaves its tasks to Claude, as Settings shows it, and the author is
+/// told when she started the task: the run of her preferences starts by itself.
 async fn proposing_run(
     server: &super::Running,
     (agent, task): (&claude::Agent, Task),
     (layer, prompt): (Option<&str>, &str),
     stop: &CancellationToken,
 ) -> ReviewStage {
-    if let Some(codex) = agent.codex() {
-        match codex.status(stop).await {
-            CodexStatus::Connected => {
-                let tuning = agent.tuning(task);
-                return codex
-                    .check(
-                        server.address,
-                        &server.token,
-                        prompt,
-                        (&tuning, layer),
-                        stop,
-                    )
-                    .await;
-            }
-            CodexStatus::Error => return ReviewStage::Error,
-            CodexStatus::Missing | CodexStatus::SignedOut | CodexStatus::Expired => {}
-        }
+    let tool = match agent.settle(stop, task != Task::Light).await {
+        Ok(tool) => tool,
+        Err(stage) => return stage,
+    };
+    let tuning = agent.tuning_for(task, tool);
+    if tool == Model::Codex {
+        return agent
+            .jobs()
+            .codex
+            .check(
+                server.address,
+                &server.token,
+                prompt,
+                (&tuning, layer),
+                stop,
+            )
+            .await;
     }
-    let tuning = agent.tuning_for(task, Model::Claude);
-    let reset = ResetAt::default();
+    let (reset, ran) = (ResetAt::default(), agent.ran());
     agent
         .jobs()
         .claude
-        .run_editorial(server, prompt, stop, |_| {}, true, &reset, (&tuning, layer))
+        .run_editorial(
+            server,
+            prompt,
+            stop,
+            |_| {},
+            true,
+            (&reset, &ran),
+            (&tuning, layer),
+        )
         .await
 }
 
@@ -628,6 +638,9 @@ pub(super) async fn monitor(
     tokio::select! {
         stage = check => stage,
         () = server.cancelled() => ReviewStage::McpUnavailable,
-        () = tokio::time::sleep(DEADLINE) => ReviewStage::Error,
+        () = tokio::time::sleep(LONGEST) => {
+            super::record::cut_off("over-the-cap", LONGEST);
+            ReviewStage::Error
+        }
     }
 }

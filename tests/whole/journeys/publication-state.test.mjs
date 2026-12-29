@@ -16,7 +16,7 @@ import {
 import { dismissCycleClose, openDialogFromTitleBar, pressConfirm } from '../support/publish.mjs';
 import { bytes, removeSpace, snapshot, snapshotDiff } from '../support/space.mjs';
 import { sizeViewport } from '../support/design-page.mjs';
-import { closeWork, eventually, openBranch, page, waitForLibrary, openView, pageOnce } from '../support/ui.mjs';
+import { closeWork, eventually, openBranch, page, waitForLibrary, openView, pageOnce, openVistas } from '../support/ui.mjs';
 
 const ENV = { VIVARIUM_DEBUG_NOW: NOW };
 
@@ -179,7 +179,7 @@ test('E73 · redoing a passage of a published part notes a revision with how it 
 
 async function openCalendar(browser) {
   await openView(browser, 'Calendario');
-  await eventually(() => page(browser, 'find', 'Entregas', 'editor'), (matches) => matches.length > 0, { message: 'the Entregas view' });
+  await eventually(() => page(browser, 'find', 'Calendario', 'editor'), (matches) => matches.length > 0, { message: 'the Entregas view' });
   await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-calendar [data-date]'))), Boolean, { message: 'the month' });
 }
 
@@ -204,8 +204,10 @@ const press = (browser, label) => eventually(() => browser.execute((label) => {
 
 test('calendar-1 · calendar-2 · E73 · each part is on its day, one press shows its detail without leaving, and «Abrir la parte» goes to it', async (t) => {
   const { space, browser } = await launch(t, { part1: { status: 'stable', published: '2026-12-05' }, part2: { status: 'scheduled', planned: DAY } });
-  const before = snapshot(space);
   await openPart(browser);
+  // E168: opening «Vistas» is remembered in the space; what is checked is that looking writes nothing after it.
+  await openVistas(browser);
+  const before = snapshot(space);
   await openCalendar(browser);
   const words = await page(browser, 'shownWords', 'editor');
   assert.ok(words.includes('Diciembre 2026'), `the month: ${words.join(' | ')}`);

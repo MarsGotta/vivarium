@@ -220,16 +220,11 @@ fn servers(run: &Run) -> Result<Vec<(&'static str, Vivarium)>, Box<dyn std::erro
 }
 
 /// What each read is asked with. A read that is not here is asked with nothing.
-fn asked(run: &str, tool: &str, canon: &str) -> Vec<Value> {
+fn asked(tool: &str, canon: &str) -> Vec<Value> {
     let nora = "roots/characters/nora-0.md";
-    let root = if run == "discussion" {
-        "roots/objects/campana-2.md"
-    } else {
-        nora
-    };
     let mut asked = vec![
         ("read_branch", json!({ "branch": LONG })),
-        ("read_root", json!({ "root": root })),
+        ("read_root", json!({ "root": nora })),
         ("read_work_document", json!({})),
         ("read_work_document", json!({ "document": "outline" })),
         ("read_knowledge", json!({ "branch": LONG })),
@@ -376,7 +371,7 @@ fn reads_of(kind: &str, server: &Vivarium, canon: &str, space: &Path) -> (Vec<St
         if !only_reads || tool == "read_more" {
             continue;
         }
-        for arguments in asked(kind, &tool, canon) {
+        for arguments in asked(&tool, canon) {
             let what = format!("{kind}: {tool} {arguments}");
             reads += 1;
             if read_whole(server, &tool, &arguments, space, &what) > 1 {

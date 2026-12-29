@@ -11,6 +11,48 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::{fs, io};
 
+use crate::trouble_log::{Heeded, Level, Line, git_kind, note};
+
+/// Whether libgit2 is in this build.
+pub(super) const PHONE_GIT: bool = cfg!(any(feature = "phone-git", test));
+
+#[cfg(any(feature = "phone-git", test))]
+use super::phone_git as phone;
+
+/// Without libgit2 a phone's space keeps no git, so none of this is reached.
+#[cfg(not(any(feature = "phone-git", test)))]
+mod phone {
+    use std::io;
+    use std::path::Path;
+
+    use super::Writing;
+
+    pub(super) fn init(_: &Path) -> io::Result<()> {
+        Err(io::Error::other("this build has no git for the phone"))
+    }
+
+    pub(super) fn blobs(_: &Path, _: Vec<String>) -> Vec<(String, Vec<u8>)> {
+        Vec::new()
+    }
+
+    pub(super) fn missing_ref(_: &Path, _: &str) -> bool {
+        false
+    }
+
+    pub(super) fn run(_: &Path, _: &[&str], _: &[&str], _: Writing<'_>) -> Option<Vec<u8>> {
+        None
+    }
+
+    pub(super) fn advance(
+        _: &Path,
+        _: &str,
+        _: (&str, &str),
+        _: impl FnOnce() -> bool,
+    ) -> Option<()> {
+        None
+    }
+}
+
 /// Variables that would send git to another repository, another index or another object store, or make
 /// it read the paths it is given from somewhere else.
 const REDIRECTING: [&str; 8] = [
@@ -47,23 +89,29 @@ pub(crate) struct Writing<'a> {
 pub(crate) struct Git {
     root: PathBuf,
     local: io::Result<bool>,
+    /// Whether libgit2 answers for this space, and no process is started.
+    phone: bool,
 }
 
 impl Git {
     pub(crate) fn new(root: &Path) -> Self {
+        let phone = cfg!(target_os = "ios") || super::side::on_phone(root);
         Git {
             root: root.to_path_buf(),
-            // An iOS app cannot start a process: there git never keeps anything, and the phone's versions are files. A space on
-            // the files side is the phone's wherever it runs, so git never reads it either.
-            local: if cfg!(target_os = "ios") || super::side::on_files_side(root) {
+            // An iOS app cannot start a process: without libgit2 in the build, git keeps nothing there.
+            local: if phone && !PHONE_GIT {
                 Ok(false)
             } else {
                 local_repository(&root.join(".git"))
             },
+            phone,
         }
     }
 
     pub(super) fn init(&self) -> io::Result<()> {
+        if self.phone {
+            return phone::init(&self.root);
+        }
         let mut command = self.command(
             &[
                 "init",
@@ -97,24 +145,65 @@ impl Git {
     }
 
     /// What the blobs with these ids say, asked of git all at once. One it does not hold is left out.
-    pub(crate) fn blobs(&self, ids: Vec<String>) -> Vec<(String, Vec<u8>)> {
+    /// Only ids are asked: a name such as `HEAD:path`, which may come from a file somebody else wrote, names nothing here.
+    pub(crate) fn blobs(&self, mut ids: Vec<String>) -> Vec<(String, Vec<u8>)> {
+        ids.retain(|id| is_object_id(id));
         if ids.is_empty() || !self.keeps() {
             return Vec::new();
         }
-        let mut command = self.command(&["cat-file", "--batch"], &[], Writing::default());
-        command.env("GIT_OPTIONAL_LOCKS", "0").stdin(Stdio::piped());
-        let told = command.spawn().ok().and_then(|mut child| {
-            let mut asks = child.stdin.take()?;
-            let asked = ids.join("\n") + "\n";
-            // Git answers while it is asked: with both ends in one thread each could wait for the other.
-            std::thread::scope(|scope| {
-                scope.spawn(move || asks.write_all(asked.as_bytes()));
-                child.wait_with_output()
-            })
-            .ok()
-        });
-        told.map(|told| blobs_told(&told.stdout))
+        if self.phone {
+            return phone::blobs(&self.root, ids);
+        }
+        self.batch("--batch", &ids)
+            .map(|told| blobs_told(&told))
             .unwrap_or_default()
+    }
+
+    /// The contents of the blobs with these ids, but only of those no bigger than `limit`. Only ids are asked, never names, so that
+    /// no file name can be taken for two questions; if git does not answer each one, nothing is given.
+    pub(crate) fn small_blobs(&self, ids: Vec<String>, limit: usize) -> Vec<(String, Vec<u8>)> {
+        if ids.is_empty() || !self.keeps() || !ids.iter().all(|id| is_object_id(id)) {
+            return Vec::new();
+        }
+        // libgit2 has what it read already: the sizes are those of what it hands over.
+        if self.phone {
+            let mut told = phone::blobs(&self.root, ids);
+            told.retain(|(_, content)| content.len() <= limit);
+            return told;
+        }
+        let sizes = self.batch("--batch-check", &ids).unwrap_or_default();
+        let sizes = String::from_utf8_lossy(&sizes);
+        if sizes.lines().count() != ids.len() {
+            return Vec::new();
+        }
+        let small = sizes
+            .lines()
+            .filter_map(header)
+            .filter(|(_, kind, size)| *kind == "blob" && *size <= limit)
+            .map(|(id, _, _)| id.to_owned())
+            .collect();
+        self.blobs(small)
+    }
+
+    /// What `cat-file` answers when asked all these at once.
+    fn batch(&self, mode: &str, names: &[String]) -> Option<Vec<u8>> {
+        let mut command = self.command(&["cat-file", mode], &[], Writing::default());
+        command.env("GIT_OPTIONAL_LOCKS", "0").stdin(Stdio::piped());
+        let mut child = command.spawn().ok()?;
+        let mut asks = child.stdin.take()?;
+        let asked = names.join("\n") + "\n";
+        // Git answers while it is asked: with both ends in one thread each could wait for the other.
+        let told = std::thread::scope(|scope| {
+            scope.spawn(move || asks.write_all(asked.as_bytes()));
+            child.wait_with_output()
+        });
+        told.ok().map(|told| told.stdout)
+    }
+
+    /// Whether this is a phone's space, where libgit2 answers.
+    #[cfg(any(feature = "phone-git", test))]
+    pub(crate) fn on_phone(&self) -> bool {
+        self.phone
     }
 
     /// Whether the space keeps versions: there is a repository at its root.
@@ -144,20 +233,29 @@ impl Git {
         .all(|path| absent(&self.dir().join(path)))
     }
 
+    /// The space's folder.
+    pub(crate) fn root(&self) -> &Path {
+        &self.root
+    }
+
     pub(crate) fn dir(&self) -> PathBuf {
         self.root.join(".git")
     }
 
     pub(crate) fn missing_ref(&self, reference: &str) -> bool {
-        self.keeps()
-            && self
-                .command(
-                    &["show-ref", "--exists", reference],
-                    &[],
-                    Writing::default(),
-                )
-                .status()
-                .is_ok_and(|status| status.code() == Some(2))
+        if !self.keeps() {
+            return false;
+        }
+        if self.phone {
+            return phone::missing_ref(&self.root, reference);
+        }
+        self.command(
+            &["show-ref", "--exists", reference],
+            &[],
+            Writing::default(),
+        )
+        .status()
+        .is_ok_and(|status| status.code() == Some(2))
     }
 
     /// Asks git something that leaves the repository as it was, about `paths` inside the space. None when
@@ -166,6 +264,9 @@ impl Git {
         if !self.keeps() {
             return None;
         }
+        if self.phone {
+            return phone::run(&self.root, args, paths, Writing::default());
+        }
         let mut command = self.command(args, paths, Writing::default());
         command.env("GIT_OPTIONAL_LOCKS", "0");
         output(&mut command, None)
@@ -173,9 +274,19 @@ impl Git {
 
     /// Checks the effective ignore rules and rejects paths already tracked in the index.
     pub(super) fn ignores(&self, paths: &[&str]) -> bool {
-        let mut command = self.command(&["check-ignore", "-z", "--stdin"], &[], Writing::default());
         let input = paths.join("\0") + "\0";
-        output(&mut command, Some(input.as_bytes())).as_deref() == Some(input.as_bytes())
+        let args = ["check-ignore", "-z", "--stdin"];
+        let told = if self.phone {
+            let writing = Writing {
+                input: Some(input.as_bytes()),
+                ..Writing::default()
+            };
+            phone::run(&self.root, &args, &[], writing)
+        } else {
+            let mut command = self.command(&args, &[], Writing::default());
+            output(&mut command, Some(input.as_bytes()))
+        };
+        told.as_deref() == Some(input.as_bytes())
     }
 
     /// Asks git to write something. None when git refused: nothing of Vivarium's was lost.
@@ -187,6 +298,9 @@ impl Git {
     ) -> Option<Vec<u8>> {
         if !self.keeps() {
             return None;
+        }
+        if self.phone {
+            return phone::run(&self.root, args, paths, writing);
         }
         let mut command = self.command(args, paths, writing);
         output(&mut command, writing.input)
@@ -203,6 +317,9 @@ impl Git {
     ) -> Option<()> {
         if !matches!(local_repository(&self.dir()), Ok(true)) {
             return None;
+        }
+        if self.phone {
+            return phone::advance(&self.root, reference, (new, old), ready);
         }
         let mut child = self
             .command(&["update-ref", "--stdin", "-z"], &[], Writing::default())
@@ -221,10 +338,12 @@ impl Git {
         committed.filter(|()| status.success())
     }
 
-    fn command(&self, args: &[&str], paths: &[&str], writing: Writing<'_>) -> Command {
+    pub(super) fn command(&self, args: &[&str], paths: &[&str], writing: Writing<'_>) -> Command {
         let mut command = Command::new("git");
         restrict_environment(&mut command);
-        if args.first() != Some(&"check-ignore") {
+        // A question about patterns says so with its own magic.
+        let patterns = args.iter().any(|arg| arg.starts_with(":(glob)"));
+        if args.first() != Some(&"check-ignore") && !patterns {
             command.arg("--literal-pathspecs");
         }
         command
@@ -273,7 +392,28 @@ impl Git {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many seconds ahead of the real one the clock of the device a test is driving runs.
+    pub(crate) static SKEW: std::cell::Cell<i64> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+fn skewed(command: &mut Command) {
+    let skew = SKEW.get();
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    let Ok(now) = now else { return };
+    if skew != 0 {
+        let date = format!("@{} +0000", now.as_secs().saturating_add_signed(skew));
+        command
+            .env("GIT_AUTHOR_DATE", &date)
+            .env("GIT_COMMITTER_DATE", &date);
+    }
+}
+
 fn configure_commit(command: &mut Command, writing: Writing<'_>) {
+    #[cfg(test)]
+    skewed(command);
     if let Some(identity) = writing.identity {
         command
             .env("GIT_AUTHOR_NAME", &identity.name)
@@ -288,20 +428,32 @@ fn configure_commit(command: &mut Command, writing: Writing<'_>) {
     }
 }
 
+/// Whether it is the id of an object, whole.
+pub(super) fn is_object_id(id: &str) -> bool {
+    matches!(id.len(), 40 | 64) && id.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+/// A header of `cat-file`: exactly an id, a known kind and a size. Anything else, «<name> missing» among it, is none.
+fn header(line: &str) -> Option<(&str, &str, usize)> {
+    let mut words = line.split(' ');
+    let (id, kind, size) = (words.next()?, words.next()?, words.next()?);
+    let known = matches!(kind, "blob" | "tree" | "commit" | "tag");
+    let whole = words.next().is_none() && is_object_id(id) && known;
+    whole.then(|| Some((id, kind, size.parse().ok()?)))?
+}
+
 /// The blobs in what `git cat-file --batch` answers: a line with the id, the type and the size of each, what it says and an end of line.
 fn blobs_told(mut told: &[u8]) -> Vec<(String, Vec<u8>)> {
     let mut blobs = Vec::new();
     while let Some(end) = told.iter().position(|byte| *byte == b'\n') {
         let line = String::from_utf8_lossy(&told[..end]);
         told = &told[end + 1..];
-        let mut words = line.split(' ');
-        let (id, kind, size) = (words.next(), words.next(), words.next());
         // One it does not hold is told as missing, and nothing follows.
-        let Some(size) = size.and_then(|size| size.parse::<usize>().ok()) else {
+        let Some((id, kind, size)) = header(&line) else {
             continue;
         };
         let Some(says) = told.get(..size) else { break };
-        if let (Some(id), Some("blob")) = (id, kind) {
+        if kind == "blob" {
             blobs.push((id.to_owned(), says.to_vec()));
         }
         told = told.get(size + 1..).unwrap_or_default();
@@ -465,13 +617,61 @@ fn output(command: &mut Command, input: Option<&[u8]>) -> Option<Vec<u8>> {
     if input.is_some() {
         command.stdin(Stdio::piped());
     }
-    let mut child = command.spawn().ok()?;
+    command.stderr(Stdio::piped());
+    let mut child = command.spawn().noted("git", "not-started")?;
     if let Some(bytes) = input {
-        child.stdin.take()?.write_all(bytes).ok()?;
+        child
+            .stdin
+            .take()?
+            .write_all(bytes)
+            .noted("git", "not-fed")?;
     }
-    let finished = child.wait_with_output().ok()?;
-    finished.status.success().then_some(finished.stdout)
+    let finished = child.wait_with_output().noted("git", "not-heard")?;
+    if finished.status.success() {
+        return Some(finished.stdout);
+    }
+    note_refusal(command, finished.status.code(), &finished.stderr);
+    None
 }
+
+/// Writes that git failed: what it was asked, its exit code and which of its own words it said first. An exit of 1 is only its
+/// way of answering no.
+fn note_refusal(command: &Command, code: Option<i32>, stderr: &[u8]) {
+    if code == Some(1) {
+        return;
+    }
+    let said = String::from_utf8_lossy(stderr);
+    let asked = command
+        .get_args()
+        .filter_map(|arg| arg.to_str())
+        .find(|arg| GIT_ASKS.contains(arg));
+    let line = Line::named("git", asked.unwrap_or("other"))
+        .code("failed")
+        .num("exit", code.unwrap_or(-1))
+        .word("says", git_kind(said.lines().next().unwrap_or_default()));
+    note(Level::Warn, line);
+}
+
+/// The things Vivarium asks of git: a failure is named by one of these.
+const GIT_ASKS: [&str; 17] = [
+    "init",
+    "add",
+    "commit-tree",
+    "write-tree",
+    "read-tree",
+    "update-index",
+    "update-ref",
+    "hash-object",
+    "cat-file",
+    "ls-tree",
+    "log",
+    "rev-parse",
+    "rev-list",
+    "diff-tree",
+    "symbolic-ref",
+    "config",
+    "check-ignore",
+];
 
 /// The identity the space's configuration holds, when it has both a name and an address; `fallback` otherwise.
 pub(crate) fn identity(git: &Git, fallback: Identity) -> Identity {
@@ -533,6 +733,12 @@ mod tests {
         assert_eq!(told.len(), expected.len());
         assert!(told == expected);
         assert!(git.blobs(Vec::new()).is_empty());
+        // A name is not an id, however git would read it, and neither is an id with a line break in it.
+        let named = vec![
+            "HEAD:text.md".to_owned(),
+            format!("{}\nHEAD", "0".repeat(40)),
+        ];
+        assert!(git.blobs(named).is_empty());
         Ok(())
     }
 
@@ -561,5 +767,29 @@ mod tests {
         fs::remove_file(&temporary)?;
         assert!(Git::new(space.path()).keeps());
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod header_tests {
+    use super::{blobs_told, header};
+
+    #[test]
+    fn e126_only_a_header_is_taken_for_one() {
+        let id = "a".repeat(40);
+        assert_eq!(
+            header(&format!("{id} blob 3")),
+            Some((id.as_str(), "blob", 3))
+        );
+        for line in [
+            "x 12 missing",
+            "a b 12",
+            &format!("{id} missing"),
+            &format!("{id} blob 3 more"),
+        ] {
+            assert_eq!(header(line), None, "{line}");
+        }
+        let told = format!("odd blob 9\nHEAD:a 4 missing\n{id} blob 2\nhi\n");
+        assert_eq!(blobs_told(told.as_bytes()), [(id, b"hi".to_vec())]);
     }
 }

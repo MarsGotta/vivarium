@@ -1,0 +1,90 @@
+:host {
+  display: block;
+}
+
+.day {
+  margin: 16px 0 4px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--vv-ink-3);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 0 12px;
+  align-items: start;
+  width: calc(100% + 28px);
+  box-sizing: border-box;
+  margin: 0 -14px;
+  padding: 10px 14px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--vv-ink);
+  text-align: left;
+  transition: background-color 150ms ease-out;
+}
+
+.row:hover {
+  background: var(--vv-panel);
+}
+
+.row[data-on] {
+  border-color: var(--vv-line-2);
+  background: var(--vv-raised);
+}
+
+.row > ki-icon {
+  width: 15px;
+  height: 15px;
+  margin-top: 3px;
+  color: var(--vv-ink-3);
+}
+
+b {
+  display: block;
+  font-weight: 600;
+}
+
+small {
+  display: block;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--vv-ink-3);
+}
+
+em {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-style: normal;
+  font-size: 12px;
+  color: var(--vv-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+em ki-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.none {
+  padding: 8px 0;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.none p {
+  margin: 4px 0 0;
+  color: var(--vv-ink-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row {
+    transition: none;
+  }
+}

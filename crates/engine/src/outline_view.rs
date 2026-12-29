@@ -124,6 +124,8 @@ pub struct OutlineUnit {
     pub current: bool,
     /// Whether it can move: nothing in it is published.
     pub movable: bool,
+    /// How long its text takes to read; none when it has no words.
+    pub reading_minutes: Option<u32>,
 }
 
 /// Someone a unit can be told by: a root of a type that is present in scenes.

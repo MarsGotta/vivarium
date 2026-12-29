@@ -135,6 +135,16 @@ EOF
   *) echo "release: gdd/checks/lib/cfg-guard.mjs could not read the Rust source under:$sources" >&2; exit 2 ;;
 esac
 
+# Every other setting of the debug builds, by its name in the source, sits under the same guard.
+others=$(grep -rhoE 'VIVARIUM_DEBUG_[A-Z_]+' $sources | sort -u | paste -sd, -)
+if ! hits=$(node gdd/checks/lib/cfg-guard.mjs "$others" $sources); then
+  while IFS= read -r hit; do
+    fail "${hit%%: *}: ${hit##*: } is read outside #[cfg(debug_assertions)]; only a debug build may read it"
+  done <<EOF
+$hits
+EOF
+fi
+
 # 6. (quiet-3) The release build leaves WebKit's background throttling at its default: nothing that sets it
 #    is compiled outside a debug build, and no window of tauri.conf.json sets it.
 hits=$(node gdd/checks/lib/cfg-guard.mjs "$THROTTLING" $sources)
@@ -229,6 +239,12 @@ for debug_setting in "$SETTING" VIVARIUM_DEBUG_LISTEN VIVARIUM_DEBUG_DICTATION V
     fail "${line:-src-tauri/src:1}: the release binary contains the string \"$debug_setting\": the code that reads it is compiled into the author's app"
   fi
 done
+
+# No setting of the debug builds at all, whatever it is called: a list of names falls behind the code.
+debug_names=$(strings -a "$binary" | grep -oE 'VIVARIUM_DEBUG_[A-Z_]*' | sort -u | tr '\n' ' ')
+if [ -n "$debug_names" ]; then
+  fail "the release binary holds settings that only debug builds may read: $debug_names"
+fi
 
 if grep -a -q -- 'debug_appearance' "$binary"; then
   line=$(grep -n 'fn debug_appearance' src-tauri/src/commands.rs | head -1 | cut -d: -f1)

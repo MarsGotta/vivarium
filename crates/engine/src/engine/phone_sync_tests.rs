@@ -301,7 +301,10 @@ fn tree(root: &Path) -> Result<BTreeMap<String, Vec<u8>>, Box<dyn Error>> {
 
 /// The Mac's repository, its caches and its agent's own files stay on the Mac.
 fn assert_the_macs_own_stay_on_the_mac(world: &World) {
-    for private in [".git", ".vivarium/index.sqlite", ".vivarium/agent"] {
+    // The phone has a repository of its own (versions on the phone): nothing of the Mac's history is in it.
+    let base = world.phone.engine.phone_base().map(|base| base.0);
+    assert!(base.is_ok_and(|commit| !store::knows_commit(world.phone.root.path(), &commit)));
+    for private in [".vivarium/index.sqlite", ".vivarium/agent"] {
         assert!(
             !world.phone.path(private).exists(),
             "{private} reached the phone"
@@ -759,7 +762,7 @@ async fn paths_that_leave_the_space_are_refused_on_the_phone() -> Test {
     let parent = world.phone.root.path().parent().ok_or("no parent")?;
     assert!(!parent.join("evil.md").exists());
     assert!(!Path::new("/tmp/evil.md").exists());
-    assert!(!world.phone.path(".git").exists());
+    assert_ne!(fs::read(world.phone.path(".git/config"))?, b"x");
     Ok(())
 }
 
@@ -950,6 +953,7 @@ pub(super) fn a_new_tree() -> super::TreeDraft {
     use super::{RootDecision, RootIdea, RootIdeaCard, TreeDetails, Zeed};
     let card = |type_id: &str, name: &str, decision| RootIdeaCard {
         idea: RootIdea {
+            by: None,
             type_id: type_id.to_owned(),
             name: name.to_owned(),
             description: "Una descripción.".to_owned(),
@@ -962,6 +966,7 @@ pub(super) fn a_new_tree() -> super::TreeDraft {
             name: "Las noches largas".to_owned(),
             kit_id: "long-form-narrative".to_owned(),
             form: "serial".to_owned(),
+            levels: None,
         },
         zeed: Zeed {
             premise: "Una farera se queda en el faro.".to_owned(),
@@ -1027,7 +1032,9 @@ async fn a_tree_created_on_the_phone_reaches_the_mac_with_its_files_and_is_recor
 }
 
 mod choices;
+mod copy;
 mod cuts;
+mod formats;
 mod history;
 mod left_out;
 pub(super) mod lossy;

@@ -94,7 +94,7 @@ pub struct RetiredPlace {
     pub name: String,
     /// The same on one short line: «8 · Aida (I)» for a part, its name for anything else.
     pub short: String,
-    /// Whether it is published text: it changes only when the author accepts a change.
+    /// Whether it is firm text, published or approved where the work comes out together: it changes only when the author accepts a change.
     pub published: bool,
     /// Every sentence of it that tells the old version.
     pub hits: Vec<RetiredHit>,
@@ -409,7 +409,7 @@ fn push_branch(
 ) {
     let node = &nodes[at];
     let name = tree::trail(nodes, at).join(" › ");
-    let published = node.shown == Some(NodeStatus::Published);
+    let published = node.firm || node.shown == Some(NodeStatus::Published);
     push(
         found,
         work,
@@ -496,7 +496,7 @@ pub(crate) fn proposed(
     config: &DecisionsConfig,
     kind: &crate::payload::RootType,
     proposal: &crate::ai::close::DecisionProposal,
-    day: &str,
+    (day, by): (&str, &str),
 ) -> Result<Proposed, crate::error::EngineError> {
     let said = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
     let title = said(&proposal.title);
@@ -536,7 +536,7 @@ pub(crate) fn proposed(
     };
     let path = free_path(work, config, &title);
     let said = (title, decision, replaces, phrases);
-    let text = decision_text(config, kind, proposal, today, &said);
+    let text = decision_text(config, kind, proposal, (today, by), &said);
     Ok(Proposed {
         path,
         summary,
@@ -550,13 +550,13 @@ fn decision_text(
     config: &DecisionsConfig,
     kind: &crate::payload::RootType,
     proposal: &crate::ai::close::DecisionProposal,
-    today: &str,
+    (today, by): (&str, &str),
     said: &(String, String, String, Vec<String>),
 ) -> String {
     let (title, decision, replaces, phrases) = said;
     let words = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
     let mut lines = vec![
-        format!("generated: {{ by: ai:claude, at: {today} }}"),
+        format!("generated: {{ by: {by}, at: {today} }}"),
         format!("{}: {}", config.decided_on, vivarium_core::quote(today)),
         format!("{}: {}", config.decision, vivarium_core::quote(decision)),
     ];

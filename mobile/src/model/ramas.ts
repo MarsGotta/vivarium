@@ -26,6 +26,10 @@ export interface BranchRow {
   readonly strong: boolean;
   /** Both devices changed its text, or a text inside it while it is closed, and it waits for her choice. */
   readonly waits: boolean;
+  /** The branch that holds it: its siblings are those it can be dragged among. */
+  readonly parentId: string | null;
+  /** Nothing of it is published, so it can be moved. */
+  readonly movable: boolean;
 }
 
 /** Whether a text of the work, by its id, is one both devices changed and waits for her choice. */
@@ -104,6 +108,8 @@ export function visibleRows(
       open: expanded,
       strong: expanded && node.depth === 0,
       waits: waiting,
+      parentId: node.parentId,
+      movable: node.movable,
     });
   }
   return rows;
@@ -145,4 +151,21 @@ export function ramasModel(
     heading: headingOf(view),
     rows: visibleRows(view.nodes, open, unitOf(view), waits),
   };
+}
+
+/** Where a row dragged `dy` points from its place lands among its siblings: before or after one of them, or nowhere. */
+export function dropOf(rows: readonly BranchRow[], heights: (id: string) => number, id: string, dy: number): { readonly kind: 'before' | 'after'; readonly target: string } | null {
+  const tops = new Map<string, number>();
+  let top = 0;
+  for (const row of rows) {
+    tops.set(row.id, top);
+    top += heights(row.id);
+  }
+  const moved = rows.find((row) => row.id === id);
+  if (!moved) return null;
+  const siblings = rows.filter((row) => row.parentId === moved.parentId);
+  const from = siblings.indexOf(moved);
+  const at = (tops.get(id) ?? 0) + dy;
+  const nearest = siblings.reduce((best, row, index) => (Math.abs((tops.get(row.id) ?? 0) - at) < Math.abs((tops.get(siblings[best]!.id) ?? 0) - at) ? index : best), from);
+  return nearest === from ? null : { kind: nearest > from ? 'after' : 'before', target: siblings[nearest]!.id };
 }

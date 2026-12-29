@@ -20,7 +20,7 @@ const inPart = async (appearance, work) => {
   }
 };
 
-boards('publish-12 · the publish dialog', inPart, [
+boards('publish-12 · E106 · the publish dialog', inPart, [
   {
     go: ({ browser }) => openDialogFromTitleBar(browser), board: 'Publicar', within: 'ki-dialog', drawnWithin: '[role="dialog"]', least: 6,
     must: ['¿Marcar la parte (II) como publicada?', 'Unos 2 minutos de lectura', 'Cancelar', 'Marcar como publicada',

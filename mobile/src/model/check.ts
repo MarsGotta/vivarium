@@ -8,6 +8,7 @@ import { countLine, fixLabel, rhythmLine, stepTitle, type Slip, whyLine } from '
 import { passageNow } from '@ui/rules/passage';
 import { repeated } from '@ui/rules/metrics';
 import { joinWith } from '@ui/rules/phrases';
+import { longLine } from '@ui/rules/norm';
 import { changedLine, commentGroups, commentsLine, groupOf, lastReadLine, readLine, readingNames } from '@ui/rules/review';
 
 import type { PassagePiece, SpelledWord } from '../../editor-web/protocol';
@@ -46,6 +47,8 @@ export interface NowModel {
   readonly spelling: string;
   readonly marks: string;
   readonly names: string;
+  /** «Nombrado sin explicar», in the text being reviewed. */
+  readonly early: string;
   /** Nothing to say of the part: one line instead of three. */
   readonly clear: boolean;
   /** «Arreglar los 4»; null when nothing is plain enough to correct at once. */
@@ -53,24 +56,27 @@ export interface NowModel {
   readonly oneByOne: boolean;
 }
 
-export function nowModel(input: { steps: readonly NowStep[]; misspelled: number; names: number; warnings: number }): NowModel {
-  const { steps, misspelled, names, warnings } = input;
+export function nowModel(input: { steps: readonly NowStep[]; misspelled: number; names: number; warnings: number; early?: number }): NowModel {
+  const { steps, misspelled, names, warnings, early = 0 } = input;
   const slips = steps.filter(({ kind }) => kind === 'norm').length;
   const plain = plainSteps(steps).length;
   return {
+    early: countLine(early, es.norm.slips),
     spelling: countLine(misspelled, es.norm.misspelled),
     marks: countLine(slips, es.norm.slips),
     names: countLine(names, es.norm.slips),
-    clear: misspelled + slips + names + warnings === 0,
+    clear: misspelled + slips + names + warnings + early === 0,
     fix: plain ? fixLabel(plain) : null,
     oneByOne: steps.length > 0,
   };
 }
 
-/** «Ritmo variado», and under it «Diálogo 42 % · lo que más repites: «despacio» ×3». */
-export function craftLines(craft: IndexedCraft): { title: string; detail: string } {
+/** «Ritmo variado», and under it «Diálogo 42 % · lo que más repites: «despacio» ×3»; in a work that writes no dialogue,
+ * the sentences that are hard to follow stand in its place. */
+export function craftLines(craft: IndexedCraft, talks = true): { title: string; detail: string } {
   const words = repeated(craft.crutch, craft.repeats).map(({ word, count }) => fill(es.metrics.repetition, { word, count: String(count) }));
-  const detail = [fill(es.norm.dialogueLine, { n: String(craft.dialogue) }), ...(words.length ? [fill(es.norm.repeatsLine, { words: words.join(', ') })] : [])].join(es.titleBar.crumbSeparator);
+  const speech = talks ? fill(es.norm.dialogueLine, { n: String(craft.dialogue) }) : longLine(craft.rhythm.flat());
+  const detail = [speech, ...(words.length ? [fill(es.norm.repeatsLine, { words: words.join(', ') })] : [])].filter(Boolean).join(es.titleBar.crumbSeparator);
   return { title: rhythmLine(craft.rhythm.flat()), detail: detail.replace(/^./, (letter) => letter.toUpperCase()) };
 }
 
@@ -183,10 +189,11 @@ export function readLabel(noun: string, gender: Gender, selected: boolean): stri
   return selected ? es.review.readSelection : fill(es.review.read, { article: agree(es.review.article, gender), noun: noun.toLowerCase() });
 }
 
-/** The lines under the panel: when it was last read and what changed, and that nothing blocks. */
-export function footLine(last: LastReading | null, quiet: boolean, published: boolean, now: number): string {
-  const said = last && !quiet ? [lastReadLine(last, now)] : [];
-  return [es.review.arrives + '.', ...said, ...(published ? [] : [es.review.nothingBlocks])].join(' ');
+/** The lines under the panel: when it was last read and what changed, or that nobody has, and that nothing blocks. */
+export function footLine(last: LastReading | null, quiet: boolean, published: boolean, now: number, together = false): string {
+  const said = quiet ? [] : [last ? lastReadLine(last, now) : es.review.unread];
+  const blocks = together ? es.review.nothingBlocksTogether : es.review.nothingBlocks;
+  return [es.review.arrives + '.', ...said, ...(published ? [] : [blocks])].join(' ');
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

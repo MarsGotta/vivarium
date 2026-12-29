@@ -12,7 +12,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
-use vivarium_core::{Document, Kit, Scene, SceneError, SceneMeta, Status};
+use vivarium_core::{Document, Kit, Scene, SceneError, SceneMeta};
 
 use crate::error::EngineError;
 use crate::kit::scenes as kit_scenes;
@@ -248,7 +248,7 @@ pub(crate) fn read_parts(work: &Directory, kit: &Kit) -> Vec<PartRecord> {
         parts.push(PartRecord {
             branch_id: node.id.clone(),
             label: node.label.clone(),
-            draft: node.saved_status != Some(Status::Stable),
+            draft: !node.firm,
             scenes,
         });
     }

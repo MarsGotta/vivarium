@@ -1,8 +1,12 @@
 // Tú: the author's menu as a tab. On the iPad the same menu is the foot of the sidebar.
+import { es } from '@ui/copy/es';
+import { barView } from '@ui/rules/cloud';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
+import { useCloud } from '../lib/cloud-context';
 import { useSpace } from '../lib/space-context';
+import { rowWord } from '../model/cloud';
 import { liveTrees } from '../model/library';
 import { treesCount, you } from '../model/copy';
 import { Avatar } from '../shell/wide';
@@ -19,6 +23,9 @@ export function You() {
   const [health, setHealth] = useState(opened === '1');
   const healthRead = useHealth();
   const { rows, meta, failed } = healthRead;
+  const { status } = useCloud();
+  const cloud = rowWord(status);
+  const copyBar = barView(status);
   return (
     <PhoneScreen testID="you">
       <NavBar />
@@ -35,6 +42,7 @@ export function You() {
             onPress={() => router.push('/biblioteca')}
             testID="open-library"
           />
+          <Row icon={copyBar?.icon ?? 'cloud'} title={es.cloud.title} meta={cloud.word} warn={cloud.warns} onPress={() => router.push('/copia')} testID="open-cloud" />
         </Group>
         <Sec>{you.writing}</Sec>
         <Group>

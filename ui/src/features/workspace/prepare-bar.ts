@@ -24,7 +24,7 @@ const FOLDED_NAMES = 2;
     <button type="button" class="prepare-bar" [attr.aria-expanded]="open()" (click)="open.set(!open())">
       <ki-icon name="book-open" aria-hidden="true" />
       <strong>{{ copy.title }}</strong>
-      <span class="summary">{{ summary() }}</span>
+      <span class="summary">{{ open() ? '' : summary() }}</span>
       <ki-icon class="chevron" [name]="open() ? 'chevron-up' : 'chevron-down'" aria-hidden="true" />
     </button>
     @if (open()) {

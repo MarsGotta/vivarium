@@ -1,4 +1,5 @@
 import type { ByGender } from './gender';
+import { say } from './words';
 
 /** The words of «Añadir a una raíz», as the boards AnadirRaiz* write them. */
 export const addToRoot = {
@@ -20,7 +21,7 @@ export const addToRoot = {
   field: 'Dato de la ficha',
   fieldLabel: 'Campo',
   quote: 'Cita',
-  quoteHelp: 'La frase tal cual, con enlace a la parte',
+  get quoteHelp() { return say('La frase tal cual, con enlace [=unit:al|a la] {=unit}'); },
   alias: 'Alias',
   aliasHelp: 'Otro nombre suyo. Se subrayará en toda la obra: {count}',
   aliasHelpPlain: 'Otro nombre suyo.',
@@ -29,11 +30,13 @@ export const addToRoot = {
   certainty: 'Cuánto',
   knows: 'Lo sabe',
   suspects: 'Lo sospecha',
-  learnsSince: 'Desde {label}. Cambia «Quién sabe qué».',
+  learnsSince: 'Desde {label}. Cambia «Descubrimientos».',
   text: 'Qué se guarda',
-  textHelp: 'Puedes resumirlo. Tu texto de la parte no cambia.',
+  get textHelp() { return say('Puedes resumirlo. Tu texto [=unit:del|de la] {=unit} no cambia.'); },
   fromDraft: { masculine: 'Sale de {label}. Será firme cuando lo publiques.', feminine: 'Sale de {label}. Será firme cuando la publiques.' } satisfies ByGender,
   fromPublished: { masculine: 'Sale de {label}, publicado: entra como firme.', feminine: 'Sale de {label}, publicada: entra como firme.' } satisfies ByGender,
+  fromDraftTogether: { masculine: 'Sale de {label}. Será firme cuando lo apruebes.', feminine: 'Sale de {label}. Será firme cuando la apruebes.' } satisfies ByGender,
+  fromApproved: { masculine: 'Sale de {label}, aprobado: entra como firme.', feminine: 'Sale de {label}, aprobada: entra como firme.' } satisfies ByGender,
   add: 'Añadir',
   addAndOpen: 'Añadir y abrir',
   addAlias: 'Añadir alias',
@@ -50,10 +53,10 @@ export const addToRoot = {
   inSheet: 'En la ficha',
   inText: 'En tu frase',
   keepSheet: 'Dejar la ficha y poner un comentario en la frase',
-  changeSheet: 'Cambiar la ficha',
-  changeSheetHelp: 'La versión anterior queda en su historial',
-  keepBoth: 'Guardar las dos',
-  keepBothHelp: 'Por si cambió dentro de la historia',
+  changesFrom: 'Cambia desde {label}',
+  changesFromHelp: 'Hasta ahí sigue siendo {value}',
+  changeSheet: 'Era un error: cambiarlo del todo',
+  changeSheetHelp: 'Lo anterior queda en su historial',
   next: 'Seguir',
   cancel: 'Cancelar',
   savedBefore: 'Esta frase ya está en ',

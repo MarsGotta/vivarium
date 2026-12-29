@@ -31,6 +31,7 @@ import { ZeedLeads, ZeedPeople, ZeedPremise, ZeedQuestion } from './zeed-parts';
     </p>
     <section class="ds-hero" [attr.aria-label]="copy.oneLine">
       <div class="hero-text">
+        @if (!narrative()) { <p class="vv-eyebrow season">{{ free.premise }}</p> }
         @if (zeed().label; as label) {
           <p class="vv-eyebrow season">{{ label | vvDays }}</p>
         }
@@ -47,6 +48,8 @@ import { ZeedLeads, ZeedPeople, ZeedPremise, ZeedQuestion } from './zeed-parts';
   styleUrl: './doc-zeed-view.css',
 })
 export class DocZeedView {
+  /** A question to answer and protagonists are a narrative's: another species has neither. */
+  protected readonly narrative = inject(WorkStore).narrative;
   readonly workId = input.required<string>();
   readonly documentId = input.required<string>();
   /** What the engine read in the Semilla for its view. */
@@ -54,6 +57,7 @@ export class DocZeedView {
   /** When the Semilla's last saved version was made, in seconds since 1970. */
   readonly updatedAt = input(0);
   protected readonly copy = es.zeedView;
+  protected readonly free = es.freeZeed;
   private readonly work = inject(WorkStore);
   protected readonly title = computed(() => this.zeed().title ?? this.work.work()?.title ?? '');
   protected readonly updated = computed(() => fill(this.copy.updated, { day: savedDay(this.updatedAt(), Date.now() / 1000) }));

@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
 import { emptyQuery, isAsked } from '@ui/rules/canon';
+import { isMaterial } from '@ui/rules/material';
 
 import { es } from '@ui/copy/es';
 
@@ -13,7 +14,8 @@ import { useEngine } from '../lib/use-fresh';
 import { useReads } from '../lib/use-roots';
 import { useSpace } from '../lib/space-context';
 import { episodeRows, hitRow, reader, resultsLine, type LineRow } from '../model/canon';
-import { ai as aiWords, roots as copy } from '../model/copy';
+import { ai as aiWords, roots as copy, tabs } from '../model/copy';
+import { useWorkViews } from './Vistas';
 import { proposalsOf, type LineDecision, type ProposalLine } from '../model/entries';
 import { shellFor } from '../model/layout';
 import type { Outcome } from '../model/waits';
@@ -96,23 +98,26 @@ function useLaunchPresses(ctl: AttributionController): void {
   }, [e2e, confirm, ctl.view, ctl.decide]);
 }
 
-function useCanon() {
+/** `only` is the transcript opened from the material, which says how to go back to it. */
+function useCanon(only?: string) {
   const reads = useReads();
   const { current } = useSpace();
   const { work, doc } = useLocalSearchParams<{ work?: string; doc?: string }>();
   const id = work ?? current?.id ?? '';
-  const documents = useEngine(() => (reads && id ? (attempt(() => readCanonDocuments(reads, id)) ?? []) : []), [reads, id]);
-  const [chosen, choose] = useState<string | null>(doc ?? null);
+  // The material has its own reader: here are the canon's transcripts.
+  const documents = useEngine(() => (reads && id ? (attempt(() => readCanonDocuments(reads, id)) ?? []).filter((item) => !isMaterial(item.id)) : []), [reads, id]);
+  const [chosen, choose] = useState<string | null>(only ?? doc ?? null);
   const open = documents.find((item) => item.id === chosen) ?? documents.find((item) => item.attributed < item.lines) ?? documents.at(-1) ?? null;
   const view = useEngine(() => (reads && id && open ? attempt(() => readCanonDocument(reads, id, open.id)) : null), [reads, id, open?.id]);
   return { reads, id, documents, open, view, choose };
 }
 
-export function CanonScreen() {
+export function CanonScreen({ only, onBack }: { only?: string; onBack?: () => void } = {}) {
   const { width } = useWindowDimensions();
   const p = usePalette();
-  const { reads, id, documents, open, view: mine, choose } = useCanon();
+  const { reads, id, documents, open, view: mine, choose } = useCanon(only);
   const ai = useAttribution(id, mine);
+  const name = useWorkViews().views?.materialName ?? '';
   useLaunchPresses(ai);
   const view = ai.view;
   const proposals = useMemo(() => (view ? proposalsOf(view) : new Map<string, ProposalLine>()), [view]);
@@ -155,7 +160,8 @@ export function CanonScreen() {
   if (wide) {
     return (
       <Detail tone="paper" testID="canon">
-        <WideBar title={copy.canonTitle}>
+        <WideBar title={name}>
+          {onBack ? <BarButton label={name} icon="chevron-left" onPress={onBack} testID="canon-back" /> : null}
           <BarButton label={copy.canon.attributeAi} icon="sparkles" disabled={!ai.canAttribute} busy={ai.sending} onPress={() => void ai.attribute()} testID="bar-attribute" />
         </WideBar>
         {documents.length ? (
@@ -180,7 +186,7 @@ export function CanonScreen() {
   }
   return (
     <PhoneScreen testID="canon" paper>
-      <NavBar back={{ label: 'Raíces', onPress: () => router.back() }} title={<BarTitle>{copy.canonTitle}</BarTitle>} actions={<TextButton label={copy.canon.attribute} disabled={!ai.canAttribute} busy={ai.sending} onPress={() => void ai.attribute()} testID="canon-attribute" />} />
+      <NavBar back={onBack ? { label: name, onPress: onBack } : { label: tabs.ramas, onPress: () => router.back() }} title={<BarTitle>{name}</BarTitle>} actions={<TextButton label={copy.canon.attribute} disabled={!ai.canAttribute} busy={ai.sending} onPress={() => void ai.attribute()} testID="canon-attribute" />} />
       {documents.length ? (
         <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16 }}>
           {documents.length > 1 ? (

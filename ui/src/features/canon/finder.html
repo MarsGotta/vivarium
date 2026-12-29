@@ -1,5 +1,5 @@
 <form class="finder" role="search" [attr.aria-label]="copy.finder" (submit)="submit($event)">
-  <ki-input #field type="search" size="sm" labelHidden [label]="copy.words" [placeholder]="copy.wordsHint" [value]="words()"
+  <ki-input #field type="search" [size]="canon() ? 'sm' : 'md'" labelHidden [label]="copy.words" [placeholder]="copy.wordsHint" [value]="words()"
     (input)="words.set(read($event))" (keydown.enter)="submit($event)">
     <ki-icon slot="start" class="lens" name="search" aria-hidden="true" />
     @for (chip of chips(); track chip.key) {
@@ -9,7 +9,18 @@
       <button slot="start" type="button" class="vv-chip offer" [attr.aria-label]="offer.help" (click)="offerFilter(offer.key)">{{ offer.label }}</button>
     }
     @if (count()) { <span slot="end" class="vv-meta count">{{ count() }}</span> }
+    @if (spoken()) {
+      <button slot="end" type="button" id="finder-speaker" class="vv-chip" aria-haspopup="menu">{{ speakerLabel() }}<ki-icon name="chevron-down" aria-hidden="true" /></button>
+    }
   </ki-input>
+  @if (spoken()) {
+    <ki-menu anchor="finder-speaker" [label]="speakerLabel()" (ki-select)="pickSpeaker($event)">
+      <ki-menu-item type="radio" [value]="anyone" [checked]="!speaker()">{{ anyone }}</ki-menu-item>
+      @for (name of speakers(); track name) {
+        <ki-menu-item type="radio" [value]="name" [checked]="name === speaker()">{{ name }}</ki-menu-item>
+      }
+    </ki-menu>
+  }
   @if (query()) {
     <ki-icon-button variant="quaternary" size="sm" [label]="copy.clear" (click)="clear()"><ki-icon name="x" /></ki-icon-button>
   }

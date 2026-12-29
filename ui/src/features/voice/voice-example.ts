@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
-import { es, fill } from '../../copy/es';
+import { agree, es, fill } from '../../copy/es';
 import type { VoiceExample } from '../../engine/bindings';
 import { markdownLine } from '../../rules/markdown';
 import { voiceDay } from '../../rules/voice';
@@ -28,7 +28,8 @@ export class VoiceExampleCard {
   protected readonly where = computed(() => {
     const { at, label } = this.example();
     const place = at?.label || label;
-    return at?.published ? `${place} · ${this.copy.published}` : place;
+    const word = at?.approved ? agree(es.state.approved, at.approved) : at?.published ? this.copy.published : null;
+    return word ? `${place} · ${word}` : place;
   });
   protected readonly changedOn = computed(() => {
     const { at, label } = this.example();

@@ -58,7 +58,7 @@ for (const appearance of ['light', 'dark']) {
         await openView(browser, 'Mapa');
         same(await shown(browser, 'vv-map'), map, 'the map', appearance);
         await slow(browser, 'who_knows', 3000);
-        await openView(browser, 'Quién sabe qué');
+        await openView(browser, 'Descubrimientos');
         // The view's own heading is already there while the table is on its way, so the drawing's gap for the title has no place.
         same(await shown(browser, 'vv-who-knows'), { ...grid, count: grid.count - 1 }, '«Quién sabe qué»', appearance);
         await slow(browser, 'open_root', 3000);

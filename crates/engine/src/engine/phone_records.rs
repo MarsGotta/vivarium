@@ -4,6 +4,7 @@
 //! id of its own, in `.vivarium/phone/records.json` (it never travels); a sync sends them after the notes they refer to, and the
 //! Mac's engine writes each with the desktop's own functions, once.
 
+use crate::trouble_log::Heeded;
 use std::path::Path;
 use std::sync::Mutex;
 
@@ -222,7 +223,7 @@ fn settle(root: &Path, id: &str) {
     let mut left = waiting(root);
     left.retain(|item| item.id != id);
     // Not written now, it is sent again and the Mac, which knows its id, writes nothing twice.
-    drop(keep(root, &left));
+    keep(root, &left).noted("device", "records-not-kept");
 }
 
 /// The part of a path in the space: its work and the part's file inside it.
@@ -291,7 +292,7 @@ impl Engine {
                 moved |= item.record.goes_by(from, to);
             }
             if moved {
-                drop(keep(root, &all));
+                keep(root, &all).noted("device", "records-not-kept");
             }
         }
         Self::tree_records_go_by(root, from, to);
@@ -312,7 +313,7 @@ impl Engine {
         if all.len() > KEPT {
             all.drain(..all.len() - KEPT);
         }
-        drop(keep(&root, &all));
+        keep(&root, &all).noted("device", "records-not-kept");
     }
 
     /// What an action on a card will come to for the Mac's record, read before it is taken; nothing off the phone.
@@ -390,7 +391,7 @@ impl Engine {
         let notes = match self.exchange_notes(root, session, sync).await {
             Ok(notes) => {
                 // Nothing of this sync is left to ask the Mac about.
-                drop(super::phone_sync::forget_offer(root));
+                super::phone_sync::forget_offer(root).noted("device", "offer-not-forgotten");
                 notes
             }
             Err(notes) => notes,

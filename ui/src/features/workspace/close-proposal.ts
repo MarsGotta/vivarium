@@ -2,15 +2,18 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { KiButton, KiIcon, KiTextarea } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { CloseDecision, CloseProposal } from '../../engine/bindings';
+import { type Left, heading, parsed, proposed } from '../../rules/close-found';
 import { closeDiff } from '../../rules/close-proposal';
 import { closeForm, withText } from '../../state/close-form';
+import { FoundStore } from '../../state/found.store';
 import { WorkStore } from '../../state/work.store';
+import { CloseFound } from './close-found';
 import { CloseUndo } from './close-undo';
 import { Waits } from '../../shared/waits';
 
 @Component({
   selector: 'vv-close-proposal',
-  imports: [KiButton, KiIcon, KiTextarea, CloseUndo, Waits],
+  imports: [KiButton, KiIcon, KiTextarea, CloseFound, CloseUndo, Waits],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './close-proposal.html',
   styleUrl: './close-proposal.css',
@@ -28,6 +31,23 @@ export class CloseProposalCard {
 
   protected readonly copy = es.cycleClose;
   protected readonly replacement = computed(() => this.proposal().edited ?? this.proposal().replacement);
+  protected readonly found = inject(FoundStore);
+  /** The branch that is closing. */
+  protected readonly closing = computed(() => this.work.current()?.id ?? '');
+  /** What the close proposed, and what she has left in its place. */
+  private readonly asCame = computed(() => {
+    const { found } = this.proposal();
+    const read = this.found.all();
+    return found && read ? proposed(found, read, this.closing()) : null;
+  });
+  protected readonly left = computed(() => {
+    const came = this.asCame();
+    if (!came) return null;
+    const form = this.form();
+    return parsed(form?.kind === 'accept' ? form.text : this.proposal().edited) ?? came;
+  });
+  protected readonly finding = computed(() =>
+    heading(this.proposal(), this.found.all(), this.left(), (part) => this.found.label(part ?? this.closing())));
   protected readonly changes = computed(() => closeDiff(this.proposal().quote, this.replacement()));
   protected readonly markdown = computed(() => fill(this.copy.markdown, {
     before: JSON.stringify(this.proposal().quote), after: JSON.stringify(this.replacement()),
@@ -45,8 +65,8 @@ export class CloseProposalCard {
   });
   /** Whether she can change the words before accepting: not those of the voice, nor a remark with no text of its own. */
   protected readonly editable = computed(() => {
-    const { voice, quote, note } = this.proposal();
-    return !voice && (!!quote || !note);
+    const { voice, quote, note, found } = this.proposal();
+    return found ? !!this.asCame() : !voice && (!!quote || !note);
   });
   protected readonly voiceQuote = computed(() => fill(this.copy.voiceQuote, { quote: this.proposal().quote }));
   private readonly work = inject(WorkStore);
@@ -60,18 +80,31 @@ export class CloseProposalCard {
   });
 
   protected edit(): void {
-    this.form.begin({ kind: 'accept', text: this.proposal().replacement });
+    const came = this.asCame();
+    this.form.begin({ kind: 'accept', text: came ? JSON.stringify(came) : this.proposal().replacement });
   }
 
   protected choose(kind: 'accept' | 'reject'): void {
     const form = this.form();
     if (kind === 'accept') {
-      this.decision.emit({ kind, edited: form?.kind === 'accept' ? form.text : null });
+      this.decision.emit({ kind, edited: this.written() });
     } else if (form?.kind === 'reject') {
       this.decision.emit({ kind, reason: form.text });
     } else {
       this.form.begin({ kind, text: '' });
     }
+  }
+
+  /** Her wording, when she is accepting something other than what was proposed. */
+  private written(): string | null {
+    const form = this.form();
+    if (form?.kind !== 'accept') return null;
+    const came = this.asCame();
+    return came && form.text === JSON.stringify(came) ? null : form.text;
+  }
+
+  protected leave(left: Left): void {
+    this.form.set({ kind: 'accept', text: JSON.stringify(left) });
   }
 
   protected setText(value: string): void {

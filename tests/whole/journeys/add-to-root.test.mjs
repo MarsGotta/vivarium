@@ -111,7 +111,7 @@ test('E70 · a field that says something else is shown beside the words and noth
   await shows(browser, 'Vigila el puerto');
   await shows(browser, 'Dejar la ficha y poner un comentario en la frase');
   assert.equal(read(space, NORA), before, 'nothing is written without asking');
-  await pressIn(browser, 'Cambiar la ficha');
+  await pressIn(browser, 'Era un error: cambiarlo del todo');
   await pressIn(browser, 'Seguir');
   await noticed(browser, 'Añadido a Nora Vance');
   await until(space, NORA, `x-vivarium-role: '${SENTENCE}' # keep this comment`);
@@ -121,13 +121,29 @@ test('E70 · a field that says something else is shown beside the words and noth
   assert.ok((await card(browser)).includes('Abrir la raíz'));
 }));
 
+test('E70 · «Cambia desde» keeps what the sheet said until that part, and only from it on says the new words', () => inPart('Parte (II)', async (browser, space) => {
+  await openCard(browser, 0, SENTENCE);
+  await search(browser, 'Nora Vance');
+  await browser.keys(['Enter']);
+  await shows(browser, 'Qué se guarda');
+  await choose(browser, 'Campo', 'x-vivarium-role');
+  await pressIn(browser, 'Añadir');
+  await shows(browser, 'Hasta ahí sigue siendo Vigila el puerto');
+  await pressIn(browser, 'Cambia desde');
+  await pressIn(browser, 'Seguir');
+  await noticed(browser, 'Añadido a Nora Vance');
+  await until(space, NORA, 'since:');
+  const written = read(space, NORA);
+  assert.match(written, /value: Vigila el puerto\n\s+- value: [^\n]+\n\s+since: \S+part-2\.md/);
+}));
+
 test('secret · «Alguien se entera aquí» writes who suspects it since the part, never as knowing', () => inPart('Parte (II)', async (browser, space) => {
   await openCard(browser, 0, 'Iris caminaba delante, con las manos hundidas');
   await search(browser, 'cartas');
   await browser.keys(['Enter']);
   await shows(browser, 'Alguien se entera aquí');
   await choose(browser, 'Cuánto', 'suspects');
-  await shows(browser, 'Cambia «Quién sabe qué».');
+  await shows(browser, 'Cambia «Descubrimientos».');
   await pressIn(browser, 'Añadir');
   await noticed(browser, 'Añadido a Las cartas');
   await until(space, LETTERS, 'certainty');
@@ -151,7 +167,8 @@ test('root page · what a field shows is not drawn again in the text, and editin
   await openRoot(browser, 'Nora Vance');
   const drawn = () => browser.execute(() => ({
     text: [...document.querySelectorAll('.vv-prose > *')].filter((node) => node.offsetParent !== null).map((node) => node.textContent).join('\n'),
-    field: document.querySelector('vv-root-fields')?.innerText ?? '',
+    // The kept words stand under their property (P6).
+    field: document.querySelector('vv-property-list')?.innerText ?? '',
   }));
   const shown = await eventually(drawn, ({ text, field }) => field.includes('añadido ahora') && !text.includes(SENTENCE), { message: 'the fact in its field only' });
   assert.match(shown.field, /borrador · añadido ahora/);
@@ -163,7 +180,9 @@ test('root page · what a field shows is not drawn again in the text, and editin
   });
   await browser.keys([' ', 'M', 'á', 's', '.']);
   const written = await eventually(() => read(space, NORA), (text) => text.includes('Más.'), { timeout: 12_000, message: 'the edit saved' });
-  assert.equal(written.replace(' Más.', ''), kept, 'the kept fact, its source and every other byte are as they were');
+  // Saving the root turns its old field into a property (brief of P6): the comment goes to the end of the header.
+  const turned = kept.replace(/x-vivarium-role: .*\n/, '').replace('x-other-tool: "kept exactly"\n', 'x-other-tool: "kept exactly"\nx-vivarium-properties:\n  - name: Papel\n    holds: text\n    values:\n      - value: Vigila el puerto\n# keep this comment\n');
+  assert.equal(written.replace(' Más.', ''), turned, 'the kept fact, its source and every other byte are as they were');
 }));
 
 test('focus mode · ⇧⌘A opens the card there too', () => inPart('Parte (II)', async (browser) => {

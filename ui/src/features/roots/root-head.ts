@@ -1,12 +1,14 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, viewChild } from '@angular/core';
-import { KiBadge, KiButton } from '@kimen/angular';
-import { es, fill } from '../../copy/es';
+import { KiBadge, KiButton, KiIcon } from '@kimen/angular';
+import { es } from '../../copy/es';
 import { initials } from '../../rules/connections';
 import { EditableTitle } from '../../shared/editable-title';
 import { RootStore } from '../../state/root.store';
 import { WorkStore } from '../../state/work.store';
 import { RootAliases } from './root-aliases';
 import { RootCanon } from './root-canon';
+import { kindIcon } from '../../rules/root-page';
+import { TemplateName } from './page/template-name';
 import { RootContextChip } from './root-context-chip';
 import { RootPicture } from './root-picture';
 import { RootRelationHead } from './root-relation-head';
@@ -15,7 +17,7 @@ import { RootRelationHead } from './root-relation-head';
 @Component({
   selector: 'vv-root-head',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EditableTitle, KiBadge, KiButton, RootAliases, RootCanon, RootContextChip, RootPicture, RootRelationHead],
+  imports: [EditableTitle, KiBadge, KiButton, KiIcon, RootAliases, RootCanon, RootContextChip, RootPicture, RootRelationHead, TemplateName],
   templateUrl: './root-head.html',
   styleUrl: './root-head.css',
 })
@@ -28,13 +30,16 @@ export class RootHead {
   protected readonly renamed = computed(() => Boolean(this.roots.view()?.summary.formerNames.length));
   protected readonly relation = computed(() => Boolean(this.roots.type()?.relation) && !this.roots.draft() && !this.roots.view()?.summary.malformed);
   /**
-   * The avatar goes with a root that is not new and not a relationship (that one has its two people): its picture, a person's initials,
-   * or the icon the kind of root asks for (a secret's key). A renamed root shows it once it has a picture.
+   * The avatar goes with every root but a relationship (that one has its two people): its picture, a person's initials, or the
+   * icon of its kind (a place's pin, a secret's key). A new root shows the icon of the kind it is being made as.
    */
   protected readonly avatar = computed(() => {
-    if (this.roots.draft() || this.relation()) return null;
-    return { icon: this.roots.type()?.avatar ?? null, initials: initials(this.roots.view()?.summary.name ?? '') };
+    if (this.relation()) return null;
+    const draft = Boolean(this.roots.draft());
+    return { draft, icon: this.avatarIcon(), initials: initials(draft ? this.roots.name() : this.roots.view()?.summary.name ?? '') };
   });
+  /** A person shows their initials; every other kind of root shows its own icon, or the one it asks for. */
+  private readonly avatarIcon = computed(() => kindIcon(this.roots.type()));
   /**
    * The other names stand beside the title; a relationship's two people take the whole line (PropRelacion), so its names go under
    * them, and only when it has some or the author is adding one.
@@ -47,13 +52,11 @@ export class RootHead {
     const summary = this.roots.draft() ? null : this.roots.view()?.summary;
     return summary ? { id: summary.id, name: summary.name } : null;
   });
-  /** A new root and a renamed one say their type as an eyebrow (RaizNueva, RaizRenombrar), where a root's page says it quietly (Raiz). */
-  protected readonly templated = computed(() => Boolean(this.roots.draft()) || this.renamed());
+  /** The name of the kind of root while its template is not read yet. */
   protected readonly eyebrow = computed(() => {
     const type = this.roots.type()?.label ?? this.roots.view()?.summary.typeId;
     if (!type) return this.copy.noType;
-    if (this.renamed()) return type;
-    return this.roots.draft() ? fill(this.copy.template, { type, kit: this.roots.kitName() }) : type;
+    return type;
   });
   protected readonly badge = computed(() => {
     if (this.roots.draft()) return this.copy.draft;

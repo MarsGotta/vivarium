@@ -18,23 +18,31 @@ fn settings_path(app: &AppHandle) -> tauri::Result<PathBuf> {
     Ok(app.path().app_config_dir()?.join("author-space.json"))
 }
 
-pub(crate) async fn pick(app: &AppHandle) -> tauri::Result<Option<String>> {
-    pick_with(app, "VIVARIUM_DEBUG_PICK_FOLDER", false).await
+/// The path a debug build answers with instead of asking: what `VIVARIUM_DEBUG_` and `name` hold.
+#[cfg(debug_assertions)]
+fn told(name: &str) -> Option<String> {
+    std::env::var(format!("VIVARIUM_DEBUG_{name}")).ok()
 }
 
-/// Asks for a folder with the system's panel; a debug build answers with the folder `debug_variable`
+#[cfg(not(debug_assertions))]
+fn told(_name: &str) -> Option<String> {
+    None
+}
+
+pub(crate) async fn pick(app: &AppHandle) -> tauri::Result<Option<String>> {
+    pick_with(app, "PICK_FOLDER", false).await
+}
+
+/// Asks for a folder with the system's panel; a debug build answers with the folder `debug_name`
 /// names instead. `create` lets the author make a new folder in the panel.
 pub(crate) async fn pick_with(
     app: &AppHandle,
-    debug_variable: &'static str,
+    debug_name: &'static str,
     create: bool,
 ) -> tauri::Result<Option<String>> {
-    #[cfg(debug_assertions)]
-    if let Ok(path) = std::env::var(debug_variable) {
+    if let Some(path) = told(debug_name) {
         return Ok(Some(path));
     }
-    #[cfg(not(debug_assertions))]
-    let _ = debug_variable;
     let (send, receive) = tauri::async_runtime::channel(1);
     app.run_on_main_thread(move || {
         let _ = send.try_send(open_panel(false, create));
@@ -44,18 +52,15 @@ pub(crate) async fn pick_with(
 }
 
 /// Asks for a folder, new ones allowed, with the panel open on `start` when it is given; a debug build answers with the path
-/// `debug_variable` holds instead.
+/// `debug_name` holds instead.
 pub(crate) async fn pick_from(
     app: &AppHandle,
-    debug_variable: &'static str,
+    debug_name: &'static str,
     start: Option<String>,
 ) -> tauri::Result<Option<String>> {
-    #[cfg(debug_assertions)]
-    if let Ok(path) = std::env::var(debug_variable) {
+    if let Some(path) = told(debug_name) {
         return Ok(Some(path));
     }
-    #[cfg(not(debug_assertions))]
-    let _ = debug_variable;
     let (send, receive) = tauri::async_runtime::channel(1);
     app.run_on_main_thread(move || {
         let _ = send.try_send(folder_panel(start.as_deref()));
@@ -92,17 +97,14 @@ fn folder_panel(_start: Option<&str>) -> Option<String> {
 }
 
 /// Asks for a Markdown document with the system's panel; a debug build answers with the file
-/// `debug_variable` names instead.
+/// `debug_name` names instead.
 pub(crate) async fn pick_document(
     app: &AppHandle,
-    debug_variable: &'static str,
+    debug_name: &'static str,
 ) -> tauri::Result<Option<String>> {
-    #[cfg(debug_assertions)]
-    if let Ok(path) = std::env::var(debug_variable) {
+    if let Some(path) = told(debug_name) {
         return Ok(Some(path));
     }
-    #[cfg(not(debug_assertions))]
-    let _ = debug_variable;
     let (send, receive) = tauri::async_runtime::channel(1);
     app.run_on_main_thread(move || {
         let _ = send.try_send(open_panel(true, false));
@@ -132,20 +134,17 @@ fn open_panel(_file: bool, _create: bool) -> Option<String> {
 }
 
 /// Asks where to save a file with the system's panel, which starts in `folder` with `name` filled in;
-/// a debug build answers with the path `debug_variable` holds instead. The panel itself asks before it
+/// a debug build answers with the path `debug_name` holds instead. The panel itself asks before it
 /// replaces a file.
 pub(crate) async fn pick_save(
     app: &AppHandle,
-    debug_variable: &'static str,
+    debug_name: &'static str,
     name: &'static str,
     folder: Option<String>,
 ) -> tauri::Result<Option<String>> {
-    #[cfg(debug_assertions)]
-    if let Ok(path) = std::env::var(debug_variable) {
+    if let Some(path) = told(debug_name) {
         return Ok(Some(path));
     }
-    #[cfg(not(debug_assertions))]
-    let _ = debug_variable;
     let (send, receive) = tauri::async_runtime::channel(1);
     app.run_on_main_thread(move || {
         let _ = send.try_send(save_panel(name, folder.as_deref()));

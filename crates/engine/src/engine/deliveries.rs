@@ -3,7 +3,7 @@
 use vivarium_core::Status;
 
 use super::{Engine, State, lock};
-use crate::deliveries::{self, Deliveries, DeliveryMove};
+use crate::deliveries::{self, Deliveries, DeliveryChange, DeliveryMove};
 use crate::error::EngineError;
 use crate::store::{self, Directory, Stamp};
 use crate::undo::{self, Undoable, Written};
@@ -35,11 +35,18 @@ impl Engine {
         let kit = self.work_kit(&path);
         let work = Directory::open(&path)?;
         let _files = store::review::lock_at(&work)?;
-        let files = deliveries::changed(&work, &kit, moves)?;
+        let approved_on = (!crate::kit::installments(&kit, &path)).then(|| self.today());
+        let files = deliveries::changed(&work, &kit, moves, approved_on.as_deref())?;
         state.held_as_read(&work, &files)?;
         undo::write(&mut state.store, &work, &files)?;
         state.reread(&work, &files)?;
-        Ok(state.journal.keep(&work, files))
+        let undoable = state.journal.keep(&work, files);
+        for one in moves {
+            if matches!(one.change, DeliveryChange::Approve) {
+                self.firm_on_approval(&mut state.store, &path, &one.branch_id);
+            }
+        }
+        Ok(undoable)
     }
 
     /// Takes a change back: the files hold exactly the bytes they held before it.

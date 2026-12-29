@@ -1,21 +1,3 @@
 <div class="scroll" aria-label="Raíces">
-  <vv-root-navigator (opened)="opened.emit()">
-    <div before class="groups">
-      <div class="vv-side-h">{{ copy.views }}</div>
-      @if (storyTime()) {
-        <button type="button" class="vv-row vv-row-link" data-view="timeline" [attr.aria-current]="views.timelineOpen() ? 'page' : null" (click)="view.emit('timeline')">
-          <ki-icon name="milestone" aria-hidden="true" />{{ timelineCopy.title }}
-        </button>
-      }
-      <button type="button" class="vv-row vv-row-link" data-view="whoKnows" [attr.aria-current]="views.knowledgeOpen() ? 'page' : null" (click)="view.emit('knowledge')">
-        <ki-icon name="key-round" aria-hidden="true" />{{ copy.whoKnows }}
-      </button>
-      <button type="button" class="vv-row vv-row-link" data-view="canon" [attr.aria-current]="views.canonOpen() ? 'page' : null" (click)="view.emit('canon')">
-        <ki-icon name="tv" aria-hidden="true" /><span>{{ canonCopy.title }}</span>
-        @if (canonCount(); as count) {
-          <span class="vv-row-meta">{{ count }}</span>
-        }
-      </button>
-    </div>
-  </vv-root-navigator>
+  <vv-root-navigator (opened)="opened.emit()" />
 </div>

@@ -62,9 +62,8 @@ pub enum SinceItem {
     },
 }
 
-/// The week's lines, newest day first; on one day, what was decided, then what came out, then what closed.
-pub(super) fn since(read: &Read, decided: &[PlotDecision], clock: &Clock<'_>) -> Since {
-    let from = vivarium_core::week_start(clock.today);
+/// The lines of the window that ends today, newest day first; on one day, what was decided, then what came out, then what closed.
+pub(super) fn since(read: &Read, decided: &[PlotDecision], from: Day, clock: &Clock<'_>) -> Since {
     let window = from..=clock.today;
     let mut dated: Vec<(Day, u8, SinceItem)> = decisions(decided, &window, clock);
     let mut days: Vec<Day> = read

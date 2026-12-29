@@ -3,6 +3,10 @@
 
 use unicode_normalization::UnicodeNormalization;
 
+use crate::outputs::chart::Anchor::{End, Middle, Start};
+use crate::outputs::chart::{Drawing, SHADES, Shape, drawing};
+use crate::outputs::picture::{PictureData, Pictures};
+use crate::outputs::verse_lines;
 use crate::{OutputBlock, Run};
 
 use super::html::is_safe;
@@ -15,7 +19,7 @@ const MARGIN_TOP: f64 = 36.0;
 const MARGIN_BOTTOM: f64 = 36.0;
 const SIZE: f64 = 12.0;
 const LEADING: f64 = 17.0;
-const PARAGRAPH_GAP: f64 = 7.0;
+pub(super) const PARAGRAPH_GAP: f64 = 7.0;
 /// The gap between the items of a list and the blocks of a quote.
 const ITEM_GAP: f64 = 2.0;
 /// How far a quote or a nested list steps in.
@@ -151,11 +155,32 @@ fn pieces(runs: &[Run]) -> Vec<Option<Piece>> {
     out
 }
 
+/// What a line shows instead of words: a picture or a chart, with the height it takes.
+#[derive(Clone)]
+enum Art {
+    Picture {
+        key: String,
+        width: f64,
+        height: f64,
+    },
+    Chart(Drawing),
+}
+
+impl Art {
+    fn height(&self) -> f64 {
+        match self {
+            Art::Picture { height, .. } => *height,
+            Art::Chart(drawing) => drawing.height,
+        }
+    }
+}
+
 /// A line of a page: where it starts, its pieces and the gap left after it.
-struct Line {
+pub(super) struct Line {
     x: f64,
     pieces: Vec<Piece>,
     gap: f64,
+    art: Option<Art>,
 }
 
 impl Line {
@@ -164,31 +189,38 @@ impl Line {
             x,
             pieces: Vec::new(),
             gap: 0.0,
+            art: None,
         }
     }
 }
 
 /// The pages being laid out: each holds its lines with the height they stand at.
-struct Pages {
-    done: Vec<Vec<(f64, Line)>>,
+pub(super) struct Pages {
+    pub(super) done: Vec<Vec<(f64, Line)>>,
     y: f64,
 }
 
 impl Pages {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Pages {
             done: vec![Vec::new()],
             y: PAGE_HEIGHT - MARGIN_TOP,
         }
     }
 
+    /// The page the last line stands on, counted from 0.
+    pub(super) fn page(&self) -> usize {
+        self.done.len() - 1
+    }
+
     /// Puts a line on the page, on a new one when it does not fit, and leaves its gap after it.
-    fn place(&mut self, line: Line) {
-        if self.y - LEADING < MARGIN_BOTTOM {
+    pub(super) fn place(&mut self, line: Line) {
+        let height = line.art.as_ref().map_or(LEADING, Art::height);
+        if self.y - height < MARGIN_BOTTOM && self.y < PAGE_HEIGHT - MARGIN_TOP {
             self.done.push(Vec::new());
             self.y = PAGE_HEIGHT - MARGIN_TOP;
         }
-        self.y -= LEADING;
+        self.y -= height;
         let gap = line.gap;
         if let Some(page) = self.done.last_mut() {
             page.push((self.y, line));
@@ -262,7 +294,7 @@ impl Breaker {
 }
 
 /// The lines of a paragraph, broken at the page's width and wherever the text breaks a line.
-fn paragraph_lines(runs: &[Run], indent: f64, hang: f64) -> Vec<Line> {
+pub(super) fn paragraph_lines(runs: &[Run], indent: f64, hang: f64) -> Vec<Line> {
     let mut breaker = Breaker::new(indent, hang);
     for piece in pieces(runs) {
         match piece {
@@ -271,6 +303,27 @@ fn paragraph_lines(runs: &[Run], indent: f64, hang: f64) -> Vec<Line> {
         }
     }
     breaker.finish()
+}
+
+/// The lines of a stanza: each verse starts at the left, as far in as the author indented it, and
+/// what does not fit folds further in.
+fn stanza_lines(runs: &[Run], indent: f64) -> Vec<Line> {
+    let mut lines = Vec::new();
+    for mut verse in verse_lines(runs) {
+        let spaces = verse.first().map_or(0, |run| {
+            run.text.len() - run.text.trim_start_matches(' ').len()
+        });
+        if let Some(first) = verse.first_mut() {
+            first.text.drain(..spaces);
+        }
+        let start = indent + text_width(&" ".repeat(spaces), 0);
+        let mut broken = paragraph_lines(&verse, start, STEP);
+        if broken.is_empty() {
+            broken.push(Line::at(MARGIN_X + start));
+        }
+        lines.extend(broken);
+    }
+    lines
 }
 
 /// The line that stands for a break between scenes, centred.
@@ -315,7 +368,7 @@ fn code_lines(text: &str, indent: f64) -> Vec<Line> {
     lines
 }
 
-fn bold(runs: &[Run]) -> Vec<Run> {
+pub(super) fn bold_runs(runs: &[Run]) -> Vec<Run> {
     runs.iter()
         .map(|run| Run {
             bold: true,
@@ -331,7 +384,11 @@ fn row_runs(cells: &[Vec<Run>], strong: bool) -> Vec<Run> {
         if at > 0 {
             runs.push(Run::plain("  |  "));
         }
-        runs.extend(if strong { bold(cell) } else { cell.clone() });
+        runs.extend(if strong {
+            bold_runs(cell)
+        } else {
+            cell.clone()
+        });
     }
     runs
 }
@@ -344,7 +401,44 @@ fn table_lines(header: &[Vec<Run>], rows: &[Vec<Vec<Run>>], indent: f64) -> Vec<
     lines
 }
 
-fn list_lines(ordered: bool, start: u32, items: &[Vec<OutputBlock>], indent: f64) -> Vec<Line> {
+/// A picture as wide as the text at most, and never taller than half a page.
+fn picture_lines(path: &str, alt: &str, indent: f64, pictures: &Pictures) -> Vec<Line> {
+    let Some(picture) = pictures.get(path) else {
+        return if alt.is_empty() {
+            Vec::new()
+        } else {
+            paragraph_lines(&[Run::plain(alt)], indent, 0.0)
+        };
+    };
+    let (wide, tall) = (f64::from(picture.width), f64::from(picture.height));
+    let scale = ((PAGE_WIDTH - 2.0 * MARGIN_X - indent) / wide)
+        .min(PAGE_HEIGHT / 2.0 / tall)
+        .min(1.0);
+    let mut line = Line::at(MARGIN_X + indent);
+    line.art = Some(Art::Picture {
+        key: path.to_owned(),
+        width: wide * scale,
+        height: tall * scale,
+    });
+    vec![line]
+}
+
+fn chart_lines(text: &str, indent: f64) -> Vec<Line> {
+    let Some(drawn) = drawing(text) else {
+        return code_lines(text, indent);
+    };
+    let mut line = Line::at(MARGIN_X);
+    line.art = Some(Art::Chart(drawn));
+    vec![line]
+}
+
+fn list_lines(
+    ordered: bool,
+    start: u32,
+    items: &[Vec<OutputBlock>],
+    indent: f64,
+    pictures: &Pictures,
+) -> Vec<Line> {
     let mut lines = Vec::new();
     for (at, item) in items.iter().enumerate() {
         let marker = if ordered {
@@ -361,7 +455,7 @@ fn list_lines(ordered: bool, start: u32, items: &[Vec<OutputBlock>], indent: f64
         runs.extend(first);
         let mut item_lines = paragraph_lines(&runs, indent, hang);
         for block in rest {
-            item_lines.extend(block_lines(block, indent + hang));
+            item_lines.extend(block_lines(block, indent + hang, pictures));
         }
         set_last_gap(&mut item_lines, ITEM_GAP);
         lines.extend(item_lines);
@@ -369,42 +463,47 @@ fn list_lines(ordered: bool, start: u32, items: &[Vec<OutputBlock>], indent: f64
     lines
 }
 
-fn set_last_gap(lines: &mut [Line], gap: f64) {
+pub(super) fn set_last_gap(lines: &mut [Line], gap: f64) {
     if let Some(last) = lines.last_mut() {
         last.gap = gap;
     }
 }
 
+fn quote_lines(blocks: &[OutputBlock], indent: f64, pictures: &Pictures) -> Vec<Line> {
+    let mut lines = Vec::new();
+    for inner in blocks {
+        let mut inner_lines = block_lines(inner, indent + STEP, pictures);
+        set_last_gap(&mut inner_lines, ITEM_GAP);
+        lines.extend(inner_lines);
+    }
+    lines
+}
+
 /// The lines of a block, stepped in by `indent`.
-fn block_lines(block: &OutputBlock, indent: f64) -> Vec<Line> {
+pub(super) fn block_lines(block: &OutputBlock, indent: f64, pictures: &Pictures) -> Vec<Line> {
     match block {
+        OutputBlock::Picture { path, alt } => picture_lines(path, alt, indent, pictures),
+        OutputBlock::Chart(text) => chart_lines(text, indent),
         OutputBlock::Rule => vec![rule_line()],
         OutputBlock::Paragraph(runs) => paragraph_lines(runs, indent, 0.0),
-        OutputBlock::Heading { runs, .. } => paragraph_lines(&bold(runs), indent, 0.0),
-        OutputBlock::Quote(blocks) => {
-            let mut lines = Vec::new();
-            for inner in blocks {
-                let mut inner_lines = block_lines(inner, indent + STEP);
-                set_last_gap(&mut inner_lines, ITEM_GAP);
-                lines.extend(inner_lines);
-            }
-            lines
-        }
+        OutputBlock::Heading { runs, .. } => paragraph_lines(&bold_runs(runs), indent, 0.0),
+        OutputBlock::Quote(blocks) => quote_lines(blocks, indent, pictures),
         OutputBlock::List {
             ordered,
             start,
             items,
-        } => list_lines(*ordered, *start, items, indent),
+        } => list_lines(*ordered, *start, items, indent, pictures),
         OutputBlock::Table { header, rows } => table_lines(header, rows, indent),
         OutputBlock::Code(text) => code_lines(text, indent),
+        OutputBlock::Verse(runs) => stanza_lines(runs, indent),
     }
 }
 
 /// The lines of every block, cut into pages.
-fn pages(blocks: &[OutputBlock]) -> Vec<Vec<(f64, Line)>> {
+fn pages(blocks: &[OutputBlock], pictures: &Pictures) -> Vec<Vec<(f64, Line)>> {
     let mut pages = Pages::new();
     for block in blocks {
-        let mut lines = block_lines(block, 0.0);
+        let mut lines = block_lines(block, 0.0, pictures);
         set_last_gap(&mut lines, PARAGRAPH_GAP);
         for line in lines {
             pages.place(line);
@@ -432,10 +531,11 @@ struct Anchor {
     url: String,
 }
 
-/// A page as it is drawn: its operators and the links on it.
+/// A page as it is drawn: its operators, the links on it and the pictures it shows.
 struct Drawn {
     content: String,
     anchors: Vec<Anchor>,
+    shown: Vec<String>,
 }
 
 /// Adds the box of a linked piece to the anchors, joined to the one before it when the same link goes on across it.
@@ -459,13 +559,28 @@ fn anchor(anchors: &mut Vec<Anchor>, (x, y): (f64, f64), piece: &Piece) {
 }
 
 /// The drawing operators of one page, and where its links are.
-fn page_content(page: &[(f64, Line)]) -> Drawn {
+fn page_content(page: &[(f64, Line)], images: &[&String]) -> Drawn {
     let mut drawn = Drawn {
         content: String::new(),
         anchors: Vec::new(),
+        shown: Vec::new(),
     };
     for (y, line) in page {
         let mut x = line.x;
+        match &line.art {
+            Some(Art::Picture { key, width, height }) => {
+                if let Some(at) = images.iter().position(|name| *name == key) {
+                    drawn.content.push_str(&format!(
+                        "q {width:.2} 0 0 {height:.2} {x:.2} {y:.2} cm /Im{at} Do Q\n"
+                    ));
+                    drawn.shown.push(key.clone());
+                }
+            }
+            Some(Art::Chart(chart)) => {
+                chart_content(chart, (x, y + chart.height), &mut drawn.content)
+            }
+            None => {}
+        }
         for piece in &line.pieces {
             if piece.text != " " {
                 drawn.content.push_str(&format!(
@@ -487,6 +602,51 @@ fn page_content(page: &[(f64, Line)]) -> Drawn {
         }
     }
     drawn
+}
+
+/// The strokes of a chart, from its top left corner on the page.
+fn chart_content(chart: &Drawing, (left, top): (f64, f64), content: &mut String) {
+    let outline = |points: &[(f64, f64)]| {
+        let mut path = String::new();
+        for (at, (x, y)) in points.iter().enumerate() {
+            let step = if at == 0 { "m" } else { "l" };
+            path.push_str(&format!("{:.2} {:.2} {step} ", left + x, top - y));
+        }
+        path
+    };
+    for shape in &chart.shapes {
+        match shape {
+            Shape::Area { points, shade } => {
+                let (r, g, b) = SHADES[*shade];
+                content.push_str(&format!(
+                    "q {r:.2} {g:.2} {b:.2} rg {}h f Q\n",
+                    outline(points)
+                ));
+            }
+            Shape::Stroke(points) => {
+                content.push_str(&format!("q 0.8 w {}S Q\n", outline(points)));
+            }
+            Shape::Label {
+                at,
+                text,
+                size,
+                anchor,
+            } => {
+                let width = text_width(text, 0) * size / SIZE;
+                let x = left + at.0
+                    - match anchor {
+                        Start => 0.0,
+                        Middle => width / 2.0,
+                        End => width,
+                    };
+                content.push_str(&format!(
+                    "BT /F0 {size} Tf {x:.2} {:.2} Td {} Tj ET\n",
+                    top - at.1,
+                    pdf_string(text)
+                ));
+            }
+        }
+    }
 }
 
 /// A PDF string of an address: plain ASCII as it is, every other byte and the characters a reader could trip on as `%XX`.
@@ -511,8 +671,9 @@ fn link_object(anchor: &Anchor) -> String {
     )
 }
 
-/// The objects of the file: the catalog, the page tree, the five faces, each page and its content, then the links.
-fn pdf_objects(pages: &[Vec<(f64, Line)>]) -> Vec<String> {
+/// The objects of the file: the catalog, the page tree, the five faces, each page and its content, the
+/// links and then the pictures.
+fn pdf_objects(pages: &[Vec<(f64, Line)>], pictures: &Pictures) -> Vec<Vec<u8>> {
     let first_page = 3 + FACES.len();
     let kids = (0..pages.len())
         .map(|at| format!("{} 0 R", first_page + 2 * at))
@@ -531,10 +692,28 @@ fn pdf_objects(pages: &[Vec<(f64, Line)>]) -> Vec<String> {
         .map(|face| format!("/F{face} {} 0 R", 3 + face))
         .collect::<Vec<_>>()
         .join(" ");
-    let drawn: Vec<Drawn> = pages.iter().map(|page| page_content(page)).collect();
-    // The links come after the last page: object numbers are counted from 1.
-    let mut next_link = first_page + 2 * pages.len();
-    let mut links = Vec::new();
+    let images: Vec<&String> = pictures.keys().collect();
+    let drawn: Vec<Drawn> = pages
+        .iter()
+        .map(|page| page_content(page, &images))
+        .collect();
+    objects.extend(page_objects(&drawn, &images, &fonts, first_page));
+    let mut objects: Vec<Vec<u8>> = objects.into_iter().map(String::into_bytes).collect();
+    objects.extend(pictures.values().map(image_object));
+    objects
+}
+
+/// Each page with its content, then the links of all of them. Object numbers are counted from 1.
+fn page_objects(
+    drawn: &[Drawn],
+    images: &[&String],
+    fonts: &str,
+    first_page: usize,
+) -> Vec<String> {
+    // The links come after the last page, and the pictures after the last link.
+    let mut next_link = first_page + 2 * drawn.len();
+    let first_image = next_link + drawn.iter().map(|page| page.anchors.len()).sum::<usize>();
+    let (mut objects, mut links) = (Vec::new(), Vec::new());
     for (at, page) in drawn.iter().enumerate() {
         let ids = page
             .anchors
@@ -550,8 +729,9 @@ fn pdf_objects(pages: &[Vec<(f64, Line)>]) -> Vec<String> {
         } else {
             format!(" /Annots [{}]", ids.join(" "))
         };
+        let shown = page_images(page, images, first_image);
         objects.push(format!(
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {PAGE_WIDTH} {PAGE_HEIGHT}] /Resources << /Font << {fonts} >> >> /Contents {} 0 R{annots} >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {PAGE_WIDTH} {PAGE_HEIGHT}] /Resources << /Font << {fonts} >>{shown} >> /Contents {} 0 R{annots} >>",
             first_page + 1 + 2 * at
         ));
         let content = &page.content;
@@ -564,17 +744,56 @@ fn pdf_objects(pages: &[Vec<(f64, Line)>]) -> Vec<String> {
     objects
 }
 
+/// The resources that name the pictures of a page.
+fn page_images(page: &Drawn, images: &[&String], first: usize) -> String {
+    let named: Vec<String> = images
+        .iter()
+        .enumerate()
+        .filter(|(_, key)| page.shown.iter().any(|shown| shown == **key))
+        .map(|(at, _)| format!("/Im{at} {} 0 R", first + at))
+        .collect();
+    if named.is_empty() {
+        String::new()
+    } else {
+        format!(" /XObject << {} >>", named.join(" "))
+    }
+}
+
+fn image_object(picture: &PictureData) -> Vec<u8> {
+    let mut object = format!(
+        "<< /Type /XObject /Subtype /Image /Width {} /Height {} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {} >>\nstream\n",
+        picture.width,
+        picture.height,
+        picture.jpeg.len()
+    )
+    .into_bytes();
+    object.extend_from_slice(&picture.jpeg);
+    object.extend_from_slice(b"\nendstream");
+    object
+}
+
 /// The PDF file of a part: the same blocks on phone-shaped pages. It holds no date and no
 /// author, so the same text always gives the same bytes.
 #[must_use]
 pub fn pdf_output(blocks: &[OutputBlock]) -> Vec<u8> {
-    let objects = pdf_objects(&pages(blocks));
+    pdf_output_with(blocks, &Pictures::new())
+}
+
+/// The same file with the pictures it names inside it.
+#[must_use]
+pub fn pdf_output_with(blocks: &[OutputBlock], pictures: &Pictures) -> Vec<u8> {
+    file_of(&pages(blocks, pictures), pictures)
+}
+
+/// The bytes of a PDF with these pages.
+pub(super) fn file_of(pages: &[Vec<(f64, Line)>], pictures: &Pictures) -> Vec<u8> {
+    let objects = pdf_objects(pages, pictures);
     let mut bytes = b"%PDF-1.4\n".to_vec();
     let mut offsets = Vec::new();
     for (at, object) in objects.iter().enumerate() {
         offsets.push(bytes.len());
         bytes.extend_from_slice(format!("{} 0 obj\n", at + 1).as_bytes());
-        bytes.extend_from_slice(object.as_bytes());
+        bytes.extend_from_slice(object);
         bytes.extend_from_slice(b"\nendobj\n");
     }
     let xref = bytes.len();

@@ -1,0 +1,31 @@
+ki-dialog {
+  --ki-dialog-min-width: min(440px, calc(100vw - 32px));
+  --ki-dialog-max-width: min(440px, calc(100vw - 32px));
+}
+
+p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--vv-ink-2);
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+ki-input,
+ki-select {
+  display: block;
+  width: 100%;
+}
+
+.small {
+  margin-top: 14px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--vv-ink-3);
+}

@@ -2,15 +2,16 @@
 
 use std::{collections::BTreeMap, path::Path};
 
-use vivarium_core::{Knowledge, split};
+use vivarium_core::{Knowledge, READER, split};
 
 use super::{
     KnowledgeFact, RootKnowledge, Scope,
-    declared::{Declared, Root, read_declared},
+    declared::{Declared, Readers, Root, read_declared},
 };
 use crate::{
     EngineError,
     kit::matches_kit,
+    roots::root_sources,
     store::{Directory, index::Cache},
     tree::scan_package,
 };
@@ -23,6 +24,88 @@ pub(crate) fn read_knowledge(
     kit: &vivarium_core::Kit,
     root_id: &str,
 ) -> Result<Vec<RootKnowledge>, EngineError> {
+    each_scope(space, work, kit, |declared, scope, row| {
+        let mut row = row(root_id);
+        for fact in &declared.roots {
+            fill(declared, fact, scope, root_id, &mut row);
+        }
+        row
+    })
+}
+
+/// The two ways a root has to do with knowing, told apart for each scope: who knows it, and what it
+/// knows. The reader is in the first like anybody else, and `reader` may be asked about.
+pub(crate) fn read_knowledge_sides(
+    space: &Path,
+    work: &Path,
+    kit: &vivarium_core::Kit,
+    root_id: &str,
+) -> Result<Vec<(RootKnowledge, RootKnowledge)>, EngineError> {
+    let readers: BTreeMap<String, Readers> = root_sources(&Directory::open(work)?)
+        .iter()
+        .map(|source| (source.id.clone(), Readers::of(source)))
+        .filter(|(_, readers)| !readers.says_nothing())
+        .collect();
+    each_scope(space, work, kit, |declared, scope, row| {
+        let (mut about, mut of) = (row(root_id), row(root_id));
+        for fact in &declared.roots {
+            if fact.summary.id == root_id {
+                fill(declared, fact, scope, root_id, &mut about);
+            } else {
+                fill(declared, fact, scope, root_id, &mut of);
+            }
+        }
+        of_the_reader(declared, &readers, (root_id, scope), (&mut about, &mut of));
+        (about, of)
+    })
+}
+
+/// Adds the reader to who knows the root asked about, or, when the reader is asked about, the roots
+/// the reader knows.
+fn of_the_reader(
+    declared: &Declared,
+    readers: &BTreeMap<String, Readers>,
+    (root_id, scope): (&str, &Scope<'_>),
+    (about, of): (&mut RootKnowledge, &mut RootKnowledge),
+) {
+    if let Some(own) = readers.get(root_id) {
+        about.declares = true;
+        let reader = |state| {
+            Some(KnowledgeFact {
+                root_id: READER.to_owned(),
+                name: READER.to_owned(),
+                type_id: String::new(),
+                draft: state == Knowledge::Draft,
+            })
+        };
+        place(about, own.at(scope), reader);
+    }
+    if root_id == READER {
+        for (id, readers) in readers {
+            place(of, readers.at(scope), |state| named(declared, id, state));
+        }
+    }
+}
+
+fn place(
+    row: &mut RootKnowledge,
+    (known, suspected): (Option<Knowledge>, Option<Knowledge>),
+    fact: impl Fn(Knowledge) -> Option<KnowledgeFact>,
+) {
+    row.suspects.extend(suspected.and_then(&fact));
+    match known {
+        Some(state @ Knowledge::Unknown) => row.unaware.extend(fact(state)),
+        Some(state) => row.knows.extend(fact(state)),
+        None => {}
+    }
+}
+
+fn each_scope<T>(
+    space: &Path,
+    work: &Path,
+    kit: &vivarium_core::Kit,
+    read: impl Fn(&Declared, &Scope<'_>, &dyn Fn(&str) -> RootKnowledge) -> T,
+) -> Result<Vec<T>, EngineError> {
     let directory = Directory::open(work)?;
     let kit = directory
         .read(Path::new("index.md"))
@@ -37,10 +120,10 @@ pub(crate) fn read_knowledge(
     let mut rows = Vec::new();
     for group in everything.options(&std::collections::BTreeSet::new()) {
         let scope = Scope::new(&branches, kit, Some(&group.id), None)?;
-        let mut row = RootKnowledge {
-            group_id: group.id,
-            label: group.label,
-            parent_label: group.parent_label,
+        let row = |root_id: &str| RootKnowledge {
+            group_id: group.id.clone(),
+            label: group.label.clone(),
+            parent_label: group.parent_label.clone(),
             declares: declared
                 .roots
                 .iter()
@@ -49,19 +132,20 @@ pub(crate) fn read_knowledge(
             unaware: Vec::new(),
             suspects: Vec::new(),
         };
-        for fact in &declared.roots {
-            sort(&declared, fact, &fact.known_by(&scope), root_id, &mut row);
-            suspicions(
-                &declared,
-                fact,
-                &fact.suspected_by(&scope),
-                root_id,
-                &mut row,
-            );
-        }
-        rows.push(row);
+        rows.push(read(&declared, &scope, &row));
     }
     Ok(rows)
+}
+
+fn fill(
+    declared: &Declared,
+    fact: &Root,
+    scope: &Scope<'_>,
+    root_id: &str,
+    row: &mut RootKnowledge,
+) {
+    sort(declared, fact, &fact.known_by(scope), root_id, row);
+    suspicions(declared, fact, &fact.suspected_by(scope), root_id, row);
 }
 
 fn named(declared: &Declared, id: &str, state: Knowledge) -> Option<KnowledgeFact> {

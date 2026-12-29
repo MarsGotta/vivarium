@@ -1,0 +1,49 @@
+@if (secret(); as secret) {
+  <aside class="panel" [attr.aria-label]="secret.name">
+    <div class="top">
+      @if (moment()?.back) {
+        <ki-icon-button variant="quaternary" size="xs" [label]="copy.back" (click)="backToHistory()"><ki-icon name="chevron-left" /></ki-icon-button>
+      }
+      <div class="titles">
+        <h2>{{ secret.name }}</h2>
+        @if (moment(); as at) {
+          <button type="button" class="turn" aria-haspopup="menu" [attr.aria-expanded]="menu()" (click)="menu.set(!menu())">{{ at.says }}<ki-icon name="chevron-down" /></button>
+          @if (menu()) {
+            <div class="turns" role="menu" tabindex="-1" (keydown.escape)="$event.stopPropagation(); menu.set(false)">
+              <button type="button" role="menuitemradio" class="vv-mi" [attr.aria-checked]="at.know === 'suspects'" (click)="turn(at.who, at.know, 'suspects')">{{ copy.turnSuspects }}@if (at.know === 'suspects') {<ki-icon name="check" />}</button>
+              <button type="button" role="menuitemradio" class="vv-mi" [attr.aria-checked]="at.know === 'knows'" (click)="turn(at.who, at.know, 'knows')">{{ copy.turnLearns }}@if (at.know === 'knows') {<ki-icon name="check" />}</button>
+              <button type="button" role="menuitem" class="vv-mi last" (click)="remove(at.who)">{{ removeLabel(at.who) }}</button>
+            </div>
+          }
+        } @else if (secret.line) {
+          <p>{{ secret.line }}</p>
+        }
+      </div>
+      <ki-icon-button class="close" variant="quaternary" size="xs" [label]="copy.close" (click)="chose.emit(null)"><ki-icon name="x" /></ki-icon-button>
+    </div>
+    <vv-discovery-written [written]="unpointed()" (go)="go.emit($event)" />
+    @if (guide(); as told) {
+      <vv-discovery-trail [trail]="told.trail" [todo]="told.todo" (part)="go.emit({ part: $event })" />
+    } @else if (moment(); as at) {
+      <vv-discovery-choices [at]="at" [clues]="secret.clues" (placed)="place(at.who, at.know, $event)" (all)="all.set(true)"
+        (believed)="believe($event, at.who, at.believes)" (part)="go.emit({ part: $event })" [label]="clueLabel" />
+    } @else if (history(); as told) {
+      <vv-discovery-history [told]="told" [open]="read().readerOnly" (part)="go.emit({ part: $event })" (choose)="choose($event)" />
+    }
+    @if (secret.consequence) {
+      <section>
+        <h3>{{ copy.consequence }}</h3>
+        <p>{{ secret.consequence }}</p>
+      </section>
+    }
+    <div class="foot">
+      @if (guide()?.early; as early) {
+        <ki-button variant="secondary" size="sm" (click)="go.emit({ fine: early })">{{ copy.fine }}</ki-button>
+      }
+      <ki-button variant="quaternary" size="sm" (click)="go.emit({ root: secret.id })">{{ copy.openRoot }}</ki-button>
+      @if (!read().readerOnly) {
+        <ki-button variant="quaternary" size="sm" (click)="go.emit({ ai: secret.id })">{{ copy.askAi }}</ki-button>
+      }
+    </div>
+  </aside>
+}

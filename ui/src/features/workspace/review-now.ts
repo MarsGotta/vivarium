@@ -3,10 +3,12 @@ import { KiButton, KiIcon } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { countLine, fixLabel } from '../../rules/norm';
 import { Waits } from '../../shared/waits';
+import { FoundStore } from '../../state/found.store';
 import { NormStore } from '../../state/norm.store';
 import { RetiredStore } from '../../state/decisions.store';
 import { StoryWarningsStore } from '../../state/story-warnings.store';
 import { UnknownNamesStore } from '../../state/unknown-names.store';
+import { WorkStore } from '../../state/work.store';
 import { StoryWarnings } from '../story';
 import { CraftCard } from './craft-card';
 import { RetiredCards } from './retired-cards';
@@ -29,12 +31,17 @@ export class ReviewNow {
   private readonly retired = inject(RetiredStore);
   private readonly story = inject(StoryWarningsStore);
 
+  private readonly found = inject(FoundStore);
+  private readonly work = inject(WorkStore);
+  /** What this text names before the one that explains it. */
+  private readonly early = computed(() => this.found.early().filter((line) => line.part === this.work.current()?.id).length);
+  protected readonly earlyLine = computed(() => countLine(this.early(), this.copy.slips));
   protected readonly spelling = computed(() => countLine(this.norm.misspelled(), this.copy.misspelled));
   protected readonly marks = computed(() => countLine(this.norm.slips(), this.copy.slips));
   protected readonly namesLine = computed(() => countLine(this.names.cards().length, this.copy.slips));
   /** Nothing to say of the part: one line instead of three (EstadosRevision, «Todo en orden»). */
   protected readonly clear = computed(() => this.norm.misspelled() + this.norm.slips() + this.names.cards().length
-    + this.retired.findings().length + this.story.warnings().length === 0);
+    + this.retired.findings().length + this.story.warnings().length + this.early() === 0);
   protected readonly fixText = computed(() => fixLabel(this.norm.plain().length));
   protected readonly failed = es.waits.failed;
 }

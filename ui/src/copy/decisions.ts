@@ -1,4 +1,6 @@
 // What the author decided about the plot, and where the version it replaced is still told. Re-exported by `es.ts`.
+import { say } from './words';
+
 
 export const decisionsCopy = {
   decisions: {
@@ -6,7 +8,7 @@ export const decisionsCopy = {
     check: {
       label: 'Una decisión que cambiaste',
       told: 'sigue contando lo que cambiaste en «{name}»{when}.',
-      paragraph: 'Párrafo {n} de esta parte.',
+      get paragraph() { return say('Párrafo {n} de [=unit:este|esta] {=unit}.'); },
       now: 'Ahora: {decision}',
       open: 'Ver la decisión',
       when: ' el {day}',

@@ -438,3 +438,49 @@ fn a_second_run_replaces_the_files_the_first_left_and_is_recorded_again() -> Tes
     );
     Ok(())
 }
+
+/// The part shows each picture, marked to go out.
+fn show_told_pictures(file: &std::path::Path) -> Test {
+    use crate::outputs::pictures::tests::{told_files, written_into};
+    let assets = file.with_extension("assets");
+    fs::create_dir_all(&assets)?;
+    let files = told_files()?;
+    written_into(&assets, &files)?;
+    let name = assets
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or_default();
+    let mut source = fs::read_to_string(file)?;
+    for (picture, _) in files {
+        source.push_str(&format!(
+            "\n<!-- vivarium: goes-out -->\n![Nora]({name}/{picture})\n"
+        ));
+    }
+    Ok(fs::write(file, source)?)
+}
+
+/// The HTML and the PDF of the part show the pictures and none of what they say.
+fn says_nothing_of_itself(folder: &std::path::Path, files: &[String]) -> Test {
+    use crate::outputs::pictures::tests::{SECRET, holds};
+    let [html, pdf] = files else {
+        return Err("two files".into());
+    };
+    let (html, pdf) = (fs::read(folder.join(html))?, fs::read(folder.join(pdf))?);
+    assert!(!holds(&html, SECRET) && !holds(&pdf, SECRET));
+    assert!(holds(&html, "data:image/gif;base64,") && holds(&pdf, "/Subtype /Image"));
+    Ok(())
+}
+
+#[test]
+fn e156_a_parts_own_outputs_hold_nothing_a_picture_says_of_itself() -> Test {
+    let run = started()?;
+    show_told_pictures(&part(&run))?;
+    let view = run.engine.open_branch(WORK, PART_2)?;
+    let outside = tempfile::tempdir()?;
+    run.engine.choose_outputs_folder(WORK, outside.path())?;
+    let receipt = run
+        .engine
+        .write_outputs(WORK, PART_2, &view.revision, "2026-12-12")?;
+    says_nothing_of_itself(outside.path(), &receipt.files)?;
+    Ok(())
+}

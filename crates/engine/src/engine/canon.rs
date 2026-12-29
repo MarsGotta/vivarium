@@ -249,7 +249,8 @@ impl Engine {
         let (send, receive) = mpsc::channel();
         server.canon = Some(ai::canon::start(
             vivarium,
-            self.agent_for(model, &work),
+            self.agent_for(model, &work)
+                .noting(self.task_note(&work, "canon", document)),
             ai::canon::Run {
                 document: document.to_owned(),
                 write,

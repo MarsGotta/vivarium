@@ -123,7 +123,7 @@ impl Engine {
         texts: &[String],
     ) -> Result<Vec<Vec<OutlinePerson>>, EngineError> {
         let work = self.work(work_id)?;
-        let Ok(catalogue) = roots::catalogue(&work, self.root_types_for(&work)) else {
+        let Ok(catalogue) = roots::catalogue(&work, &self.root_types_for(&work)) else {
             return Ok(vec![Vec::new(); texts.len()]);
         };
         let kinds: Vec<&str> = catalogue
@@ -215,7 +215,7 @@ impl Engine {
     /// The name of the character who tells each branch, when its own file says one.
     fn narrators(&self, work: &Path, directory: &Directory, nodes: &[Node]) -> Vec<Option<String>> {
         let told = Narrators::read(directory, nodes);
-        let catalogue = roots::catalogue(work, self.root_types_for(work)).ok();
+        let catalogue = roots::catalogue(work, &self.root_types_for(work)).ok();
         (0..nodes.len())
             .map(|index| {
                 let id = told.own(index)?;
@@ -453,14 +453,13 @@ impl Shape {
         (!below.is_empty()).then(|| below.iter().sum())
     }
 
-    /// Whether the section holds units and every one of them is published.
+    /// Whether the section holds units and every one of them is firm.
     fn published(&self, rows: &[(usize, u32)], nodes: &[Node]) -> bool {
         let mut units = rows
             .iter()
             .map(|&(index, _)| index)
             .filter(|&index| self.unit[index])
             .peekable();
-        units.peek().is_some()
-            && units.all(|index| nodes[index].saved_status == Some(Status::Stable))
+        units.peek().is_some() && units.all(|index| nodes[index].firm)
     }
 }

@@ -9,8 +9,10 @@ import type { AsideChange, BoardPart, WorkMetrics } from '@engine/bindings';
 
 import { ask } from '../lib/board';
 import { usePartNotes } from '../lib/use-part-notes';
+import { useNarrative } from '../lib/use-narrative';
 import { useRead } from '../lib/use-read';
 import { useWork } from '../lib/use-work';
+import { NamedEarly } from '../discoveries/named-early';
 import { notebook } from '../model/notebook-copy';
 import { partWords } from '../model/metrics';
 import { useSide } from '../shell/side';
@@ -86,6 +88,7 @@ export function Metrics() {
   const read = useRead<WorkMetrics>(space && work ? () => JSON.parse(space.workMetrics(work.id)) as WorkMetrics : null, [space, work?.id]);
   const report = read.value;
   const words = partWords(view?.types ?? []);
+  const narrative = useNarrative(work?.id ?? '');
   const board = report?.board;
 
   const setAside = (change: AsideChange): boolean => {
@@ -97,10 +100,10 @@ export function Metrics() {
   const note = (title: string, about: string | null): boolean => !!space && !!work && ask(() => space.createNote(work.id, 'decision', title, about ?? undefined)).ok;
 
   const seg = (
-    <View style={wide ? { width: 250 } : undefined}>
+    <View style={wide && (narrative || tab === 'craft') ? { width: 250 } : undefined}>
       <Seg
         options={[
-          { value: 'roots', label: es.board.story },
+          { value: 'roots', label: narrative ? es.board.story : es.board.comesOut },
           { value: 'craft', label: es.board.writing },
         ]}
         value={tab}
@@ -112,12 +115,18 @@ export function Metrics() {
       />
     </View>
   );
-  const unread = board ? <Unread parts={board.unread} words={words} onRetry={read.reload} /> : null;
+  const missed = board ? <Unread parts={board.unread} words={words} onRetry={read.reload} /> : null;
+  const unread = (
+    <>
+      {missed}
+      {work ? <NamedEarly work={work.id} after={read.value} /> : null}
+    </>
+  );
   const written = !!board && board.columns.length > 0;
   // The parts name no root: there is nobody to draw, and a grid with no rows says nothing.
   const nobody = written && !board.rows.length && !board.sharedNames.length;
   const story: StoryPorts | null = board ? { board, words, notes, pick: setPicked, setAside, note, say } : null;
-  const writing: WritingPorts | null = board && work ? { work: work.id, board, words, notes, setAside } : null;
+  const writing: WritingPorts | null = board && work ? { work: work.id, board, words, notes, setAside, talks: view?.insert?.dash !== false } : null;
 
   let body: ReactNode;
   if (!report || !story || !writing) {
@@ -136,7 +145,7 @@ export function Metrics() {
   } else if (nobody) {
     body = <>{seg}{unread}<Nothing title={es.board.noRootsTitle} detail={es.board.noRootsDetail} /></>;
   } else {
-    body = <Story ports={story} types={report.types} picked={picked} tabs={<>{seg}{unread}</>} />;
+    body = <Story work={work?.id ?? ''} story={narrative} ports={story} types={report.types} picked={picked} tabs={<>{seg}{missed}</>} />;
   }
 
   const detail = story && written && tab === 'roots' && picked ? <StoryDetail ports={story} picked={picked} /> : null;
@@ -147,7 +156,7 @@ export function Metrics() {
       title={notebook.metrics}
       back={{ label: notebook.back, onPress: () => router.navigate('/cuaderno') }}
       max={wide && sidebar ? 720 : 860}
-      panel={wide ? (detail ?? (story && written && !nobody && tab === 'roots' ? <HowTo ports={story} /> : null)) : undefined}
+      panel={wide ? (detail ?? (narrative && story && written && !nobody && tab === 'roots' ? <HowTo ports={story} /> : null)) : undefined}
       over={
         <>
           {wide ? null : detail}

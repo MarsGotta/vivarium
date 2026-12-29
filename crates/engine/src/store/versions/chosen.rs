@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 
 use super::named::scoped_path;
 use super::{
-    Git, Head, IndexLock, Prepared, SavedFile, Scratch, base_tree, changes_of, commit, inside,
-    stage_changes, tree_of,
+    Git, Head, IndexLock, Prepared, SavedFile, Scratch, base_tree, changes_of, commit, in_turn,
+    inside, stage_changes, tree_of,
 };
 use crate::store::{Directory, hash};
 
@@ -18,6 +18,46 @@ pub(crate) const PREFIX: &str = "Versión con nombre: ";
 /// The line of a named version's message that lists it for `path`, a path inside the space.
 pub(super) fn marker(path: &str) -> String {
     format!("Vivarium-Named: {}", hash(path.as_bytes()))
+}
+
+/// The line that says a version is the one kept once for `key`.
+fn once_marker(key: &str) -> String {
+    format!("Vivarium-Once: {}", hash(key.as_bytes()))
+}
+
+/// Whether the history already holds the version kept once for `key`.
+pub(crate) fn holds_once(root: &Path, key: &str) -> bool {
+    let git = Git::new(root);
+    Head::read(&git)
+        .and_then(|head| super::named::recorded(&git, &head, &once_marker(key)))
+        .is_some_and(|version| version.is_some())
+}
+
+/// Records one version called `subject` that holds every file of `files`, relative to the work, and is
+/// listed for each of them, changed or not. With `key`, it is the one [`holds_once`] finds.
+pub(crate) fn record_files(
+    root: &Path,
+    work: &Directory,
+    files: &[(PathBuf, Vec<u8>)],
+    (subject, date): (&str, &str),
+    key: Option<&str>,
+) -> Option<String> {
+    let git = Git::new(root);
+    let scope = inside(root, work.path())?;
+    if files.is_empty() || !git.keeps() || !git.idle() || !work.is_current() {
+        return None;
+    }
+    let files = files
+        .iter()
+        .map(|(path, bytes)| {
+            let file = SavedFile::new(&work.path().join(path), bytes.clone());
+            Some((scoped_path(&scope, path)?, file))
+        })
+        .collect::<Option<Vec<_>>>()?;
+    let lock = in_turn(|| IndexLock::new(&git))?;
+    let once = key.map(once_marker);
+    let version = prepare(&git, work, &files, (subject, date), (true, once))?;
+    version.publish(&git, lock, |_| {}, true)
 }
 
 /// Records `bytes` as the branch's file in a version called `subject`, or the file as it is saved
@@ -37,13 +77,13 @@ pub(crate) fn record_with(
         return None;
     }
     let path = scoped_path(&scope, branch)?;
-    let lock = IndexLock::new(&git)?;
+    let lock = in_turn(|| IndexLock::new(&git))?;
     let bytes = match bytes {
         Some(bytes) => bytes,
         None => work.read(branch).ok()?,
     };
     let file = SavedFile::new(&work.path().join(branch), bytes);
-    let version = prepare(&git, work, &[(path, file)], (subject, date), true)?;
+    let version = prepare(&git, work, &[(path, file)], (subject, date), (true, None))?;
     version.publish(&git, lock, |_| {}, true)
 }
 
@@ -72,8 +112,8 @@ pub(crate) fn record_together(
             Some((scoped_path(&scope, path)?, file))
         })
         .collect();
-    let lock = IndexLock::new(&git)?;
-    let version = prepare(&git, work, &files, (subject, date), false)?;
+    let lock = in_turn(|| IndexLock::new(&git))?;
+    let version = prepare(&git, work, &files, (subject, date), (false, None))?;
     version.publish(&git, lock, |_| {}, true)
 }
 
@@ -82,7 +122,7 @@ fn prepare(
     work: &Directory,
     files: &[(String, SavedFile)],
     (subject, date): (&str, &str),
-    unchanged: bool,
+    (unchanged, once): (bool, Option<String>),
 ) -> Option<Prepared> {
     let head = Head::read(git)?;
     let scratch = Scratch::new(git)?;
@@ -100,6 +140,7 @@ fn prepare(
         .iter()
         .filter(|(path, _)| changed(path))
         .map(|(path, _)| marker(path))
+        .chain(once)
         .collect();
     let id = commit(
         git,

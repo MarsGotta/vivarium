@@ -11,6 +11,7 @@
     <vv-metrics-unread [parts]="board().unread" [words]="words()" />
 
     @if (nobody()) {
+      <vv-named-early />
       <ki-empty-state class="empty" icon-name="chart-column" [heading]="copy.noRootsTitle" role="status">{{ copy.noRootsDetail }}</ki-empty-state>
     } @else {
       <vv-metrics-asked [board]="board()" [words]="words()" (sees)="see($event)" (shows)="picked.set({ kind: 'shared', name: $event })" />

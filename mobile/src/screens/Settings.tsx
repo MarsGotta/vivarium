@@ -7,12 +7,15 @@ import { ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import type { VoiceView } from '@engine/bindings';
 import { es } from '@ui/copy/es';
 
+import { useCloud } from '../lib/cloud-context';
 import { useHub } from '../lib/hub-context';
 import { useLook } from '../lib/look-context';
+import { shareRecord } from '../lib/share-record';
 import { useRead } from '../lib/use-read';
 import { useSpace } from '../lib/space-context';
 import { useSync } from '../lib/use-sync';
 import { hub as words, settings, startOver, sync as syncWords, you } from '../model/copy';
+import { rowWord } from '../model/cloud';
 import { shellFor } from '../model/layout';
 import { appearanceLabel, textMeta } from '../model/settings';
 import { settingsCopy as copy } from '../model/settings-copy';
@@ -147,12 +150,17 @@ function Writing({ onOpen }: { onOpen: (page: SettingsPage) => void }) {
   );
 }
 
-function Files({ device }: { device: 'iPhone' | 'iPad' }) {
+/** Where her space is on this device, and its copy in the cloud. */
+function Files() {
+  const { status } = useCloud();
+  const cloud = rowWord(status);
   return (
     <>
       <Sec>{settings.files}</Sec>
       <Group>
-        <Row title={device === 'iPad' ? settings.filesRowIPad : settings.filesRow} testID="files-row" />
+        <Row title={settings.folder} meta={settings.folderAt} testID="files-row" />
+        <Row title={es.cloud.title} meta={cloud.word} warn={cloud.warns} chevron="right" onPress={() => router.push('/copia')} testID="cloud-row" />
+        <Row title={copy.shareRecord} onPress={shareRecord} testID="share-record" />
       </Group>
     </>
   );
@@ -188,7 +196,7 @@ export function Settings() {
               <Connections device="iPhone" />
               <TheAi onOpen={setPage} />
               <Writing onOpen={setPage} />
-              <Files device="iPhone" />
+              <Files />
             </>
           )}
         </PhoneBody>
@@ -252,7 +260,7 @@ function WideSettings({ page, onPage, launch }: { page: SettingsPage | null; onP
     <View style={{ flex: 1, flexDirection: 'row' }}>
       <View testID="settings-sections" style={{ width: 320, backgroundColor: p.panel, borderRightWidth: 1, borderRightColor: p.line, paddingTop: insets.top }}>
         <View style={{ height: 50, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10 }}>
-          <Text accessibilityRole="header" style={[prose(), { paddingLeft: 10, fontSize: 22, color: p.ink }]}>
+          <Text accessibilityRole="header" style={[prose(true, 22), { paddingLeft: 10, fontSize: 22, color: p.ink }]}>
             {settings.title}
           </Text>
         </View>
@@ -289,7 +297,7 @@ function WideSettings({ page, onPage, launch }: { page: SettingsPage | null; onP
                   <Writing onOpen={open} />
                 </View>
                 <View onLayout={mark('files')}>
-                  <Files device="iPad" />
+                  <Files />
                 </View>
               </>
             )}
@@ -304,7 +312,7 @@ function WideSettings({ page, onPage, launch }: { page: SettingsPage | null; onP
 function NavTitle({ text }: { text: string }) {
   const p = usePalette();
   return (
-    <Text accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1, textAlign: 'center', fontSize: 17, fontWeight: '600', color: p.ink }}>
+    <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ flexShrink: 1, textAlign: 'center', fontSize: 17, fontWeight: '600', color: p.ink }}>
       {text}
     </Text>
   );

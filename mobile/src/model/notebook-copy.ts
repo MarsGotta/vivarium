@@ -8,7 +8,7 @@ export const notebook = {
   decisions: 'Decisiones',
   revisions: 'Revisiones',
   notes: 'Notas',
-  deliveries: 'Entregas',
+  deliveries: 'Calendario',
   metrics: 'Métricas',
   back: 'Cuaderno',
   loading: 'Abriendo el Cuaderno…',

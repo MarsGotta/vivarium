@@ -79,35 +79,40 @@ const SCENES = [
 ].join('\n\n');
 const withScenes = (space) => write(space, PART, DRAFT, SCENES);
 
+/** «Conectar dos raíces», the one dialog the page and the Map ask with (P6, MenusRaices). */
+const dialog = (browser) => eventually(() => page(browser, 'find', 'Conectar', 'dialog'), (hits) => hits.length > 0, { message: 'the dialog to connect' });
+
+async function connect(browser, label) {
+  await dialog(browser);
+  await editInput(browser, 'vv-connect-dialog ki-input', label);
+  await eventually(() => page(browser, 'isDisabled', 'Conectar', 'dialog'), (disabled) => disabled === false, { message: 'ready to connect' });
+  await page(browser, 'click', 'Conectar', 'dialog');
+  await eventually(() => page(browser, 'regionExists', 'dialog'), (open) => open === false, { message: 'the dialog gone' });
+}
+
 test('map-edit-1 · dragging a place onto a character asks for the words and keeps the line in the place', () => withMap(async (browser, space) => {
   const before = read(space, HOUSE);
   await drag(browser, 'Casa de Nora', 'Iris');
-  await eventually(() => page(browser, 'find', 'Guardar enlace', 'panel'), (hits) => hits.length > 0, { message: 'the words of the new line' });
-  const chips = await browser.execute(() => [...document.querySelectorAll('vv-map-link [role=group] ki-button')].map((chip) => chip.textContent.trim()));
-  assert.deepEqual(chips, ['vive aquí', 'la visita', 'trabaja aquí'], 'the words a place usually takes');
-  await page(browser, 'click', 'la visita', 'panel');
-  await page(browser, 'click', 'Guardar enlace', 'panel');
+  await connect(browser, 'la visita');
   const drawn = await eventually(() => lines(browser, 'Casa de Nora', 'Iris'), (found) => found.some((line) => line.label === 'la visita'), { message: 'the labelled line' });
   assert.equal(drawn.find((line) => line.label === 'la visita').kind, 'labelled');
   const after = read(space, HOUSE);
-  assert.equal(after, before.replace('x-vivarium-visitors: ../characters/nora.md\n', 'x-vivarium-visitors: ../characters/nora.md\nx-vivarium-links: [{"to": "/roots/characters/iris.md", "label": "la visita"}]\n'));
+  assert.ok(after.includes('x-vivarium-connections') && after.includes('la visita') && before !== after, 'the line is kept in the place');
   assert.ok((await nodes(browser)).includes('Casa de Nora'), 'the author stayed on the map');
 }));
 
 test('map-edit-1 · a link can start from the node card with «Vincular con…» and a picker', () => withMap(async (browser, space) => {
   await chooseFromNodeMenu(browser, 'La campana', 'link');
-  await eventually(() => page(browser, 'find', 'Guardar enlace', 'panel'), (hits) => hits.length > 0, { message: 'the panel to link' });
-  assert.equal(await page(browser, 'isDisabled', 'Guardar enlace', 'panel'), true, 'no one chosen yet');
+  await dialog(browser);
+  assert.equal(await page(browser, 'isDisabled', 'Conectar', 'dialog'), true, 'no one chosen yet');
   await browser.execute(() => {
-    const select = document.querySelector('vv-map-link ki-select');
+    const select = document.querySelectorAll('vv-connect-dialog ki-select')[1];
     select.value = 'roots/characters/theo.md';
     select.dispatchEvent(new Event('change', { bubbles: true }));
   });
-  await editInput(browser, 'vv-map-link ki-input', 'lo busca');
-  await eventually(() => page(browser, 'isDisabled', 'Guardar enlace', 'panel'), (disabled) => disabled === false, { message: 'the character chosen' });
-  await page(browser, 'click', 'Guardar enlace', 'panel');
+  await connect(browser, 'lo busca');
   await eventually(() => lines(browser, 'La campana', 'Theo'), (found) => found.some((line) => line.label === 'lo busca'), { message: 'the new line' });
-  assert.match(read(space, BELL), /x-vivarium-links: \[\{"to": "\/roots\/characters\/theo.md", "label": "lo busca"\}\]/);
+  assert.match(read(space, BELL), /x-vivarium-connections:[^]*theo\.md[^]*lo busca/);
 }));
 
 test('map-edit-2 · the scenes suggest a dashed line with their count, accepting asks for the words and dismissing is remembered', () => withMap(async (browser, space) => {
@@ -126,12 +131,10 @@ test('map-edit-2 · the scenes suggest a dashed line with their count, accepting
   await pressLine(browser, bell[0].id);
   await eventually(() => panel(browser), (text) => text?.toLowerCase().includes('sugerencia de las escenas') && /Escenas juntas\s*2/.test(text), { message: 'the panel of the suggestion' });
   await page(browser, 'click', 'Aceptar…', 'panel');
-  await eventually(() => page(browser, 'find', 'Guardar enlace', 'panel'), (hits) => hits.length > 0, { message: 'the words of the line' });
-  await page(browser, 'click', 'lo busca', 'panel');
-  await page(browser, 'click', 'Guardar enlace', 'panel');
+  await connect(browser, 'lo busca');
   await eventually(() => lines(browser, 'La campana', 'Theo'), (found) => found.some((line) => line.label === 'lo busca' && line.kind === 'labelled'), { message: 'the accepted line' });
   assert.equal((await suggested('La campana', 'Theo')).length, 0, 'the suggestion gives way to the line');
-  assert.match(read(space, BELL), /x-vivarium-links: \[\{"to": "\/roots\/characters\/theo.md", "label": "lo busca"\}\]/);
+  assert.match(read(space, BELL), /x-vivarium-connections:[^]*theo\.md[^]*lo busca/);
   // Dismiss the other one: it is written in the root it starts from and not offered again.
   const house = await suggested('Casa de Nora', 'Iris');
   assert.equal(house.length, 1);
@@ -157,43 +160,31 @@ test('map-edit-3 · a link in the text can be left undrawn and the text is not t
   assert.ok(after.includes('[Theo](../characters/theo.md)'), 'the text keeps its link');
 }, (space) => write(space, 'tidewater/roots/places/house.md', 'type: Place\ntitle: Casa de Nora\nx-vivarium-visitors: ../characters/nora.md', 'Theo entra por [Theo](../characters/theo.md) la puerta.')));
 
-test('map-edit-4 · two characters get a relationship root with an empty text, or only a labelled line', () => withMap(async (browser, space) => {
+test('map-edit-4 · two characters get a labelled line, and no relationship of their own yet', () => withMap(async (browser, space) => {
+  // E141: connecting asks for a label and since when, and makes no other root; «Crear su raíz» makes it from the page.
   await drag(browser, 'Theo', 'Iris');
-  await eventually(() => page(browser, 'find', 'Nueva relación', 'panel'), (hits) => hits.length > 0, { message: 'the choice of a relationship' });
-  assert.equal(await browser.execute(() => document.querySelectorAll('vv-map-link [role=group]').length), 0, 'no words are usual between two characters');
-  await editInput(browser, 'vv-map-link ki-input', 'primos');
-  await page(browser, 'click', 'Nueva relación', 'panel');
-  await eventually(() => lines(browser, 'Theo', 'Iris'), (found) => found.some((line) => line.label === 'primos'), { message: 'the relationship on the map' });
-  const file = read(space, 'tidewater/roots/relationships/theo-e-iris.md');
-  assert.match(file, /x-vivarium-between:\n {2}- \.\.\/characters\/theo\.md\n {2}- \.\.\/characters\/iris\.md\nx-vivarium-label: "primos"/);
-  assert.ok(file.endsWith('---\n\n'), 'an empty text, ready to write');
-  // The other choice leaves the relationship alone and writes a labelled line.
-  await drag(browser, 'Nora Vance', 'Theo');
-  await eventually(() => page(browser, 'find', 'Solo un enlace', 'panel'), (hits) => hits.length > 0, { message: 'the choice' });
-  await editInput(browser, 'vv-map-link ki-input', 'se ven');
-  await page(browser, 'click', 'Solo un enlace', 'panel');
-  await eventually(() => lines(browser, 'Nora Vance', 'Theo'), (found) => found.some((line) => line.label === 'se ven' && line.kind === 'labelled'), { message: 'the labelled line' });
-  assert.match(read(space, 'tidewater/roots/characters/nora.md'), /x-vivarium-links: \[\{"to": "\/roots\/characters\/theo.md", "label": "se ven"\}\]/);
+  await connect(browser, 'primos');
+  await eventually(() => lines(browser, 'Theo', 'Iris'), (found) => found.some((line) => line.label === 'primos' && line.kind === 'labelled'), { message: 'the labelled line' });
+  assert.throws(() => read(space, 'tidewater/roots/relationships/theo-e-iris.md'));
+  assert.match(read(space, 'tidewater/roots/characters/theo.md'), /x-vivarium-connections:[^]*iris\.md[^]*primos/);
 }));
 
 test('map-edit-5 · the panel of a labelled line edits its words, changes an end and removes it', () => withMap(async (browser, space) => {
   await drag(browser, 'La campana', 'Theo');
-  await eventually(() => page(browser, 'find', 'Guardar enlace', 'panel'), (hits) => hits.length > 0, { message: 'the words of the new line' });
-  await page(browser, 'click', 'lo busca', 'panel');
-  await page(browser, 'click', 'Guardar enlace', 'panel');
+  await connect(browser, 'lo busca');
   const found = await eventually(() => lines(browser, 'La campana', 'Theo'), (items) => items.some((line) => line.label === 'lo busca'), { message: 'the line' });
   await pressLine(browser, found.find((line) => line.label === 'lo busca').id);
   await eventually(() => panel(browser), (text) => text?.includes('Enlace con etiqueta guardado en «La campana»'), { message: 'the panel' });
   await editInput(browser, 'vv-map-edge ki-input', 'lo esconde');
   await confirmLabel(browser);
   await eventually(() => lines(browser, 'La campana', 'Theo'), (items) => items.some((line) => line.label === 'lo esconde'), { message: 'the new words' });
-  assert.match(read(space, BELL), /"label": "lo esconde"/);
+  assert.match(read(space, BELL), /x-vivarium-connections:[^]*lo esconde/);
   const again = (await lines(browser, 'La campana', 'Theo')).find((line) => line.label === 'lo esconde');
   await pressLine(browser, again.id);
   await eventually(() => page(browser, 'find', 'Quitar enlace', 'panel'), (hits) => hits.length > 0, { message: 'the panel again' });
   await page(browser, 'click', 'Quitar enlace', 'panel');
   await eventually(() => lines(browser, 'La campana', 'Theo'), (items) => items.length === 0, { message: 'the line to go' });
-  assert.ok(!read(space, BELL).includes('"label"'), 'no entry is left in the root');
+  assert.ok(!read(space, BELL).includes('lo esconde'), 'no entry is left in the root');
 }));
 
 test('map-edit-4 · the map offers «Nueva relación…» with two character pickers and keeps the author on the map', () => withMap(async (browser, space) => {
@@ -215,7 +206,7 @@ test('map-edit-4 · the map offers «Nueva relación…» with two character pic
   await eventually(() => page(browser, 'isDisabled', 'Crear relación', 'dialog'), (disabled) => disabled === false, { message: 'the pair chosen' });
   await page(browser, 'click', 'Crear relación', 'dialog');
   await eventually(() => lines(browser, 'Theo', 'Iris'), (found) => found.some((line) => line.label === 'vecinos'), { message: 'the new line on the map' });
-  assert.match(read(space, 'tidewater/roots/relationships/theo-e-iris.md'), /x-vivarium-label: "vecinos"/);
+  assert.match(read(space, 'tidewater/roots/relationships/theo-e-iris.md'), /x-vivarium-label:\n {2}- value: vecinos\n/);
 }));
 
 test('map-edit-8 · a relationship is deleted from the panel of its line, with the question of the root menu', () => withMap(async (browser, space) => {

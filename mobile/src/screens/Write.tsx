@@ -6,18 +6,21 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type RefObject } from 'react';
 import { Animated, AppState, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { es, agree, fill } from '@ui/copy/es';
-import { outsideBody, outsideTitle } from '@ui/rules/phrases';
+import { approvedWord, outsideBody, outsideTitle } from '@ui/rules/phrases';
 import { firstSentences, namesList, planExcerpt, castOf, practiceLine, shortName } from '@ui/rules/preparation';
 import type { TypeInfo } from '@engine/bindings';
 import { WINDOW_TIMERS } from '@ui/rules/autosave';
 
 import { EditorView, type EditorHandle } from '../editor/EditorView';
 import { savedFrom } from '../lib/part-bridge';
-import { useLaunchStep } from '../lib/launch-step';
 import { useSpace } from '../lib/space-context';
 import { notifySaved } from '../lib/sync-events';
 import { useSync } from '../lib/use-sync';
 import { noteTyping } from '../lib/typing';
+import { holdPart, takeQuote, useWaitingQuote } from '../lib/quote';
+import { useTwoVersions } from './use-two-versions';
+import { VersionsAsked, WriteCloud } from './write-cloud';
+import { phoneCloud } from '../model/cloud-copy';
 import { painted } from '../lib/use-wait';
 import { shellFor } from '../model/layout';
 import { places, write } from '../model/copy';
@@ -26,7 +29,7 @@ import { storedIn, type Stored } from '../lib/stored-talk';
 import { markFor, partOf } from '../search/open';
 import { SearchStrip } from '../search/strip';
 import { useTravel } from '../search/use-travel';
-import { metaLine, parsePart, prepareLine, type Part } from '../model/part';
+import { metaParts, parsePart, prepareLine, type Part } from '../model/part';
 import { PartSaver } from '../model/saver';
 import { toolStates, type ToolId } from '../model/toolbar';
 import { conflictOf } from '../model/sync';
@@ -35,16 +38,26 @@ import { relativeLink } from '../../../ui/src/rules/roots';
 import type { InsertId, InsertRow } from '../../../ui/src/rules/insert';
 import { sync as syncWords } from '../model/copy';
 import { NavBar } from '../shell/phone';
+import { toolsFor, useBarFit } from '../lib/bar-fit';
+import { usePartBar } from '../shell/side';
 import { usePalette, useScheme } from '../theme/palette';
 import { Btn, Card, IconButton } from '../ui/kit';
 import { TextGaps } from '../ui/skeletons';
 import { CycleClose } from '../review/close';
 import { ReviewPanel, type CommentsTab, type PanelName } from '../review/panels';
+import { useWordsOf } from '../lib/use-words-of';
+import { useLaunchStep } from '../lib/launch-step';
+import { BlockMenu } from '../review/block-menu';
+import type { HeldBlock } from '../../editor-web/protocol';
+import { useTextMenu } from '../review/use-text-menu';
+import { PublishWork } from './publish/PublishWork';
 import { PartMenu } from '../review/part-menu';
 import { useReading } from '../review/use-reading';
 import { ReadingLine, ReadingSheet } from '../review/second-reading';
 import { WholeChat, type FoldSpace } from '../review/chat-window';
 import { ChatPlace } from '../review/chat-place';
+import { attempt as called } from '../lib/review-bridge';
+import { today } from '../model/clock';
 import { useSecondReading } from '../review/use-second-reading';
 import { foundRows } from '../model/second-reading';
 import { chipWord } from '../model/review';
@@ -64,7 +77,13 @@ import { useAddition } from '../review/use-addition';
 import { Addition, AdditionLine } from '../review/addition';
 import { useNow, useComments, useMentions, usePublish, type ReviewPorts } from '../review/use-review';
 import { openRoot } from './Roots';
-import { MetaLine, PartTitle, PrepareLine, Toolbar, WriteBar, useKeyboard, type PrepareCard } from './write-parts';
+import { NamedEarly, useNamedEarly } from '../discoveries/named-early';
+import { PrepareScene } from '../discoveries/prepare-scene';
+import { opensCycle } from '../model/close';
+import { GUIDE_ID } from '../model/docs';
+import { useVersions } from '../review/use-versions';
+import { VersionsBody } from '../review/versions';
+import { LockLine, MetaLine, PartTitle, PrepareLine, Toolbar, WriteBar, useKeyboard, type PrepareCard } from './write-parts';
 import { useInsets } from '../ui/insets';
 
 // The proof runs exist only in a build made with EXPO_PUBLIC_E2E=1; a normal build holds none of them.
@@ -110,6 +129,7 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
   const insets = useInsets();
   const { width } = useWindowDimensions();
   const { space, reading } = useSpace();
+  useWordsOf(work);
   const sync = useSync();
   const wide = shellFor(width) === 'sidebar';
   const handle = useRef<EditorHandle>(null);
@@ -128,6 +148,7 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
   const [closing, setClosing] = useState(false);
   const review = useRef<unknown>(null);
   const [menu, setMenu] = useState(false);
+  const [held, setHeld] = useState<HeldBlock | null>(null);
   /** She had words selected when she opened «Revisar». */
   const [selected, setSelected] = useState(false);
   const [tab, setTab] = useState<CommentsTab>('comments');
@@ -202,7 +223,11 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') return;
-      void saver.current?.flush().then(() => space?.recordVersion());
+      void saver.current?.flush().then(() => {
+        space?.recordVersion();
+        // With a copy, the version goes now, while the system still gives the seconds.
+        space?.catchUpCloud?.();
+      });
     });
     return () => subscription.remove();
   }, [space]);
@@ -212,9 +237,8 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
   const nodes = reading?.views[work]?.nodes ?? [];
   const node = nodes.find(({ id }) => id === partId);
   const current = saver.current;
-  const words = current?.reading?.words ?? part?.words ?? 0;
   const minutes = current?.reading?.readingMinutes ?? part?.readingMinutes ?? 1;
-  const card = useMemo<PrepareCard | null>(() => (part ? prepareCard(part, nodes) : null), [part, nodes]);
+  const card = useMemo<PrepareCard | null>(() => (part ? prepareCard(part, nodes, work) : null), [part, nodes, work]);
 
   /** The result of the search she was taken to this text by, while the search is on. */
   const hit = useTrip((result) => partOf(result) === partId);
@@ -237,6 +261,7 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
   }, [open]);
 
   const { reread, lookAgain } = useOutsideWrites(space, saver, opening, seeTheirs);
+  const twoVersions = useTwoVersions({ work, part: partId, saver, reread });
   // Leaving the screen saves what waits; coming back, or a sync that read the space again, looks at the file.
   const look = useRef(lookAgain);
   look.current = lookAgain;
@@ -285,7 +310,10 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
     draft: part.status === 'draft',
     reopened: part.reopened,
   };
-  const second = useSecondReading(ports, secondPart, comments.load);
+  // A text of a work that comes out together closes its cycle when it is approved (E154).
+  const together = reading?.views[work]?.installments === false;
+  const { standing } = useAi();
+  const second = useSecondReading(ports, secondPart, comments.load, opensCycle(together, standing) ? () => setClosing(true) : undefined);
   // A draft she accepts is read by the other model, when the setting asks for it.
   const draft = {
     ...drafting,
@@ -295,7 +323,6 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
       return out;
     },
   };
-  const { standing } = useAi();
   /** Where a draft goes: the caret, or, with none, the top of the part, as the Mac needs a place for it. */
   const placement = useCallback(async () => {
     const where = await handle.current?.ask({ kind: 'draftCursor' });
@@ -331,6 +358,36 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
 
   const catalogue = mentions.catalogue;
   const published = part?.status === 'published';
+  /** A work that comes out together approves each text and is published whole. */
+  const textMenu = useTextMenu({
+    work,
+    together,
+    label: part?.label ?? '',
+    status: part?.status ?? null,
+    level: node?.level ?? null,
+    gender: part?.gender ?? 'feminine',
+    copy: publish.copy,
+    close: () => setMenu(false),
+    closeCycle: () => setClosing(true),
+  });
+  const barRoom = usePartBar(panel !== null, textMenu.approve);
+  const barFit = useBarFit(`${partId}|${width}|${panel !== null}|${barRoom.words}`);
+  /** «Revisar» and «Borrador», for «⋯» while the bar leaves them out. */
+  const barTools = [
+    { id: 'review', label: write.bar.review, onPress: () => (setMenu(false), void press('review')) },
+    { id: 'draft', label: write.bar.draft, onPress: () => (setMenu(false), askDraft()) },
+  ];
+  const named = useNamedEarly(work, partId, reading).length;
+  useLaunchStep('menu', () => setMenu(true), part !== null);
+  useLaunchStep('held', () => setHeld({ index: 0, words: part?.label ?? '', release: 'onlyMe' }), part !== null);
+  const approveText = () => {
+    setMenu(false);
+    closePanel();
+    void second.approve();
+  };
+  useLaunchStep('approve', approveText, part?.status === 'draft');
+  /** The part may be marked published from here: a part of the publishable level that is not yet. */
+  const markable = part !== null && !published && !together && (node?.publishable ?? false);
 
   const openPanel = useCallback(
     async (name: PanelName) => {
@@ -355,6 +412,14 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
       return null;
     });
   }, [now.clear]); // eslint-disable-line react-hooks/exhaustive-deps
+  const versions = useVersions(ports, panel === 'versions', closePanel);
+
+  /** «Editar igualmente»: the engine writes it down, and the text is read again, open to her. */
+  const unlock = async () => {
+    const done = space !== null && called(() => space.unlockPart(work, partId, today())).kind === 'done';
+    if (done) await reread();
+    return done;
+  };
 
   // The text was saved while «Revisar» is open: it is read again by itself, as the desktop's panel does.
   useEffect(() => {
@@ -435,6 +500,8 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
 
   const [selectedWords, setSelectedWords] = useState(false);
   const addition = useAddition(ports, (rootId) => openRoot(work, rootId), () => void mentions.refresh(), () => void press('comment'));
+  // For a screenshot launch only: the card reads the work's templates before it is asked for.
+  useLaunchStep('load-roots', () => mentions.loadRoots(), part !== null);
   /** «Añadir a una raíz» over the words she has selected. */
   const addSelection = async () => {
     mentions.loadRoots();
@@ -516,6 +583,8 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
     void chat.openById(asks.talk).then(openChat);
   }, [asks?.talk, asks?.talkAt, part, partId, chat.openById, openChat]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  usePartForQuotes({ work, part: partId, held: part, editor: handle, shown });
+
   const keptAtLaunch = useRef(false);
   useEffect(() => {
     if (!opens?.keep || keptAtLaunch.current || !part || !shown) return;
@@ -557,15 +626,19 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
       {/* While she types, the keyboard leaves the text the little room there is. */}
       {keyboard.shown && !cover.open ? null : <HeaderImage key={`${work}/${partId}`} cover={cover} frozen={frozen} opens={opensImage} />}
       <PartTitle>{label}</PartTitle>
-      <MetaLine status={part.status} line={metaLine(part.status, words, minutes)} save={save} saving={current?.saving ?? false} />
+      <MetaLine {...metaParts({ part, minutes, planned: node?.planned ?? null, number: node?.numberText ?? null })} save={save} saving={current?.saving ?? false} />
       {conflictOf(sync.state, work, partId) ? (
-        <Pressable testID="sync-mark" accessibilityRole="button" onPress={sync.openSheet} style={{ alignSelf: 'flex-start', paddingVertical: 4 }}>
-          <Text style={{ fontSize: 13, lineHeight: 18, color: p.warn }}>{syncWords.mark}</Text>
+        <Pressable testID="sync-mark" accessibilityRole="button" onPress={sync.openSheet} style={{ alignSelf: 'flex-start', paddingVertical: 4, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {/* The warning colour is for a dot: as text it does not reach 4.5:1 on the light paper. */}
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: p.warn }} />
+          <Text style={{ fontSize: 13, lineHeight: 18, color: p.ink2 }}>{syncWords.mark}</Text>
         </Pressable>
       ) : null}
       {current?.changedOutside ? (
         <OutsideNotice part={part} at={theirsAt} onFollow={seeTheirs} onKeep={keepMine} />
       ) : null}
+      <WriteCloud versions={twoVersions} part={`${work}/${partId}`} noun={node?.level?.noun ?? ''} gender={part.gender} />
+      {part.locked ? <LockLine key={partId} status={part.status} unlock={unlock} /> : null}
       <ReadingLine ctl={second} />
       {card && !keyboard.shown ? <PrepareLine card={card} /> : null}
       <DraftBlock draft={draft} />
@@ -583,12 +656,16 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
         testID="write-editor"
         blocks={part ? part.blocks : null}
         doc={part?.id}
+        verse={node?.level.verse ?? false}
+        part={node ? { textOnly: reading?.views[work]?.textOnly ?? true, dash: reading?.views[work]?.insert?.dash ?? false } : undefined}
+        onBlockMenu={setHeld}
         editable={!(part?.locked ?? false)}
         scheme={scheme}
         backgroundColor={p.paper}
         onEdit={onEdit}
         onLoaded={() => {
           setShown(true);
+          sayFilmsElsewhere(space, handle.current, opening.current, part?.blocks ?? []);
           // Once, as the screen opens: a text that changed outside leaves her caret where it is.
           if (focus && !shown) handle.current?.send({ type: 'focus' });
           void comments.load();
@@ -601,6 +678,8 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
         onSpellEdited={spelling.edited}
         onSpellMenu={spelling.open}
         onSelected={setSelectedWords}
+        versions={twoVersions.versions}
+        onVersion={twoVersions.choose}
         // iOS took the page away with whatever was typed and not yet saved: it is loaded again from the file.
         onLost={seeTheirs}
       />
@@ -622,6 +701,9 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
       panel={whole ? null : panel}
       wide={wide}
       hold={`${work}/${partId}`}
+      early={<NamedEarly work={work} part={partId} />}
+      versions={<VersionsBody ctl={versions} />}
+      facts={{ talks: reading?.views[work]?.insert?.dash !== false, together, named }}
       onClose={closePanel}
       comments={comments}
       now={now}
@@ -633,6 +715,7 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
       catalogue={catalogue}
       rootsUnread={mentions.unread}
       label={label}
+      number={node?.numberText ?? null}
       gender={part?.gender ?? 'feminine'}
       noun={node?.level?.noun ?? ''}
       published={published}
@@ -676,6 +759,7 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
       label={label}
       gender={part?.gender ?? 'feminine'}
       published={published}
+      approved={approvedWord(node)}
       saver={saver}
       onClose={() => setClosing(false)}
     />
@@ -692,12 +776,16 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
             crumb={part?.parent ?? null}
             title={label}
             reviewReady={tools.review === 'ready'}
-            column={panel !== null}
+            room={barRoom}
             panelOpen={panel === 'comments'}
             onReview={() => void press('review')}
             onMore={() => setMenu(true)}
             onPanel={() => (panel === 'comments' ? closePanel() : void openChat())}
             onDraft={askDraft}
+            onPublish={markable ? () => void publishPart() : undefined}
+            approve={textMenu.approve ? { label: textMenu.approve, press: approveText } : undefined}
+            dropped={barFit.dropped}
+            onTight={barFit.drop}
           />
         ) : (
           <NavBar
@@ -752,7 +840,7 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
             searchAll(asked);
           }}
           pages={[
-            { label: places.map, icon: 'network', open: () => { setWhole(false); router.push({ pathname: '/mapa', params: { work } }); } },
+            { label: places.map, icon: 'waypoints', open: () => { setWhole(false); router.push({ pathname: '/mapa', params: { work } }); } },
             { label: places.metrics, icon: 'chart-column', open: () => { setWhole(false); router.push({ pathname: '/metricas', params: { work } }); } },
           ]}
         />
@@ -761,16 +849,29 @@ export function Write({ work, part: partId, title, proof, focus, panel: firstPan
       <PartMenu
         visible={menu}
         published={published}
+        inBar={wide && barRoom.publish && markable}
         onClose={() => setMenu(false)}
         onPick={() => void publishPart()}
-        onApprove={part?.status === 'draft' ? () => {
-          setMenu(false);
-          closePanel();
-          void second.approve();
-        } : undefined}
+        onApprove={part?.status === 'draft' && !(wide && together) ? approveText : undefined}
+        approveLabel={textMenu.approve}
+        onVersions={partId === GUIDE_ID ? undefined : () => (setMenu(false), void openPanel('versions'))}
+        together={together}
+        more={wide ? [...toolsFor(barTools, barRoom.tools === false ? 2 : barFit.dropped), ...textMenu.more] : textMenu.more}
         onAddImage={takesImage && !published && cover.held.cover === null ? addImage : undefined}
       />
       <NoticeBar notice={second.notice} onDone={second.hush} />
+      <NoticeBar notice={textMenu.notice} onDone={textMenu.hush} />
+      <VersionsAsked versions={twoVersions} wide={wide} />
+      <BlockMenu
+        block={held}
+        onClose={() => setHeld(null)}
+        onAct={(act, index) => handle.current?.send({ type: 'blockAct', act, index })}
+        onAddToRoot={(words) => {
+          mentions.loadRoots();
+          void addition.open(words);
+        }}
+      />
+      {textMenu.publishing ? <PublishWork work={work} onClose={textMenu.donePublishing} /> : null}
       {cycle}
       {asking}
     </View>
@@ -826,14 +927,48 @@ function placeOf(space: NonNullable<ReturnType<typeof useSpace>['space']>): { wo
   }
 }
 
+/** A film too big for the copy stays on the Mac: its place in the text says so, and it is no broken link. */
+function sayFilmsElsewhere(space: ReturnType<typeof useSpace>['space'], editor: EditorHandle | null, held: { work: string; part: string } | null, blocks: Part['blocks']): void {
+  const links = blocks.flatMap((block) => (block.kind === 'media' && block.fileKind === 'video' ? [block.path] : []));
+  if (!space || !editor || !held || links.length === 0) return;
+  const missing = space.missingBeside(held.work, held.part, links.map((link) => fileNameDecoded(link).path));
+  const names = links.filter((link) => missing.includes(fileNameDecoded(link).path)).map((link) => fileNameDecoded(link).name);
+  if (names.length) editor.send({ type: 'elsewhere', names, words: phoneCloud.videoElsewhere });
+}
+
+/** A link of a text as the disk names it, and the name of its file. */
+function fileNameDecoded(link: string): { path: string; name: string } {
+  let path = link;
+  try {
+    path = decodeURIComponent(link);
+  } catch {
+    // A «%» of the name itself.
+  }
+  return { path, name: path.slice(path.lastIndexOf('/') + 1) };
+}
+
+/** «Citar en …» from the material: it learns which part takes a quote, and the quote left there goes in where the caret was. */
+function usePartForQuotes({ work, part, held, editor, shown }: { work: string; part: string; held: Part | null; editor: RefObject<EditorHandle | null>; shown: boolean }) {
+  const waiting = useWaitingQuote();
+  useEffect(() => {
+    if (!held) return;
+    holdPart(held.locked ? null : { work, id: part, name: held.label.split(' · ')[0] ?? held.label, label: held.label });
+  }, [work, part, held?.label, held?.locked]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!shown || !held || held.locked || waiting !== part) return;
+    const quote = takeQuote(part);
+    if (quote) editor.current?.send({ type: 'quote', ...quote });
+  }, [shown, held, waiting, part, editor]);
+}
+
 /** The folded Preparar line of the desktop's rules, and the three lines it unfolds to. */
-function prepareCard(part: Part, nodes: Parameters<typeof prepareLine>[1]): PrepareCard | null {
+function prepareCard(part: Part, nodes: Parameters<typeof prepareLine>[1], work: string): PrepareCard | null {
   const folded = prepareLine(part, nodes);
   const context = part.preparation;
   if (folded === null || !context) return null;
   const catalogue = part.catalogue ?? undefined;
-  const lines = [
-    firstSentences(planExcerpt(context.plan, [], context.part_item), 2),
+  const plan = firstSentences(planExcerpt(context.plan, [], context.part_item), 2);
+  const after = [
     (() => {
       const cast = castOf(context.roots, catalogue).map((root) => shortName(root.name, catalogue));
       return cast.length ? fill(es.prepare.cast, { names: namesList(cast) }) : '';
@@ -843,7 +978,7 @@ function prepareCard(part: Part, nodes: Parameters<typeof prepareLine>[1]): Prep
       return practice ? fill(es.prepare.practiceLine, { practice }) : '';
     })(),
   ].filter(Boolean);
-  return { folded, lines };
+  return { folded, lines: plan ? [plan] : [], after, more: <PrepareScene work={work} part={part.id} names={context.roots} catalogue={catalogue} /> };
 }
 
 /** The desktop's question when a file changed outside Vivarium: she picks with which text to go on, and nothing else decides. */

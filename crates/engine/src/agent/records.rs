@@ -4,13 +4,16 @@
 //! never something that guides a later turn on its own, so no proposal stands between them and the disk.
 //! Every append goes through the store.
 
+use crate::trouble_log::Heeded;
 use std::io;
 use std::path::Path;
 
 use serde::Serialize;
 
 use super::layers::FOLDER;
+use crate::ai::Ran;
 use crate::error::EngineError;
+use crate::settings::Model;
 use crate::store::{self, Directory, Store};
 
 const OUTCOMES: &str = "outcomes.jsonl";
@@ -72,7 +75,7 @@ pub(crate) fn decided(store: &mut Store, work: &Directory, at: &str, decision: &
         quote: Some(kept(decision.quote)),
         proposed: Some(kept(decision.proposed)),
     };
-    drop(record_outcome(store, work, &outcome));
+    record_outcome(store, work, &outcome).noted("agent", "outcome-not-recorded");
 }
 
 /// `text` cut at the most an outcome keeps.
@@ -163,6 +166,8 @@ pub(crate) struct Entry<'a> {
     pub(crate) archive: bool,
     /// How the reply ended when it did not end well; empty otherwise.
     pub(crate) ended: &'a str,
+    /// Who did it, for a task an AI did.
+    pub(crate) ran: Option<&'a Ran>,
 }
 
 fn listed(tools: &[(String, u32)]) -> String {
@@ -181,6 +186,14 @@ fn written(entry: &Entry<'_>) -> String {
             text.push_str(&format!("- {label}: {value}\n"));
         }
     };
+    if let Some(ran) = entry.ran {
+        let tool = match ran.tool() {
+            Model::Claude => "Claude Code",
+            Model::Codex => "Codex",
+        };
+        line("AI", tool.to_owned());
+        line("Model", ran.model().unwrap_or_default());
+    }
     line("Work", entry.work.to_owned());
     line("Conversation", entry.conversation.to_owned());
     line("Branch", entry.branch.to_owned());
@@ -273,6 +286,7 @@ mod tests {
             unknown: &[],
             archive: false,
             ended: "",
+            ran: None,
         };
         let text = written(&entry);
         assert!(text.starts_with("## 10:42 · chat\n\n- Work: tidewater\n"));

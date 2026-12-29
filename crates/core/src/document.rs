@@ -6,8 +6,9 @@ use crate::error::EditError;
 use crate::frontmatter::split;
 use crate::inline::{Place, Run, apply_in, parse_runs_in, plain_map_in, write_new_in};
 use crate::media::{MediaKind, MediaLine, media_line, parse_media_line};
-use crate::rich::{self, Node};
-use crate::rich_write::write;
+use crate::release::BlockMark;
+use crate::rich::{self, Node, Text as RichText};
+use crate::rich_write::{says_nothing, with_words, write};
 
 /// What the editor can do with a block.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -60,6 +61,9 @@ pub struct Block {
     /// What the editor can do with it.
     pub kind: BlockKind,
     pub(crate) span: Range<usize>,
+    /// Whether it was written as the rest of the block above it, which the editor holds as one: an item
+    /// with two paragraphs, which the blank line between them parts when the file is read.
+    pub(crate) rest: bool,
 }
 
 /// What the author's editor holds for one block, in order.
@@ -162,6 +166,7 @@ impl Document {
                     Kind::Fixed { rule } => BlockKind::Fixed { rule },
                 },
                 span: body_start + span.range.start..body_start + span.range.end,
+                rest: false,
             })
             .collect();
         Self {
@@ -420,23 +425,29 @@ impl Document {
         let mut blocks: Vec<Block> = Vec::new();
         let mut used = HashSet::new();
         let mut previous: Option<usize> = None;
+        let mut after_mark = false;
         self.take_away(edits, &mut used)?;
         for edit in edits
             .iter()
             .filter(|edit| !matches!(edit, Edit::Removed { .. }))
         {
             let origin = self.origin(edit, &used)?;
-            let Some((text, kind)) = self.block_text(edit, origin)? else {
+            let last = origin.map(|at| self.last_of(at, edits));
+            let held = origin
+                .zip(last)
+                .map(|(at, last)| self.held_as(edit, at, last));
+            let Some((text, kind)) = self.block_text(edit, held.as_ref())? else {
                 continue;
             };
             if !blocks.is_empty() {
-                out.push_str(&self.gap(previous, origin, eol));
+                out.push_str(&self.gap_after(after_mark, previous, origin, eol));
             }
             let start = out.len();
             out.push_str(&text);
             push_blocks(&mut blocks, edit.id(), &text, (kind, self.verse), start);
-            used.extend(origin);
-            previous = origin;
+            previous = last;
+            used.extend(origin.into_iter().flat_map(|at| at..=last.unwrap_or(at)));
+            after_mark = BlockMark::read(&text).is_some();
         }
         self.every_fixed_block_kept(&used)?;
         if self.blocks.is_empty() && blocks.is_empty() {
@@ -451,11 +462,32 @@ impl Document {
         })
     }
 
+    /// The last block of what the editor holds as the one at `at`: itself, or the last of the rest of it
+    /// that no edit names on its own.
+    fn last_of(&self, at: usize, edits: &[Edit]) -> usize {
+        let named = |block: &Block| edits.iter().any(|edit| edit.id() == block.id);
+        let rest = self.blocks[at + 1..]
+            .iter()
+            .take_while(|block| block.rest && !named(block));
+        at + rest.count()
+    }
+
+    /// The block of the file an edit writes over, from its first line to the end of the rest of it. The
+    /// stanzas of a verse are each written on their own, so a verse is over its first.
+    fn held_as(&self, edit: &Edit, at: usize, last: usize) -> Block {
+        let mut block = self.blocks[at].clone();
+        if matches!(edit, Edit::Rich { node, .. } if !matches!(node, Node::Verse(_))) {
+            block.span.end = self.blocks[last].span.end;
+        }
+        block
+    }
+
     /// A block the editor cannot model is the author's text too, and only the author's own edit may
-    /// remove it, which the editor cannot make: so an edit that leaves one out is refused whole.
+    /// remove it, which the editor cannot make: so an edit that leaves one out is refused whole. The rest
+    /// of a block the editor holds as one is not a block of its own there: it goes with it.
     fn every_fixed_block_kept(&self, used: &HashSet<usize>) -> Result<(), EditError> {
         let lost = self.blocks.iter().enumerate().find(|(at, block)| {
-            matches!(block.kind, BlockKind::Fixed { .. }) && !used.contains(at)
+            matches!(block.kind, BlockKind::Fixed { .. }) && !block.rest && !used.contains(at)
         });
         match lost {
             Some((_, block)) => Err(EditError::FixedBlockRemoved(block.id.clone())),
@@ -484,6 +516,22 @@ impl Document {
             Some(last) => self.source[last.span.end..].to_owned(),
             None => eol.to_owned(),
         }
+    }
+
+    /// A block stands right under its mark: a mark that moved, or a new one, takes no blank line
+    /// after it. Neighbours the file already had keep what was between them.
+    fn gap_after(
+        &self,
+        after_mark: bool,
+        previous: Option<usize>,
+        origin: Option<usize>,
+        eol: &str,
+    ) -> String {
+        let neighbours = matches!((previous, origin), (Some(a), Some(b)) if b == a + 1);
+        if after_mark && !neighbours {
+            return eol.to_owned();
+        }
+        self.gap(previous, origin, eol)
     }
 
     /// What goes between two blocks: the bytes that were between them when both are the file's own and
@@ -545,9 +593,8 @@ impl Document {
     fn block_text(
         &self,
         edit: &Edit,
-        origin: Option<usize>,
+        original: Option<&Block>,
     ) -> Result<Option<(String, BlockKind)>, EditError> {
-        let original = origin.map(|at| &self.blocks[at]);
         match edit {
             Edit::Fixed { id, text } => self.fixed_text(id, text, original),
             Edit::NewFixed { text, .. } => Ok(Some((text.clone(), rekind(text, self.verse)))),
@@ -571,14 +618,16 @@ impl Document {
         node: &Node,
         original: Option<&Block>,
     ) -> Result<Option<(String, BlockKind)>, EditError> {
+        if let Node::Verse(text) = node {
+            return self.verse_text(&text.runs, node, original);
+        }
+        if self.waits_for_words(node, original) {
+            return Ok(None);
+        }
         let eol = self.eol();
         let written = match original {
             Some(block) if block.kind == BlockKind::Rich => {
-                let text = self.text_of(block);
-                match rich::parse(text) {
-                    Some(old) if old == *node => return Ok(Some((text.to_owned(), block.kind))),
-                    old => write(node, old.as_ref(), eol)?,
-                }
+                rewritten(self.text_of(block), node, eol)?
             }
             Some(block) if block.kind != BlockKind::Paragraph => {
                 return Err(EditError::UnknownBlock(id.to_owned()));
@@ -590,6 +639,43 @@ impl Document {
             },
         };
         Ok(Some((written, BlockKind::Rich)))
+    }
+
+    /// A stanza of verse the editor holds. Its own bytes when nothing changed; otherwise each stanza
+    /// its text holds, written with a `\` after every line but the last, or after its only line.
+    fn verse_text(
+        &self,
+        runs: &[Run],
+        node: &Node,
+        original: Option<&Block>,
+    ) -> Result<Option<(String, BlockKind)>, EditError> {
+        if runs.iter().all(|run| run.text.is_empty()) {
+            return Ok(None);
+        }
+        let eol = self.eol();
+        let old = original.and_then(|block| {
+            let text = self.text_of(block);
+            rich::parse(text).map(|old| (text, old))
+        });
+        if let Some((text, old)) = &old
+            && *old == *node
+        {
+            return Ok(Some(((*text).to_owned(), BlockKind::Rich)));
+        }
+        let mut written = Vec::new();
+        for (at, part) in stanzas(runs).into_iter().enumerate() {
+            let old = old.as_ref().filter(|_| at == 0).map(|(_, old)| old);
+            written.push(write(&Node::Verse(RichText::new(part)), old, eol)?);
+        }
+        let joined = written.join(&format!("{eol}{eol}"));
+        Ok((!written.is_empty()).then_some((joined, BlockKind::Rich)))
+    }
+
+    /// Whether `node` is a list with nothing in it, which is not written until it says something, as an
+    /// empty paragraph is not. One the file already has stays.
+    fn waits_for_words(&self, node: &Node, original: Option<&Block>) -> bool {
+        let in_the_file = |block| rich::parse(self.text_of(block)).as_ref() == Some(node);
+        matches!(node, Node::List(_)) && says_nothing(node) && !original.is_some_and(in_the_file)
     }
 
     /// The bytes of a block of the file that reads as `node`, for a copy of it.
@@ -723,7 +809,8 @@ fn rekind(text: &str, verse: bool) -> BlockKind {
     }
 }
 
-/// The blocks a written block reads as: one, unless it holds a blank line that parts it.
+/// The blocks a written block reads as: one, unless it holds a blank line that parts it. The first stays
+/// what the editor holds, even when it reads alone as a line the editor would not touch.
 fn pieces(text: &str, kind: BlockKind, verse: bool) -> Vec<(Range<usize>, BlockKind)> {
     let one = vec![(0..text.len(), kind)];
     if kind != BlockKind::Rich && !(verse && kind == BlockKind::Paragraph) {
@@ -735,10 +822,12 @@ fn pieces(text: &str, kind: BlockKind, verse: bool) -> Vec<(Range<usize>, BlockK
     }
     spans
         .into_iter()
-        .map(|span| {
+        .enumerate()
+        .map(|(at, span)| {
             let kind = match span.kind {
                 Kind::Paragraph => BlockKind::Paragraph,
                 Kind::Rich => BlockKind::Rich,
+                Kind::Fixed { .. } if at == 0 => kind,
                 Kind::Fixed { rule } => BlockKind::Fixed { rule },
             };
             (span.range, kind)
@@ -764,6 +853,7 @@ fn push_blocks(
             id: unique_id(&wanted, blocks),
             kind,
             span: start + range.start..start + range.end,
+            rest: n > 0,
         });
     }
 }
@@ -839,6 +929,14 @@ fn unique_id(wanted: &str, blocks: &[Block]) -> String {
         return wanted.to_owned();
     }
     format!("{wanted}-{}", blocks.len())
+}
+
+/// The bytes of a block the file has: its own when they say what the editor holds.
+fn rewritten(text: &str, node: &Node, eol: &str) -> Result<String, EditError> {
+    match rich::parse(text) {
+        Some(old) if old == *node || old == with_words(node) => Ok(text.to_owned()),
+        old => write(node, old.as_ref(), eol),
+    }
 }
 
 #[cfg(test)]

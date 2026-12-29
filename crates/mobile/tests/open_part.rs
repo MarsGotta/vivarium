@@ -157,3 +157,17 @@ fn the_guide_still_saves_after_its_view_changed_it() -> Tested {
     assert!(matches!(saved, SaveOutcome::Conflict), "{saved:?}");
     Ok(())
 }
+
+#[test]
+fn a_part_opens_with_who_narrates_it_and_the_day_it_came_out() -> Tested {
+    let (_dir, space, _) = opened()?;
+    let part = "branches/ep1-first-tide/ch-01-nora/part-2.md";
+    let view = space.open_part(WORK.to_owned(), part.to_owned())?;
+    assert_eq!(
+        view.narrator.as_deref(),
+        Some("Nora"),
+        "its chapter's narrator"
+    );
+    assert_eq!(view.published_on.as_deref(), Some("2026-11-22"));
+    Ok(())
+}

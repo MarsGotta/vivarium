@@ -7,7 +7,7 @@ use std::sync::{Arc, atomic::Ordering, mpsc::Sender};
 
 use tokio_util::sync::CancellationToken;
 
-use super::close::{Completion, PlanWriter, VoiceReader, VoiceWriter, Writer};
+use super::close::{Completion, PlanWriter, VoiceReader, VoiceWriter, Withdrawer, Writer};
 use super::{Vivarium, claude, close, review};
 use crate::settings::Task;
 use crate::{payload::ReviewStage, store};
@@ -23,6 +23,7 @@ pub(crate) struct Run {
     pub(crate) write: Writer,
     pub(crate) voice: VoiceWriter,
     pub(crate) read_voice: VoiceReader,
+    pub(crate) withdraw: Withdrawer,
     pub(crate) complete: Completion,
     pub(crate) audit: Arc<store::ReviewIntegrity>,
     pub(crate) result: Sender<ReviewStage>,
@@ -38,6 +39,7 @@ pub(crate) fn start(
         write,
         voice,
         read_voice,
+        withdraw,
         complete,
         audit,
         result,
@@ -62,6 +64,12 @@ pub(crate) fn start(
                 "a propagation records no character function".to_owned(),
             ))
         }),
+        discovery: Box::new(|_, _| {
+            Err(crate::error::EngineError::Invalid(
+                "a propagation records nothing that is found out".to_owned(),
+            ))
+        }),
+        withdraw,
         readable,
     });
     review::spawn("vivarium-propagate", stop, move |running, runtime| {

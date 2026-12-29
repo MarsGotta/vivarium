@@ -1,13 +1,17 @@
 // Métricas as Metricas.dc.html, MetricasOficio.dc.html and MetricasEstados.dc.html word it. Re-exported by `es.ts` as
 // `es.board`; the words of the kit (part, chapter…) come from the kit's data.
+import { either, say } from './words';
+
 
 export const metricsCopy = {
   board: {
-    story: 'La historia',
+    get story() { return say('[=story:El|La] {=story}'); },
     writing: 'La escritura',
+    // The first tab in a tree of another species (P19).
+    comesOut: 'Lo que sale',
     tabs: 'Métricas',
-    storyTitle: 'Quién sale y cuándo',
-    storyIntro: 'Para no perder a nadie por el camino. Cuenta nombres y alias, sin IA.',
+    get storyTitle() { return either('Quién sale y cuándo', 'Qué sale y cuándo'); },
+    get storyIntro() { return either('Para no perder a nadie por el camino. Cuenta nombres y alias, sin IA.', 'Para no dejar nada por el camino. Cuenta nombres y alias, sin IA.'); },
     toLook: 'Para mirar',
     see: 'Verlo',
     fine: 'Está bien así',
@@ -19,13 +23,13 @@ export const metricsCopy = {
     undo: 'Deshacer',
     gone: ' no sale desde {place}. Son ya {count} {plural}.',
     once: ' salió una vez, en {place}, y no ha vuelto.',
-    apart: ' todavía no han coincidido en ninguna escena.',
+    get apart() { return say(' todavía no han coincidido en [=scene:ningún|ninguna] {=scene}.'); },
     filters: 'Tipo de raíz',
     all: 'Todas',
     little: 'poco',
     lot: 'mucho',
     inDraft: 'en borrador',
-    grid: 'Quién sale en cada {noun}',
+    get grid() { return either('Quién sale en cada {noun}', 'Qué sale en cada {noun}'); },
     few: 'Con {count} {noun} aún no se ve ningún patrón. Las preguntas empiezan a partir {fromNth}.',
     howTo: 'Cómo se lee',
     gridSays: 'Cada fila es una raíz y cada columna, {one}. Cuanto más oscuro el cuadro, más sale ahí.',
@@ -91,7 +95,7 @@ export const metricsCopy = {
     itIs: 'Es ella',
     seeOne: 'Ver la frase',
     seeMany: 'Ver las {count} frases',
-    emptyTitle: 'Aquí verás quién sale y cuándo',
+    get emptyTitle() { return either('Aquí verás quién sale y cuándo', 'Aquí verás qué sale y cuándo'); },
     emptyDetail: 'Aparece solo en cuanto escribas {first}. No hay que rellenar nada.',
     writeFirst: 'Escribir {first}',
     noRootsTitle: 'Aún no hay nada que contar',
@@ -108,7 +112,7 @@ export const metricsCopy = {
     paceTitle: '¿Va siempre al mismo paso?',
     paceIntro: 'Cada barra es un párrafo. ',
     high: 'Alta',
-    paceHigh: ', frases largas: la escena se detiene. ',
+    paceHigh: ', frases largas: el texto se detiene. ',
     low: 'Baja',
     paceLow: ', frases cortas: corre.',
     paragraphOne: '1 párrafo',
@@ -125,6 +129,9 @@ export const metricsCopy = {
     varied: 'Cambia de paso a menudo. No hay ningún tramo que suene igual.',
     goParagraph: 'Ir al párrafo',
     onPurpose: 'Es a propósito',
+    longTitle: '¿Qué frases cuesta seguir?',
+    longHint: 'Las de más de 40 palabras, sin contar listas ni tablas.',
+    noLong: 'Ninguna.',
     talkTitle: '¿Cuánto se habla?',
     talkHint: 'En verde, los párrafos con diálogo, en orden.',
     talkLabel: '{share} % de los párrafos tienen diálogo',
@@ -139,7 +146,7 @@ export const metricsCopy = {
     seeInText: 'Verlas en el texto',
     stopCounting: 'No contar esta palabra',
     loading: 'Calculando métricas…',
-    parts: 'partes',
+    get parts() { return say('{=units}'); },
     /** What the phone and the iPad say where a finger takes the place of the pointer. */
     touch: {
       cells: 'Cada cuadro es {one}. Más oscuro, sale más. Toca un nombre.',

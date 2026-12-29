@@ -13,6 +13,7 @@ import { usePalette, withAlpha } from '../../theme/palette';
 import { Icon } from '../../ui/Icon';
 import { Btn, prose } from '../../ui/kit';
 import { StateDot } from '../chrome';
+import { FoundLines, useFoundIn } from './found';
 import { NarratorChoice, StopDot, SummaryEditor } from './parts';
 
 const copy = es.outlineViews;
@@ -146,6 +147,7 @@ function EditingCard({ view, unit, station, props }: { view: OutlineView; unit: 
 function Card({ view, unit, props, carried }: { view: OutlineView; unit: OutlineUnit; props: BoardProps; carried: Carried }) {
   const p = usePalette();
   const said = lineText(unit);
+  const found = useFoundIn(unit.id);
   const dragged = carried.carry?.unit.id === unit.id;
   const movable = unit.movable && unit.state !== 'published';
   const over = carried.carry ? dropAt(carried.carry.x, carried.carry.y, carried.carry.unit.id, carried.carry.cards, carried.carry.columns) : null;
@@ -159,7 +161,7 @@ function Card({ view, unit, props, carried }: { view: OutlineView; unit: Outline
       <Pressable
         testID={`card-${unit.id}`}
         accessibilityRole="button"
-        accessibilityLabel={[cardTitle(unit), said].filter(Boolean).join(', ')}
+        accessibilityLabel={[cardTitle(unit), said, ...found].filter(Boolean).join(', ')}
         accessibilityHint={movable ? copy.moveInBoard.replace('{units}', view.unitType.plural) : undefined}
         onPress={() => props.onEdit(unit.id)}
         onLongPress={movable ? (event) => carried.pick(unit, event.nativeEvent.pageX, event.nativeEvent.pageY) : undefined}
@@ -179,7 +181,8 @@ function Card({ view, unit, props, carried }: { view: OutlineView; unit: Outline
           <Text style={{ flex: 1, fontSize: props.wide ? 12 : 14, fontWeight: '600', color: p.ink }}>{cardTitle(unit)}</Text>
           <StateDot shape={shapeOf(unit.state)} />
         </View>
-        <Text style={[prose(), { marginTop: 4, fontSize: props.wide ? 13 : 14, lineHeight: props.wide ? 19 : 20, color: said ? p.ink2 : p.ink3 }]}>{said || copy.summaryPlaceholder}</Text>
+        <Text style={[prose(false), { marginTop: 4, fontSize: props.wide ? 13 : 14, lineHeight: props.wide ? 19 : 20, color: said ? p.ink2 : p.ink3 }]}>{said || copy.summaryPlaceholder}</Text>
+        <FoundLines branch={unit.id} />
       </Pressable>
       {mark === 'after' ? line : null}
     </View>
@@ -225,7 +228,7 @@ function Ghost({ carry }: { carry: Carry }) {
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: carry.x - carry.origin.x - 110, top: carry.y - carry.origin.y - 30, width: 220, padding: 10, borderRadius: 10, backgroundColor: p.raised, transform: [{ rotate: '2deg' }], boxShadow: `0 10px 24px -6px ${withAlpha(p.shadowRgb, 0.35)}` }}>
       <Text style={{ fontSize: 13, fontWeight: '600', color: p.ink }}>{cardTitle(carry.unit)}</Text>
-      <Text numberOfLines={2} style={[prose(), { marginTop: 2, fontSize: 13, color: p.ink2 }]}>{lineText(carry.unit)}</Text>
+      <Text numberOfLines={2} style={[prose(false), { marginTop: 2, fontSize: 13, color: p.ink2 }]}>{lineText(carry.unit)}</Text>
     </View>
   );
 }

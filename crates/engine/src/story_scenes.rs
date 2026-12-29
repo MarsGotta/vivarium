@@ -471,7 +471,7 @@ pub(crate) fn book(directory: &Directory, study: &Study, root_types: &[RootType]
     let mut facts: Vec<FactRule> = Vec::new();
     let mut aliases: Vec<AliasRule> = Vec::new();
     for source in root_sources(directory) {
-        let Some(header) = RootHeader::read(split(&source.source).front) else {
+        let Some(header) = RootHeader::read(split(source.seen()).front) else {
             continue;
         };
         let summary = source.summary(&header);
@@ -686,7 +686,7 @@ fn scene_roots(directory: &Directory, root_types: &[RootType]) -> SceneRoots {
     let mut entries = Vec::new();
     let mut display = BTreeMap::new();
     for source in root_sources(directory) {
-        let Some(header) = RootHeader::read(split(&source.source).front) else {
+        let Some(header) = RootHeader::read(split(source.seen()).front) else {
             continue;
         };
         let summary = source.summary(&header);

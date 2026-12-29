@@ -22,6 +22,8 @@ const at = (days: number): Date => new Date(days * 86_400_000);
 export const longDay = (days: number): string => LONG.format(at(days)).replace(',', '');
 export const longDayNoYear = (days: number): string => LONG_NO_YEAR.format(at(days)).replace(',', '');
 const shortDay = (days: number): string => SHORT.format(at(days)).replace('.', '');
+/** «20 nov» for a day written `YYYY-MM-DD`. */
+export const dayAndMonth = (date: string): string => shortDay(dayNumber(date));
 /** «lunes 12 oct»: the weekday and the short day, as the marker of the open part says it. */
 export const pillDay = (days: number): string => `${WEEKDAY.format(at(days))} ${shortDay(days)}`;
 

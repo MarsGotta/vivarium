@@ -6,8 +6,9 @@
         <li>
           <button type="button" class="vv-row document" [attr.aria-current]="item.document.id === opened() ? 'page' : null"
             [attr.title]="count(item.document)" (click)="open.emit(item.document.id)">
-            <span class="title">{{ item.name.row }}</span>
-            <span class="vv-row-meta share">{{ share(item.document) }}</span>
+            @if (item.icon) { <ki-icon [name]="item.icon" /> }
+            <span class="title">{{ item.row }}</span>
+            <span class="vv-row-meta share">{{ item.meta }}</span>
           </button>
           @if (item.document.proposed) { <span class="vv-meta proposed">{{ proposed(item.document) }}</span> }
         </li>
@@ -15,10 +16,7 @@
     </ul>
   }
   <div class="import">
-    <p class="vv-meta">{{ copy.localOnly }}</p>
-    <input #file class="file" type="file" accept=".html,.htm,.txt,.md,.markdown" [attr.aria-label]="copy.import" (change)="pick(file)" />
-    <ki-button variant="quaternary" size="sm" (click)="file.click()"><ki-icon slot="start" name="plus" />{{ copy.import }}</ki-button>
-    @if (notice()) { <span class="vv-meta" role="status">{{ notice() }}</span> }
-    @if (failed()) { <span class="vv-meta" role="status">{{ copy.importFailed }}</span> }
+    <p class="vv-meta">{{ foot() }}</p>
+    <ki-button variant="quaternary" size="sm" (click)="add.emit()"><ki-icon slot="start" name="plus" />{{ words.add }}</ki-button>
   </div>
 </nav>

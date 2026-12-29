@@ -737,6 +737,8 @@ mod tests {
             typed: true,
             level: kind,
             order: Some(order),
+            within: None,
+            blank: false,
             number: None,
             title: None,
             label: id.to_owned(),
@@ -745,6 +747,7 @@ mod tests {
             } else {
                 Status::Draft
             }),
+            firm: published,
             shown: None,
             planned: None,
             published_on: None,

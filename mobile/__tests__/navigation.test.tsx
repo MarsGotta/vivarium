@@ -12,7 +12,10 @@ import { es } from '@ui/copy/es';
 
 import { docTitle } from '../src/model/docs';
 import ShellLayout from '../src/app/(shell)/_layout';
-import { barWords, panelPlacement } from '../src/model/layout';
+import { barWords, panelPlacement, partBar } from '../src/model/layout';
+import { PartMenu } from '../src/review/part-menu';
+import { toolsFor } from '../src/lib/bar-fit';
+import { WriteBar } from '../src/screens/write-parts';
 import { chooseSidebar, modeAfter, phoneTab, showsTabs, sidebarShown } from '../src/model/shell';
 import { treePages } from '../src/model/tree-pages';
 import { Document } from '../src/screens/Document';
@@ -101,8 +104,10 @@ beforeEach(() => {
 describe('which tab a place belongs to', () => {
   it('keeps the map in Raíces, the metrics in the Cuaderno and the Árbol in Ramas on the iPhone', () => {
     expect(['ramas', 'escribir', 'documento'].map(phoneTab)).toEqual(['ramas', 'ramas', 'ramas']);
-    expect(['raices', 'raiz', 'tipo', 'mapa', 'cronologia', 'canon'].map(phoneTab)).toEqual(Array(6).fill('raices'));
-    expect(['cuaderno', 'decisiones', 'entregas', 'metricas'].map(phoneTab)).toEqual(Array(4).fill('cuaderno'));
+    expect(['raices', 'raiz', 'tipo', 'mapa'].map(phoneTab)).toEqual(Array(4).fill('raices'));
+    expect(['cuaderno', 'decisiones', 'metricas'].map(phoneTab)).toEqual(Array(3).fill('cuaderno'));
+    // E167: the views are pages of the Árbol, which heads Ramas.
+    expect(['cronologia', 'quien-sabe', 'canon', 'entregas'].map(phoneTab)).toEqual(Array(4).fill('ramas'));
     expect(['tu', 'biblioteca', 'ajustes', 'voz'].map(phoneTab)).toEqual(Array(4).fill('tu'));
   });
 
@@ -124,6 +129,12 @@ describe('when the sidebar is in sight', () => {
     for (const route of ['documento', 'entregas', 'metricas']) expect(sidebarShown(route, {})).toBe(false);
     for (const route of ['ramas', 'escribir', 'mapa', 'raiz', 'decisiones']) expect(sidebarShown(route, {})).toBe(true);
     for (const route of ['biblioteca', 'ajustes', 'voz', 'tu']) expect(sidebarShown(route, { beside: true, folding: true })).toBe(false);
+  });
+
+  it('E166 · stands beside the metrics of a tree that tells no story, as beside any page', () => {
+    expect(sidebarShown('metricas', {}, false)).toBe(true);
+    expect(sidebarShown('metricas', chooseSidebar({}, 'metricas', false, false), false)).toBe(false);
+    expect(sidebarShown('escribir', chooseSidebar({}, 'metricas', false, false))).toBe(false);
   });
 
   it('remembers what she chose for the pages that fold it apart from the rest', () => {
@@ -252,6 +263,84 @@ describe('Mapa and Métricas', () => {
 
   it('leaves them out of the pages of the author space', () => {
     expect(has(bar('documento', false, { places: false }), 'place-mapa')).toBe(false);
+  });
+});
+
+describe('the iPad’s bar over a part (MovilModelo)', () => {
+  const nothing = () => undefined;
+  const draw = (column: boolean, onPublish: (() => void) | undefined = nothing) =>
+    make(
+      <SideProvider value={{ here: 'escribir', shown: true, show: nothing }}>
+        <WriteBar crumb={null} title="Parte (III)" reviewReady room={partBar(mockWidth, true, column)} panelOpen={column} onReview={nothing} onMore={nothing} onPanel={nothing} onDraft={nothing} onPublish={onPublish} />
+      </SideProvider>,
+    );
+
+  it('draws Mapa and Métricas as icons, and the actions of a draft with their words', () => {
+    const drawn = draw(false);
+    expect(words(drawn)).not.toContain('Mapa');
+    expect(words(drawn)).not.toContain('Métricas');
+    expect(words(drawn)).toEqual(expect.arrayContaining(['Revisar', 'Borrador', es.norm.mark]));
+    for (const id of ['place-mapa', 'place-metricas', 'bar-publish', 'bar-more', 'bar-panel']) expect(has(drawn, id)).toBe(true);
+  });
+
+  it('E82 · keeps the name on one line: a name that does not fit asks the bar to give up an action, «Borrador» first', () => {
+    const onTight = jest.fn();
+    const drawn = make(
+      <SideProvider value={{ here: 'escribir', shown: true, show: nothing }}>
+        <WriteBar crumb={null} title="Parte (III)" reviewReady room={partBar(1180, true, true)} panelOpen onReview={nothing} onMore={nothing} onPanel={nothing} onDraft={nothing} onTight={onTight} />
+      </SideProvider>,
+    );
+    const measure = (width: number) => (node: renderer.ReactTestInstance) => act(() => node.props.onLayout({ nativeEvent: { layout: { width } } }));
+    const laid = () => drawn.root.findAll((node) => String(node.type) === 'Text' && typeof node.props.onLayout === 'function');
+    measure(120)(byId(drawn, 'bar-trail').find((node) => typeof node.props.onLayout === 'function')!);
+    measure(150)(laid().at(-1)!);
+    expect(onTight).toHaveBeenCalledTimes(1);
+    const name = drawn.root.findAll((node) => String(node.type) === 'Text' && node.props.accessibilityRole === 'header')[0]!;
+    expect(name.props.numberOfLines).toBe(1);
+  });
+
+  it('E82 · sends to «⋯» what the name has taken from the bar, in its order', () => {
+    const tools = [{ id: 'review' }, { id: 'draft' }];
+    expect([0, 1, 2].map((dropped) => toolsFor(tools, dropped).map((tool) => tool.id))).toEqual([[], ['draft'], ['review', 'draft']]);
+    const drawn = make(
+      <SideProvider value={{ here: 'escribir', shown: true, show: nothing }}>
+        <WriteBar crumb={null} title="Parte (III)" reviewReady room={partBar(1180, true, true)} panelOpen onReview={nothing} onMore={nothing} onPanel={nothing} onDraft={nothing} dropped={1} />
+      </SideProvider>,
+    );
+    expect(has(drawn, 'bar-draft')).toBe(false);
+    expect(has(drawn, 'bar-review')).toBe(true);
+  });
+
+  it('takes «Marcar como publicada» into «⋯» with the panel open, and keeps Revisar and Borrador in words', () => {
+    const drawn = draw(true);
+    expect(has(drawn, 'bar-publish')).toBe(false);
+    expect(words(drawn)).toEqual(expect.arrayContaining(['Revisar', 'Borrador']));
+  });
+
+  it('keeps «Aprobar el …» in words with a column open in a work that comes out together, and leaves the other two to «⋯»', () => {
+    expect(partBar(1180, true, true, 'Aprobar el tema')).toEqual({ words: false, publish: false, approve: true, tools: false });
+    expect(partBar(1180, true, false, 'Aprobar el tema').tools).toBeUndefined();
+  });
+
+  it('has no such button where the part cannot be published', () => {
+    mockWidth = 1180;
+    expect(has(draw(false, undefined), 'bar-publish')).toBe(true);
+    expect(has(make(<WriteBar crumb={null} title="Guía" reviewReady room={partBar(1180, true, false)} panelOpen={false} onReview={nothing} onMore={nothing} onPanel={nothing} onDraft={nothing} />), 'bar-publish')).toBe(false);
+  });
+
+  it('leaves «⋯» with it only when the bar does not have it, and never empty', () => {
+    const menu = (inBar: boolean, onApprove?: () => void) => has(make(<PartMenu visible published={false} inBar={inBar} onClose={nothing} onPick={nothing} onApprove={onApprove} />), 'part-menu-publish');
+    expect(menu(false, nothing)).toBe(true);
+    expect(menu(true, nothing)).toBe(false);
+    expect(menu(true)).toBe(true);
+  });
+
+  it('puts the actions where there is room for them in the other sizes of an iPad', () => {
+    expect(partBar(834, true, false)).toEqual({ words: true, publish: false });
+    // An iPad of 820 points upright beside the sidebar has no room left for the name once the actions are words.
+    expect(partBar(820, true, false)).toEqual({ words: false, publish: false });
+    expect(partBar(1180, false, false)).toEqual({ words: true, publish: true });
+    expect(partBar(700, true, false)).toEqual({ words: false, publish: false });
   });
 });
 

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { discoveries } from '../../copy/discoveries';
 import { es } from '../../copy/es';
 import type { CloseDecision, CloseProposal } from '../../engine/bindings';
 import { CloseProposalCard } from './close-proposal';
@@ -58,6 +59,7 @@ export class CloseSide {
     return [
       { key: 'plan', title: this.planLabel() ?? this.copy.planGroup, meta: this.copy.planPending, items: proposals.filter((item) => item.kind === 'plan') },
       { key: 'voice', title: this.copy.voiceGroup, meta: null, items: proposals.filter((item) => item.voice !== null) },
+      { key: 'discovery', title: discoveries.property, meta: null, items: proposals.filter((item) => item.kind === 'discovery') },
       { key: 'function', title: this.copy.functionGroup, meta: null, items: proposals.filter((item) => item.kind === 'function') },
       { key: 'practice', title: this.copy.practiceGroup, meta: null, items: proposals.filter((item) => item.kind === 'practice') },
     ].filter((group) => group.items.length);

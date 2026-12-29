@@ -255,7 +255,9 @@ impl Dictation {
             return true;
         }
         eprintln!("The dictation model on disk is not the one expected; it was deleted.");
-        let _ = delete_model(&self.0.folder);
+        if delete_model(&self.0.folder).is_err() {
+            crate::record::gave_up("dictation", "bad-model-not-deleted");
+        }
         engine.report_dictation_model(self.model());
         false
     }

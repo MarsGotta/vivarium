@@ -10,94 +10,31 @@
 
 h3 {
   margin: 0 0 8px;
-  font-size: calc(11px * var(--vv-text-scale, 1));
+  font-size: calc(13px * var(--vv-text-scale, 1));
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--vv-ink-3);
-}
-
-.link {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 40px;
-  padding: 4px 8px;
-  margin: 0 -8px;
-  border-radius: 8px;
-  text-decoration: none;
   color: var(--vv-ink);
 }
 
-.link:hover {
-  background: var(--vv-sunk);
-}
-
-.link small {
-  display: block;
-  font-size: calc(12px * var(--vv-text-scale, 1));
-  color: var(--vv-ink-3);
-}
-
-/* «4 más» is a moss link that shows the rest of the relations (PropPersonaje). */
-.more {
-  display: inline-block;
-  margin-top: 4px;
-  border: 0;
-  background: transparent;
-  padding: 0;
-  font: inherit;
-  font-size: var(--vv-text-sm);
-  color: var(--vv-moss);
-  cursor: pointer;
-}
-
-.more:hover {
-  color: var(--vv-moss-ink);
-}
-
-/* Each thing it knows: its name, and under it since when, as a relation and its note above. */
 .known {
   display: flex;
+  align-items: center;
   gap: 8px;
-  padding: 3px 0;
+  min-height: 24px;
+  font-size: calc(13px * var(--vv-text-scale, 1));
 }
 
-.known ki-icon {
-  flex: none;
-  margin-top: 3px;
+.known a {
+  color: var(--vv-ink);
+  text-decoration: none;
+}
+
+.known a:hover {
+  text-decoration: underline;
 }
 
 .known small {
-  display: block;
+  margin-left: 4px;
   font-size: calc(12px * var(--vv-text-scale, 1));
-  color: var(--vv-ink-3);
-}
-
-/* The root's own file on one line, and what it replaced under it. */
-p.source {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-  overflow-wrap: normal;
-}
-
-.source .file {
-  overflow-wrap: anywhere;
-}
-
-.plain {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  font-size: calc(13px * var(--vv-text-scale, 1));
-  line-height: calc(20px * var(--vv-text-scale, 1));
-}
-
-.plain ki-icon {
-  width: 13px;
-  height: 13px;
   color: var(--vv-ink-3);
 }
 
@@ -124,4 +61,29 @@ p.source {
 p.vv-meta {
   margin: 8px 0 0;
   overflow-wrap: anywhere;
+}
+
+.change {
+  display: grid;
+  grid-template-columns: minmax(52px, auto) minmax(0, 1fr);
+  gap: 0 8px;
+  width: calc(100% + 16px);
+  padding: 4px 8px;
+  margin: 0 -8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+
+.change:hover {
+  background: var(--vv-sunk);
+}
+
+.change > span:first-child {
+  color: var(--vv-ink-3);
+  font-size: calc(12px * var(--vv-text-scale, 1));
 }

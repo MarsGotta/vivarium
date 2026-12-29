@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 use vivarium_core::{RootHeader, quote, relation_title, split};
 
 use super::{
-    OpenRoot, create_text, groups, live_id, read_root_source, reference_path, root_sources,
+    OpenRoot, create_text, groups, kept_from_team, live_id, read_root_source, reference_path,
+    root_sources,
 };
 use crate::error::EngineError;
 use crate::kit::PreparationConfig;
@@ -41,6 +42,11 @@ pub(crate) fn create_relation(
             "invalid relationship label".to_owned(),
         ));
     }
+    // What either of the two keeps back from the team, the relationship keeps back from its birth.
+    // Asked of the ids as they came: that covers the ones that replaced them.
+    let kept = [pair.0, pair.1]
+        .iter()
+        .any(|id| kept_from_team(&directory, id));
     let title = relation_title(&first.name, &second.name);
     let folder = groups::folder_for(&directory, kind, None)?;
     let text = text(
@@ -52,8 +58,17 @@ pub(crate) fn create_relation(
         label,
         date,
     );
+    let text = if kept { kept_back(&text) } else { text };
     let root = create_text(store, work, kind, None, &title, text)?;
     Ok((root, false))
+}
+
+fn kept_back(text: &str) -> String {
+    text.replacen(
+        "\nstatus: draft\n",
+        "\nstatus: draft\nx-vivarium-context: \"never\"\n",
+        1,
+    )
 }
 
 fn distinct_members(
@@ -83,7 +98,7 @@ fn member(
 ) -> Result<Member, EngineError> {
     let id = live_id(directory, id).ok_or_else(|| EngineError::NotFound(id.to_owned()))?;
     let root = read_root_source(directory, &id).ok_or_else(|| EngineError::NotFound(id.clone()))?;
-    let source = split(&root.source);
+    let source = split(root.seen());
     let header = RootHeader::read(source.front).ok_or_else(|| EngineError::NotFound(id.clone()))?;
     let allowed = types
         .iter()
@@ -95,7 +110,7 @@ fn member(
     }
     Ok(Member {
         id,
-        name: root.name,
+        name: root.name.clone(),
     })
 }
 
@@ -108,7 +123,7 @@ pub(super) fn existing(
 ) -> Option<String> {
     let wanted: BTreeSet<&str> = [first, second].into();
     root_sources(directory).into_iter().find_map(|root| {
-        let header = RootHeader::read(split(&root.source).front)?;
+        let header = RootHeader::read(split(root.seen()).front)?;
         if header.text("type") != Some(kind.id.as_str()) {
             return None;
         }
@@ -121,7 +136,8 @@ pub(super) fn existing(
             })
             .collect();
         let members = members?;
-        (members.iter().map(String::as_str).collect::<BTreeSet<_>>() == wanted).then_some(root.id)
+        (members.iter().map(String::as_str).collect::<BTreeSet<_>>() == wanted)
+            .then_some(root.id.clone())
     })
 }
 
@@ -139,7 +155,7 @@ pub(crate) fn relation_pairs(
     root_sources(directory)
         .into_iter()
         .filter_map(|root| {
-            let header = RootHeader::read(split(&root.source).front)?;
+            let header = RootHeader::read(split(root.seen()).front)?;
             if header.text("type") != Some(kind.id.as_str()) || header.status() == "deprecated" {
                 return None;
             }
@@ -151,7 +167,7 @@ pub(crate) fn relation_pairs(
                     live_id(directory, target.to_str()?)
                 })
                 .collect();
-            Some((root.id, members))
+            Some((root.id.clone(), members))
         })
         .collect()
 }

@@ -25,7 +25,8 @@ const mockSpace = {
 const mockReload = jest.fn();
 const mockSyncNow = jest.fn();
 const mockOpened = jest.fn();
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: mockSpace, reload: mockReload }) }));
+jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: mockSpace, reload: mockReload, reading: mockReading }) }));
+let mockReading: { views: Record<string, { installments: boolean }> } | undefined;
 jest.mock('../src/lib/use-sync', () => ({ useSync: () => ({ now: mockSyncNow }) }));
 jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: jest.fn(), back: jest.fn(), canGoBack: () => true }, useLocalSearchParams: () => ({}) }));
 let mockWidth = 393;
@@ -64,7 +65,10 @@ function type(id: string, text: string) {
 }
 const changes = () => mockSpace.outlineChange.mock.calls.map((call) => JSON.parse(call[1]) as Record<string, unknown>);
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockReading = undefined;
+});
 afterEach(() => act(() => tree.unmount()));
 
 describe('E74: on the iPhone', () => {
@@ -212,5 +216,19 @@ describe('a station’s card', () => {
     type('station-name', 'La galerna');
     press('station-sheet-close');
     expect(changes()).toEqual([{ kind: 'station', station: here.id, name: 'La galerna', summary: null, day: null }]);
+  });
+});
+
+describe('the outline of a work that comes out together', () => {
+  it('E154 · lists the stations in reading order, with their texts under the one she is in, and keeps the Tablero under «⋯»', () => {
+    mockReading = { views: { tidewater: { installments: false } } };
+    render('recorrido', 393);
+    expect(found('recorrido')).toHaveLength(0);
+    expect(found('reading-order').length).toBeGreaterThan(0);
+    expect(found(`unit-${first!.id}`).length).toBeGreaterThan(0);
+    press('reading-more');
+    press('outline-board');
+    expect(found('reading-order')).toHaveLength(0);
+    expect(found('hide-published').length).toBeGreaterThan(0);
   });
 });

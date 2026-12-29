@@ -86,6 +86,17 @@ pub struct ToneList {
     pub items: Vec<String>,
 }
 
+/// A sentence of the work the author keeps as how it sounds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ToneQuote {
+    /// Its paragraph.
+    pub index: usize,
+    /// The sentence, without its quote marks.
+    pub text: String,
+    /// The text it comes from, as written in brackets after it.
+    pub from: Option<String>,
+}
+
 /// What the Tono's view shows, read from its blocks.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ToneParts {
@@ -97,6 +108,8 @@ pub struct ToneParts {
     pub yes: Option<ToneList>,
     /// What it never does.
     pub never: Option<ToneList>,
+    /// The sentences kept as how the work sounds, in order.
+    pub quotes: Vec<ToneQuote>,
     /// The blocks that are none of these, in order.
     pub notes: Vec<usize>,
 }
@@ -118,7 +131,9 @@ pub fn tone_parts(
     used.extend(yes.iter().flat_map(|list| [list.index, list.title]));
     let never = list(document, blocks, &tone.never, &used);
     used.extend(never.iter().flat_map(|list| [list.index, list.title]));
+    let quotes = quotes(blocks, &tone.quoted, &mut used);
     ToneParts {
+        quotes,
         dials,
         heads,
         yes,
@@ -158,6 +173,43 @@ fn dials(blocks: &[ViewBlock], words: &ViewWords, used: &mut BTreeSet<usize>) ->
         found.push(read);
     }
     found
+}
+
+/// The quotes under a heading that holds one of `headings`. The heading is taken with them.
+fn quotes(blocks: &[ViewBlock], headings: &[String], used: &mut BTreeSet<usize>) -> Vec<ToneQuote> {
+    let over: BTreeSet<usize> = blocks
+        .iter()
+        .filter(|block| matches!(block.shape, Shape::Heading(_)))
+        .filter(|block| headings.iter().any(|word| same(block.text.trim(), word)))
+        .map(|block| block.index)
+        .collect();
+    let found: Vec<ToneQuote> = blocks
+        .iter()
+        .filter(|block| !used.contains(&block.index) && block.shape == Shape::Paragraph)
+        .filter(|block| block.section.is_some_and(|at| over.contains(&at)))
+        .filter_map(quote_of)
+        .collect();
+    used.extend(found.iter().map(|quote| quote.index));
+    if !found.is_empty() {
+        used.extend(over);
+    }
+    found
+}
+
+/// A paragraph that opens with a quote, with what stands in brackets after it.
+fn quote_of(block: &ViewBlock) -> Option<ToneQuote> {
+    let rest = block.text.trim().strip_prefix('«')?;
+    let (text, after) = rest.rsplit_once('»')?;
+    let from = after
+        .trim_matches(['.', ' '])
+        .strip_prefix('(')
+        .and_then(|inner| inner.strip_suffix(')'))
+        .map(str::to_owned);
+    Some(ToneQuote {
+        index: block.index,
+        text: text.to_owned(),
+        from,
+    })
 }
 
 /// The body without its dial marker, and the marker's value.

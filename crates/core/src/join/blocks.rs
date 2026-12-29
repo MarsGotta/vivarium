@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-use super::{Piece, all_joined, blank, both, join_lines, line_changes, line_end, pick};
+use super::{Piece, all_joined, blank, both, join_lines, kept, line_changes, line_end, pick};
 use crate::diff::Change;
 use crate::similar::{shared_pairs, word_pairs};
 
@@ -130,8 +130,18 @@ impl Units {
     }
 }
 
-/// Joins the lines of the base and of the two sides by their paragraphs.
+/// Joins the lines of the base and of the two sides by their paragraphs. A join that would leave out of one side's way a word that
+/// side has is not one: the whole text is then one passage to choose.
 pub(super) fn join(texts: [&[&str]; 3]) -> Vec<Piece> {
+    let pieces = by_paragraphs(texts);
+    let [base, ours, theirs] = texts;
+    if kept::holds_both(base, [ours, theirs], &pieces) {
+        return pieces;
+    }
+    passage(base.concat(), &ours.concat(), &theirs.concat())
+}
+
+fn by_paragraphs(texts: [&[&str]; 3]) -> Vec<Piece> {
     let laid = texts.map(Laid::of);
     let mut run = Joining {
         ours: units(&laid[BASE], &laid[OURS]),

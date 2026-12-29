@@ -34,7 +34,7 @@ test('docs-1 · the lateral lists the documents that exist under «Árbol», ove
     const { browser } = app;
     await openWork(browser);
     await eventually(() => page(browser, 'shownWords', 'navigator'), (words) => showsPhrase(words, 'Ramas') && showsPhrase(words, 'Raíces') && showsPhrase(words, 'Cuaderno'), { message: 'docs-1: the three modes of the lateral' });
-    const own = { Ramas: ['Qué es una rama'], 'Raíces': ['Vistas', 'Fuente de la verdad'], Cuaderno: ['Decisiones', 'Revisiones', 'Entregas'] };
+    const own = { Ramas: ['Qué es una rama'], 'Raíces': ['Fuente de la verdad'], Cuaderno: ['Decisiones', 'Revisiones'] };
     for (const [mode, places] of Object.entries(own)) {
       const words = await inMode(browser, mode);
       for (const name of ['Árbol', 'Semilla', 'Tono', 'Dónde estamos', ...places]) assert.ok(showsPhrase(words, name), `docs-1: ${mode} does not show "${name}"`);
@@ -54,7 +54,7 @@ test('docs-1 · the lateral lists the documents that exist under «Árbol», ove
   }
 });
 
-test('docs-2 · a work without any of the documents shows no «Árbol», in any of the three tabs', async () => {
+test('docs-2, E167 · a work without any of the documents has in its «Árbol» only «Vistas», in any of the three tabs', async () => {
   const space = spaceWith([]);
   const app = await launchAt(space, NOW);
   try {
@@ -62,7 +62,9 @@ test('docs-2 · a work without any of the documents shows no «Árbol», in any 
     await openWork(browser);
     await eventually(() => page(browser, 'shownWords', 'navigator'), (words) => showsPhrase(words, 'Cuaderno'), { message: 'docs-2: the lateral' });
     const roots = await inMode(browser, 'Raíces');
-    for (const name of ['Árbol', ...NAMES]) assert.ok(!showsPhrase(roots, name), `docs-2: Raíces shows "${name}"`);
+    for (const name of NAMES) assert.ok(!showsPhrase(roots, name), `docs-2: Raíces shows "${name}"`);
+    // E167: this work comes out in installments, so its Árbol holds the line of views.
+    assert.ok(showsPhrase(roots, 'Árbol') && showsPhrase(roots, 'Vistas'), 'docs-2: the Árbol has its views');
     const notebook = await inMode(browser, 'Cuaderno');
     assert.ok(!showsPhrase(notebook, 'Dónde estamos') && showsPhrase(notebook, 'Decisiones'), 'docs-2: Cuaderno shows a document that does not exist, or no Decisiones');
   } finally {

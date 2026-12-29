@@ -1,7 +1,7 @@
 // Tu voz (P14): the author's voice as the engine reads it from her space, and what the touch screens draw of it. The rules are the
 // desktop's (`ui/src/rules/voice.ts`).
 import type { Block, BlockEdit, Run, VoiceExample, VoiceGap, VoiceKindView, VoiceLog, VoicePassage, VoiceTrait, VoiceView } from '@engine/bindings';
-import { es, fill } from '@ui/copy/es';
+import { agree, es, fill } from '@ui/copy/es';
 import { gapFrequency, leadIn, logText, voiceDay, voiceExample } from '@ui/rules/voice';
 import { markdownLine } from '@ui/rules/markdown';
 
@@ -51,7 +51,9 @@ export function exampleMeta(example: VoiceExample, year: number): string {
   const place = example.at?.label || example.label;
   const moved = example.at?.moved;
   if (moved) return `${place} · ${fill(es.voice.changed, { day: voiceDay(moved.date, year) })}`;
-  return example.at?.published ? `${place} · ${es.voice.published}` : place;
+  const at = example.at;
+  const word = at?.approved ? agree(es.state.approved, at.approved) : at?.published ? es.voice.published : null;
+  return word ? `${place} · ${word}` : place;
 }
 
 /** «8 (III) · marcado el 14 dic». */

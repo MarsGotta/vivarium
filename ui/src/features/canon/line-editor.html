@@ -1,0 +1,7 @@
+<form class="editor" (submit)="save($event)">
+  <ki-input size="sm" [label]="copy.speakerField" [value]="speakerDraft()" (input)="speakerDraft.set(read($event))" (keydown.enter)="save($event)" />
+  <ki-input size="sm" [label]="copy.addresseeField" [value]="addresseeDraft()" (input)="addresseeDraft.set(read($event))" (keydown.enter)="save($event)" />
+  <ki-button variant="primary" size="xs" (click)="save($event)">{{ copy.save }}</ki-button>
+  @if (line().speaker) { <ki-button variant="quaternary" size="xs" (click)="removeAttribution()">{{ copy.clearAttribution }}</ki-button> }
+  <ki-button variant="quaternary" size="xs" (click)="cancelled.emit()">{{ copy.cancel }}</ki-button>
+</form>

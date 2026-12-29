@@ -119,7 +119,7 @@ boards('E68 · «Añadir a una raíz», step by step', inDraft, [
   { go: offer, board: 'AnadirRaiz', within: 'vv-selection-bar .bar', drawnWithin: '[aria-label="Acciones sobre la selección"]', least: 3 },
   { go: first, board: 'AnadirRaizElegir', ...CARD, least: 6, but: { 'Nora Vance': LIT, Personaje: LIT } },
   { go: keep, board: 'AnadirRaizGuardar', ...CARD, least: 8 },
-  { go: conflict, ...cell('La ficha dice otra cosa'), least: 9 },
+  { go: conflict, ...cell('La ficha dice otra cosa'), least: 7 },
   { go: unknown, ...cell('Ese nombre aún no existe'), least: 3 },
   { go: fresh, board: 'AnadirRaizNueva', ...CARD, least: 12, but: { Personaje: KIND, Objeto: KIND } },
   { go: done, board: 'AnadirRaizHecho', within: 'vv-add-to-root ki-toast', drawnWithin: '.vv-toast', least: 1 },
@@ -127,6 +127,6 @@ boards('E68 · «Añadir a una raíz», step by step', inDraft, [
   { go: secret, ...cell('Un secreto: quién lo sabe'), least: 6 },
   { go: published, ...cell('En una parte publicada'), least: 4 },
   { go: saved, ...cell('Ya estaba guardado'), least: 4 },
-  { go: sheet, board: 'AnadirRaizFicha', within: 'main', drawnWithin: 'main', least: 6,
+  { go: sheet, board: 'AnadirRaizFicha', within: 'main', drawnWithin: 'main', least: 5, // «Añadir un campo» is now «Añadir una propiedad» (E135)
     but: { 'Nora Vance': PLACE, 'Iris Calloway': PLACE, Aparece: PLACE } },
 ]);

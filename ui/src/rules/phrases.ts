@@ -53,6 +53,14 @@ export function publishedType(types: readonly TypeInfo[]): TypeInfo | undefined 
   return published.find((kind) => kind.numbering !== 'none') ?? published[0];
 }
 
+/**
+ * The word for a text that is firm without having gone out, «aprobada» as its level says it: what a work that comes out
+ * together shows where one in installments says «publicada». Null for a published or unsettled text.
+ */
+export function approvedWord(node: Pick<BranchNode, 'firm' | 'status' | 'level'> | undefined): string | null {
+  return node?.firm && node.status !== 'published' ? agree(es.state.approved, node.level.gender) : null;
+}
+
 /** "Añadir un episodio, un capítulo o una parte": the types the work has. */
 export function addTip(types: readonly TypeInfo[]): string {
   const withArticle = counted(types).map((kind) => `${kind.gender === 'feminine' ? 'una' : 'un'} ${kind.noun}`);
@@ -87,7 +95,7 @@ export function statusWord(node: BranchNode): string | null {
 }
 
 /** The badge above the prose, from the branch's own status. */
-export function badgeWord(status: BranchStatus | null, level: TypeInfo): string | null {
+export function badgeWord(status: BranchStatus | null, level: Pick<TypeInfo, 'gender'>): string | null {
   if (status === 'draft') return es.badge.draft;
   if (status === 'approved') return agree(es.state.badgeApproved, level.gender);
   if (status === 'scheduled') return agree(es.state.badgeScheduled, level.gender);
@@ -113,12 +121,23 @@ export function publishWords(branch: BranchView, template: string): string {
 
 /** What the notice of a copy says when some blocks stayed out of it: «Texto copiado, sin 1 lista de tareas»; null when none did.
  *  With `header`, the header image of the part is named among what stayed out. */
-export function copiedWithout({ left }: CopyReceipt, header = false): string | null {
-  return left.length > 0 ? fill(es.insert.copiedWithout, { blocks: leftWords(left, header) }) : null;
+export function copiedWithout({ left, inFiles }: CopyReceipt, header = false): string | null {
+  if (left.length === 0) return null;
+  const notice = fill(es.insert.copiedWithout, { blocks: leftWords(left, header) });
+  // The header image goes in no file, so the notice does not say the rest does.
+  if (!inFiles || header) return notice;
+  const one = left.length === 1 && left[0]!.count === 1;
+  return fill(one ? es.insert.inFile : es.insert.inFiles, { notice });
 }
 
-/** What the copy left out: «1 lista de tareas y 2 tablas». */
-function leftWords(left: CopyReceipt['left'], header: boolean): string {
+/** What is said of saved files, with the pictures they could not take. */
+export function savedLine(saved: string, picturesLeft: number): string {
+  if (picturesLeft === 0) return saved;
+  return fill(es.insert.savedWithout, { saved, blocks: leftWords([{ kind: 'image', count: picturesLeft }]) });
+}
+
+/** Blocks by their kind and number: «1 lista de tareas y 2 tablas». */
+export function leftWords(left: CopyReceipt['left'], header = false): string {
   const words = left.map(({ kind, count }) => `${count} ${es.insert.left[kind][count === 1 ? 0 : 1]}`);
   if (header) words.push(es.cover.leftOut);
   const last = words.at(-1) ?? '';

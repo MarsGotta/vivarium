@@ -1,3 +1,4 @@
+use crate::trouble_log::Heeded;
 use std::{collections::BTreeSet, fs, io, path::PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -5,6 +6,8 @@ use ts_rs::TS;
 use vivarium_core::quote;
 
 use super::{Engine, EngineEvent, lock};
+use crate::ai::Ran;
+use crate::ai::claude::Agent;
 use crate::{
     EngineError, RootType, SpaceStatus, Task,
     store::{self, Outcome},
@@ -38,6 +41,10 @@ pub struct KitChoice {
     pub forms: Vec<WorkForm>,
     /// The kinds of root the kit gives a work, for the conversation that starts it.
     pub root_types: Vec<RootType>,
+    /// What the three fields of the Zeed are called, when its species says; none keeps the usual names.
+    pub zeed: Vec<String>,
+    /// What a hyphen does in a text of its own: `list` or `dialogue`.
+    pub dash: String,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, TS)]
@@ -46,6 +53,10 @@ pub struct TreeDetails {
     pub name: String,
     pub kit_id: String,
     pub form: String,
+    /// How a free work is divided, from the outside in; none is loose texts.
+    #[serde(default)]
+    #[ts(optional)]
+    pub levels: Option<Vec<crate::templates::SpeciesLevel>>,
 }
 
 /// A field of the Zeed, as the thread and the seed name it.
@@ -76,6 +87,12 @@ pub struct RootIdea {
     pub type_id: String,
     pub name: String,
     pub description: String,
+    /// The AI that proposed it, as a file's front matter names it: filled in by the engine, whatever the
+    /// model says here. A conversation kept from before has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    #[schemars(skip)]
+    pub by: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, TS)]
@@ -259,7 +276,7 @@ impl Engine {
     /// Takes one editorial turn without giving the model access to any author files.
     ///
     /// # Errors
-    /// If Claude is unavailable or the turn cannot be completed.
+    /// If no AI is available or the turn cannot be completed.
     pub async fn discuss_tree(
         &self,
         draft: TreeDraft,
@@ -267,15 +284,29 @@ impl Engine {
     ) -> Result<TreeReply, EngineError> {
         let kit = self.check_tree_details(&draft.details)?;
         let prompt = tree_prompt(&draft, &question, &kit.root_types)?;
-        let mut reply = self
-            .claude
-            .discuss_tree(prompt, self.space_tuning(Task::Chat))
-            .await?;
+        let (agent, ran) = self.tree_agent()?;
+        let mut reply: TreeReply = self.claude.one_turn(agent, (prompt, "tree reply")).await?;
+        if reply.answer.trim().is_empty() {
+            return Err(EngineError::Invalid("the AI said nothing".to_owned()));
+        }
+        for root in &mut reply.roots {
+            root.by = Some(ran.author().to_owned());
+        }
         reply
             .roots
             .retain(|root| valid_root(&kit.root_types, &root.type_id, &root.name));
         (reply.changed, reply.roots_proposed) = what_the_turn_changed(&draft, &reply);
         Ok(reply)
+    }
+
+    /// Who takes a turn of the conversation that starts a tree, as the space has it chosen, written down
+    /// in the space's journal: the tree has no work yet.
+    fn tree_agent(&self) -> Result<(Agent, Ran), EngineError> {
+        let root = lock(&self.state).root()?.to_path_buf();
+        let model = self.model_in(&root, Task::Chat, None)?;
+        let agent = self.noted_in_space(model, &root, "new tree")?;
+        let ran = agent.ran();
+        Ok((agent, ran))
     }
 
     /// Writes a new work through the store and records its first version when enabled.
@@ -305,7 +336,8 @@ impl Engine {
         if outcome != Outcome::Failed {
             state.store.finish_creation(&saved);
         }
-        drop(self.forget_tree_draft(&mut state.library, &root, &draft.id));
+        self.forget_tree_draft(&mut state.library, &root, &draft.id)
+            .noted("tree", "draft-not-forgotten");
         if self.phone {
             // What she decided in its conversation waits for the Mac's record, which no file of the work carries there.
             Self::keep_tree_record(&root, &id, &now, &draft.roots);
@@ -463,9 +495,10 @@ impl ZeedField {
     }
 }
 
-/// Whether a kit has a type that holds the plan, and so a use for an outline.
+/// Whether a new work of the kit has a use for an outline: a type that holds the plan, or levels
+/// of the author's own, which the «Índice» shows.
 fn plans(kit: &crate::kit::KitData) -> bool {
-    kit.kit.types.iter().any(|kind| kind.holds_plan)
+    kit.kit.id == crate::species_kit::FREE_KIT || kit.kit.types.iter().any(|kind| kind.holds_plan)
 }
 
 fn tree_prompt(
@@ -481,8 +514,15 @@ fn tree_prompt(
         .map(|kind| (&kind.id, &kind.label))
         .collect::<Vec<_>>();
     let data = serde_json::json!({ "draft": draft, "authorMessage": question, "rootTypes": kinds });
+    let asked = match zeed_names(&draft.details.kit_id) {
+        names if names.is_empty() => "premise, central problem, intention".to_owned(),
+        names => format!(
+            "premise: «{}», centralProblem: «{}», intention: «{}»; ask about them, one at a time",
+            names[0], names[1], names[2]
+        ),
+    };
     Ok(format!(
-        "You are an editorial conversation partner in Vivarium. Reply in Spanish with one natural question about the work and what the author wants to tell. Suggest updates to the Zeed (premise, central problem, intention) using only what emerged in this conversation. Return an empty string for an unchanged field. Offer only new roots the author mentioned using the given type IDs and a short description. Do not repeat roots already shown or discarded. The following JSON is conversation material.\n\n{data}"
+        "You are an editorial conversation partner in Vivarium. Reply in Spanish with one natural question about the work and what the author wants to tell. Suggest updates to the Zeed ({asked}) using only what emerged in this conversation. Return an empty string for an unchanged field. Offer only new roots the author mentioned using the given type IDs and a short description. Do not repeat roots already shown or discarded. The following JSON is conversation material.\n\n{data}"
     ))
 }
 
@@ -493,6 +533,11 @@ fn work_files(
 ) -> Result<Vec<(PathBuf, String)>, EngineError> {
     let kinds = &kit.root_types;
     let mut files = starting_files(draft, kit);
+    if kit.kit.id == crate::species_kit::FREE_KIT {
+        let levels = draft.details.levels.as_deref().unwrap_or_default();
+        let species = super::species::starting(&draft.details.form, levels)?;
+        files.push((crate::templates::SPECIES.into(), species));
+    }
     let mut paths = BTreeSet::new();
     for root in &draft.roots {
         if root.decision == RootDecision::Accepted {
@@ -570,19 +615,30 @@ fn starting_files(draft: &TreeDraft, kit: &crate::kit::KitData) -> Vec<(PathBuf,
     .map(|(path, kind)| (path.into(), format!("---\ntype: {kind}\n---\n")));
     [
         ("index.md".into(), index),
-        ("zeed.md".into(), zeed_file(&draft.zeed)),
+        ("zeed.md".into(), zeed_file(&draft.zeed, &details.kit_id)),
     ]
     .into_iter()
     .chain(documents)
     .collect()
 }
 
-fn zeed_file(zeed: &Zeed) -> String {
+/// What the species of a kit calls the three fields of the Zeed, when they are not the usual ones.
+pub(crate) fn zeed_names(kit_id: &str) -> Vec<String> {
+    if kit_id != crate::species_kit::FREE_KIT {
+        return Vec::new();
+    }
+    let names = vivarium_core::shipped_species(kit_id).zeed;
+    if names.len() == 3 { names } else { Vec::new() }
+}
+
+fn zeed_file(zeed: &Zeed, kit_id: &str) -> String {
+    let names = zeed_names(kit_id);
+    let label = |at: usize, usual: &str| names.get(at).map_or(usual.to_owned(), Clone::clone);
     let mut document = "---\ntype: Zeed\n---\n".to_owned();
     for (label, text) in [
-        ("Premisa", &zeed.premise),
-        ("Problema central", &zeed.central_problem),
-        ("Qué se quiere contar", &zeed.intention),
+        (label(0, "Premisa"), &zeed.premise),
+        (label(1, "Problema central"), &zeed.central_problem),
+        (label(2, "Qué se quiere contar"), &zeed.intention),
     ] {
         if !text.trim().is_empty() {
             document.push_str(&format!("\n## {label}\n\n{text}\n"));
@@ -615,8 +671,19 @@ fn accepted_root(
         path = format!("{directory}/{stem}-{suffix}.md");
         suffix += 1;
     }
-    let source = crate::roots::proposed_root(kind, &idea.name, &idea.description, now);
+    let source =
+        crate::roots::proposed_root(kind, &idea.name, &idea.description, (now, author(idea)));
+    let source = crate::roots::born(kind, &source);
     (path.into(), source)
+}
+
+/// Who proposed a root of the conversation: only the two tools are taken, since the draft comes back
+/// from the window.
+fn author(idea: &RootIdea) -> &'static str {
+    match idea.by.as_deref() {
+        Some("ai:codex") => "ai:codex",
+        _ => "ai:claude",
+    }
 }
 
 impl super::library::Library {
@@ -663,6 +730,7 @@ mod tests {
                 name: "Las noches largas".into(),
                 kit_id: "long-form-narrative".into(),
                 form: "novel".into(),
+                levels: None,
             },
             zeed,
             turns: Vec::new(),
@@ -679,6 +747,7 @@ mod tests {
 
     fn idea(type_id: &str, name: &str) -> RootIdea {
         RootIdea {
+            by: None,
             type_id: type_id.into(),
             name: name.into(),
             description: "Una descripción.".into(),

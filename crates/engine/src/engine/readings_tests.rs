@@ -138,10 +138,12 @@ fn a_whole_reading_that_ends_is_noted_and_the_next_change_is_counted() -> Test {
     let read = marks_now(&run)?;
     assert!(read.len() > 1, "the part has paragraphs");
     let note = |stage| {
-        let journal: RunJournal = Arc::new(|_, _| {});
+        let journal: RunJournal = Arc::new(|_, _, _| {});
         run.engine
             .reading_note((&work, PART_2), "story".to_owned(), read.clone(), journal)(
-            stage, 2
+            stage,
+            2,
+            &crate::ai::Ran::chosen(crate::settings::Model::Claude),
         );
     };
     note(ReviewStage::Cancelled);

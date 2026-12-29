@@ -6,7 +6,7 @@ import { BLOCK_ID, FIXED, PARAGRAPH } from '../rules/blocks';
 import { drawnTemplate } from '../rules/drawn';
 import { newBlockId } from '../rules/ids';
 import type { InsertId } from '../rules/insert';
-import { DETAILS, DETAILS_CONTENT, DETAILS_SUMMARY, DRAWN } from '../rules/rich';
+import { DETAILS, DETAILS_CONTENT, DETAILS_SUMMARY, DRAWN, VERSE } from '../rules/rich';
 import { askDate, askLink } from './asks';
 import { pickFile, pickMedia } from './media-files';
 import { waitForPicture } from './media-waiting';
@@ -50,6 +50,7 @@ const RUN: Partial<Record<InsertId, Run>> = {
   task: (editor) => void turn(editor).toggleTaskList().run(),
   details: (editor) => insertDetails(editor),
   quote: (editor) => void turn(editor).toggleBlockquote().run(),
+  verse: (editor) => void turn(editor).setNode(VERSE).run(),
   notice: (editor) => void turn(editor).wrapIn('blockquote', { notice: NOTICE }).run(),
   table: (editor) => void editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
   rule: (editor) => insertRule(editor),

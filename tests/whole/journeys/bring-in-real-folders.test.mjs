@@ -59,7 +59,7 @@ test('real-1 · a plain folder is not touched until the author allows a space, a
   const plain = space;
   const kept = authorOnly(space);
   await waitForText(browser, 'no es un espacio de Vivarium');
-  assert.match(await screenText(browser), /vivarium\.yml.*empezar a guardar versiones/);
+  assert.match(await screenText(browser), /aún no guarda versiones\. Con ellas puedes volver atrás\./);
   assert.equal(snapshotDiff(before, snapshot(space, { skipGit: false })), '', 'the folder changed before the author allowed anything');
   await press(browser, 'Crear el espacio aquí');
   await ready();

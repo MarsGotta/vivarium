@@ -4,6 +4,7 @@ mod citations;
 mod decision;
 mod documents;
 mod live;
+mod named_property;
 mod opens;
 mod orient;
 mod run;
@@ -20,7 +21,7 @@ pub(super) use run::Scope;
 pub(crate) use run::{DraftAsk, Kept, ProseProposal, Turn, TurnRecord, start, start_draft};
 pub(crate) use selection::ChatAnchor;
 pub(super) use slot::Slot;
-pub(super) use tools::{call, definitions, outline_tool};
+pub(super) use tools::{call, definitions};
 
 use std::io;
 use std::path::Path;
@@ -28,7 +29,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::agent::SentContext;
+use crate::agent::{SentContext, model_provider, name_ok};
 use crate::ai::desk::Receipt;
 use crate::payload::ReviewSelection;
 use crate::settings::Model;
@@ -47,6 +48,11 @@ pub struct Conversation {
     /// The model the author moved this conversation to; without it, the chat task's model answers.
     #[serde(default)]
     pub model: Option<Model>,
+    /// Which of that tool's models she chose: its id, or the tool's word for its own choice. A file written
+    /// before has none, and an app that does not know the key reads the rest as it always did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub model_name: Option<String>,
     /// Whether the author keeps it on top of the list.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[ts(as = "Option<bool>", optional)]
@@ -227,6 +233,10 @@ pub enum ChatRequest {
         selection: Option<ReviewSelection>,
         /// Moves the conversation to this model, from this question on.
         model: Option<Model>,
+        /// Which of its models, when she chose one; it goes with `model` and means nothing without it.
+        #[serde(default)]
+        #[ts(optional)]
+        model_name: Option<String>,
         /// The panel the author has open, as the UI names it.
         panel: Option<String>,
         /// What she has on the screen.
@@ -241,6 +251,10 @@ pub enum ChatRequest {
         conversation_id: String,
         /// Moves the conversation to this model before the failed turn runs again.
         model: Option<Model>,
+        /// Which of its models, as in `Send`.
+        #[serde(default)]
+        #[ts(optional)]
+        model_name: Option<String>,
         /// The panel the author has open, as the UI names it.
         panel: Option<String>,
         /// What she has on the screen.
@@ -279,6 +293,22 @@ impl ChatTurn {
 }
 
 impl Conversation {
+    /// Moves the conversation to a tool, on one of its models when the name is one of them.
+    pub(crate) fn move_to(&mut self, model: Model, name: Option<String>) {
+        self.model = Some(model);
+        self.model_name = name;
+        self.model_name = self.chosen_name().map(str::to_owned);
+    }
+
+    /// The model she chose for the conversation, when the file holds a name of the tool it is on: the file
+    /// is read as anything else from outside.
+    pub(crate) fn chosen_name(&self) -> Option<&str> {
+        let model = self.model?;
+        self.model_name
+            .as_deref()
+            .filter(|name| name_ok(name) && model_provider(name) == model)
+    }
+
     /// Opens an accepted proposal again, as the next revision of its id, after the author took it back.
     pub(crate) fn reopen(&mut self, id: &str) -> Option<String> {
         let proposal = self
@@ -355,4 +385,45 @@ fn read_conversation(work: &Directory, id: &str, active: Option<&str>) -> Option
         turn.stage = ChatStage::Error;
     }
     Some(conversation)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    type Tested = Result<(), serde_json::Error>;
+
+    const OLD: &str =
+        r#"{"version":1,"id":"a","title":"t","updatedAt":"x","model":"claude","turns":[]}"#;
+
+    #[test]
+    fn a_file_written_before_reads_as_it_did_and_a_new_key_is_added_beside_the_tool() -> Tested {
+        let mut conversation: Conversation = serde_json::from_str(OLD)?;
+        assert_eq!(conversation.chosen_name(), None);
+        assert!(!serde_json::to_string(&conversation)?.contains("modelName"));
+        conversation.move_to(Model::Claude, Some("claude-opus-5-5".to_owned()));
+        let written = serde_json::to_value(&conversation)?;
+        assert_eq!(written["model"], "claude");
+        assert_eq!(written["modelName"], "claude-opus-5-5");
+        let read: Conversation = serde_json::from_value(written)?;
+        assert_eq!(read.chosen_name(), Some("claude-opus-5-5"));
+        Ok(())
+    }
+
+    #[test]
+    fn a_name_of_the_other_tool_or_that_is_no_name_is_not_kept() -> Tested {
+        let mut conversation: Conversation = serde_json::from_str(OLD)?;
+        for name in ["gpt-6-sol", "--dangerously-skip-permissions", "two words"] {
+            conversation.move_to(Model::Claude, Some(name.to_owned()));
+            assert_eq!(conversation.model_name, None, "{name}");
+        }
+        conversation.move_to(Model::Codex, Some("gpt-6-sol".to_owned()));
+        assert_eq!(conversation.chosen_name(), Some("gpt-6-sol"));
+        // A file edited by hand is not believed either.
+        conversation.model_name = Some("opus".to_owned());
+        assert_eq!(conversation.chosen_name(), None);
+        conversation.move_to(Model::Codex, None);
+        assert_eq!(conversation.model_name, None);
+        Ok(())
+    }
 }

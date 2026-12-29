@@ -6,6 +6,7 @@ use super::{RootSource, graph::mentions_in, reference_path, root_sources};
 use crate::kit::PreparationConfig;
 use crate::knowers;
 use crate::payload::PreparationRoot;
+use crate::roots::Telling;
 use crate::store::Directory;
 use crate::tree::{Locations, Node};
 
@@ -45,8 +46,10 @@ pub(crate) fn preparation_roots(
         .take(at + 1)
         .map(|node| node.id.as_str())
         .collect();
+    let telling = Telling::new(nodes, locations, at);
     for root in &roots {
-        if let Some(header) = RootHeader::read(split(&root.source).front) {
+        let front = telling.seen(&root.id, split(&root.source).front);
+        if let Some(header) = RootHeader::read(&front) {
             add_relationships(&mut selected, root, &header, config);
             add_knowledge(&mut selected, root, &header, config, &seen, locations);
         }

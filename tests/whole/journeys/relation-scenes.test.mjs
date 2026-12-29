@@ -43,30 +43,31 @@ const together = (browser) => browser.execute(() => {
     text: section.textContent.replace(/\s+/g, ' ').trim(),
     // presence-1: the page also holds the AI check's button, which is not a scene or a member.
     scenes: [...section.querySelectorAll('.together-scene ki-button, .together-members ki-button')].map((button) => button.textContent.trim()),
-    before: Boolean(section.compareDocumentPosition(document.querySelector('vv-root-mentions')) & Node.DOCUMENT_POSITION_FOLLOWING),
+    // The Relacion board: a pair that is not named anywhere has no «Menciones».
+    before: !document.querySelector('vv-root-mentions') || Boolean(section.compareDocumentPosition(document.querySelector('vv-root-mentions')) & Node.DOCUMENT_POSITION_FOLLOWING),
   };
 });
 
 test('relations-7 and relations-8 · a relation lists the scenes where both are named, and a scene number opens the part there', () => inRootActions(async ({ browser }) => {
   await openRoot(browser, 'Nora e Iris');
   const found = await eventually(() => together(browser), (section) => section?.scenes.length > 0, { message: 'the scenes of the relation' });
-  assert.match(found.text, /Juntas a lo largo de la historia/);
+  // The words of P6 and of the Relacion board.
+  assert.match(found.text, /Juntas a lo largo de la obra/);
   assert.match(found.text, /2 escenas en 1 capítulo/);
   assert.deepEqual(found.scenes, ['Esc. 1', 'Esc. 2'], 'part 1 is one scene; part 2 is together in its second scene only');
   assert.ok(found.before, 'above «Menciones»');
   assert.match(found.text, /Iris Calloway: nombre · Nora Vance: nombre/, 'why each of them counts, quietly');
-  assert.match(await page(browser, 'shownText', 'editor'), /Menciones/);
   await browser.execute(() => [...document.querySelectorAll('vv-root-together .together-scene ki-button')].at(-1).click());
   await eventually(() => page(browser, 'editor'), (value) => value.title !== 'Nora e Iris', { message: 'the part to open at the scene' });
   assert.match(await page(browser, 'shownText', 'editor'), /Más tarde,.*volvió con la radio/);
 }, { prepare }));
 
-test('relations-9 · a pair that never coincides says so, how the check works and offers the two roots', () => inRootActions(async ({ browser }) => {
+test('relations-9 · a pair that never coincides says so in one line', () => inRootActions(async ({ browser }) => {
   await openRoot(browser, 'Theo y Nora');
   const found = await eventually(() => together(browser), (section) => Boolean(section?.text.includes('Aún no coinciden')), { message: 'the empty state' });
-  assert.match(found.text, /el nombre o un alias de Nora Vance y de Theo aparezcan en la misma escena/);
-  assert.match(found.text, /añádele ese alias/);
-  assert.deepEqual(found.scenes, ['Abrir Nora Vance', 'Abrir Theo']);
+  // P6 and the Relacion board: nothing but the line; the two roots open from the head of the page.
+  assert.equal(found.text, 'Aún no coinciden en ninguna escena.');
+  assert.deepEqual(found.scenes, []);
   assert.ok(THEO);
 }, { prepare }));
 
@@ -124,7 +125,7 @@ test('relations-12 · the header says who narrates a part, takes its chapter\'s,
 
 test('relations-7 · a character\'s page lists its relations in the rail with their label and the scenes they share, counted as the relation\'s own page counts them', () => inRootActions(async ({ browser }) => {
   await openRoot(browser, 'Nora Vance');
-  const rail = await eventually(() => browser.execute(() => document.querySelector('vv-root-connections')?.innerText.replace(/\s+/g, ' ') ?? ''), (text) => /Relaciones/i.test(text) && /\d+ escenas?/.test(text), { message: 'the relations of the character with their scenes' });
+  const rail = await eventually(() => browser.execute(() => document.querySelector('vv-root-connections')?.innerText.replace(/\s+/g, ' ') ?? ''), (text) => /Conexiones/i.test(text) && /\d+ escenas?/.test(text), { message: 'the relations of the character with their scenes' });
   assert.match(rail, /Iris Calloway/);
   assert.match(rail, /2 escenas/, 'the same two scenes the relation\'s page lists');
 }, { prepare }));

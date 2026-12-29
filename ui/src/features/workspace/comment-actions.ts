@@ -3,7 +3,9 @@ import { KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { CommentCard } from '../../engine/bindings';
 import { ChatStore } from '../../state/chat.store';
+import { CommentFound } from './comment-found';
 import { CommentsStore } from '../../state/comments.store';
+import { FoundStore } from '../../state/found.store';
 import { heldForm } from '../../state/held-forms';
 import { ReadingStore } from '../../state/reading.store';
 import { ReviewStore } from '../../state/review.store';
@@ -13,7 +15,7 @@ import { Waits } from '../../shared/waits';
 @Component({
   selector: 'vv-comment-actions',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, Waits],
+  imports: [CommentFound, KiButton, Waits],
   templateUrl: './comment-actions.html',
   styleUrl: './comment-panel.css',
   host: { class: 'review-card-actions' },
@@ -59,6 +61,12 @@ export class CommentActions {
     return fill(this.copy.discussionFailed, model);
   });
   protected readonly privateNote = computed(() => this.item().author === 'author' && this.item().thread.length === 0);
+  private readonly found = inject(FoundStore);
+  /** The AI says someone speaks of what they do not know yet (board «Alguien habla de más»). */
+  protected readonly tooMuch = computed(() => {
+    const { author, root } = this.item();
+    return author === 'ai' && root !== null && this.found.hides(root);
+  });
   protected readonly root = computed(() => {
     const id = this.item().root;
     const catalogue = this.work.roots.catalogue;
@@ -67,6 +75,16 @@ export class CommentActions {
 
   constructor() {
     afterRenderEffect(() => this.composeField()?.nativeElement.focus());
+  }
+
+  protected seeFound(): void {
+    this.found.asked.set(this.item().root);
+    this.work.knowledgeRequest.set('');
+  }
+
+  protected dismiss(): void {
+    this.store.confirming.set(this.item());
+    this.store.reject(null);
   }
 
   protected openRoot(id: string): void {

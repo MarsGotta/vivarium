@@ -57,6 +57,13 @@ impl Day {
         )
     }
 
+    /// The first day of its month.
+    #[must_use]
+    pub fn first_of_month(self) -> Day {
+        let (_, _, day) = self.civil();
+        self.plus(1 - i64::from(day))
+    }
+
     /// The day of the week, Sunday first (0) as the interface's names are listed.
     #[must_use]
     pub fn weekday(self) -> u8 {
@@ -159,7 +166,12 @@ pub fn week_start(today: Day) -> Day {
 /// The parts published in the week that ends today and on how many different days: «8 partes en 5 días».
 #[must_use]
 pub fn week(published: &[Day], today: Day) -> (u32, u32) {
-    let from = week_start(today);
+    came_out(published, week_start(today), today)
+}
+
+/// The parts published from `from` to `today` and on how many different days.
+#[must_use]
+pub fn came_out(published: &[Day], from: Day, today: Day) -> (u32, u32) {
     let mut days: Vec<Day> = published
         .iter()
         .copied()

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, type ElementRef, input, output, signal, viewChild, type WritableSignal } from '@angular/core';
-import { KiIcon, KiIconButton, KiInput } from '@kimen/angular';
+import { KiIcon, KiIconButton, KiInput, KiMenu, KiMenuItem } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { CanonSearchQuery } from '../../engine/bindings';
 
@@ -9,7 +9,7 @@ const FILTER = /(?:^|\s)(habla|a|en):(?:«([^»]*)»|"([^"]*)"|(\S+))/giu;
 @Component({
   selector: 'vv-canon-finder',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon, KiIconButton, KiInput],
+  imports: [KiIcon, KiIconButton, KiInput, KiMenu, KiMenuItem],
   templateUrl: './finder.html',
   styleUrl: './finder.css',
 })
@@ -17,6 +17,9 @@ export class CanonFinder {
   readonly query = input<CanonSearchQuery | null>(null);
   /** How many lines answer the search, in words, while one is asked. */
   readonly count = input('');
+  /** What is open: a thing of the material offers only who speaks, and only where words are spoken. */
+  readonly kind = input<string | null>(null);
+  readonly speakers = input<readonly string[]>([]);
   readonly asked = output<CanonSearchQuery>();
   readonly cleared = output<void>();
   protected readonly copy = es.canon;
@@ -35,12 +38,17 @@ export class CanonFinder {
     this.scene.set(query.scene);
   });
 
+  /** The canon keeps its chips; a thing of the material says what it is. */
+  protected readonly canon = computed(() => this.kind() === null);
+  protected readonly spoken = computed(() => ['interview', 'transcript'].includes(this.kind() ?? ''));
+  protected readonly speakerLabel = computed(() => fill(es.material.speaker, { name: this.speaker() || es.material.anyone }));
+  protected readonly anyone = es.material.anyone;
   /** The filters that are set besides the words, each one a chip that takes itself off when pressed. */
   protected readonly chips = computed(() => [
     { key: 'speaker', value: this.speaker(), template: this.copy.chipSpeaker },
     { key: 'addressee', value: this.addressee(), template: this.copy.chipAddressee },
     { key: 'scene', value: this.scene(), template: this.copy.chipScene },
-  ].filter((chip) => chip.value.trim()).map((chip) => ({
+  ].filter((chip) => chip.value.trim() && !(this.spoken() && chip.key === 'speaker')).map((chip) => ({
     key: chip.key,
     label: fill(chip.template, { value: chip.value }),
     remove: fill(this.copy.chipRemove, { value: chip.value }),
@@ -51,7 +59,7 @@ export class CanonFinder {
     { key: 'habla', value: this.speaker(), label: this.copy.offerSpeaker },
     { key: 'a', value: this.addressee(), label: this.copy.offerAddressee },
     { key: 'en', value: this.scene(), label: this.copy.offerScene },
-  ].filter((offer) => !offer.value.trim()).map((offer) => ({ key: offer.key, label: offer.label, help: fill(this.copy.offerHelp, { filter: offer.label }) })));
+  ].filter((offer) => this.canon() && !offer.value.trim()).map((offer) => ({ key: offer.key, label: offer.label, help: fill(this.copy.offerHelp, { filter: offer.label }) })));
   private readonly field = viewChild<ElementRef<HTMLElement & { focus(): void }>>('field');
 
   /** A quiet chip pressed: its word goes into the field, ready for the name («habla:»). */
@@ -59,6 +67,12 @@ export class CanonFinder {
     const words = this.words().trim();
     this.words.set(`${words}${words ? ' ' : ''}${key}:`);
     this.field()?.nativeElement.focus();
+  }
+
+  protected pickSpeaker(event: Event): void {
+    const { value } = (event as CustomEvent<{ readonly value: string }>).detail;
+    this.speaker.set(value === this.anyone ? '' : value);
+    this.submit(new Event('submit'));
   }
 
   protected drop(key: string): void {

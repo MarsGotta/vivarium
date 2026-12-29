@@ -257,7 +257,7 @@ function PadNotes({ children, pane, question, notice, onWrite }: { children: Rea
       <SearchStrip here={inEntries('note')} />
       <View style={{ flex: 1, flexDirection: 'row' }}>
         <ScrollView style={{ flexGrow: 0, width: Math.min(COLUMN, Math.round(width * 0.4)), borderRightWidth: 1, borderRightColor: p.line }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 18, paddingBottom: 24 }}>
-          <Text accessibilityRole="header" style={[prose(), { paddingHorizontal: 14, fontSize: 32, lineHeight: 40, color: p.ink }]}>{copy.title}</Text>
+          <Text accessibilityRole="header" style={[prose(true, 32), { paddingHorizontal: 14, fontSize: 32, lineHeight: 40, color: p.ink }]}>{copy.title}</Text>
           <Text style={{ marginTop: 6, marginBottom: 18, paddingHorizontal: 14, fontSize: 14, lineHeight: 20, color: p.ink2 }}>{copy.hint}</Text>
           <Pressable testID="write-note" accessibilityRole="button" accessibilityLabel={copy.write} onPress={onWrite} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 14, marginBottom: 14, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1, borderColor: p.line, backgroundColor: p.raised }}>
             <Icon name="plus" size={16} color={p.moss} />

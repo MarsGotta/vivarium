@@ -119,7 +119,7 @@ test('block-handles-4 · the grip\'s menu moves a block down, duplicates it and 
   await open(0);
   assert.deepEqual(await browser.execute(() => [...document.querySelectorAll('.vv-blocks-host ki-menu-item')].map((i) => i.textContent.trim() + (i.disabled ? ' (off)' : ''))),
     // P21 adds «Añadir a una raíz…», between «Convertir en» and «Comentar».
-    ['Convertir en', 'Añadir a una raíz…', 'Comentar', 'Duplicar', 'Subir (off)', 'Bajar', 'Eliminar'], 'the menu of InsertarEstados «El asa de un bloque», and the first block cannot go up');
+    ['Convertir en', 'Añadir a una raíz…', 'Comentar', 'Solo para mí', 'Duplicar', 'Subir (off)', 'Bajar', 'Eliminar'], 'the menu of InsertarEstados «El asa de un bloque», and the first block cannot go up');
   assert.deepEqual(await browser.execute(() => [document.querySelector('.vv-handle-grip').hasAttribute('data-open'), document.querySelectorAll('.vv-prose .vv-block-acting').length]), [true, 1], 'the grip stays tinted and the block washed while the menu is open');
   await choose('Bajar');
   assert.deepEqual((await order(browser)).slice(0, 3), ['Dos', 'Uno', 'Tres']);

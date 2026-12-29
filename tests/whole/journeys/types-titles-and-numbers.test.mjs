@@ -87,7 +87,7 @@ test('types-titles-and-numbers-4 · adding inside a file turns it into a folder 
   await eventually(async () => existsSync(path.join(folder, 'branch.md')), Boolean, { message: 'the chapter moved into a folder' });
   assert.ok(readFileSync(path.join(folder, 'branch.md')).equals(text), 'its text is byte for byte');
   assert.equal(existsSync(file), false, 'the single file is gone');
-  assert.ok(existsSync(path.join(folder, 'part-1.md')), 'the new part is inside');
+  await eventually(async () => existsSync(path.join(folder, 'part-1.md')), Boolean, { message: 'the new part is inside' });
 }, { beforeOpen: (space) => plant(space, [[`${EPISODE}/solo.md`, branch('chapter', 9, 'draft', '', 'El texto del capítulo.')]]) }));
 
 function drag(browser, from, to) {

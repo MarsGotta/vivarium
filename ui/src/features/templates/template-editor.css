@@ -1,0 +1,92 @@
+:host {
+  display: flex;
+  min-height: 0;
+}
+
+.main {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: auto;
+}
+
+.pt {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 30px 32px 60px;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+header .vv-ini ki-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.titles {
+  min-width: 0;
+}
+
+.titles p {
+  margin: 0;
+}
+
+.more {
+  margin-left: auto;
+}
+
+h1 {
+  margin: 0;
+  font-family: var(--vv-font-prose);
+  font-size: 30px;
+  line-height: 38px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.pt h2 {
+  margin: 26px 0 4px;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.pt > p {
+  margin: 0;
+}
+
+.pt-b {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.pt-b span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--vv-panel);
+  font-size: 12px;
+  color: var(--vv-ink-2);
+}
+
+.pt-b ki-icon {
+  width: 13px;
+  height: 13px;
+  color: var(--vv-ink-3);
+}
+
+.add {
+  margin-top: 8px;
+  padding-left: 0;
+  background: transparent;
+  color: var(--vv-ink-3);
+  cursor: pointer;
+}
