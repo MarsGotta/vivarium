@@ -234,3 +234,7 @@ The author compared the document and the canvas with the application and said ye
 - **The assistants read the private notes the author keeps on a passage.** Each note says it is the author's own and waits for no answer: they do not answer it, propose closing it or count it as open.
 - **The letter is the same everywhere.** The iPhone and the iPad carry the Literata of the Mac, with its own italics.
 - **The assistants can propose any change that can be made in the application,** and nothing is applied until the author accepts it (decided 28 December, built from this day). A proposal is the same request the application would make, shown in plain words on one card with one way of accepting and undoing. Settings of the application, connections, models, the copy in the cloud, devices, bringing in folders or files and the decisions about versions stay the author's alone. The first build leaves to come what would open one of the application's own questions (deleting, archiving, publishing, another kind of tree, taking out a level), accepting a card on the iPhone or the iPad with the Mac away, and the same cards in the close of a part and in propagation (decided 29 December).
+
+## Decided 30 December 2026
+
+- **What the AI proposes about who speaks in the canon goes up with the rest.** The proposals the author has not confirmed yet (`.vivarium/canon/`) go to the copy in the cloud like the documents they are about: the canon is one of the work's resources.

@@ -5,9 +5,9 @@ description: Use when adding, moving or wiring code in Vivarium (a crate, engine
 
 # Vivarium architecture
 
-Vivarium is a **modular monolith with an isolated core**: one desktop process, its parts separated by what they know rather than by technical layers. The aim is code that stays decoupled and easy to grow while staying simple (KISS, YAGNI). The product owner agreed these rules; the first four will also be rules in `gdd/constitution.md`, which every agent reads and every brief is checked against.
+Vivarium is a **modular monolith with an isolated core**: a Mac app and a phone app over one core and one engine, their parts separated by what they know rather than by technical layers. The aim is code that stays decoupled and easy to grow while staying simple (KISS, YAGNI). The product owner agreed these rules; the first four will also be rules in `gdd/constitution.md`, which every agent reads and every brief is checked against.
 
-The gates named in these skills are the proposals in `gdd/context/toolchain-findings.md`. Until the first change seals them, they are intended rules, not proof that a breach will be caught.
+The gates are in `gdd/gates.yaml` and what they run is under `gdd/checks/`. How the parts work today, with the threads, the events and what each boundary check covers, is in `docs/architecture.md`; this skill holds the rules.
 
 Read `vivarium-domain` with this skill for the vocabulary and the principles. `vivarium-engine` and `vivarium-ui` hold each side's own rules; `vivarium-testing` says how all of it is tested.
 
@@ -23,18 +23,22 @@ crates/engine/   vivarium-engine: capabilities, one module each, adapters at the
                      │   talks to disk and git, SQLite, Claude Code, Codex, the MCP server,
                      │   macOS voices, dictation, spellcheck
 crates/core/     vivarium-core: pure rules; no I/O, no async, no Tauri
+
+mobile/          the iPhone and iPad app (Expo) → crates/mobile (the bridge, no logic) → crates/engine
 ```
 
-Expected engine modules (create one only when the first change needs it):
+The engine's modules are listed in `crates/engine/src/lib.rs`. The ones to know first:
 
-- `library`: the author space, its works and settings;
+- `engine`: what the app calls, one file per capability, and the state of the open work;
+- `space`: the author space and its settings; `kit` and `species_kit`: what each kind of writing brings;
 - `tree`: branches and the work's documents;
 - `roots`;
-- `index`: graph, mentions and every metric, craft included (metrics are queries to the index);
+- `index`: graph, mentions, the project's health and every metric, craft included (metrics are queries to the index);
 - `comments`: comments, threads and anchors;
 - `language`: spelling and norm rules, chosen by the work's language, never by the kit;
-- `health`;
-- `ai`: agent runs, model per task, the MCP server;
+- `ai`: agent runs, model per task, the MCP server; `agent`: what the team is told and remembers; `proposed_changes`: applying what the author accepts;
+- `hub`, `sync` and `github`: the phone's channel, what travels, and the sign-in for the copy in the cloud;
+- `trouble_log`: the record of what goes wrong;
 - `voice`;
 - `migration`: bringing in an existing folder;
 - `store`: the single write path and versions;
@@ -59,20 +63,20 @@ The core holds the rules that need no outside world: the data types, mention det
 
 6. **Each module has a small public API and keeps the rest private.**
    - In Rust, a module's internals are private (`mod` without `pub`); only its entry items are `pub(crate)` or `pub`, and other modules call that entry only. The compiler enforces privacy, and `unreachable_pub` only keeps `pub` honest. Nothing checks yet that one module avoids another's `pub(crate)` items, so reviewers do.
-   - In the UI, each feature folder exports only from its `index.ts`; the proposed boundary check enforces it once sealed.
+   - In the UI, each feature folder exports only from its `index.ts`; the form gate enforces it.
 
 ## How the UI and the engine talk
 
 - The UI sends **commands** (request → response) and listens to **events** (the engine announces changes: mentions recalculated, file changed outside, AI progress, proposal created). The table "How the interface connects to the engine" in `gdd/context/v1-spec.md` lists them per screen.
 - **Commands are thin.** `src-tauri` validates and forwards to one engine function. If a command has an `if` about the product, that logic belongs in the engine or the core.
 - **Types are written once in Rust and generated for TypeScript.** Never hand-write a duplicate on either side; a duplicate drifts silently.
-  - The generator is not chosen. The first change that adds a command chooses it with the person, after researching its version and maintenance like any dependency.
+  - The generator is `ts-rs`. After changing a payload, run `cargo run -p vivarium-app --example export_bindings`.
   - Payload types live in `src-tauri` or at the engine module's entry, not in the core; the core does not depend on the generator crate.
-  - The generated file is committed, and a form check fails when regenerating it changes it.
-- **Offsets cross the boundary in one unit** (a proposal until a brief confirms it): block id, start and end in UTF-16 code units of the block's plain text, the unit JavaScript strings use.
+  - The generated file, `ui/src/engine/bindings.ts`, is committed. No gate notices a stale one: regenerate it yourself.
+- **Offsets cross the boundary in one unit:** block id, start and end in UTF-16 code units of the block's plain text, the unit JavaScript strings use.
   - Rust works in UTF-8 bytes, and macOS spellcheck and speech in UTF-16; one core module converts between them.
-  - The UI converts UTF-16 to ProseMirror positions in one helper under `ui/engine/`.
-  - Both have property tests over accents, ñ, em dashes, emoji and combining marks. Never convert ad hoc.
+  - The UI converts UTF-16 to ProseMirror positions in one helper, `ui/src/engine/offsets.ts`.
+  - Both have tests over accents, ñ, em dashes, emoji and combining marks. Never convert ad hoc.
 
 ## Where does this go?
 
@@ -82,7 +86,7 @@ The core holds the rules that need no outside world: the data types, mention det
 | Something that reads or writes disk, git, SQLite, runs a process or talks to the OS | an engine module, at its edge |
 | Orchestration of a user action across modules | the engine module that owns the action's knowledge |
 | A Tauri command or event | `src-tauri`, calling one engine function |
-| What a screen shows and how it reacts | `ui/features/<feature>/` |
+| What a screen shows and how it reacts | `ui/src/features/<feature>/`, its state in `ui/src/state/`, its plain rules in `ui/src/rules/` |
 | A generic visual component Kimen lacks | Kimen itself, not Vivarium (see `vivarium-ui`) |
 | Something only one kind of writing needs (fiction, technical…) | the kit's data, not code (see `vivarium-domain`) |
 
@@ -91,17 +95,17 @@ The core holds the rules that need no outside world: the data types, mention det
 Add a trait when there is a real seam, not in case there might be one:
 
 - **Two implementations exist now.** Claude Code and Codex behind one agent interface.
-- **Something outside the process cannot run in tests:** macOS voices, dictation, the clock. The spellchecker gets one only if a brief chooses the system's NSSpellChecker; a bundled dictionary runs in tests for real (`gdd/context/integrations-findings.md` §8).
+- **Something outside the process cannot run in tests:** macOS voices, dictation, the clock. The spellchecker is the system's, on the Mac and on the phone, so it has one too.
 
 Use the real thing for everything else; `vivarium-testing` owns the rules on doubles.
 
 ## What we do not build (YAGNI)
 
 - **No services, daemons or processes of our own** beyond those the product already needs: Claude Code, Codex, and whatever the MCP transport requires.
-- **No plugin system.** A kit is a folder of data (root types, templates, branch shape, review lenses, criteria, skills), not code. A new kind of writing is a new folder.
+- **No plugin system.** A kit is data (a JSON file in `crates/engine/kits/`: levels, root types, review lenses, criteria), not code. A new kind of writing is a new file.
 - **In the engine, no internal event bus, no dependency-injection container and no generic repository layer.** Plain function calls inside the engine; events only towards the UI.
-- **No cross-platform abstraction.** v1 is macOS; use what Tauri gives and stop there.
-- **No new crate** unless the compiler must guard a new boundary. Three crates are enough until one proves otherwise.
+- **macOS and iOS only.** The engine is shared by both, and an iOS app cannot start a process: nothing on the phone's path may run one.
+- **No new crate** unless the compiler must guard a new boundary. Four are enough until one proves otherwise: core, engine, the app and the phone's bridge.
 - **No configuration for something with one value.** Make it a constant until a second value is real.
 
 When you are tempted to add any of these, say in your report, as a `decision:` line, which change needs it now. If none does, leave it out.

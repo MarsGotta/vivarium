@@ -5,9 +5,9 @@ description: Use when designing, briefing, building, testing or reviewing any Vi
 
 # Vivarium domain
 
-Vivarium is a desktop app for writing alongside an AI editorial team, with the author's works kept as Markdown on their own computer. v1 serves one author writing a serialized novel, but **the product is meant for any kind of document and editorial project**: novels and serials, short stories, poetry, essays, technical manuals, academic work, editorial collections. Build v1's fiction features so that the next kind of writing is a new kit, not a rewrite.
+Vivarium is an app for the Mac, the iPhone and the iPad for writing alongside an AI editorial team, with the author's works kept as Markdown on their own computer. v1 serves one author writing a serialized novel, but **the product is meant for any kind of document and editorial project**: novels and serials, short stories, poetry, essays, technical manuals, academic work, editorial collections. Build v1's fiction features so that the next kind of writing is a new kit, not a rewrite.
 
-The full v1 specification is `gdd/context/v1-spec.md`; its 58 acceptance scenarios are in `gdd/context/v1-scenarios.md`. `vivarium-architecture` says where code goes.
+The full v1 specification is `gdd/context/v1-spec.md`; its acceptance scenarios are in `gdd/context/v1-scenarios.md`. `vivarium-architecture` says where code goes.
 
 ## Principles every feature keeps
 
@@ -39,11 +39,11 @@ The UI speaks in a botanical vocabulary and ships in Spanish in v1. Code, files 
 | Comment | Comentario | A note anchored to a fragment of a branch, with a label, a reason and maybe a proposal. Stored as a "leaf". |
 | Voice (current, ideal) | Voz actual, ideal | How the author writes today, learned from what they accept; how they want to sound. |
 | Cycle | Ciclo | One full round on a branch: resume, prepare, write, review, check, close. |
-| Firm, draft | Firme, borrador | A fact is firm when it comes from a published branch, draft when it comes from an unpublished one. |
+| Firm, draft | Firme, borrador | A fact is firm when it comes from a published branch or, in a work that comes out all at once, from an approved one. Until then it is a draft. |
 
 ## Keeping the product general: kits are data
 
-Vivarium ships three kits, all data in `crates/engine/kits/`: «Narrativa larga» (`long-form-narrative`, the one a work with no kit is read as), «Poemario» (`poetry`) and «Texto breve» (`short-prose`). Fiction is a kit like the others, and must stay one. The engine, the core and the UI speak in generic terms; the kit supplies the specifics. A work names its kit in `x-vivarium-kit`, and every screen asks the work's kit, never the first one.
+Vivarium ships four kits, all data in `crates/engine/kits/`: «Narrativa larga» (`long-form-narrative`, the one a work with no kit is read as), «Poemario» (`poetry`), «Texto breve» (`short-prose`) and «Libre» (`free`), for any other text. Fiction is a kit like the others, and must stay one. The engine, the core and the UI speak in generic terms; the kit supplies the specifics. A work names its kit in `x-vivarium-kit`, and every screen asks the work's kit, never the first one.
 
 | Generic (core, engine, UI) | Supplied by the kit (data) |
 |---|---|
@@ -55,9 +55,11 @@ Vivarium ships three kits, all data in `crates/engine/kits/`: «Narrativa larga�
 | Skills handed to agents per task | the kit's craft and copy-editing skills (how they combine with the author's own is open, below) |
 | Names shown to the author | root type names, branch level names and the kit's name, with their Spanish labels |
 
-**Language is separate from kit.** The norm lens, the deterministic norm rules (Spanish orthotypography: the em dash for dialogue, «» quotes, opening ¿ and ¡, ellipsis, spacing) and the dictionary belong to the work's language, so a Spanish technical manual gets them too. v1 knows only Spanish. Where a work records its language is for the brief that adds norm rules (proposal: `x-vivarium-language` in its `index.md`); never infer it from the kit.
+**Language is separate from kit.** The norm lens, the deterministic norm rules (Spanish orthotypography: the em dash for dialogue, «» quotes, opening ¿ and ¡, ellipsis, spacing) and the dictionary belong to the work's language, so a Spanish technical manual gets them too. v1 knows only Spanish. A work does not record its language yet. Whether a hyphen at the start of a line writes the dialogue dash is a setting of the work (`x-vivarium-dash` in its `species.md`).
 
 ### What each shipped kit has, and what it leaves out
+
+This table is a summary; the kit files are the source. Since 27 December a work also has its own `species.md` and `templates/`, which the author can change.
 
 | Kit | Types (flags) | Root types | Lenses | Voice id |
 |---|---|---|---|---|
@@ -68,7 +70,7 @@ Vivarium ships three kits, all data in `crates/engine/kits/`: «Narrativa larga�
 - **Data a kit has no use for is left out of its file and reads as empty** (the plan, the story's time, the publish facts, the scene kinds, who knows what). No code may fail, show an empty error or say a narrative word because a kit leaves it out: the screen hides itself (the title bar offers a timeline only when the work's kit tells a story) or says calmly that there is nothing.
 - **Every work has a notebook:** «Decisiones» and «Revisiones» come from the kit's `decisions` and the root type `Decision`; «Quién sabe qué» only from the kit that adds it.
 - **Verse is a flag of a type** (`verse: true`). Its paragraphs keep each source line as a line of the poem and the spaces that indent it; the two spaces a poem already ends a line with are the break and show nothing, and a line the author adds is written as one newline. The core reads and writes it through `Document::parse_as(source, verse)`; the editor's Enter, Shift+Enter, Backspace, Delete and paste follow it. See `features/kits-poetry-and-short-prose.feature`.
-- **Practice and voice belong to the author, not to a kit.** They live in her space: the practice guide is one file every kit reads, and the voice is kept for each kind of writing by the kit's voice id (`voice/current/<id>.md`). A work reads the voice of its own kit's kind.
+- **Practice and voice belong to the author, not to a kit.** They live in the author's space: the practice guide is one file every kit reads, and the voice is kept for each kind of writing by the kit's voice id (`voice/current/<id>.md`). A work reads the voice of its own kit's kind.
 
 Before you add a type, field, check, label or screen, ask: **would this still make sense for a technical manual or a thesis?** If yes, it is generic and its name must be generic. If no, it belongs to the kit's data. Add a kit as a JSON file in `crates/engine/kits/` and list it in `KIT_SOURCES`; leave nothing in the code that would stop the next one.
 
@@ -76,33 +78,32 @@ When rules collide, the order is: the work's tone, then the author's voice, then
 
 ## Open decisions
 
-The spec's "Decisions and risks" leaves these open, each with a proposal that holds until a brief decides:
+What is still open is in the specification, under "Decisions and risks". Two things matter here:
 
-- **Branch shape:** the part is a file and the chapter a folder (the alternative is one file per chapter, with parts as sections).
 - **Kit skills:** the kit brings generic craft and copy-editing, and the author's own skills take precedence when they exist.
-- **Order, groups and planned date on disk:** `x-vivarium-order` and `x-vivarium-planned` in each file, and root groups as subfolders of their type.
-- **The form of a work:** novel in chapters or serial in installments.
-- **`vivarium.yml` and the connecting layer** (product owner, 2026-12-08). A `vivarium.yml` at a space's root marks it as a Vivarium space and holds its configuration, so the app and agents can detect and configure it. A connecting layer links spaces and works so agents can find elements across them. The name of the file, what goes in it rather than in `.vivarium/`, and how spaces are linked are for the brief that fixes the on-disk format.
+- **The connecting layer** (product owner, 2026-12-08) that would link spaces and works, so that agents find elements across them, is not built.
 
 Build on the proposal, report it as a `decision:` line, and never build both alternatives.
 
 ## On disk
+
+Every file and key, as the app writes them today, is in `docs/file-format.md`. This section holds the rules behind them.
 
 Everything the author creates is Markdown readable without Vivarium. The format is OKF 0.3 (Open Knowledge Format); the spec copy is in `gdd/sources/ref-okf-spec-0.3.md`, and the points that bite are in `gdd/context/integrations-findings.md` §1.
 
 - **Every space is an OKF graph by nature.** Each author space and each work that Vivarium creates or brings in is an OKF package. Its roots and branches are concepts, and their links and fields are edges. Never build a store or structure that only Vivarium understands.
 - **Each root is an OKF concept:** a Markdown file with YAML front matter and a non-empty `type`. The whole work is an OKF package.
 - **The work's `index.md`** holds `okf_version: "0.3"` (quoted), `title`, and `x-vivarium-kit` and `x-vivarium-form`. The state the author gives the tree and the day they archived it are there too, as `x-vivarium-state` and `x-vivarium-archived`.
-- **Branches are generic on disk.** Every branch has `type: Branch` and, optionally, its type in `x-vivarium-level`; the kit (or the work's `.vivarium/types.json`) names the types and gives their labels. A type the kit does not know, or none, still shows: a group when it holds others, a text when it does not. Never write a kit word as an OKF `type`. A branch that contains others is a folder with its own `branch.md` (a single file becomes one when something is added inside it), and a new branch is named `<type>-<n>.md`. Sibling order is `x-vivarium-order` across all siblings. The title shown is `x-vivarium-name`, then a `title:` that is not just the generated label, then `x-vivarium-label`; where the type numbers, the number is derived from where the branch stands and a published branch freezes it in `x-vivarium-number`. Never parse a label back into a number; type ids are `[a-z0-9-]{1,40}` and are the only thing of a type that becomes part of a file name.
+- **Branches are generic on disk.** Every branch has `type: Branch` and, optionally, its type in `x-vivarium-level`; the work's `species.md` names the levels, over what its kit says (an older `.vivarium/types.json` is read and moves there). A type the kit does not know, or none, still shows: a group when it holds others, a text when it does not. Never write a kit word as an OKF `type`. A branch that contains others is a folder with its own `branch.md` (a single file becomes one when something is added inside it), and a new branch is named `<type>-<n>.md`. Sibling order is `x-vivarium-order` across all siblings. The title shown is `x-vivarium-name`, then a `title:` that is not just the generated label, then `x-vivarium-label`; where the type numbers, the number is derived from where the branch stands and a published branch freezes it in `x-vivarium-number`. Never parse a label back into a number; type ids are `[a-z0-9-]{1,40}` and are the only thing of a type that becomes part of a file name.
 - **Reserved names:** OKF reserves `index.md` and `log.md` at every level, which is why a branch container keeps its text in `branch.md`. A `log.md` (such as `voice/log.md`) has no front matter and uses `## YYYY-MM-DD` headings, newest first.
 - **Links are ordinary Markdown links.** OKF does not count `[[wikilinks]]` as links. Nothing outside the package is read.
-- **Vivarium's own fields use the `x-vivarium-` prefix:** aliases, former names, relationship label and members, who knows a secret and since which branch, publication date. Order and planned date are still open (above).
+- **Vivarium's own fields use the `x-vivarium-` prefix:** aliases, former names, order, planned and publication dates. What a root says is in `x-vivarium-properties` (each value may hold from a branch on, and who knows it is one more kind of property) and `x-vivarium-connections`. The older keys for this are read and converted when the root is saved.
 - **Keep what you do not know.** Changing front matter keeps unknown keys, other tools' `x-` keys and every untouched byte; `vivarium-engine` says how.
 - **Status maps to OKF:** firm → `stable`, draft → `draft`, replaced → `deprecated` with `superseded_by` pointing at the replacement.
 - **Authorship maps to OKF `generated` and `verified`.** What the AI proposes and the author accepts is verified by the author.
 - **Provenance:** `sources` and footnotes point at the branch where a fact happens. If that branch is a draft, so is the fact.
 - **Renaming a root** (E25) changes its `title` and adds the old name to `x-vivarium-former-names`. The file stays where it is unless a brief decides otherwise. Moving a root's file rewrites every inbound link through the `store`, or leaves a `deprecated` stub with `superseded_by`.
-- **Branch files hold prose only:** no links, no tool marks and no comments inside the text.
+- **Branch files hold the text only:** any Markdown block, links and images included. Mentions and comments are never written in it. The one mark of the app is the line `<!-- vivarium: only-me -->` or `<!-- vivarium: goes-out -->` before a block.
 - **The formatter is deterministic.** The same content always serializes to the same bytes, so versions record only real changes. If you change how Markdown is written, prove it with a round-trip over the fixture corpus.
 - **`.vivarium/` holds the app's own data,** outside the OKF package:
   - plain files, versioned with git: comments (`leaves/`), conversations, the append-only decision log, and the facts below;
@@ -116,9 +117,9 @@ The full layout, with examples of a character, a relationship, a secret and a pa
 - **Decisions, revisions and what a kit adds are not roots** (owner decision 2026-12-12). They are entries of the work's notebook: one Markdown file with front matter under `notebook/<kind>/` (`decisions`, `revisions`, and the folders the kit declares under `notebook` in its JSON), written through the `store`.
 - **Two places, one reading.** A decision recorded as a root under `roots/decisions/` is read as a notebook decision and stays where it is; never move it on open. Any entry that keeps retired phrases is watched by Comprobar, whichever its kind and place.
 - **Not in the roots' views.** A root type the kit marks `notebook` is left out of the catalogue: the Raíces list and its counts, the metrics table, the relation pickers, the root search and the mentions. The map hides it by default.
-- **Who knows what** stays declared on the roots that the text names (secrets); the Cuaderno shows it and opens each root to edit it there. Free notes about it are `knowledge` entries.
+- **Who knows what** stays declared on the roots; «Descubrimientos», under «Vistas», shows it and opens each root to edit it there. Free notes about it are `knowledge` entries.
 - **Bringing in a list of retired phrases** makes one entry per reason: an explicit `tipo` (`decisión`, `saber`, `revisión`, or the English words) wins; otherwise the kit's words in the reason tell a revision or what someone knows; the rest are decisions. The kit holds those words as data.
-- **Bringing in the whole space** shows a plan before anything is written: each work of the folder with its kit and name, the name of the space, and the pairs of files that may be the same text. A folder of texts under `obras/` is a work of its own; a single file is one only when it says `vivarium.obra`. The kit comes from the author's `tipo_de_obra`, else from the kit's `bringInWords`, else she is asked. `output/` and `.remember/` are never touched or read, and the link targets of `marca/`, `redes/` and `AGENTS.md` follow what a bring-in moves, nothing else of them changing; `escritura/*.md` and `origen.md` stay where they are and are read by the chat as guides.
+- **Bringing in the whole space** shows a plan before anything is written: each work of the folder with its kit and name, the name of the space, and the pairs of files that may be the same text. A folder of texts under `obras/` is a work of its own; a single file is one only when it says `vivarium.obra`. The kit comes from the author's `tipo_de_obra`, else from the kit's `bringInWords`, else the author is asked. `output/` and `.remember/` are never touched or read, and the link targets of `marca/`, `redes/` and `AGENTS.md` follow what a bring-in moves, nothing else of them changing; `escritura/*.md` and `origen.md` stay where they are and are read by the chat as guides.
 - **The author's labels** are a `vivarium:` block in a file's front matter (`tipo`, `entre`, `lo_saben`, `no_lo_saben`, `alias`, `obra`, `tipo_de_obra`, `vinculos`: a list of `"<Name>: <label>"` that becomes the root's `x-vivarium-links` to the root each name stands for by title, first name or alias, and a name nothing answers to is listed in the report, never invented), a comment under a heading (`<!-- vivarium: personajes -->`, `relación entre=A, B`, `referencia`, `ignorar`, `punto de vista = X`, `<!-- nota: … -->`) and the `tipo`, `quien` and `hasta` of an entry of the retired list. A label always wins over a rule that reads names, and the author's choice in the proposal wins over both. A label never makes a path.
 - **Agents:** `read_notebook(kind?)` is read-only; `read_decisions` and `propose_decision` go on working, and a proposed decision becomes a notebook entry only when the author accepts it.
 
@@ -131,15 +132,12 @@ A comment is anchored by its exact quote plus a few words before and after it. I
 - **Agents read and propose; they never write.** `vivarium-architecture` rule 4 says why; `vivarium-engine` has the spawn and MCP rules.
 - **An AI draft is a proposal, not prose.** It lives in `.vivarium/` with its note and its versions until the author accepts it. The author's edits inside it change the proposal, not the branch file. Accepting writes it through the `store` and logs which paragraphs the AI drafted and which the author rewrote (E43). Discarding it, or asking for another version, never touches the branch file.
 - **Fitted context.** Give an agent the roots that appear in the branch plus their neighbours in the graph. It asks for more through the tools.
-- **A model per task:** chat, draft, review, consistency, close, migration. All go to Claude by default, except consistency, which goes to Codex when it is connected.
+- **A model per task:** chat, draft, review, consistency, close, migration, presence and the light background passes. All go to Claude by default, except consistency, which goes to Codex when it is connected.
 - **The decision log records decisions and authorship:** every acceptance, every rejection with its reason, every draft and every rewrite. For each fragment it says whether the author wrote it, the AI proposed it and the author accepted it, or the AI drafted it and the author rewrote it. It never leaves the computer.
 - **Claude credentials stay out of Vivarium's hands.** Vivarium never reads, copies or stores them; sign-in happens in Claude Code through Anthropic's own flow.
-- **Codex is different, and its route is still open.** On the "Sign in with ChatGPT" route Vivarium itself holds the OAuth tokens (`gdd/context/integrations-findings.md` §4). Until a brief records the route, do not build Codex sign-in. When it is built:
-  - tokens live only in the Keychain or in a `0600` file outside the author space;
-  - refresh is single-flight, and sign-out revokes them;
-  - they never reach logs, git or an agent's config;
-  - the UI shows the labels and errors that §4 requires.
+- **Codex works the same way.** Its own program holds the ChatGPT session (`codex login`); Vivarium only asks it whether there is one.
+- **What the assistants can propose** is any change the author can make in the work. What stays the author's alone is in `docs/assistants.md`.
 
 ## Writing scenarios and examples
 
-Use the fictional sample work *Tidewater* from the spec for fixtures and scenarios. Never use real people or real works, and never the author's own folder, prose or pen name. When a scenario is about a generic mechanism (mentions, links, versions, comments), consider adding one example from the test-only non-fiction sample in `vivarium-testing`, so that the mechanism is not shaped around fiction by accident.
+Use the fictional sample work *Tidewater* from the spec for fixtures and scenarios. Never use real people or real works, and never the author's own folder, prose or pen name. When a scenario is about a generic mechanism (mentions, links, versions, comments), consider adding one example from the bread guide, `fixtures/pan-de-casa-space`, so that the mechanism is not shaped around fiction by accident.

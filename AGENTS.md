@@ -1,13 +1,15 @@
 # Vivarium
 
-Vivarium is an open-source macOS desktop app for writing alongside an AI editorial team. Works are kept as Markdown on the author's own computer. It is a Tauri 2 app with a Rust engine and an Angular UI built on Kimen components and a TipTap editor.
+Vivarium is an open-source macOS app for writing alongside an AI editorial team. Works are kept as Markdown on the author's own computer. It is a Tauri 2 app with a Rust engine and an Angular UI built on Kimen components and a TipTap editor. An iPhone and iPad app shares its core and engine.
 
 Everything in this repository is in English: code, documentation, commits, briefs and scenarios. The app's UI ships in Spanish. No commit or pull request credits an AI assistant.
 
 ## Where things are
 
-- `gdd/context/` holds the product specification (`v1-spec.md`), its 60 scenarios (`v1-scenarios.md`), the later decisions (`owner-decisions.md`) and the dated research behind the plan.
-- `gdd/recipes/desktop-tauri.md` lists the tools, versions and gate commands for this stack.
+- `docs/` says what the app does and how it is made today. Start at `docs/README.md`; to run and test it, `docs/development.md`. A change that makes a page untrue corrects the page too.
+- `gdd/context/` holds the product specification (`v1-spec.md`), its scenarios (`v1-scenarios.md`), the later decisions (`owner-decisions.md`) and the dated research behind the plan.
+- `gdd/gates.yaml` holds the gates, and `gdd/recipes/desktop-tauri.md` the recipe the plan started from.
+- `crates/core`, `crates/engine`, `src-tauri` and `ui` are the Mac app; `crates/mobile` and `mobile` are the phone's. `design/` holds the drawn screens, `fixtures/` the invented works, `tests/whole/` the tests on the built app and `release/` how a version is published.
 - `.agents/skills/` holds the project skills:
   - `vivarium-architecture`: where code goes, which way dependencies point, the single write path.
   - `vivarium-domain`: vocabulary, product principles, kits as data, the on-disk format.

@@ -34,7 +34,7 @@ Feature: Connections (P1, P15)
 
   Scenario: E04 Connect Codex with the ChatGPT account
     When the author presses Connect on the Codex card
-    Then the ChatGPT sign-in opens, asking for permission to use their plan
+    Then Codex's own ChatGPT sign-in opens
     And once they accept, the card says "Connected"
 
   Scenario: E05 Continue without AI
@@ -78,7 +78,7 @@ Feature: Library and works (P2, P3, P4)
     And each episode, chapter and part becomes a branch
     And the originals are archived and linked to their replacement
     And a version of everything was saved before converting
-    And the social media and brand folders have not changed
+    And `redes/` and `marca/` have not changed
 
   Scenario: E11 Interrupted migration
     Given the migration was cut off halfway

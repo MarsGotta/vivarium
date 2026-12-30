@@ -11,23 +11,23 @@ Vivarium is a macOS desktop app for writing alongside an AI editorial team, with
 - **Who it is for (seen):** one author who writes serialized fiction in Spanish and publishes it in installments on Wattpad. Beyond v1, any author of any kind of document or editorial project.
 - **What happens to them today (seen; the cost is assumed):** the bible, the manuscript and the AI help live in separate tools, a cloud docs editor and Claude Code. Nothing checks consistency deterministically, the AI's suggestions are not tied to the text, and the author carries the context from one tool to the other.
 - **What the first version achieves (seen):** the author keeps writing their serialized novel inside Vivarium, with everything they use today, without going back to the cloud docs editor or Claude Code. It covers the full cycle of one part, from resuming to closing, with the minimum in each piece. Waiting:
-  - publishing from the app;
-  - the other kits (poetry, short story, technical writing);
+  - publishing to a platform from the app;
+  - the Script and Technical writing kits;
   - accounts of Vivarium's own and collaboration;
-  - mobile and web.
+  - publishing the iPhone and iPad app, and a web version.
 - **How we'll know it serves (assumed):** the author writes, checks and publishes whole parts inside Vivarium and closes their cycles there. We stop and rethink if they go back to the old tools for something v1 should cover, or if a single word of their text is lost or changed without their acceptance.
-- **The biggest doubt (seen in research):** whether the editor can keep the author's Markdown byte-stable, since TipTap's Markdown support is not. A second doubt is whether Anthropic's terms allow a local open-source app to drive the author's own Claude Code subscription. Either one turning out wrong would change the plan.
+- **The doubts of the start (answered):** the editor keeps the author's Markdown byte-stable, because the engine writes it and the editor never does. Vivarium launches the author's own Claude Code, as they decided.
 
 ## How to work on the product
 
-The product has no code yet. The first change that ships code adds these commands as written; the gates call the tools directly with their configs under `gdd/checks/`. The tools, versions and sources are in `gdd/recipes/desktop-tauri.md`.
+The gates call the tools directly, with their configs under `gdd/checks/`. How to run, test and change the product is in `docs/development.md`. There is no CI: everything runs on the computer of whoever makes the change.
 
-| What | Tools and versions | Local command or steps | CI command or steps |
-|---|---|---|---|
-| Install | Rust 1.100.1 (`rust-toolchain.toml`), Node 26.14.0, pnpm 12.26.0 | `pnpm install --frozen-lockfile && cargo fetch --locked` | Same, on `macos-latest`, after installing Node and pnpm |
-| Build | Tauri 2.13, Angular 22.3 (`ui/`) | `pnpm exec tauri build` (runs `ng build` first) | `pnpm exec tauri build --debug --no-bundle` for the gates |
-| Check | cargo-nextest, Clippy, rustfmt, cargo-deny; `ngc`, ESLint with angular-eslint, dependency-cruiser, Vitest, `ng test` | The gate commands in `gdd/gates.yaml` | The same commands |
-| Use it | Tauri | `pnpm exec tauri dev` | Not in CI; a release is a macOS build installed by the author |
+| What | Tools | Command |
+|---|---|---|
+| Install | Rust (`rust-toolchain.toml`), Node and pnpm (`package.json`) | `pnpm install --frozen-lockfile && cargo fetch --locked` |
+| Build | Tauri 2, Angular (`ui/`) | `pnpm exec tauri build`; for the gates, `sh gdd/checks/build-debug.sh gdd/checks/tauri.gate.json` |
+| Check | Clippy, rustfmt, cargo-deny, lizard; `ngc`, ESLint, dependency-cruiser; `cargo test`, Jest in `mobile/`, `node --test` over `tests/whole/` | `pnpm test` and the gates in `gdd/gates.yaml` |
+| Use it | Tauri, always on a copy of a fixture | `pnpm exec tauri dev -- -- <folder>` |
 
 ## How a change ships
 
@@ -40,9 +40,9 @@ Changes go into `main` through pull requests on GitHub (`github.com/MarsGotta/vi
    - **Red:** waits for the product owner's review, and the product owner merges it or says yes for the orchestrator to merge.
    - Either way, the orchestrator then records the ship with `gdd ship <id> --done <pull request URL>`.
 4. **A goal's issue closes at its verdict, not at a merge.** It stays open until the product owner judges, at Close, whether the goal helped in use.
-5. **For now the gates run in the builder's copy,** under the `rule` guarantee. The GDD workflow joins as a required check once the layer's release can be downloaded in CI.
+5. **The gates run in the builder's copy,** under the `rule` guarantee.
 
-The author puts a version in use by building the app from `main` and installing it; `gdd release` records it.
+A version is published as `release/README.md` says, each time with the product owner's yes. The author puts it in use by installing it with Homebrew.
 
 ## Rules that hold everywhere
 
