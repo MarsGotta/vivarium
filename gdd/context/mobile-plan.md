@@ -1,5 +1,7 @@
 # The phone and tablet version: plan
 
+This is the plan of 20 December 2026 and a dated log of what was built after it. How the phone app is today is in `docs/mobile.md` and `docs/sync-and-copies.md`. Where they differ, those pages are right: since 27 December the phone keeps its versions with git, through libgit2, and can use the copy in the cloud without the Mac.
+
 The decisions behind this plan are in `owner-decisions.md`, under «The phone and tablet version». The design is `design/mobile/`, and its board `MovilModelo.dc.html` says where each piece of the Mac lives on the iPhone and the iPad.
 
 ## Stack (checked 2026-12-20)

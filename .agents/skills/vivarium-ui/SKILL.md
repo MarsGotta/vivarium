@@ -12,7 +12,7 @@ The interface is where the author spends their writing hours, so it must be calm
 - `tiptap`, for the editor library itself;
 - `angular-developer`, for Angular itself, with the overrides under "Structure".
 
-The screens and their states are specified in `gdd/context/v1-spec.md` (P1–P15). The visual direction and tokens are in `gdd/context/design-canvas.md`.
+The screens and their states are specified in `gdd/context/v1-spec.md` (P1–P28). The visual direction and tokens are in `gdd/context/design-canvas.md`.
 
 ## A thin client
 
@@ -41,19 +41,21 @@ The screens and their states are specified in `gdd/context/v1-spec.md` (P1–P15
   - One injectable service per engine capability wraps the generated client and the event subscriptions, and exposes signals.
   - Components read signals and call service methods; they never touch the client directly.
   - Asynchronous loads use Angular's `resource()`, so every zone has explicit loading and error states.
-- **Rules live outside Angular.** Formatting, mapping events to view state, and keyboard logic go in plain TypeScript modules that import nothing from `@angular/*`. Those are the only UI code that mutation testing can reach. Components stay thin.
-- **The Tauri wiring follows the official Angular template:** the dev server on `http://localhost:1420` and `frontendDist` pointing at `dist/<name>/browser`. A strict Content Security Policy with Angular's runtime styles is untested; the change that sets the policy tries it.
+- **Rules live outside Angular.** Formatting, mapping events to view state, and keyboard logic go in plain TypeScript modules that import nothing from `@angular/*`. The journeys named `*-rules` test them as they are, without the app, and the phone uses many of them. Components stay thin.
+- **The Tauri wiring follows the official Angular template:** the dev server on `http://localhost:1420` and `frontendDist` pointing at `dist/<name>/browser`. The Content Security Policy is in `src-tauri/tauri.conf.json`; do not loosen it.
 - **Where `angular-developer` says otherwise, Vivarium wins:**
   - **No Angular Aria** (Menu, Tabs, Toolbar, Tree, Grid and the rest). Use the Kimen element for each.
   - **No HTTP.** No `HttpClient`, `httpResource` or `provideHttpClient`. The only data source is the generated engine client over Tauri IPC.
   - **No spec files from the builder.** Generate code without them; tests belong to the checks role (`vivarium-testing`).
   - **No Tailwind**, because colors and type come from tokens only. **No server rendering or hydration**, because this is a desktop app.
 - **Folders follow the product:**
-  - `ui/features/<feature>/` holds one folder per screen or capability (library, workspace, roots, review, chat, maps, metrics, voice, settings). Each exports only from its `index.ts`; other code imports that entry and nothing deeper.
-  - `ui/engine/` holds the generated client, the event subscriptions and the one helper that converts UTF-16 offsets to ProseMirror positions.
-  - `ui/copy/` holds the UI text catalog.
-  - `ui/styles/` holds `vivarium.css` and the tokens.
-- **Boundaries.** The proposed form gate (dependency-cruiser, `toolchain-findings.md` §2) checks that feature internals are not imported from outside and that nothing under `ui/` imports the Tauri filesystem, shell or HTTP plugins. Until it is sealed, reviewers check it.
+  - `ui/src/features/<feature>/` holds one folder per screen or capability. Each exports only from its `index.ts`; other code imports that entry and nothing deeper.
+  - `ui/src/state/` holds the stores: the services that call the engine and expose signals.
+  - `ui/src/rules/` holds the plain logic and `ui/src/editor/` the TipTap editor. The phone uses both, so nothing in them may need Angular or Tauri.
+  - `ui/src/engine/` holds the generated client, the event subscriptions and the one helper that converts UTF-16 offsets to ProseMirror positions.
+  - `ui/src/copy/` holds the UI text catalog.
+  - `ui/src/styles/` holds the tokens.
+- **Boundaries.** The form gate (dependency-cruiser) checks that feature internals are not imported from outside and that nothing under `ui/` imports the Tauri filesystem, shell or HTTP plugins.
 - **Never silence a gate from product code:** no `eslint-disable`, `@ts-ignore`, `@ts-expect-error` or `@ts-nocheck`. Split the function, or ask with `question:`.
 
 ## Kimen and the visual system
@@ -66,18 +68,18 @@ The screens and their states are specified in `gdd/context/v1-spec.md` (P1–P15
   - Fonts are bundled in the app (Literata, Inter). Never load them, or anything else, from the network.
 - **Kimen provides the components.**
   - Use only components listed in the pinned `@kimen/elements` release's `llms.txt`.
-  - The release in use, 0.10.0, includes the tree, menus, popovers, toasts, split panels, the app shell, toolbars, the diff view, the conversation thread, Markdown rendering, charts and meters.
+  - The release in use (`ui/package.json`) includes the tree, menus, popovers, toasts, split panels, the app shell, toolbars, the diff view, the conversation thread, Markdown rendering, charts and meters.
   - The spec's "Kimen: what to use and what is missing" list came from a stale inventory and is superseded.
   - Before using a component, read its contract (`kimen.dev/llms/<tag>.md`), including its "when not to use".
   - Pin Kimen to an exact version; it is pre-1.0 and releases weekly.
 - **What Kimen lacks:**
   - Something generic is added to Kimen itself, not built inside Vivarium.
-  - Something only Vivarium needs, such as the floating Listen player (or the map, if `ki-diagram` does not fit), is an Angular component built for that one use.
+  - Something only Vivarium needs, such as the floating Listen player or the map, is an Angular component built for that one use.
   - Do not add options for uses Vivarium does not have.
 - **Colors and type come from tokens only.** `vivarium.css` defines Vivarium's tokens (`--vv-*`) and re-maps Kimen's (`--ki-*`), so components take Vivarium's look without touching their CSS. A hand-written color, font size or spacing value in a component is a bug.
 - **Direction: moss and paper.**
   - Moss is the single accent, for selection, links, focus and mentions. Ink fills the primary action.
-  - Prose defaults to Literata at 18 px, bundled with the app and never loaded from a font CDN. The author can change font, width and size in Settings (P15). The interface uses the macOS system font.
+  - Prose defaults to Literata at 18 px, bundled with the app and never loaded from a font CDN. The author can change the font and width of the text, and the size of the whole app, from 80 % to 200 %, in Settings (P15): a layout has to hold at every size. The interface uses the macOS system font.
 - **Dark mode uses the same tokens with other values.** It switches with `class="vv-dark"`, `data-ki-theme="vivarium"` and `data-ki-color-scheme="dark"` on the window root. The default appearance follows the system and changes live, without a restart. Every text meets 4.5:1 contrast in both themes.
 
 ## The editor
@@ -98,14 +100,13 @@ The screens and their states are specified in `gdd/context/v1-spec.md` (P1–P15
 
 ## Copy and language
 
-- **The UI ships in Spanish in v1.** Every user-facing string lives in the copy catalog (`ui/copy/es`), never inline in a component, so that another language is a new catalog.
-- **Kit words come from the kit.** Root types, branch levels (episodio, capítulo, parte), the kit's name and lens names come from the kit's data with their Spanish labels, never from `ui/copy/`. The catalog holds only kit-free text, such as «Ramas · {levels}».
+- **The UI ships in Spanish in v1.** Every user-facing string lives in the copy catalog (`ui/src/copy/`), never inline in a component, so that another language is a new catalog.
+- **Kit words come from the kit.** Root types, branch levels (episodio, capítulo, parte), the kit's name and lens names come from the kit's data with their Spanish labels, never from `ui/src/copy/`. The catalog holds only kit-free text, such as «Ramas · {levels}».
 - **The botanical vocabulary is product copy:** Árbol, Semilla, Rama, Raíz and Especie. Each term carries a "?" with its definition and sits next to a plain word that comes from the kit. Hoja and Bosque are not used in v1.
 - **Verbs stay plain:** escribir, revisar, publicar. Error messages say what happened and what the author can do, without blame and without technical words.
 - **Calm copy.** No exclamation-mark cheerleading, no urgency. A planned date is shown, never counted down.
 - **Naming the AI services.**
   - Copy may say in plain text that Vivarium runs Claude Code («a través de Claude Code»). Never use Claude, Claude Code or Anthropic as part of a Vivarium feature name.
-  - If the Codex "Sign in with ChatGPT" route is chosen, its screens carry the labels and the error handling in `integrations-findings.md` §4.
 
 ## Calm by design
 

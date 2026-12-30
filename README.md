@@ -10,7 +10,9 @@ brew install --cask marsgotta/tap/vivarium
 
 It needs macOS 26 or later and a Mac with Apple silicon. The app is in Spanish. You can also download it from [Releases](https://github.com/MarsGotta/vivarium/releases): unzip it and move Vivarium to Applications.
 
-To update it: `brew upgrade --cask vivarium`. The app never looks for updates by itself.
+To update it: `brew update && brew upgrade --cask vivarium`. The app never looks for updates by itself.
+
+**How to use it:** the [user guide](docs/guide/getting-started.md) goes from the first launch to a published text.
 
 **Status:** early. Keep a copy of your works, as you would with any new tool.
 
@@ -21,7 +23,7 @@ To update it: `brew upgrade --cask vivarium`. The app never looks for updates by
 - Search in the whole work, and a notebook of decisions, revisions and notes.
 - Templates for those notes, with properties you add, rename or invent, and values that can hold from one part on.
 - A copy in the cloud, if you want one: private, in your own GitHub account or in another repository of yours, with every version.
-- An AI that chats, comments inside the text and drafts on request, through your own Claude Code or Codex sign-in, and never writes your files. Everything else works without it.
+- An AI that chats, comments inside the text, drafts on request and proposes changes, through your own Claude Code or Codex sign-in, and never writes your files. Everything else works without it.
 - Deterministic checks without AI: spelling, typographic norms, craft metrics and project health.
 - Calm by design: no streaks, goals or scores.
 
@@ -37,8 +39,9 @@ An iPhone and iPad app lives in `mobile/` and syncs with your Mac over the local
 
 - **Stack:** Tauri 2 with a Rust engine, an Angular UI built on [Kimen](https://kimen.dev) web components, and a TipTap editor.
 - **Method:** [Gate-Driven Development](https://gate-driven.dev). The plan is in `gdd/`, the specification and its scenarios are in `gdd/context/`, and the exact visual design is in `design/`.
-- **To run it:** Rust (the version in `rust-toolchain.toml`), Node 26 and pnpm 12; then `pnpm install --frozen-lockfile` and `pnpm exec tauri dev`.
-- **For contributors and agents:** `AGENTS.md` maps the repository and the project skills in `.agents/skills/`. How a version is published is in [`release/`](release/README.md).
+- **Documentation:** [`docs/`](docs/README.md) has the user guide, the [architecture](docs/architecture.md), the [file format](docs/file-format.md) and the rest.
+- **To run it and change it:** [Development](docs/development.md). Run it on a copy of a fixture: without a folder, a development build opens the space you write in. See also [CONTRIBUTING.md](CONTRIBUTING.md).
+- **For agents:** `AGENTS.md` maps the repository and the project skills in `.agents/skills/`. How a version is published is in [`release/`](release/README.md).
 
 ## License
 

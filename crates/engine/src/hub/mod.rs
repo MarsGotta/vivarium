@@ -1,6 +1,6 @@
-//! The Mac as the hub of the author's devices, for now only its door: the device identity, the pairing window and QR code, the
+//! The Mac as the hub of the author's devices: the device identity, the pairing window and QR code, the
 //! paired phones, and a TLS 1.3 listener with mutual authentication that runs only while the app is open and a phone is paired or
-//! a pairing window is open. One request is answered after pairing, `hello`. No author text crosses this channel yet.
+//! a pairing window is open. What a paired phone may ask for is in `wire`: the sync, the assistants and bringing files in.
 //!
 //! Everything this module keeps lives in the app's own data folder (owner-only), never in the author's space, so none of it goes
 //! through the `store`: it is device state, not the author's writing.

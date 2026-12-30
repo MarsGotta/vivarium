@@ -68,7 +68,7 @@ v1 covers the complete cycle of one part of the novel, end to end, with the mini
 
 **In v1**
 
-- Connecting the subscriptions: Claude, through Claude Code, and Codex, with "Sign in with ChatGPT".
+- Connecting the subscriptions: Claude, through Claude Code, and Codex, through its own program, with the ChatGPT account.
 - Opening the author space that already exists and migrating *Tidewater* to Vivarium's format without losing anything.
 - Creating a new tree by conversing, with the Long-form narrative species or with Libre («Free»), which serves any text and lets the author give the names. «Poemario» (a collection of poems) and «Texto breve» (a short text) are ready too.
 - An editor with underlined mentions, spelling, comments and versions.
@@ -115,12 +115,12 @@ v1 covers the complete cycle of one part of the novel, end to end, with the mini
 **Out of v1**
 
 - Publishing directly from Vivarium. The author copies the text from the editor and publishes by hand.
-- The author's social media and brand. They stay in their folder and Vivarium does not touch them.
+- The author's social media and brand (`redes/`, `marca/`). They stay in their folder and Vivarium does not touch them.
 - The Script and Technical writing species. Until they arrive, those texts are written in Libre.
 - Vivarium accounts, a server of its own, collaboration between people and web.
 - Model fine-tuning, and sending data anywhere other than the AI or the copy the author connects.
 - Maps by template, drawing the evolution of a relationship chapter by chapter (its changes are kept and read in "How it changes") and the map as a living garden.
-- For v1.x, according to the sector research: open threads, POV and presence, and visible authorship.
+- For v1.x, according to the sector research: visible authorship. Open threads, point of view and presence came in with v1.
 - Never: streaks, daily goals, achievements or comparisons with other authors.
 
 ## Screen map and journey
@@ -259,7 +259,7 @@ v1 has twenty-eight screens or panels, and the workspace of a work (P5) is where
 - **Left column, the lateral:** the fixed Tree and the three tabs (see Navigation). In Branches, the levels the species gives, here episodes, chapters and parts; only the last one shows its status (draft, approved or published). When it scrolls, the current episode stays fixed at the top.
 - **Adding and reordering:** Branches and Roots have a "+". In Branches it adds any of its levels, with its name («Nuevo episodio», «Nuevo tema»); in Roots, a root with any template, a blank one («En blanco») or a group within a template (for example "High school" in Characters). Material is added from ⋯ or from its row (P18). Hovering over an episode, a chapter or a group reveals its own "+". Everything is reordered by dragging the handle, or with ⌥↑ and ⌥↓. A published part does not move, and dragging a root to another group does not change its template.
 - **Centre, the editor:** the branch title, its status, its reading time, who narrates (if the species uses it), its planned date, the action Approve (P23) and the text. A minimal bar appears on selection (bold, italic, Comment, Add to a root, Ask the AI, Listen, Mark as "this is it"). With "/" or with the "+" of the margin a block is inserted (P20).
-- **Right column, panel:** tabs Chat and Comments, 340 px wide, which folds by itself only below a window of 1200 px. Review, Versions (from ⋯) and the detail of the map take it for a while, and then it returns to the chat. Versions lists the branch's versions, automatic and named; each one can be read without editing, and Restore creates a new version with that text without deleting any.
+- **Right column, panel:** tabs Chat and Comments, 340 px wide at first and as wide as the author wants, which folds by itself only below a window of 1200 px. Review, Versions (from ⋯) and the detail of the map take it for a while, and then it returns to the chat. Versions lists the branch's versions, automatic and named; each one can be read without editing, and Restore creates a new version with that text without deleting any.
 - **Top bar:** back and forward, where you are, Map and Metrics, and the actions of what is open, always with text. In a draft part: Review, Draft and Mark as published (or Approve, if the work comes out all together); Close cycle, Add material, Tree settings and Publish the work are in ⋯. The Tree menu of macOS carries the same actions, besides New branch, New root, Listen to the part and Focus mode. In a root: Ask the AI, and Map opens around it. Timeline, Discoveries, Material and Calendar are opened from Views, in the Tree.
 - **Status bar:** saving, the misspellings of the open part, the state of the AI and dictation. Vivarium's mark says how the AI is: still when it is ready, moving when it works, and with its word in outline when writing without AI. Health only appears when something asks to be put right; there are no fixed counters.
 - **Focus mode:** hides the columns and leaves only the text. On the right stays Vivarium's mark, which almost goes out while writing and returns when the pointer moves. A click, or ⌥⌘J, opens beside it a card with the same conversation of the panel, without moving the text. If a sentence is selected, the question is about it. A proposed change only enters the text with Apply, and ⌘Z undoes it. With the card closed, the mark moves while the AI thinks and a dot says that there is an answer. In a narrow window the card goes to the foot. Without AI the mark comes out in outline and offers Connect.
@@ -307,7 +307,7 @@ v1 has twenty-eight screens or panels, and the workspace of a work (P5) is where
 
 - **Purpose:** ideate, plan and think with the AI.
 - **What is seen:** the list of the work's conversations and the open conversation. While it works, the AI shows in a discreet line what it is reading ("Reading: Nora and Iris").
-- **Proposals:** when the AI wants to change a root, a plan or the order of the work, a card appears with the marked-up change and Accept, Reject or Edit.
+- **Proposals:** when the AI wants to change something the author can change in the work, a card appears with the marked-up change and Accept, Reject or Edit. Deleting, archiving, publishing, settings, connections and versions stay the author's alone.
 - **The prose:** from the chat, the AI does not change a branch's text. If the author asks "fix it", the answer arrives as a proposal on that branch.
 - **Context:** the conversation knows which branch the author is on. Ask the AI from a selection opens the chat with that fragment quoted.
 - **At the top:** which model answers (Claude or Codex), changeable per conversation.
@@ -323,7 +323,7 @@ v1 has twenty-eight screens or panels, and the workspace of a work (P5) is where
 - **Have the AI read it:** three readings the species gives, checked and unchecked, over the part or a selection; Vivarium remembers the last choice. In Long-form narrative, Story compares it with what has been published, the graph and Discoveries; Writing looks at the craft, the voice and the tone; Correction, at the fine punctuation and the style the fixed rules do not see. In Libre the first is called Content: it looks at whether the text contradicts other texts or the roots, or uses something not yet explained. It says when the last reading was and how much has changed since.
 - **In the text:** each comment highlights its fragment. In the panel, its card.
 - **The card:** label (the reading it comes from, or Yours), the quote, the proposal if there is one, the rationale and, in Story or Content, the root the text contradicts, linked.
-- **Actions:** Accept (applies the proposal), Reject (with an optional reason: error or style), Reply (opens a thread with the AI) and Go to root. The author also comments on their own fragments, for themselves or sending them to the AI.
+- **Actions:** Accept (applies the proposal), Reject (with an optional reason: error or style), Reply (opens a thread with the AI) and Go to root. The author also comments on their own fragments, for themselves (the assistants can read these notes and do not answer them) or sending them to the AI.
 - **Filters:** by label and by status (open, resolved).
 - **Detached comments:** if the commented fragment disappears, the comment moves to a separate section and never points somewhere else.
 
@@ -392,8 +392,8 @@ v1 has twenty-eight screens or panels, and the workspace of a work (P5) is where
 
 ### P15 · Project health and settings
 
-- **Health:** a dot in the status bar that only appears when something asks to be put right. It opens upwards, inside the window, with each notice in plain language, with no file paths, and its fix: missing files, properties of a root that are not understood, broken links, aliases repeated across roots, dropped connections and dictation model not downloaded. It does not check the social and brand folders, which stay outside Vivarium.
-- **Settings:** connections (Claude and Codex, as in the welcome), which model does each task (chat, draft, the three readings, which in Long-form narrative are Story, Writing and Correction, close and import), second reading before approving (on when two models are connected), polishing the voice, dictation (keyboard shortcut), spelling (custom dictionary and norm rules, which can be turned off), appearance (Light, Dark or System, which is the default; font, width and size of the text, the size being a slider from 80 % to 200 % that enlarges only what is read and written) and the author-space folder. These are the author's and hold for all their works; what belongs to one work is in the tree's settings (P28).
+- **Health:** a dot in the status bar that only appears when something asks to be put right. It opens upwards, inside the window, with each notice in plain language, with no file paths, and its fix: missing files, properties of a root that are not understood, broken links, aliases repeated across roots, dropped connections and dictation model not downloaded. It does not check `redes/` and `marca/`, which stay outside Vivarium.
+- **Settings:** connections (Claude and Codex, as in the welcome), which model does each task and with how much effort (chat, draft, the three readings, which in Long-form narrative are Story, Writing and Correction, close and import), second reading before approving (on when two models are connected), polishing the voice, dictation (keyboard shortcut), spelling (custom dictionary and norm rules, which can be turned off), appearance (Light, Dark or System, which is the default; font, width and size of the text, the size being a slider from 80 % to 200 % that enlarges the whole app) and the author-space folder. These are the author's and hold for all their works; what belongs to one work is in the tree's settings (P28).
 
 ### P16 · Notebook and Calendar
 
@@ -534,9 +534,9 @@ v1 has twenty-eight screens or panels, and the workspace of a work (P5) is where
 - **Purpose:** find where the work says something. It looks for what is written, as it is written, without AI. It interprets nothing and replaces nothing.
 - **How to get there:** "Search", always at the top of the lateral; ⇧⌘F from anywhere; Edit › Search the whole work; and the button "Search the whole work" of the chat, which takes the word already written. From focus mode, ⇧⌘F leaves it and, on coming back, the part is where it was and in focus mode again. On the iPhone, a magnifying glass at the top of Branches, Roots and Notebook; on the iPad, one in the bar.
 - **What it is:** a page in the centre, not a window on top. The results stay in view while they are looked at, and Back works as everywhere else.
-- **Where it looks:** in the text of the parts; in the roots, with their name and aliases; in Zeed, Tone, Outline and Where we are; in Decisions, Revisions and Notes; and in the conversations of the chat.
+- **Where it looks:** in the text of the parts; in the roots, with their name and aliases; in Zeed, Tone, Outline and Where we are; in Decisions, Revisions and Notes; in Material; and in the conversations of the chat.
 - **How it looks:** whole words. Several words are looked for one after another. Capitals, accents and the dieresis do not matter; the ñ is another letter. Punctuation and dashes do not count. It starts when the author stops typing, or with ↵.
-- **Results:** each one says where it is and shows the sentence with the word marked. They come in groups: Branches, Roots, Tree, Notebook and Conversations, and inside Branches in reading order. Above them, one filter per place with its number; places without results do not come out.
+- **Results:** each one says where it is and shows the sentence with the word marked. They come in groups: Branches, Roots, Tree, Notebook, Material and Conversations, and inside Branches in reading order. Above them, one filter per place with its number; places without results do not come out.
 - **Hundreds:** with more than 50 in one place they are folded, the text by the first level of the branches and the roots by template. "See more" brings 50 each time. The names of the parts come from the work's species, and those of the roots, from their templates.
 - **One click** shows the result on the right, with what comes before and after. The arrows ↑ ↓ do it too. The first one is already chosen. On the iPhone a sheet comes up. Below 900 px the detail opens over the list.
 - **Open:** "Open", a double click or ⌘↵ lead to the exact place with the word marked: the paragraph of the part, the field of the root, the card of the document, the entry of the Notebook or the message of the chat.
@@ -552,7 +552,7 @@ v1 has twenty-eight screens or panels, and the workspace of a work (P5) is where
 - **Connecting, in three steps:** 1, where (GitHub, or the address of another repository); 2, sign in to GitHub from the browser with a code, or create the account there, through a GitHub App of Vivarium; 3, the first upload, which does not make anyone wait. The copy is always private. It can also be asked for when the space is created, with «Tener también una copia en la nube».
 - **It runs by itself:** it uploads each version when it is saved and brings what is new on opening the app and on coming back to it. «Poner al día» saves a version, uploads and brings, for who does not want to wait.
 - **What is seen:** the state and the last time; «Tus dispositivos», with when each was brought up to date; and «Últimos cambios» by day, with what changed, from which device and at what time. A click shows the change on the right (in a sheet on the iPhone), with Open and See versions. Without a connection, the list is still there with that device's changes.
-- **What goes up:** the whole trees with their versions, the voice, the practice guide, the comments, the conversations, the authorship log and the material. What stays on each device: files over 100 MB and the folders Vivarium does not use (`social/`, `brand/`). A window, «Qué se sube», says it before connecting.
+- **What goes up:** the whole trees with their versions, the voice, the practice guide, the comments, the conversations, the authorship log and the material. What stays on each device: files over 100 MB and the folders Vivarium does not use (`redes/`, `marca/`). A window, «Qué se sube», says it before connecting.
 - **If two devices change:** different passages join by themselves. If it is the same passage, the author is asked: go on with the other device's, keep this one's, keep both or decide later. Both are kept in Versions. While undecided, writing goes on.
 - **What arrives from another device is not an outside change:** it does not raise the notice of P5, unless it changes the open part. Then it waits until the author stops writing, marks what is new and does not move the caret.
 - **Deleting a tree:** it is taken off every device and recovered from this page, with «Recuperar el árbol».
@@ -659,7 +659,7 @@ The v1 design is in the design canvas (private), "Vivarium · v1 macOS": every s
 - **Any work:** page 13 holds what the species decides, the tree's settings, a sample guide in Libre from the Zeed to publishing it, and the Tree's views when the work is not fiction. They are the same screens with other words: there is no piece that exists only for guides.
 - **Visual rules:** what is selected is marked in moss or raised, never filled with ink. Ink fills only the primary action, one per screen. Red appears only on deleting. No Markdown in view. Short dates in Spanish («dom 13 dic»). Dialogs show the window behind.
 - **Logo:** Copa, a paragraph that is the crown of a tree; the light word is the one being written. It is in the welcome, the connections, the library and the Mac's status bar, and in the welcome of the iPhone and the iPad. Under 32 px a simpler drawing of three lines is used.
-- **Where the app differs from the canvas:** in the Map, pointing shows the description, a click redraws around the root and a double click opens it; the size of the text is a slider that enlarges only what is read and written; «Dónde estamos» shows today's words.
+- **Where the app differs from the canvas:** in the Map, pointing shows the description, a click redraws around the root and a double click opens it; the size is a slider that enlarges the whole app; a change of scene is written `***`; «Dónde estamos» shows today's words.
 
 ## Scenarios
 
@@ -683,7 +683,7 @@ The engine launches Claude Code and connects Codex; both read the work, but any 
 - **Outside changes.** A watcher detects when another program touches a file; the engine reloads and recomputes.
 - **Copy in the cloud.** It is a private remote of the same repository. The engine uploads after saving each version and brings on opening the app, on coming back to it and with «Poner al día», in the background and without blocking writing. It never forces an upload and never rewrites what is already in the copy.
 - **Joining changes.** Text, notes and documents are joined by paragraphs; roots and templates, by properties; decisions, by fields. Comments, conversations and the authorship log are united without asking. Only the same paragraph, property or field changed in two places reaches the author. The version not chosen is kept.
-- **What stays out.** The regenerable index, the folders Vivarium does not use (`social/`, `brand/`), files over 100 MB and a few device-only files under `.vivarium/`. Before the first upload it is checked that they are not in old versions either, because the history goes up too; if they are, what is sent is a second line of the same versions without them, and the author's history is never rewritten.
+- **What stays out.** The regenerable index, the folders Vivarium does not use (`redes/`, `marca/`), files over 100 MB and a few device-only files under `.vivarium/`. Before the first upload it is checked that they are not in old versions either, because the history goes up too; if they are, what is sent is a second line of the same versions without them, and the author's history is never rewritten.
 - **iPhone and iPad.** The engine carries git built in (libgit2), without depending on the system's `git` or on the Mac. The work lives in the app's folder, visible in Files.
 - **No iCloud.** The copy does not connect if the folder is inside iCloud, because it can duplicate or rename the repository's files. Vivarium proposes moving it.
 
@@ -719,9 +719,9 @@ Each root is a concept in [OKF 0.3](https://github.com/open-knowledge-format/ope
 ### The AI: Claude Code and Codex with Vivarium's tools
 
 - **Claude:** the engine launches the official Claude Code program, unmodified, in non-interactive mode and with the session the author opened through Anthropic's flow. Vivarium never reads, copies or stores Claude credentials.
-- **Codex:** "Sign in with ChatGPT" with permission to use the plan, through its official route for open-source apps that run locally. It is in a limited trial.
-- **Vivarium's tools:** a local MCP server that the engine offers to both models. It is used to read a branch's context, query the graph and propose: a change to a root or a plan, a comment, a draft, an alias or a voice change.
-- **Nothing is written without the author.** The agents can read the work's files but not write them. Every change arrives as a proposal and is applied when it is accepted.
+- **Codex:** the engine launches the official Codex program, unmodified, with the ChatGPT session the author opened in it. Vivarium never reads, copies or stores its credentials.
+- **Vivarium's tools:** a local MCP server that the engine offers to both models. It is used to read a branch's context, query the graph and propose: any change the author can make in the work, a comment, a draft or a voice change. The tools are listed in `docs/assistants.md`.
+- **Nothing is written without the author.** The agents reach the work only through Vivarium's tools, and none of them writes. Every change arrives as a proposal and is applied when it is accepted.
 - **Just-enough context:** instead of rereading the whole bible, the agent receives the roots that appear in the branch and their neighbors in the graph, with the values that hold in that branch. If it needs more, it asks for it through the tools.
 - **Layered judgment:** the species brings the craft and the copy-editing, the author brings their voice and each work its tone. If they clash, tone wins, then voice and finally craft. Copy-editing goes last.
 - **Each task, its model:** chat, draft, the three readings, close and import. By default everything goes to Claude except the first reading (Content, or Story in Long-form narrative), which goes to Codex if it is connected.
@@ -739,7 +739,7 @@ Each root is a concept in [OKF 0.3](https://github.com/open-knowledge-format/ope
 
 ### Spelling, norm, craft, listening, dictation and health
 
-- **Spelling:** local and without AI. It uses a Spanish dictionary, the names and aliases of the roots, and the custom dictionary.
+- **Spelling:** local and without AI. It uses the system's Spanish checker, the names and aliases of the roots, and the custom dictionary.
 - **Dictation:** Parakeet, running locally, in its multilingual version, which understands Spanish. It writes into the active field. The audio is neither stored nor sent off the computer. On iPhone and iPad it is the system's.
 - **Health:** AI-free checks on opening and in the background. It checks that the work has its structure, that every root has valid YAML and properties that are understood, that links resolve and that there are no repeated aliases. A root without `type`, or with one of no template, is not an error: it shows as blank. Also that Claude Code responds with an open session, that Codex's permission is still valid, that the dictation model is downloaded and that the index is up to date.
 - **Norm and craft:** the norm rules and the craft metrics are deterministic. The engine computes them per part while the author writes, and they do not leave the computer.
@@ -764,8 +764,9 @@ author-space/                     author space
 │   └── practice-log.md
 ├── skills/                       the author's own craft and copy-editing skills, if any
 ├── tidewater/                    one work: "Tidewater"
-├── social/  brand/               outside Vivarium, not touched
-└── .vivarium/space.json          settings: models per task, dictation, voice
+├── redes/  marca/                outside Vivarium, not touched
+├── vivarium.yml                  marks the folder as an author space
+└── .vivarium/                    space.json (dictation, appearance), voice.json, agent/ (models per task, memory)
 ```
 
 ### A work
@@ -792,6 +793,7 @@ tidewater/
 │           ├── part-1.md         type: Branch, published
 │           └── part-2.md         type: Branch, draft
 ├── material/                     type: Material, one file per thing; <name>.assets/ beside it
+├── notebook/                     decisions/, revisions/, notes/, one file per entry
 ├── archive/                      pre-migration originals, deprecated
 └── .vivarium/                    outside the OKF package
     ├── index.sqlite              regenerable, outside git
@@ -1094,7 +1096,7 @@ The product owner took the decisions in this table on December 8, 2026. The open
 - **Git:** a single repository for the whole author space, created by Vivarium with permission, because the author's folder is not one yet.
 - **Migration:** tailored to the author's current folder format; the general importer is out of v1.
 - **Versions:** consulted and restored per branch, from ⋯ › Versions. Rolling back the whole work only exists to undo a migration or recover a deleted tree (P25).
-- **Text formatting:** bold and italic. No underline and no links inside the prose.
+- **Text formatting:** every kind of Markdown block and mark the editor can model, links included (12 December). No underline.
 
 Decided on December 8, preparing the repository:
 
@@ -1123,26 +1125,26 @@ Decided on December 24 to 27:
 - **What comes out on publishing** (26th): Long-form narrative publishes only the text; Libre everything but the notes to oneself; both can change it block by block.
 - **Canon becomes Material** (26th). It goes up to the copy like everything else (decided on the 27th).
 - **Views in the Tree** (27th), in one line that opens and folds. **Discoveries and Calendar** are the new names of who-knows-what and deliveries. **Discoveries counts moments** (27th): the table was hard to read; where each one will find out is kept in the root and the Outline shows it.
+- **The license** is Apache-2.0 (8th).
+- **The form of a work** is how it comes out: a novel in chapters or a serial in installments.
+- **Order, groups and date on disk.** A group of roots is a subfolder of its template. The order set by dragging goes in `x-vivarium-order`, without renaming the file. The planned date goes in `x-vivarium-planned`.
+- **The AI on iOS** (20th). Claude and Codex run on the Mac. The phone sends what the author asks and gets the proposals back.
+- **What is set aside in Metrics** is kept in `.vivarium/metrics-set-aside.json`.
+- **Signing in to GitHub.** A GitHub App, `vivarium-app`, that only reaches the repositories the author gives it, with the code typed in the browser.
 
 **Open, with a proposal**
 
-1. **Open source.** The license is Apache-2.0.
-2. **Species skills.** Proposal: Long-form narrative brings generic craft and copy-editing, and the author's own skills take precedence when they exist.
-3. **Creating a work.** "Which section it is" was read as the form of the work. Still to be confirmed.
-4. **Order, groups and date on disk.** A group of roots is a subfolder of its template. The order set by dragging goes in `x-vivarium-order`, without renaming the file. The planned date goes in `x-vivarium-planned`.
-5. **How the AI is connected on iOS.** Claude Code does not work on the iPhone or the iPad. Proposal: Claude and Codex with each one's account; it has to be confirmed that their plans allow it.
-6. **Similar marks.** Registered marks similar to the name Vivarium or the symbol Copa have to be checked before publishing the app.
-7. **Where what is set aside in Metrics is kept:** `.vivarium/metrics-set-aside.json`.
-8. **Signing in to GitHub.** A GitHub App that only reaches the repository it creates, with the code typed in the browser. It has to be registered; until then the app's client id is empty.
+1. **Species skills.** Proposal: Long-form narrative brings generic craft and copy-editing, and the author's own skills take precedence when they exist.
+2. **Similar marks.** Registered marks similar to the name Vivarium or the symbol Copa have to be checked before publishing the app.
 
 **Risks**
 
-- **Codex access.** Use of the ChatGPT plan is in a limited trial, and it is not known whether an open-source app needs approval.
+- **Codex access.** Vivarium launches the author's own Codex, with its session. If OpenAI's terms or the program change, it will be necessary to look for another way in.
 - **Anthropic's terms.** The Claude Code route is the one allowed today; if that changes, it will be necessary to move to an API key.
-- **Claude Code in the author's folder.** It runs the hooks and MCP servers that are in that folder. It has to be launched with explicit read-only permissions, checking after each run that the folder has not changed.
+- **Claude Code in the author's folder.** It would run the hooks and MCP servers that are in that folder. That is why each run works in a private folder of its own, with none of the program's own tools and only Vivarium's.
 - **Comments that survive editing.** It is the hardest technical piece. A detached comment is preferable to a misplaced one.
 - **The editor regenerates the Markdown.** If the formatter is not stable, the versions fill up with noise; each new block needs its test of saving and reopening without changes.
-- **Outside changes.** macOS groups file notifications and sometimes loses them, so before each save the hash on disk is compared and an outside edit is never overwritten.
+- **Outside changes.** They are found by looking now and then, so a change can land between two looks. That is why each save compares the file on disk with what it was based on, and an outside edit is never overwritten.
 - **The migration.** The AI may extract a fact wrongly; that is why it is reviewed by groups before applying.
 - **Dictation in Spanish.** Parakeet's quality has to be measured with the author's own voice.
 - **GitHub's rules** forbid sexually graphic content, also in text, with some margin for art, and do not say what happens in private repositories. That is why another service is allowed from the start and each device keeps the whole work.

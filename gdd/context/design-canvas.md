@@ -5,9 +5,9 @@ date: 2026-12-08
 
 # Design canvas: what it shows
 
-The v1 design lives in a private design canvas. A de-identified copy, with identical layout and styles and the *Tidewater* sample content, is in `design/canvas/` (see `design/README.md`); read exact values there. This note summarizes what it holds. Every screen of `v1-spec.md` is drawn there with its menus and its states, in light and dark.
+The v1 design lives in a private design canvas. A de-identified copy, with identical layout and styles and the *Tidewater* sample content, is in `design/canvas/` (see `design/README.md`); read exact values there. This note summarizes what it holds. The screens drawn until 24 December are there with their menus and their states, in light and dark; `design/README.md` says which later ones are not.
 
-**The canvas is the exact visual specification.** The product owner decided on 2026-12-08 that the built interface must match it 100%: layout, spacing, sizes, typography, colors, icons, copy and states, in light and dark. It is not a guide or an inspiration. The only differences allowed are the copy changes the owner has approved since; so far one: «Espacio de autoría» replaces «Espacio de autora».
+**The canvas is the exact visual specification.** The product owner decided on 2026-12-08 that the built interface must match it 100%: layout, spacing, sizes, typography, colors, icons, copy and states, in light and dark. It is not a guide or an inspiration. The only differences allowed are the ones the owner has decided since, in `owner-decisions.md`.
 
 ## Direction
 
@@ -19,7 +19,7 @@ The v1 design lives in a private design canvas. A de-identified copy, with ident
 
 ## Pages
 
-Eight pages, ordered by the flow. Artboards are 1440 × 900 desktop screens unless noted.
+The first eight pages, ordered by the flow; `design/canvas/canvas.json` lists them all. Artboards are 1440 × 900 desktop screens unless noted.
 
 | Page | Artboards |
 |---|---|
@@ -36,4 +36,4 @@ Eight pages, ordered by the flow. Artboards are 1440 × 900 desktop screens unle
 
 The canvas draws several pieces by hand, with Kimen tokens: the tree, resizable panels, menus and popovers, transient notices, the proposal diff view, the streaming chat thread, the map, the floating Listen player and the craft-metric bars. When it was drawn, Kimen was believed not to have them.
 
-That belief is superseded. `@kimen/elements` 0.10.0 ships most of them, as `owner-decisions.md` and `gdd/sources/tool-kimen-elements-0.10.0-components.md` record. Build them with Kimen components only where the result matches the canvas exactly, through tokens, parts and slots. Where a Kimen component cannot be made to look and behave exactly as drawn, the canvas wins and the piece is built to match it. The editor, the Listen player, and the map if `ki-diagram` does not fit remain Vivarium's own.
+That belief is superseded. `@kimen/elements` ships most of them; the pinned version is in `ui/package.json`. Build them with Kimen components only where the result matches the canvas exactly, through tokens, parts and slots. Where a Kimen component cannot be made to look and behave exactly as drawn, the canvas wins and the piece is built to match it. The editor, the Listen player, and the map if `ki-diagram` does not fit remain Vivarium's own.

@@ -4,8 +4,8 @@
 //! The documents are the author's files and the only truth. What the AI proposes of who speaks stays
 //! in `.vivarium/canon/` until the author confirms it, and then it is written into the line itself,
 //! through the store. The `canon/` folder, documents and originals alike, goes into the versions
-//! Vivarium makes like the rest of the work, so a document changed by mistake can be restored; what
-//! the AI proposed is kept out of them.
+//! Vivarium makes like the rest of the work, so a document changed by mistake can be restored. What the
+//! AI proposed makes no version of its own, and goes with the rest to the copy in the cloud, when there is one.
 
 mod proposals;
 
@@ -475,8 +475,8 @@ pub(crate) fn lines_for(work: &Directory, names: &[String]) -> Result<CanonSearc
     })
 }
 
-/// What the AI proposed, written through the store and kept out of the versions Vivarium makes: it is
-/// not the author's until she confirms it, and then it is written into the document itself.
+/// What the AI proposed, written through the store without asking for a version: it is not the author's
+/// until she confirms it, and then it is written into the document itself.
 fn keep_local(
     store: &mut Store,
     work: &Directory,
